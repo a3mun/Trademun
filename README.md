@@ -1,250 +1,303 @@
 # Trademun | تریدمون
-### دستیار هوشمند تحلیل و پایش بازارهای مالی
 
 <p align="center">
-  <img src="https://trademun.ir/" alt="Trademun" width="180">
+  <img src="frontend/public/icon-512.png" alt="Trademun logo" width="112">
+</p>
+
+<h3 align="center">AI-Powered Financial Market Intelligence Platform</h3>
+<p align="center"><strong>From Market Data to Intelligent Trading Insights.</strong></p>
+<p align="center">
+  <a href="https://trademun.ir/">Website</a> ·
+  <a href="https://github.com/a3mun/tradeyar">GitHub Repository</a> ·
+  <a href="https://www.linkedin.com/in/mohammadmahdi-mazinani/">Product Builder</a> ·
+  <a href="README.fa.md">نسخه فارسی</a>
 </p>
 
 <p align="center">
-  **تحلیل هوشمند بازار | مدیریت ریسک | شناسایی فرصت‌های معاملاتی**
+  <img alt="Python" src="https://img.shields.io/badge/Python-Backend-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white">
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-black?logo=next.js">
+  <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-Deployment-2496ED?logo=docker&logoColor=white">
 </p>
 
-<p align="center">
-  [وب‌سایت رسمی](https://trademun.ir/) ·
-  [مخزن GitHub](https://github.com/a3mun/tradeyar)
-</p>
+Trademun is an AI-assisted financial market analysis platform built to monitor market data, analyze trading conditions, and help users evaluate opportunities across **cryptocurrency, Iranian stocks, and Forex-related markets**.
 
----
+It brings together market-data integrations, technical analysis, strategy and risk profiles, signal tracking, backtesting, real-time updates, scanning tools, and an AI-powered market assistant in one product.
 
-## ۱. معرفی پروژه
+> Trademun is a decision-support tool. It does not guarantee returns and should not be treated as personalized financial advice.
 
-**Trademun (تریدمون)** یک پلتفرم هوشمند برای پایش، تحلیل و ارزیابی فرصت‌های معاملاتی در بازارهای مالی است.
+## Contents
 
-هدف این پروژه، ایجاد یک محیط یکپارچه برای تحلیل بازار رمزارزها، بورس و بازار فارکس، ترکیب ابزارهای تحلیل تکنیکال، شناسایی موقعیت‌های معاملاتی و ارائه اطلاعات کاربردی به معامله‌گران است.
+- [Product vision](#product-vision)
+- [Core capabilities](#core-capabilities)
+- [Markets and data integrations](#markets-and-data-integrations)
+- [AI assistant](#ai-assistant)
+- [System architecture](#system-architecture)
+- [Technology stack](#technology-stack)
+- [Security and reliability](#security-and-reliability)
+- [Run with Docker](#run-with-docker)
+- [Development journey](#development-journey)
+- [Product builder](#product-builder)
+- [Roadmap](#roadmap)
+- [Limitations and disclaimer](#limitations-and-disclaimer)
 
-تریدمون با استفاده از معماری چندلایه، منابع داده مختلف، موتور تحلیل تکنیکال، سیستم تولید و راستی‌آزمایی سیگنال و امکانات هوش مصنوعی توسعه یافته است.
+## Product vision
 
-این سامانه صرفاً یک نمایشگر نمودار نیست؛ بلکه مجموعه‌ای از سرویس‌های تحلیل، پایش، مدیریت کاربران، اشتراک و ابزارهای پشتیبان تصمیم‌گیری معاملاتی را در اختیار کاربر قرار می‌دهد.
+Financial markets generate large volumes of fragmented information. Trademun aims to make that information easier to monitor and interpret by combining multiple data sources with a consistent analysis workflow.
 
-## ۲. قابلیت‌های اصلی
+The product focuses on:
 
-### تحلیل تکنیکال و موتور معاملاتی
+- Bringing supported market data sources into one interface.
+- Evaluating market conditions through technical indicators and grouped analysis signals.
+- Presenting strategy-aware analysis for different trading horizons.
+- Making signal history and backtest statistics available for evaluation.
+- Delivering timely updates through API and real-time communication.
+- Helping users understand analytical output through an AI assistant.
 
-- پشتیبانی از ۳۲ اندیکاتور تکنیکال در ۵ گروه تحلیلی.
-- استفاده از سه سبک معاملاتی:
-  - Scalping
-  - Swing Trading
-  - Position Trading
-- پشتیبانی از دو پروفایل مدیریت ریسک.
-- تحلیل چندبعدی شرایط بازار.
-- تولید سیگنال‌های معاملاتی و تفکیک سیگنال‌های قطعی از ضعیف.
-- بررسی و راستی‌آزمایی خودکار سیگنال‌ها.
-- ثبت و بررسی تاریخچه سیگنال‌ها.
-- امکان اجرای بک‌تست و ارزیابی عملکرد استراتژی‌ها.
+The goal is **better-structured information for more informed decisions**—not automated promises of profit.
 
-### بازارها و منابع داده
+## Core capabilities
 
-منابع و بازارهای ثبت‌شده در مستندات پروژه:
+### Technical analysis and strategy engine
 
-| منبع | کاربرد |
+- Multi-indicator technical analysis organized around analytical groups such as momentum, trend, volume, volatility, and market structure.
+- Three strategy profiles:
+  - **Scalp** — short-horizon trading.
+  - **Swing** — medium-horizon trading.
+  - **Position** — longer-horizon trading.
+- Risk profiles and strategy-specific confidence thresholds.
+- Signal direction, confidence, entry/exit context, stop-loss and take-profit levels where available.
+- Signal history and outcome tracking.
+- Backtest execution and performance statistics.
+
+The exact analysis output depends on the selected market, data source, symbol, timeframe, strategy, and risk profile.
+
+### Market scanner
+
+- Scans supported symbol categories and data sources.
+- Applies quality filters to remove neutral, low-confidence, or otherwise disqualified results.
+- Uses bounded concurrency and a short-lived result cache to manage scan workload.
+- Returns ranked opportunities to the application interface.
+
+### Real-time market updates
+
+The backend exposes WebSocket-based functionality for live application updates, including market and signal-related information. The exact events available depend on the endpoint and connected service.
+
+### User and subscription features
+
+The repository includes backend functionality for:
+
+- OTP/JWT-based authentication.
+- User and subscription management.
+- Access checks for protected services.
+- Payment integration through Zibal.
+- Support ticket workflows.
+- Browser-extension token and download endpoints.
+- Administrative API functionality.
+
+### Browser extension
+
+The repository includes a packaged Trademun browser extension and backend endpoints for authenticated downloads and extension-token verification. Availability can depend on the user's account and subscription.
+
+## Markets and data integrations
+
+The current source-selection logic identifies these active source families:
+
+| Market / source | Integration |
 |---|---|
-| Nobitex | داده‌های بازار رمزارز |
-| Bitpin | داده‌های بازار رمزارز |
-| Wallex | داده‌های بازار رمزارز |
-| Tabdeal | قیمت و دفتر سفارش |
-| TSETMC | داده‌های بازار بورس |
-| Biquote | داده‌های بازار فارکس |
+| Cryptocurrency | Nobitex |
+| Cryptocurrency | Bitpin |
+| Cryptocurrency | Wallex |
+| Cryptocurrency | Tabdeal |
+| Iranian stocks | TSETMC |
+| Forex, metals and selected indices | Biquote integration |
 
-توجه: نوع و عمق اطلاعات قابل دریافت از هر منبع متفاوت است و همه منابع الزاماً داده‌های کندلی و امکانات تحلیلی یکسانی ندارند.
+Data coverage and supported operations are not identical across providers. Symbol availability, candle history, order-book data, and real-time capabilities depend on each provider's API and the relevant implementation.
 
-### ارتباطات بلادرنگ
+## AI assistant
 
-سیستم از WebSocket برای تبادل اطلاعات زنده استفاده می‌کند.
+Trademun includes a backend AI endpoint for its market assistant.
 
-انواع داده‌های اصلی:
-- Quote: اطلاعات قیمت
-- Orderbook: دفتر سفارش
-- Signal: اطلاعات سیگنال
+- **Inference provider:** Cloudflare Workers AI.
+- **Model configured in the current backend:** Meta Llama 3.1 8B Instruct.
+- The backend sends market context and a structured system prompt to the model.
+- Requests are subject to access checks and rate limiting.
+- The assistant is intended to explain market context and scenarios in accessible language.
 
-این معماری باعث می‌شود اطلاعات بازار بدون نیاز به بارگذاری مکرر کل صفحات به رابط کاربری منتقل شوند.
+The AI assistant is an explanatory aid. Its output can be incomplete or incorrect and should be checked against the underlying market data and the user's own risk rules.
 
-### هوش مصنوعی و مشاور هوشمند
+## System architecture
 
-تریدمون از Cloudflare Workers AI برای ارائه قابلیت مشاور هوشمند استفاده می‌کند.
+The project separates the Python API and analysis services from the Next.js application. Market-source adapters feed the analysis layer; API and WebSocket endpoints expose selected results to the frontend and supporting product features.
 
-این بخش با هدف کمک به درک شرایط بازار، بررسی اطلاعات معاملاتی و ارائه توضیحات تحلیلی طراحی شده است.
+~~~mermaid
+flowchart TD
+    A["Market data providers"] --> B["Source adapters and data fetching"]
+    B --> C["Normalization and analysis services"]
+    C --> D["Technical analysis and strategy engine"]
+    D --> E["Risk filters and signal evaluation"]
+    E --> F["Signal history and backtesting"]
+    F --> G["FastAPI"]
+    G <--> H["WebSocket services"]
+    G --> I["Next.js application"]
+    G --> J["Market scanner"]
+    G --> K["AI assistant"]
+    I --> L["Users and dashboard"]
+~~~
 
-مشاور هوشمند یک ابزار کمکی برای تصمیم‌گیری است و جایگزین تحلیل مستقل و مدیریت ریسک معامله‌گر نیست.
+This diagram is a high-level view of the repository structure, not a deployment topology or a guarantee that every provider supports every data path.
 
-### اسکنر فرصت‌های معاملاتی
+## Technology stack
 
-- پایش نمادها و منابع داده.
-- شناسایی شرایط مناسب معاملاتی.
-- بررسی فرصت‌ها بر اساس منطق تحلیلی سیستم.
-- نمایش خروجی در محیط داشبورد.
+### Backend and data
 
-### امکانات حساب کاربری و مدیریت
-
-- ثبت‌نام و ورود با رمز عبور یا کد یک‌بارمصرف.
-- مدیریت کاربران و سطوح دسترسی.
-- پلن‌های اشتراکی و دوره آزمایشی.
-- پرداخت آنلاین از طریق درگاه زیبال.
-- پنل مدیریت و کنترل سرویس‌ها.
-- سیستم ثبت و پیگیری تیکت پشتیبانی.
-- اعلان‌های تلگرام و بله.
-
-### افزونه مرورگر
-
-تریدمون دارای افزونه اختصاصی Chrome است که برای دریافت اطلاعات قیمت و نمایش تحلیل و سیگنال در محدوده سرویس‌های پشتیبانی‌شده طراحی شده است.
-
-این افزونه سفارش معاملاتی ثبت نمی‌کند و برای اتصال به حساب معاملاتی کاربر به رمز عبور صرافی نیاز ندارد.
-
-## ۳. معماری و فناوری‌های استفاده‌شده
-
-پروژه با معماری تفکیک‌شده Backend و Frontend توسعه یافته است.
-
-### Backend
-
-| فناوری | کاربرد |
+| Technology | Role |
 |---|---|
-| Python | زبان اصلی بک‌اند |
-| FastAPI | توسعه API |
-| SQLModel | مدل‌سازی داده |
-| SQLAlchemy | ارتباط با پایگاه داده |
-| PostgreSQL | پایگاه داده اصلی استقرار |
-| SQLite | پایگاه داده محیط محلی |
-| APScheduler | زمان‌بندی وظایف |
-| WebSocket | ارتباط بلادرنگ |
-| Uvicorn | اجرای سرویس API |
+| Python | Backend language |
+| FastAPI | HTTP API |
+| SQLModel | Data models and database interaction |
+| PostgreSQL / psycopg | Production database integration |
+| pandas / NumPy | Data processing |
+| pandas-ta-classic | Technical-analysis indicators |
+| APScheduler | Scheduled jobs |
+| Uvicorn | ASGI server |
+| WebSockets / Centrifuge client libraries | Real-time communication integrations |
+| pytest / HTTPX | Testing dependencies |
 
 ### Frontend
 
-| فناوری | کاربرد |
+| Technology | Role |
 |---|---|
-| Next.js 16 | چارچوب توسعه فرانت‌اند |
-| React 19 | ساخت رابط کاربری |
-| TypeScript | توسعه ساختاریافته و ایمن‌تر |
-| Tailwind CSS | طراحی و استایل‌دهی |
-| Zustand | مدیریت وضعیت برنامه |
-| shadcn/ui | کامپوننت‌های رابط کاربری |
-| Framer Motion | انیمیشن و تعاملات |
-| Lucide React | آیکون‌ها |
+| Next.js 16 | React application framework |
+| React 19 | UI library |
+| TypeScript | Typed application development |
+| Tailwind CSS 4 | Styling |
+| Zustand | Client-side state management |
+| Framer Motion | Motion and interaction |
+| Lightweight Charts / Recharts | Charting and data visualization |
+| Lucide React | Icons |
 
-### زیرساخت و استقرار
+### Infrastructure
 
-- Docker و Docker Compose
-- Caddy به‌عنوان Reverse Proxy
-- PostgreSQL
-- Git و GitHub
-- CDN و تنظیمات پراکسی
-- WebSocket روی ارتباط امن
-- مدیریت تنظیمات حساس از طریق متغیرهای محیطی
+- Docker and Docker Compose.
+- PostgreSQL 16 container in the Compose configuration.
+- Caddy as reverse proxy.
+- Environment-based configuration for deployment secrets and service settings.
+- Git and GitHub for source control.
 
-### سرویس‌ها و یکپارچه‌سازی‌ها
+## Security and reliability
 
-- Cloudflare Workers AI
-- Zibal Payment Gateway
-- FarazSMS
-- Telegram Bot
-- Bale Messaging
+Security controls implemented in the repository include:
 
-## ۴. امنیت و کنترل دسترسی
+- OTP and JWT authentication flows.
+- Expiration and one-time-use checks for OTP records.
+- Access dependencies for protected API routes.
+- Rate-limiting helpers for selected endpoints.
+- Constant-time comparison for administrative API-key checks.
+- Server-side validation of sensitive operations.
+- Environment-based configuration for secrets.
+- Generic public-facing server errors with detailed diagnostics kept in server logs, where implemented.
 
-در مراحل توسعه، امنیت سامانه به‌صورت مرحله‌ای بازبینی و تقویت شده است.
+Security is an ongoing engineering responsibility. The effective protection of a deployed instance also depends on correct environment configuration, reverse-proxy settings, secret management, infrastructure access controls, and operational procedures. This README is not a security audit or certification.
 
-اقدامات ثبت‌شده در مستندات:
+## Run with Docker
 
-- محدودسازی تعداد تلاش‌های ورود.
-- کنترل اعتبار کدهای یک‌بارمصرف.
-- انتقال اطلاعات حساس به متغیرهای محیطی.
-- اعتبارسنجی سمت سرور برای پرداخت‌ها.
-- کنترل دسترسی API بر اساس احراز هویت و اعتبار اشتراک.
-- محافظت از ارتباطات WebSocket.
-- محدودسازی دسترسی به مسیرهای مدیریتی.
-- جلوگیری از افشای جزئیات داخلی خطاهای سرور.
-- محدودسازی دسترسی مستقیم به پورت‌های سرویس‌ها.
-- استفاده از اعتبارسنجی سمت سرور برای عملیات حساس.
+The repository includes a Docker Compose deployment definition for PostgreSQL, the API, scheduler, frontend, and Caddy.
 
-> نکته: وضعیت نهایی امنیت به تنظیمات محیط استقرار، متغیرهای محیطی و فعال‌بودن کنترل‌های امنیتی وابسته است. قبل از انتشار هر نسخه باید چک‌لیست امنیتی همان نسخه بررسی شود.
+1. Clone the repository:
 
-## ۵. معماری کلی جریان اطلاعات
+   ~~~bash
+   git clone https://github.com/a3mun/tradeyar.git
+   cd tradeyar
+   ~~~
 
-```mermaid
-flowchart TD
-    A["منابع داده بازار"] --> B["لایه دریافت و یکپارچه‌سازی داده"]
-    B --> C["پردازش و آماده‌سازی اطلاعات"]
-    C --> D["موتور تحلیل تکنیکال"]
-    D --> E["موتور استراتژی و مدیریت ریسک"]
-    E --> F["تولید سیگنال"]
-    F --> G["راستی‌آزمایی و ثبت نتایج"]
-    G --> H["API و WebSocket"]
-    H --> I["داشبورد کاربر"]
-    H --> J["اسکنر و مشاور هوشمند"]
-```
+2. Create the environment file from the example:
 
-## ۶. کیفیت، تست و پایداری
+   ~~~bash
+   cp .env.example .env
+   ~~~
 
-در روند توسعه، علاوه بر تست قابلیت‌های نرم‌افزاری، بخش‌های زیر نیز مورد بررسی قرار گرفته‌اند:
+3. Review .env.example and configure the required values in .env. In particular, set a strong POSTGRES_PASSWORD and provide the credentials required by the integrations you intend to enable. Never commit your real .env file or production secrets.
 
-- تست API و مسیرهای اصلی.
-- تست عملکرد WebSocket.
-- تست هم‌زمانی کاربران.
-- اندازه‌گیری زمان پاسخ‌گویی.
-- بررسی مصرف CPU و RAM.
-- ارزیابی پایداری PostgreSQL.
-- تست بار با ابزار k6.
-- بررسی صحت Build فرانت‌اند.
-- تست کنترل دسترسی و امنیت.
-- بررسی رفتار سرویس‌ها در محیط Docker.
+4. Build and start the services:
 
-نتایج هر مرحله در مستندات توسعه ثبت شده‌اند. اعداد تست باید همراه با شرایط اجرا و مشخصات زیرساخت تفسیر شوند و به‌عنوان تضمین ظرفیت دائمی سامانه در نظر گرفته نشوند.
+   ~~~bash
+   docker compose up -d --build
+   ~~~
 
-## ۷. تاریخچه توسعه
+5. Check service status and logs:
 
-پروژه در چندین مرحله توسعه یافته و دامنه آن از زیرساخت اولیه و تحلیل بازار به یک سامانه چندبخشی گسترش پیدا کرده است.
+   ~~~bash
+   docker compose ps
+   docker compose logs -f api
+   ~~~
 
-مراحل مهم توسعه شامل:
+The Compose file contains deployment-specific hostnames and public API/WebSocket URLs. Review those values, the Caddy configuration, and the environment settings before using this setup in another environment. A successful container start alone does not confirm that all external integrations are configured.
 
-1. طراحی زیرساخت و هسته اولیه تحلیل.
-2. توسعه گروه‌های تحلیلی و استراتژی‌های معاملاتی.
-3. توسعه سیستم سیگنال و ارزیابی آن.
-4. توسعه ارتباطات بلادرنگ.
-5. تکمیل داشبورد و رابط کاربری.
-6. توسعه بک‌تست و ابزارهای ارزیابی.
-7. افزودن هوش مصنوعی و اسکنر فرصت‌ها.
-8. توسعه سیستم کاربران، اشتراک و پرداخت.
-9. توسعه پنل مدیریت و پشتیبانی.
-10. بهبود زیرساخت، استقرار و عملکرد.
-11. اجرای تست‌های بار و پایداری.
-12. بازبینی امنیت، کنترل دسترسی و اصلاح خطاها.
+## Development journey
 
-آخرین گزارش‌های موجود در مجموعه مستندات ارائه‌شده، توسعه را تا فاز ۱۷.۹۳ پوشش می‌دهند.
+Trademun has evolved through iterative development phases, from the initial analysis backend to a multi-service product with a modern frontend, market integrations, scanning, backtesting, authentication, subscriptions, an extension workflow, and deployment hardening.
 
-## ۸. ساختار مستندات
+Major milestones represented in the repository history include:
 
-برای شناخت عمیق‌تر پروژه، مستندات توسعه، معماری، تست‌ها و تغییرات هر فاز باید در کنار سورس کد بررسی شوند.
+1. Initial market-analysis foundations and signal logic.
+2. Migration to a FastAPI backend and Next.js frontend.
+3. Real-time communication, scanning, and backtesting capabilities.
+4. UI and analytics improvements.
+5. Docker-based deployment foundations.
+6. AI assistant and notification-related product features.
+7. Administrative, subscription, and support workflows.
+8. Chrome extension integration.
+9. Additional market coverage, including Forex-related instruments.
+10. Security, authentication, and error-handling improvements.
 
-این README معرفی عمومی پروژه است و جایگزین مستندات فنی تفصیلی نیست.
+The latest README-history update currently present on the default branch references phase **17.92** (commit dated 2026-11-30). Phase labels are project-specific milestones; they should not be interpreted as independently released software versions.
 
-## ۹. مسئولیت و محدودیت‌ها
+## Product builder
 
-تریدمون یک ابزار تحلیل و پشتیبان تصمیم‌گیری معاملاتی است.
+**Mohammad Mahdi Mazinani — AI Product Builder & Product Architect**
 
-- هیچ الگوریتمی سود قطعی را تضمین نمی‌کند.
-- سیگنال‌ها ممکن است اشتباه باشند.
-- نتایج بک‌تست تضمین‌کننده عملکرد آینده نیستند.
-- شرایط بازار، نقدشوندگی، کارمزد و لغزش قیمت می‌توانند نتیجه معاملات را تغییر دهند.
-- تصمیم نهایی معامله و مسئولیت مدیریت سرمایه بر عهده کاربر است.
+Trademun is built under my product vision and development direction. My work focuses on turning product ideas and business needs into working software through product thinking, system architecture, AI-assisted engineering, technical validation, and end-to-end delivery.
 
-این پروژه به‌خودی‌خود کارگزار یا تضمین‌کننده اجرای سفارش در صرافی‌ها نیست.
+My approach treats AI as an engineering collaborator—not as an unchecked code generator. The workflow includes defining requirements, making architectural decisions, directing AI-assisted implementation, reviewing changes, testing behavior, debugging issues, and iterating toward a deployable product.
 
-## ۱۰. لینک‌های رسمی
+Areas of responsibility:
 
-- وب‌سایت: https://trademun.ir/
-- GitHub: https://github.com/a3mun/tradeyar
+- **Product discovery:** translating user and business needs into product scope and requirements.
+- **Product and system architecture:** defining application structure, service boundaries, data flows, and technical trade-offs.
+- **AI-assisted engineering:** using AI tools to accelerate research, implementation, and problem-solving while retaining human review and technical ownership.
+- **Validation and quality:** reviewing generated code, debugging, testing, and checking system behavior.
+- **End-to-end delivery:** coordinating the development lifecycle from concept through implementation, deployment, and iteration.
+
+**Role:** AI Product Builder · Product Architect
+
+- **LinkedIn:** [Mohammad Mahdi Mazinani](https://www.linkedin.com/in/mohammadmahdi-mazinani/)
+- **GitHub:** [@a3mun](https://github.com/a3mun)
+
+## Roadmap
+
+Potential areas for continued product development include:
+
+- Broader automated test coverage for data adapters, analysis workflows, and API contracts.
+- More transparent signal evaluation and performance reporting.
+- Improved observability for background jobs, provider health, and real-time connections.
+- Clearer documentation for local development and integration setup.
+- Continued security reviews and operational hardening.
+
+This is a forward-looking list, not a statement that these items are already implemented or scheduled for a specific release.
+
+## Limitations and disclaimer
+
+- Market data can be delayed, unavailable, incomplete, or inconsistent across providers.
+- Technical indicators and generated signals can be wrong.
+- Backtest results do not guarantee future performance.
+- Fees, liquidity, slippage, volatility, and execution conditions can materially change trading outcomes.
+- AI-generated explanations may contain errors.
+- Trademun is an analysis and decision-support product, not a broker and not a guarantee of order execution or investment returns.
+- Users remain responsible for their own trading decisions and risk management.
 
 ---
 
-<p align="center">
-  **Trademun — تحلیل دقیق‌تر، تصمیم آگاهانه‌تر**
-</p>
+<p align="center"><strong>Trademun — Clearer analysis. More informed decisions.</strong></p>
