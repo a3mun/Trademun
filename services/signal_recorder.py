@@ -91,7 +91,14 @@ def _insert_ignore_conflict(session: Session, values: dict) -> bool:
         from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
         stmt = sqlite_insert(SignalLog).values(**values)
-        stmt = stmt.on_conflict_do_nothing(index_elements=["dedup_key"])
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=["dedup_key"],
+            index_where=(
+                (SignalLog.result.is_(None))
+                & (SignalLog.expired.is_(False))
+                & (SignalLog.dedup_key.is_not(None))
+            ),
+        )
         result = session.execute(stmt)
         session.commit()
         return bool(result.rowcount)
@@ -99,7 +106,14 @@ def _insert_ignore_conflict(session: Session, values: dict) -> bool:
         from sqlalchemy.dialects.postgresql import insert as pg_insert
 
         stmt = pg_insert(SignalLog).values(**values)
-        stmt = stmt.on_conflict_do_nothing(index_elements=["dedup_key"])
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=["dedup_key"],
+            index_where=(
+                (SignalLog.result.is_(None))
+                & (SignalLog.expired.is_(False))
+                & (SignalLog.dedup_key.is_not(None))
+            ),
+        )
         stmt = stmt.returning(SignalLog.id)
         result = session.execute(stmt)
         inserted_id = result.fetchone()
@@ -139,6 +153,8 @@ def _has_recent_same_direction_signal(
         .where(SignalLog.market_type == market_type)
         .where(SignalLog.risk_profile == risk_profile)
         .where(SignalLog.strategy == strategy)
+        .where(SignalLog.result.is_(None))
+        .where(SignalLog.expired.is_(False))
         .where(SignalLog.timestamp >= cutoff)
     ).first()
     return existing is not None
