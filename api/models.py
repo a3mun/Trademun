@@ -67,6 +67,7 @@ class SignalLog(SQLModel, table=True):
 
     exit_reason: Optional[str] = Field(default=None, index=True)
     trend_predicted_at_entry: Optional[str] = Field(default=None, index=True)
+    winning_group: Optional[str] = None
 
     # 🔴 فاز B — Pump/Dump
     pump_score: Optional[float] = None
