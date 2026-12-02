@@ -1,0 +1,32 @@
+name: Signal recorder regression tests
+
+on:
+  push:
+    branches:
+      - fix/signal-dedup-open-only
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  signal-recorder:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:///data/trademun.db
+      ZIBAL_MERCHANT: ci-placeholder
+      JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
+      DISABLE_NOTIFICATIONS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "pytest>=8.3" "sqlmodel>=0.0.22" "pydantic-settings>=2.6" "python-dotenv>=1.0" "requests>=2.32"
+      - name: Run signal recorder tests
+        run: |
+          mkdir -p data
+          pytest -q tests/test_signal_recorder.py
