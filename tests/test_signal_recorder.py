@@ -376,3 +376,45 @@ if __name__ == "__main__":
     import sys
 
     sys.exit(pytest.main([__file__, "-v", "--tb=short"]))
+
+
+# ═══════════════════════════════════════════════════════════
+# ۱۰. چرخه عمر سیگنال — کلید فقط تا زمان باز بودن رزرو شود
+# ═══════════════════════════════════════════════════════════
+class TestLifecycleDedup:
+    def test_same_signal_can_be_recorded_after_result_is_set(self):
+        from datetime import datetime, timezone
+
+        t = f"{TEST_PREFIX}-RESOLVED"
+        assert record_signal(**_kwargs(t)) is True
+
+        with Session(engine) as s:
+            row = s.exec(select(SignalLog).where(SignalLog.ticker == t)).first()
+            assert row is not None
+            row.result = "win"
+            row.result_time = datetime.now(timezone.utc)
+            s.add(row)
+            s.commit()
+
+        assert record_signal(**_kwargs(t)) is True
+        assert _count(t) == 2
+
+    def test_same_signal_can_be_recorded_after_expiration(self):
+        t = f"{TEST_PREFIX}-EXPIRED"
+        assert record_signal(**_kwargs(t)) is True
+
+        with Session(engine) as s:
+            row = s.exec(select(SignalLog).where(SignalLog.ticker == t)).first()
+            assert row is not None
+            row.expired = True
+            s.add(row)
+            s.commit()
+
+        assert record_signal(**_kwargs(t)) is True
+        assert _count(t) == 2
+
+    def test_open_signal_still_blocks_same_dedup_key(self):
+        t = f"{TEST_PREFIX}-OPEN"
+        assert record_signal(**_kwargs(t)) is True
+        assert record_signal(**_kwargs(t)) is False
+        assert _count(t) == 1
