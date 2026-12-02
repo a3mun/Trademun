@@ -95,7 +95,7 @@ def _insert_ignore_conflict(session: Session, values: dict) -> bool:
             index_elements=["dedup_key"],
             index_where=(
                 (SignalLog.result.is_(None))
-                & (SignalLog.expired.is_(False))
+                & (SignalLog.expired == False)  # noqa: E712
                 & (SignalLog.dedup_key.is_not(None))
             ),
         )
