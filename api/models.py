@@ -12,7 +12,6 @@ api/models.py
 
 from datetime import datetime, timezone
 from typing import Optional
-from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 from datetime import datetime, timezone
 
@@ -23,7 +22,6 @@ def _utcnow() -> datetime:
 
 class SignalLog(SQLModel, table=True):
     __tablename__ = "signals_log"
-    __table_args__ = (UniqueConstraint("dedup_key", name="uq_signals_log_dedup_key"),)
     id: Optional[int] = Field(default=None, primary_key=True)
     timestamp: datetime = Field(default_factory=_utcnow, index=True)
     ticker: str = Field(index=True)
