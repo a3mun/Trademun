@@ -341,7 +341,19 @@ class TestDedupKey:
                 assert "uq_signals_log_open_dedup_key" in indexes
                 assert indexes["uq_signals_log_open_dedup_key"][2] == 1
                 assert indexes["uq_signals_log_open_dedup_key"][4] == 1
-                assert "uq_signals_log_dedup_key" not in indexes
+                # No unconditional UNIQUE index may remain on dedup_key.
+                for index_name, index_row in indexes.items():
+                    if index_row[2] != 1 or index_row[4] != 0:
+                        continue
+                    indexed_columns = [
+                        col[2]
+                        for col in conn.execute(
+                            text(f"PRAGMA index_info('{index_name}')")
+                        ).fetchall()
+                    ]
+                    assert indexed_columns != ["dedup_key"], (
+                        f"legacy unconditional unique index remains: {index_name}"
+                    )
             else:
                 row = conn.execute(
                     text(
