@@ -393,17 +393,27 @@ def migrate_db():
         if is_sqlite:
             with engine.connect() as conn:
                 _add_missing_columns_sqlite(inspector, conn)
-                _migrate_signal_dedup(conn)
                 conn.commit()
             logger.info("✅ migration برای SQLite انجام شد")
         else:
             with engine.connect() as conn:
                 _add_missing_columns_postgres(inspector, conn)
-                _migrate_signal_dedup(conn)
                 conn.commit()
             logger.info("✅ migration برای PostgreSQL انجام شد")
     except Exception as e:
         logger.warning(f"[Database] migration: {e}")
+
+    # This migration is a hard requirement for the recorder's ON CONFLICT target.
+    # Fail startup rather than silently running with a schema that rejects inserts.
+    try:
+        with engine.begin() as conn:
+            _migrate_signal_dedup(conn)
+    except Exception as e:
+        logger.critical(
+            "[Database] critical signal dedup migration failed: %s", e,
+            exc_info=True,
+        )
+        raise
 
     # ═══ جدول subscription_logs ═══
     try:
