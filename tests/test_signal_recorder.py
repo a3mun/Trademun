@@ -330,20 +330,36 @@ class TestDedupKey:
             }
         assert len(keys) == 2, "کلید دو منبع باید متفاوت باشد"
 
-    @pytest.mark.skip(reason="pre-existing bug: SQLModel نام دیگر می‌سازد")
-    def test_unique_index_exists_in_db(self):
-        """UniqueConstraint واقعاً در دیتابیس ساخته شده"""
+    def test_active_only_unique_index_exists_in_db(self):
+        """ایندکس یکتا باید فقط برای سیگنال‌های باز وجود داشته باشد."""
         with engine.connect() as conn:
-            rows = conn.execute(
-                text(
-                    "SELECT name FROM sqlite_master "
-                    "WHERE type='index' AND tbl_name='signals_log'"
-                )
-            ).fetchall()
-        names = {r[0] for r in rows}
-        assert (
-            "uq_signals_log_dedup_key" in names
-        ), f"ایندکس یکتا ساخته نشده. ایندکس‌ها: {names}"
+            if engine.dialect.name == "sqlite":
+                rows = conn.execute(
+                    text("PRAGMA index_list(signals_log)")
+                ).fetchall()
+                indexes = {row[1]: row for row in rows}
+                assert "uq_signals_log_open_dedup_key" in indexes
+                assert indexes["uq_signals_log_open_dedup_key"][2] == 1
+                assert indexes["uq_signals_log_open_dedup_key"][4] == 1
+                assert "uq_signals_log_dedup_key" not in indexes
+            else:
+                row = conn.execute(
+                    text(
+                        "SELECT indexdef FROM pg_indexes "
+                        "WHERE tablename = 'signals_log' "
+                        "AND indexname = 'uq_signals_log_open_dedup_key'"
+                    )
+                ).first()
+                assert row is not None
+                assert "WHERE" in row[0]
+                constraint = conn.execute(
+                    text(
+                        "SELECT 1 FROM pg_constraint "
+                        "WHERE conrelid = 'signals_log'::regclass "
+                        "AND conname = 'uq_signals_log_dedup_key'"
+                    )
+                ).first()
+                assert constraint is None
 
     def test_column_exists_in_db(self):
         """ستون dedup_key واقعاً در جدول موجود است"""
@@ -370,12 +386,6 @@ class TestMigration:
         assert (
             second["applied"] == []
         ), f"اجرای دوم نباید تغییری بدهد: {second['applied']}"
-
-
-if __name__ == "__main__":
-    import sys
-
-    sys.exit(pytest.main([__file__, "-v", "--tb=short"]))
 
 
 # ═══════════════════════════════════════════════════════════
@@ -418,3 +428,9 @@ class TestLifecycleDedup:
         assert record_signal(**_kwargs(t)) is True
         assert record_signal(**_kwargs(t)) is False
         assert _count(t) == 1
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(pytest.main([__file__, "-v", "--tb=short"]))
