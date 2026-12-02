@@ -10,7 +10,7 @@ api/database.py
 
 import logging
 
-from sqlalchemy import create_engine, inspect, text, MetaData, Index, Table
+from sqlalchemy import create_engine, inspect, text, MetaData
 from sqlalchemy.schema import CreateTable, CreateIndex
 from sqlmodel import Session, SQLModel
 
@@ -313,7 +313,7 @@ def _migrate_signal_dedup(conn):
     index_sql = (
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_signals_log_open_dedup_key "
         "ON signals_log (dedup_key) "
-        "WHERE result IS NULL AND expired = FALSE AND dedup_key IS NOT NULL"
+        "WHERE result IS NULL AND expired = 0 AND dedup_key IS NOT NULL"
     )
 
     if not is_sqlite:
