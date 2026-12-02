@@ -310,10 +310,11 @@ def _migrate_signal_dedup(conn):
     if "signals_log" not in inspector.get_table_names():
         return
 
+    expired_predicate = "expired = 0" if is_sqlite else "expired = FALSE"
     index_sql = (
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_signals_log_open_dedup_key "
         "ON signals_log (dedup_key) "
-        "WHERE result IS NULL AND expired = 0 AND dedup_key IS NOT NULL"
+        f"WHERE result IS NULL AND {expired_predicate} AND dedup_key IS NOT NULL"
     )
 
     if not is_sqlite:
