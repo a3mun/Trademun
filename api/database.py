@@ -10,7 +10,7 @@ api/database.py
 
 import logging
 
-from sqlalchemy import create_engine, inspect, text, MetaData
+from sqlalchemy import create_engine, inspect, text, MetaData, Table, UniqueConstraint
 from sqlalchemy.schema import CreateTable, CreateIndex
 from sqlmodel import Session, SQLModel
 
@@ -334,19 +334,8 @@ def _migrate_signal_dedup(conn):
     )
 
     if has_legacy_unique:
-        # SQLite cannot DROP a table-level UNIQUE constraint. Rebuild only if
-        # this is a lossless, schema-identical copy and no FK points at this table.
-        model_table = SignalLog.__table__
-        model_columns = {column.name for column in model_table.columns}
-        existing_columns = {
-            column["name"] for column in inspector.get_columns("signals_log")
-        }
-        if model_columns != existing_columns:
-            raise RuntimeError(
-                "SQLite signals_log has a legacy dedup constraint and a schema "
-                "that differs from the current model; refusing an unsafe rebuild."
-            )
-
+        # SQLite cannot DROP a table-level UNIQUE constraint. Reflect the live
+        # schema so extra/legacy columns are preserved during the table rebuild.
         for table_name in inspector.get_table_names():
             if table_name == "signals_log":
                 continue
@@ -357,14 +346,29 @@ def _migrate_signal_dedup(conn):
                         "refusing an unsafe table rebuild."
                     )
 
+        reflected_table = Table("signals_log", MetaData(), autoload_with=conn)
+        legacy_constraints = [
+            constraint
+            for constraint in reflected_table.constraints
+            if isinstance(constraint, UniqueConstraint)
+            and {column.name for column in constraint.columns} == {"dedup_key"}
+        ]
+        if not legacy_constraints:
+            raise RuntimeError(
+                "SQLite reported a dedup unique constraint but it could not be "
+                "reflected safely; refusing to alter signals_log."
+            )
+        for constraint in legacy_constraints:
+            reflected_table.constraints.remove(constraint)
+
         temp_metadata = MetaData()
-        temp_table = model_table.to_metadata(
+        temp_table = reflected_table.to_metadata(
             temp_metadata, name="_signals_log_dedup_rebuild"
         )
         conn.execute(CreateTable(temp_table))
         quoted_columns = ", ".join(
             conn.dialect.identifier_preparer.quote(column.name)
-            for column in model_table.columns
+            for column in reflected_table.columns
         )
         conn.execute(text(
             f"INSERT INTO _signals_log_dedup_rebuild ({quoted_columns}) "
@@ -375,8 +379,8 @@ def _migrate_signal_dedup(conn):
             "ALTER TABLE _signals_log_dedup_rebuild RENAME TO signals_log"
         ))
 
-        # Recreate the model's ordinary lookup indexes after the table swap.
-        for index in model_table.indexes:
+        # Recreate all reflected lookup indexes after the table swap.
+        for index in reflected_table.indexes:
             conn.execute(CreateIndex(index))
 
     conn.execute(text(index_sql))
