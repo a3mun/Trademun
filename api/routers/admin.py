@@ -12,6 +12,7 @@ import threading
 import time
 import sys
 import re
+import gc
 from api.models import SignalLog, SiteStatsOverride, User
 from fastapi import Body
 from datetime import datetime, timezone
@@ -378,90 +379,65 @@ async def get_system_health(
     }
 
 
+@router.post("/memory/cleanup")
+async def cleanup_expired_memory(admin: User = Depends(require_admin)):
+    """Remove expired cache entries only; preserve active caches and running work."""
+    _require_main_admin(admin)
+
+    def read_memory():
+        try:
+            status = Path("/proc/self/status").read_text()
+            match = re.search(r"^VmRSS:\\s+(\\d+)\\s+kB", status, re.M)
+            return int(match.group(1)) * 1024 if match else None
+        except OSError:
+            return None
+
+    before_rss = read_memory()
+    from services.cache import cleanup_expired_caches
+
+    cache_report = cleanup_expired_caches()
+    collected = gc.collect()
+    after_rss = read_memory()
+    return {
+        "ok": True,
+        "message": "فقط ورودی‌های منقضی‌شده پاک‌سازی شدند؛ داده‌های فعال دست‌نخورده ماندند.",
+        "cache": cache_report,
+        "garbage_collected": collected,
+        "process_rss_before_bytes": before_rss,
+        "process_rss_after_bytes": after_rss,
+        "rss_change_bytes": (
+            after_rss - before_rss
+            if before_rss is not None and after_rss is not None else None
+        ),
+    }
+
+
 # ═══════════════════════════════════════════════════════════
 # ۱. بک‌آپ
 # ═══════════════════════════════════════════════════════════
 @router.get("/backup")
 async def backup_database(admin: User = Depends(require_admin)):
-    # ⬅️ تاریخ شمسی به وقت تهران
+    _require_main_admin(admin)
+    from services.backup import create_compressed_database_backup
+
     now_tehran = datetime.now(ZoneInfo("Asia/Tehran"))
-    jalali = jdatetime.datetime.fromgregorian(datetime=now_tehran)
-    timestamp = jalali.strftime("%Y%m%d_%H%M%S")
-
+    timestamp = now_tehran.strftime("%Y%m%d_%H%M%S")
     backup_dir = BASE_DIR / "data" / "backups"
-    backup_dir.mkdir(parents=True, exist_ok=True)
-
-    raw_backup_path = None
-    compressed_path = None
-
     try:
-        if is_sqlite:
-            db_path = BASE_DIR / "data" / "trademun.db"
-            if not db_path.exists():
-                raise HTTPException(status_code=404, detail="فایل دیتابیس یافت نشد")
-            raw_backup_path = backup_dir / f"backup_raw_{timestamp}.db"
-            shutil.copy2(db_path, raw_backup_path)
-            ext = "db"
-        else:
-            raw_backup_path = backup_dir / f"backup_raw_{timestamp}.sql"
-            user = engine.url.username
-            dbname = engine.url.database
-            password = engine.url.password or ""
-            host = engine.url.host or "localhost"
-            port = engine.url.port or 5432
-
-            env = os.environ.copy()
-            env["PGPASSWORD"] = password
-
-            cmd = [
-                "pg_dump",
-                "-h",
-                host,
-                "-p",
-                str(port),
-                "-U",
-                user,
-                "--clean",
-                "--if-exists",
-                dbname,
-            ]
-
-            with open(raw_backup_path, "wb") as f:
-                result = subprocess.run(cmd, stdout=f, stderr=subprocess.PIPE, env=env)
-
-            if result.returncode != 0:
-                raise HTTPException(
-                    status_code=500, detail=f"خطای pg_dump: {result.stderr.decode()}"
-                )
-            ext = "sql"
-
-        compressed_path = backup_dir / f"Trademun_Backup_{timestamp}.{ext}.gz"
-        with open(raw_backup_path, "rb") as f_in:
-            with gzip.open(compressed_path, "wb") as f_out:
-                shutil.copyfileobj(f_in, f_out)
-
-        if raw_backup_path.exists():
-            os.remove(raw_backup_path)
-
+        archive_path = create_compressed_database_backup(
+            BASE_DIR, backup_dir, engine, is_sqlite, timestamp
+        )
         return {
             "ok": True,
-            "message": "بک‌آپ با موفقیت ساخته شد",
-            "name": compressed_path.name,
-            "size": compressed_path.stat().st_size,
+            "name": archive_path.name,
+            "size": archive_path.stat().st_size,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
-
-    except Exception as e:
-        if raw_backup_path and raw_backup_path.exists():
-            os.remove(raw_backup_path)
-        if compressed_path and compressed_path.exists():
-            os.remove(compressed_path)
-        raise HTTPException(status_code=500, detail=f"خطای بک‌آپ: {str(e)}")
+    except Exception as exc:
+        logger.exception("Manual database backup failed")
+        raise HTTPException(status_code=500, detail=f"خطای بک‌آپ: {type(exc).__name__}")
 
 
-# ═══════════════════════════════════════════════════════════
-# ۲. بازیابی
-# ═══════════════════════════════════════════════════════════
 @router.post("/backups/restore")
 async def restore_backup(
     file: UploadFile = File(...), admin: User = Depends(require_admin)
