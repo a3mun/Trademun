@@ -56,7 +56,7 @@ async def backtest_stats(
 
 @router.get("/history", dependencies=[Depends(require_access)])
 async def backtest_history(
-    limit: int = Query(default=200, ge=10, le=200),
+    limit: int = Query(default=500, ge=10, le=500),
     status: str = "all",
     tf: str = "",
     source: str = "",
