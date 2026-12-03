@@ -13,6 +13,7 @@ import time
 import sys
 import re
 import gc
+import json
 from api.models import SignalLog, SiteStatsOverride, User
 from fastapi import Body
 from datetime import datetime, timezone
@@ -331,6 +332,28 @@ async def get_system_health(
         else None
     )
 
+    scheduler_status = None
+    scheduler_status_path = BASE_DIR / "data" / "scheduler_status.json"
+    try:
+        if scheduler_status_path.is_file():
+            scheduler_status = json.loads(scheduler_status_path.read_text(encoding="utf-8"))
+            heartbeat = datetime.fromisoformat(scheduler_status["heartbeat_at"])
+            if heartbeat.tzinfo is None:
+                heartbeat = heartbeat.replace(tzinfo=timezone.utc)
+            scheduler_status["heartbeat_age_seconds"] = max(
+                0, int((datetime.now(timezone.utc) - heartbeat).total_seconds())
+            )
+            scheduler_status["healthy"] = scheduler_status["heartbeat_age_seconds"] <= 180
+        else:
+            scheduler_status = {"healthy": False, "heartbeat_age_seconds": None, "jobs": []}
+    except (OSError, ValueError, KeyError, TypeError):
+        scheduler_status = {"healthy": False, "heartbeat_age_seconds": None, "jobs": []}
+
+    notification_channels = {
+        "telegram_configured": bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID")),
+        "bale_configured": bool(os.getenv("BALE_BOT_TOKEN") and os.getenv("BALE_CHAT_ID")),
+    }
+
     try:
         from services.cache import (
             data_cache, analysis_cache, quote_cache, negative_cache_stats
@@ -352,6 +375,8 @@ async def get_system_health(
             "ok": latest_backup_age is not None and latest_backup_age < 7 * 86400,
             "label": "بک‌آپ",
         },
+        "scheduler": {"ok": bool(scheduler_status and scheduler_status.get("healthy")), "label": "Scheduler"},
+        "notifications": {"ok": notification_channels["telegram_configured"] and notification_channels["bale_configured"], "label": "تنظیمات پیام‌رسان‌ها"},
     }
     return {
         "ok": db_ok and checks["disk"]["ok"],
@@ -376,6 +401,8 @@ async def get_system_health(
         },
         "process": {"rss_bytes": process_rss},
         "caches": cache_stats,
+        "scheduler": scheduler_status,
+        "notifications": notification_channels,
         "host": {
             "uptime_seconds": (
                 int(uptime_seconds) if uptime_seconds is not None else None
