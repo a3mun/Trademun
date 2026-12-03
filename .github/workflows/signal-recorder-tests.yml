@@ -29,4 +29,4 @@ jobs:
       - name: Run signal recorder tests
         run: |
           mkdir -p data
-          pytest -q tests/test_signal_recorder.py tests/test_fees_and_orderbook.py tests/test_notifier_filters.py
+          pytest -q tests/test_signal_recorder.py tests/test_fees_and_orderbook.py tests/test_notifier_filters.py tests/test_cache_cleanup.py tests/test_backup.py
