@@ -208,11 +208,15 @@ def _should_skip(signal: dict, channel: str) -> bool:
 
 
 def _format_price(price: float) -> str:
-    if price is None:
+    """Format prices without discarding meaningful fractional precision."""
+    try:
+        value = float(price)
+    except (TypeError, ValueError):
         return "0"
-    if price > 1000:
-        return f"{price:,.0f}"
-    return f"{price:.3f}".rstrip("0").rstrip(".")
+    if not math.isfinite(value):
+        return "0"
+    formatted = f"{value:,.8f}".rstrip("0").rstrip(".")
+    return formatted if formatted not in ("-0", "") else "0"
 
 
 def _format_shamsi_date() -> str:
@@ -466,7 +470,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
             f"ورود: {price_str}\n"
             f"حد سود: {tp_str}\n"
             f"حد ضرر: {sl_str}\n"
-            f"R:R: {rr_raw_str}"
+            f"ریسک به ریوارد: {rr_raw_str}"
         )
         if tp_ladder:
             prices_block = f"{prices_body}{tp_ladder}"
