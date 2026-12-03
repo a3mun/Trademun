@@ -204,8 +204,8 @@ export function StatisticsBox() {
       </div>
 
       {/* فیلتر تعداد سیگنال */}
-      <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/20 p-1">
-        {[{ v: 50, label: "۵۰ سیگنال اخیر" }, { v: 100, label: "۱۰۰ سیگنال اخیر" }, { v: 200, label: "۲۰۰ سیگنال اخیر" }].map((x) => (
+      <div className="grid grid-cols-4 gap-1 rounded-lg bg-black/20 p-1">
+        {[{ v: 50, label: "۵۰ سیگنال اخیر" }, { v: 100, label: "۱۰۰ سیگنال اخیر" }, { v: 200, label: "۲۰۰ سیگنال اخیر" }, { v: 500, label: "۵۰۰ سیگنال اخیر" }].map((x) => (
           <button
             key={x.v}
             type="button"
