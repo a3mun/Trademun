@@ -37,7 +37,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
-from api.config import BASE_DIR
+from api.config import BASE_DIR, settings
 from api.database import get_session, engine, is_sqlite
 from api.auth import require_admin
 from api.models import (
@@ -350,8 +350,9 @@ async def get_system_health(
         scheduler_status = {"healthy": False, "heartbeat_age_seconds": None, "jobs": []}
 
     notification_channels = {
-        "telegram_configured": bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID")),
-        "bale_configured": bool(os.getenv("BALE_BOT_TOKEN") and os.getenv("BALE_CHAT_ID")),
+        "telegram_configured": bool(settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_CHAT_ID),
+        "bale_configured": bool(settings.BALE_BOT_TOKEN and settings.BALE_CHAT_ID),
+        "sending_enabled": str(settings.DISABLE_NOTIFICATIONS).lower() not in ("1", "true", "yes", "on"),
     }
 
     try:
@@ -376,7 +377,7 @@ async def get_system_health(
             "label": "بک‌آپ",
         },
         "scheduler": {"ok": bool(scheduler_status and scheduler_status.get("healthy")), "label": "Scheduler"},
-        "notifications": {"ok": notification_channels["telegram_configured"] and notification_channels["bale_configured"], "label": "تنظیمات پیام‌رسان‌ها"},
+        "notifications": {"ok": notification_channels["telegram_configured"] and notification_channels["bale_configured"] and notification_channels["sending_enabled"], "label": "تنظیمات پیام‌رسان‌ها"},
     }
     return {
         "ok": db_ok and checks["disk"]["ok"],
