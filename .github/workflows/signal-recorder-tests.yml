@@ -32,5 +32,5 @@ jobs:
           pip install "pytest>=8.3" "sqlmodel>=0.0.22" "pydantic-settings>=2.6" "python-dotenv>=1.0" "requests>=2.32" "pandas>=2.2" "pandas-ta-classic>=0.3.0" "beautifulsoup4>=4.12"
       - name: Run signal recorder tests
         run: |
-          mkdir -p data
+          python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
           pytest -q tests/test_signal_recorder.py tests/test_fees_and_orderbook.py tests/test_notifier_filters.py tests/test_cache_cleanup.py tests/test_backup.py
