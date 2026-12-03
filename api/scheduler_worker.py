@@ -9,16 +9,18 @@ api/scheduler_worker.py
 """
 
 import logging
+import json
 import os
 import gzip
 import shutil
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
+from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED, EVENT_SCHEDULER_STARTED
 from services.payment_cleanup import cleanup_stale_zibal_payments
 
 # ایمپورت‌های پایه
@@ -208,9 +210,63 @@ def auto_backup():
         logger.error("[AutoBackup] ❌ خطا: %s", exc, exc_info=True)
 
 
+
+def write_scheduler_status(scheduler, event=None):
+    """Persist a small, secret-free scheduler heartbeat for admin monitoring."""
+    from api.database import BASE_DIR
+
+    status_path = BASE_DIR / "data" / "scheduler_status.json"
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        current = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
+    except (OSError, ValueError):
+        current = {}
+
+    now = datetime.now(timezone.utc).isoformat()
+    current["heartbeat_at"] = now
+    if event is not None and getattr(event, "job_id", None):
+        current["last_job_id"] = event.job_id
+        current["last_job_at"] = now
+        current["last_job_status"] = (
+            "error" if getattr(event, "exception", None) is not None else "success"
+        )
+        exception = getattr(event, "exception", None)
+        current["last_job_error"] = type(exception).__name__ if exception else None
+    current["jobs"] = [
+        {
+            "id": job.id,
+            "next_run_time": job.next_run_time.isoformat() if job.next_run_time else None,
+        }
+        for job in scheduler.get_jobs()
+    ]
+
+    temp_path = status_path.with_suffix(".tmp")
+    temp_path.write_text(json.dumps(current, ensure_ascii=False), encoding="utf-8")
+    temp_path.replace(status_path)
+
+
+def scheduler_status_listener(event):
+    try:
+        write_scheduler_status(scheduler_instance, event)
+    except Exception as exc:
+        logger.warning("[SchedulerStatus] Could not update heartbeat: %s", type(exc).__name__)
+
+
+scheduler_instance = None
+
+
+def scheduler_heartbeat():
+    try:
+        write_scheduler_status(scheduler_instance)
+    except Exception as exc:
+        logger.warning("[SchedulerStatus] Heartbeat failed: %s", type(exc).__name__)
+
+
 def main():
     logger.info("🚀 Scheduler worker starting | PID=%s", os.getpid())
+    global scheduler_instance
     scheduler = BlockingScheduler(timezone="UTC")
+    scheduler_instance = scheduler
 
     # ═══════════════════════════════════════════════════════════
     # چرخه ترکیبی
@@ -251,6 +307,19 @@ def main():
         max_instances=1,
         coalesce=True,
         kwargs={"trigger": "scheduler"},
+    )
+
+    # پایش سبک Scheduler؛ بدون تغییر در زمان‌بندی اسکن‌ها
+    scheduler.add_job(
+        scheduler_heartbeat,
+        IntervalTrigger(seconds=60),
+        id="scheduler_heartbeat",
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_listener(
+        scheduler_status_listener,
+        EVENT_JOB_EXECUTED | EVENT_JOB_ERROR | EVENT_SCHEDULER_STARTED,
     )
 
     # بک‌آپ خودکار هر روز ساعت ۰۴:۳۰ به وقت تهران
