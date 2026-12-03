@@ -67,7 +67,6 @@ def _is_recent_duplicate(signal: dict, channel: str) -> bool:
             f"(cooldown {cooldown}s)"
         )
         return True
-    channel_dict[key] = now
     return False
 
 
@@ -461,6 +460,9 @@ def send_telegram(signal: dict) -> bool:
     try:
         resp = requests.post(url, json=payload, timeout=15)
         if resp.status_code == 200:
+            _last_sent.setdefault("telegram", {})[
+                f"{signal.get('ticker', '')}|{signal.get('tf', '')}|{signal.get('strategy', 'swing')}"
+            ] = time.time()
             logger.info(
                 f"[Notifier/telegram] ✅ {signal.get('ticker')} "
                 f"{signal.get('tf')} {signal.get('strategy')} {signal.get('confidence')}%"
@@ -502,11 +504,10 @@ def send_bale(signal: dict) -> bool:
 
     try:
         resp = requests.post(url, json=payload, timeout=15)
-        logger.warning(
-            f"[DEBUG/bale] URL={url} | Status={resp.status_code} | Response={resp.text[:500]}"
-        )
-
         if resp.status_code == 200:
+            _last_sent.setdefault("bale", {})[
+                f"{signal.get('ticker', '')}|{signal.get('tf', '')}|{signal.get('strategy', 'swing')}"
+            ] = time.time()
             logger.info(
                 f"[Notifier/bale] ✅ {signal.get('ticker')} "
                 f"{signal.get('tf')} {signal.get('strategy')} {signal.get('confidence')}%"

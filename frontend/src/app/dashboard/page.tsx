@@ -89,8 +89,8 @@ const getPaymentMethodFa = (method: string | null | undefined) => {
 };
 
 const PENDING_KEY = "trademun_pending_request";
-const EXTENSION_VERSION = "7.2.0";
-const EXTENSION_UPDATED_AT = "1405/08/27";
+const EXTENSION_VERSION = "7.5.0";
+const EXTENSION_UPDATED_AT = "1405/09/12";
 
 type TabKey = "dashboard" | "financial" | "account";
 
