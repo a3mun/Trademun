@@ -331,6 +331,19 @@ async def get_system_health(
         else None
     )
 
+    try:
+        from services.cache import (
+            data_cache, analysis_cache, quote_cache, negative_cache_stats
+        )
+        cache_stats = {
+            "market_data": data_cache.size(),
+            "analysis": analysis_cache.size(),
+            "quotes": quote_cache.size(),
+            **negative_cache_stats(),
+        }
+    except Exception:
+        cache_stats = None
+
     checks = {
         "api": {"ok": True, "label": "API"},
         "database": {"ok": db_ok, "label": "دیتابیس", "error": db_error},
@@ -362,6 +375,7 @@ async def get_system_health(
             "percent": round(disk.used * 100 / disk.total, 1) if disk.total else None,
         },
         "process": {"rss_bytes": process_rss},
+        "caches": cache_stats,
         "host": {
             "uptime_seconds": (
                 int(uptime_seconds) if uptime_seconds is not None else None
