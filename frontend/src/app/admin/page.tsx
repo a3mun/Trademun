@@ -51,7 +51,6 @@ import {
   Save,
   RotateCcw,
   CheckCircle,
-  Info,
 } from "lucide-react";
 import {
   Dialog,
@@ -186,7 +185,6 @@ type TabKey =
   | "payments"
   | "transactions"
   | "tools"
-  | "guide"
   | "zibal"
   | "refunds"
   | "verification"
@@ -350,6 +348,13 @@ export default function AdminPage() {
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
   const token = getToken();
+  const cacheChartItems = [
+    { label: "داده بازار", value: Number(systemHealth?.caches?.market_data || 0), color: "bg-sky-400" },
+    { label: "تحلیل", value: Number(systemHealth?.caches?.analysis || 0), color: "bg-violet-400" },
+    { label: "قیمت‌ها", value: Number(systemHealth?.caches?.quotes || 0), color: "bg-amber-400" },
+    { label: "کش منفی", value: Number(systemHealth?.caches?.total || 0), color: "bg-rose-400" },
+  ];
+  const cacheChartMax = Math.max(1, ...cacheChartItems.map((item) => item.value));
 
   const fetchTicketStats = async () => {
     try {
@@ -1729,14 +1734,6 @@ const handleDeleteSub = async (subId: number) => {
               <Wrench className="h-4 w-4" />
               <span className="hidden sm:inline">ابزارها</span>
             </Button>
-            <Button
-              variant={activeTab === "guide" ? "default" : "ghost"}
-              onClick={() => setActiveTab("guide")}
-              className={`shrink-0 gap-2 ${activeTab === "guide" ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90" : "text-gray-400 hover:bg-white/5 hover:text-white"}`}
-            >
-              <Info className="h-4 w-4" />
-              <span className="hidden sm:inline">راهنمای مدیر</span>
-            </Button>
             {/* 🔴 فاز ۱۴.۹.۱۲ — راستی‌آزمایی */}
             <Button
               variant={activeTab === "verification" ? "default" : "ghost"}
@@ -2540,6 +2537,28 @@ const handleDeleteSub = async (subId: number) => {
                       </div>
                     ))}
                   </div>
+                  <div className="mb-3 rounded-lg border border-white/5 bg-black/20 p-3">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-gray-200">نمودار توزیع ورودی‌های کش</h4>
+                        <p className="mt-1 text-[9px] text-gray-500">مقایسه تعداد ورودی‌های فعلی؛ این نمودار روند تاریخی نیست.</p>
+                      </div>
+                      <span className="text-[10px] text-gray-400">۴ بخش</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {cacheChartItems.map((item) => (
+                        <div key={item.label}>
+                          <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
+                            <span className="text-gray-400">{item.label}</span>
+                            <b className="text-white">{item.value.toLocaleString("fa-IR")}</b>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                            <div className={`h-full rounded-full ${item.color} transition-all duration-500`} style={{ width: `${Math.min(100, (item.value / cacheChartMax) * 100)}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div className="rounded-lg border border-white/5 bg-black/20 p-3">
                       <div className="mb-3 flex items-center gap-2 text-xs font-bold text-gray-200"><Server className="h-4 w-4 text-blue-300"/> منابع محیط اجرا</div>
@@ -2597,70 +2616,6 @@ const handleDeleteSub = async (subId: number) => {
                 </div>
               </div>
             </div>
-          </div>
-        )}
-
-        {activeTab === "guide" && (
-          <div className="space-y-4">
-            <div className="rounded-xl border border-[#d6ad60]/25 bg-[#0b151f] p-4">
-              <h2 className="flex items-center gap-2 text-base font-bold text-[#d6ad60]"><Info className="h-5 w-5"/> راهنمای عملیاتی مدیر TradeMun</h2>
-              <p className="mt-2 text-xs leading-6 text-gray-300">این راهنما برای کنترل روزمره، تشخیص زودهنگام خطا و انجام عملیات کم‌خطر است. وضعیت‌های این صفحه فقط از داده‌های قابل مشاهده گزارش می‌شوند؛ «تنظیم بودن» پیام‌رسان به معنی تضمین تحویل پیام نیست.</p>
-            </div>
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <details open className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
-                <summary className="cursor-pointer text-sm font-bold text-white">۱. بررسی سلامت سیستم</summary>
-                <ul className="mt-3 list-disc space-y-2 pr-5 text-xs leading-6 text-gray-300">
-                  <li>در تب ابزارها، مرکز پایش را باز کنید و بروزرسانی بزنید.</li>
-                  <li>دیتابیس باید پاسخ SELECT 1 موفق بدهد؛ فضای دیسک باید کافی باشد.</li>
-                  <li>Scheduler با heartbeat هر ۶۰ ثانیه پایش می‌شود. اگر بیش از ۳ دقیقه قدیمی بود، وضعیت Worker و لاگ‌های سرور باید بررسی شود.</li>
-                  <li>مصرف RAM این صفحه مربوط به محیط API است؛ از آن برای نتیجه‌گیری درباره RAM کانتینر Scheduler یا دیتابیس استفاده نکنید.</li>
-                </ul>
-              </details>
-              <details className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
-                <summary className="cursor-pointer text-sm font-bold text-white">۲. بک‌آپ و بازیابی</summary>
-                <ul className="mt-3 list-disc space-y-2 pr-5 text-xs leading-6 text-gray-300">
-                  <li>بک‌آپ خودکار هر روز ساعت ۰۴:۳۰ به وقت تهران ساخته می‌شود و فایل‌های قدیمی‌تر از ۶۰ روز پس از موفقیت بک‌آپ جدید پاک می‌شوند.</li>
-                  <li>برای بک‌آپ دستی از دکمه بک‌آپ جدید استفاده کنید؛ فایل در فهرست همین بخش ظاهر می‌شود.</li>
-                  <li>وجود فایل به‌تنهایی کافی نیست؛ پیش از هر بازیابی، فایل را دانلود و نگهداری امن کنید.</li>
-                  <li>بازیابی دیتابیس عملیات حساس است؛ فقط با توقف سرویس‌های لازم، داشتن نسخه پشتیبان سالم و برنامه بازگشت انجام شود.</li>
-                </ul>
-              </details>
-              <details className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
-                <summary className="cursor-pointer text-sm font-bold text-white">۳. پاک‌سازی امن حافظه</summary>
-                <ul className="mt-3 list-disc space-y-2 pr-5 text-xs leading-6 text-gray-300">
-                  <li>دکمه پاک‌سازی امن فقط ورودی‌های منقضی‌شده کش را حذف می‌کند و کش‌های فعال را نگه می‌دارد.</li>
-                  <li>عدد اشیای جمع‌آوری‌شده معادل بایت‌های آزادشده نیست؛ ممکن است RSS پس از پاک‌سازی کاهش پیدا نکند.</li>
-                  <li>برای این کار نیازی به ری‌استارت کانتینر، خالی‌کردن کامل کش یا اجرای Docker prune نیست.</li>
-                </ul>
-              </details>
-              <details className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
-                <summary className="cursor-pointer text-sm font-bold text-white">۴. تلگرام و بله</summary>
-                <ul className="mt-3 list-disc space-y-2 pr-5 text-xs leading-6 text-gray-300">
-                  <li>این بخش فقط وجود تنظیمات توکن و شناسه مقصد را کنترل می‌کند و پیام آزمایشی ارسال نمی‌کند.</li>
-                  <li>اگر پیام ارسال نمی‌شود، تنظیمات محیطی، دسترسی ربات به کانال/گروه و خطاهای لاگ سرویس را بررسی کنید.</li>
-                  <li>توکن ربات را در اسکرین‌شات، تیکت یا لاگ عمومی قرار ندهید و برای تست، پیام واقعی به کانال منتشر نکنید.</li>
-                </ul>
-              </details>
-              <details className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
-                <summary className="cursor-pointer text-sm font-bold text-white">۵. حالت تعمیرات و عملیات حساس</summary>
-                <ul className="mt-3 list-disc space-y-2 pr-5 text-xs leading-6 text-gray-300">
-                  <li>حالت تعمیرات دسترسی کاربران را تحت تأثیر قرار می‌دهد؛ فقط هنگام نگهداری برنامه‌ریزی‌شده فعال کنید.</li>
-                  <li>حذف بک‌آپ، بازیابی دیتابیس، تغییر اشتراک یا حذف اطلاعات را با بررسی دو مرحله‌ای انجام دهید.</li>
-                  <li>زمان‌بندی اسکن‌ها، فیلترهای کیفیت سیگنال و تنظیمات ارسال را بدون بررسی اثر و تأیید جداگانه تغییر ندهید.</li>
-                </ul>
-              </details>
-              <details className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
-                <summary className="cursor-pointer text-sm font-bold text-white">۶. چک‌لیست روزانه مدیر</summary>
-                <ol className="mt-3 list-decimal space-y-2 pr-5 text-xs leading-6 text-gray-300">
-                  <li>سلامت API و دیتابیس را بررسی کنید.</li>
-                  <li>heartbeat و آخرین اجرای Scheduler را کنترل کنید.</li>
-                  <li>سن آخرین بک‌آپ و فضای آزاد دیسک را بررسی کنید.</li>
-                  <li>وضعیت تنظیمات تلگرام و بله و خطاهای ارسال را بررسی کنید.</li>
-                  <li>در صورت هشدار، قبل از هر اقدام مخرب گزارش و لاگ مربوطه را نگهداری کنید.</li>
-                </ol>
-              </details>
-            </div>
-            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-xs leading-6 text-amber-200">اصل ایمنی: این پنل برای مشاهده و عملیات کم‌خطر طراحی شده است. پاک‌سازی کامل کش، حذف دسته‌جمعی داده‌ها، ری‌استارت خودکار سرویس و تغییر زمان‌بندی اسکن‌ها عمداً به‌عنوان دکمه سریع اضافه نشده‌اند.</div>
           </div>
         )}
 
