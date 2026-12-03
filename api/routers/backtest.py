@@ -148,7 +148,7 @@ def _reset_range(start_at: datetime, end_at: datetime):
     end_utc = end_at.astimezone(timezone.utc)
     if start_utc < datetime(2026, 12, 2, tzinfo=timezone.utc):
         raise HTTPException(status_code=400, detail="حذف قبل از 2026-12-02 مجاز نیست")
-    if end_utc <= start_utc:
+    if end_utc <= start_utc or end_utc > datetime.now(timezone.utc):
         raise HTTPException(status_code=400, detail="بازه زمانی نامعتبر است")
     return start_utc, end_utc
 
