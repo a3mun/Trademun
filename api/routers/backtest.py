@@ -2,10 +2,12 @@
 
 import logging
 import secrets
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlmodel import Session, select
+from sqlalchemy import func
 from api.models import SignalLog, SiteStatsOverride
 from api.database import get_session
 from api.deps import rate_limit_for, require_access
@@ -128,8 +130,7 @@ async def backtest_run():
         return {"ok": False, "error": str(e), "checked": 0, "updated": 0, "errors": 1}
 
 
-@router.delete("/reset")
-async def backtest_reset(request: Request, session: Session = Depends(get_session)):
+def _require_reset_admin(request: Request) -> None:
     admin_key = (settings.ADMIN_API_KEY or "").strip()
     if not admin_key:
         raise HTTPException(status_code=503, detail="کلید ادمین تنظیم نشده")
@@ -138,12 +139,78 @@ async def backtest_reset(request: Request, session: Session = Depends(get_sessio
         raise HTTPException(status_code=401, detail="X-API-Key لازم است")
     if not secrets.compare_digest(provided.encode("utf-8"), admin_key.encode("utf-8")):
         raise HTTPException(status_code=403, detail="کلید معتبر نیست")
-    rows = session.exec(select(SignalLog)).all()
-    count = len(rows)
-    for r in rows:
-        session.delete(r)
+
+
+def _reset_range(start_at: datetime, end_at: datetime):
+    if start_at.tzinfo is None or end_at.tzinfo is None:
+        raise HTTPException(status_code=422, detail="تاریخ‌ها باید timezone داشته باشند")
+    start_utc = start_at.astimezone(timezone.utc)
+    end_utc = end_at.astimezone(timezone.utc)
+    if start_utc < datetime(2026, 12, 2, tzinfo=timezone.utc):
+        raise HTTPException(status_code=400, detail="حذف قبل از 2026-12-02 مجاز نیست")
+    if end_utc <= start_utc:
+        raise HTTPException(status_code=400, detail="بازه زمانی نامعتبر است")
+    return start_utc, end_utc
+
+
+@router.get("/reset/preview")
+async def backtest_reset_preview(
+    request: Request,
+    start_at: datetime = Query(...),
+    end_at: datetime = Query(...),
+    session: Session = Depends(get_session),
+):
+    _require_reset_admin(request)
+    start_utc, end_utc = _reset_range(start_at, end_at)
+    rows = session.exec(
+        select(SignalLog)
+        .where(SignalLog.timestamp >= start_utc)
+        .where(SignalLog.timestamp < end_utc)
+    ).all()
+    return {
+        "ok": True,
+        "start_at": start_utc.isoformat(),
+        "end_at": end_utc.isoformat(),
+        "matched": len(rows),
+        "preserved_before": session.exec(
+            select(func.count()).select_from(SignalLog).where(SignalLog.timestamp < start_utc)
+        ).one(),
+        "preserved_after": session.exec(
+            select(func.count()).select_from(SignalLog).where(SignalLog.timestamp >= end_utc)
+        ).one(),
+    }
+
+
+@router.delete("/reset")
+async def backtest_reset(
+    request: Request,
+    start_at: datetime = Query(...),
+    end_at: datetime = Query(...),
+    expected_count: int = Query(..., ge=0),
+    session: Session = Depends(get_session),
+):
+    _require_reset_admin(request)
+    start_utc, end_utc = _reset_range(start_at, end_at)
+    rows = session.exec(
+        select(SignalLog)
+        .where(SignalLog.timestamp >= start_utc)
+        .where(SignalLog.timestamp < end_utc)
+    ).all()
+    if len(rows) != expected_count:
+        raise HTTPException(
+            status_code=409,
+            detail="تعداد سیگنال‌ها پس از پیش‌نمایش تغییر کرده؛ دوباره پیش‌نمایش بگیرید",
+        )
+    for row in rows:
+        session.delete(row)
     session.commit()
-    return {"ok": True, "deleted": count}
+    return {
+        "ok": True,
+        "deleted": len(rows),
+        "preserved_before": True,
+        "range_start": start_utc.isoformat(),
+        "range_end": end_utc.isoformat(),
+    }
 
 
 @router.get("/by-strategy")
