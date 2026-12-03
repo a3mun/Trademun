@@ -369,7 +369,9 @@ def _signal_outcome(r: SignalLog) -> str:
         return "tp1"
     if reason == "sl_hit":
         return "sl"
-    if reason == "timeout":
+    # Expired rows are timeouts, even if legacy versions also populated result.
+    # This prevents old timeout outcomes from being promoted into TP/SL counts.
+    if reason == "timeout" or r.expired:
         if r.expired_bias in ("win", "loss", "flat"):
             return f"timeout_{r.expired_bias}"
         return "timeout_unknown"
@@ -380,10 +382,6 @@ def _signal_outcome(r: SignalLog) -> str:
         return "tp_full"
     if r.result == "win" or (r.tp_hit_level or 0) >= 1:
         return "tp1"
-    if r.expired:
-        if r.expired_bias in ("win", "loss", "flat"):
-            return f"timeout_{r.expired_bias}"
-        return "timeout_unknown"
     return "pending"
 
 
