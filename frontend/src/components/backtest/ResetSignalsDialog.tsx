@@ -65,7 +65,7 @@ function ResetDialogBody({
     setPreview(null);
     try {
       const res = await api.get("/backtest/reset/preview", {
-        params: { start_at: RESET_START, end_at: new Date().toISOString() },
+        params: { start_at: RESET_START },
         headers: { "X-API-Key": passcode.trim() },
       });
       setPreview(res.data);
