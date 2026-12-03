@@ -523,11 +523,11 @@ def get_site_stats(
     limit: int = 200,
 ) -> dict:
     """
-    آمار عمومی سایت بر پایه حداکثر ۲۰۰ سیگنال بسته‌شده اخیر.
+    آمار عمومی سایت بر پایه حداکثر ۵۰۰ سیگنال بسته‌شده اخیر.
     شاخص اصلی: لمس TP1 یا TP کامل؛ خروج‌های timeout جدا گزارش می‌شوند.
     overrideهای قدیمی فقط در نمای کلی و بدون فیلتر اعمال می‌شوند.
     """
-    limit = max(50, min(int(limit or 200), 200))
+    limit = max(50, min(int(limit or 500), 500))
     with Session(engine) as session:
         rows = _fetch_closed_rows(
             session,
