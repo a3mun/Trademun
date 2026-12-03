@@ -13,6 +13,7 @@ services/signal_recorder.py
 """
 
 import json
+import math
 import logging
 from datetime import datetime, timezone, timedelta
 
@@ -240,19 +241,38 @@ def record_signal(
         logger.debug(f"[Recorder] ⏭ {ticker} {tf_name}: price={price} نامعتبر")
         return False
 
-    # 🔴 فاز ۱۵: برای اسکالپ و سوئینگ، is_worthwhile نادیده گرفته میشه
-    if is_worthwhile is False and strategy == "position":
-        if confidence < strong_bypass:
-            logger.debug(
-                f"[Recorder] ⏭ {ticker} {tf_name}: is_worthwhile=False "
-                f"(R:R پایین) — conf={confidence}% < {strong_bypass}% "
-                f"(استراتژی={strategy})"
-            )
-            return False
-
-    if not sl_tp or not sl_tp.get("sl") or not sl_tp.get("tp"):
+    if not sl_tp or sl_tp.get("sl") is None or sl_tp.get("tp") is None:
         logger.debug(
             f"[Recorder] ⏭ {ticker} {tf_name}: sl/tp تعریف نشده (sl_tp={sl_tp})"
+        )
+        return False
+
+    # اعتبارسنجی هندسه معامله و هر دو R:R پیش از ثبت در دیتابیس/ارسال.
+    try:
+        entry_f, sl_f, tp_f = float(price), float(sl_tp["sl"]), float(sl_tp["tp"])
+        rr_f, rr_net_f = float(rr), float(rr_net)
+    except (TypeError, ValueError):
+        logger.debug(f"[Recorder] ⏭ {ticker} {tf_name}: R:R یا قیمت نامعتبر")
+        return False
+
+    if not all(math.isfinite(v) and v > 0 for v in (entry_f, sl_f, tp_f, rr_f, rr_net_f)):
+        logger.debug(f"[Recorder] ⏭ {ticker} {tf_name}: R:R یا قیمت غیرمثبت/غیرمعتبر")
+        return False
+
+    valid_geometry = (
+        sl_f < entry_f < tp_f if direction == "long"
+        else tp_f < entry_f < sl_f if direction == "short"
+        else False
+    )
+    if not valid_geometry:
+        logger.debug(f"[Recorder] ⏭ {ticker} {tf_name}: ترتیب Entry/SL/TP با جهت معامله ناسازگار است")
+        return False
+
+    if is_worthwhile is False and confidence < strong_bypass:
+        logger.debug(
+            f"[Recorder] ⏭ {ticker} {tf_name}: is_worthwhile=False "
+            f"(R:R/هزینه نامناسب) — conf={confidence}% < {strong_bypass}% "
+            f"(استراتژی={strategy})"
         )
         return False
 

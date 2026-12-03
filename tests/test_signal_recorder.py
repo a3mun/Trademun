@@ -65,6 +65,10 @@ def _kwargs(ticker: str, **overrides):
         sl_tp={"sl": 95.0, "tp": 110.0, "type": "LONG"},
         direction="long",
         confidence=70,
+        rr=2.0,
+        rr_net=1.5,
+        is_worthwhile=True,
+        timeframe_viable=True,
     )
     base.update(overrides)
     return base
@@ -281,6 +285,29 @@ class TestValidation:
         t = f"{TEST_PREFIX}-PRICE"
         assert record_signal(**_kwargs(t, price=bad_price)) is False
         assert _count(t) == 0
+
+    def test_negative_net_rr_is_rejected(self):
+        t = f"{TEST_PREFIX}-NEG-RR"
+        assert record_signal(**_kwargs(t, rr_net=-0.1)) is False
+        assert _count(t) == 0
+
+    def test_zero_or_missing_rr_is_rejected(self):
+        t = f"{TEST_PREFIX}-ZERO-RR"
+        assert record_signal(**_kwargs(t, rr_net=0.0)) is False
+        assert _count(t) == 0
+
+    def test_entry_sl_tp_must_match_direction(self):
+        t = f"{TEST_PREFIX}-BAD-GEOMETRY"
+        assert record_signal(
+            **_kwargs(t, sl_tp={"sl": 105.0, "tp": 110.0, "type": "LONG"})
+        ) is False
+        assert _count(t) == 0
+
+    def test_low_quality_swing_blocked_but_strong_bypass_kept(self):
+        weak = f"{TEST_PREFIX}-LOW-QUALITY"
+        strong = f"{TEST_PREFIX}-STRONG-BYPASS"
+        assert record_signal(**_kwargs(weak, confidence=69, is_worthwhile=False)) is False
+        assert record_signal(**_kwargs(strong, confidence=70, is_worthwhile=False)) is True
 
     def test_trap_extraction_from_non_dict_values(self):
         """مقادیر غیر-dict در traps نباید کرش کنند"""

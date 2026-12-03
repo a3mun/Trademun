@@ -368,6 +368,12 @@ def set_negative(
         else:
             _permanent_negative.discard(key)
 
+        # هم‌سقف با کش منفی نگه‌دار؛ کلیدهای evict/منقضی نباید
+        # در set دائمی باقی بمانند و حافظه را به‌مرور رشد دهند.
+        if len(_permanent_negative) > _negative_cache._max_size:
+            active_keys = set(_negative_cache._store)
+            _permanent_negative.intersection_update(active_keys)
+
 
 def is_permanent_failure(key: str) -> bool:
     """آیا این شکست «قطعی» بود (نه موقت)؟"""

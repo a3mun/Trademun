@@ -15,6 +15,7 @@ services/notifier.py
 """
 
 import json
+import math
 import logging
 import time
 from datetime import datetime
@@ -48,23 +49,80 @@ _TF_COOLDOWN_SEC = {
     "۱ ساعت": 1200,
     "روزانه": 3600,
 }
-_DEFAULT_COOLDOWN = 300
+# جلوگیری محافظه‌کارانه از سیگنال هم‌جهت یک دارایی که با نماد/صرافی/TF
+# متفاوت در چند دقیقه‌ی متوالی تکرار می‌شود. اسکن‌ها و ثبت تاریخچه دست‌نخورده‌اند.
+_CROSS_SOURCE_COOLDOWN_SEC = 300
+_ASSET_QUOTES = frozenset({"USD", "USDT", "USDC", "IRT", "TMN", "RLS"})
 
 _last_sent: dict[str, dict[str, float]] = {"telegram": {}, "bale": {}}
+
+
+def _notification_asset_key(ticker: str, source: str = "") -> str:
+    raw = str(ticker or "").strip().upper()
+    if source == "forex":
+        return raw
+    parts = [part for part in raw.replace("_", "-").replace("/", "-").split("-") if part]
+    if len(parts) >= 2 and parts[-1] in _ASSET_QUOTES:
+        return parts[0]
+    return raw
+
+
+def _notification_group_key(signal: dict) -> str:
+    asset = _notification_asset_key(signal.get("ticker", ""), signal.get("source", ""))
+    return "@asset|{}|{}|{}|{}|{}".format(
+        asset,
+        signal.get("direction", ""),
+        signal.get("strategy", "swing"),
+        signal.get("market_type", ""),
+        signal.get("risk_profile", ""),
+    )
+
+
+def _mark_signal_sent(signal: dict, channel: str) -> None:
+    channel_dict = _last_sent.setdefault(channel, {})
+    exact_key = "{}|{}|{}|{}|{}|{}".format(
+        signal.get("ticker", ""),
+        signal.get("tf", ""),
+        signal.get("strategy", "swing"),
+        signal.get("direction", ""),
+        signal.get("market_type", ""),
+        signal.get("risk_profile", ""),
+    )
+    now = time.time()
+    channel_dict[exact_key] = now
+    channel_dict[_notification_group_key(signal)] = now
 
 
 def _is_recent_duplicate(signal: dict, channel: str) -> bool:
     ticker = signal.get("ticker", "")
     tf = signal.get("tf", "")
     strategy = signal.get("strategy", "swing")
-    key = f"{ticker}|{tf}|{strategy}"
-    cooldown = _TF_COOLDOWN_SEC.get(tf, _DEFAULT_COOLDOWN)
+    exact_key = "{}|{}|{}|{}|{}|{}".format(
+        ticker, tf, strategy, signal.get("direction", ""),
+        signal.get("market_type", ""), signal.get("risk_profile", "")
+    )
+    group_key = _notification_group_key(signal)
     now = time.time()
-    channel_dict = _last_sent.get(channel, {})
-    if key in channel_dict and now - channel_dict[key] < cooldown:
+    channel_dict = _last_sent.setdefault(channel, {})
+
+    # پاک‌سازی فرصت‌طلبانه‌ی کلیدهای منقضی برای جلوگیری از رشد بی‌نهایت حافظه.
+    max_age = max(max(_TF_COOLDOWN_SEC.values()), _CROSS_SOURCE_COOLDOWN_SEC)
+    for old_key, sent_at in list(channel_dict.items()):
+        if now - sent_at >= max_age:
+            channel_dict.pop(old_key, None)
+
+    cooldown = _TF_COOLDOWN_SEC.get(tf, _DEFAULT_COOLDOWN)
+    exact_at = channel_dict.get(exact_key)
+    if exact_at is not None and now - exact_at < cooldown:
+        logger.info(f"[Notifier/{channel}] ⏭ تکراری دقیق: {ticker} {tf} {strategy}")
+        return True
+
+    group_at = channel_dict.get(group_key)
+    if group_at is not None and now - group_at < _CROSS_SOURCE_COOLDOWN_SEC:
         logger.info(
-            f"[Notifier/{channel}] ⏭ تکراری: {ticker} {tf} {strategy} "
-            f"(cooldown {cooldown}s)"
+            f"[Notifier/{channel}] ⏭ تکرار دارایی: "
+            f"{_notification_asset_key(ticker, signal.get('source', ''))} "
+            f"(source/TF متفاوت، {_CROSS_SOURCE_COOLDOWN_SEC}s)"
         )
         return True
     return False
@@ -80,6 +138,30 @@ def _should_skip(signal: dict, channel: str) -> bool:
 
     if direction not in ("long", "short"):
         logger.debug(f"[Notifier/{channel}] ⏭ {ticker} {tf}: جهت {direction} خنثی")
+        return True
+
+    # دفاع دوم در مرز ارسال: فقط RR خام/خالص مثبت و هندسه‌ی معتبر پذیرفته شود.
+    rr_raw = signal.get("rr")
+    if rr_raw is None:
+        rr_raw = signal.get("rr_gross")
+    try:
+        entry_f = float(signal.get("price"))
+        sl_f = float(signal.get("sl"))
+        tp_f = float(signal.get("tp"))
+        rr_raw_f = float(rr_raw)
+        rr_net_f = float(signal.get("rr_net"))
+    except (TypeError, ValueError):
+        logger.info(f"[Notifier/{channel}] ⏭ {ticker} {tf}: R:R یا قیمت ناقص")
+        return True
+    if not all(math.isfinite(v) and v > 0 for v in (entry_f, sl_f, tp_f, rr_raw_f, rr_net_f)):
+        logger.info(f"[Notifier/{channel}] ⏭ {ticker} {tf}: R:R یا قیمت نامعتبر")
+        return True
+    valid_geometry = (
+        sl_f < entry_f < tp_f if direction == "long"
+        else tp_f < entry_f < sl_f
+    )
+    if not valid_geometry:
+        logger.info(f"[Notifier/{channel}] ⏭ {ticker} {tf}: ترتیب Entry/SL/TP نامعتبر")
         return True
 
     min_conf = _get_min_confidence_telegram(strategy)
@@ -113,12 +195,10 @@ def _should_skip(signal: dict, channel: str) -> bool:
         )
         return False
 
-    if strategy in ("scalp", "swing"):
-        return False
-
     if signal.get("is_worthwhile") is False:
         logger.debug(
-            f"[Notifier/{channel}] ⏭ {ticker} {tf}: is_worthwhile=False ({strategy})"
+            f"[Notifier/{channel}] ⏭ {ticker} {tf}: "
+            f"is_worthwhile=False ({strategy})"
         )
         return True
 
@@ -311,9 +391,13 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         "روزانه": "1d",
     }.get(signal.get("tf", ""), signal.get("tf", ""))
 
-    # قیمت‌ها
-    rr_val = signal.get("rr_net") or signal.get("rr", 0) or 0
-    rr_str = f"{rr_val:.2f}"
+    # R:R خام و خالص جداگانه؛ صفر/None نباید با مقدار جایگزین اشتباه شود.
+    rr_raw_val = signal.get("rr")
+    if rr_raw_val is None:
+        rr_raw_val = signal.get("rr_gross")
+    rr_net_val = signal.get("rr_net")
+    rr_raw_str = f"{float(rr_raw_val):.2f}"
+    rr_net_str = f"{float(rr_net_val):.2f}"
     price_str = _format_price(signal.get("price", 0))
     tp_str = _format_price(signal.get("tp", 0))
     sl_str = _format_price(signal.get("sl", 0))
@@ -368,7 +452,8 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
             f"ورود: <code>{price_str}</code>\n"
             f"حد سود: <code>{tp_str}</code>\n"
             f"حد ضرر: <code>{sl_str}</code>\n"
-            f"ریسک به ریوارد: <b>{rr_str}</b>"
+            f"R:R خام: <b>{rr_raw_str}</b>\n"
+            f"R:R خالص: <b>{rr_net_str}</b>"
         )
         if tp_ladder:
             # tp_ladder رو داخل blockquote قرار می‌دیم (بدون \n\n اضافی)
@@ -382,7 +467,8 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
             f"ورود: {price_str}\n"
             f"حد سود: {tp_str}\n"
             f"حد ضرر: {sl_str}\n"
-            f"ریسک به ریوارد: {rr_str}"
+            f"R:R خام: {rr_raw_str}\n"
+            f"R:R خالص: {rr_net_str}"
         )
         if tp_ladder:
             prices_block = f"{prices_body}{tp_ladder}"
@@ -460,9 +546,7 @@ def send_telegram(signal: dict) -> bool:
     try:
         resp = requests.post(url, json=payload, timeout=15)
         if resp.status_code == 200:
-            _last_sent.setdefault("telegram", {})[
-                f"{signal.get('ticker', '')}|{signal.get('tf', '')}|{signal.get('strategy', 'swing')}"
-            ] = time.time()
+            _mark_signal_sent(signal, "telegram")
             logger.info(
                 f"[Notifier/telegram] ✅ {signal.get('ticker')} "
                 f"{signal.get('tf')} {signal.get('strategy')} {signal.get('confidence')}%"
@@ -505,9 +589,7 @@ def send_bale(signal: dict) -> bool:
     try:
         resp = requests.post(url, json=payload, timeout=15)
         if resp.status_code == 200:
-            _last_sent.setdefault("bale", {})[
-                f"{signal.get('ticker', '')}|{signal.get('tf', '')}|{signal.get('strategy', 'swing')}"
-            ] = time.time()
+            _mark_signal_sent(signal, "bale")
             logger.info(
                 f"[Notifier/bale] ✅ {signal.get('ticker')} "
                 f"{signal.get('tf')} {signal.get('strategy')} {signal.get('confidence')}%"
