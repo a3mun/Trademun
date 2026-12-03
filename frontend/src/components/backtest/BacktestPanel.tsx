@@ -21,7 +21,7 @@ export function BacktestPanel() {
   const [source, setSource] = useState("");
   const [profile, setProfile] = useState("");
   const [time, setTime] = useState("all");
-  const [limit, setLimit] = useState(500);
+  const [limit, setLimit] = useState(200);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   return (
