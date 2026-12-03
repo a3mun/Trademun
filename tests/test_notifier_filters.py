@@ -88,6 +88,29 @@ def test_opposite_direction_is_not_suppressed_by_asset_cooldown():
     assert not notifier._is_recent_duplicate(opposite, "telegram")
 
 
-def test_price_formatter_preserves_fractional_precision():
-    assert notifier._format_price(93.327) == "93.327"
-    assert notifier._format_price(1234.5678) == "1,234.5678"
+def test_price_formatter_uses_market_appropriate_precision():
+    assert notifier._format_price(16100000000.0, "BTC-IRT") == "16,100,000,000"
+    assert notifier._format_price(15670256832.694828, "BTC-IRT") == "15,670,256,833"
+    assert notifier._format_price(96250.357, "BTC-USDT") == "96,250.36"
+    assert notifier._format_price(0.055, "DOGE-USDT") == "0.055"
+    assert notifier._format_price(0.00001234, "SHIB-USDT") == "0.00001234"
+
+
+def test_message_formats_entry_targets_and_tp_ladder_consistently():
+    signal = _signal(
+        ticker="BTC-IRT",
+        price=16100000000,
+        tp=15670256832.694828,
+        sl=16400820217.11362,
+        tp_levels={
+            "tp1": 15958184754.789293,
+            "tp2": 15816369509.578587,
+            "tp3": 15670256832.694828,
+        },
+    )
+    message = notifier._build_message(signal, is_telegram=False)
+    assert "ورود: 16,100,000,000" in message
+    assert "حد سود: 15,670,256,833" in message
+    assert "حد ضرر: 16,400,820,217" in message
+    assert "TP1: 15,958,184,755" in message
+    assert "TP2: 15,816,369,510" in message
