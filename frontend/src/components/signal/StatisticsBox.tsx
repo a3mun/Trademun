@@ -79,9 +79,10 @@ function Breakdown({ title, rows, labels, order }: { title: string; rows: Record
           const barColor = getBarColor(rate);
           const wins = item.tp1_hits || 0;
           const losses = item.sl_hits || 0;
-          const timeoutWins = item.timeout_wins || 0;
-          const timeoutLosses = item.timeout_losses || 0;
-          const neutrals = item.flat || 0;
+          const neutrals =
+            (item.timeout_wins || 0) +
+            (item.timeout_losses || 0) +
+            (item.flat || 0);
 
           return (
             <div key={key} className="space-y-1">
@@ -96,10 +97,6 @@ function Breakdown({ title, rows, labels, order }: { title: string; rows: Record
                 <span className="text-emerald-400/75">برد {count(wins)}</span>
                 <span>·</span>
                 <span className="text-rose-400/75">باخت {count(losses)}</span>
-                <span>·</span>
-                <span className="text-emerald-400/80">تایم‌اوت مثبت {count(timeoutWins)}</span>
-                <span>·</span>
-                <span className="text-orange-400/80">تایم‌اوت منفی {count(timeoutLosses)}</span>
                 <span>·</span>
                 <span className="text-gray-400">خنثی {count(neutrals)}</span>
               </p>
