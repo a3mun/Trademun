@@ -611,7 +611,9 @@ def get_site_stats(
     timeout_wins = sum(1 for r in rows if r.expired and r.expired_bias == "win")
     timeout_losses = sum(1 for r in rows if r.expired and r.expired_bias == "loss")
     timeout_flats = sum(1 for r in rows if r.expired and r.expired_bias == "flat")
-    directional_denominator = tp_any_hits + sl_hits + timeout_wins + timeout_losses
+    # جهت/موفقیت باید بر تمام خروج‌های بسته سنجیده شود؛
+    # حذف timeout خنثی از مخرج، درصد را به‌صورت مصنوعی بالا می‌برد.
+    directional_denominator = len(rows)
     tp1_rate = (
         (tp_any_hits / directional_denominator * 100)
         if directional_denominator
@@ -667,7 +669,8 @@ def get_site_stats(
         tw = sum(1 for r in subset if r.expired and r.expired_bias == "win")
         tl = sum(1 for r in subset if r.expired and r.expired_bias == "loss")
         flat = sum(1 for r in subset if r.expired and r.expired_bias == "flat")
-        den = tp + sl + tw + tl
+        # همه خروج‌های بسته در مخرج هستند؛ timeout خنثی هم نتیجه محسوب می‌شود.
+        den = n
         return {
             "total": n,
             "tp1_hits": tp,
