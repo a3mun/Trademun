@@ -2542,6 +2542,7 @@ const handleDeleteSub = async (subId: number) => {
                         </div>
                         <div className="flex flex-wrap justify-between gap-2 text-gray-400"><span>مصرف حافظه پردازش API</span><b className="text-white">{formatBytes(systemHealth.process?.rss_bytes)}</b></div>
                         <div className="flex flex-wrap justify-between gap-2 text-gray-400"><span>تعداد هسته قابل مشاهده</span><b className="text-white">{systemHealth.host?.cpu_count ?? "—"}</b></div>
+                        <div className="flex flex-wrap justify-between gap-2 text-gray-400"><span>ورودی‌های کش (داده / تحلیل / قیمت / منفی)</span><b className="text-white">{systemHealth.caches ? [systemHealth.caches.market_data, systemHealth.caches.analysis, systemHealth.caches.quotes, systemHealth.caches.total].join(" / ") : "—"}</b></div>
                       </div>
                     </div>
                     <div className="rounded-lg border border-white/5 bg-black/20 p-3">
