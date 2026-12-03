@@ -57,7 +57,7 @@ const STRATEGY_OPTIONS = [{ v: "", label: "همه" }, { v: "scalp", label: "اس
 const PROFILE_OPTIONS = [{ v: "", label: "همه" }, { v: "aggressive", label: "جسورانه" }, { v: "conservative", label: "محتاطانه" }];
 const SOURCE_OPTIONS = [{ v: "", label: "همه" }, { v: "nobitex", label: "نوبیتکس" }, { v: "bitpin", label: "بیت‌پین" }, { v: "wallex", label: "والکس" }, { v: "tabdeal", label: "تبدیل" }];
 const TIME_OPTIONS = [{ v: "all", label: "همه" }, { v: "1d", label: "۱ روز" }, { v: "7d", label: "۷ روز" }, { v: "30d", label: "۳۰ روز" }];
-const LIMIT_OPTIONS = [{ v: 50, label: "۵۰ اخیر" }, { v: 100, label: "۱۰۰ اخیر" }, { v: 200, label: "۲۰۰ اخیر" }];
+const LIMIT_OPTIONS = [{ v: 50, label: "۵۰ اخیر" }, { v: 100, label: "۱۰۰ اخیر" }, { v: 200, label: "۲۰۰ اخیر" }, { v: 500, label: "۵۰۰ اخیر" }];
 
 type AnalyticsOutcome = "tp" | "sl" | "timeout_win" | "timeout_loss" | "flat" | "pending";
 interface AnalyticsSignal {
@@ -131,7 +131,7 @@ function DonutChart({ value, size = 110, strokeWidth = 14, color = "#22c55e", bg
 }
 
 interface Props { source?: string; profile?: string; time?: string; limit?: number; }
-export function BacktestStats({ source: initSource = "", profile: initProfile = "", time: initTime = "all", limit: initLimit = 200 }: Props) {
+export function BacktestStats({ source: initSource = "", profile: initProfile = "", time: initTime = "all", limit: initLimit = 500 }: Props) {
   const [source, setSource] = useState(initSource);
   const [profile, setProfile] = useState(initProfile);
   const [time, setTime] = useState(initTime);
@@ -151,6 +151,13 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
   const [resetOpen, setResetOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+
+  useEffect(() => {
+    setSource(initSource);
+    setProfile(initProfile);
+    setTime(initTime);
+    setDisplayLimit(initLimit);
+  }, [initSource, initProfile, initTime, initLimit]);
 
   const fetchAll = useCallback(async () => {
     try {
@@ -253,7 +260,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
 
       {stats && (
         <div className="grid grid-cols-5 gap-1 text-center">
-          <SummaryCard label="کل" value={(stats.tp_hits || 0) + (stats.sl_hits || 0) + (stats.timeout_wins || 0) + (stats.timeout_losses || 0) + (stats.pending || 0)} color="text-foreground" bg="bg-muted/10 border-border/40" />
+          <SummaryCard label="کل" value={(stats.total || 0) + (stats.pending || 0)} color="text-foreground" bg="bg-muted/10 border-border/40" />
           <SummaryCard label="برد (TP)" value={stats.tp_hits} color="text-emerald-400/80" bg="bg-emerald-500/5 border-emerald-500/15" />
           <SummaryCard label="باخت (SL)" value={stats.sl_hits} color="text-rose-400/80" bg="bg-rose-500/5 border-rose-500/15" />
           <SummaryCard label="در انتظار" value={stats.pending || 0} color="text-yellow-500" bg="bg-yellow-500/5 border-yellow-500/20" />
