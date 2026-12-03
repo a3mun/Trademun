@@ -2528,7 +2528,7 @@ const handleDeleteSub = async (subId: number) => {
                       { key: "disk", label: "فضای دیسک", value: systemHealth.checks?.disk?.ok, detail: `${formatBytes(systemHealth.disk?.free_bytes)} آزاد` },
                       { key: "backup", label: "بک‌آپ", value: systemHealth.checks?.backup?.ok, detail: systemHealth.backups?.latest_name ? `آخرین بک‌آپ: ${formatDuration(systemHealth.backups?.latest_age_seconds)}` : "بک‌آپ ثبت نشده" },
                       { key: "scheduler", label: "Scheduler", value: systemHealth.checks?.scheduler?.ok, detail: systemHealth.scheduler?.last_job_id ? `آخرین کار: ${systemHealth.scheduler.last_job_id}` : "هنوز heartbeat دریافت نشده" },
-                      { key: "notifications", label: "تنظیمات پیام‌رسان", value: systemHealth.checks?.notifications?.ok, detail: `تلگرام: ${systemHealth.notifications?.telegram_configured ? "تنظیم" : "تنظیم‌نشده"} · بله: ${systemHealth.notifications?.bale_configured ? "تنظیم" : "تنظیم‌نشده"}` },
+                      { key: "notifications", label: "تنظیمات پیام‌رسان", value: systemHealth.checks?.notifications?.ok, detail: `تلگرام: ${systemHealth.notifications?.telegram_configured ? "تنظیم" : "تنظیم‌نشده"} · بله: ${systemHealth.notifications?.bale_configured ? "تنظیم" : "تنظیم‌نشده"} · ارسال: ${systemHealth.notifications?.sending_enabled ? "فعال" : "خاموش"}` },
                     ].map((item) => (
                       <div key={item.key} className={`rounded-lg border p-3 ${item.value ? "border-emerald-500/20 bg-emerald-500/5" : "border-amber-500/20 bg-amber-500/5"}`}>
                         <div className="flex items-center justify-between gap-2">
@@ -2566,6 +2566,11 @@ const handleDeleteSub = async (subId: number) => {
                         <div className="flex justify-between gap-2 text-gray-400"><span>آخرین heartbeat Scheduler</span><b className="text-white">{systemHealth.scheduler?.heartbeat_age_seconds == null ? "نامشخص" : formatDuration(systemHealth.scheduler.heartbeat_age_seconds)} پیش</b></div>
                         <div className="flex justify-between gap-2 text-gray-400"><span>آخرین اجرای Scheduler</span><b className="text-white">{systemHealth.scheduler?.last_job_id || "—"} · {formatFaDateTime(systemHealth.scheduler?.last_job_at)}</b></div>
                         <div className="flex justify-between gap-2 text-gray-400"><span>وضعیت آخرین کار</span><b className={systemHealth.scheduler?.last_job_status === "error" ? "text-red-300" : "text-emerald-300"}>{systemHealth.scheduler?.last_job_status === "error" ? "خطا" : systemHealth.scheduler?.last_job_status === "success" ? "موفق" : "نامشخص"}</b></div>
+                        <div className="border-t border-white/5 pt-2 text-gray-400">نوبت‌های بعدی:</div>
+                        {(systemHealth.scheduler?.jobs || []).filter((job: any) => job.id !== "scheduler_heartbeat" && job.next_run_time).slice(0, 4).map((job: any) => (
+                          <div key={job.id} className="flex justify-between gap-2 text-gray-500"><span>{job.id}</span><b className="text-gray-300">{formatFaDateTime(job.next_run_time)}</b></div>
+                        ))}
+
 
                         <div className="flex justify-between gap-2 text-gray-400"><span>تعداد بک‌آپ‌ها</span><b className="text-white">{Number(systemHealth.backups?.count || 0).toLocaleString("fa-IR")}</b></div>
                         <div className="flex justify-between gap-2 text-gray-400"><span>حجم کل بک‌آپ‌ها</span><b className="text-white">{formatBytes(systemHealth.backups?.total_bytes)}</b></div>
