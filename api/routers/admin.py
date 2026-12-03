@@ -387,7 +387,7 @@ async def cleanup_expired_memory(admin: User = Depends(require_admin)):
     def read_memory():
         try:
             status = Path("/proc/self/status").read_text()
-            match = re.search(r"^VmRSS:\\s+(\\d+)\\s+kB", status, re.M)
+            match = re.search(r"^VmRSS:\s+(\d+)\s+kB", status, re.M)
             return int(match.group(1)) * 1024 if match else None
         except OSError:
             return None
