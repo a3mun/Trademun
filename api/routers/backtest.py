@@ -192,7 +192,7 @@ async def backtest_site_stats(
     confidence_bucket: str = Query(
         default="", pattern="^(|lt40|40_49|50_59|60_69|70p)$"
     ),
-    limit: int = Query(default=200, ge=50, le=200),
+    limit: int = Query(default=500, ge=50, le=500),
     session: Session = Depends(get_session),
 ):
     """آمار عمومی تجمیعی؛ فقط داده آماری، بدون افشای رکوردهای منفرد."""
