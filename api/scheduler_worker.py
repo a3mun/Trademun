@@ -182,7 +182,8 @@ def run_position_scan():
 
 def auto_backup():
     """بک‌آپ خودکار روزانه؛ نگهداری حداکثر ۶۰ روز."""
-    from api.database import engine, BASE_DIR, is_sqlite
+    from api.config import BASE_DIR
+    from api.database import engine, is_sqlite
     from services.backup import create_compressed_database_backup
 
     tehran_tz = ZoneInfo("Asia/Tehran")
@@ -213,7 +214,7 @@ def auto_backup():
 
 def write_scheduler_status(scheduler, event=None):
     """Persist a small, secret-free scheduler heartbeat for admin monitoring."""
-    from api.database import BASE_DIR
+    from api.config import BASE_DIR
 
     status_path = BASE_DIR / "data" / "scheduler_status.json"
     status_path.parent.mkdir(parents=True, exist_ok=True)
