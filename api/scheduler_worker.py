@@ -12,8 +12,10 @@ import logging
 import os
 import gzip
 import shutil
+import sqlite3
 import subprocess
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -178,21 +180,34 @@ def run_position_scan():
 
 
 def auto_backup():
-    """بک‌آپ خودکار هفتگی"""
+    """بک‌آپ خودکار روزانه؛ نگهداری حداکثر ۶۰ روز."""
     from api.database import engine, BASE_DIR
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    tehran_tz = ZoneInfo("Asia/Tehran")
+    timestamp = datetime.now(tehran_tz).strftime("%Y%m%d_%H%M%S")
+    backup_dir = BASE_DIR / "data" / "backups"
+    backup_dir.mkdir(parents=True, exist_ok=True)
     is_sqlite_db = engine.url.drivername.startswith("sqlite")
 
     raw_path = None
+    gz_path = None
     try:
         if is_sqlite_db:
             db_path = BASE_DIR / "data" / "trademun.db"
-            raw_path = BASE_DIR / "data" / f"temp_auto_{timestamp}.db"
-            shutil.copy2(db_path, raw_path)
+            if not db_path.exists():
+                raise FileNotFoundError(f"SQLite database not found: {db_path}")
+            raw_path = backup_dir / f"temp_auto_{timestamp}.db"
+            # SQLite online backup API produces a consistent snapshot while writes continue.
+            source_db = sqlite3.connect(str(db_path))
+            target_db = sqlite3.connect(str(raw_path))
+            try:
+                source_db.backup(target_db)
+            finally:
+                target_db.close()
+                source_db.close()
             ext = "db"
         else:
-            raw_path = BASE_DIR / "data" / f"temp_auto_{timestamp}.sql"
+            raw_path = backup_dir / f"temp_auto_{timestamp}.sql"
             user = engine.url.username
             dbname = engine.url.database
             cmd = ["pg_dump", "-U", str(user)]
@@ -209,20 +224,47 @@ def auto_backup():
                     cmd, stdout=dump_out, env=env, timeout=900, check=False
                 )
             if result.returncode != 0:
-                raise Exception("pg_dump failed")
+                raise RuntimeError("pg_dump failed")
             ext = "sql"
 
-        gz_path = BASE_DIR / "data" / f"Trademun_Backup_{timestamp}.{ext}.gz"
+        gz_path = backup_dir / f"Trademun_Backup_{timestamp}.{ext}.gz"
         with open(raw_path, "rb") as f_in:
             with gzip.open(gz_path, "wb") as f_out:
                 shutil.copyfileobj(f_in, f_out)
-        if raw_path.exists():
-            os.remove(raw_path)
-        logger.info(f"[AutoBackup] ✅ بک‌آپ خودکار ساخته شد: {gz_path.name}")
+        if not gz_path.exists() or gz_path.stat().st_size == 0:
+            raise RuntimeError("Backup archive is empty")
+
+        raw_path.unlink(missing_ok=True)
+
+        # Remove only Trademun backup archives older than 60 days, and only after
+        # a new backup has been written successfully.
+        cutoff = datetime.now(tehran_tz).timestamp() - (60 * 86400)
+        removed = 0
+        for old_backup in backup_dir.glob("Trademun_Backup_*.gz"):
+            if old_backup == gz_path:
+                continue
+            try:
+                if old_backup.stat().st_mtime < cutoff:
+                    old_backup.unlink()
+                    removed += 1
+            except OSError as cleanup_error:
+                logger.warning(
+                    "[AutoBackup] Could not remove old backup %s: %s",
+                    old_backup.name,
+                    cleanup_error,
+                )
+
+        logger.info(
+            "[AutoBackup] ✅ Backup created: %s | old backups removed: %s",
+            gz_path.name,
+            removed,
+        )
     except Exception as e:
-        logger.error(f"[AutoBackup] ❌ خطا: {e}")
+        logger.error(f"[AutoBackup] ❌ خطا: {e}", exc_info=True)
         if raw_path and raw_path.exists():
-            os.remove(raw_path)
+            raw_path.unlink(missing_ok=True)
+        if gz_path and gz_path.exists():
+            gz_path.unlink(missing_ok=True)
 
 
 def main():
@@ -270,10 +312,10 @@ def main():
         kwargs={"trigger": "scheduler"},
     )
 
-    # بک‌آپ خودکار هفتگی (شنبه‌ها ساعت ۳ بامداد)
+    # بک‌آپ خودکار هر روز ساعت ۰۴:۳۰ به وقت تهران
     scheduler.add_job(
         auto_backup,
-        CronTrigger(day_of_week="sat", hour=3, minute=0),
+        CronTrigger(hour=4, minute=30, timezone=ZoneInfo("Asia/Tehran")),
         id="auto_backup",
         max_instances=1,
         coalesce=True,
