@@ -4,7 +4,7 @@ cd /opt/trademun
 
 echo "📥 Pulling latest changes..."
 BEFORE=$(git rev-parse HEAD)
-git pull
+git pull --ff-only
 AFTER=$(git rev-parse HEAD)
 
 if [ "$BEFORE" = "$AFTER" ]; then
@@ -50,9 +50,6 @@ if [ "$NEED_CADDY" = true ]; then
     echo "🔄 Restarting Caddy..."
     docker compose restart caddy
 fi
-
-echo "🧹 Cleaning old images..."
-docker image prune -f
 
 echo ""
 echo "✅ Deploy complete!"
