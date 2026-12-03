@@ -157,11 +157,15 @@ def _reset_range(start_at: datetime, end_at: datetime):
 async def backtest_reset_preview(
     request: Request,
     start_at: datetime = Query(...),
-    end_at: datetime = Query(...),
     session: Session = Depends(get_session),
 ):
     _require_reset_admin(request)
-    start_utc, end_utc = _reset_range(start_at, end_at)
+    start_utc = start_at.astimezone(timezone.utc) if start_at.tzinfo else None
+    if start_utc is None or start_utc < datetime(2026, 12, 2, tzinfo=timezone.utc):
+        raise HTTPException(status_code=400, detail="تاریخ شروع باید timezone داشته و از 2026-12-02 زودتر نباشد")
+    end_utc = datetime.now(timezone.utc)
+    if end_utc <= start_utc:
+        raise HTTPException(status_code=400, detail="بازه زمانی نامعتبر است")
     rows = session.exec(
         select(SignalLog)
         .where(SignalLog.timestamp >= start_utc)
