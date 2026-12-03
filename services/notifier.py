@@ -393,13 +393,11 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         "روزانه": "1d",
     }.get(signal.get("tf", ""), signal.get("tf", ""))
 
-    # R:R خام و خالص جداگانه؛ صفر/None نباید با مقدار جایگزین اشتباه شود.
+    # فقط R:R خام در پیام‌رسان‌ها نمایش داده می‌شود.
     rr_raw_val = signal.get("rr")
     if rr_raw_val is None:
         rr_raw_val = signal.get("rr_gross")
-    rr_net_val = signal.get("rr_net")
     rr_raw_str = f"{float(rr_raw_val):.2f}"
-    rr_net_str = f"{float(rr_net_val):.2f}"
     price_str = _format_price(signal.get("price", 0))
     tp_str = _format_price(signal.get("tp", 0))
     sl_str = _format_price(signal.get("sl", 0))
@@ -454,8 +452,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
             f"ورود: <code>{price_str}</code>\n"
             f"حد سود: <code>{tp_str}</code>\n"
             f"حد ضرر: <code>{sl_str}</code>\n"
-            f"R:R خام: <b>{rr_raw_str}</b>\n"
-            f"R:R خالص: <b>{rr_net_str}</b>"
+            f"R:R: <b>{rr_raw_str}</b>"
         )
         if tp_ladder:
             # tp_ladder رو داخل blockquote قرار می‌دیم (بدون \n\n اضافی)
@@ -469,8 +466,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
             f"ورود: {price_str}\n"
             f"حد سود: {tp_str}\n"
             f"حد ضرر: {sl_str}\n"
-            f"R:R خام: {rr_raw_str}\n"
-            f"R:R خالص: {rr_net_str}"
+            f"R:R: {rr_raw_str}"
         )
         if tp_ladder:
             prices_block = f"{prices_body}{tp_ladder}"
