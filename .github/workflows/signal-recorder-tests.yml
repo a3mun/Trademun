@@ -25,7 +25,7 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install "pytest>=8.3" "sqlmodel>=0.0.22" "pydantic-settings>=2.6" "python-dotenv>=1.0" "requests>=2.32" "pandas>=2.2" "pandas-ta-classic>=0.3.0"
+          pip install "pytest>=8.3" "sqlmodel>=0.0.22" "pydantic-settings>=2.6" "python-dotenv>=1.0" "requests>=2.32" "pandas>=2.2" "pandas-ta-classic>=0.3.0" "beautifulsoup4>=4.12"
       - name: Run signal recorder tests
         run: |
           mkdir -p data

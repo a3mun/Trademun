@@ -83,7 +83,7 @@ class TestNetRR:
         # Long: TP باید بالای Entry و SL پایین آن باشد.
         assert compute_net_rr(100, 98, 96, 0.005) == {}
         # Short: TP باید پایین Entry و SL بالای آن باشد.
-        assert compute_net_rr(100, 98, 104, 0.005) == {}
+        assert compute_net_rr(100, 102, 104, 0.005) == {}
 
     def test_valid_short_geometry_is_supported(self):
         result = compute_net_rr(100, 102, 96, 0.005)
