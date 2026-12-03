@@ -237,7 +237,15 @@ def _format_price(price: float, ticker: str = "") -> str:
         return f"{decimal_value:,.0f}"
     if abs(value) >= 1:
         return f"{value:,.2f}".rstrip("0").rstrip(".")
-    formatted = f"{decimal_value:,f}"
+    # Keep sub-unit notification prices readable without changing stored/calculated values.
+    # Typical crypto prices use up to 6 decimals; very low-priced assets retain
+    # up to 8 decimals, while micro-priced assets keep their supplied precision.
+    if abs(value) >= 0.01:
+        formatted = f"{decimal_value:,.6f}"
+    elif abs(value) >= 0.0001:
+        formatted = f"{decimal_value:,.8f}"
+    else:
+        formatted = f"{decimal_value:,f}"
     if "." in formatted:
         formatted = formatted.rstrip("0").rstrip(".")
     return formatted if formatted not in ("-0", "") else "0"
