@@ -19,6 +19,7 @@ import math
 import logging
 import time
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 import requests
@@ -207,15 +208,38 @@ def _should_skip(signal: dict, channel: str) -> bool:
     return False
 
 
-def _format_price(price: float) -> str:
-    """Format prices without discarding meaningful fractional precision."""
+def _format_price(price: float, ticker: str = "") -> str:
+    """Format notification prices according to quote currency and price scale.
+
+    IRT/TMN/RLS markets are displayed as whole tomans/rials. Other prices
+    at or above one use at most two decimals; sub-unit prices retain their
+    meaningful supplied precision (without float-padding zeros).
+    """
     try:
         value = float(price)
-    except (TypeError, ValueError):
+        decimal_value = Decimal(str(price))
+    except (TypeError, ValueError, InvalidOperation):
         return "0"
-    if not math.isfinite(value):
+    if not math.isfinite(value) or not decimal_value.is_finite():
         return "0"
-    formatted = f"{value:,.8f}".rstrip("0").rstrip(".")
+
+    normalized_ticker = str(ticker or "").upper().replace("_", "-").replace("/", "-")
+    parts = [part for part in normalized_ticker.split("-") if part]
+    quote = parts[-1] if len(parts) >= 2 else ""
+    if not quote:
+        compact_ticker = normalized_ticker.replace("-", "")
+        quote = next(
+            (candidate for candidate in ("IRT", "TMN", "RLS") if compact_ticker.endswith(candidate)),
+            "",
+        )
+
+    if quote in {"IRT", "TMN", "RLS"}:
+        return f"{decimal_value:,.0f}"
+    if abs(value) >= 1:
+        return f"{value:,.2f}".rstrip("0").rstrip(".")
+    formatted = f"{decimal_value:,f}"
+    if "." in formatted:
+        formatted = formatted.rstrip("0").rstrip(".")
     return formatted if formatted not in ("-0", "") else "0"
 
 
@@ -402,9 +426,10 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
     if rr_raw_val is None:
         rr_raw_val = signal.get("rr_gross")
     rr_raw_str = f"{float(rr_raw_val):.2f}"
-    price_str = _format_price(signal.get("price", 0))
-    tp_str = _format_price(signal.get("tp", 0))
-    sl_str = _format_price(signal.get("sl", 0))
+    ticker = signal.get("ticker", "")
+    price_str = _format_price(signal.get("price", 0), ticker)
+    tp_str = _format_price(signal.get("tp", 0), ticker)
+    sl_str = _format_price(signal.get("sl", 0), ticker)
 
     # TP Ladder
     tp_levels = signal.get("tp_levels") or {}
@@ -416,9 +441,9 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
 
     tp_ladder = ""
     if tp_levels.get("tp1"):
-        tp1_s = _format_price(tp_levels.get("tp1", 0))
-        tp2_s = _format_price(tp_levels.get("tp2", 0))
-        tp3_s = _format_price(tp_levels.get("tp3", 0))
+        tp1_s = _format_price(tp_levels.get("tp1", 0), ticker)
+        tp2_s = _format_price(tp_levels.get("tp2", 0), ticker)
+        tp3_s = _format_price(tp_levels.get("tp3", 0), ticker)
         if is_telegram:
             tp_ladder = (
                 f"\n\n📊 <b>خروج پله‌ای:</b>\n"
@@ -443,7 +468,6 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
     hashtags = _get_hashtags(signal)
 
     # ticker و name
-    ticker = signal.get("ticker", "")
     name = signal.get("name", "")
 
     # ═══ ساخت هدر ═══
