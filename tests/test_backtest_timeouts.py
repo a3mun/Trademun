@@ -48,7 +48,7 @@ def _pending_signal(entry_time):
 
 @pytest.mark.parametrize(
     ("last_close", "expected_bias", "expected_pnl"),
-    [(110.0, "win", 10.0), (90.0, "loss", -10.0)],
+    [(110.0, "win", 10.0), (90.0, "loss", -10.0), (100.0, "flat", 0.0)],
 )
 def test_due_signal_is_recorded_as_positive_or_negative_timeout(
     monkeypatch, last_close, expected_bias, expected_pnl

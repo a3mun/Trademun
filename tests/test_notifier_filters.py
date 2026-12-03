@@ -114,3 +114,31 @@ def test_message_formats_entry_targets_and_tp_ladder_consistently():
     assert "حد ضرر: 16,400,820,217" in message
     assert "TP1: 15,958,184,755" in message
     assert "TP2: 15,816,369,510" in message
+
+
+def test_subunit_signal_prices_are_rounded_consistently_with_tp_ladder():
+    cases = [
+        ("XRP-USD", 0.84707, 0.965427, 0.6704177984073988, 0.788775, 0.73048, 0.670418, "0.670418"),
+        ("DOGE-USD", 0.0552, 0.06118110656576233, 0.04390235426467115, 0.051472, 0.047744, 0.043902, "0.043902"),
+    ]
+    for ticker, entry, sl, tp, tp1, tp2, tp3, expected_tp in cases:
+        signal = _signal(
+            ticker=ticker,
+            direction="short",
+            price=entry,
+            sl=sl,
+            tp=tp,
+            rr=1.5,
+            rr_net=1.2,
+            tp_levels={"tp1": tp1, "tp2": tp2, "tp3": tp3},
+        )
+        bale_message = notifier._build_message(signal, is_telegram=False)
+        telegram_message = notifier._build_message(signal, is_telegram=True)
+        assert f"حد سود: {expected_tp}" in bale_message
+        assert f"TP3: {expected_tp}" in bale_message
+        assert f"حد سود: <code>{expected_tp}</code>" in telegram_message
+        assert f"TP3: <code>{expected_tp}</code>" in telegram_message
+
+
+def test_micro_price_precision_is_preserved():
+    assert notifier._format_price(0.00001234, "SHIB-USDT") == "0.00001234"
