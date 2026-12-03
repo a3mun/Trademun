@@ -625,9 +625,9 @@ def get_site_stats(
     # tp_hits is the count of signals that reached at least TP1, not the sum of ladder levels.
     tp_any_hits = tp1_hits
     sl_hits = outcomes.count("sl")
-    timeout_wins = sum(1 for r in rows if r.expired and r.expired_bias == "win")
-    timeout_losses = sum(1 for r in rows if r.expired and r.expired_bias == "loss")
-    timeout_flats = sum(1 for r in rows if r.expired and r.expired_bias == "flat")
+    timeout_wins = outcomes.count("timeout_win")
+    timeout_losses = outcomes.count("timeout_loss")
+    timeout_flats = outcomes.count("timeout_flat")
     directional_denominator = tp_any_hits + sl_hits + timeout_wins + timeout_losses
     tp1_rate = (
         (tp_any_hits / directional_denominator * 100)
