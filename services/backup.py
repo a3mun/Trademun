@@ -27,8 +27,11 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             finally:
                 target.close()
                 source.close()
-            with sqlite3.connect(str(raw_path)) as verification_db:
+            verification_db = sqlite3.connect(str(raw_path))
+            try:
                 integrity = verification_db.execute("PRAGMA integrity_check").fetchone()
+            finally:
+                verification_db.close()
             if not integrity or integrity[0] != "ok":
                 raise RuntimeError("SQLite backup integrity check failed")
             extension = "db"
