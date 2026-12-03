@@ -356,18 +356,50 @@ def _fetch_closed_rows(
     return session.exec(stmt).all()
 
 
+def _signal_outcome(r: SignalLog) -> str:
+    """Return one mutually-exclusive outcome using the strongest stored evidence.
+
+    Explicit exit_reason is authoritative. Legacy rows fall back to result and
+    tp_hit_level; timeout direction is counted separately from TP/SL outcomes.
+    """
+    reason = str(r.exit_reason or "").strip().lower()
+    if reason == "tp_hit":
+        return "tp_full"
+    if reason == "tp1_hit":
+        return "tp1"
+    if reason == "sl_hit":
+        return "sl"
+    if reason == "timeout":
+        if r.expired_bias in ("win", "loss", "flat"):
+            return f"timeout_{r.expired_bias}"
+        return "timeout_unknown"
+
+    if r.result == "loss":
+        return "sl"
+    if (r.tp_hit_level or 0) >= 3:
+        return "tp_full"
+    if r.result == "win" or (r.tp_hit_level or 0) >= 1:
+        return "tp1"
+    if r.expired:
+        if r.expired_bias in ("win", "loss", "flat"):
+            return f"timeout_{r.expired_bias}"
+        return "timeout_unknown"
+    return "pending"
+
+
 def _compute_core_stats(rows: list[SignalLog]) -> dict:
     total = len(rows)
     expired_count = sum(1 for r in rows if r.expired)
 
-    # 🔴 برد واقعی: فقط TP کامل یا TP1 (با تغییر جدید)
-    tp_full = sum(1 for r in rows if r.exit_reason == "tp_hit")
-    tp1_hits = sum(1 for r in rows if r.exit_reason == "tp1_hit")
-    sl_hits = sum(1 for r in rows if r.exit_reason == "sl_hit")
+    # برد واقعی: فقط TP کامل یا TP1؛ timeout جداگانه و بدون تبدیل به برد/باخت TP/SL
+    outcomes = [_signal_outcome(r) for r in rows]
+    tp_full = outcomes.count("tp_full")
+    tp1_hits = outcomes.count("tp1")
+    sl_hits = outcomes.count("sl")
 
-    timeout_wins = sum(1 for r in rows if r.expired and r.expired_bias == "win")
-    timeout_losses = sum(1 for r in rows if r.expired and r.expired_bias == "loss")
-    timeout_flats = sum(1 for r in rows if r.expired and r.expired_bias == "flat")
+    timeout_wins = outcomes.count("timeout_win")
+    timeout_losses = outcomes.count("timeout_loss")
+    timeout_flats = outcomes.count("timeout_flat")
 
     closed_real = total  # همه سیگنال‌های بسته شده
 
@@ -384,19 +416,15 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
     direction_acc = (direction_correct / closed_real * 100) if closed_real > 0 else 0.0
 
     trend_correct, trend_wrong = 0, 0
-    for r in rows:
-        if r.expired and r.expired_bias == "flat":
+    for r, outcome in zip(rows, outcomes):
+        if outcome == "timeout_flat":
             continue
         if not r.trend_predicted_at_entry or r.trend_predicted_at_entry == "flat":
             continue
 
-        if r.expired and r.expired_bias == "win":
+        if outcome in ("tp_full", "tp1", "timeout_win"):
             trend_correct += 1
-        elif r.expired and r.expired_bias == "loss":
-            trend_wrong += 1
-        elif r.result == "win":
-            trend_correct += 1
-        elif r.result == "loss":
+        elif outcome in ("sl", "timeout_loss"):
             trend_wrong += 1
 
     trend_total = trend_correct + trend_wrong
@@ -593,21 +621,12 @@ def get_site_stats(
         is_hidden = hidden_override.is_hidden if hidden_override else False
 
     core = _compute_core_stats(rows)
-    tp1_hits = sum(
-        1 for r in rows if r.exit_reason == "tp1_hit" or (r.tp_hit_level or 0) >= 1
-    )
-    tp_full_hits = sum(
-        1 for r in rows if r.exit_reason == "tp_hit" or (r.tp_hit_level or 0) >= 3
-    )
+    outcomes = [_signal_outcome(r) for r in rows]
+    tp1_hits = sum(1 for outcome in outcomes if outcome in ("tp1", "tp_full"))
+    tp_full_hits = outcomes.count("tp_full")
     # tp_hits is the count of signals that reached at least TP1, not the sum of ladder levels.
-    tp_any_hits = sum(
-        1
-        for r in rows
-        if r.exit_reason in ("tp1_hit", "tp_hit")
-        or (r.tp_hit_level or 0) >= 1
-        or r.result == "win"
-    )
-    sl_hits = sum(1 for r in rows if r.exit_reason == "sl_hit" or r.result == "loss")
+    tp_any_hits = tp1_hits
+    sl_hits = outcomes.count("sl")
     timeout_wins = sum(1 for r in rows if r.expired and r.expired_bias == "win")
     timeout_losses = sum(1 for r in rows if r.expired and r.expired_bias == "loss")
     timeout_flats = sum(1 for r in rows if r.expired and r.expired_bias == "flat")
@@ -636,37 +655,29 @@ def get_site_stats(
             },
         )
         item["total"] += 1
-        if r.exit_reason == "tp_hit" or (r.tp_hit_level or 0) >= 3:
+        outcome = _signal_outcome(r)
+        if outcome == "tp_full":
             item["tp_full"] += 1
             item["tp1"] += 1
-        elif (
-            r.exit_reason == "tp1_hit"
-            or (r.tp_hit_level or 0) >= 1
-            or r.result == "win"
-        ):
+        elif outcome == "tp1":
             item["tp1"] += 1
-        elif r.exit_reason == "sl_hit" or r.result == "loss":
+        elif outcome == "sl":
             item["sl"] += 1
-        elif r.expired and r.expired_bias == "win":
+        elif outcome == "timeout_win":
             item["timeout_win"] += 1
-        elif r.expired and r.expired_bias == "loss":
+        elif outcome == "timeout_loss":
             item["timeout_loss"] += 1
-        elif r.expired:
+        elif outcome in ("timeout_flat", "timeout_unknown"):
             item["flat"] += 1
 
     def summarize(subset: list[SignalLog]) -> dict:
         n = len(subset)
-        tp = sum(
-            1
-            for r in subset
-            if r.exit_reason in ("tp1_hit", "tp_hit")
-            or (r.tp_hit_level or 0) >= 1
-            or r.result == "win"
-        )
-        sl = sum(1 for r in subset if r.exit_reason == "sl_hit" or r.result == "loss")
-        tw = sum(1 for r in subset if r.expired and r.expired_bias == "win")
-        tl = sum(1 for r in subset if r.expired and r.expired_bias == "loss")
-        flat = sum(1 for r in subset if r.expired and r.expired_bias == "flat")
+        outcomes = [_signal_outcome(r) for r in subset]
+        tp = sum(1 for outcome in outcomes if outcome in ("tp1", "tp_full"))
+        sl = outcomes.count("sl")
+        tw = outcomes.count("timeout_win")
+        tl = outcomes.count("timeout_loss")
+        flat = sum(1 for outcome in outcomes if outcome in ("timeout_flat", "timeout_unknown"))
         den = tp + sl + tw + tl
         return {
             "total": n,
