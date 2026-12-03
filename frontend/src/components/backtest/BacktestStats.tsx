@@ -334,7 +334,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <MetricCard label="موفقیت جهت در خروج‌های قطعی" value={`${analytics.directionalRate.toFixed(1)}٪`} detail={`${analytics.directionWins} جهت درست از ${analytics.closed} خروج بسته (شامل خنثی)`} tone="gold" />
+            <MetricCard label="دقت جهت در همه خروج‌های بسته" value={`${analytics.directionalRate.toFixed(1)}٪`} detail={`${analytics.directionWins} جهت درست از ${analytics.closed} خروج بسته (شامل خنثی)`} tone="gold" />
             <MetricCard label="رسیدن به TP1 یا TP" value={`${analytics.targetRate.toFixed(1)}٪`} detail={`${analytics.counts.tp} از ${analytics.closed} خروج‌بسته`} tone="good" />
             <MetricCard label="برد در TP/SL فقط" value={`${analytics.tpSlRate.toFixed(1)}٪`} detail={`${analytics.counts.tp} برد از ${analytics.tpSlOnly} خروج TP/SL؛ تایم‌اوت حذف شده`} tone="info" />
             <MetricCard label="نتایج خنثی" value={analytics.counts.flat} detail={`از ${analytics.closed} خروج‌بسته`} />
