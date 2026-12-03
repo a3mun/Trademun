@@ -12,7 +12,6 @@ import logging
 import os
 import gzip
 import shutil
-import sqlite3
 import subprocess
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -181,90 +180,32 @@ def run_position_scan():
 
 def auto_backup():
     """بک‌آپ خودکار روزانه؛ نگهداری حداکثر ۶۰ روز."""
-    from api.database import engine, BASE_DIR
+    from api.database import engine, BASE_DIR, is_sqlite
+    from services.backup import create_compressed_database_backup
 
     tehran_tz = ZoneInfo("Asia/Tehran")
     timestamp = datetime.now(tehran_tz).strftime("%Y%m%d_%H%M%S")
     backup_dir = BASE_DIR / "data" / "backups"
-    backup_dir.mkdir(parents=True, exist_ok=True)
-    is_sqlite_db = engine.url.drivername.startswith("sqlite")
-
-    raw_path = None
-    gz_path = None
     try:
-        if is_sqlite_db:
-            db_path = BASE_DIR / "data" / "trademun.db"
-            if not db_path.exists():
-                raise FileNotFoundError(f"SQLite database not found: {db_path}")
-            raw_path = backup_dir / f"temp_auto_{timestamp}.db"
-            # SQLite online backup API produces a consistent snapshot while writes continue.
-            source_db = sqlite3.connect(str(db_path))
-            target_db = sqlite3.connect(str(raw_path))
-            try:
-                source_db.backup(target_db)
-            finally:
-                target_db.close()
-                source_db.close()
-            ext = "db"
-        else:
-            raw_path = backup_dir / f"temp_auto_{timestamp}.sql"
-            user = engine.url.username
-            dbname = engine.url.database
-            cmd = ["pg_dump", "-U", str(user)]
-            if engine.url.host:
-                cmd += ["-h", str(engine.url.host)]
-            if engine.url.port:
-                cmd += ["-p", str(engine.url.port)]
-            cmd.append(str(dbname))
-            env = os.environ.copy()
-            if engine.url.password:
-                env["PGPASSWORD"] = str(engine.url.password)
-            with open(raw_path, "wb") as dump_out:
-                result = subprocess.run(
-                    cmd, stdout=dump_out, env=env, timeout=900, check=False
-                )
-            if result.returncode != 0:
-                raise RuntimeError("pg_dump failed")
-            ext = "sql"
-
-        gz_path = backup_dir / f"Trademun_Backup_{timestamp}.{ext}.gz"
-        with open(raw_path, "rb") as f_in:
-            with gzip.open(gz_path, "wb") as f_out:
-                shutil.copyfileobj(f_in, f_out)
-        if not gz_path.exists() or gz_path.stat().st_size == 0:
-            raise RuntimeError("Backup archive is empty")
-
-        raw_path.unlink(missing_ok=True)
-
-        # Remove only Trademun backup archives older than 60 days, and only after
-        # a new backup has been written successfully.
+        archive_path = create_compressed_database_backup(
+            BASE_DIR, backup_dir, engine, is_sqlite, timestamp
+        )
         cutoff = datetime.now(tehran_tz).timestamp() - (60 * 86400)
         removed = 0
         for old_backup in backup_dir.glob("Trademun_Backup_*.gz"):
-            if old_backup == gz_path:
+            if old_backup == archive_path:
                 continue
             try:
                 if old_backup.stat().st_mtime < cutoff:
                     old_backup.unlink()
                     removed += 1
             except OSError as cleanup_error:
-                logger.warning(
-                    "[AutoBackup] Could not remove old backup %s: %s",
-                    old_backup.name,
-                    cleanup_error,
-                )
-
-        logger.info(
-            "[AutoBackup] ✅ Backup created: %s | old backups removed: %s",
-            gz_path.name,
-            removed,
-        )
-    except Exception as e:
-        logger.error(f"[AutoBackup] ❌ خطا: {e}", exc_info=True)
-        if raw_path and raw_path.exists():
-            raw_path.unlink(missing_ok=True)
-        if gz_path and gz_path.exists():
-            gz_path.unlink(missing_ok=True)
+                logger.warning("[AutoBackup] Could not remove old backup %s: %s",
+                               old_backup.name, cleanup_error)
+        logger.info("[AutoBackup] ✅ Backup created: %s | old backups removed: %s",
+                    archive_path.name, removed)
+    except Exception as exc:
+        logger.error("[AutoBackup] ❌ خطا: %s", exc, exc_info=True)
 
 
 def main():
