@@ -247,8 +247,8 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
       {stats && (
         <div className="grid grid-cols-5 gap-1 text-center">
           <SummaryCard label="کل" value={(stats.tp_hits || 0) + (stats.sl_hits || 0) + (stats.timeout_wins || 0) + (stats.timeout_losses || 0) + (stats.pending || 0)} color="text-foreground" bg="bg-muted/10 border-border/40" />
-          <SummaryCard label="برد (TP)" value={stats.tp_hits} color="text-green-500" bg="bg-green-500/5 border-green-500/20" />
-          <SummaryCard label="باخت (SL)" value={stats.sl_hits} color="text-red-500" bg="bg-red-500/5 border-red-500/20" />
+          <SummaryCard label="برد (TP)" value={stats.tp_hits} color="text-emerald-400/80" bg="bg-emerald-500/5 border-emerald-500/15" />
+          <SummaryCard label="باخت (SL)" value={stats.sl_hits} color="text-rose-400/80" bg="bg-rose-500/5 border-rose-500/15" />
           <SummaryCard label="در انتظار" value={stats.pending || 0} color="text-yellow-500" bg="bg-yellow-500/5 border-yellow-500/20" />
           <SummaryCard label="تایم‌اوت" value={stats.expired} color="text-blue-400" bg="bg-blue-500/5 border-blue-500/20" />
         </div>
@@ -259,12 +259,12 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-2.5 text-center">
             <p className="mb-1 text-[10px] text-muted-foreground">✅ نرخ برد (TP)</p>
             <div className="flex items-center justify-center gap-2">
-              <DonutChart value={stats.win_rate} color="#22c55e" label="برد" />
+              <DonutChart value={stats.win_rate} color="#72ad8c" label="برد" />
               <div className="space-y-1 text-right text-[10px]">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-green-500" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-400/80" />
                   <span className="text-muted-foreground">تعداد:</span>
-                  <span className="num font-bold text-green-500">{stats.tp_hits}</span>
+                  <span className="num font-bold text-emerald-400/80">{stats.tp_hits}</span>
                 </div>
               </div>
             </div>
