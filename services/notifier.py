@@ -456,7 +456,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
             f"ورود: <code>{price_str}</code>\n"
             f"حد سود: <code>{tp_str}</code>\n"
             f"حد ضرر: <code>{sl_str}</code>\n"
-            f"R:R: <b>{rr_raw_str}</b>"
+            f"ریسک به ریوارد: <b>{rr_raw_str}</b>"
         )
         if tp_ladder:
             # tp_ladder رو داخل blockquote قرار می‌دیم (بدون \n\n اضافی)
