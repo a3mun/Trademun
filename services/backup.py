@@ -27,6 +27,10 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             finally:
                 target.close()
                 source.close()
+            with sqlite3.connect(str(raw_path)) as verification_db:
+                integrity = verification_db.execute("PRAGMA integrity_check").fetchone()
+            if not integrity or integrity[0] != "ok":
+                raise RuntimeError("SQLite backup integrity check failed")
             extension = "db"
         else:
             raw_path = backup_dir / f".tmp_backup_{timestamp}.sql"
@@ -52,6 +56,9 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             shutil.copyfileobj(source, target)
         if not archive_path.is_file() or archive_path.stat().st_size <= 0:
             raise RuntimeError("Backup archive is empty")
+        with gzip.open(archive_path, "rb") as verification_stream:
+            while verification_stream.read(1024 * 1024):
+                pass
         return archive_path
     except Exception:
         if archive_path and archive_path.exists():
