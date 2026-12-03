@@ -343,6 +343,8 @@ export default function AdminPage() {
   const [systemHealth, setSystemHealth] = useState<any>(null);
   const [systemHealthLoading, setSystemHealthLoading] = useState(false);
   const [systemHealthError, setSystemHealthError] = useState("");
+  const [cacheCleanupLoading, setCacheCleanupLoading] = useState(false);
+  const [cacheCleanupReport, setCacheCleanupReport] = useState<any>(null);
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
   const token = getToken();
@@ -399,7 +401,26 @@ export default function AdminPage() {
   };
 
   
-    const fetchStats = async () => {
+  const handleSafeMemoryCleanup = async () => {
+    if (!window.confirm("فقط ورودی‌های منقضی‌شده کش پاک می‌شوند؛ داده‌های فعال و پردازش‌های در حال اجرا حفظ خواهند شد. ادامه می‌دهید؟")) return;
+    setCacheCleanupLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/admin/memory/cleanup`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "پاک‌سازی ناموفق بود");
+      setCacheCleanupReport(data);
+      await fetchSystemHealth(true);
+    } catch (err: any) {
+      alert(err.message || "خطا در پاک‌سازی حافظه");
+    } finally {
+      setCacheCleanupLoading(false);
+    }
+  };
+
+  const fetchStats = async () => {
     try {
       const res = await fetch(`${apiUrl}/admin/dashboard-stats`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -2465,10 +2486,24 @@ const handleDeleteSub = async (subId: number) => {
                   </h3>
                   <p className="mt-1 text-[10px] text-gray-500">اطلاعات فقط‌خواندنی؛ بروزرسانی خودکار هر ۳۰ ثانیه</p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => fetchSystemHealth()} disabled={systemHealthLoading} className="h-8 gap-2 border-white/10 text-xs">
-                  <RefreshCw className={`h-3.5 w-3.5 ${systemHealthLoading ? "animate-spin" : ""}`} /> بروزرسانی
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={handleSafeMemoryCleanup} disabled={cacheCleanupLoading} className="h-8 gap-2 border-emerald-500/30 text-xs text-emerald-300">
+                    <RefreshCw className={`h-3.5 w-3.5 ${cacheCleanupLoading ? "animate-spin" : ""}`} />
+                    {cacheCleanupLoading ? "در حال پاک‌سازی..." : "پاک‌سازی امن حافظه"}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => fetchSystemHealth()} disabled={systemHealthLoading} className="h-8 gap-2 border-white/10 text-xs">
+                    <RefreshCw className={`h-3.5 w-3.5 ${systemHealthLoading ? "animate-spin" : ""}`} /> بروزرسانی
+                  </Button>
+                </div>
               </div>
+              {cacheCleanupReport && (
+                <div className="mb-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-gray-300">
+                  <p className="font-bold text-emerald-300">{cacheCleanupReport.message}</p>
+                  <p className="mt-1">تعداد ورودی‌های منقضی پاک‌شده: <b>{cacheCleanupReport.cache?.total_removed ?? 0}</b> · اشیای جمع‌آوری‌شده: <b>{cacheCleanupReport.garbage_collected ?? 0}</b></p>
+                  <p className="mt-1 text-gray-400">حافظه پردازش قبل: {formatBytes(cacheCleanupReport.process_rss_before_bytes)} · بعد: {formatBytes(cacheCleanupReport.process_rss_after_bytes)}</p>
+                  <p className="mt-1 text-[10px] text-gray-500">کاهش RSS تضمین‌شده نیست؛ آزادسازی حافظه به مدیریت حافظه پایتون و سیستم‌عامل بستگی دارد.</p>
+                </div>
+              )}
               {systemHealthError && (
                 <div className="mb-3 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">{systemHealthError}</div>
               )}
