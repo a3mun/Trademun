@@ -51,6 +51,12 @@ def test_message_displays_only_raw_rr():
     assert "R:R خام:" not in message
     assert "R:R خالص:" not in message
 
+    telegram_message = notifier._build_message(
+        _signal(rr=2.25, rr_net=1.35), is_telegram=True
+    )
+    assert "ریسک به ریوارد: <b>2.25</b>" in telegram_message
+    assert "R:R:" not in telegram_message
+
 
 def test_cross_exchange_and_timeframe_duplicate_is_suppressed():
     notifier._last_sent["telegram"].clear()
