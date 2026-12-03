@@ -47,7 +47,7 @@ def test_low_worthwhile_swing_is_blocked_but_strong_bypass_survives():
 
 def test_message_displays_only_raw_rr():
     message = notifier._build_message(_signal(rr=2.25, rr_net=1.35), is_telegram=False)
-    assert "R:R: 2.25" in message
+    assert "ریسک به ریوارد: 2.25" in message
     assert "R:R خام:" not in message
     assert "R:R خالص:" not in message
 
@@ -80,3 +80,8 @@ def test_opposite_direction_is_not_suppressed_by_asset_cooldown():
         rr_net=1.5,
     )
     assert not notifier._is_recent_duplicate(opposite, "telegram")
+
+
+def test_price_formatter_preserves_fractional_precision():
+    assert notifier._format_price(93.327) == "93.327"
+    assert notifier._format_price(1234.5678) == "1,234.5678"
