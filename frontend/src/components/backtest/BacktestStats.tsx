@@ -57,7 +57,7 @@ const STRATEGY_OPTIONS = [{ v: "", label: "همه" }, { v: "scalp", label: "اس
 const PROFILE_OPTIONS = [{ v: "", label: "همه" }, { v: "aggressive", label: "جسورانه" }, { v: "conservative", label: "محتاطانه" }];
 const SOURCE_OPTIONS = [{ v: "", label: "همه" }, { v: "nobitex", label: "نوبیتکس" }, { v: "bitpin", label: "بیت‌پین" }, { v: "wallex", label: "والکس" }, { v: "tabdeal", label: "تبدیل" }];
 const TIME_OPTIONS = [{ v: "all", label: "همه" }, { v: "1d", label: "۱ روز" }, { v: "7d", label: "۷ روز" }, { v: "30d", label: "۳۰ روز" }];
-const LIMIT_OPTIONS = [{ v: 50, label: "۵۰ اخیر" }, { v: 100, label: "۱۰۰ اخیر" }, { v: 200, label: "۲۰۰ اخیر" }];
+const LIMIT_OPTIONS = [{ v: 50, label: "۵۰ اخیر" }, { v: 100, label: "۱۰۰ اخیر" }, { v: 200, label: "۲۰۰ اخیر" }, { v: 500, label: "۵۰۰ اخیر" }];
 
 type AnalyticsOutcome = "tp" | "sl" | "timeout_win" | "timeout_loss" | "flat" | "pending";
 interface AnalyticsSignal {
@@ -76,11 +76,18 @@ const TF_ORDER = ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ د�
 const TF_ORDER_INDEX = new Map(TF_ORDER.map((value, index) => [value, index]));
 
 function classifyOutcome(item: AnalyticsSignal): AnalyticsOutcome {
-  if (item.exit_reason === "tp_hit" || item.exit_reason === "tp1_hit" || item.result === "win") return "tp";
-  if (item.exit_reason === "sl_hit" || item.result === "loss") return "sl";
-  if (item.expired_bias === "win") return "timeout_win";
-  if (item.expired_bias === "loss") return "timeout_loss";
-  if (item.expired_bias === "flat") return "flat";
+  if (item.exit_reason === "tp_hit" || item.exit_reason === "tp1_hit") return "tp";
+  if (item.exit_reason === "sl_hit") return "sl";
+
+  // Match the backend: expired records remain timeout outcomes, including legacy rows.
+  if (item.exit_reason === "timeout" || item.expired) {
+    if (item.expired_bias === "win") return "timeout_win";
+    if (item.expired_bias === "loss") return "timeout_loss";
+    return "flat";
+  }
+
+  if (item.result === "loss") return "sl";
+  if (item.result === "win" || (item.tp_hit_level || 0) >= 1) return "tp";
   return "pending";
 }
 function pct(numerator: number, denominator: number): number {
@@ -90,8 +97,8 @@ function pct(numerator: number, denominator: number): number {
 function MetricCard({ label, value, detail, tone = "neutral" }: { label: string; value: string | number; detail?: string; tone?: "neutral" | "good" | "bad" | "gold" | "info"; }) {
   const tones = {
     neutral: "border-border/40 bg-muted/10 text-foreground",
-    good: "border-emerald-500/20 bg-emerald-500/5 text-emerald-400",
-    bad: "border-rose-500/20 bg-rose-500/5 text-rose-400",
+    good: "border-emerald-500/15 bg-emerald-500/5 text-emerald-400/80",
+    bad: "border-rose-500/15 bg-rose-500/5 text-rose-400/80",
     gold: "border-amber-500/20 bg-amber-500/5 text-amber-300",
     info: "border-sky-500/20 bg-sky-500/5 text-sky-300",
   };
@@ -124,7 +131,7 @@ function DonutChart({ value, size = 110, strokeWidth = 14, color = "#22c55e", bg
 }
 
 interface Props { source?: string; profile?: string; time?: string; limit?: number; }
-export function BacktestStats({ source: initSource = "", profile: initProfile = "", time: initTime = "all", limit: initLimit = 200 }: Props) {
+export function BacktestStats({ source: initSource = "", profile: initProfile = "", time: initTime = "all", limit: initLimit = 500 }: Props) {
   const [source, setSource] = useState(initSource);
   const [profile, setProfile] = useState(initProfile);
   const [time, setTime] = useState(initTime);
@@ -144,6 +151,13 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
   const [resetOpen, setResetOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+
+  useEffect(() => {
+    setSource(initSource);
+    setProfile(initProfile);
+    setTime(initTime);
+    setDisplayLimit(initLimit);
+  }, [initSource, initProfile, initTime, initLimit]);
 
   const fetchAll = useCallback(async () => {
     try {
@@ -195,14 +209,14 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
     const closed = rows.length - counts.pending;
     const tp1OnlyCount = rows.filter((item) => item.exit_reason === "tp1_hit" || (item.tp_hit_level ?? 0) === 1).length;
     const tpFullCount = rows.filter((item) => item.exit_reason === "tp_hit" || (item.tp_hit_level ?? 0) >= 3).length;
-    const decisive = counts.tp + counts.sl + counts.timeout_win + counts.timeout_loss;
+    const decisive = closed;
     const directionWins = counts.tp + counts.timeout_win;
     const tpSlOnly = counts.tp + counts.sl;
     const timeoutPnls = rows.filter((item) => item.exit_reason === "timeout" && typeof item.expired_pnl_pct === "number").map((item) => item.expired_pnl_pct as number).sort((a, b) => a - b);
     const medianPnl = timeoutPnls.length ? (timeoutPnls.length % 2 ? timeoutPnls[Math.floor(timeoutPnls.length / 2)] : (timeoutPnls[timeoutPnls.length / 2 - 1] + timeoutPnls[timeoutPnls.length / 2]) / 2) : null;
-    const buckets = [{ key: "کمتر از ۴۰", test: (v: number) => v < 40 }, { key: "۴۰ تا ۴۹", test: (v: number) => v >= 40 && v < 50 }, { key: "۵۰ تا ۵۹", test: (v: number) => v >= 50 && v < 60 }, { key: "۶۰ تا ۶۹", test: (v: number) => v >= 60 && v < 70 }, { key: "۷۰ به بالا", test: (v: number) => v >= 70 }].map((bucket) => { const subset = rows.filter((item) => bucket.test(Number(item.confidence ?? 0))); const c = { tp: 0, sl: 0, timeout_win: 0, timeout_loss: 0, flat: 0, pending: 0 }; subset.forEach((item) => { c[classifyOutcome(item)] += 1; }); const denominator = c.tp + c.sl + c.timeout_win + c.timeout_loss; return { ...bucket, total: subset.length, ...c, success: pct(c.tp + c.timeout_win, denominator), denominator }; });
-    const groupBy = (key: "direction" | "source") => { const groups = new Map<string, AnalyticsSignal[]>(); rows.forEach((item) => { const value = String(item[key] || "نامشخص"); groups.set(value, [...(groups.get(value) || []), item]); }); return [...groups.entries()].map(([name, subset]) => { const c = { tp: 0, sl: 0, timeout_win: 0, timeout_loss: 0, flat: 0, pending: 0 }; subset.forEach((item) => { c[classifyOutcome(item)] += 1; }); const denominator = c.tp + c.sl + c.timeout_win + c.timeout_loss; return { name, total: subset.length, ...c, success: pct(c.tp + c.timeout_win, denominator), denominator }; }).sort((a, b) => b.total - a.total); };
-    return { counts, closed, decisive, directionWins, tpSlOnly, tp1OnlyCount, tpFullCount, targetRate: pct(counts.tp, closed), directionalRate: pct(directionWins, decisive), tpSlRate: pct(counts.tp, tpSlOnly), timeoutMean: timeoutPnls.length ? timeoutPnls.reduce((sum, value) => sum + value, 0) / timeoutPnls.length : null, timeoutMedian: medianPnl, timeoutPnlCount: timeoutPnls.length, confidence: buckets, directions: groupBy("direction"), sources: groupBy("source") };
+    const buckets = [{ key: "کمتر از ۴۰", test: (v: number) => v < 40 }, { key: "۴۰ تا ۴۹", test: (v: number) => v >= 40 && v < 50 }, { key: "۵۰ تا ۵۹", test: (v: number) => v >= 50 && v < 60 }, { key: "۶۰ تا ۶۹", test: (v: number) => v >= 60 && v < 70 }, { key: "۷۰ به بالا", test: (v: number) => v >= 70 }].map((bucket) => { const subset = rows.filter((item) => bucket.test(Number(item.confidence ?? 0))); const c = { tp: 0, sl: 0, timeout_win: 0, timeout_loss: 0, flat: 0, pending: 0 }; subset.forEach((item) => { c[classifyOutcome(item)] += 1; }); const denominator = subset.length - c.pending; return { ...bucket, total: subset.length, ...c, success: pct(c.tp + c.timeout_win, denominator), denominator }; });
+    const groupBy = (key: "direction" | "source") => { const groups = new Map<string, AnalyticsSignal[]>(); rows.forEach((item) => { const value = String(item[key] || "نامشخص"); groups.set(value, [...(groups.get(value) || []), item]); }); return [...groups.entries()].map(([name, subset]) => { const c = { tp: 0, sl: 0, timeout_win: 0, timeout_loss: 0, flat: 0, pending: 0 }; subset.forEach((item) => { c[classifyOutcome(item)] += 1; }); const denominator = subset.length - c.pending; return { name, total: subset.length, ...c, success: pct(c.tp + c.timeout_win, denominator), denominator }; }).sort((a, b) => b.total - a.total); };
+    return { counts, closed, decisive: closed, directionWins, tpSlOnly, tp1OnlyCount, tpFullCount, targetRate: pct(counts.tp, closed), directionalRate: pct(directionWins, closed), tpSlRate: pct(counts.tp, tpSlOnly), timeoutMean: timeoutPnls.length ? timeoutPnls.reduce((sum, value) => sum + value, 0) / timeoutPnls.length : null, timeoutMedian: medianPnl, timeoutPnlCount: timeoutPnls.length, confidence: buckets, directions: groupBy("direction"), sources: groupBy("source") };
   }, [filteredItems]);
 
   const formatDate = (iso: string | null | undefined) => { if (!iso) return "—"; try { return new Intl.DateTimeFormat("fa-IR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); } catch { return "—"; } };
@@ -246,9 +260,9 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
 
       {stats && (
         <div className="grid grid-cols-5 gap-1 text-center">
-          <SummaryCard label="کل" value={(stats.tp_hits || 0) + (stats.sl_hits || 0) + (stats.timeout_wins || 0) + (stats.timeout_losses || 0) + (stats.pending || 0)} color="text-foreground" bg="bg-muted/10 border-border/40" />
-          <SummaryCard label="برد (TP)" value={stats.tp_hits} color="text-green-500" bg="bg-green-500/5 border-green-500/20" />
-          <SummaryCard label="باخت (SL)" value={stats.sl_hits} color="text-red-500" bg="bg-red-500/5 border-red-500/20" />
+          <SummaryCard label="کل" value={(stats.total || 0) + (stats.pending || 0)} color="text-foreground" bg="bg-muted/10 border-border/40" />
+          <SummaryCard label="برد (TP)" value={stats.tp_hits} color="text-emerald-400/80" bg="bg-emerald-500/5 border-emerald-500/15" />
+          <SummaryCard label="باخت (SL)" value={stats.sl_hits} color="text-rose-400/80" bg="bg-rose-500/5 border-rose-500/15" />
           <SummaryCard label="در انتظار" value={stats.pending || 0} color="text-yellow-500" bg="bg-yellow-500/5 border-yellow-500/20" />
           <SummaryCard label="تایم‌اوت" value={stats.expired} color="text-blue-400" bg="bg-blue-500/5 border-blue-500/20" />
         </div>
@@ -259,12 +273,12 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-2.5 text-center">
             <p className="mb-1 text-[10px] text-muted-foreground">✅ نرخ برد (TP)</p>
             <div className="flex items-center justify-center gap-2">
-              <DonutChart value={stats.win_rate} color="#22c55e" label="برد" />
+              <DonutChart value={stats.win_rate} color="#72ad8c" label="برد" />
               <div className="space-y-1 text-right text-[10px]">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-green-500" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-400/80" />
                   <span className="text-muted-foreground">تعداد:</span>
-                  <span className="num font-bold text-green-500">{stats.tp_hits}</span>
+                  <span className="num font-bold text-emerald-400/80">{stats.tp_hits}</span>
                 </div>
               </div>
             </div>
@@ -320,7 +334,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <MetricCard label="موفقیت جهت در خروج‌های قطعی" value={`${analytics.directionalRate.toFixed(1)}٪`} detail={`${analytics.directionWins} موفق از ${analytics.decisive} نتیجه جهت‌دار`} tone="gold" />
+            <MetricCard label="دقت جهت در همه خروج‌های بسته" value={`${analytics.directionalRate.toFixed(1)}٪`} detail={`${analytics.directionWins} جهت درست از ${analytics.closed} خروج بسته (شامل خنثی)`} tone="gold" />
             <MetricCard label="رسیدن به TP1 یا TP" value={`${analytics.targetRate.toFixed(1)}٪`} detail={`${analytics.counts.tp} از ${analytics.closed} خروج‌بسته`} tone="good" />
             <MetricCard label="برد در TP/SL فقط" value={`${analytics.tpSlRate.toFixed(1)}٪`} detail={`${analytics.counts.tp} برد از ${analytics.tpSlOnly} خروج TP/SL؛ تایم‌اوت حذف شده`} tone="info" />
             <MetricCard label="نتایج خنثی" value={analytics.counts.flat} detail={`از ${analytics.closed} خروج‌بسته`} />

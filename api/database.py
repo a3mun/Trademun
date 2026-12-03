@@ -10,7 +10,8 @@ api/database.py
 
 import logging
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, inspect, text, MetaData, Table, UniqueConstraint
+from sqlalchemy.schema import CreateTable, CreateIndex
 from sqlmodel import Session, SQLModel
 
 from api.config import settings
@@ -301,6 +302,90 @@ def _add_missing_columns_postgres(inspector, conn):
                 logger.debug(f"  - ستون site_stats_overrides.is_hidden: {e}")
 
 
+
+def _migrate_signal_dedup(conn):
+    """Allow one active row per dedup_key; closed/expired history remains reusable."""
+    from api.models import SignalLog
+    inspector = inspect(conn)
+    if "signals_log" not in inspector.get_table_names():
+        return
+
+    expired_predicate = "expired = 0" if is_sqlite else "expired = FALSE"
+    index_sql = (
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_signals_log_open_dedup_key "
+        "ON signals_log (dedup_key) "
+        f"WHERE result IS NULL AND {expired_predicate} AND dedup_key IS NOT NULL"
+    )
+
+    if not is_sqlite:
+        # Create the replacement protection before dropping the legacy constraint.
+        conn.execute(text(index_sql))
+        conn.execute(text(
+            "ALTER TABLE signals_log "
+            "DROP CONSTRAINT IF EXISTS uq_signals_log_dedup_key"
+        ))
+        logger.info("[Migration] active-only signal dedup index ready (PostgreSQL)")
+        return
+
+    unique_constraints = inspector.get_unique_constraints("signals_log")
+    has_legacy_unique = any(
+        "dedup_key" in (constraint.get("column_names") or [])
+        for constraint in unique_constraints
+    )
+
+    if has_legacy_unique:
+        # SQLite cannot DROP a table-level UNIQUE constraint. Reflect the live
+        # schema so extra/legacy columns are preserved during the table rebuild.
+        for table_name in inspector.get_table_names():
+            if table_name == "signals_log":
+                continue
+            for fk in inspector.get_foreign_keys(table_name):
+                if fk.get("referred_table") == "signals_log":
+                    raise RuntimeError(
+                        f"SQLite table {table_name} references signals_log; "
+                        "refusing an unsafe table rebuild."
+                    )
+
+        reflected_table = Table("signals_log", MetaData(), autoload_with=conn)
+        legacy_constraints = [
+            constraint
+            for constraint in reflected_table.constraints
+            if isinstance(constraint, UniqueConstraint)
+            and {column.name for column in constraint.columns} == {"dedup_key"}
+        ]
+        if not legacy_constraints:
+            raise RuntimeError(
+                "SQLite reported a dedup unique constraint but it could not be "
+                "reflected safely; refusing to alter signals_log."
+            )
+        for constraint in legacy_constraints:
+            reflected_table.constraints.remove(constraint)
+
+        temp_metadata = MetaData()
+        temp_table = reflected_table.to_metadata(
+            temp_metadata, name="_signals_log_dedup_rebuild"
+        )
+        conn.execute(CreateTable(temp_table))
+        quoted_columns = ", ".join(
+            conn.dialect.identifier_preparer.quote(column.name)
+            for column in reflected_table.columns
+        )
+        conn.execute(text(
+            f"INSERT INTO _signals_log_dedup_rebuild ({quoted_columns}) "
+            f"SELECT {quoted_columns} FROM signals_log"
+        ))
+        conn.execute(text("DROP TABLE signals_log"))
+        conn.execute(text(
+            "ALTER TABLE _signals_log_dedup_rebuild RENAME TO signals_log"
+        ))
+
+        # Recreate all reflected lookup indexes after the table swap.
+        for index in reflected_table.indexes:
+            conn.execute(CreateIndex(index))
+
+    conn.execute(text(index_sql))
+    logger.info("[Migration] active-only signal dedup index ready (SQLite)")
+
 def migrate_db():
     """migration برای هر دو دیتابیس"""
     try:
@@ -317,6 +402,18 @@ def migrate_db():
             logger.info("✅ migration برای PostgreSQL انجام شد")
     except Exception as e:
         logger.warning(f"[Database] migration: {e}")
+
+    # This migration is a hard requirement for the recorder's ON CONFLICT target.
+    # Fail startup rather than silently running with a schema that rejects inserts.
+    try:
+        with engine.begin() as conn:
+            _migrate_signal_dedup(conn)
+    except Exception as e:
+        logger.critical(
+            "[Database] critical signal dedup migration failed: %s", e,
+            exc_info=True,
+        )
+        raise
 
     # ═══ جدول subscription_logs ═══
     try:

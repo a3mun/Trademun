@@ -59,8 +59,15 @@ function getBarColor(rate: number) {
 // ═══════════════════════════════════════════════════════════
 // Sub-components
 // ═══════════════════════════════════════════════════════════
-function Breakdown({ title, rows, labels }: { title: string; rows: Record<string, Summary>; labels: Record<string, string>; }) {
+function Breakdown({ title, rows, labels, order }: { title: string; rows: Record<string, Summary>; labels: Record<string, string>; order?: string[]; }) {
   const entries = Object.entries(rows || {}).filter(([, v]) => v.total > 0);
+  if (order) {
+    entries.sort(([a], [b]) => {
+      const ai = order.indexOf(a);
+      const bi = order.indexOf(b);
+      return (ai < 0 ? order.length : ai) - (bi < 0 ? order.length : bi) || a.localeCompare(b, "fa");
+    });
+  }
   if (!entries.length) return null;
 
   return (
@@ -72,7 +79,9 @@ function Breakdown({ title, rows, labels }: { title: string; rows: Record<string
           const barColor = getBarColor(rate);
           const wins = item.tp1_hits || 0;
           const losses = item.sl_hits || 0;
-          const neutrals = (item.timeout_wins || 0) + (item.timeout_losses || 0) + (item.flat || 0);
+          const timeoutWins = item.timeout_wins || 0;
+          const timeoutLosses = item.timeout_losses || 0;
+          const neutrals = item.flat || 0;
 
           return (
             <div key={key} className="space-y-1">
@@ -84,9 +93,13 @@ function Breakdown({ title, rows, labels }: { title: string; rows: Record<string
                 <div className={`h-full rounded-full ${barColor}`} style={{ width: `${rate}%` }} />
               </div>
               <p className="text-[8px] text-gray-500 flex gap-1.5">
-                <span className="text-green-500/80">برد {count(wins)}</span>
+                <span className="text-emerald-400/75">برد {count(wins)}</span>
                 <span>·</span>
-                <span className="text-red-500/80">باخت {count(losses)}</span>
+                <span className="text-rose-400/75">باخت {count(losses)}</span>
+                <span>·</span>
+                <span className="text-emerald-400/80">تایم‌اوت مثبت {count(timeoutWins)}</span>
+                <span>·</span>
+                <span className="text-orange-400/80">تایم‌اوت منفی {count(timeoutLosses)}</span>
                 <span>·</span>
                 <span className="text-gray-400">خنثی {count(neutrals)}</span>
               </p>
@@ -140,6 +153,7 @@ export function StatisticsBox() {
     { value: "روزانه", label: "روزانه" },
   ].map((x) => [x.value, x.label])), []);
   
+  const timeframeOrder = ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"];
   const byRiskLabels = { aggressive: "جسورانه", conservative: "محتاطانه", نامشخص: "نامشخص" };
   const byConfidenceLabels = { lt40: "کمتر از ۴۰٪", "40_49": "۴۰ تا ۴۹٪", "50_59": "۵۰ تا ۵۹٪", "60_69": "۶۰ تا ۶۹٪", "70p": "۷۰٪ به بالا" };
   const byStrategyLabels = { scalp: "اسکالپ", swing: "سوئینگ", position: "پوزیشن" };
@@ -209,24 +223,24 @@ export function StatisticsBox() {
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-lg border border-white/5 bg-black/20 p-2.5 text-center">
           <p className="text-[9px] text-gray-500 mb-1">نرخ برد (کل)</p>
-          <p className="num text-lg font-bold text-green-400">{pct(winRateAll)}</p>
+          <p className="num text-lg font-bold text-emerald-400/85">{pct(winRateAll)}</p>
           <p className="mt-0.5 text-[8px] text-gray-500">{count(stats.tp1_hits)} از {count(totalSignals)}</p>
         </div>
         <div className="rounded-lg border border-white/5 bg-black/20 p-2.5 text-center">
           <p className="text-[9px] text-gray-500 mb-1">نرخ برد (بدون تایم‌اوت)</p>
-          <p className="num text-lg font-bold text-emerald-400">{pct(winRateClosed)}</p>
+          <p className="num text-lg font-bold text-emerald-400/75">{pct(winRateClosed)}</p>
           <p className="mt-0.5 text-[8px] text-gray-500">{count(stats.tp1_hits)} از {count(closedSignals)} قطعی</p>
         </div>
         <div className="rounded-lg border border-white/5 bg-black/20 p-2.5 text-center">
           <p className="text-[9px] text-gray-500 mb-1">دقت پیش‌بینی روند</p>
-          <p className="num text-lg font-bold text-blue-400">{pct(stats.real_direction_accuracy)}</p>
+          <p className="num text-lg font-bold text-sky-400/80">{pct(stats.real_direction_accuracy)}</p>
           <p className="mt-0.5 text-[8px] text-gray-500">جهت درست</p>
         </div>
       </div>
 
       {/* ۴ بخش نمودار میله‌ای */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Breakdown title="⏱️ بر اساس تایم‌فریم" rows={stats.by_timeframe || {}} labels={byTfLabels} />
+        <Breakdown title="⏱️ بر اساس تایم‌فریم" rows={stats.by_timeframe || {}} labels={byTfLabels} order={timeframeOrder} />
         <Breakdown title="🛡️ بر اساس ریسک" rows={stats.by_risk || {}} labels={byRiskLabels} />
         <Breakdown title="🎯 بر اساس درصد اطمینان" rows={stats.by_confidence || {}} labels={byConfidenceLabels} />
         <Breakdown title="📈 بر اساس استراتژی" rows={stats.by_strategy || {}} labels={byStrategyLabels} />

@@ -65,6 +65,10 @@ def _kwargs(ticker: str, **overrides):
         sl_tp={"sl": 95.0, "tp": 110.0, "type": "LONG"},
         direction="long",
         confidence=70,
+        rr=2.0,
+        rr_net=1.5,
+        is_worthwhile=True,
+        timeframe_viable=True,
     )
     base.update(overrides)
     return base
@@ -282,6 +286,29 @@ class TestValidation:
         assert record_signal(**_kwargs(t, price=bad_price)) is False
         assert _count(t) == 0
 
+    def test_negative_net_rr_is_rejected(self):
+        t = f"{TEST_PREFIX}-NEG-RR"
+        assert record_signal(**_kwargs(t, rr_net=-0.1)) is False
+        assert _count(t) == 0
+
+    def test_zero_or_missing_rr_is_rejected(self):
+        t = f"{TEST_PREFIX}-ZERO-RR"
+        assert record_signal(**_kwargs(t, rr_net=0.0)) is False
+        assert _count(t) == 0
+
+    def test_entry_sl_tp_must_match_direction(self):
+        t = f"{TEST_PREFIX}-BAD-GEOMETRY"
+        assert record_signal(
+            **_kwargs(t, sl_tp={"sl": 105.0, "tp": 110.0, "type": "LONG"})
+        ) is False
+        assert _count(t) == 0
+
+    def test_low_quality_swing_blocked_but_strong_bypass_kept(self):
+        weak = f"{TEST_PREFIX}-LOW-QUALITY"
+        strong = f"{TEST_PREFIX}-STRONG-BYPASS"
+        assert record_signal(**_kwargs(weak, confidence=69, is_worthwhile=False)) is False
+        assert record_signal(**_kwargs(strong, confidence=70, is_worthwhile=False)) is True
+
     def test_trap_extraction_from_non_dict_values(self):
         """مقادیر غیر-dict در traps نباید کرش کنند"""
         t = f"{TEST_PREFIX}-TRAP"
@@ -330,20 +357,48 @@ class TestDedupKey:
             }
         assert len(keys) == 2, "کلید دو منبع باید متفاوت باشد"
 
-    @pytest.mark.skip(reason="pre-existing bug: SQLModel نام دیگر می‌سازد")
-    def test_unique_index_exists_in_db(self):
-        """UniqueConstraint واقعاً در دیتابیس ساخته شده"""
+    def test_active_only_unique_index_exists_in_db(self):
+        """ایندکس یکتا باید فقط برای سیگنال‌های باز وجود داشته باشد."""
         with engine.connect() as conn:
-            rows = conn.execute(
-                text(
-                    "SELECT name FROM sqlite_master "
-                    "WHERE type='index' AND tbl_name='signals_log'"
-                )
-            ).fetchall()
-        names = {r[0] for r in rows}
-        assert (
-            "uq_signals_log_dedup_key" in names
-        ), f"ایندکس یکتا ساخته نشده. ایندکس‌ها: {names}"
+            if engine.dialect.name == "sqlite":
+                rows = conn.execute(
+                    text("PRAGMA index_list(signals_log)")
+                ).fetchall()
+                indexes = {row[1]: row for row in rows}
+                assert "uq_signals_log_open_dedup_key" in indexes
+                assert indexes["uq_signals_log_open_dedup_key"][2] == 1
+                assert indexes["uq_signals_log_open_dedup_key"][4] == 1
+                # No unconditional UNIQUE index may remain on dedup_key.
+                for index_name, index_row in indexes.items():
+                    if index_row[2] != 1 or index_row[4] != 0:
+                        continue
+                    indexed_columns = [
+                        col[2]
+                        for col in conn.execute(
+                            text(f"PRAGMA index_info('{index_name}')")
+                        ).fetchall()
+                    ]
+                    assert indexed_columns != ["dedup_key"], (
+                        f"legacy unconditional unique index remains: {index_name}"
+                    )
+            else:
+                row = conn.execute(
+                    text(
+                        "SELECT indexdef FROM pg_indexes "
+                        "WHERE tablename = 'signals_log' "
+                        "AND indexname = 'uq_signals_log_open_dedup_key'"
+                    )
+                ).first()
+                assert row is not None
+                assert "WHERE" in row[0]
+                constraint = conn.execute(
+                    text(
+                        "SELECT 1 FROM pg_constraint "
+                        "WHERE conrelid = 'signals_log'::regclass "
+                        "AND conname = 'uq_signals_log_dedup_key'"
+                    )
+                ).first()
+                assert constraint is None
 
     def test_column_exists_in_db(self):
         """ستون dedup_key واقعاً در جدول موجود است"""
@@ -370,6 +425,48 @@ class TestMigration:
         assert (
             second["applied"] == []
         ), f"اجرای دوم نباید تغییری بدهد: {second['applied']}"
+
+
+# ═══════════════════════════════════════════════════════════
+# ۱۰. چرخه عمر سیگنال — کلید فقط تا زمان باز بودن رزرو شود
+# ═══════════════════════════════════════════════════════════
+class TestLifecycleDedup:
+    def test_same_signal_can_be_recorded_after_result_is_set(self):
+        from datetime import datetime, timezone
+
+        t = f"{TEST_PREFIX}-RESOLVED"
+        assert record_signal(**_kwargs(t)) is True
+
+        with Session(engine) as s:
+            row = s.exec(select(SignalLog).where(SignalLog.ticker == t)).first()
+            assert row is not None
+            row.result = "win"
+            row.result_time = datetime.now(timezone.utc)
+            s.add(row)
+            s.commit()
+
+        assert record_signal(**_kwargs(t)) is True
+        assert _count(t) == 2
+
+    def test_same_signal_can_be_recorded_after_expiration(self):
+        t = f"{TEST_PREFIX}-EXPIRED"
+        assert record_signal(**_kwargs(t)) is True
+
+        with Session(engine) as s:
+            row = s.exec(select(SignalLog).where(SignalLog.ticker == t)).first()
+            assert row is not None
+            row.expired = True
+            s.add(row)
+            s.commit()
+
+        assert record_signal(**_kwargs(t)) is True
+        assert _count(t) == 2
+
+    def test_open_signal_still_blocks_same_dedup_key(self):
+        t = f"{TEST_PREFIX}-OPEN"
+        assert record_signal(**_kwargs(t)) is True
+        assert record_signal(**_kwargs(t)) is False
+        assert _count(t) == 1
 
 
 if __name__ == "__main__":

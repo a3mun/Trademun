@@ -52,6 +52,15 @@ class TTLCache:
     def clear(self) -> None:
         self._store.clear()
 
+    def purge_expired(self, now: Optional[float] = None) -> int:
+        """Remove only expired entries; active cache values remain untouched."""
+        current = time.time() if now is None else now
+        expired_keys = [key for key, (_, expiry) in list(self._store.items())
+                        if expiry <= current]
+        for key in expired_keys:
+            self._store.pop(key, None)
+        return len(expired_keys)
+
     def size(self) -> int:
         return len(self._store)
 
@@ -368,6 +377,12 @@ def set_negative(
         else:
             _permanent_negative.discard(key)
 
+        # هم‌سقف با کش منفی نگه‌دار؛ کلیدهای evict/منقضی نباید
+        # در set دائمی باقی بمانند و حافظه را به‌مرور رشد دهند.
+        if len(_permanent_negative) > _negative_cache._max_size:
+            active_keys = set(_negative_cache._store)
+            _permanent_negative.intersection_update(active_keys)
+
 
 def is_permanent_failure(key: str) -> bool:
     """آیا این شکست «قطعی» بود (نه موقت)؟"""
@@ -407,3 +422,26 @@ def negative_cache_stats() -> dict:
 data_cache = TTLCache(max_size=300)
 analysis_cache = TTLCache(max_size=500)
 quote_cache = TTLCache(max_size=200)
+
+
+def cleanup_expired_caches() -> dict:
+    """Purge expired entries from TTL caches without flushing active market data."""
+    caches = {
+        "market_data": data_cache,
+        "analysis": analysis_cache,
+        "quotes": quote_cache,
+        "negative": _negative_cache,
+    }
+    before = {name: cache.size() for name, cache in caches.items()}
+    removed = {name: cache.purge_expired() for name, cache in caches.items()}
+    with _permanent_lock:
+        _permanent_negative.intersection_update(_negative_cache._store.keys())
+        permanent_remaining = len(_permanent_negative)
+    after = {name: cache.size() for name, cache in caches.items()}
+    return {
+        "before": before,
+        "removed": removed,
+        "after": after,
+        "total_removed": sum(removed.values()),
+        "permanent_negative_remaining": permanent_remaining,
+    }

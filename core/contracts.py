@@ -8,6 +8,7 @@ core/contracts.py
   - بخش جدید ۱۱.۵
 """
 
+import math
 from enum import Enum
 from datetime import timedelta
 from typing import TypedDict, Literal, NamedTuple, Optional
@@ -725,13 +726,28 @@ def compute_net_rr(
         سود خالص = (TP − entry) − هزینه
         ضرر خالص = (entry − SL) + هزینه
     """
-    if not (entry > 0 and sl > 0 and tp > 0):
+    try:
+        entry, sl, tp, fee_rate = map(float, (entry, sl, tp, fee_rate))
+    except (TypeError, ValueError):
+        return {}
+
+    if not all(math.isfinite(v) for v in (entry, sl, tp, fee_rate)):
+        return {}
+    if entry <= 0 or sl <= 0 or tp <= 0 or fee_rate < 0:
+        return {}
+
+    # جهت معامله از جایگاه SL و TP نسبت به Entry مشخص می‌شود.
+    # دو سطح باید در دو سمت مخالف Entry باشند؛ abs() به‌تنهایی
+    # می‌تواند TP/SL اشتباه را به R:R ظاهراً مثبت تبدیل کند.
+    is_valid_long = sl < entry < tp
+    is_valid_short = tp < entry < sl
+    if not (is_valid_long or is_valid_short):
         return {}
 
     risk_gross = abs(entry - sl)
     reward_gross = abs(tp - entry)
 
-    if risk_gross <= 0:
+    if risk_gross <= 0 or reward_gross <= 0:
         return {}
 
     rr_gross = reward_gross / risk_gross

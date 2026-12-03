@@ -343,9 +343,18 @@ export default function AdminPage() {
   const [systemHealth, setSystemHealth] = useState<any>(null);
   const [systemHealthLoading, setSystemHealthLoading] = useState(false);
   const [systemHealthError, setSystemHealthError] = useState("");
+  const [cacheCleanupLoading, setCacheCleanupLoading] = useState(false);
+  const [cacheCleanupReport, setCacheCleanupReport] = useState<any>(null);
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
   const token = getToken();
+  const cacheChartItems = [
+    { label: "داده بازار", value: Number(systemHealth?.caches?.market_data || 0), color: "bg-sky-400" },
+    { label: "تحلیل", value: Number(systemHealth?.caches?.analysis || 0), color: "bg-violet-400" },
+    { label: "قیمت‌ها", value: Number(systemHealth?.caches?.quotes || 0), color: "bg-amber-400" },
+    { label: "کش منفی", value: Number(systemHealth?.caches?.total || 0), color: "bg-rose-400" },
+  ];
+  const cacheChartMax = Math.max(1, ...cacheChartItems.map((item) => item.value));
 
   const fetchTicketStats = async () => {
     try {
@@ -399,7 +408,26 @@ export default function AdminPage() {
   };
 
   
-    const fetchStats = async () => {
+  const handleSafeMemoryCleanup = async () => {
+    if (!window.confirm("فقط ورودی‌های منقضی‌شده کش پاک می‌شوند؛ داده‌های فعال و پردازش‌های در حال اجرا حفظ خواهند شد. ادامه می‌دهید؟")) return;
+    setCacheCleanupLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/admin/memory/cleanup`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "پاک‌سازی ناموفق بود");
+      setCacheCleanupReport(data);
+      await fetchSystemHealth(true);
+    } catch (err: any) {
+      alert(err.message || "خطا در پاک‌سازی حافظه");
+    } finally {
+      setCacheCleanupLoading(false);
+    }
+  };
+
+  const fetchStats = async () => {
     try {
       const res = await fetch(`${apiUrl}/admin/dashboard-stats`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -2465,10 +2493,24 @@ const handleDeleteSub = async (subId: number) => {
                   </h3>
                   <p className="mt-1 text-[10px] text-gray-500">اطلاعات فقط‌خواندنی؛ بروزرسانی خودکار هر ۳۰ ثانیه</p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => fetchSystemHealth()} disabled={systemHealthLoading} className="h-8 gap-2 border-white/10 text-xs">
-                  <RefreshCw className={`h-3.5 w-3.5 ${systemHealthLoading ? "animate-spin" : ""}`} /> بروزرسانی
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={handleSafeMemoryCleanup} disabled={cacheCleanupLoading} className="h-8 gap-2 border-emerald-500/30 text-xs text-emerald-300">
+                    <RefreshCw className={`h-3.5 w-3.5 ${cacheCleanupLoading ? "animate-spin" : ""}`} />
+                    {cacheCleanupLoading ? "در حال پاک‌سازی..." : "پاک‌سازی امن حافظه"}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => fetchSystemHealth()} disabled={systemHealthLoading} className="h-8 gap-2 border-white/10 text-xs">
+                    <RefreshCw className={`h-3.5 w-3.5 ${systemHealthLoading ? "animate-spin" : ""}`} /> بروزرسانی
+                  </Button>
+                </div>
               </div>
+              {cacheCleanupReport && (
+                <div className="mb-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-gray-300">
+                  <p className="font-bold text-emerald-300">{cacheCleanupReport.message}</p>
+                  <p className="mt-1">تعداد ورودی‌های منقضی پاک‌شده: <b>{cacheCleanupReport.cache?.total_removed ?? 0}</b> · اشیای جمع‌آوری‌شده: <b>{cacheCleanupReport.garbage_collected ?? 0}</b></p>
+                  <p className="mt-1 text-gray-400">حافظه پردازش قبل: {formatBytes(cacheCleanupReport.process_rss_before_bytes)} · بعد: {formatBytes(cacheCleanupReport.process_rss_after_bytes)}</p>
+                  <p className="mt-1 text-[10px] text-gray-500">کاهش RSS تضمین‌شده نیست؛ آزادسازی حافظه به مدیریت حافظه پایتون و سیستم‌عامل بستگی دارد.</p>
+                </div>
+              )}
               {systemHealthError && (
                 <div className="mb-3 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">{systemHealthError}</div>
               )}
@@ -2476,12 +2518,14 @@ const handleDeleteSub = async (subId: number) => {
                 <div className="py-8 text-center text-xs text-gray-500">در حال دریافت اطلاعات سیستم...</div>
               ) : systemHealth ? (
                 <>
-                  <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+                  <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
                     {[
                       { key: "api", label: "API", value: systemHealth.checks?.api?.ok, detail: "سرویس فعلی" },
                       { key: "database", label: "دیتابیس", value: systemHealth.checks?.database?.ok, detail: systemHealth.checks?.database?.ok ? "پاسخ SELECT 1 موفق" : "اتصال ناموفق" },
                       { key: "disk", label: "فضای دیسک", value: systemHealth.checks?.disk?.ok, detail: `${formatBytes(systemHealth.disk?.free_bytes)} آزاد` },
                       { key: "backup", label: "بک‌آپ", value: systemHealth.checks?.backup?.ok, detail: systemHealth.backups?.latest_name ? `آخرین بک‌آپ: ${formatDuration(systemHealth.backups?.latest_age_seconds)}` : "بک‌آپ ثبت نشده" },
+                      { key: "scheduler", label: "Scheduler", value: systemHealth.checks?.scheduler?.ok, detail: systemHealth.scheduler?.last_job_id ? `آخرین کار: ${systemHealth.scheduler.last_job_id}` : "هنوز heartbeat دریافت نشده" },
+                      { key: "notifications", label: "تنظیمات پیام‌رسان", value: systemHealth.checks?.notifications?.ok, detail: `تلگرام: ${systemHealth.notifications?.telegram_configured ? "تنظیم" : "تنظیم‌نشده"} · بله: ${systemHealth.notifications?.bale_configured ? "تنظیم" : "تنظیم‌نشده"} · ارسال: ${systemHealth.notifications?.sending_enabled ? "فعال" : "خاموش"}` },
                     ].map((item) => (
                       <div key={item.key} className={`rounded-lg border p-3 ${item.value ? "border-emerald-500/20 bg-emerald-500/5" : "border-amber-500/20 bg-amber-500/5"}`}>
                         <div className="flex items-center justify-between gap-2">
@@ -2492,6 +2536,28 @@ const handleDeleteSub = async (subId: number) => {
                         <p className="mt-1 truncate text-[9px] text-gray-500">{item.detail}</p>
                       </div>
                     ))}
+                  </div>
+                  <div className="mb-3 rounded-lg border border-white/5 bg-black/20 p-3">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-gray-200">نمودار توزیع ورودی‌های کش</h4>
+                        <p className="mt-1 text-[9px] text-gray-500">مقایسه تعداد ورودی‌های فعلی؛ این نمودار روند تاریخی نیست.</p>
+                      </div>
+                      <span className="text-[10px] text-gray-400">۴ بخش</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {cacheChartItems.map((item) => (
+                        <div key={item.label}>
+                          <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
+                            <span className="text-gray-400">{item.label}</span>
+                            <b className="text-white">{item.value.toLocaleString("fa-IR")}</b>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                            <div className={`h-full rounded-full ${item.color} transition-all duration-500`} style={{ width: `${Math.min(100, (item.value / cacheChartMax) * 100)}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div className="rounded-lg border border-white/5 bg-black/20 p-3">
@@ -2507,6 +2573,7 @@ const handleDeleteSub = async (subId: number) => {
                         </div>
                         <div className="flex flex-wrap justify-between gap-2 text-gray-400"><span>مصرف حافظه پردازش API</span><b className="text-white">{formatBytes(systemHealth.process?.rss_bytes)}</b></div>
                         <div className="flex flex-wrap justify-between gap-2 text-gray-400"><span>تعداد هسته قابل مشاهده</span><b className="text-white">{systemHealth.host?.cpu_count ?? "—"}</b></div>
+                        <div className="flex flex-wrap justify-between gap-2 text-gray-400"><span>ورودی‌های کش (داده / تحلیل / قیمت / منفی)</span><b className="text-white">{systemHealth.caches ? [systemHealth.caches.market_data, systemHealth.caches.analysis, systemHealth.caches.quotes, systemHealth.caches.total].join(" / ") : "—"}</b></div>
                       </div>
                     </div>
                     <div className="rounded-lg border border-white/5 bg-black/20 p-3">
@@ -2515,6 +2582,15 @@ const handleDeleteSub = async (subId: number) => {
                         <div className="flex justify-between gap-2 text-gray-400"><span>مدت روشن بودن میزبان</span><b className="text-white">{formatDuration(systemHealth.host?.uptime_seconds)}</b></div>
                         <div className="flex justify-between gap-2 text-gray-400"><span>Load average (۱ / ۵ / ۱۵ دقیقه)</span><b className="text-white" dir="ltr">{systemHealth.host?.load_average?.map((v: number) => v.toFixed(2)).join(" / ") || "—"}</b></div>
                         <div className="flex justify-between gap-2 text-gray-400"><span>حالت تعمیرات</span><b className={systemHealth.maintenance ? "text-red-300" : "text-emerald-300"}>{systemHealth.maintenance ? "فعال" : "غیرفعال"}</b></div>
+                        <div className="flex justify-between gap-2 text-gray-400"><span>آخرین heartbeat Scheduler</span><b className="text-white">{systemHealth.scheduler?.heartbeat_age_seconds == null ? "نامشخص" : formatDuration(systemHealth.scheduler.heartbeat_age_seconds)} پیش</b></div>
+                        <div className="flex justify-between gap-2 text-gray-400"><span>آخرین اجرای Scheduler</span><b className="text-white">{systemHealth.scheduler?.last_job_id || "—"} · {formatFaDateTime(systemHealth.scheduler?.last_job_at)}</b></div>
+                        <div className="flex justify-between gap-2 text-gray-400"><span>وضعیت آخرین کار</span><b className={systemHealth.scheduler?.last_job_status === "error" ? "text-red-300" : "text-emerald-300"}>{systemHealth.scheduler?.last_job_status === "error" ? "خطا" : systemHealth.scheduler?.last_job_status === "success" ? "موفق" : "نامشخص"}</b></div>
+                        <div className="border-t border-white/5 pt-2 text-gray-400">نوبت‌های بعدی:</div>
+                        {(systemHealth.scheduler?.jobs || []).filter((job: any) => job.id !== "scheduler_heartbeat" && job.next_run_time).slice(0, 4).map((job: any) => (
+                          <div key={job.id} className="flex justify-between gap-2 text-gray-500"><span>{job.id}</span><b className="text-gray-300">{formatFaDateTime(job.next_run_time)}</b></div>
+                        ))}
+
+
                         <div className="flex justify-between gap-2 text-gray-400"><span>تعداد بک‌آپ‌ها</span><b className="text-white">{Number(systemHealth.backups?.count || 0).toLocaleString("fa-IR")}</b></div>
                         <div className="flex justify-between gap-2 text-gray-400"><span>حجم کل بک‌آپ‌ها</span><b className="text-white">{formatBytes(systemHealth.backups?.total_bytes)}</b></div>
                         <div className="border-t border-white/5 pt-2 text-gray-500">آخرین بررسی: {formatFaDateTime(systemHealth.checked_at)}</div>
