@@ -224,7 +224,11 @@ def write_scheduler_status(scheduler, event=None):
 
     now = datetime.now(timezone.utc).isoformat()
     current["heartbeat_at"] = now
-    if event is not None and getattr(event, "job_id", None):
+    if (
+        event is not None
+        and getattr(event, "job_id", None)
+        and event.job_id != "scheduler_heartbeat"
+    ):
         current["last_job_id"] = event.job_id
         current["last_job_at"] = now
         current["last_job_status"] = (
