@@ -164,7 +164,7 @@ async def backtest_reset_preview(
     if start_utc is None or start_utc < datetime(2026, 12, 2, tzinfo=timezone.utc):
         raise HTTPException(status_code=400, detail="تاریخ شروع باید timezone داشته و از 2026-12-02 زودتر نباشد")
     end_utc = datetime.now(timezone.utc)
-    if end_utc <= start_utc:
+    if end_utc <= start_utc or end_utc > datetime.now(timezone.utc):
         raise HTTPException(status_code=400, detail="بازه زمانی نامعتبر است")
     rows = session.exec(
         select(SignalLog)
