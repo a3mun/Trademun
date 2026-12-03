@@ -76,11 +76,18 @@ const TF_ORDER = ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ د�
 const TF_ORDER_INDEX = new Map(TF_ORDER.map((value, index) => [value, index]));
 
 function classifyOutcome(item: AnalyticsSignal): AnalyticsOutcome {
-  if (item.exit_reason === "tp_hit" || item.exit_reason === "tp1_hit" || item.result === "win") return "tp";
-  if (item.exit_reason === "sl_hit" || item.result === "loss") return "sl";
-  if (item.expired_bias === "win") return "timeout_win";
-  if (item.expired_bias === "loss") return "timeout_loss";
-  if (item.expired_bias === "flat") return "flat";
+  if (item.exit_reason === "tp_hit" || item.exit_reason === "tp1_hit") return "tp";
+  if (item.exit_reason === "sl_hit") return "sl";
+
+  // Match the backend: expired records remain timeout outcomes, including legacy rows.
+  if (item.exit_reason === "timeout" || item.expired) {
+    if (item.expired_bias === "win") return "timeout_win";
+    if (item.expired_bias === "loss") return "timeout_loss";
+    return "flat";
+  }
+
+  if (item.result === "loss") return "sl";
+  if (item.result === "win" || (item.tp_hit_level || 0) >= 1) return "tp";
   return "pending";
 }
 function pct(numerator: number, denominator: number): number {
@@ -90,8 +97,8 @@ function pct(numerator: number, denominator: number): number {
 function MetricCard({ label, value, detail, tone = "neutral" }: { label: string; value: string | number; detail?: string; tone?: "neutral" | "good" | "bad" | "gold" | "info"; }) {
   const tones = {
     neutral: "border-border/40 bg-muted/10 text-foreground",
-    good: "border-emerald-500/20 bg-emerald-500/5 text-emerald-400",
-    bad: "border-rose-500/20 bg-rose-500/5 text-rose-400",
+    good: "border-emerald-500/15 bg-emerald-500/5 text-emerald-400/80",
+    bad: "border-rose-500/15 bg-rose-500/5 text-rose-400/80",
     gold: "border-amber-500/20 bg-amber-500/5 text-amber-300",
     info: "border-sky-500/20 bg-sky-500/5 text-sky-300",
   };
