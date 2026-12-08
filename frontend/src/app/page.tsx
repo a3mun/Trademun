@@ -232,7 +232,7 @@ export default function HomePage() {
             <div className="contents lg:flex lg:flex-col lg:gap-4 lg:min-w-0">
 
               <div className="order-1 lg:order-none min-w-0">
-                {hasAccess ? <SignalCard /> : <GuestSignalPreview />}
+                {hasAccess ? <SignalCard /> : <GuestSignalPreview isLoggedIn={isLoggedIn} />}
               </div>
 
               <div className="order-4 lg:order-none min-w-0">
@@ -250,7 +250,7 @@ export default function HomePage() {
                   icon={<Brain className="h-4 w-4" />}
                   subtitle="تحلیل و بررسی با هوش مصنوعی"
                 >
-                    {hasAccess ? <AIAnalysis /> : <LockedFeaturePrompt />}
+                    {hasAccess ? <AIAnalysis /> : <LockedFeaturePrompt isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 
@@ -272,7 +272,7 @@ export default function HomePage() {
                   icon={<Landmark className="h-4 w-4" />}
                   subtitle="بررسی عوامل اقتصادی و محرک‌های بازار - به زودی"
                 >
-                  {hasAccess ? <FundamentalAnalysisPlaceholder /> : <LockedFeaturePrompt label="تحلیل بنیادین" />}
+                  {hasAccess ? <FundamentalAnalysisPlaceholder /> : <LockedFeaturePrompt label="تحلیل بنیادین" isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 
@@ -284,7 +284,7 @@ export default function HomePage() {
                     icon={<Search className="h-4 w-4" />}
                     subtitle="شناسایی فرصت‌های بازار"
                   >
-                      {hasAccess ? <Scanner /> : <LockedFeaturePrompt label="اسکنر فرصت‌ها" />}
+                      {hasAccess ? <Scanner /> : <LockedFeaturePrompt label="اسکنر فرصت‌ها" isLoggedIn={isLoggedIn} />}
                   </CollapsibleSection>
                 ) : (
                   <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-3 text-[11px] text-yellow-500">
@@ -298,7 +298,7 @@ export default function HomePage() {
             <div className="contents lg:flex lg:flex-col lg:gap-4 lg:min-w-0">
 
               <div className="order-2 lg:order-none min-w-0">
-                {hasAccess ? <TFTable /> : <GuestTimeframePreview />}
+                {hasAccess ? <TFTable /> : <GuestTimeframePreview isLoggedIn={isLoggedIn} />}
               </div>
 
               <div className="order-3 lg:order-none min-w-0">
@@ -348,7 +348,7 @@ export default function HomePage() {
                   icon={<Calendar className="h-4 w-4" />}
                   subtitle="رویدادهای مهم اقتصاد جهان"
                 >
-                  {hasAccess ? <EconomicCalendarPlaceholder /> : <LockedFeaturePrompt label="تقویم اقتصادی فارکس" />}
+                  {hasAccess ? <EconomicCalendarPlaceholder /> : <LockedFeaturePrompt label="تقویم اقتصادی فارکس" isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 

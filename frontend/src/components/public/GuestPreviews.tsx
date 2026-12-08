@@ -6,7 +6,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { useWebSocket } from "@/lib/hooks/useWebSocket";
 import { formatNumber } from "@/lib/display";
 
-export function GuestSignalPreview() {
+export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
   const { ticker, tickerName, source } = useAppStore();
   const { quote, status } = useWebSocket();
   const currentQuote = quote && quote.ticker === ticker && quote.source === source ? quote : null;
@@ -29,34 +29,34 @@ export function GuestSignalPreview() {
       </div>
       <div className="relative mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
         <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-200"><Lock className="h-4 w-4 text-[#d6ad60]" /> تحلیل و سیگنال اختصاصی</div>
-        <p className="text-xs leading-7 text-slate-400">برای مشاهده سیگنال‌ها، درصد اطمینان، نقاط ورود و خروج و تحلیل تایم‌فریم‌ها وارد حساب کاربری شوید. شروع دسترسی آزمایشی ۳ روزه پس از ثبت‌نام.</p>
-        <Link href="/login" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-4 py-2 text-xs font-bold text-[#101827] transition hover:brightness-110"><LogIn className="h-4 w-4" /> ورود و شروع رایگان</Link>
+        <p className="text-xs leading-7 text-slate-400">{isLoggedIn ? "اشتراک شما فعال نیست. برای خرید یا تمدید اشتراک اقدام کنید." : "برای مشاهده سیگنال‌ها، درصد اطمینان، نقاط ورود و خروج و تحلیل تایم‌فریم‌ها وارد حساب کاربری شوید. شروع دسترسی آزمایشی ۳ روزه پس از ثبت‌نام."}</p>
+        <Link href={isLoggedIn ? "/subscription" : "/login"} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-4 py-2 text-xs font-bold text-[#101827] transition hover:brightness-110"><LogIn className="h-4 w-4" /> {isLoggedIn ? "خرید یا تمدید اشتراک" : "ورود و شروع رایگان"}</Link>
       </div>
     </section>
   );
 }
 
-export function GuestTimeframePreview() {
+export function GuestTimeframePreview({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
   const rows = ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"];
   return (
     <section className="h-[400px] rounded-xl border border-white/10 bg-[#051118] p-4">
       <h3 className="text-sm font-bold text-slate-200">تحلیل بر اساس تایم‌فریم</h3>
       <p className="mt-1 text-[10px] text-slate-500">نمایش قیمت زنده آزاد است؛ اطلاعات تحلیلی فقط برای کاربران واردشده نمایش داده می‌شود.</p>
       <div className="mt-5 space-y-2">
-        {rows.map((row) => <div key={row} className="flex items-center justify-between rounded-lg border border-white/5 bg-white/[0.025] px-3 py-3 text-xs"><span className="text-slate-300">{row}</span><span className="flex items-center gap-1 text-slate-500"><Lock className="h-3 w-3" /> برای مشاهده تحلیل وارد شوید</span></div>)}
+        {rows.map((row) => <div key={row} className="flex items-center justify-between rounded-lg border border-white/5 bg-white/[0.025] px-3 py-3 text-xs"><span className="text-slate-300">{row}</span><span className="flex items-center gap-1 text-slate-500"><Lock className="h-3 w-3" /> {isLoggedIn ? "اشتراک فعال نیست" : "برای مشاهده تحلیل وارد شوید"}</span></div>)}
       </div>
-      <Link href="/login" className="mt-4 inline-flex text-xs font-bold text-[#e2c17e] underline underline-offset-4">۳ روز دسترسی آزمایشی</Link>
+      <Link href={isLoggedIn ? "/subscription" : "/login"} className="mt-4 inline-flex text-xs font-bold text-[#e2c17e] underline underline-offset-4">{isLoggedIn ? "خرید یا تمدید اشتراک" : "۳ روز دسترسی آزمایشی"}</Link>
     </section>
   );
 }
 
-export function LockedFeaturePrompt({ label = "این امکان" }: { label?: string }) {
+export function LockedFeaturePrompt({ label = "این امکان", isLoggedIn = false }: { label?: string; isLoggedIn?: boolean }) {
   return (
     <div className="flex min-h-[130px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#d6ad60]/20 bg-[#d6ad60]/[0.025] p-5 text-center">
       <Lock className="h-5 w-5 text-[#d6ad60]" />
-      <p className="text-xs font-bold text-slate-200">{label} برای کاربران واردشده فعال است</p>
-      <p className="text-[10px] leading-6 text-slate-500">برای مشاهده و استفاده، وارد شوید و ۳ روز رایگان تجربه کنید.</p>
-      <Link href="/login" className="rounded-lg border border-[#d6ad60]/30 px-4 py-2 text-[11px] font-bold text-[#e2c17e] transition hover:bg-[#d6ad60]/10">ورود به نرم‌افزار</Link>
+      <p className="text-xs font-bold text-slate-200">{label} {isLoggedIn ? "با اشتراک فعال در دسترس است" : "برای کاربران واردشده فعال است"}</p>
+      <p className="text-[10px] leading-6 text-slate-500">{isLoggedIn ? "اشتراک شما به پایان رسیده یا فعال نیست. برای خرید یا تمدید اقدام کنید." : "برای مشاهده و استفاده، وارد شوید و ۳ روز رایگان تجربه کنید."}</p>
+      <Link href={isLoggedIn ? "/subscription" : "/login"} className="rounded-lg border border-[#d6ad60]/30 px-4 py-2 text-[11px] font-bold text-[#e2c17e] transition hover:bg-[#d6ad60]/10">{isLoggedIn ? "خرید یا تمدید اشتراک" : "ورود به نرم‌افزار"}</Link>
     </div>
   );
 }
