@@ -10,7 +10,7 @@ api/models.py
   • + timeout_planned_min (برای دیباگ)
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from typing import Optional
 from sqlmodel import Field, SQLModel
 from datetime import datetime, timezone
@@ -105,6 +105,13 @@ class User(SQLModel, table=True):
     last_ip: Optional[str] = None
     last_user_agent: Optional[str] = None
     last_seen_at: Optional[datetime] = None  # 🔴 فیلد جدید برای آنلاین بودن
+
+ 
+class SiteTrafficDaily(SQLModel, table=True):
+    """Aggregated page views per Tehran calendar day; no visitor identifiers."""
+    __tablename__ = "site_traffic_daily"
+    visit_date: date = Field(primary_key=True)
+    page_views: int = Field(default=0)
 
 
 class OTPCode(SQLModel, table=True):

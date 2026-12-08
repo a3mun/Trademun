@@ -14,7 +14,7 @@ import sys
 import re
 import gc
 import json
-from api.models import SignalLog, SiteStatsOverride, User
+from api.models import SignalLog, SiteStatsOverride, User, SiteTrafficDaily
 from fastapi import Body
 from datetime import datetime, timezone
 from api.plans import PLANS, calculate_new_end_date
@@ -2049,6 +2049,39 @@ async def reject_refund(
 # ═══════════════════════════════════════════════════════════
 # 🔴 آمار کلی پنل ادمین
 # ═══════════════════════════════════════════════════════════
+
+@router.get("/traffic-stats")
+async def get_traffic_stats(
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Return coarse site traffic totals; no visitor-level records are exposed."""
+    now = datetime.now(timezone.utc)
+    online_cutoff = now - timedelta(minutes=5)
+    online_users = (
+        session.exec(
+            select(func.count(User.id))
+            .where(User.is_active == True)
+            .where(User.last_seen_at >= online_cutoff)
+        ).one()
+        or 0
+    )
+
+    tehran_today = datetime.now(ZoneInfo("Asia/Tehran")).date()
+    tehran_yesterday = tehran_today - timedelta(days=1)
+    today_row = session.get(SiteTrafficDaily, tehran_today)
+    yesterday_row = session.get(SiteTrafficDaily, tehran_yesterday)
+
+    return {
+        "ok": True,
+        "online_users": int(online_users),
+        "page_views_today": int(today_row.page_views if today_row else 0),
+        "page_views_yesterday": int(yesterday_row.page_views if yesterday_row else 0),
+        "date": tehran_today.isoformat(),
+        "online_window_minutes": 5,
+    }
+
+
 @router.get("/dashboard-stats")
 async def get_dashboard_stats(
     admin: User = Depends(require_admin),
