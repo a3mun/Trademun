@@ -200,7 +200,6 @@ export function BottomNav() {
   // جلوگیری از نمایش اشتباه منو قبل از دریافت اطلاعات ورود
   if (!authLoaded) return null;
 
-  const isHome = pathname === "/";
 
   const isSideSheet =
     mobileSheet === "settings" ||
@@ -268,7 +267,7 @@ export function BottomNav() {
     <>
       {/* پس‌زمینه تار هنگام باز بودن پنل */}
       <AnimatePresence>
-        {mobileSheet && (
+        {mobileSheet && (isLoggedIn || isBottomSheet) && (
           <motion.div
             key="mobile-backdrop"
             initial={{ opacity: 0 }}
@@ -510,7 +509,7 @@ export function BottomNav() {
             <motion.button
               type="button"
               whileTap={{ scale: 0.88 }}
-              onClick={() => open("settings")}
+              onClick={() => open(isLoggedIn ? "settings" : "account")}
               className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${
                 mobileSheet === "settings"
                   ? "text-[#e5c47f]"
@@ -593,7 +592,7 @@ export function BottomNav() {
             <motion.button
               type="button"
               whileTap={{ scale: 0.88 }}
-              onClick={() => open("help")}
+              onClick={() => open(isLoggedIn ? "help" : "account")}
               className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${
                 mobileSheet === "help"
                   ? "text-[#e5c47f]"
