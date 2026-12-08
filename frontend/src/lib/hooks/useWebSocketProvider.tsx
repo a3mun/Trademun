@@ -101,6 +101,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<WSStatus>("idle");
 
   const wsRef = useRef<WebSocket | null>(null);
+  const authTokenRef = useRef<string | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backoffIdxRef = useRef(0);
@@ -146,6 +147,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
     // مهمان به کانال قیمت عمومی متصل می‌شود؛ بک‌اند برای او فقط quote می‌فرستد.
     const token = getToken();
+    authTokenRef.current = token;
 
     setStatus(backoffIdxRef.current === 0 ? "connecting" : "reconnecting");
 
@@ -246,7 +248,26 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     mountedRef.current = true;
     connect();
 
+    const handleAuthChanged = () => {
+      const nextToken = getToken();
+      if (nextToken === authTokenRef.current) return;
+      authTokenRef.current = nextToken;
+      const current = wsRef.current;
+      if (current && current.readyState < WebSocket.CLOSING) {
+        current.close(4001, "authentication changed");
+      } else if (mountedRef.current) {
+        connect();
+      }
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === "trademun_token" || event.key === null) handleAuthChanged();
+    };
+    window.addEventListener("trademun-auth-changed", handleAuthChanged);
+    window.addEventListener("storage", handleStorage);
+
     return () => {
+      window.removeEventListener("trademun-auth-changed", handleAuthChanged);
+      window.removeEventListener("storage", handleStorage);
       mountedRef.current = false;
       if (pingTimerRef.current) clearInterval(pingTimerRef.current);
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);

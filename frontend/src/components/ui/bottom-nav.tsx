@@ -169,6 +169,7 @@ export function BottomNav() {
     };
 
     window.addEventListener("focus", handleFocus);
+    window.addEventListener("trademun-auth-changed", handleFocus);
     window.addEventListener("storage", handleStorage);
 
     document.addEventListener(
@@ -178,6 +179,7 @@ export function BottomNav() {
 
     return () => {
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("trademun-auth-changed", handleFocus);
       window.removeEventListener("storage", handleStorage);
 
       document.removeEventListener(
