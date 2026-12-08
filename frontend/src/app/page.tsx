@@ -305,13 +305,7 @@ export default function HomePage() {
                   icon={<CheckCircle2 className="h-4 w-4" />}
                   subtitle="بررسی نهایی وضعیت اندیکاتورها"
                 >
-                  {!hasAccess ? <LockedFeaturePrompt label="چک‌لیست اندیکاتورها" /> : data ? (
-                    <Checklist data={data.checklist} />
-                  ) : (
-                    <div className="p-4 text-center text-xs text-muted-foreground animate-pulse">
-                      در حال دریافت چک‌لیست...
-                    </div>
-                  )}
+                  {hasAccess && data ? <Checklist data={data.checklist} /> : null}
                 </CollapsibleSection>
               </div>
 
@@ -355,7 +349,7 @@ export default function HomePage() {
                   icon={<BarChart3 className="h-4 w-4" />}
                   subtitle="خلاصه عملکرد و دقت پیش‌بینی"
                 >
-                  {hasAccess ? <StatisticsBox /> : <LockedFeaturePrompt label="آمار عملکرد" />}
+                  {hasAccess ? <StatisticsBox /> : null}
                 </CollapsibleSection>
               </div>
 
