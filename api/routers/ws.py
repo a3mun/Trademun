@@ -36,6 +36,8 @@ Server → Client:
 """
 
 import logging
+import asyncio
+from collections import defaultdict
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
@@ -46,6 +48,9 @@ from api.config import settings
 from services.ws_manager import ws_manager
 
 logger = logging.getLogger(__name__)
+_public_connection_counts: dict[str, int] = defaultdict(int)
+_public_connection_lock = asyncio.Lock()
+MAX_PUBLIC_CONNECTIONS_PER_IP = 5
 router = APIRouter(prefix="/ws", tags=["WebSocket"])
 
 
@@ -102,17 +107,34 @@ async def ws_live(ws: WebSocket):
         # مهمان فقط به کانال قیمت عمومی دسترسی دارد؛ producer سیگنال و عمق بازار اجرا نمی‌شود.
         public_quotes_only = True
 
-    conn = await ws_manager.connect(
-        ws, subprotocol=subprotocol, public_quotes_only=public_quotes_only
-    )
+    client_ip = ws.client.host if ws.client else "unknown"
+    if public_quotes_only:
+        async with _public_connection_lock:
+            if _public_connection_counts[client_ip] >= MAX_PUBLIC_CONNECTIONS_PER_IP:
+                await ws.close(code=4429)
+                return
+            _public_connection_counts[client_ip] += 1
 
+    conn = None
     try:
+        conn = await ws_manager.connect(
+            ws, subprotocol=subprotocol, public_quotes_only=public_quotes_only
+        )
         while True:
             raw = await ws.receive_text()
             await ws_manager.handle_message(conn, raw)
     except WebSocketDisconnect:
-        logger.debug(f"[WS] کلاینت {conn.id} خودش قطع کرد")
+        if conn:
+            logger.debug(f"[WS] کلاینت {conn.id} خودش قطع کرد")
     except Exception as e:
-        logger.warning(f"[WS] خطا در {conn.id}: {e!r}")
+        logger.warning(f"[WS] خطا در {conn.id if conn else 'pending'}: {e!r}")
     finally:
-        await ws_manager.disconnect(conn)
+        if conn:
+            await ws_manager.disconnect(conn)
+        if public_quotes_only:
+            async with _public_connection_lock:
+                _public_connection_counts[client_ip] = max(
+                    0, _public_connection_counts[client_ip] - 1
+                )
+                if _public_connection_counts[client_ip] == 0:
+                    _public_connection_counts.pop(client_ip, None)

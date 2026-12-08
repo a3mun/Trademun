@@ -11,6 +11,7 @@ Endpointهای تحلیل
 """
 
 import logging
+import re
 
 from fastapi import APIRouter, HTTPException, Request, Depends
 from fastapi.concurrency import run_in_threadpool
@@ -48,7 +49,11 @@ async def public_levels_endpoint(
     market_type: str = "spot",
     risk_profile: str = "aggressive",
 ):
-    rate_limit_for(request, "public_levels", limit=30, window_sec=60)
+    rate_limit_for(request, "public_levels", limit=20, window_sec=60)
+    if source not in {"nobitex", "bitpin", "wallex", "tabdeal", "forex", "tsetmc"}:
+        raise HTTPException(status_code=400, detail="منبع بازار نامعتبر است")
+    if not re.fullmatch(r"[\w.\-]{1,40}", ticker, flags=re.UNICODE):
+        raise HTTPException(status_code=400, detail="نماد نامعتبر است")
     result = await run_in_threadpool(
         analyze,
         ticker=ticker,
@@ -235,7 +240,7 @@ async def fear_greed_endpoint(
 # ═══════════════════════════════════════════════════════════
 # GET /analyze/sparkline — نمودار سبک (فاز ۸)
 # ═══════════════════════════════════════════════════════════
-@router.get("/sparkline", response_model=SparklineResponse)
+@router.get("/sparkline", response_model=SparklineResponse, dependencies=[Depends(require_access)])
 async def sparkline_endpoint(
     request: Request,
     ticker: str,
