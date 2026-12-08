@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { getToken, getUser } from "@/lib/auth";
+import { blockAccessFor, clearAccessBlock } from "@/lib/api";
 import {
   Brain,
   MessageSquare,
