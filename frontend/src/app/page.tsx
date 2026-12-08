@@ -320,7 +320,7 @@ export default function HomePage() {
                   icon={<CheckCircle2 className="h-4 w-4" />}
                   subtitle="بررسی نهایی وضعیت اندیکاتورها"
                 >
-                  {hasAccess && data ? <Checklist data={data.checklist} /> : null}
+                  {hasAccess ? (data ? <Checklist data={data.checklist} /> : <SectionChunkLoading />) : <LockedFeaturePrompt label="چک‌لیست اندیکاتورها" isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 
