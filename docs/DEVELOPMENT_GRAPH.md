@@ -30,3 +30,8 @@ Watcher تغییرات فایل‌های کد را با debounce پردازش م
 خروجی‌های محلی در `graphify-out/` قرار می‌گیرند و به Git اضافه نمی‌شوند. این ابزار فقط برای توسعه و تحلیل معماری است و بخشی از runtime یا Docker Production نیست.
 
 منبع رسمی: https://github.com/Graphify-Labs/graphify
+
+
+## GitHub و Codex
+
+GitHub Actions به‌صورت خودکار Graphify را نصب می‌کند، Skill پروژه را در `.codex/skills/graphify/` نگه می‌دارد و راهنمای `AGENTS.md` را به‌روزرسانی می‌کند. در هر تغییر کد، گراف code-only ساخته و به‌صورت Artifact با نام `trademun-graphify-map` برای ۱۴ روز نگهداری می‌شود. این مسیر بدون کلید LLM و بدون ارسال فایل‌های مستندات/تصاویر اجرا می‌شود.
