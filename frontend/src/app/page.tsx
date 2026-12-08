@@ -176,6 +176,7 @@ export default function HomePage() {
           : false;
 
         if (sub && sub.status === "active" && !isExpired) {
+          clearAccessBlock();
           setHasAccess(true);
 
           localStorage.setItem(
@@ -183,11 +184,13 @@ export default function HomePage() {
             JSON.stringify(sub)
           );
         } else {
+          blockAccessFor(5 * 60_000);
           setHasAccess(false);
           localStorage.removeItem("trademun_subscription");
         }
       })
       .catch(() => {
+        blockAccessFor(60_000);
         setHasAccess(false);
         localStorage.removeItem("trademun_subscription");
       })
