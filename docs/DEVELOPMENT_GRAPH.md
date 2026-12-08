@@ -22,7 +22,7 @@ graphify .
 ## اجرای watcher
 
 ```powershell
-.scriptsdevgraphify-watch.ps1
+./scripts/dev/graphify-watch.ps1
 ```
 
 Watcher تغییرات فایل‌های کد را با debounce پردازش می‌کند و graph.json و GRAPH_REPORT.md را به‌روز می‌کند. تغییرات مستندات ممکن است به اجرای دستی `graphify --update` نیاز داشته باشند.
