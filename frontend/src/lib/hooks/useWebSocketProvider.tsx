@@ -1,6 +1,7 @@
 "use client";
 
 import { getToken } from "@/lib/auth";
+import { usePathname } from "next/navigation";
 import { handleAuthFailure } from "@/lib/api";
 
 /**
@@ -93,6 +94,7 @@ function buildWsUrl(): string {
 
 // ═══ Provider ═══
 export function WebSocketProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy } =
     useAppStore();
   
@@ -148,6 +150,10 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     // مهمان به کانال قیمت عمومی متصل می‌شود؛ بک‌اند برای او فقط quote می‌فرستد.
     const token = getToken();
     authTokenRef.current = token;
+    if (!token && pathname !== "/") {
+      setStatus("disconnected");
+      return;
+    }
 
     setStatus(backoffIdxRef.current === 0 ? "connecting" : "reconnecting");
 
@@ -241,7 +247,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         }, delay);
       }
     };
-  }, []); // 🔴 connect دیگر به sendSubscribe وابسته نیست
+  }, [pathname]); // reconnect public quote channel only on homepage; auth users keep full channel
 
   // ═══ mount: باز کردن اتصال ═══
   useEffect(() => {
