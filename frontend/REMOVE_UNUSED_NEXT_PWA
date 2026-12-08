@@ -1,3 +1,0 @@
-Remove next-pwa: repository search confirms no source import or Next config integration; PWA manifest is standalone.
-
-Retry after fixing the access-block helper imports in the public homepage.
