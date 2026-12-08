@@ -261,7 +261,7 @@ export default function HomePage() {
                   icon={<MessageSquare className="h-4 w-4" />}
                   subtitle="بررسی عمیق سیگنال"
                 >
-                  {hasAccess ? <DeepAnalysis /> : <LockedFeaturePrompt />}
+                  {hasAccess ? <DeepAnalysis /> : <LockedFeaturePrompt isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 
