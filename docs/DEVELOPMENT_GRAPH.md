@@ -16,7 +16,7 @@ graphify install --project --platform codex
 از ریشه مخزن اجرا کنید:
 
 ```powershell
-graphify .
+graphify . --code-only
 ```
 
 ## اجرای watcher
@@ -25,7 +25,7 @@ graphify .
 ./scripts/dev/graphify-watch.ps1
 ```
 
-Watcher تغییرات فایل‌های کد را با debounce پردازش می‌کند و graph.json و GRAPH_REPORT.md را به‌روز می‌کند. تغییرات مستندات ممکن است به اجرای دستی `graphify --update` نیاز داشته باشند.
+Watcher تغییرات فایل‌های کد را با debounce پردازش می‌کند و نقشه کد را به‌روز می‌کند. این حالت عمداً `--code-only` است تا بدون API key و بدون ارسال مستندات یا تصاویر پروژه به سرویس بیرونی اجرا شود؛ برای تحلیل معنایی مستندات باید جداگانه و با انتخاب صریح کاربر اجرا شود.
 
 خروجی‌های محلی در `graphify-out/` قرار می‌گیرند و به Git اضافه نمی‌شوند. این ابزار فقط برای توسعه و تحلیل معماری است و بخشی از runtime یا Docker Production نیست.
 

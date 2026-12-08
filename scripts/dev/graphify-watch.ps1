@@ -5,9 +5,9 @@ if (-not (Get-Command graphify -ErrorAction SilentlyContinue)) {
 }
 
 if (-not (Test-Path "graphify-out/graph.json")) {
-  graphify .
+  graphify . --code-only
   if ($LASTEXITCODE -ne 0) { throw "Graphify initial build failed ($LASTEXITCODE)" }
 }
 
-graphify watch .
+graphify . --watch --code-only
 if ($LASTEXITCODE -ne 0) { throw "Graphify watcher stopped with error ($LASTEXITCODE)" }
