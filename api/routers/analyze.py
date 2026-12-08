@@ -76,7 +76,7 @@ async def public_levels_endpoint(
         "price": result.get("price"),
         "support": result.get("support"),
         "resistance": result.get("resistance"),
-        "pivots": result.get("pivots") or {},
+        "pivots": {key: (result.get("pivots") or {}).get(key) for key in ("s1", "s2", "s3", "r1", "r2", "r3")},
     }
 
 
