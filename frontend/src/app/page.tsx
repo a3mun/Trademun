@@ -41,6 +41,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { sourceSupportsPair } from "@/lib/sources";
 import { StickyMiniHeader } from "@/components/layout/StickyMiniHeader";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { GuestSignalPreview, GuestTimeframePreview, LockedFeaturePrompt } from "@/components/public/GuestPreviews";
 
 // نمایش هنگام دریافت فایل هر بخش
 const SectionChunkLoading = () => (
@@ -128,6 +129,7 @@ export default function HomePage() {
 
   const [isChecking, setIsChecking] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   const [plan, setPlan] = useState<"free" | "pro" | "admin">("free");
   const isPro = plan === "pro" || plan === "admin";
@@ -141,9 +143,13 @@ export default function HomePage() {
     const user = getUser();
 
     if (!token || !user) {
-      router.replace("/login");
+      setIsLoggedIn(false);
+      setHasAccess(false);
+      setIsChecking(false);
       return;
     }
+
+    setIsLoggedIn(true);
 
     if (user.is_admin) {
       setHasAccess(true);
@@ -203,57 +209,6 @@ export default function HomePage() {
     );
   }
 
-  if (!hasAccess) {
-    return (
-      <div className="min-h-screen bg-[#07111f] text-white">
-        <Header />
-
-        <main className="container mx-auto max-w-2xl px-4 py-12 sm:py-20">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="rounded-3xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#051118] to-[#051118] p-6 sm:p-10 text-center shadow-2xl"
-          >
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#d6ad60]/10">
-              <Lock className="h-8 w-8 text-[#d6ad60]" />
-            </div>
-
-            <h2 className="mb-3 text-2xl sm:text-3xl font-bold">
-              دسترسی به تحلیل‌ها نیازمند اشتراک فعال است
-            </h2>
-
-            <p className="mb-6 text-sm leading-relaxed text-gray-400">
-              برای مشاهده سیگنال‌ها، تحلیل هوش مصنوعی، اسکنر بازار و بررسی قیمت لحظه‌ای،
-              از داشبورد خود اشتراک تهیه کن یا درخواست تمدید بده.
-            </p>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-              <Link href="/subscription">
-                <Button className="h-11 w-full sm:w-auto gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[#101827] font-bold hover:opacity-90">
-                  <CreditCard className="h-4 w-4" />
-                  خرید / تمدید اشتراک
-                </Button>
-              </Link>
-
-              <Link href="/dashboard">
-                <Button
-                  variant="outline"
-                  className="h-11 w-full sm:w-auto gap-2 border-white/20 text-white hover:bg-white/5"
-                >
-                  <LayoutDashboard className="h-4 w-4" />
-                  داشبورد من
-                </Button>
-              </Link>
-            </div>
-          </motion.div>
-        </main>
-
-        <Footer />
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -267,6 +222,11 @@ export default function HomePage() {
         <Sidebar />
 
         <main className="min-w-0 flex-1 space-y-4 sm:space-y-6">
+          {isLoggedIn && !hasAccess && (
+            <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-sm text-amber-100">
+              اشتراک شما به پایان رسیده است. برای فعال‌سازی دوباره امکانات اختصاصی، <Link href="/subscription" className="font-bold underline underline-offset-4">تمدید اشتراک</Link> را انتخاب کنید.
+            </div>
+          )}
           <SymbolSelector />
           <WatchlistCard />
 
@@ -276,7 +236,7 @@ export default function HomePage() {
             <div className="contents lg:flex lg:flex-col lg:gap-4 lg:min-w-0">
 
               <div className="order-1 lg:order-none min-w-0">
-                <SignalCard />
+                {hasAccess ? <SignalCard /> : <GuestSignalPreview />}
               </div>
 
               <div className="order-4 lg:order-none min-w-0">
@@ -294,7 +254,7 @@ export default function HomePage() {
                   icon={<Brain className="h-4 w-4" />}
                   subtitle="تحلیل و بررسی با هوش مصنوعی"
                 >
-                    <AIAnalysis />
+                    {hasAccess ? <AIAnalysis /> : <LockedFeaturePrompt />}
                 </CollapsibleSection>
               </div>
 
@@ -305,7 +265,7 @@ export default function HomePage() {
                   icon={<MessageSquare className="h-4 w-4" />}
                   subtitle="بررسی عمیق سیگنال"
                 >
-                  <DeepAnalysis />
+                  {hasAccess ? <DeepAnalysis /> : <LockedFeaturePrompt />}
                 </CollapsibleSection>
               </div>
 
@@ -316,7 +276,7 @@ export default function HomePage() {
                   icon={<Landmark className="h-4 w-4" />}
                   subtitle="بررسی عوامل اقتصادی و محرک‌های بازار - به زودی"
                 >
-                  <FundamentalAnalysisPlaceholder />
+                  {hasAccess ? <FundamentalAnalysisPlaceholder /> : <LockedFeaturePrompt label="تحلیل بنیادین" />}
                 </CollapsibleSection>
               </div>
 
@@ -328,7 +288,7 @@ export default function HomePage() {
                     icon={<Search className="h-4 w-4" />}
                     subtitle="شناسایی فرصت‌های بازار"
                   >
-                      <Scanner />
+                      {hasAccess ? <Scanner /> : <LockedFeaturePrompt label="اسکنر فرصت‌ها" />}
                   </CollapsibleSection>
                 ) : (
                   <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-3 text-[11px] text-yellow-500">
@@ -342,7 +302,7 @@ export default function HomePage() {
             <div className="contents lg:flex lg:flex-col lg:gap-4 lg:min-w-0">
 
               <div className="order-2 lg:order-none min-w-0">
-                <TFTable />
+                {hasAccess ? <TFTable /> : <GuestTimeframePreview />}
               </div>
 
               <div className="order-3 lg:order-none min-w-0">
@@ -359,7 +319,7 @@ export default function HomePage() {
                   icon={<CheckCircle2 className="h-4 w-4" />}
                   subtitle="بررسی نهایی وضعیت اندیکاتورها"
                 >
-                  {data ? (
+                  {!hasAccess ? <LockedFeaturePrompt label="چک‌لیست اندیکاتورها" /> : data ? (
                     <Checklist data={data.checklist} />
                   ) : (
                     <div className="p-4 text-center text-xs text-muted-foreground animate-pulse">
@@ -398,7 +358,7 @@ export default function HomePage() {
                   icon={<Calendar className="h-4 w-4" />}
                   subtitle="رویدادهای مهم اقتصاد جهان"
                 >
-                  <EconomicCalendarPlaceholder />
+                  {hasAccess ? <EconomicCalendarPlaceholder /> : <LockedFeaturePrompt label="تقویم اقتصادی فارکس" />}
                 </CollapsibleSection>
               </div>
 
@@ -409,7 +369,7 @@ export default function HomePage() {
                   icon={<BarChart3 className="h-4 w-4" />}
                   subtitle="خلاصه عملکرد و دقت پیش‌بینی"
                 >
-                  <StatisticsBox />
+                  {hasAccess ? <StatisticsBox /> : <LockedFeaturePrompt label="آمار عملکرد" />}
                 </CollapsibleSection>
               </div>
 
