@@ -122,6 +122,7 @@ const FAQ_CATEGORIES = [
       },
     ],
   },
+  {
     id: "strategies",
     title: "استراتژی‌ها و مدیریت ریسک",
     icon: "🎯",
