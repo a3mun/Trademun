@@ -9,16 +9,16 @@ Endpointهای نمادها — نسخه ۱۶.۹
 
 import logging
 
-from fastapi import APIRouter, Query, Request, Depends
+from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 
-from api.deps import rate_limit_for, require_access
+from api.deps import rate_limit_for
 from api.schemas import SymbolItem, SymbolsResponse
 from core.contracts import POPULAR_SYMBOLS, SYMBOLS
 from services.data_service import get_iran_prices
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/symbols", tags=["Symbols"], dependencies=[Depends(require_access)])
+router = APIRouter(prefix="/symbols", tags=["Symbols"])
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -65,7 +65,8 @@ def _normalize(s: str) -> str:
 # GET /symbols — همه نمادها
 # ═══════════════════════════════════════════════════════════
 @router.get("", response_model=SymbolsResponse)
-async def list_symbols(source: str = ""):
+async def list_symbols(request: Request, source: str = ""):
+    rate_limit_for(request, "symbols_list", limit=120, window_sec=60)
     items = []
 
     for ticker, name in SYMBOLS.items():
@@ -86,7 +87,8 @@ async def list_symbols(source: str = ""):
 # GET /symbols/popular
 # ═══════════════════════════════════════════════════════════
 @router.get("/popular", response_model=SymbolsResponse)
-async def popular_symbols():
+async def popular_symbols(request: Request):
+    rate_limit_for(request, "symbols_popular", limit=120, window_sec=60)
     items = []
     for ticker, name, source in POPULAR_SYMBOLS:
         if _is_bad_symbol(ticker):
@@ -193,7 +195,8 @@ def _search_sync(q: str, limit: int) -> dict:
 # GET /symbols/forex — لیست کامل فارکس
 # ═══════════════════════════════════════════════════════════
 @router.get("/forex")
-async def list_forex():
+async def list_forex(request: Request):
+    rate_limit_for(request, "symbols_forex", limit=120, window_sec=60)
     return {"ok": True, "total": len(FOREX_SYMBOLS), "items": FOREX_SYMBOLS}
 
 
@@ -201,7 +204,8 @@ async def list_forex():
 # GET /symbols/iran-stocks
 # ═══════════════════════════════════════════════════════════
 @router.get("/iran-stocks")
-async def iran_stocks():
+async def iran_stocks(request: Request):
+    rate_limit_for(request, "symbols_iran_stocks", limit=120, window_sec=60)
     popular_stocks = [
         {"ticker": "فولاد", "name": "فولاد مبارکه", "source": "tsetmc"},
         {"ticker": "فملی", "name": "ملی صنایع مس", "source": "tsetmc"},
@@ -223,7 +227,8 @@ async def iran_stocks():
 # GET /symbols/sources
 # ═══════════════════════════════════════════════════════════
 @router.get("/sources")
-async def list_sources():
+async def list_sources(request: Request):
+    rate_limit_for(request, "symbols_sources", limit=120, window_sec=60)
     from core.sources import get_all_sources_info
 
     items = get_all_sources_info()

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 
 from api.routers import analyze as analyze_router
 from api.routers import orderbook as orderbook_router
+from api.routers import symbols as symbols_router
 from api.deps import require_access
 from services.ws_manager import Connection, WSManager
 
@@ -110,3 +111,18 @@ def test_public_market_routes_do_not_inherit_analysis_guard():
         assert require_access not in {
             dependency.call for dependency in route.dependant.dependencies
         }
+
+
+def test_symbol_catalog_routes_are_public_for_guest_market_selection():
+    assert symbols_router.router.dependencies == []
+    expected = {
+        "/symbols",
+        "/symbols/popular",
+        "/symbols/search",
+        "/symbols/forex",
+        "/symbols/iran-stocks",
+        "/symbols/sources",
+        "/symbols/iran-prices",
+    }
+    found = {route.path for route in symbols_router.router.routes}
+    assert expected <= found
