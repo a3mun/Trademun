@@ -23,8 +23,6 @@ import { Marquee } from "@/components/layout/Marquee";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Footer } from "@/components/layout/Footer";
 import { SymbolSelector } from "@/components/signal/SymbolSelector";
-import { SignalCard } from "@/components/signal/SignalCard";
-import { TFTable } from "@/components/signal/TFTable";
 import { FearGreed } from "@/components/signal/FearGreed";
 import { OrderBookPanel } from "@/components/signal/OrderBookPanel";
 import { WatchlistCard } from "@/components/signal/WatchlistCard";
@@ -42,6 +40,17 @@ const SectionChunkLoading = () => (
   <div className="p-5 text-center text-xs text-slate-400">
     در حال بارگذاری بخش...
   </div>
+);
+
+// کامپوننت‌های دارای داده تحلیلی فقط پس از احراز دسترسی دانلود می‌شوند.
+const SignalCard = dynamic(
+  () => import("@/components/signal/SignalCard").then((mod) => mod.SignalCard),
+  { loading: SectionChunkLoading }
+);
+
+const TFTable = dynamic(
+  () => import("@/components/signal/TFTable").then((mod) => mod.TFTable),
+  { loading: SectionChunkLoading }
 );
 
 // بارگذاری تنبل کامپوننت‌های داخل منوهای کشویی
