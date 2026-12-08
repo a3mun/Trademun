@@ -32,7 +32,7 @@ from fastapi.concurrency import run_in_threadpool
 from api.deps import rate_limit_for, require_access
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/orderbook", tags=["OrderBook"], dependencies=[Depends(require_access)])
+router = APIRouter(prefix="/orderbook", tags=["OrderBook"])
 
 # ─── صرافی‌های دارای عمق بازار ───
 ORDERBOOK_SOURCES = frozenset({"nobitex", "bitpin", "wallex", "tabdeal"})

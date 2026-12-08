@@ -33,13 +33,13 @@ from services.analyzer_service import (
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/analyze", tags=["Analyze"], dependencies=[Depends(require_access)])
+router = APIRouter(prefix="/analyze", tags=["Analyze"])
 
 
 # ═══════════════════════════════════════════════════════════
 # POST /analyze — تحلیل کامل یک نماد
 # ═══════════════════════════════════════════════════════════
-@router.post("", response_model=AnalyzeResponse)
+@router.post("", response_model=AnalyzeResponse, dependencies=[Depends(require_access)])
 async def analyze_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل کامل یک نماد (شامل پاراگراف، چک‌لیست، AI export)"""
     rate_limit_for(request, "analyze", limit=60, window_sec=60)
@@ -68,7 +68,7 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
 # ═══════════════════════════════════════════════════════════
 # POST /analyze/multi — تحلیل چند TF
 # ═══════════════════════════════════════════════════════════
-@router.post("/multi")
+@router.post("/multi", dependencies=[Depends(require_access)])
 async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل نماد در همه تایم‌فریم‌ها (برای جدول TF)."""
     rate_limit_for(request, "analyze_multi", limit=500, window_sec=60)
@@ -106,7 +106,7 @@ async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
 # ═══════════════════════════════════════════════════════════
 # GET /analyze/deep — پاراگراف تحلیل عمیق
 # ═══════════════════════════════════════════════════════════
-@router.get("/deep")
+@router.get("/deep", dependencies=[Depends(require_access)])
 async def deep_analyze_endpoint(
     request: Request,
     ticker: str,
@@ -222,7 +222,7 @@ from fastapi.responses import StreamingResponse
 import json
 
 
-@router.post("/multi-stream")
+@router.post("/multi-stream", dependencies=[Depends(require_access)])
 async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     """
     🔴 فاز ۱۶.۹ — استریم موازی و بهینه

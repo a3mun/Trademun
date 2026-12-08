@@ -144,22 +144,17 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
     if (wsRef.current?.readyState === WebSocket.CONNECTING) return;
 
-    // 🔒 بدون توکن (مثلاً صفحه‌ی ورود) وصل نشو؛ هر ۳ ثانیه دوباره چک کن
+    // مهمان به کانال قیمت عمومی متصل می‌شود؛ بک‌اند برای او فقط quote می‌فرستد.
     const token = getToken();
-    if (!token) {
-      setStatus("disconnected");
-      reconnectTimerRef.current = setTimeout(() => {
-        if (mountedRef.current) connect();
-      }, 3000);
-      return;
-    }
 
     setStatus(backoffIdxRef.current === 0 ? "connecting" : "reconnecting");
 
     const url = buildWsUrl();
     let ws: WebSocket;
     try {
-      ws = new WebSocket(url, ["bearer", token]);
+      ws = token
+        ? new WebSocket(url, ["bearer", token])
+        : new WebSocket(url);
     } catch {
       setStatus("disconnected");
       return;

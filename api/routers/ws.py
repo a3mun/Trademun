@@ -41,6 +41,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 
 from api.deps import ws_access_code
+from api.config import settings
 
 from services.ws_manager import ws_manager
 
@@ -90,13 +91,20 @@ async def ws_live(ws: WebSocket):
     subprotocol = "bearer" if "bearer" in offered else None
     token = next((p for p in offered if p != "bearer"), "")
 
-    code = await run_in_threadpool(ws_access_code, token)
-    if code:
-        await ws.accept(subprotocol=subprotocol)
-        await ws.close(code=code)  # 4401 = ورود لازم · 4403 = اشتراک لازم
-        return
+    public_quotes_only = not bool(token)
+    if token:
+        code = await run_in_threadpool(ws_access_code, token)
+        if code:
+            await ws.accept(subprotocol=subprotocol)
+            await ws.close(code=code)  # 4401 = ورود لازم · 4403 = اشتراک لازم
+            return
+    elif settings.ENFORCE_AUTH:
+        # مهمان فقط به کانال قیمت عمومی دسترسی دارد؛ producer سیگنال و عمق بازار اجرا نمی‌شود.
+        public_quotes_only = True
 
-    conn = await ws_manager.connect(ws, subprotocol=subprotocol)
+    conn = await ws_manager.connect(
+        ws, subprotocol=subprotocol, public_quotes_only=public_quotes_only
+    )
 
     try:
         while True:
