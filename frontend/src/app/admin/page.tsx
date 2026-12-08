@@ -258,6 +258,7 @@ export default function AdminPage() {
     "all" | "active" | "expired" | "inactive"
   >("all");
   const [stats, setStats] = useState<any>(null);
+  const [trafficStats, setTrafficStats] = useState<any>(null);
 
   // 🔴 فاز ۱۴.۹.۱۲ — کنترل آمار نمایشی
   const [siteStats, setSiteStats] = useState<any>(null);
@@ -427,6 +428,16 @@ export default function AdminPage() {
     }
   };
 
+  const fetchTrafficStats = async () => {
+    try {
+      const res = await fetch(apiUrl + "/admin/traffic-stats", {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      if (res.ok) setTrafficStats(await res.json());
+    } catch {}
+  };
+
   const fetchStats = async () => {
     try {
       const res = await fetch(`${apiUrl}/admin/dashboard-stats`, {
@@ -434,6 +445,7 @@ export default function AdminPage() {
       });
       if (res.ok) setStats(await res.json());
     } catch {}
+    void fetchTrafficStats();
   };
 
 
@@ -2337,6 +2349,35 @@ const handleDeleteSub = async (subId: number) => {
         {/* ═══ تب tools ═══ */}
         {activeTab === "tools" && (
           <div className="space-y-4">
+            <section className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#d6ad60]">بازدید و وضعیت کاربران</h3>
+                  <p className="mt-1 text-[10px] text-gray-500">آمار تجمیعی روزانه بر اساس ساعت تهران</p>
+                </div>
+                <Button size="sm" variant="outline" onClick={fetchTrafficStats} className="h-8 gap-1 border-white/10 text-gray-300">
+                  <RotateCcw className="h-3 w-3" /> بروزرسانی
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
+                  <p className="text-[10px] text-gray-500">کاربران واردشده فعال</p>
+                  <p className="mt-1 text-2xl font-bold text-emerald-400">{Number(trafficStats?.online_users || 0).toLocaleString("fa-IR")}</p>
+                  <p className="mt-1 text-[9px] text-gray-500">فعالیت ثبت‌شده در ۵ دقیقه اخیر</p>
+                </div>
+                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
+                  <p className="text-[10px] text-gray-500">بازدید صفحات امروز</p>
+                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_today || 0).toLocaleString("fa-IR")}</p>
+                  <p className="mt-1 text-[9px] text-gray-500">{trafficStats?.date || "—"}</p>
+                </div>
+                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
+                  <p className="text-[10px] text-gray-500">بازدید صفحات دیروز</p>
+                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_yesterday || 0).toLocaleString("fa-IR")}</p>
+                  <p className="mt-1 text-[9px] text-gray-500">مجموع بازدیدهای ثبت‌شده</p>
+                </div>
+              </div>
+              <p className="mt-3 text-[9px] leading-5 text-gray-500">برای حفظ حریم خصوصی، فقط تعداد کل بازدید صفحات ذخیره می‌شود؛ IP، شماره کاربر، شناسه بازدیدکننده و User-Agent ثبت نمی‌شوند. بازدیدهای پنل مدیریت در این آمار محاسبه نمی‌شوند.</p>
+            </section>
             <div className="rounded-xl border border-white/10 bg-[#0b151f] p-4 shadow-sm backdrop-blur-sm">
               <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                 <h3 className="flex items-center gap-2 text-base font-bold text-[#d6ad60]">

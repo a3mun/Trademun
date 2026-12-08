@@ -6,6 +6,7 @@ import { SignalDataProvider } from "@/hooks/useSignalData";
 import "./globals.css";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { MaintenanceGuard } from "@/components/layout/MaintenanceGuard";
+import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],
@@ -146,6 +147,7 @@ export default function RootLayout({
             <SignalDataProvider>
               <TooltipProvider>
                 {children}
+                <PageViewTracker />
                 <BottomNav />
               </TooltipProvider>
             </SignalDataProvider>
