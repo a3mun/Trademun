@@ -37,6 +37,45 @@ router = APIRouter(prefix="/analyze", tags=["Analyze"])
 
 
 # ═══════════════════════════════════════════════════════════
+# GET /analyze/public-levels — فقط سطوح قیمت عمومی، بدون افشای سیگنال
+# ═══════════════════════════════════════════════════════════
+@router.get("/public-levels")
+async def public_levels_endpoint(
+    request: Request,
+    ticker: str,
+    source: str = "nobitex",
+    timeframe: str = "۵ دقیقه",
+    market_type: str = "spot",
+    risk_profile: str = "aggressive",
+):
+    rate_limit_for(request, "public_levels", limit=30, window_sec=60)
+    result = await run_in_threadpool(
+        analyze,
+        ticker=ticker,
+        source=source,
+        tf_name=timeframe,
+        market_type=market_type,
+        risk_profile=risk_profile,
+        ticker_name=ticker,
+        include_extras=False,
+        use_cache=True,
+        skip_record=True,
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="سطوح قیمت در دسترس نیست")
+    # خروجی allowlist است؛ جهت، نوع سیگنال، اطمینان، ورود، حدضرر و اهداف هرگز عمومی نمی‌شوند.
+    return {
+        "ok": True,
+        "ticker": ticker,
+        "source": source,
+        "price": result.get("price"),
+        "support": result.get("support"),
+        "resistance": result.get("resistance"),
+        "pivots": result.get("pivots") or {},
+    }
+
+
+# ═══════════════════════════════════════════════════════════
 # POST /analyze — تحلیل کامل یک نماد
 # ═══════════════════════════════════════════════════════════
 @router.post("", response_model=AnalyzeResponse, dependencies=[Depends(require_access)])

@@ -12,7 +12,20 @@ import { formatNumber } from "@/lib/display";
 import { TrendingUp } from "lucide-react";
 
 export function SupportResistance() {
-  const { data } = useSignalData();
+  const { data: signalData } = useSignalData();
+  const { ticker, source, timeframe, marketType, riskProfile } = useAppStore();
+  const [publicData, setPublicData] = useState<any>(null);
+  const data = signalData || publicData;
+
+  useEffect(() => {
+    if (signalData || !ticker) return;
+    let cancelled = false;
+    setPublicData(null);
+    api.get("/analyze/public-levels", { params: { ticker, source, timeframe, market_type: marketType, risk_profile: riskProfile } })
+      .then((res) => { if (!cancelled) setPublicData(res.data); })
+      .catch(() => { if (!cancelled) setPublicData(null); });
+    return () => { cancelled = true; };
+  }, [signalData, ticker, source, timeframe, marketType, riskProfile]);
 
   if (!data) {
     return (
