@@ -153,6 +153,7 @@ export default function HomePage() {
     setIsChecking(true);
 
     if (user.is_admin) {
+      clearAccessBlock();
       setHasAccess(true);
       setIsChecking(false);
       return;
