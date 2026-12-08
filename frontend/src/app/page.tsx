@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { getToken, getUser } from "@/lib/auth";
-import { motion } from "framer-motion";
 import {
   Brain,
   MessageSquare,
@@ -18,7 +17,6 @@ import {
   BarChart3,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { TradingPsychologyBanner } from "@/components/signal/TradingPsychologyBanner";
 import { Header } from "@/components/layout/Header";
 import { Marquee } from "@/components/layout/Marquee";
@@ -169,9 +167,6 @@ export default function HomePage() {
         if (sub && sub.status === "active" && !isExpired) {
           setHasAccess(true);
 
-          if (sub.plan && sub.plan !== "free") {
-          }
-
           localStorage.setItem(
             "trademun_subscription",
             JSON.stringify(sub)
@@ -188,7 +183,7 @@ export default function HomePage() {
       .finally(() => {
         setIsChecking(false);
       });
-  }, [router]);
+  }, []);
 
   const coherent = sourceSupportsPair(source, ticker);
 
