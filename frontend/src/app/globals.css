@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════════
+   Trademun — Global Styles (فاز ۱۴.۸)
+   ═══════════════════════════════════════════════════════════ */
+
+@theme {
+  --font-sans: var(--font-vazirmatn), system-ui, sans-serif;
+  --font-display: var(--font-lalezar), var(--font-vazirmatn), system-ui, sans-serif;
+
+  /* ─── رنگ‌های اصلی (تم سرمه‌ای-طلایی) ─── */
+  --color-background: #030712;
+  --color-foreground: #f3f5f8;
+  --color-card: #051118;
+  --color-card-foreground: #f3f5f8;
+  --color-popover: #051118;
+  --color-popover-foreground: #f3f5f8;
+  --color-primary: #d6ad60;
+  --color-primary-foreground: #101827;
+  --color-secondary: #1e293b;
+  --color-secondary-foreground: #f3f5f8;
+  --color-muted: #1e293b;
+  --color-muted-foreground: #94a3b8;
+  --color-accent: #1e293b;
+  --color-accent-foreground: #f3f5f8;
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #1e293b;
+  --color-input: #1e293b;
+  --color-ring: #d6ad60;
+
+  /* ─── رنگ‌های سیگنال ─── */
+  --color-long: #10b981;
+  --color-short: #ef4444;
+  --color-neutral: #eab308;
+  --color-resistance: #ef4444;
+  --color-support: #10b981;
+}
+
+/* ═══ utilities سفارشی ═══ */
+@layer utilities {
+  .font-display {
+    font-family: var(--font-lalezar), var(--font-vazirmatn), system-ui, sans-serif;
+    letter-spacing: 0.02em;
+  }
+}
+
+/* ═══ Base ═══ */
+* {
+  border-color: var(--color-border);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-feature-settings: "ss01", "ss02";
+}
+
+/* ═══ Scrollbar ═══ */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #d6ad6060;
+}
+
+/* ═══ اعداد فارسی/انگلیسی ═══ */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* ═══ انیمیشن‌ها ═══ */
+@keyframes pulse-green {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.pulse-green {
+  animation: pulse-green 2s ease-in-out infinite;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.3s ease-out;
+}
+
+/* ═══ Shimmer — برای Sparkline loading ═══ */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 1.5s infinite;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   AI Analysis — Custom Scrollbar
+   ═══════════════════════════════════════════════════════════ */
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #8c6b36 transparent;
+  scrollbar-gutter: stable;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 5px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    180deg,
+    #e7c477 0%,
+    #8c6b36 100%
+  );
+  border-radius: 20px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #fff0bd;
+}

@@ -1,0 +1,135 @@
+{
+  "timestamp": "2026-10-06T21:52:55.092827+00:00",
+  "passed": 21,
+  "failed": 0,
+  "total": 21,
+  "success": true,
+  "results": [
+    {
+      "name": "GET /health",
+      "ok": true,
+      "detail": "status=200",
+      "duration_ms": 2104
+    },
+    {
+      "name": "POST /analyze [BTC-USD/nobitex/۵ دقیقه]",
+      "ok": true,
+      "detail": "signal=LONG (65%) · 2087ms",
+      "duration_ms": 2087
+    },
+    {
+      "name": "POST /analyze/multi [BTC-USD]",
+      "ok": true,
+      "detail": "6 TF · 2448ms",
+      "duration_ms": 2448
+    },
+    {
+      "name": "GET /analyze/quote [BTC-USD/nobitex]",
+      "ok": true,
+      "detail": "price=85623.54 · 2042ms",
+      "duration_ms": 2042
+    },
+    {
+      "name": "GET /orderbook/BTC-USD/summary",
+      "ok": true,
+      "detail": "imbalance=0.8322 · spread=0.051%",
+      "duration_ms": 2230
+    },
+    {
+      "name": "GET /analyze/fear-greed [BTC-USD]",
+      "ok": true,
+      "detail": "value=40.8 · 2124ms",
+      "duration_ms": 2124
+    },
+    {
+      "name": "POST /backtest/record [BTC-USD/۵ دقیقه]",
+      "ok": true,
+      "detail": "recorded=True · 2044ms",
+      "duration_ms": 2044
+    },
+    {
+      "name": "POST /analyze [PAXG-IRT/nobitex/۱۵ دقیقه]",
+      "ok": true,
+      "detail": "signal=LONG ضعیف (49%) · 2328ms",
+      "duration_ms": 2328
+    },
+    {
+      "name": "POST /analyze/multi [PAXG-IRT]",
+      "ok": true,
+      "detail": "6 TF · 2406ms",
+      "duration_ms": 2406
+    },
+    {
+      "name": "GET /analyze/quote [PAXG-IRT/nobitex]",
+      "ok": true,
+      "detail": "price=1117110479.0 · 2458ms",
+      "duration_ms": 2458
+    },
+    {
+      "name": "GET /orderbook/PAXG-IRT/summary",
+      "ok": true,
+      "detail": "imbalance=0.8413 · spread=0.4066%",
+      "duration_ms": 2661
+    },
+    {
+      "name": "POST /backtest/record [PAXG-IRT/۱۵ دقیقه]",
+      "ok": true,
+      "detail": "recorded=True · 2053ms",
+      "duration_ms": 2053
+    },
+    {
+      "name": "POST /analyze [فولاد/tsetmc/روزانه]",
+      "ok": true,
+      "detail": "signal=خنثی (0%) · 3019ms",
+      "duration_ms": 3019
+    },
+    {
+      "name": "POST /analyze/multi [فولاد]",
+      "ok": true,
+      "detail": "1 TF · 2060ms",
+      "duration_ms": 2060
+    },
+    {
+      "name": "GET /analyze/quote [فولاد/tsetmc]",
+      "ok": true,
+      "detail": "price=3880.0 · 2479ms",
+      "duration_ms": 2479
+    },
+    {
+      "name": "POST /backtest/record [فولاد/روزانه]",
+      "ok": true,
+      "detail": "recorded=True · 2041ms",
+      "duration_ms": 2041
+    },
+    {
+      "name": "POST /scan [nobitex]",
+      "ok": true,
+      "detail": "20 نتیجه · 6969ms",
+      "duration_ms": 6969
+    },
+    {
+      "name": "GET /backtest",
+      "ok": true,
+      "detail": "total=179 · win_rate=28.57%",
+      "duration_ms": 2073
+    },
+    {
+      "name": "GET /backtest/history",
+      "ok": true,
+      "detail": "50 سیگنال",
+      "duration_ms": 2081
+    },
+    {
+      "name": "POST /backtest/run",
+      "ok": true,
+      "detail": "checked=32 · updated=6",
+      "duration_ms": 5201
+    },
+    {
+      "name": "GET /backtest/by-tf",
+      "ok": true,
+      "detail": "6 TF",
+      "duration_ms": 2059
+    }
+  ]
+}
