@@ -364,7 +364,7 @@ export default function HomePage() {
                   icon={<BarChart3 className="h-4 w-4" />}
                   subtitle="خلاصه عملکرد و دقت پیش‌بینی"
                 >
-                  {hasAccess ? <StatisticsBox /> : null}
+                  {hasAccess ? <StatisticsBox /> : <LockedFeaturePrompt label="آمار عملکرد" isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 

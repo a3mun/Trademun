@@ -428,7 +428,7 @@ export function Header() {
                     <div className="space-y-3 text-center">
 
                       <p className="text-[11px] text-gray-400 leading-relaxed">
-                        برای دسترسی به داشبورد وارد شوید.
+                        برای استفاده از امکانات حساب، لطفاً وارد شوید یا حساب رایگان بسازید.
                       </p>
 
                       <Button
@@ -436,7 +436,7 @@ export function Header() {
                         className="h-9 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
                       >
                         <LogIn className="h-4 w-4" />
-                        ورود به حساب
+                        ورود / ثبت‌نام
                       </Button>
 
                     </div>

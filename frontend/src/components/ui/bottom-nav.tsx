@@ -242,22 +242,6 @@ export function BottomNav() {
     router.push("/login");
   };
 
-  // مهمان در صفحه اصلی فقط دکمه ورود را در نوار پایین می‌بیند.
-  if (!isLoggedIn && isHome) {
-    return (
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#051118]/95 px-4 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur-xl md:hidden">
-        <button
-          type="button"
-          onClick={handleLogin}
-          className="mx-auto flex h-11 w-full max-w-sm items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] shadow-lg"
-        >
-          <LogIn className="h-4 w-4" />
-          حساب کاربری · ورود به نرم‌افزار
-        </button>
-      </nav>
-    );
-  }
-
   // خروج
   const handleLogout = () => {
     removeToken();
@@ -284,7 +268,7 @@ export function BottomNav() {
     <>
       {/* پس‌زمینه تار هنگام باز بودن پنل */}
       <AnimatePresence>
-        {mobileSheet && isLoggedIn && (
+        {mobileSheet && (
           <motion.div
             key="mobile-backdrop"
             initial={{ opacity: 0 }}
@@ -353,7 +337,7 @@ export function BottomNav() {
 
       {/* پنل حساب کاربری */}
       <AnimatePresence>
-        {isLoggedIn && isBottomSheet && (
+        {isBottomSheet && (
           <motion.div
             key="account-sheet"
             variants={panelVariants}
@@ -498,7 +482,7 @@ export function BottomNav() {
                     </p>
 
                     <p className="mt-1 text-xs text-gray-400">
-                      برای دسترسی به امکانات حساب وارد شوید.
+                      برای استفاده از امکانات حساب، لطفاً وارد شوید یا حساب رایگان بسازید.
                     </p>
                   </div>
 
@@ -507,7 +491,7 @@ export function BottomNav() {
                     className="h-12 w-full gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] hover:brightness-110 active:scale-[0.98]"
                   >
                     <LogIn className="h-5 w-5" />
-                    ورود به حساب
+                    ورود / ثبت‌نام
                   </Button>
                 </div>
               )}
@@ -516,40 +500,8 @@ export function BottomNav() {
         )}
       </AnimatePresence>
 
-      {/* منوی پایین کاربران مهمان */}
-      {!isLoggedIn && (
-        <>
-          <nav
-            className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-center border-t border-white/[0.06] bg-[#071820]/95 px-4 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.2)] backdrop-blur-xl md:hidden"
-            aria-label="منوی پایین"
-          >
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={handleGoHome}
-              className="flex flex-col items-center gap-1 text-[#e5c47f]"
-              aria-label="صفحه اصلی"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#f0d28f]/60 bg-gradient-to-br from-[#f0d28f] to-[#bd8b3d] text-[#102027] shadow-[0_5px_18px_rgba(214,173,96,0.3)]">
-                <Home className="h-6 w-6" />
-              </div>
-
-              <span className="text-[10px] font-bold">
-                صفحه اصلی
-              </span>
-            </motion.button>
-          </nav>
-
-          <div
-            className="h-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:hidden"
-            aria-hidden="true"
-          />
-        </>
-      )}
-
-      {/* منوی پایین کاربران واردشده */}
-      {isLoggedIn && (
-        <>
+      {/* منوی پایین مشترک مهمان و کاربران واردشده */}
+      <>
           <nav
             className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
             aria-label="منوی پایین"
@@ -677,8 +629,7 @@ export function BottomNav() {
             className="h-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:hidden"
             aria-hidden="true"
           />
-        </>
-      )}
+      </>
     </>
   );
 }

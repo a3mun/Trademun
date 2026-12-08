@@ -6,32 +6,42 @@ import { useAppStore } from "@/store/useAppStore";
 import { useWebSocket } from "@/lib/hooks/useWebSocket";
 import { formatNumber } from "@/lib/display";
 
+const accessMessage = "برای استفاده از این امکان، لطفاً حساب رایگان بسازید یا وارد شوید.";
+
 export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
   const { ticker, tickerName, source } = useAppStore();
   const { quote, status } = useWebSocket();
   const currentQuote = quote && quote.ticker === ticker && quote.source === source ? quote : null;
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#071923] via-[#051118] to-[#0b1422] p-5 shadow-xl">
-      <div className="pointer-events-none absolute -left-16 -top-20 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl" />
-      <div className="relative flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-xs text-cyan-300"><RadioTower className="h-4 w-4" /> قیمت لحظه‌ای بازار</div>
-          <h2 className="text-lg font-bold text-white">{tickerName || ticker}</h2>
-          <p className="mt-1 text-[11px] text-slate-400" dir="ltr">{ticker} · {source}</p>
+    <section className="relative z-10 flex min-h-[400px] flex-col rounded-xl border border-white/10 bg-[#051118] shadow-xl">
+      <div className="flex items-center justify-between gap-2 p-3 pb-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]"><RadioTower className="h-4 w-4 text-[#d6ad60]" /></div>
+          <div className="min-w-0"><h2 className="truncate text-sm font-bold text-white">{tickerName || ticker}</h2><p className="mt-0.5 truncate text-[10px] text-slate-500" dir="ltr">{ticker} · {source}</p></div>
         </div>
-        <div className="text-left" dir="ltr">
-          <div className="text-2xl font-black tabular-nums text-white">{currentQuote ? formatNumber(currentQuote.price) : "—"}</div>
-          <div className={`mt-1 text-xs tabular-nums ${(currentQuote?.change_pct || 0) >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-            {currentQuote ? `${currentQuote.change_pct > 0 ? "+" : ""}${currentQuote.change_pct.toFixed(2)}%` : status === "connected" ? "در انتظار قیمت..." : "در حال اتصال به بازار..."}
-          </div>
+        <span className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-400">قیمت زنده</span>
+      </div>
+      <div className="mx-3 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-3">
+        <p className="mb-1 text-[10px] text-slate-500">آخرین قیمت بازار</p>
+        <div className="num text-center text-2xl font-bold leading-tight text-white" dir="ltr">{currentQuote ? formatNumber(currentQuote.price) : "—"}</div>
+        <p className="mt-1 text-center text-[9px] text-slate-500">{currentQuote ? "قیمت لحظه‌ای" : status === "connected" ? "در انتظار قیمت..." : "در حال اتصال به بازار..."}</p>
+      </div>
+      <div className="mx-3 mt-2 grid grid-cols-2 gap-2">
+        <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-2 text-center"><p className="text-[9px] text-slate-500">وضعیت سیگنال</p><p className="mt-1 text-xs font-semibold text-slate-500">—</p></div>
+        <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-2 text-center"><p className="text-[9px] text-slate-500">اطمینان تحلیل</p><p className="mt-1 text-xs font-semibold text-slate-500">—</p></div>
+      </div>
+      <div className="mx-3 mt-2 flex h-[60px] items-center justify-center rounded-md border border-white/5 bg-white/[0.015]"><Lock className="h-4 w-4 text-slate-600" /></div>
+      <div className="mx-3 mt-2 grid min-h-[48px] grid-cols-3 gap-1.5">
+        {["حد ضرر", "نسبت ریسک به بازده", "هدف نهایی"].map((label) => <div key={label} className="flex flex-col items-center justify-center rounded-md border border-white/10 bg-white/[0.02] px-1 py-1"><span className="text-[8px] text-slate-500">{label}</span><span className="mt-1 text-[10px] text-slate-600">—</span></div>)}
+      </div>
+      <div className="mx-3 mt-2 flex flex-1 items-center justify-center rounded-md border border-dashed border-[#d6ad60]/20 bg-[#d6ad60]/[0.025] px-3 py-3 text-center">
+        <div><p className="flex items-center justify-center gap-1.5 text-xs font-bold text-slate-200"><Lock className="h-3.5 w-3.5 text-[#d6ad60]" /> تحلیل و سیگنال اختصاصی</p>
+          <p className="mt-1 text-[10px] leading-5 text-slate-400">{isLoggedIn ? "اشتراک شما فعال نیست؛ برای ادامه دسترسی، اشتراک را تهیه یا تمدید کنید." : accessMessage}</p>
+          <Link href={isLoggedIn ? "/subscription" : "/login"} className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-[#d6ad60]/30 px-3 py-1.5 text-[10px] font-bold text-[#e2c17e] transition-colors hover:bg-[#d6ad60]/10"><LogIn className="h-3.5 w-3.5" /> {isLoggedIn ? "خرید یا تمدید اشتراک" : "ورود / ثبت‌نام"}</Link>
         </div>
       </div>
-      <div className="relative mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
-        <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-200"><Lock className="h-4 w-4 text-[#d6ad60]" /> تحلیل و سیگنال اختصاصی</div>
-        <p className="text-xs leading-7 text-slate-400">{isLoggedIn ? "اشتراک شما فعال نیست. برای خرید یا تمدید اشتراک اقدام کنید." : "برای مشاهده سیگنال‌ها، درصد اطمینان، نقاط ورود و خروج و تحلیل تایم‌فریم‌ها وارد حساب کاربری شوید. شروع دسترسی آزمایشی ۳ روزه پس از ثبت‌نام."}</p>
-        <Link href={isLoggedIn ? "/subscription" : "/login"} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-4 py-2 text-xs font-bold text-[#101827] transition hover:brightness-110"><LogIn className="h-4 w-4" /> {isLoggedIn ? "خرید یا تمدید اشتراک" : "ورود و شروع رایگان"}</Link>
-      </div>
+      <div className="mt-2 flex items-center justify-between border-t border-white/5 px-3 py-1.5 text-[9px] text-slate-600"><span dir="ltr">trademun.ir</span><span>اطلاعات تحلیلی محافظت‌شده</span></div>
     </section>
   );
 }
@@ -39,24 +49,21 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
 export function GuestTimeframePreview({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
   const rows = ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"];
   return (
-    <section className="h-[400px] rounded-xl border border-white/10 bg-[#051118] p-4">
-      <h3 className="text-sm font-bold text-slate-200">تحلیل بر اساس تایم‌فریم</h3>
-      <p className="mt-1 text-[10px] text-slate-500">نمایش قیمت زنده آزاد است؛ اطلاعات تحلیلی فقط برای کاربران واردشده نمایش داده می‌شود.</p>
-      <div className="mt-5 space-y-2">
-        {rows.map((row) => <div key={row} className="flex items-center justify-between rounded-lg border border-white/5 bg-white/[0.025] px-3 py-3 text-xs"><span className="text-slate-300">{row}</span><span className="flex items-center gap-1 text-slate-500"><Lock className="h-3 w-3" /> {isLoggedIn ? "اشتراک فعال نیست" : "برای مشاهده تحلیل وارد شوید"}</span></div>)}
-      </div>
-      <Link href={isLoggedIn ? "/subscription" : "/login"} className="mt-4 inline-flex text-xs font-bold text-[#e2c17e] underline underline-offset-4">{isLoggedIn ? "خرید یا تمدید اشتراک" : "۳ روز دسترسی آزمایشی"}</Link>
+    <section className="flex h-[400px] flex-col rounded-xl border border-white/10 bg-[#051118] p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-slate-200">تحلیل بر اساس تایم‌فریم</h3><Lock className="h-3.5 w-3.5 text-[#d6ad60]" /></div>
+      <p className="mt-1 text-[9px] text-slate-500">قیمت زنده آزاد است؛ جزئیات تحلیل برای کاربران دارای دسترسی فعال نمایش داده می‌شود.</p>
+      <div className="mt-3 space-y-1.5">{rows.map((row) => <div key={row} className="flex h-9 items-center justify-between rounded-md border border-white/5 bg-white/[0.02] px-2.5 text-[10px]"><span className="font-medium text-slate-300">{row}</span><span className="flex items-center gap-1 text-slate-500"><Lock className="h-3 w-3" /> اطلاعات قفل است</span></div>)}</div>
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/5 pt-3"><p className="text-[9px] text-slate-500">{isLoggedIn ? "برای استفاده از تحلیل، اشتراک فعال لازم است." : accessMessage}</p><Link href={isLoggedIn ? "/subscription" : "/login"} className="shrink-0 text-[10px] font-bold text-[#e2c17e] underline underline-offset-4">{isLoggedIn ? "تمدید اشتراک" : "ورود / ثبت‌نام"}</Link></div>
     </section>
   );
 }
 
 export function LockedFeaturePrompt({ label = "این امکان", isLoggedIn = false }: { label?: string; isLoggedIn?: boolean }) {
   return (
-    <div className="flex min-h-[130px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#d6ad60]/20 bg-[#d6ad60]/[0.025] p-5 text-center">
-      <Lock className="h-5 w-5 text-[#d6ad60]" />
-      <p className="text-xs font-bold text-slate-200">{label} {isLoggedIn ? "با اشتراک فعال در دسترس است" : "برای کاربران واردشده فعال است"}</p>
-      <p className="text-[10px] leading-6 text-slate-500">{isLoggedIn ? "اشتراک شما به پایان رسیده یا فعال نیست. برای خرید یا تمدید اقدام کنید." : "برای مشاهده و استفاده، وارد شوید و ۳ روز رایگان تجربه کنید."}</p>
-      <Link href={isLoggedIn ? "/subscription" : "/login"} className="rounded-lg border border-[#d6ad60]/30 px-4 py-2 text-[11px] font-bold text-[#e2c17e] transition hover:bg-[#d6ad60]/10">{isLoggedIn ? "خرید یا تمدید اشتراک" : "ورود به نرم‌افزار"}</Link>
+    <div className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/10 bg-white/[0.015] p-4 text-center">
+      <Lock className="h-4 w-4 text-[#d6ad60]" /><p className="text-xs font-semibold text-slate-200">{label}</p>
+      <p className="max-w-md text-[10px] leading-5 text-slate-400">{isLoggedIn ? "اشتراک شما فعال نیست. برای استفاده از این امکان، اشتراک را تهیه یا تمدید کنید." : accessMessage}</p>
+      <Link href={isLoggedIn ? "/subscription" : "/login"} className="inline-flex items-center gap-1.5 rounded-md border border-[#d6ad60]/25 px-3 py-1.5 text-[10px] font-bold text-[#e2c17e] transition-colors hover:bg-[#d6ad60]/10"><LogIn className="h-3 w-3" /> {isLoggedIn ? "خرید یا تمدید اشتراک" : "ورود / ثبت‌نام"}</Link>
     </div>
   );
 }
