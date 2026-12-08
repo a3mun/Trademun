@@ -2,15 +2,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { getToken, getUser } from "@/lib/auth";
 import { motion } from "framer-motion";
 import {
-  Lock,
-  CreditCard,
-  LayoutDashboard,
   Brain,
   MessageSquare,
   Landmark,
@@ -125,14 +121,11 @@ const StatisticsBox = dynamic(
 );
 
 export default function HomePage() {
-  const router = useRouter();
 
   const [isChecking, setIsChecking] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  const [plan, setPlan] = useState<"free" | "pro" | "admin">("free");
-  const isPro = plan === "pro" || plan === "admin";
 
   const { data } = useSignalData();
 
@@ -153,7 +146,6 @@ export default function HomePage() {
 
     if (user.is_admin) {
       setHasAccess(true);
-      setPlan("admin");
       setIsChecking(false);
       return;
     }
@@ -178,7 +170,6 @@ export default function HomePage() {
           setHasAccess(true);
 
           if (sub.plan && sub.plan !== "free") {
-            setPlan("pro");
           }
 
           localStorage.setItem(

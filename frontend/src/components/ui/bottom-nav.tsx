@@ -206,8 +206,6 @@ export function BottomNav() {
 
   const isBottomSheet = mobileSheet === "account";
 
-  // کاربر مهمان در صفحه اصلی منوی پایین نمی‌خواهد
-  if (!isLoggedIn && isHome) return null;
 
   // باز و بسته کردن پنل‌ها
   const open = (type: "settings" | "help" | "account") => {
@@ -241,6 +239,22 @@ export function BottomNav() {
     close();
     router.push("/login");
   };
+
+  // مهمان در صفحه اصلی فقط دکمه ورود را در نوار پایین می‌بیند.
+  if (!isLoggedIn && isHome) {
+    return (
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#051118]/95 px-4 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur-xl md:hidden">
+        <button
+          type="button"
+          onClick={handleLogin}
+          className="mx-auto flex h-11 w-full max-w-sm items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] shadow-lg"
+        >
+          <LogIn className="h-4 w-4" />
+          حساب کاربری · ورود به نرم‌افزار
+        </button>
+      </nav>
+    );
+  }
 
   // خروج
   const handleLogout = () => {
