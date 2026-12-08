@@ -99,9 +99,12 @@ async def ws_live(ws: WebSocket):
     public_quotes_only = not bool(token)
     if token:
         code = await run_in_threadpool(ws_access_code, token)
-        if code:
+        if code == 4403:
+            # توکن معتبر ولی اشتراک غیرفعال: قیمت عمومی مجاز است، داده تحلیل نه.
+            public_quotes_only = True
+        elif code:
             await ws.accept(subprotocol=subprotocol)
-            await ws.close(code=code)  # 4401 = ورود لازم · 4403 = اشتراک لازم
+            await ws.close(code=code)  # 4401 = توکن نامعتبر
             return
     elif settings.ENFORCE_AUTH:
         # مهمان فقط به کانال قیمت عمومی دسترسی دارد؛ producer سیگنال و عمق بازار اجرا نمی‌شود.
