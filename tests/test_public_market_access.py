@@ -7,6 +7,8 @@ import pytest
 from fastapi import HTTPException
 
 from api.routers import analyze as analyze_router
+from api.routers import orderbook as orderbook_router
+from api.deps import require_access
 from services.ws_manager import Connection, WSManager
 
 
@@ -83,3 +85,28 @@ def test_guest_websocket_starts_quote_producer_only():
         await manager.stop_producers(connection)
 
     asyncio.run(run())
+
+
+def test_private_analysis_routes_have_server_side_access_guard():
+    protected_paths = {"/analyze", "/analyze/multi", "/analyze/deep", "/analyze/multi-stream"}
+    found = set()
+    for route in analyze_router.router.routes:
+        if getattr(route, "path", None) in protected_paths:
+            calls = {dependency.call for dependency in route.dependant.dependencies}
+            assert require_access in calls
+            found.add(route.path)
+    assert found == protected_paths
+
+
+def test_public_market_routes_do_not_inherit_analysis_guard():
+    public_paths = {"/analyze/public-levels", "/analyze/quote", "/analyze/fear-greed"}
+    found = {
+        route.path
+        for route in analyze_router.router.routes
+        if getattr(route, "path", None) in public_paths
+    }
+    assert found == public_paths
+    for route in orderbook_router.router.routes:
+        assert require_access not in {
+            dependency.call for dependency in route.dependant.dependencies
+        }
