@@ -1,3 +1,5 @@
 Security refresh trigger: update Next.js to the patched release and apply non-breaking npm audit fixes.
 
 Refresh requested for the v2.1 feature branch.
+
+Apply the Next.js ESLint config patch and serialize-javascript security override.
