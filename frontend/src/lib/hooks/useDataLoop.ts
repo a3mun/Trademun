@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { sourceSupportsPair } from "@/lib/sources";
 import type { AnalyzeResponse } from "@/lib/types";
@@ -15,10 +15,32 @@ const POLL_BY_TF: Record<string, number> = {
 export function useDataLoop() {
   const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData } = useAppStore();
   const fetchingRef = useRef(false);
+  const authTokenRef = useRef<string | null>(null);
+  const [authVersion, setAuthVersion] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!ticker || !sourceSupportsPair(source, ticker)) return;
+    authTokenRef.current = getToken();
+    const handleAuthChanged = () => {
+      const nextToken = getToken();
+      if (nextToken !== authTokenRef.current) {
+        authTokenRef.current = nextToken;
+        setAuthVersion((value) => value + 1);
+      }
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === "trademun_token" || event.key === null) handleAuthChanged();
+    };
+    window.addEventListener("trademun-auth-changed", handleAuthChanged);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("trademun-auth-changed", handleAuthChanged);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!getToken() || !ticker || !sourceSupportsPair(source, ticker)) return;
 
     let cancelled = false;
 
@@ -133,5 +155,5 @@ export function useDataLoop() {
       abortRef.current = null;
       fetchingRef.current = false;
     };
-  }, [ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData]);
+  }, [ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
 }
