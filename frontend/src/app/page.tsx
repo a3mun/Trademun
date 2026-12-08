@@ -120,7 +120,7 @@ const StatisticsBox = dynamic(
 
 export default function HomePage() {
 
-  const [isChecking, setIsChecking] = useState(true);
+  const [isChecking, setIsChecking] = useState(false);
   const [hasAccess, setHasAccess] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
@@ -141,6 +141,7 @@ export default function HomePage() {
     }
 
     setIsLoggedIn(true);
+    setIsChecking(true);
 
     if (user.is_admin) {
       setHasAccess(true);
