@@ -16,7 +16,7 @@ import {
   Download, BookOpen, Gift, AlertTriangle, ArrowRight,
   Puzzle, Hourglass, Wallet, CreditCard, History, XCircle,
   Receipt, LayoutDashboard, UserCircle, RefreshCw, Calendar,
-  TrendingUp, CalendarDays
+  TrendingUp, CalendarDays, Bot
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
@@ -92,7 +92,7 @@ const PENDING_KEY = "trademun_pending_request";
 const EXTENSION_VERSION = "7.5.0";
 const EXTENSION_UPDATED_AT = "1405/09/12";
 
-type TabKey = "dashboard" | "financial" | "account";
+type TabKey = "dashboard" | "financial" | "bot" | "account";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -543,7 +543,7 @@ export default function DashboardPage() {
       Math.abs(deltaX) > deltaY * 1.5;
 
     if (isHorizontalSwipe) {
-      const tabs: TabKey[] = ["dashboard", "financial", "account"];
+      const tabs: TabKey[] = ["dashboard", "financial", "bot", "account"];
       const currentIndex = tabs.indexOf(activeTab);
 
       if (deltaX > 0 && currentIndex > 0) {
@@ -687,11 +687,12 @@ export default function DashboardPage() {
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
             { id: "financial", label: "مالی", icon: Receipt },
+            { id: "bot", label: "ربات معامله‌گر", icon: Bot },
             { id: "account", label: "حساب کاربری", icon: UserCircle },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            const tabsArr: TabKey[] = ["dashboard", "financial", "account"];
+            const tabsArr: TabKey[] = ["dashboard", "financial", "bot", "account"];
             const currentIndex = tabsArr.indexOf(activeTab);
             const tabIndex = tabsArr.indexOf(tab.id as TabKey);
 
@@ -1232,6 +1233,52 @@ export default function DashboardPage() {
                       )}
                     </div>
                   )}
+                </div>
+              </motion.div>
+            )}
+
+
+            {/* تب ربات معامله‌گر — آماده‌سازی فاز بعد */}
+            {activeTab === "bot" && (
+              <motion.div
+                key="bot"
+                custom={swipeDirection}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={slideTransition}
+                className="space-y-4 sm:space-y-5"
+              >
+                <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#101d28] to-[#07131d] p-5 sm:p-7">
+                  <div className="pointer-events-none absolute -left-12 -top-16 h-48 w-48 rounded-full bg-[#d6ad60]/10 blur-3xl" />
+                  <div className="relative flex items-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d6ad60]/30 bg-[#d6ad60]/10">
+                      <Bot className="h-6 w-6 text-[#e2c17e]" />
+                    </div>
+                    <div>
+                      <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-1 text-[9px] font-bold text-amber-200">به‌زودی · نسخه ۲.۱</span>
+                      <h2 className="mt-2 text-lg font-black text-white sm:text-xl">ربات معامله‌گر خودکار</h2>
+                    </div>
+                  </div>
+                  <p className="relative mt-4 max-w-2xl text-xs leading-7 text-slate-300">
+                    اتصال امن حساب صرافی، انتخاب استراتژی تریدمون، مدیریت سرمایه و اجرای خودکار سفارش‌ها در حال طراحی است. در این نسخه هنوز هیچ کلید API دریافت نمی‌شود و هیچ سفارشی ثبت نخواهد شد.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {[
+                    ["اتصال امن نوبیتکس", "ثبت و نگهداری رمزنگاری‌شده کلیدهای API با دسترسی محدود"],
+                    ["تنظیمات استراتژی", "انتخاب استراتژی، نمادها، تایم‌فریم و حداقل امتیاز سیگنال"],
+                    ["مدیریت سرمایه", "درصد سرمایه هر معامله، سقف ریسک و موجودی درگیر"],
+                    ["ورود و خروج خودکار", "ورود نزدیک محدوده ورود و خروج مرحله‌ای در TP1، TP2 و TP3"],
+                    ["کنترل ریسک", "حداکثر معاملات باز، حد زیان روزانه و توقف اضطراری"],
+                    ["گزارش عملکرد", "سفارش‌ها، معاملات باز، سود و زیان و تاریخچه اجرای ربات"],
+                  ].map(([title, description]) => (
+                    <div key={title} className="rounded-xl border border-white/10 bg-[#0c1722] p-4">
+                      <h3 className="text-sm font-bold text-[#e2c17e]">{title}</h3>
+                      <p className="mt-2 text-[11px] leading-6 text-slate-400">{description}</p>
+                    </div>
+                  ))}
                 </div>
               </motion.div>
             )}
