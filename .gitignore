@@ -123,3 +123,6 @@ data/candles/
 data/*.sql
 data/*.sql.gz
 deploy-*.log
+
+# Local Graphify knowledge graph output
+graphify-out/

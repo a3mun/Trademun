@@ -1,0 +1,55 @@
+name: Trademun v2.1 validation
+
+on:
+  push:
+    branches:
+      - feature/trademun-v2.1.0-public-platform
+  pull_request:
+    branches:
+      - fix/backtest-reset-safety-and-500-stats
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:///data/trademun.db
+      ZIBAL_MERCHANT: ci-placeholder
+      JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
+      DISABLE_NOTIFICATIONS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run backend tests
+        run: |
+          python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
+          pytest tests/ -q
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: https://api.trademun.ir
+          NEXT_PUBLIC_WS_URL: wss://api.trademun.ir/api/ws/live
+        run: npm run build

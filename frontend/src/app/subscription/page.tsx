@@ -379,6 +379,11 @@ export default function SubscriptionPage() {
       <Header />
 
       <main className="relative flex-1">
+        <section className="relative mx-auto mt-5 w-full max-w-6xl px-4">
+          <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] px-4 py-3 text-xs leading-7 text-slate-300">
+            دسترسی عمومی بدون ورود شامل قیمت‌های لحظه‌ای، انتخاب نماد، مقایسه قیمت، عمق بازار و ابزارهای عمومی است. مشاهده سیگنال‌ها، درصد اطمینان و تحلیل‌های اختصاصی پس از ورود فعال می‌شود؛ کاربران جدید ۳ روز دسترسی آزمایشی دریافت می‌کنند.
+          </div>
+        </section>
         {/* پس‌زمینه تزئینی */}
         <div
           aria-hidden="true"
