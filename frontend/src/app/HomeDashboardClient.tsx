@@ -211,7 +211,7 @@ export default function HomeDashboardClient() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div data-responsive-scope="market" className="min-h-screen min-w-0 bg-background">
       <Header />
       <h1 className="sr-only">تریدمون؛ پلتفرم هوشمند پایش و تحلیل بازارهای مالی</h1>
       <StickyMiniHeader />
