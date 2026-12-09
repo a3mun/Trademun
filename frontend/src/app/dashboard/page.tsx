@@ -625,7 +625,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="relative isolate flex min-h-screen flex-col overflow-hidden bg-[#030712] text-white">
+    <div data-responsive-scope="dashboard" className="relative isolate flex min-h-screen min-w-0 flex-col overflow-hidden bg-[#030712] text-white">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
@@ -637,7 +637,7 @@ export default function DashboardPage() {
 
       <Header />
 
-      <main className="container mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-7 lg:px-8">
+      <main className="container mx-auto w-full min-w-0 max-w-6xl flex-1 space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-7 lg:px-8">
         {/* هدر خوش‌آمدگویی */}
         <motion.div
           initial={{ opacity: 0, y: -16 }}
