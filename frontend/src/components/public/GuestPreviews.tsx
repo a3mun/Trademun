@@ -36,8 +36,8 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
     <section className="relative z-10 flex min-h-[360px] flex-col rounded-xl border border-white/10 bg-[#051118] shadow-xl sm:min-h-[400px]">
       <div className="flex shrink-0 items-center justify-between gap-2 px-2 pt-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <CryptoIcon ticker={ticker} size="md" />
-          <p className="truncate text-sm font-bold text-white">{tickerName || ticker}</p>
+          <CryptoIcon ticker={ticker} size="sm" />
+          <p className="min-w-0 line-clamp-2 break-words text-[11px] font-bold leading-tight text-white sm:text-sm">{tickerName || ticker}</p>
         </div>
         <span className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-400">قیمت زنده</span>
       </div>
@@ -52,15 +52,15 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
 
       <div className="flex flex-1 flex-col space-y-1.5 px-2 pb-1 pt-1.5">
         <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.035] px-2.5 py-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-[58px] shrink-0">
+          <div className="flex min-w-0 items-center justify-between gap-1.5">
+            <div className="w-[54px] min-w-0 shrink-0 sm:w-auto sm:min-w-[58px]">
               <span className="block text-[9px] text-slate-500">قیمت زنده</span>
               <span className="mt-1 block text-[9px] text-slate-600">بازار آنلاین</span>
             </div>
-            <p className={`num flex-1 text-center text-2xl font-bold leading-tight transition-colors duration-300 ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-white"}`} dir="ltr">
+            <p className={`num min-w-0 flex-1 text-center text-[clamp(0.9rem,4vw,1.5rem)] font-bold leading-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-white"}`} dir="ltr">
               {currentQuote ? formatNumber(currentQuote.price) : "—"}
             </p>
-            <div className="min-w-[66px] shrink-0 text-center">
+            <div className="w-[62px] min-w-0 shrink-0 text-center sm:w-auto sm:min-w-[66px]">
               <span className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-500">
                 <Lock className="h-2.5 w-2.5" /> قفل‌شده
               </span>
