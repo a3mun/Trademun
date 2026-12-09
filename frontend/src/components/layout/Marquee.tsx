@@ -328,7 +328,7 @@ export function Marquee() {
 
   return (
     <div className="w-full overflow-hidden border-b border-white/5 bg-[#051118]/80 backdrop-blur-md shadow-sm">
-      <div className="flex items-center justify-center gap-x-2 md:gap-x-7 px-1 py-1 border-b border-white/5 overflow-x-auto whitespace-nowrap scrollbar-hide">
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 py-1 border-b border-white/5 md:flex-nowrap md:gap-x-7">
         {MARKETS.map((mk) => {
           const st = marketStatus(mk);
 
