@@ -56,6 +56,18 @@ const POPULAR_IRAN_STOCKS: SymbolItem[] = [
   { ticker: "کیان", name: "صندوق سهامی کیان", source: "tsetmc" },
 ];
 
+function normalize(text: string): string {
+  return text
+    .trim()
+    .replace(/\\u200c/g, "")
+    .replace(/\\s+/g, "")
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .toLowerCase();
+}
+
+type TabType = "crypto" | "forex" | "iran_stocks";
+
 const FOREX_SET = new Set([
   "BTCUSD-USD",
   "XAU-USD",
@@ -73,10 +85,8 @@ function isTickerForex(ticker: string): boolean {
   return FOREX_SET.has(ticker);
 }
 
-// نماد متنی ارز دیجیتال، بدون لوگو
 function getCryptoSymbol(ticker: string): string {
   const base = ticker.split("-")[0]?.toUpperCase() || ticker.toUpperCase();
-
   const aliases: Record<string, string> = {
     USDT: "USDT",
     BTC: "BTC",
@@ -89,11 +99,9 @@ function getCryptoSymbol(ticker: string): string {
     ETH: "ETH",
     BNB: "BNB",
   };
-
   return aliases[base] || base.slice(0, 5);
 }
 
-// جایگاه ثابت نماد برای یکسان‌ماندن ارتفاع کارت‌ها
 function SymbolMark({
   ticker,
   variant = "crypto",
@@ -107,85 +115,6 @@ function SymbolMark({
       : ticker === "BTC-IRT"
         ? "BTC-IRT"
         : getCryptoSymbol(ticker);
-
-  return (
-    <div
-      className={`flex h-6 min-w-8 max-w-12 shrink-0 items-center justify-center rounded-md border px-1 text-[9px] font-bold leading-none ${
-        variant === "stock"
-          ? "border-white/10 bg-white/5 text-gray-300"
-          : "border-[#d6ad60]/15 bg-[#d6ad60]/10 text-[#d6ad60]"
-      }`}
-    >
-      <span className="truncate">{label}</span>
-    </div>
-  );
-}
-
-function normalize(text: string): string {
-  return text
-    .trim()
-    .replace(/\u200c/g, "")
-    .replace(/\s+/g, "")
-    .replace(/ي/g, "ی")
-    .replace(/ك/g, "ک")
-    .toLowerCase();
-}
-
-type TabType = "crypto" | "forex" | "iran_stocks";
-
-const FOREX_SET = new Set([
-  "XAU-USD",
-  "XAG-USD",
-  "USOIL-USD",
-  "UKOIL-USD",
-  "DXY-USD",
-  "US500-USD",
-  "US30-USD",
-  "USTEC-USD",
-  "EUR-USD",
-  "DE30-USD",
-]);
-
-function isTickerForex(ticker: string): boolean {
-  return FOREX_SET.has(ticker);
-}
-
-// نماد متنی ارز دیجیتال، بدون لوگو
-function getCryptoSymbol(ticker: string): string {
-  const base = ticker.split("-")[0]?.toUpperCase() || ticker.toUpperCase();
-
-  const aliases: Record<string, string> = {
-    USDT: "USDT",
-    BTC: "BTC",
-    BTCUSD: "BTC/USD",
-    XAUT: "XAU",
-    PAXG: "PAXG",
-    SOL: "SOL",
-    XRP: "XRP",
-    DOGE: "DOGE",
-    ETH: "ETH",
-    BNB: "BNB",
-  };
-
-  return aliases[base] || base.slice(0, 5);
-}
-
-// جایگاه ثابت نماد برای یکسان‌ماندن ارتفاع کارت‌ها
-function SymbolMark({
-  ticker,
-  variant = "crypto",
-}: {
-  ticker: string;
-  variant?: "crypto" | "stock";
-}) {
-const label =
-  variant === "stock"
-    ? ticker.slice(0, 3)
-    : ticker === "BTC-IRT"
-      ? "BTC-IRT"
-      : getCryptoSymbol(ticker);
-  
-
 
   return (
     <div
