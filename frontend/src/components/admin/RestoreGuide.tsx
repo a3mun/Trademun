@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { 
   Copy, CheckCircle2, Terminal, AlertTriangle, Settings, BookOpen, Activity, 
-  RotateCcw, X, ShieldAlert, Download, Database, FileText, Server, FolderOpen,
+  RotateCcw, X, ShieldAlert, Database, FileText, Server, FolderOpen,
   PowerOff, Power
 } from "lucide-react";
 
