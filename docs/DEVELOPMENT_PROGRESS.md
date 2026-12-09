@@ -31,7 +31,8 @@
 
 ### وضعیت تست و اعتبارسنجی
 
-- CI روی commit قبلی `e727cf7`: workflow اعتبارسنجی و Graphify با نتیجه موفق گزارش شده‌اند.
+- CI روی commit قبلی `e727cf7`: workflow اعتبارسنجی و Graphify با نتیجه موفق تکمیل شدند.
+- CI روی commit فعلی `bdd2da96`: workflow اعتبارسنجی شماره ۹۷ و Graphify شماره ۴۴ با موفقیت تکمیل شدند؛ تست Backend، Build فرانت‌اند و Production dependency audit همگی موفق هستند.
 - تست محلی Backend در ویندوز: ۴۱۷ موفق، ۱۵ skipped، ۷ ناموفق و ۱ خطا.
 - خطاهای محلی مشاهده‌شده:
   - `scripts/test_tp_hit_level.py::test_tp_hit_level_edge_cases`
@@ -39,7 +40,7 @@
   - پنج مورد در `tests/test_access_control.py` که پاسخ ۲۰۰ به‌جای ۴۰۱/۴۰۳ گرفته‌اند.
   - `scripts/test_targets.py::test_one` به‌دلیل fixture تعریف‌نشده `ticker`.
 - این موارد هنوز ریشه‌یابی و رفع نشده‌اند؛ نباید به‌عنوان تست موفق ثبت شوند.
-- Build و Lint فرانت‌اند پس از این تغییرات هنوز اجرا نشده‌اند.
+- Build تولیدی فرانت‌اند و audit وابستگی‌های Production در CI موفق‌اند؛ Build و Lint محلی هنوز اجرا نشده‌اند.
 
 ### قدم بعدی
 
