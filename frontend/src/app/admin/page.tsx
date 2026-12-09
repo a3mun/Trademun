@@ -2367,17 +2367,17 @@ const handleDeleteSub = async (subId: number) => {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-lg border border-white/5 bg-black/20 p-3">
                   <p className="text-[10px] text-gray-500">کاربران واردشده فعال</p>
-                  <p className="mt-1 text-2xl font-bold text-emerald-400">{Number(trafficStats?.online_users || 0).toLocaleString("fa-IR")}</p>
-                  <p className="mt-1 text-[9px] text-gray-500">فعالیت ثبت‌شده در ۵ دقیقه اخیر</p>
+                  <p className="mt-1 text-2xl font-bold text-emerald-400">{Number(trafficStats?.online_users || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
+                  <p className="mt-1 text-[9px] text-gray-500">فعالیت ثبت‌شده در 5 دقیقه اخیر</p>
                 </div>
                 <div className="rounded-lg border border-white/5 bg-black/20 p-3">
                   <p className="text-[10px] text-gray-500">بازدید صفحات امروز</p>
-                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_today || 0).toLocaleString("fa-IR")}</p>
+                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_today || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
                   <p className="mt-1 text-[9px] text-gray-500">{trafficStats?.date || "—"}</p>
                 </div>
                 <div className="rounded-lg border border-white/5 bg-black/20 p-3">
                   <p className="text-[10px] text-gray-500">بازدید صفحات دیروز</p>
-                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_yesterday || 0).toLocaleString("fa-IR")}</p>
+                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_yesterday || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
                   <p className="mt-1 text-[9px] text-gray-500">مجموع بازدیدهای ثبت‌شده</p>
                 </div>
               </div>
@@ -2385,7 +2385,7 @@ const handleDeleteSub = async (subId: number) => {
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-[11px] font-semibold text-gray-200">روند بازدید ۷ روز اخیر</p>
-                    <p className="mt-1 text-[9px] text-gray-500">مجموع: {trafficViews7d.toLocaleString("fa-IR")} · میانگین روزانه: {trafficAverage7d.toLocaleString("fa-IR")}</p>
+                    <p className="mt-1 text-[9px] text-gray-500">مجموع: {trafficViews7d.toLocaleString("fa-IR-u-nu-latn")} · میانگین روزانه: {trafficAverage7d.toLocaleString("fa-IR-u-nu-latn")}</p>
                   </div>
                   <span className="text-[9px] text-gray-500">بر اساس روز تهران</span>
                 </div>
@@ -2394,10 +2394,10 @@ const handleDeleteSub = async (subId: number) => {
                     {trafficDaily.map((day) => {
                       const views = Number(day.page_views) || 0;
                       const barHeight = Math.max(4, Math.round((views / maxTrafficViews) * 100));
-                      const label = new Date(`${day.date}T12:00:00`).toLocaleDateString("fa-IR", { day: "2-digit", month: "2-digit" });
+                      const label = new Date(`${day.date}T12:00:00`).toLocaleDateString("fa-IR-u-nu-latn", { day: "2-digit", month: "2-digit" });
                       return (
                         <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                          <span className="num text-[9px] text-gray-400">{views.toLocaleString("fa-IR")}</span>
+                          <span className="num text-[9px] text-gray-400">{views.toLocaleString("fa-IR-u-nu-latn")}</span>
                           <div className="flex h-20 w-full items-end rounded-t bg-white/[0.03]">
                             <div className="w-full rounded-t bg-[#d6ad60]/75 transition-all" style={{ height: `${barHeight}%` }} />
                           </div>
