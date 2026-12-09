@@ -31,6 +31,7 @@ export function NotificationCenter() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unread, setUnread] = useState(0);
+  const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const [announcement, setAnnouncement] = useState<NotificationItem | null>(null);
   const lastIdsRef = useRef<Set<number> | null>(null);
   const loadingRef = useRef(false);
@@ -74,11 +75,12 @@ export function NotificationCenter() {
   useEffect(() => {
     const onFocus = () => void loadNotifications(true);
     const onAuthChange = () => {
-      lastIdsRef.current = null;
+      lastIdsRef.current = new Set();
       setLoggedIn(Boolean(getToken()));
-      void loadNotifications(false);
+      void loadNotifications(true);
     };
     setLoggedIn(Boolean(getToken()));
+    setPermission("Notification" in window ? Notification.permission : "unsupported");
     void loadNotifications(false);
     const interval = window.setInterval(() => void loadNotifications(true), 30000);
     window.addEventListener("focus", onFocus);
@@ -113,6 +115,26 @@ export function NotificationCenter() {
     } catch {}
   };
 
+  const enableBrowserNotifications = async () => {
+    if (!("Notification" in window)) {
+      setPermission("unsupported");
+      return;
+    }
+    try {
+      const result = await Notification.requestPermission();
+      setPermission(result);
+      if (result === "granted") {
+        new Notification("اعلان‌های تریدمون فعال شد", {
+          body: "پیام‌های عمومی و هشدارهای جدید را هنگام بازبودن سایت دریافت می‌کنید.",
+          icon: "/icon-192.png",
+          tag: "trademun-notifications-enabled",
+        });
+      }
+    } catch {
+      setPermission("denied");
+    }
+  };
+
   if (!loggedIn) return null;
 
   return (
@@ -131,6 +153,13 @@ export function NotificationCenter() {
               </Button>
             </SheetTitle>
           </SheetHeader>
+          {permission === "default" && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#051118] p-3">
+              <p className="text-[11px] leading-5 text-gray-400">برای دریافت اعلان مرورگر هنگام بازبودن سایت، مجوز را فعال کنید.</p>
+              <Button type="button" size="sm" onClick={() => void enableBrowserNotifications()} className="h-8 bg-[#d6ad60] text-[10px] font-bold text-[#07111f] hover:bg-[#e1bd78]">فعال‌سازی اعلان مرورگر</Button>
+            </div>
+          )}
+          {permission === "denied" && <p className="mt-3 text-[10px] leading-5 text-gray-500">مجوز اعلان مرورگر غیرفعال است؛ اعلان‌ها همچنان در مرکز اعلان‌های سایت ذخیره می‌شوند.</p>}
           <div className="space-y-2 py-4">
             {items.length === 0 ? (
               <div className="rounded-xl border border-white/10 bg-[#051118] px-4 py-10 text-center text-sm text-gray-400">اعلان جدیدی ندارید.</div>
