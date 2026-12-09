@@ -45,6 +45,7 @@ export function NotificationCenter() {
       return;
     }
     setLoggedIn(true);
+    if (!lastIdsRef.current && detectNew) lastIdsRef.current = new Set();
     if (loadingRef.current) return;
     loadingRef.current = true;
     try {
