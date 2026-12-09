@@ -59,8 +59,8 @@ const POPULAR_IRAN_STOCKS: SymbolItem[] = [
 function normalize(text: string): string {
   return text
     .trim()
-    .replace(/\\u200c/g, "")
-    .replace(/\\s+/g, "")
+    .replace(/\u200c/g, "")
+    .replace(/\s+/g, "")
     .replace(/ي/g, "ی")
     .replace(/ك/g, "ک")
     .toLowerCase();
