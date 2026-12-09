@@ -588,7 +588,7 @@ export function SignalCard() {
       <Card className={`relative z-10 flex h-full flex-col overflow-hidden border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
         {/* هدر کارت */}
-        <div className="flex items-center justify-between gap-2 p-2 pb-0 shrink-0">
+        <div className="flex items-center justify-between gap-2 px-2 pt-1.5 pb-0 shrink-0">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <CryptoIcon ticker={data.ticker} size="md" />
             <p className="truncate text-sm font-bold">{data.name}</p>
@@ -613,7 +613,7 @@ export function SignalCard() {
         </div>
 
         {/* زیرنویس هدر (تک‌رنگ) */}
-        <div className="flex flex-wrap items-center gap-2 px-2 text-[10px] text-muted-foreground mt-0.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 text-[9px] leading-4 text-muted-foreground mt-0 shrink-0">
           <span className="num font-medium">{data.ticker}</span>
           <span className="text-border">|</span>
           <span className="num">{tfShort(data.timeframe)}</span>
@@ -641,7 +641,7 @@ export function SignalCard() {
         </div>
 
         {/* بدنه کارت */}
-        <CardContent className={`flex min-h-0 flex-1 flex-col overflow-hidden px-2 pb-1 pt-1.5 ${hasThreeTargets ? "space-y-1" : "space-y-1.5"}`}>
+        <CardContent className={`flex min-h-0 flex-1 flex-col overflow-hidden px-2 pb-1 pt-1 ${hasThreeTargets ? "space-y-1" : "space-y-1.5"}`}>
           
           <div className="shrink-0">
 
@@ -666,7 +666,7 @@ export function SignalCard() {
 
 
             {/* قیمت و سیگنال */}
-            <div className={`rounded-lg border border-border/20 bg-muted/10 px-2.5 ${hasThreeTargets ? "py-0.5" : "py-1.5"}`}>
+            <div className={`rounded-lg border border-border/20 bg-muted/10 px-2.5 ${hasThreeTargets ? "py-1" : "py-1.5"}`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="shrink-0 flex flex-col items-start gap-0.5 min-w-[80px]">
                   <span className={`text-[10px] font-bold ${data.direction === "long" ? "text-green-500" : data.direction === "short" ? "text-red-500" : "text-muted-foreground"}`}>
@@ -718,16 +718,16 @@ export function SignalCard() {
           {/* نمودار */}
           <div className="shrink-0">
             {series ? (
-              <Sparkline data={series} height={hasThreeTargets ? 34 : 60} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
+              <Sparkline data={series} height={hasThreeTargets ? 62 : 66} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
             ) : (
-              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: hasThreeTargets ? 34 : 60 }}>
+              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: hasThreeTargets ? 62 : 66 }}>
                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
               </div>
             )}
           </div>
 
           {/* SL / RR / TP */}
-          <div className={`grid grid-cols-3 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[36px]" : "min-h-[48px]"}`}>
+          <div className={`grid grid-cols-3 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[42px]" : "min-h-[48px]"}`}>
             {sl != null && tp != null ? (
               <>
                 <div className="flex flex-col items-center justify-center rounded-md border border-border/20 bg-muted/5 px-1.5 py-1">
@@ -754,7 +754,7 @@ export function SignalCard() {
 
           {/* نقطه ورود و خروج پله‌ای */}
           {(data.suggested_entry || data.tp_levels?.tp1) && (
-            <div className={`grid grid-cols-2 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[88px]" : ""}`}>
+            <div className={`grid grid-cols-2 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[82px]" : ""}`}>
               {data.suggested_entry && data.direction !== "neutral" ? (
                 <div className="flex flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1.5">
                   <span className="text-[10px] font-bold text-[#d6ad60]">نقطه ورود</span>
@@ -765,15 +765,15 @@ export function SignalCard() {
               ) : <div/>}
 
               {data.tp_levels && data.tp_levels.tp1 != null ? (
-                <div className={`flex flex-col justify-center rounded-md border border-border/20 bg-muted/5 px-2 ${hasThreeTargets ? "py-1.5" : "py-0"}`}>
+                <div className={`flex flex-col justify-center rounded-md border border-border/20 bg-muted/5 px-2 ${hasThreeTargets ? "py-1" : "py-0"}`}>
                   <div className="flex items-center justify-center gap-1 mb-0">
                     <span className="text-[10px] font-bold text-muted-foreground">خروج پله‌ای</span>
                   </div>
-                  <div className={"mt-1 grid grid-cols-1 gap-y-1"}>
+                  <div className={"mt-1 grid grid-cols-1 gap-y-1.5"}>
                     {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }]
                       .filter(({ value }) => value != null)
                       .map(({ label, value }) => (
-                        <div key={label} className={"flex min-h-[15px] items-center justify-between gap-2 rounded-sm px-1 py-0.5 leading-none"}>
+                        <div key={label} className={"flex min-h-[17px] items-center justify-between gap-2 rounded-sm border-b border-white/[0.035] px-1 py-0.5 leading-none last:border-0"}>
                           <span className="text-[9px] font-medium text-muted-foreground">{label}</span>
                           <span className="num font-bold text-[10px] text-foreground"><CopyableNumber value={value!} /></span>
                         </div>
