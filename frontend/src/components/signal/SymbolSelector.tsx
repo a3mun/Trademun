@@ -67,6 +67,8 @@ const FOREX_SET = new Set([
   "US30-USD",
   "USTEC-USD",
   "EUR-USD",
+  "USOIL-USD",
+  "DE30-USD",
 ]);
 
 // نماد متنی ارز دیجیتال، بدون لوگو
