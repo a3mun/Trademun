@@ -124,8 +124,8 @@ export function NotificationBroadcastPanel() {
               <Send className="h-4 w-4" /> بررسی و ادامه
             </Button>
           ) : (
-            <div className="w-full space-y-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
-              <p className="text-xs leading-6 text-amber-200">این پیام برای تمام کاربران فعال منتشر می‌شود و در مرکز اعلان‌های آن‌ها باقی می‌ماند. انتشار را تأیید می‌کنید؟</p>
+            <div className="w-full space-y-3 rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/5 p-3">
+              <p className="text-xs leading-6 text-[#d6ad60]">این پیام برای تمام کاربران فعال منتشر می‌شود و در مرکز اعلان‌های آن‌ها باقی می‌ماند. انتشار را تأیید می‌کنید؟</p>
               <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="ghost" disabled={publishing} onClick={() => setConfirming(false)} className="h-9 text-xs text-gray-300">انصراف</Button>
                 <Button type="button" onClick={() => void publish()} disabled={publishing || loading} className="h-9 gap-2 bg-[#d6ad60] text-xs font-bold text-[#07111f] hover:bg-[#e1bd78]">
