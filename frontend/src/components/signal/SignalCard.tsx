@@ -590,8 +590,8 @@ export function SignalCard() {
         {/* هدر کارت */}
         <div className="flex items-center justify-between gap-2 px-2 pt-0.5 pb-0 shrink-0">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <CryptoIcon ticker={data.ticker} size="md" />
-            <p className="truncate text-sm font-bold">{data.name}</p>
+            <CryptoIcon ticker={data.ticker} size="sm" />
+            <p className="min-w-0 line-clamp-2 break-words text-[11px] font-bold leading-tight sm:text-sm">{data.name}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Tooltip>
@@ -666,9 +666,9 @@ export function SignalCard() {
 
 
             {/* قیمت و سیگنال */}
-            <div className={`rounded-lg border border-border/20 bg-muted/10 px-2.5 ${hasThreeTargets ? "py-1" : "py-1.5"}`}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="shrink-0 flex flex-col items-start gap-0.5 min-w-[80px]">
+            <div className={`rounded-lg border border-border/20 bg-muted/10 px-2 ${hasThreeTargets ? "py-1" : "py-1.5"}`}>
+              <div className="tm-signal-price-row flex min-w-0 items-center justify-between gap-1 sm:gap-2">
+                <div className="flex w-[58px] min-w-0 shrink-0 flex-col items-start gap-0.5 sm:w-auto sm:min-w-[80px]">
                   <span className={`text-[10px] font-bold ${data.direction === "long" ? "text-green-500" : data.direction === "short" ? "text-red-500" : "text-muted-foreground"}`}>
                     {data.direction === "long" ? "▲ صعودی" : data.direction === "short" ? "▼ نزولی" : "● خنثی"}
                   </span>
@@ -679,21 +679,21 @@ export function SignalCard() {
                   )}
                 </div>
 
-                <p className={`num flex-1 text-center text-2xl font-bold leading-tight tracking-tight transition-colors duration-300 ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
+                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(0.9rem,4vw,1.5rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
                   {formatNumber(livePrice)}
                 </p>
 
-                <div className="shrink-0 flex flex-row items-center gap-2 min-w-[90px]">
+                <div className="flex w-[84px] min-w-0 shrink-0 flex-row items-center justify-end gap-1 sm:w-auto sm:min-w-[90px] sm:gap-2">
                   {/* باکس سیگنال دو خطی (بزرگ‌تر) */}
-                  <div className={`inline-flex flex-col items-center justify-center rounded-md border px-3 py-1 ${signalPillClass}`}>
+                  <div className={`tm-signal-pill inline-flex max-w-full flex-col items-center justify-center rounded-md border px-1.5 py-1 sm:px-3 ${signalPillClass}`}>
                     {/* انگلیسی بالا */}
-                    <p className="text-[12px] font-bold leading-none whitespace-nowrap uppercase tracking-wider">
+                    <p className="whitespace-nowrap text-[10px] font-bold leading-none uppercase tracking-wide sm:text-[12px] sm:tracking-wider">
                       {isActiveSignal 
                         ? getEnglishSignal(data.signal).replace("خرید", "LONG").replace("فروش", "SHORT")
                         : "NEUTRAL"}
                     </p>
                     {/* فارسی پایین (کوچیک‌تر) */}
-                    <p className="text-[9px] opacity-80 leading-none mt-0.5 whitespace-nowrap font-medium">
+                    <p className="mt-0.5 whitespace-nowrap text-[8px] font-medium leading-none opacity-80 sm:text-[9px]">
                       {isActiveSignal 
                         ? translateSignal(data.signal).replace("Weak", "ضعیف").replace("Strong", "قوی")
                         : cardStatusText === "در حال تشکیل" 
@@ -705,8 +705,8 @@ export function SignalCard() {
                   </div>
                   
                   {/* درصد اطمینان (کوچیک‌تر و کم‌رنگ‌تر) */}
-                  <div className="flex flex-col items-center justify-center">
-                     <p className="num text-[9px] font-bold text-muted-foreground/80">
+                  <div className="flex shrink-0 flex-col items-center justify-center">
+                     <p className="num whitespace-nowrap text-[8px] font-bold text-muted-foreground/80 sm:text-[9px]">
                        {data.confidence}%
                      </p>
                   </div>
