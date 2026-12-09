@@ -161,60 +161,29 @@ export function PageAtmosphere() {
 
   return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
-      <div className="tm-nebula-layer" />
-      <svg className="tm-depth-vector-layer" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <linearGradient id="tm-depth-gold" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#d6ad60" stopOpacity=".0" />
-            <stop offset=".48" stopColor="#d6ad60" stopOpacity=".42" />
-            <stop offset="1" stopColor="#8ab8b2" stopOpacity=".05" />
-          </linearGradient>
-          <linearGradient id="tm-depth-teal" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#7db5ad" stopOpacity="0" />
-            <stop offset=".5" stopColor="#7db5ad" stopOpacity=".3" />
-            <stop offset="1" stopColor="#7db5ad" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <g className="tm-depth-backplane" fill="none" stroke="url(#tm-depth-teal)" strokeWidth="1">
-          <path d="M720 250 L-80 900 M720 250 L120 900 M720 250 L320 900 M720 250 L520 900 M720 250 L920 900 M720 250 L1120 900 M720 250 L1320 900 M720 250 L1520 900" />
-          <path d="M0 470 Q720 390 1440 470 M0 560 Q720 460 1440 560 M0 670 Q720 540 1440 670 M0 800 Q720 630 1440 800" />
+      <svg className="tm-floating-motifs" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <g className="tm-motif tm-motif-a" fill="none" stroke="#d6ad60" strokeWidth="1.15">
+          <circle cx="210" cy="250" r="52" strokeOpacity=".22" />
+          <circle cx="210" cy="250" r="38" strokeOpacity=".12" strokeDasharray="2 8" />
+          <path d="M176 250h68 M210 216v68 M185 225l50 50 M235 225l-50 50" strokeOpacity=".18" />
+          <circle cx="210" cy="250" r="3" fill="#d6ad60" fillOpacity=".42" stroke="none" />
         </g>
-        <g className="tm-depth-orbits" fill="none" stroke="url(#tm-depth-gold)" strokeWidth="1.15">
-          <ellipse cx="720" cy="410" rx="650" ry="190" transform="rotate(-13 720 410)" />
-          <ellipse cx="720" cy="410" rx="520" ry="142" transform="rotate(-13 720 410)" />
-          <ellipse cx="720" cy="410" rx="390" ry="98" transform="rotate(-13 720 410)" />
-          <path d="M110 300 C380 80 1010 70 1320 310" strokeDasharray="3 12" />
+        <g className="tm-motif tm-motif-b" fill="none" stroke="#7db5ad" strokeWidth="1.2">
+          <path d="M1040 170l24-14 24 10 24-34 24 18 24-26" strokeOpacity=".3" />
+          <path d="M1040 190h144 M1040 202h144" strokeOpacity=".10" strokeDasharray="2 8" />
+          <circle cx="1136" cy="132" r="4" fill="#7db5ad" fillOpacity=".38" stroke="none" />
         </g>
-        <g className="tm-depth-stars" fill="#d6ad60">
-          <circle cx="210" cy="260" r="2" /><circle cx="1110" cy="190" r="1.8" />
-          <circle cx="1260" cy="520" r="1.5" /><circle cx="390" cy="610" r="1.5" />
-          <circle cx="880" cy="130" r="1.4" />
+        <g className="tm-motif tm-motif-c" fill="none" stroke="#d6ad60" strokeWidth="1">
+          <circle cx="1230" cy="650" r="34" strokeOpacity=".18" />
+          <circle cx="1230" cy="650" r="23" strokeOpacity=".12" strokeDasharray="3 7" />
+          <path d="M1230 612v76 M1192 650h76" strokeOpacity=".12" />
+        </g>
+        <g className="tm-motif tm-motif-d" fill="none" stroke="#7db5ad" strokeWidth="1">
+          <path d="M150 700c42-34 84-34 126 0s84 34 126 0" strokeOpacity=".16" />
+          <circle cx="276" cy="700" r="3" fill="#7db5ad" fillOpacity=".38" stroke="none" />
         </g>
       </svg>
-      <div className="tm-orbit-layer" />
-      <div className="tm-dust-layer" />
-      {scene === "market" && (
-        <svg className="tm-home-depth-grid" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <pattern id="tm-home-grid-pattern" width="64" height="64" patternUnits="userSpaceOnUse">
-              <path d="M64 0 H0 V64" fill="none" stroke="#8da0a8" strokeWidth="0.8" opacity="0.22" />
-              <circle cx="0" cy="0" r="1.3" fill="#b9c3c6" opacity="0.22" />
-            </pattern>
-          </defs>
-          <rect width="1000" height="700" fill="url(#tm-home-grid-pattern)" />
-          <g fill="none" stroke="#9eabb0" strokeWidth="1" opacity="0.11">
-            <path d="M0 470 H1000 M0 535 H1000 M0 610 H1000 M0 690 H1000" />
-            <path d="M500 390 L0 700 M500 390 L125 700 M500 390 L250 700 M500 390 L375 700 M500 390 L625 700 M500 390 L750 700 M500 390 L875 700 M500 390 L1000 700" />
-          </g>
-        </svg>
-      )}
-      <div className="tm-starfield" />
-      <svg className="tm-scene-drawing" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid meet">
-        <g className="tm-scene-motion">
-          <SceneDrawing scene={scene} />
-        </g>
-      </svg>
-      <div className="tm-atmosphere-vignette" />
+
     </div>
   );
 }
