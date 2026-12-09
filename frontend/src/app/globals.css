@@ -784,3 +784,106 @@ body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="b
   .tm-scene-drawing,
   .tm-home-depth-grid { transform: none !important; }
 }
+
+
+/* Trademun design system — restrained dark neumorphism + spatial line art. */
+.tm-page-atmosphere {
+  background: #030712 !important;
+}
+.tm-depth-vector-layer {
+  display: block !important;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  opacity: .72;
+  transform: perspective(900px) rotateX(48deg) scale(1.16)
+    translate3d(0, calc(var(--tm-scroll-shift, 0px) * -.42), 0);
+  transform-origin: 50% 72%;
+}
+.tm-depth-flow-lines {
+  animation: tm-depth-flow-soft 46s linear infinite;
+}
+@keyframes tm-depth-flow-soft {
+  to { stroke-dashoffset: -360; }
+}
+.tm-home-depth-grid {
+  display: block !important;
+  z-index: 1;
+  opacity: .085 !important;
+  transform: perspective(850px) rotateX(58deg) scale(1.24)
+    translate3d(0, var(--tm-scroll-shift, 0px), 0) !important;
+}
+.tm-scene-drawing {
+  display: block !important;
+  z-index: 2;
+  opacity: calc(var(--tm-scene-opacity, .085) - var(--tm-scroll-fade, 0)) !important;
+  filter: none !important;
+}
+.tm-page-atmosphere[data-scene="login"] .tm-scene-drawing,
+.tm-page-atmosphere[data-scene="default"] .tm-scene-drawing {
+  --tm-scene-opacity: .10;
+}
+.tm-scene-motion { animation: tm-scene-float 28s ease-in-out infinite alternate !important; }
+@keyframes tm-scene-float {
+  from { transform: translate3d(0, -3px, 0); }
+  to { transform: translate3d(0, 5px, 0); }
+}
+
+/* One consistent soft-raised / inset surface language across cards and panels. */
+body[data-trademun-scene] main [data-slot="card"],
+body[data-trademun-scene] main [class*="rounded-lg"][class*="border"][class*="bg-"],
+body[data-trademun-scene] main [class*="rounded-xl"][class*="border"][class*="bg-"],
+body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="bg-"],
+body[data-trademun-scene] [data-slot="sheet-content"],
+body[data-trademun-scene] [data-slot="dialog-content"] {
+  border-color: rgba(148, 163, 184, .13) !important;
+  background-color: rgba(7, 19, 29, .96);
+  box-shadow:
+    5px 5px 14px rgba(0, 0, 0, .34),
+    -4px -4px 12px rgba(35, 53, 67, .12),
+    inset 1px 1px 0 rgba(255, 255, 255, .025) !important;
+}
+body[data-trademun-scene] main [data-slot="card"] [data-slot="card"],
+body[data-trademun-scene] main [class*="rounded"][class*="bg-white/"] {
+  box-shadow:
+    inset 2px 2px 5px rgba(0, 0, 0, .22),
+    inset -1px -1px 3px rgba(255, 255, 255, .025) !important;
+}
+body[data-trademun-scene] main button:not(:disabled),
+body[data-trademun-scene] main [role="button"]:not([aria-disabled="true"]) {
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.035),
+    2px 2px 6px rgba(0,0,0,.18);
+}
+body[data-trademun-scene] main input,
+body[data-trademun-scene] main textarea,
+body[data-trademun-scene] main select {
+  border-color: rgba(148,163,184,.16);
+  background: rgba(3,10,18,.72);
+  box-shadow: inset 2px 2px 5px rgba(0,0,0,.30),
+    inset -1px -1px 3px rgba(255,255,255,.025);
+}
+.tm-glass-header,
+.tm-glass-footer {
+  box-shadow: 4px 4px 12px rgba(0,0,0,.25),
+    -3px -3px 10px rgba(35,53,67,.08),
+    inset 0 1px 0 rgba(255,255,255,.035) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+@media (max-width: 640px) {
+  .tm-depth-vector-layer {
+    opacity: .40;
+    transform: perspective(760px) rotateX(52deg) scale(1.35)
+      translate3d(0, calc(var(--tm-scroll-shift, 0px) * -.32), 0);
+  }
+  .tm-home-depth-grid { opacity: .045 !important; }
+  .tm-scene-drawing { opacity: calc(.06 - var(--tm-scroll-fade, 0)) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-depth-flow-lines, .tm-scene-motion { animation: none !important; }
+  .tm-depth-vector-layer, .tm-home-depth-grid { transform: none !important; }
+}
