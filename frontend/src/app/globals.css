@@ -1500,3 +1500,48 @@ body[data-trademun-scene] main select {
   .tm-footer-neural-pulses,
   .tm-footer-neural-nodes { animation: none !important; }
 }
+
+ 
+/* Final responsive footer tuning: a clearer central neuron and a wider mobile composition. */
+.tm-footer-neural {
+  opacity: .48;
+}
+.tm-footer-neural-facets path:first-child {
+  fill: rgba(214, 173, 96, .085);
+}
+.tm-footer-neural-links path:nth-child(3) {
+  stroke: rgba(232, 194, 119, .66);
+  stroke-width: 1.55;
+}
+.tm-footer-neural-nodes circle:nth-child(-n+6) {
+  fill: #e2bd73;
+  opacity: .78;
+}
+@media (max-width: 640px) {
+  .tm-footer-neural {
+    top: 0;
+    left: 50%;
+    inset: 0 auto auto 50%;
+    width: 220%;
+    height: 100%;
+    opacity: .54;
+    transform: translateX(-50%);
+  }
+  .tm-footer-neural-facets { opacity: .58; }
+  .tm-footer-neural-links {
+    stroke: rgba(199, 181, 137, .52);
+    stroke-width: 1.25;
+  }
+  .tm-footer-neural-links path:nth-child(3) {
+    stroke: rgba(232, 194, 119, .78);
+    stroke-width: 1.8;
+  }
+  .tm-footer-neural-pulses {
+    stroke: rgba(239, 202, 125, .72);
+    stroke-width: 1.45;
+  }
+  .tm-footer-neural-nodes { opacity: .52; }
+  .tm-footer-neural-nodes circle:nth-child(-n+6) {
+    opacity: .92;
+  }
+}
