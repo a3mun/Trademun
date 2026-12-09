@@ -205,7 +205,7 @@ def _search_sync(q: str, limit: int) -> dict:
             logger.warning("[Symbols] TSETMC search failed", exc_info=True)
 
     # ═══ ۳.۵ جستجوی تکمیلی TSETMC فقط برای عبارت فارسیِ بدون تطبیق محلی ═══
-    if len(results) < limit and any("\u0600" <= char <= "\u06FF" for char in q):
+    if not results and any("\u0600" <= char <= "\u06FF" for char in q):
         for symbol, name in _search_tsetmc_live(q):
             if len(results) >= limit:
                 break
