@@ -36,7 +36,7 @@ export function NotificationCenter() {
   const lastIdsRef = useRef<Set<number> | null>(null);
   const loadingRef = useRef(false);
 
-  const loadNotifications = useCallback(async (detectNew = true) => {
+  const loadNotifications = useCallback(async (detectNew = true, systemNotify = true) => {
     if (!getToken()) {
       setLoggedIn(false);
       setItems([]);
@@ -55,7 +55,7 @@ export function NotificationCenter() {
         const fresh = nextItems.find((item) => !lastIdsRef.current?.has(item.id) && !item.is_read);
         if (fresh) {
           setAnnouncement(fresh);
-          if ("Notification" in window && Notification.permission === "granted") {
+          if (systemNotify && "Notification" in window && Notification.permission === "granted") {
             try {
               new Notification(fresh.title, { body: fresh.body, icon: "/icon-192.png", tag: "trademun-notification-" + fresh.id });
             } catch {}
@@ -77,11 +77,12 @@ export function NotificationCenter() {
     const onAuthChange = () => {
       lastIdsRef.current = new Set();
       setLoggedIn(Boolean(getToken()));
-      void loadNotifications(true);
+      void loadNotifications(true, false);
     };
     setLoggedIn(Boolean(getToken()));
     setPermission("Notification" in window ? Notification.permission : "unsupported");
-    void loadNotifications(false);
+    lastIdsRef.current = new Set();
+    void loadNotifications(true, false);
     const interval = window.setInterval(() => void loadNotifications(true), 30000);
     window.addEventListener("focus", onFocus);
     window.addEventListener("trademun-auth-changed", onAuthChange);
