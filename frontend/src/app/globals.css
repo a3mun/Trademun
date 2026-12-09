@@ -29,6 +29,12 @@
   --color-input: #1e293b;
   --color-ring: #d6ad60;
 
+  /* Slightly larger readable text without changing common line heights. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.25rem;
+
   /* ─── رنگ‌های سیگنال ─── */
   --color-long: #10b981;
   --color-short: #ef4444;
@@ -300,11 +306,11 @@ body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
 .tm-glass-footer {
   position: relative;
   isolation: isolate;
-  background: rgba(7, 18, 29, 0.76);
+  background: rgba(5, 17, 24, 0.96);
   border-color: rgba(214, 173, 96, 0.2);
   box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.055);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(10px) saturate(110%);
+  backdrop-filter: blur(10px) saturate(110%);
 }
 
 .tm-glass-footer a,
@@ -369,9 +375,9 @@ body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
 }
 .tm-page-atmosphere[data-scene="dashboard"] {
   background:
-    radial-gradient(ellipse at 78% 16%, rgba(54, 105, 132, 0.18), transparent 42%),
+    radial-gradient(ellipse at 78% 16%, rgba(40, 91, 83, 0.12), transparent 42%),
     radial-gradient(ellipse at 18% 82%, rgba(214, 173, 96, 0.055), transparent 36%),
-    linear-gradient(155deg, #030712 0%, #081725 52%, #030712 100%);
+    linear-gradient(155deg, #030712 0%, #07151b 52%, #030712 100%);
 }
 .tm-page-atmosphere[data-scene="admin"] {
   background:
@@ -399,8 +405,8 @@ body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
     radial-gradient(ellipse at 14% 82%, rgba(214, 173, 96, 0.055), transparent 38%),
     linear-gradient(155deg, #030712 0%, #0a1723 52%, #030712 100%);
 }
-.tm-home-depth-grid { opacity: 0.78; }
-.tm-scene-drawing { filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.28)); }
+.tm-home-depth-grid { opacity: 0.48; }
+.tm-scene-drawing { filter: none; }
 .tm-page-atmosphere[data-scene="market"] .tm-scene-drawing { --tm-scene-opacity: 0.16; }
 .tm-atmosphere-vignette {
   background:
@@ -437,4 +443,34 @@ body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="b
   body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="bg-"] {
     box-shadow: 0 9px 22px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.04);
   }
+}
+
+
+/* Trademun motion refinement: restrained light, crisp surfaces, pointer depth. */
+.tm-page-atmosphere::before {
+  transform: translate3d(calc(var(--tm-pointer-x, 0) * 1px), calc(var(--tm-pointer-y, 0) * 1px), 0);
+  transition: transform 220ms ease-out;
+  will-change: transform;
+}
+.tm-scene-drawing {
+  transform: translate3d(calc(var(--tm-pointer-x, 0) * -0.22px), var(--tm-scroll-shift, 0px), 0);
+}
+.tm-glass-footer {
+  background: rgba(5, 17, 24, 0.96);
+  border-color: rgba(214, 173, 96, 0.16);
+  box-shadow: 0 -8px 22px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+body[data-trademun-scene] main [data-slot="card"],
+body[data-trademun-scene] main [class*="rounded-xl"][class*="border"][class*="bg-"],
+body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="bg-"] {
+  background-image: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (max-width: 640px) {
+  .tm-home-depth-grid { opacity: 0.34; }
+  .tm-page-atmosphere::before { transition-duration: 320ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-page-atmosphere::before { transform: none !important; transition: none !important; }
 }

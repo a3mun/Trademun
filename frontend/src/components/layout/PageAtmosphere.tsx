@@ -105,19 +105,58 @@ export function PageAtmosphere() {
     }
     document.body.dataset.trademunScene = scene;
 
-    const updateScrollDepth = () => {
-      const progress = Math.min(window.scrollY / 720, 1);
-      document.documentElement.style.setProperty("--tm-scroll-shift", `${-progress * 20}px`);
-      document.documentElement.style.setProperty("--tm-scroll-fade", `${progress * 0.035}`);
+    const root = document.documentElement;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const finePointer = window.matchMedia("(pointer: fine)");
+    let frame = 0;
+    let pointerX = 0;
+    let pointerY = 0;
+    let latestScroll = window.scrollY;
+
+    const paintDepth = () => {
+      frame = 0;
+      const progress = Math.min(latestScroll / 900, 1);
+      root.style.setProperty("--tm-scroll-shift", `${-progress * 34}px`);
+      root.style.setProperty("--tm-scroll-fade", `${progress * 0.025}`);
+      if (finePointer.matches && !reducedMotion.matches) {
+        root.style.setProperty("--tm-pointer-x", String(pointerX));
+        root.style.setProperty("--tm-pointer-y", String(pointerY));
+      }
+    };
+    const schedulePaint = () => {
+      if (!frame) frame = window.requestAnimationFrame(paintDepth);
+    };
+    const onScroll = () => {
+      latestScroll = window.scrollY;
+      schedulePaint();
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!finePointer.matches || reducedMotion.matches) return;
+      pointerX = ((event.clientX / Math.max(window.innerWidth, 1)) - 0.5) * 18;
+      pointerY = ((event.clientY / Math.max(window.innerHeight, 1)) - 0.5) * 14;
+      schedulePaint();
+    };
+    const onMotionPreferenceChange = () => {
+      if (reducedMotion.matches) {
+        pointerX = 0;
+        pointerY = 0;
+        root.style.setProperty("--tm-pointer-x", "0");
+        root.style.setProperty("--tm-pointer-y", "0");
+      }
+      schedulePaint();
     };
 
-    updateScrollDepth();
-    window.addEventListener("scroll", updateScrollDepth, { passive: true });
+    paintDepth();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    reducedMotion.addEventListener("change", onMotionPreferenceChange);
 
     return () => {
-      window.removeEventListener("scroll", updateScrollDepth);
-      document.documentElement.style.removeProperty("--tm-scroll-shift");
-      document.documentElement.style.removeProperty("--tm-scroll-fade");
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", onPointerMove);
+      reducedMotion.removeEventListener("change", onMotionPreferenceChange);
+      if (frame) window.cancelAnimationFrame(frame);
+      ["--tm-scroll-shift", "--tm-scroll-fade", "--tm-pointer-x", "--tm-pointer-y"].forEach((key) => root.style.removeProperty(key));
       if (document.body.dataset.trademunScene === scene) {
         delete document.body.dataset.trademunScene;
       }

@@ -142,8 +142,8 @@ function getEnglishSignal(signal: string) {
 
 const GOLDEN_STYLES = `
 @keyframes golden-pulse {
-  0%, 100% { box-shadow: 0 0 8px rgba(250,204,21,0.3), 0 0 20px rgba(250,204,21,0.1); border-color: rgba(250,204,21,0.4); }
-  50% { box-shadow: 0 0 16px rgba(250,204,21,0.6), 0 0 32px rgba(250,204,21,0.2); border-color: rgba(250,204,21,0.8); }
+  0%, 100% { box-shadow: 0 0 0 1px rgba(250,204,21,0.10); border-color: rgba(250,204,21,0.32); }
+  50% { box-shadow: 0 0 0 1px rgba(250,204,21,0.18); border-color: rgba(250,204,21,0.52); }
 }
 `;
 
@@ -422,7 +422,7 @@ export function SignalCard() {
 
   if (loading || !data) {
     return (
-      <Card className="relative z-10 border border-border/40 bg-[#051118] backdrop-blur-md h-[360px] sm:h-[400px] flex flex-col justify-center">
+      <Card className="relative z-10 border border-border/40 bg-[#051118] h-[360px] sm:h-[400px] flex flex-col justify-center">
         <CardContent className="space-y-3 p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -499,7 +499,7 @@ export function SignalCard() {
       <style jsx global>{GOLDEN_STYLES}</style>
       
       {/* 🔴 تغییر: h-[400px] به min-h-[400px] برای جلوگیری از بریده شدن */}
-      <Card className={`relative z-10 border border-white/10 bg-[#051118] shadow-xl transition-all min-h-[360px] sm:min-h-[400px] flex flex-col ${confidenceLevel === "golden" ? "shadow-[0_0_15px_rgba(250,204,21,0.1)]" : ""}`} style={confidenceLevel === "golden" ? { animation: "golden-pulse 2s ease-in-out infinite" } : undefined}>
+      <Card className={`relative z-10 border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all min-h-[360px] sm:min-h-[400px] flex flex-col ${confidenceLevel === "golden" ? "shadow-[0_0_0_1px_rgba(250,204,21,0.12)]" : ""}`} style={confidenceLevel === "golden" ? { animation: "golden-pulse 2s ease-in-out infinite" } : undefined}>
         
         {/* هدر کارت */}
         <div className="flex items-center justify-between gap-2 p-2 pb-0 shrink-0">

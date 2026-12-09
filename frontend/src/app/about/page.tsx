@@ -48,7 +48,7 @@ const VALUES = [
 ];
 
 const STATS = [
-  { label: "اندیکاتور تکنیکال", value: "32+" },
+  { label: "شاخص تحلیلی", value: "25" },
   { label: "بازار و منبع معاملاتی", value: "6" },
   { label: "سبک معاملاتی", value: "3" },
   { label: "روز دسترسی آزمایشی", value: "3" },
@@ -220,7 +220,7 @@ export default function AboutPage() {
               </p>
 
               <p>
-                در تریدمون از 32 اندیکاتور تکنیکال در 5 گروه تحلیلی، الگوریتم‌های تحلیلی
+                در تریدمون از ۲۵ شاخص تحلیلی در ۵ گروه اصلی، الگوریتم‌های تحلیلی
                 و ابزارهای مکمل برای بررسی شرایط بازار استفاده می‌شود. کاربران
                 می‌توانند روند قیمت، حمایت و مقاومت، عمق بازار، سناریوهای
                 معاملاتی و وضعیت سیگنال‌ها را بررسی کنند و از مشاور هوشمند و
@@ -374,7 +374,7 @@ export default function AboutPage() {
 
         {/* Fundamental analysis coming soon */}
         <section className="px-4 py-8">
-          <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 rounded-2xl border border-[#d6ad60]/20 bg-[#0d1b2d] p-6 text-center sm:flex-row sm:justify-between sm:text-right">
+          <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 rounded-2xl border border-[#d6ad60]/20 bg-[#051118] p-6 text-center sm:flex-row sm:justify-between sm:text-right">
             <div>
               <div className="mb-2 inline-flex items-center gap-2 text-sm font-bold text-[#d6ad60]">
                 <Sparkles className="h-4 w-4" />
