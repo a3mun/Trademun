@@ -122,6 +122,7 @@ export function Footer() {
     const syncDisclaimer = () => {
       if (timer) window.clearTimeout(timer);
       setShowDisclaimer(false);
+      setDontShowAgain(false);
 
       const token = getToken();
       const user = getUser();

@@ -5,22 +5,13 @@ import { useState } from "react";
 import {
   HelpCircle,
   Zap,
-  BarChart3,
   Shield,
-  Sparkles,
-  Layers,
-  AlertTriangle,
   TrendingUp,
   Brain,
   Target,
-  Filter,
-  CheckCircle2,
-  Globe,
   ChevronDown,
   BookOpen,
   Coins,
-  CalendarDays,
-  Calculator,
 } from "lucide-react";
 import {
   Sheet,

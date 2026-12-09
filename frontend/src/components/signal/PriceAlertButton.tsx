@@ -42,6 +42,12 @@ export function PriceAlertButton({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const symbolKey = `${ticker.toUpperCase()}|${source}`;
   const symbolAlerts = useMemo(
     () => alerts.filter((alert) => `${alert.ticker.toUpperCase()}|${alert.source}` === symbolKey),
@@ -258,6 +264,11 @@ export function PriceAlertButton({
           </div>
         </DialogContent>
       </Dialog>
+      {notice && (
+        <div role="status" aria-live="polite" className="fixed bottom-20 left-4 z-[90] max-w-[min(90vw,24rem)] rounded-xl border border-[#d6ad60]/25 bg-[#051118] px-4 py-3 text-xs leading-6 text-slate-200 shadow-xl">
+          {notice}
+        </div>
+      )}
     </>
   );
 }
