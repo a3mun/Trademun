@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Search, Loader2, Star } from "lucide-react";
+import { Search, Loader2, Star, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -536,8 +536,16 @@ export function SymbolSelector() {
       </div>
 
       <Dialog open={allOpen} onOpenChange={setAllOpen}>
-        <DialogContent className="w-[min(94vw,560px)] max-w-[560px] gap-3 border border-white/10 bg-[#051118] text-gray-100 sm:rounded-2xl">
-          <DialogHeader className="text-right">
+        <DialogContent showCloseButton={false} className="w-[min(94vw,560px)] max-w-[560px] gap-3 border border-white/10 bg-[#051118] text-gray-100 sm:rounded-2xl">
+          <button
+            type="button"
+            onClick={() => setAllOpen(false)}
+            aria-label="بستن پنجره نمادها"
+            className="absolute left-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#d6ad60]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <DialogHeader className="pl-10 text-right">
             <DialogTitle className="text-base font-bold text-white">همه نمادهای {activeTabLabel}</DialogTitle>
             <DialogDescription className="text-xs leading-6 text-gray-400">
               فقط نمادهایی نمایش داده می‌شوند که منبع داده آن‌ها در تریدمون پشتیبانی می‌شود.
