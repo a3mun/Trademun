@@ -217,7 +217,7 @@ export function Footer() {
       )}
 
       {/* ═══════════════ فوتر ═══════════════ */}
-      <footer className="mt-8 border-t border-white/5 bg-[#051118]/70 backdrop-blur-md">
+      <footer className="tm-glass-footer mt-8 border-t backdrop-blur-xl">
         <div className="container mx-auto px-4 py-6 md:py-7">
           {/* ═══════ موبایل ═══════ */}
           <div className="flex flex-col items-center gap-4 text-center md:hidden">
