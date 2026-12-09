@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bell, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { getUser } from "@/lib/auth";
 
 type PriceAlert = {
   id: string;
@@ -37,6 +38,7 @@ export function PriceAlertButton({
   const [open, setOpen] = useState(false);
   const [alerts, setAlerts] = useState<PriceAlert[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [storageKey, setStorageKey] = useState<string | null>(null);
   const [condition, setCondition] = useState<"above" | "below">("above");
   const [targetPrice, setTargetPrice] = useState("");
   const [error, setError] = useState("");
@@ -59,32 +61,53 @@ export function PriceAlertButton({
   );
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed)) {
-        setAlerts(parsed.filter((item): item is PriceAlert =>
-          item && typeof item.id === "string" &&
-          typeof item.ticker === "string" && typeof item.source === "string" &&
-          (item.condition === "above" || item.condition === "below") &&
-          Number.isFinite(item.targetPrice) && item.targetPrice > 0
-        ).slice(0, MAX_SYMBOLS * MAX_ALERTS_PER_SYMBOL));
-      }
-    } catch {
+    const loadAlerts = () => {
+      setLoaded(false);
       setAlerts([]);
-    } finally {
-      setLoaded(true);
-    }
+      const user = getUser();
+      const identity = String(user?.id ?? user?.phone ?? "local");
+      const key = `${STORAGE_KEY}:${identity}`;
+      setStorageKey(key);
+      try {
+        const raw = window.localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : [];
+        const normalized: PriceAlert[] = [];
+        const counts = new Map<string, number>();
+        const symbols = new Set<string>();
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (!item || typeof item.id !== "string" || typeof item.ticker !== "string" ||
+              typeof item.source !== "string" || (item.condition !== "above" && item.condition !== "below") ||
+              !Number.isFinite(item.targetPrice) || item.targetPrice <= 0) continue;
+            const itemKey = `${item.ticker.toUpperCase()}|${item.source}`;
+            if (!symbols.has(itemKey) && symbols.size >= MAX_SYMBOLS) continue;
+            const count = counts.get(itemKey) || 0;
+            if (count >= MAX_ALERTS_PER_SYMBOL) continue;
+            symbols.add(itemKey);
+            counts.set(itemKey, count + 1);
+            normalized.push(item as PriceAlert);
+          }
+        }
+        setAlerts(normalized);
+      } catch {
+        setAlerts([]);
+      } finally {
+        setLoaded(true);
+      }
+    };
+    loadAlerts();
+    window.addEventListener("trademun-auth-changed", loadAlerts);
+    return () => window.removeEventListener("trademun-auth-changed", loadAlerts);
   }, []);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !storageKey) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(alerts));
+      window.localStorage.setItem(storageKey, JSON.stringify(alerts));
     } catch {
       setNotice("ذخیره هشدارها در این مرورگر امکان‌پذیر نیست.");
     }
-  }, [alerts, loaded]);
+  }, [alerts, loaded, storageKey]);
 
   useEffect(() => {
     if (!loaded || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
