@@ -220,7 +220,7 @@ export function PriceAlertButton({
           <div className="space-y-3">
             <div className="rounded-lg border border-white/10 bg-black/10 p-3 text-xs text-slate-300">
               قیمت فعلی: <span className="num font-bold text-white" dir="ltr">{currentPrice > 0 ? formatPrice(currentPrice) : "—"}</span>
-              <span className="mt-1 block text-[11px] text-slate-500">{isAdmin ? "برای حساب مدیر محدودیت تعداد هشدار وجود ندارد." : "{isAdmin ? "برای حساب مدیر محدودیت تعداد هشدار وجود ندارد." : "حداکثر دو هشدار برای هر نماد و پنج نماد به‌صورت هم‌زمان."}"}</span>
+              <span className="mt-1 block text-[11px] text-slate-500">{isAdmin ? "برای حساب مدیر محدودیت تعداد هشدار وجود ندارد." : "حداکثر دو هشدار برای هر نماد و پنج نماد به‌صورت هم‌زمان."}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
