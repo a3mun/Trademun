@@ -14,7 +14,19 @@ Rules:
 
 ## UI/UX design system
 
-- For visual design, accessibility, typography, motion, and responsive work, use the UI/UX Pro Max skill when installed for Codex: `npx ui-ux-pro-max-cli init --ai codex`.
+- For visual design, accessibility, typography, and responsive work, use the UI/UX Pro Max skill when installed for Codex: `npx ui-ux-pro-max-cli init --ai codex`.
 - Read `docs/UI_UX_DESIGN_SYSTEM.md` before changing UI. That document is the Trademun-specific brand override and source of truth for colors, surfaces, Persian typography, motion limits, RTL, and mobile behavior.
 - Preserve the existing component architecture and business logic. Do not introduce a second design system, new animation dependency, decorative blur/glow, or unapproved brand colors.
 - For signal cards and financial data, prioritize crisp price/signal legibility over decorative effects; honor `prefers-reduced-motion` and keep scroll/pointer work passive and frame-scheduled.
+
+## Deployment and release safety
+
+- Read `docs/PRODUCTION_DEPLOYMENT_FA.md` before preparing or executing a production release.
+- Never infer the deployment branch from the repository default branch. Use only the branch and exact commit explicitly approved for that release.
+- Do not deploy, merge a Draft PR, reset the production checkout, or modify production data without explicit user authorization.
+- Do not use `docker compose down --rmi all`, remove persistent volumes, or run destructive cleanup commands.
+- Backend changes must rebuild and update `api` and `scheduler` together because they share one Docker image. Verify both containers use the same image ID after updating.
+- Frontend changes require a production build and a frontend service update.
+- Changes to `api/models.py`, `api/database.py`, migration files, or `docker-compose.yml` require manual review and a verified backup/deployment plan before production pull or deployment.
+- Never stage secrets, `.env`, production backups, runtime data, logs, or local test artifacts.
+- A successful CI run is not a substitute for production health checks and browser smoke tests. Record the exact commit, test results, service/image status, and remaining risks for every release.
