@@ -39,7 +39,7 @@ from openpyxl.utils import get_column_letter
 
 from api.config import BASE_DIR, settings
 from api.database import get_session, engine, is_sqlite
-from api.auth import require_admin
+from api.auth import is_valid_phone, normalize_phone, require_admin
 from api.models import (
     User,
     Subscription,
@@ -73,13 +73,31 @@ def _to_jalali_str(dt: datetime | None, include_time: bool = False) -> str:
         return "—"
 
 
-MAIN_ADMIN_PHONE = "09129630901"
 MAINTENANCE_FLAG = BASE_DIR / "data" / "maintenance.flag"
 
 
+def _main_admin_phone() -> str | None:
+    """اولین شماره معتبر در ADMIN_PHONES مدیر اصلی است؛ در نبود آن دسترسی مسدود می‌ماند."""
+    configured = (settings.ADMIN_PHONES or "").split(",")
+    for item in configured:
+        phone = normalize_phone(item.strip())
+        if is_valid_phone(phone):
+            return phone
+    return None
+
+
+def _is_main_admin(user: User | None) -> bool:
+    primary_phone = _main_admin_phone()
+    return bool(
+        user
+        and primary_phone
+        and normalize_phone(user.phone) == primary_phone
+    )
+
+
 def _require_main_admin(admin: User) -> None:
-    """محدودسازی عملیات حساس به مدیر اصلی."""
-    if not admin or admin.phone != MAIN_ADMIN_PHONE:
+    """محدودسازی عملیات حساس به مدیر اصلی؛ در نبود تنظیم معتبر fail-closed است."""
+    if not _is_main_admin(admin):
         raise HTTPException(
             status_code=403, detail="این عملیات فقط در اختیار مدیر اصلی است"
         )
@@ -1192,8 +1210,7 @@ async def make_user_admin(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
@@ -1209,12 +1226,11 @@ async def remove_user_admin(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
-    if user.phone == MAIN_ADMIN_PHONE:
+    if _is_main_admin(user):
         raise HTTPException(status_code=400, detail="نمی‌توانید ادمین اصلی را حذف کنید")
     user.is_admin = False
     session.add(user)
@@ -1229,13 +1245,12 @@ async def delete_user(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
 
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
-    if user.phone == MAIN_ADMIN_PHONE:
+    if _is_main_admin(user):
         raise HTTPException(status_code=400, detail="نمی‌توانید ادمین اصلی را حذف کنید")
 
     if not hard_delete:
@@ -2157,8 +2172,7 @@ async def activate_user(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
