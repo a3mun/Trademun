@@ -1819,3 +1819,68 @@ body[data-trademun-scene] main select {
     animation-duration: 13s, 4.4s;
   }
 }
+
+
+/* Neural mesh palette and unified breathing pulse. */
+.tm-footer-neural { opacity: .62; }
+.tm-footer-brain-field {
+  animation: tm-footer-network-breathe 5.8s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+.tm-footer-zone-outer,
+.tm-footer-zone-mid,
+.tm-footer-zone-gold,
+.tm-footer-zone-core {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tm-footer-zone-outer {
+  stroke: rgba(160, 172, 174, .18);
+  stroke-width: 1;
+}
+.tm-footer-zone-mid {
+  stroke: rgba(174, 183, 177, .32);
+  stroke-width: 1.05;
+}
+.tm-footer-zone-gold {
+  stroke: rgba(214, 173, 96, .43);
+  stroke-width: 1.15;
+}
+.tm-footer-zone-core {
+  stroke: rgba(236, 192, 105, .78);
+  stroke-width: 1.4;
+}
+.tm-footer-zone-nodes {
+  fill: #c8bda3;
+  opacity: .52;
+}
+.tm-footer-zone-nodes circle:nth-child(-n+9) {
+  fill: #e5b95f;
+  opacity: .95;
+  filter: drop-shadow(0 0 3px rgba(226, 177, 83, .42));
+}
+.tm-footer-brain-signals {
+  stroke: rgba(255, 210, 126, .8);
+  stroke-width: 1.65;
+  stroke-dasharray: 7 38;
+  filter: drop-shadow(0 0 3px rgba(214, 173, 96, .35));
+  animation: tm-footer-synapse-flow 15s linear infinite;
+}
+@keyframes tm-footer-network-breathe {
+  0%, 100% { opacity: .48; }
+  50% { opacity: .92; }
+}
+@media (max-width: 640px) {
+  .tm-footer-neural { opacity: .7; }
+  .tm-footer-zone-outer { stroke-width: 1.15; }
+  .tm-footer-zone-mid { stroke-width: 1.2; }
+  .tm-footer-zone-gold { stroke-width: 1.3; }
+  .tm-footer-zone-core { stroke-width: 1.6; }
+  .tm-footer-brain-field { animation-duration: 5.8s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-footer-brain-field,
+  .tm-footer-brain-signals { animation: none !important; }
+  .tm-footer-brain-field { opacity: .68; }
+}
