@@ -500,8 +500,10 @@ export function SignalCard() {
           ) : (
             <div className="space-y-3 rounded-lg border border-white/10 bg-black/10 p-4">
               <p className="text-sm font-semibold text-gray-200">تحلیل در حال حاضر آماده نیست.</p>
-              <p className="text-xs leading-6 text-gray-400">{error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}</p>
-              <button type="button" onClick={() => { setError(null); setLoading(true); setRetryKey((value) => value + 1); }} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
+              <p className="text-xs leading-6 text-gray-400">{!sourceSupportsPair(source, ticker) && source !== "tsetmc" ? "منبع داده انتخاب‌شده این نماد را پشتیبانی نمی‌کند؛ منبع مناسب را انتخاب کنید." : error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}</p>
+              {(sourceSupportsPair(source, ticker) || source === "tsetmc") && (
+                <button type="button" onClick={() => { setError(null); setLoading(true); setRetryKey((value) => value + 1); }} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
+              )}
             </div>
           )}
           <p className="text-[10px] text-gray-600">قیمت زنده مستقل از وضعیت دریافت تحلیل به‌روزرسانی می‌شود.</p>
