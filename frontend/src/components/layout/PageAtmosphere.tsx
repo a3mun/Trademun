@@ -122,7 +122,17 @@ export function PageAtmosphere() {
     paintDepth();
     window.addEventListener("scroll", onScroll, { passive: true });
 
-    return (
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+      ["--tm-scroll-shift", "--tm-scroll-fade"].forEach((key) => root.style.removeProperty(key));
+      if (document.body.dataset.trademunScene === scene) {
+        delete document.body.dataset.trademunScene;
+      }
+    };
+  }, [scene]);
+
+  return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
       {scene === "market" && (
         <svg className="tm-home-depth-grid" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
