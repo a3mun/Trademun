@@ -275,6 +275,13 @@ body {
   --tm-scene-secondary: #806b50;
 }
 
+/* Reveal the shared atmosphere through page shells while preserving card fills. */
+body[data-trademun-scene] [class~="min-h-screen"][class~="bg-background"],
+body[data-trademun-scene] [class~="min-h-screen"][class~="bg-[#030712]"],
+body[data-trademun-scene] [class~="min-h-screen"][class~="bg-[#051118]"] {
+  background-color: transparent !important;
+}
+
 body[data-trademun-scene] [class~="bg-[#051118]"],
 body[data-trademun-scene] [class~="bg-[#08151f]/85"],
 body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
