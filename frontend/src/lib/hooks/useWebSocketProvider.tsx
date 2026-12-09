@@ -108,6 +108,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backoffIdxRef = useRef(0);
   const mountedRef = useRef(false);
+  const connectRef = useRef<() => void>(() => undefined);
 
   // ─── ticker فعلی برای فیلتر پیام‌ها ───
   const tickerRef = useRef(ticker);
@@ -224,7 +225,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         );
         setStatus("disconnected");
         reconnectTimerRef.current = setTimeout(() => {
-          if (mountedRef.current) connect();
+          if (mountedRef.current) connectRef.current();
         }, 30000);
         return;
       }
@@ -248,6 +249,12 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       }
     };
   }, [pathname]); // reconnect public quote channel only on homepage; auth users keep full channel
+
+  // onclose can schedule reconnect before React replaces the callback.
+  // Keep the latest callback in a ref to avoid a forward reference/old closure.
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   // ═══ mount: باز کردن اتصال ═══
   useEffect(() => {
