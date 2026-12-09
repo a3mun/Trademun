@@ -111,9 +111,9 @@ export function PageAtmosphere() {
     const paintDepth = () => {
       frame = 0;
       const progress = Math.min(latestScroll / 900, 1);
-      root.style.setProperty("--tm-scroll-shift", `${-progress * 34}px`);
-      root.style.setProperty("--tm-scroll-fade", `${progress * 0.025}`);
-      root.style.setProperty("--tm-depth-parallax", `${-progress * 12}px`);
+      root.style.setProperty("--tm-scroll-shift", `${-progress * 112}px`);
+      root.style.setProperty("--tm-scroll-fade", `${progress * 0.12}`);
+      root.style.setProperty("--tm-depth-parallax", `${-progress * 58}px`);
       if (finePointer.matches && !reducedMotion.matches) {
         root.style.setProperty("--tm-pointer-x", `${pointerX}px`);
         root.style.setProperty("--tm-pointer-y", `${pointerY}px`);
@@ -128,8 +128,8 @@ export function PageAtmosphere() {
     };
     const onPointerMove = (event: PointerEvent) => {
       if (!finePointer.matches || reducedMotion.matches) return;
-      pointerX = ((event.clientX / Math.max(window.innerWidth, 1)) - 0.5) * 4;
-      pointerY = ((event.clientY / Math.max(window.innerHeight, 1)) - 0.5) * 3;
+      pointerX = ((event.clientX / Math.max(window.innerWidth, 1)) - 0.5) * 14;
+      pointerY = ((event.clientY / Math.max(window.innerHeight, 1)) - 0.5) * 9;
       schedulePaint();
     };
     const onMotionPreferenceChange = () => {
@@ -162,6 +162,35 @@ export function PageAtmosphere() {
   return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
       <div className="tm-nebula-layer" />
+      <svg className="tm-depth-vector-layer" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="tm-depth-gold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#d6ad60" stopOpacity=".0" />
+            <stop offset=".48" stopColor="#d6ad60" stopOpacity=".42" />
+            <stop offset="1" stopColor="#8ab8b2" stopOpacity=".05" />
+          </linearGradient>
+          <linearGradient id="tm-depth-teal" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#7db5ad" stopOpacity="0" />
+            <stop offset=".5" stopColor="#7db5ad" stopOpacity=".3" />
+            <stop offset="1" stopColor="#7db5ad" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <g className="tm-depth-backplane" fill="none" stroke="url(#tm-depth-teal)" strokeWidth="1">
+          <path d="M720 250 L-80 900 M720 250 L120 900 M720 250 L320 900 M720 250 L520 900 M720 250 L920 900 M720 250 L1120 900 M720 250 L1320 900 M720 250 L1520 900" />
+          <path d="M0 470 Q720 390 1440 470 M0 560 Q720 460 1440 560 M0 670 Q720 540 1440 670 M0 800 Q720 630 1440 800" />
+        </g>
+        <g className="tm-depth-orbits" fill="none" stroke="url(#tm-depth-gold)" strokeWidth="1.15">
+          <ellipse cx="720" cy="410" rx="650" ry="190" transform="rotate(-13 720 410)" />
+          <ellipse cx="720" cy="410" rx="520" ry="142" transform="rotate(-13 720 410)" />
+          <ellipse cx="720" cy="410" rx="390" ry="98" transform="rotate(-13 720 410)" />
+          <path d="M110 300 C380 80 1010 70 1320 310" strokeDasharray="3 12" />
+        </g>
+        <g className="tm-depth-stars" fill="#d6ad60">
+          <circle cx="210" cy="260" r="2" /><circle cx="1110" cy="190" r="1.8" />
+          <circle cx="1260" cy="520" r="1.5" /><circle cx="390" cy="610" r="1.5" />
+          <circle cx="880" cy="130" r="1.4" />
+        </g>
+      </svg>
       <div className="tm-orbit-layer" />
       <div className="tm-dust-layer" />
       {scene === "market" && (
