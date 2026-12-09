@@ -835,9 +835,9 @@ body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="b
 
 /* One consistent soft-raised / inset surface language across cards and panels. */
 body[data-trademun-scene] main [data-slot="card"],
-body[data-trademun-scene] main [class*="rounded-lg"][class*="border"][class*="bg-"],
-body[data-trademun-scene] main [class*="rounded-xl"][class*="border"][class*="bg-"],
-body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="bg-"],
+body[data-trademun-scene] main [class*="rounded-lg"][class*="border"][class*="bg-"]:not(button):not([role="button"]):not(a),
+body[data-trademun-scene] main [class*="rounded-xl"][class*="border"][class*="bg-"]:not(button):not([role="button"]):not(a),
+body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="bg-"]:not(button):not([role="button"]):not(a),
 body[data-trademun-scene] [data-slot="sheet-content"],
 body[data-trademun-scene] [data-slot="dialog-content"] {
   border-color: rgba(148, 163, 184, .13) !important;
