@@ -218,6 +218,57 @@ export function SignalCard() {
 
   useEffect(() => { if (data) { setLoading(false); setError(null); } }, [data]);
 
+  // بازبینی خودکار تحلیل هم‌زمان با چرخه کش بک‌اند؛ فقط هنگام قابل‌مشاهده بودن صفحه.
+  // محاسبه بر پایه کندل‌های بسته انجام می‌شود تا سیگنال درون کندل مرتب تغییر نکند.
+  useEffect(() => {
+    if (!data || !ticker || !source) return;
+
+    const refreshIntervals: Record<string, number> = {
+      "۱ دقیقه": 60_000,
+      "۵ دقیقه": 120_000,
+      "۱۵ دقیقه": 300_000,
+      "۳۰ دقیقه": 600_000,
+      "۱ ساعت": 900_000,
+      "روزانه": 1_800_000,
+    };
+    const intervalMs = refreshIntervals[timeframe] || 120_000;
+    let cancelled = false;
+    let refreshing = false;
+
+    const refreshAnalysis = async () => {
+      if (cancelled || refreshing || document.visibilityState !== "visible") return;
+      refreshing = true;
+      try {
+        const response = await api.post<AnalyzeResponse>("/analyze", {
+          ticker,
+          source,
+          timeframe,
+          market_type: marketType,
+          risk_profile: riskProfile,
+          strategy,
+          ticker_name: tickerName || ticker,
+        });
+        if (!cancelled && response.data) setTfData(timeframe, response.data);
+      } catch {
+        // در خطای موقت، آخرین تحلیل معتبر روی کارت باقی می‌ماند.
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    const intervalId = window.setInterval(refreshAnalysis, intervalMs);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refreshAnalysis();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [data, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, setTfData]);
+
   useEffect(() => {
     if (!loading) return;
     const timer = setTimeout(() => {
