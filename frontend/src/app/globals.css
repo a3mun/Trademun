@@ -1350,3 +1350,41 @@ body[data-trademun-scene] main select {
   .tm-footer-neural-pulses,
   .tm-footer-neural-nodes { animation: none !important; }
 }
+
+
+/* Final footer calibration: preserve the shared surface tone and use a finer tiled network. */
+.tm-compact-footer {
+  background: rgba(5, 17, 24, .94);
+}
+.tm-footer-neural {
+  opacity: .22;
+}
+.tm-footer-neural-facets {
+  fill: rgba(214, 173, 96, .035);
+  opacity: .26;
+  animation-duration: 30s;
+}
+.tm-footer-neural-links {
+  stroke: rgba(183, 174, 151, .34);
+  stroke-width: .95;
+}
+.tm-footer-neural-pulses {
+  stroke: rgba(214, 173, 96, .54);
+  stroke-width: 1.15;
+  stroke-dasharray: 2 38;
+  animation-duration: 24s;
+}
+.tm-footer-neural-nodes {
+  fill: #c7b58b;
+  opacity: .40;
+  animation-duration: 9s;
+}
+@media (max-width: 640px) {
+  .tm-footer-neural { opacity: .19; }
+  .tm-footer-neural-links { stroke-width: 1; }
+  .tm-footer-neural-pulses {
+    stroke-width: 1.2;
+    animation-duration: 22s;
+  }
+  .tm-footer-neural-nodes { opacity: .36; }
+}
