@@ -915,6 +915,13 @@ body[data-trademun-scene] main select {
     min-width: 0;
     max-width: 100%;
   }
+  [data-responsive-scope="subscription"] .grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-responsive-scope="subscription"] .grid-cols-2 > * {
+    min-width: 0;
+    max-width: 100%;
+  }
   [data-responsive-scope="dashboard"] main {
     min-width: 0;
   }
