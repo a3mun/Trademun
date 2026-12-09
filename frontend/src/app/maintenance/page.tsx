@@ -105,9 +105,7 @@ export default function MaintenancePage() {
       className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#030712] px-4 py-10 text-white"
     >
       {/* Background */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#d6ad60]/5 via-transparent to-transparent" />
 
-      <div className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d6ad60]/5 blur-[100px]" />
 
       <motion.div
         initial={{ opacity: 0, y: 20, scale: 0.97 }}
@@ -178,7 +176,7 @@ export default function MaintenancePage() {
           type="button"
           onClick={handleRetry}
           disabled={checking}
-          className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-5 text-sm font-bold text-[#07111f] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#d6ad60] hover:bg-[#e6c27d] px-5 text-sm font-bold text-[#07111f] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw
             className={`h-4 w-4 ${checking ? "animate-spin" : ""}`}
