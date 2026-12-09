@@ -532,11 +532,7 @@ body[data-trademun-scene] [data-slot="dialog-content"] {
   .tm-page-atmosphere::before,.tm-page-atmosphere::after,.tm-nebula-layer,.tm-scene-drawing,.tm-scene-motion,.tm-home-depth-grid { animation:none !important; transition:none !important; transform:none !important; will-change:auto; }
 }
 
-/* Readability: lift the smallest common labels by one step, preserving line boxes. */
-body[data-trademun-scene] main [class*="text-[9px]"] { font-size: 10px !important; }
-body[data-trademun-scene] main [class*="text-[10px]"] { font-size: 11px !important; }
-body[data-trademun-scene] main [class*="text-[11px]"] { font-size: 12px !important; }
-body[data-trademun-scene] main [class*="text-[12px]"] { font-size: 13px !important; }
+/* Keep compact component typography local to each component. */
 
 /* Restrained cosmic depth: soft nebula layers stay behind all readable content. */
 .tm-nebula-layer {
