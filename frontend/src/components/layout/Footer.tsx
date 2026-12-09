@@ -14,8 +14,8 @@ import {
   Ticket,
 } from "lucide-react";
 
-const VERSION = "V1.17.95";
-const UPDATE_DATE = "۱۴۰۵/۰۹/۱۲";
+const VERSION = "2.1.1";
+const UPDATE_DATE = "18/09/1405";
 const DISCLAIMER_KEY = "trademun_hide_disclaimer_forever";
 
 const quickLinks = [
