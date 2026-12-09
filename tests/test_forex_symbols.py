@@ -21,6 +21,7 @@ def test_global_pairs_are_limited_to_nobitex_overlap(monkeypatch):
     assert all(pair in {str(value).upper() for value in forex_symbols.NOBITEX_SYMBOLS.values()} for pair in ("BTCUSDT", "ETHUSDT"))
 
 
-def test_wti_is_not_in_the_supported_global_catalog():
+def test_wti_is_not_in_the_supported_global_catalog(monkeypatch):
+    monkeypatch.setattr(forex_symbols, "_get_shared_biquote_symbols", lambda: ("BTCUSDT",))
     items = forex_symbols.get_global_market_symbols()
     assert all(item["ticker"] != "USOIL-USD" for item in items)
