@@ -168,7 +168,7 @@ def list_broadcasts(admin: User = Depends(require_admin), session: Session = Dep
             .group_by(NotificationRead.notification_id)
         ).all()
         read_counts = {notification_id: int(count) for notification_id, count in grouped}
-    recipients = int(session.exec(select(func.count(User.id))).one() or 0)
+    recipients = int(session.exec(select(func.count(User.id)).where(User.is_active.is_(True))).one() or 0)
     return {"ok": True, "items": [{
         "id": row.id, "title": row.title, "body": row.body, "severity": row.severity,
         "is_active": row.is_active, "created_at": row.created_at,
