@@ -36,6 +36,8 @@ _TF_TO_BIQUOTE = {
 # 🔴 نمادهای فارکس (Biquote → ticker استاندارد)
 # کلید = ticker استاندارد، مقدار = symbol Biquote
 _FOREX_SYMBOLS = {
+    # ترتیب پیش‌فرض بازار جهانی: بیت‌کوین/تتر، سپس انس طلا
+    "BTC-USD": "BTCUSD",
     "XAU-USD": "XAUUSD",
     "XAG-USD": "XAGUSD",
     "USOIL-USD": "USOIL",
@@ -46,7 +48,6 @@ _FOREX_SYMBOLS = {
     "USTEC-USD": "USTEC",
     "EUR-USD": "EURUSD",
     "DE30-USD": "DE30",
-    "BTC-USD": "BTCUSD",
 }
 
 
