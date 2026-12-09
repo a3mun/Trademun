@@ -916,16 +916,8 @@ def fear_greed(ticker, source="nobitex"):
 
 
 def quote(ticker, source="nobitex"):
-    is_iranian_stock = bool(ticker) and not ticker[0].isascii()
-    if source == "tsetmc" or is_iranian_stock:
-        try:
-            from core.tsetmc_fetcher import fetch_tsetmc_live_quote
-
-            live = fetch_tsetmc_live_quote(ticker)
-            if live and live.get("price"):
-                return live
-        except Exception:
-            pass
+    # fetch_quote already handles TSETMC live quote and its historical fallback.
+    # Avoid a second identical live request when the first request fails.
     return fetch_quote(ticker, source)
 
 
