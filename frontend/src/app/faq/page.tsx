@@ -317,7 +317,6 @@ export default function FAQPage() {
       <main className="flex-1">
         {/* هدر صفحه */}
         <section className="relative overflow-hidden px-4 py-16 text-center sm:py-20">
-          <div className="absolute inset-0 bg-gradient-to-b from-[#d6ad60]/5 to-transparent" />
 
           <div className="relative mx-auto max-w-3xl">
             <motion.div
@@ -424,7 +423,7 @@ export default function FAQPage() {
 
         {/* دعوت به پشتیبانی */}
         <section className="px-4 pb-16">
-          <div className="mx-auto max-w-2xl rounded-2xl border border-[#d6ad60]/30 bg-gradient-to-br from-[#d6ad60]/10 to-transparent p-8 text-center">
+          <div className="mx-auto max-w-2xl rounded-2xl border border-[#d6ad60]/25 bg-[#051118] p-8 text-center">
             <HelpCircle className="mx-auto mb-3 h-8 w-8 text-[#d6ad60]" />
 
             <h2 className="mb-3 font-display text-xl font-bold">
@@ -438,7 +437,7 @@ export default function FAQPage() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
               <Link href="/contact">
-                <Button className="h-11 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-6 text-sm font-bold text-[#07111f] hover:opacity-90 sm:w-auto">
+                <Button className="h-11 w-full gap-2 bg-[#d6ad60] hover:bg-[#e6c27d] px-6 text-sm font-bold text-[#07111f] transition-colors sm:w-auto">
                   تماس با ما
                 </Button>
               </Link>
