@@ -165,7 +165,7 @@ export const useAppStore = create<AppState>()(
           set({
             source,
             ticker: "BTC-USD",
-            tickerName: "بیت‌کوین / تتر (جهانی)",
+            tickerName: "بیت‌کوین / دلار (جهانی)",
             marketType: "futures" as MarketType,
             timeframe: "۱ ساعت" as Timeframe,
             strategy: "swing" as Strategy,
