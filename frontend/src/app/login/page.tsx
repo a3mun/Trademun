@@ -775,7 +775,7 @@ export default function LoginPage() {
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="h-12 w-full rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#051118] shadow-[0_0_20px_rgba(214,173,96,0.3)] hover:opacity-90"
+                  className="h-12 w-full rounded-xl bg-[#d6ad60] text-sm font-bold text-[#051118]  hover:opacity-90"
                 >
                   {loading ? "در حال ورود..." : "ورود به حساب"}
                 </Button>
@@ -809,7 +809,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={handleSendOtp}
                   disabled={loading}
-                  className="h-12 w-full rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#051118] shadow-[0_0_20px_rgba(214,173,96,0.3)] hover:opacity-90"
+                  className="h-12 w-full rounded-xl bg-[#d6ad60] text-sm font-bold text-[#051118]  hover:opacity-90"
                 >
                   {loading ? "در حال ارسال..." : "دریافت کد ورود"}
                 </Button>
@@ -866,7 +866,7 @@ export default function LoginPage() {
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="h-12 w-full rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#051118] shadow-[0_0_20px_rgba(214,173,96,0.3)] hover:opacity-90"
+                  className="h-12 w-full rounded-xl bg-[#d6ad60] text-sm font-bold text-[#051118]  hover:opacity-90"
                 >
                   {loading ? "در حال بررسی..." : "ورود به حساب"}
                 </Button>
