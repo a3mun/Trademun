@@ -259,6 +259,11 @@ export default function AdminPage() {
   >("all");
   const [stats, setStats] = useState<any>(null);
   const [trafficStats, setTrafficStats] = useState<any>(null);
+  const trafficDaily: Array<{ date: string; page_views: number }> =
+    Array.isArray(trafficStats?.daily) ? trafficStats.daily : [];
+  const maxTrafficViews = Math.max(1, ...trafficDaily.map((day) => Number(day.page_views) || 0));
+  const trafficViews7d = trafficDaily.reduce((total, day) => total + (Number(day.page_views) || 0), 0);
+  const trafficAverage7d = trafficDaily.length ? Math.round(trafficViews7d / trafficDaily.length) : 0;
 
   // 🔴 فاز ۱۴.۹.۱۲ — کنترل آمار نمایشی
   const [siteStats, setSiteStats] = useState<any>(null);
@@ -2375,6 +2380,35 @@ const handleDeleteSub = async (subId: number) => {
                   <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_yesterday || 0).toLocaleString("fa-IR")}</p>
                   <p className="mt-1 text-[9px] text-gray-500">مجموع بازدیدهای ثبت‌شده</p>
                 </div>
+              </div>
+              <div className="mt-3 rounded-lg border border-white/5 bg-black/20 p-3">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold text-gray-200">روند بازدید ۷ روز اخیر</p>
+                    <p className="mt-1 text-[9px] text-gray-500">مجموع: {trafficViews7d.toLocaleString("fa-IR")} · میانگین روزانه: {trafficAverage7d.toLocaleString("fa-IR")}</p>
+                  </div>
+                  <span className="text-[9px] text-gray-500">بر اساس روز تهران</span>
+                </div>
+                {trafficDaily.length ? (
+                  <div className="flex h-32 items-end justify-between gap-2">
+                    {trafficDaily.map((day) => {
+                      const views = Number(day.page_views) || 0;
+                      const barHeight = Math.max(4, Math.round((views / maxTrafficViews) * 100));
+                      const label = new Date(`${day.date}T12:00:00`).toLocaleDateString("fa-IR", { day: "2-digit", month: "2-digit" });
+                      return (
+                        <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                          <span className="num text-[9px] text-gray-400">{views.toLocaleString("fa-IR")}</span>
+                          <div className="flex h-20 w-full items-end rounded-t bg-white/[0.03]">
+                            <div className="w-full rounded-t bg-[#d6ad60]/75 transition-all" style={{ height: `${barHeight}%` }} />
+                          </div>
+                          <span className="text-[9px] text-gray-500">{label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="py-5 text-center text-[10px] text-gray-500">هنوز داده‌ای برای نمایش روند هفتگی ثبت نشده است.</p>
+                )}
               </div>
               <p className="mt-3 text-[9px] leading-5 text-gray-500">برای حفظ حریم خصوصی، فقط تعداد کل بازدید صفحات ذخیره می‌شود؛ IP، شماره کاربر، شناسه بازدیدکننده و User-Agent ثبت نمی‌شوند. بازدیدهای پنل مدیریت در این آمار محاسبه نمی‌شوند.</p>
             </section>
