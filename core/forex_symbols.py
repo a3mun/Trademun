@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 _BASE_GLOBAL_SYMBOLS = [
     {"ticker": "BTC-USD", "name": "بیت‌کوین / تتر (جهانی)", "source": "forex", "type": "کریپتو", "biquote": "BTCUSDT"},
     {"ticker": "BTCUSD-USD", "name": "بیت‌کوین / دلار آمریکا", "source": "forex", "type": "کریپتو", "biquote": "BTCUSD"},
+    {"ticker": "USOIL-USD", "name": "نفت WTI", "source": "forex", "type": "کالا", "biquote": "USOIL"},
     {"ticker": "XAU-USD", "name": "انس طلا", "source": "forex", "type": "کالا", "biquote": "XAUUSD"},
     {"ticker": "XAG-USD", "name": "انس نقره", "source": "forex", "type": "کالا", "biquote": "XAGUSD"},
     {"ticker": "UKOIL-USD", "name": "نفت برنت", "source": "forex", "type": "کالا", "biquote": "UKOIL"},
@@ -22,6 +23,7 @@ _BASE_GLOBAL_SYMBOLS = [
     {"ticker": "US30-USD", "name": "داوجونز", "source": "forex", "type": "شاخص", "biquote": "US30"},
     {"ticker": "USTEC-USD", "name": "نزدک ۱۰۰", "source": "forex", "type": "شاخص", "biquote": "USTEC"},
     {"ticker": "EUR-USD", "name": "یورو/دلار", "source": "forex", "type": "فارکس", "biquote": "EURUSD"},
+    {"ticker": "DE30-USD", "name": "شاخص دکس آلمان", "source": "forex", "type": "شاخص", "biquote": "DE30"},
 ]
 _FALLBACK_SHARED = {
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT",
