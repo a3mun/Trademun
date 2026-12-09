@@ -838,11 +838,11 @@ export function AIAnalysis({
         <Button
           onClick={handleCopyRaw}
           disabled={!aiExport}
-          variant="outline"
-          className={`h-10 w-full border-white/10 font-bold transition-colors ${
+          variant="default"
+          className={`h-10 w-full border font-bold transition-colors ${
             copied
               ? "border-green-500/30 bg-green-500/10 text-green-400"
-              : "text-gray-200 hover:bg-white/5"
+              : "border-[#d6ad60] bg-[#d6ad60] text-[#07111f] hover:border-[#e6c27d] hover:bg-[#e6c27d] disabled:border-[#d6ad60]/30 disabled:bg-[#d6ad60]/30 disabled:text-[#07111f]/60"
           }`}
         >
           {copied ? (
