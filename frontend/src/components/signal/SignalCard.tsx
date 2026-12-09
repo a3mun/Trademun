@@ -588,7 +588,7 @@ export function SignalCard() {
       <Card className={`relative z-10 flex h-full flex-col overflow-hidden border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
         {/* هدر کارت */}
-        <div className="flex items-center justify-between gap-2 px-2 pt-1.5 pb-0 shrink-0">
+        <div className="flex items-center justify-between gap-2 px-2 pt-0.5 pb-0 shrink-0">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <CryptoIcon ticker={data.ticker} size="md" />
             <p className="truncate text-sm font-bold">{data.name}</p>
@@ -613,7 +613,7 @@ export function SignalCard() {
         </div>
 
         {/* زیرنویس هدر (تک‌رنگ) */}
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 text-[9px] leading-4 text-muted-foreground mt-0 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 text-[9px] leading-3 text-muted-foreground mt-0 shrink-0">
           <span className="num font-medium">{data.ticker}</span>
           <span className="text-border">|</span>
           <span className="num">{tfShort(data.timeframe)}</span>
@@ -641,7 +641,7 @@ export function SignalCard() {
         </div>
 
         {/* بدنه کارت */}
-        <CardContent className={`flex min-h-0 flex-1 flex-col overflow-hidden px-2 pb-1 pt-1 ${hasThreeTargets ? "space-y-1" : "space-y-1.5"}`}>
+        <CardContent className={`flex min-h-0 flex-1 flex-col overflow-hidden px-2 pb-1 pt-0.5 ${hasThreeTargets ? "space-y-0.5" : "space-y-1"}`}>
           
           <div className="shrink-0">
 
@@ -718,9 +718,9 @@ export function SignalCard() {
           {/* نمودار */}
           <div className="shrink-0">
             {series ? (
-              <Sparkline data={series} height={72} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
+              <Sparkline data={series} height={52} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
             ) : (
-              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: 72 }}>
+              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: 52 }}>
                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
               </div>
             )}
@@ -754,7 +754,7 @@ export function SignalCard() {
 
           {/* نقطه ورود و خروج پله‌ای */}
           {(data.suggested_entry || data.tp_levels?.tp1) && (
-            <div className="grid h-[72px] min-h-[72px] grid-cols-2 gap-1.5 shrink-0">
+            <div className="grid h-[84px] min-h-[84px] grid-cols-2 gap-1.5 shrink-0">
               {data.suggested_entry && data.direction !== "neutral" ? (
                 <div className="flex h-full flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1">
                   <span className="text-[9px] font-bold text-[#d6ad60]">نقطه ورود</span>
@@ -766,14 +766,14 @@ export function SignalCard() {
 
               {data.tp_levels && data.tp_levels.tp1 != null ? (
                 <div className="flex h-full min-h-0 flex-col justify-center overflow-hidden rounded-md border border-border/20 bg-muted/5 px-2 py-1">
-                  <div className="flex h-[13px] shrink-0 items-center justify-center">
+                  <div className="flex h-[16px] shrink-0 items-center justify-center">
                     <span className="text-[9px] font-bold text-muted-foreground">خروج پله‌ای</span>
                   </div>
                   <div className="mt-0.5 grid min-h-0 grid-cols-1 gap-0">
                     {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }]
                       .filter(({ value }) => value != null)
                       .map(({ label, value }) => (
-                        <div key={label} className="flex h-[14px] min-h-[14px] items-center justify-between gap-2 border-b border-white/[0.035] px-1 leading-none last:border-0">
+                        <div key={label} className="flex h-[16px] min-h-[16px] items-center justify-between gap-2 border-b border-white/[0.035] px-1 leading-none last:border-0">
                           <span className="text-[8px] font-medium text-muted-foreground">{label}</span>
                           <span className="num text-[9px] font-bold text-foreground"><CopyableNumber value={value!} /></span>
                         </div>
@@ -787,7 +787,7 @@ export function SignalCard() {
         </CardContent>
 
         {/* فوتر کارت (mt-auto برای چسبیدن به پایین در صورت وجود فضای خالی) */}
-        <div className="flex items-center justify-between border-t border-border/20 px-3 py-1 text-[9px] shrink-0 mt-auto">
+        <div className="flex items-center justify-between border-t border-border/20 px-3 py-0.5 text-[9px] shrink-0 mt-auto">
           <div className="flex items-center gap-1.5 flex-row-reverse">
             <img src="/icon-192.png" alt="trademun" className="h-3.5 w-3.5 opacity-70 grayscale" />
             <span className="shrink-0 text-muted-foreground/60" style={{ fontFamily: "monospace", letterSpacing: "0.3px" }}>
