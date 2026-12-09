@@ -1075,7 +1075,9 @@ export default function LoginPage() {
   </div>
 </section>
 
-<PublicFooter />
+<div className="relative z-10">
+  <PublicFooter />
+</div>
 </main>
 
   );
