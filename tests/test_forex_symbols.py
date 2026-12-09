@@ -33,3 +33,10 @@ def test_btc_global_pairs_are_detected_and_kept_on_forex():
         resolved_ticker, resolved_source, _ = sources.resolve_symbol_and_source(ticker, "forex")
         assert resolved_ticker == ticker
         assert resolved_source == "forex"
+
+
+def test_dynamic_shared_crypto_pair_stays_on_forex(monkeypatch):
+    monkeypatch.setattr(forex_symbols, "_get_shared_biquote_symbols", lambda: ("BTCUSDT", "ETHUSDT"))
+    resolved_ticker, resolved_source, _ = sources.resolve_symbol_and_source("ETH-USD", "forex")
+    assert (resolved_ticker, resolved_source) == ("ETH-USD", "forex")
+    assert sources.is_symbol_available_in_source("ETH-USD", "forex")
