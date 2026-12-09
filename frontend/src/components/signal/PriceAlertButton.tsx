@@ -75,9 +75,9 @@ export function PriceAlertButton({
               typeof item.source !== "string" || (item.condition !== "above" && item.condition !== "below") ||
               !Number.isFinite(item.targetPrice) || item.targetPrice <= 0) continue;
             const itemKey = item.ticker.toUpperCase();
-            if (!symbols.has(itemKey) && symbols.size >= MAX_SYMBOLS) continue;
+            if (!user?.is_admin && !symbols.has(itemKey) && symbols.size >= MAX_SYMBOLS) continue;
             const count = counts.get(itemKey) || 0;
-            if (count >= MAX_ALERTS_PER_SYMBOL) continue;
+            if (!user?.is_admin && count >= MAX_ALERTS_PER_SYMBOL) continue;
             symbols.add(itemKey);
             counts.set(itemKey, count + 1);
             normalized.push(item as PriceAlert);
@@ -220,7 +220,7 @@ export function PriceAlertButton({
           <div className="space-y-3">
             <div className="rounded-lg border border-white/10 bg-black/10 p-3 text-xs text-slate-300">
               قیمت فعلی: <span className="num font-bold text-white" dir="ltr">{currentPrice > 0 ? formatPrice(currentPrice) : "—"}</span>
-              <span className="mt-1 block text-[11px] text-slate-500">{isAdmin ? "برای حساب مدیر محدودیت تعداد هشدار وجود ندارد." : "حداکثر دو هشدار برای هر نماد و پنج نماد به‌صورت هم‌زمان."}</span>
+              <span className="mt-1 block text-[11px] text-slate-500">{isAdmin ? "برای حساب مدیر محدودیت تعداد هشدار وجود ندارد." : "{isAdmin ? "برای حساب مدیر محدودیت تعداد هشدار وجود ندارد." : "حداکثر دو هشدار برای هر نماد و پنج نماد به‌صورت هم‌زمان."}"}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
