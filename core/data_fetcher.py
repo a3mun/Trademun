@@ -137,29 +137,45 @@ def extract_tgju(html):
 
 
 def fetch_iran_prices():
+    """
+    دریافت قیمت‌های ایران از AlanChand و TGJU.
+    پاسخ ناقص یک منبع نباید قیمت‌های معتبر همان پاسخ را حذف کند؛
+    داده‌های دو منبع ادغام می‌شوند و اولویت با AlanChand است.
+    """
     result = {
         "prices": {},
         "source": "None",
         "timestamp": datetime.now().strftime("%H:%M:%S"),
     }
-    html = fetch_html(ALANCHAND_URL)
-    if html:
-        prices = extract_alanchand(html)
-        if len(prices) >= 3:
-            result["prices"] = prices
-            result["source"] = "AlanChand"
-            return result
-    html = fetch_html(TGJU_URL)
-    if html:
-        prices = extract_tgju(html)
-        if len(prices) >= 3:
-            result["prices"] = prices
-            result["source"] = "TGJU"
-            return result
+
+    alanchand_prices = extract_alanchand(fetch_html(ALANCHAND_URL))
+    valid_alanchand = {
+        key: value for key, value in alanchand_prices.items()
+        if isinstance(value, (int, float)) and value > 0
+    }
+
+    # TGJU نیز بررسی می‌شود تا کلیدهای غایب منبع اول جبران شوند.
+    tgju_prices = extract_tgju(fetch_html(TGJU_URL))
+    valid_tgju = {
+        key: value for key, value in tgju_prices.items()
+        if isinstance(value, (int, float)) and value > 0
+    }
+
+    merged = {**valid_tgju, **valid_alanchand}
+    if merged:
+        sources = []
+        if valid_alanchand:
+            sources.append("AlanChand")
+        if valid_tgju:
+            sources.append("TGJU")
+        result["prices"] = merged
+        result["source"] = " + ".join(sources)
+    else:
+        logger.warning("[Fetcher] هیچ قیمت معتبری از AlanChand یا TGJU استخراج نشد")
+
     return result
 
 
-# ═══════════════════════════════════════════════════════════
 # سوییچ اصلی
 # ═══════════════════════════════════════════════════════════
 # ═══════════════════════════════════════════════════════════
