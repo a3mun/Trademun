@@ -78,6 +78,15 @@ function SceneDrawing({ scene }: { scene: string }) {
         <path d="M132 132 H244 V184 C244 210 284 210 284 184 V132 H396 V244 H344 C318 244 318 284 344 284 H396 V396 H284 V344 C284 318 244 318 244 344 V396 H132 V284 H184 C210 284 210 244 184 244 H132 Z" />
         <path d="M164 164 H210 M318 164 H364 M164 364 H210 M318 364 H364" strokeDasharray="2 8" />
       </g>;
+    case "login":
+      return <g {...common}>
+        <path d="M92 310 C150 310 158 250 214 250 S278 178 334 178 S398 116 452 116" />
+        <path d="M92 354 H452 M132 394 H412" strokeDasharray="2 9" />
+        <circle cx="214" cy="250" r="7" />
+        <circle cx="334" cy="178" r="7" />
+        <circle cx="452" cy="116" r="7" />
+        <path d="M214 250 L214 326 M334 178 L334 326 M452 116 L452 326" strokeDasharray="2 8" />
+      </g>;
     case "maintenance":
       return <g {...common}>
         <path d="M334 116 C390 132 416 196 390 246 L286 350 L236 300 L340 196 C324 176 320 152 334 116 Z" />
@@ -134,6 +143,27 @@ export function PageAtmosphere() {
 
   return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
+      <svg className="tm-scene-drawing" viewBox="0 0 540 520" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <g className="tm-scene-motion">
+          <SceneDrawing scene={scene} />
+        </g>
+      </svg>
+      <svg className="tm-neural-mesh" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g className="tm-neural-links">
+          <path d="M180 620 L330 520 L480 590 L650 440 L820 500 L980 360" />
+          <path d="M330 520 L360 340 L520 260 L650 440 L780 250 L980 360 L1130 250" />
+          <path d="M820 500 L900 660 L1080 590 L1240 690" />
+        </g>
+        <g className="tm-neural-nodes">
+          <circle cx="180" cy="620" r="3" /><circle cx="330" cy="520" r="4" />
+          <circle cx="480" cy="590" r="2.5" /><circle cx="650" cy="440" r="4" />
+          <circle cx="820" cy="500" r="3" /><circle cx="980" cy="360" r="4" />
+          <circle cx="360" cy="340" r="2.5" /><circle cx="520" cy="260" r="3" />
+          <circle cx="780" cy="250" r="2.5" /><circle cx="1130" cy="250" r="3" />
+          <circle cx="900" cy="660" r="2.5" /><circle cx="1080" cy="590" r="3" />
+          <circle cx="1240" cy="690" r="2.5" />
+        </g>
+      </svg>
       <svg className="tm-floating-candles" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <g className="candle-plane candle-plane--far" transform="translate(0 0) scale(1.12)">
           <g className="candle-wick" fill="none">
