@@ -112,9 +112,13 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
   // ─── ticker فعلی برای فیلتر پیام‌ها ───
   const tickerRef = useRef(ticker);
+  const sourceRef = useRef(source);
   useEffect(() => {
     tickerRef.current = ticker;
   }, [ticker]);
+  useEffect(() => {
+    sourceRef.current = source;
+  }, [source]);
 
   // ─── ارسال subscribe ───
   const sendSubscribe = useCallback(
@@ -194,12 +198,15 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       try {
         const msg = JSON.parse(e.data);
         const currentTicker = tickerRef.current;
+        const currentSource = sourceRef.current;
 
         if (msg.type === "quote") {
           if (msg.data?.ticker && msg.data.ticker !== currentTicker) return;
+          if (msg.data?.source && msg.data.source !== currentSource) return;
           setQuote(msg.data);
         } else if (msg.type === "orderbook") {
           if (msg.data?.ticker && msg.data.ticker !== currentTicker) return;
+          if (msg.data?.source && msg.data.source !== currentSource) return;
           setOrderbook(msg.data);
         }
         // 🔴 فاز ۱۶.۵ — handler سیگنال حذف شد
