@@ -283,10 +283,10 @@ export function Header() {
             <div className="hidden md:flex md:order-1">
               <HelpPanel />
             </div>
+          )}
           <div className="order-2">
             <NotificationCenter />
           </div>
-          )}
 
           {/* حساب کاربری */}
           <div
