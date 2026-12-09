@@ -44,8 +44,6 @@ export function PriceAlertButton({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-
   const tickerAlerts = useMemo(
     () => alerts.filter((alert) => alert.ticker.toUpperCase() === ticker.toUpperCase()),
     [alerts, ticker],
