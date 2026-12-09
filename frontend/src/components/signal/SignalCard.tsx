@@ -584,9 +584,9 @@ export function SignalCard() {
   // رندر اصلی
   // ═══════════════════════════════════════════════════════════
   return (
-    <div ref={cardRef} data-signal-card className="relative h-[360px] sm:h-[400px]">
+    <div ref={cardRef} data-signal-card className="relative h-auto min-h-[360px] sm:h-[400px]">
       
-      <Card className={`relative z-10 flex h-full flex-col overflow-hidden border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
+      <Card className={`relative z-10 flex h-auto min-h-full flex-col overflow-visible border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all sm:h-full sm:overflow-hidden ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
         {/* هدر کارت */}
         <div className="flex items-center justify-between gap-2 px-2 pt-0.5 pb-0 shrink-0">
@@ -642,7 +642,7 @@ export function SignalCard() {
         </div>
 
         {/* بدنه کارت */}
-        <CardContent className={`flex min-h-0 flex-1 flex-col overflow-hidden px-2 pb-1 pt-0.5 ${hasThreeTargets ? "space-y-0.5" : "space-y-1"}`}>
+        <CardContent className={`flex min-h-0 flex-none flex-col overflow-visible px-2 pb-1 pt-0.5 sm:flex-1 sm:overflow-hidden ${hasThreeTargets ? "space-y-0.5" : "space-y-1"}`}>
           
           <div className="shrink-0">
 
@@ -755,9 +755,9 @@ export function SignalCard() {
 
           {/* نقطه ورود و خروج پله‌ای */}
           {(data.suggested_entry || data.tp_levels?.tp1) && (
-            <div className="grid h-[72px] min-h-[72px] grid-cols-2 gap-1.5 shrink-0">
+            <div className="grid h-auto min-h-0 grid-cols-1 gap-1.5 shrink-0 sm:h-[72px] sm:min-h-[72px] sm:grid-cols-2">
               {data.suggested_entry && data.direction !== "neutral" ? (
-                <div className="flex h-full flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1">
+                <div className="flex min-h-[42px] flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1 sm:h-full">
                   <span className="text-[9px] font-bold text-[#d6ad60]">نقطه ورود</span>
                   <div className="text-[12px] font-bold leading-none text-foreground sm:text-[14px]">
                     <CopyableNumber value={data.suggested_entry} />
@@ -766,7 +766,7 @@ export function SignalCard() {
               ) : <div/>}
 
               {data.tp_levels && data.tp_levels.tp1 != null ? (
-                <div className="flex h-full min-h-0 flex-col justify-center overflow-hidden rounded-md border border-border/20 bg-muted/5 px-2 py-1">
+                <div className="flex min-h-[62px] flex-col justify-center rounded-md border border-border/20 bg-muted/5 px-2 py-1 sm:h-full sm:min-h-0 sm:overflow-hidden">
                   <div className="flex h-[14px] shrink-0 items-center justify-center">
                     <span className="text-[9px] font-bold text-muted-foreground">خروج پله‌ای</span>
                   </div>
@@ -774,9 +774,9 @@ export function SignalCard() {
                     {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }]
                       .filter(({ value }) => value != null)
                       .map(({ label, value }) => (
-                        <div key={label} className="flex h-[14px] min-h-[14px] items-center justify-between gap-1 border-b border-white/[0.035] px-1 leading-none last:border-0">
+                        <div key={label} className="flex h-[16px] min-h-[16px] items-center justify-between gap-1 border-b border-white/[0.035] px-1 leading-none last:border-0">
                           <span className="text-[8px] font-medium text-muted-foreground">{label}</span>
-                          <span className="num whitespace-nowrap text-[8px] font-bold text-foreground"><CopyableNumber value={value!} /></span>
+                          <span className="num whitespace-nowrap text-[9px] font-bold text-foreground"><CopyableNumber value={value!} /></span>
                         </div>
                       ))}
                   </div>
