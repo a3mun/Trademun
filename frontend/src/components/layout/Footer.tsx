@@ -250,7 +250,7 @@ export function Footer() {
 
             {/* Fine radial links bridge the rings without crossing the hexagon cells. */}
             <g className="tm-footer-neural-links">
-              <path d="M600 66 L600 46 M642 126 L674 108 M642 174 L674 192 M600 234 L600 254 M558 174 L526 192 M558 126 L526 108" />
+              <path d="M600 66 L600 58 M672.7 108 L679.7 104 M672.7 192 L679.7 196 M600 234 L600 242 M527.3 192 L520.3 196 M527.3 108 L520.3 104" />
             </g>
 
             {/* Signal activity starts in the core and travels into the gold ring. */}
