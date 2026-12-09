@@ -18,6 +18,12 @@ command -v git >/dev/null 2>&1 || die "git is not installed."
 command -v docker >/dev/null 2>&1 || die "docker is not installed."
 docker compose version >/dev/null 2>&1 || die "Docker Compose is unavailable."
 
+# Refuse deployment if the currently running shared backend services are already out of sync.
+CURRENT_API_IMAGE="$(docker inspect "$API_CONTAINER" --format '{{.Image}}' 2>/dev/null)" || die "Cannot inspect the current API container image."
+CURRENT_SCHEDULER_IMAGE="$(docker inspect "$SCHEDULER_CONTAINER" --format '{{.Image}}' 2>/dev/null)" || die "Cannot inspect the current Scheduler container image."
+[ "$CURRENT_API_IMAGE" = "$CURRENT_SCHEDULER_IMAGE" ] || die "Current API and Scheduler image IDs differ. Stop and review the live state before any pull or deployment."
+log "Pre-deploy API and Scheduler image IDs match: $CURRENT_API_IMAGE"
+
 BRANCH="$(git branch --show-current)"
 [ -n "$BRANCH" ] || die "Detached HEAD detected. Check out the approved deployment branch first."
 UPSTREAM="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)" || die "No upstream is configured for branch '$BRANCH'."
