@@ -256,13 +256,8 @@ export function EconomicCalendarPlaceholder() {
   return (
     <div
       dir="rtl"
-      className="relative overflow-hidden rounded-xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#051118] to-[#07111f] p-3 sm:p-4"
+      className="relative overflow-hidden rounded-xl border border-white/10 bg-[#051118] p-3 sm:p-4"
     >
-      <div className="pointer-events-none absolute inset-0 opacity-[0.045]">
-        <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#d6ad60] blur-3xl" />
-        <div className="absolute -bottom-10 -left-10 h-36 w-36 rounded-full bg-[#60a5fa] blur-3xl" />
-      </div>
-
       <div className="relative space-y-3">
         {/* انتخاب هفته و بروزرسانی */}
         <div className="flex flex-wrap items-center justify-between gap-2">
