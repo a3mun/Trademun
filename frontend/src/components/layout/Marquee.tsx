@@ -109,7 +109,7 @@ function TickerItem({ item }: { item: PriceItem }) {
         )}
       </span>
 
-      <span className="text-[9px] text-gray-500/80">
+      <span className="shrink-0 text-[8px] leading-none text-gray-500/80">
         {item.unit}
       </span>
 
