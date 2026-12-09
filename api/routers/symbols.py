@@ -17,6 +17,7 @@ from fastapi.concurrency import run_in_threadpool
 from api.deps import rate_limit_for
 from api.schemas import SymbolItem, SymbolsResponse
 from core.contracts import POPULAR_SYMBOLS, SYMBOLS
+from core.nobitex_fetcher import NOBITEX_SYMBOLS
 from services.data_service import get_iran_prices
 from core.forex_symbols import get_global_market_symbols
 
@@ -55,11 +56,11 @@ async def list_symbols(request: Request, source: str = ""):
         if _is_bad_symbol(ticker):
             continue
         if source:
-            if source == "nobitex" and "-IRT" not in ticker and "-USD" not in ticker:
+            if source == "nobitex" and ticker not in NOBITEX_SYMBOLS:
                 continue
             if source == "global" and any(x in ticker for x in ["-IRT", "TSETMC"]):
                 continue
-        src = "nobitex" if "-IRT" in ticker else "global"
+        src = "nobitex" if ticker in NOBITEX_SYMBOLS else "global"
         items.append(SymbolItem(ticker=ticker, name=name, source=src))
 
     return SymbolsResponse(total=len(items), items=items)
@@ -197,7 +198,7 @@ def _search_sync(q: str, limit: int) -> dict:
 
     # ═══ ۳.۵ جستجوی مستقل TSETMC ═══
     has_tsetmc_match = any(item.get("source") == "tsetmc" for item in results)
-    is_persian_query = any("\\u0600" <= char <= "\\u06FF" for char in q)
+    is_persian_query = any("\u0600" <= char <= "\u06FF" for char in q)
     known_crypto_query = False
     if not has_tsetmc_match and len(results) < limit:
         try:
