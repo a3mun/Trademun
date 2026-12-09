@@ -270,6 +270,8 @@ async def iran_stocks(request: Request):
         {"ticker": "وبملت", "name": "بانک ملت", "source": "tsetmc"},
         {"ticker": "وتجارت", "name": "بانک تجارت", "source": "tsetmc"},
         {"ticker": "وبصادر", "name": "بانک صادرات", "source": "tsetmc"},
+        {"ticker": "توان", "name": "صندوق اهرمی توان", "source": "tsetmc"},
+        {"ticker": "کیان", "name": "صندوق سهامی کیان", "source": "tsetmc"},
         {"ticker": "همراه", "name": "همراه اول", "source": "tsetmc"},
         {"ticker": "اخابر", "name": "مخابرات ایران", "source": "tsetmc"},
         {"ticker": "فارس", "name": "پتروشیمی خلیج فارس", "source": "tsetmc"},
