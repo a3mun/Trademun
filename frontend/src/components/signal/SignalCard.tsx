@@ -540,6 +540,7 @@ export function SignalCard() {
   const confidenceLevel = getConfidenceLevel(data.confidence || 0, isDirectional);
   const isActiveSignal = isSignalActive(data.confidence || 0, data.direction || "neutral", data.signal || "", strategy, riskProfile);
   const hasThreeTargets = isActiveSignal && data.tp_levels?.tp1 != null && data.tp_levels?.tp2 != null && data.tp_levels?.tp3 != null;
+  const sparklineHeight = isActiveSignal ? 62 : 42;
   const levelStyle = LEVEL_STYLES[confidenceLevel];
   const SignalIcon = data.direction === "long" ? TrendingUp : data.direction === "short" ? TrendingDown : Minus;
 
@@ -666,7 +667,7 @@ export function SignalCard() {
 
 
             {/* قیمت و سیگنال */}
-            <div className={`rounded-lg border border-border/20 bg-muted/10 px-2 ${hasThreeTargets ? "py-1" : "py-1.5"}`}>
+            <div className={`rounded-lg border border-border/20 bg-muted/10 px-2 ${isActiveSignal ? "py-0.5" : hasThreeTargets ? "py-1" : "py-1.5"}`}>
               <div className="tm-signal-price-row flex min-w-0 items-center justify-between gap-1 sm:gap-2">
                 <div className="flex w-[58px] min-w-0 shrink-0 flex-col items-start gap-0.5 sm:w-auto sm:min-w-[80px]">
                   <span className={`text-[10px] font-bold ${data.direction === "long" ? "text-green-500" : data.direction === "short" ? "text-red-500" : "text-muted-foreground"}`}>
@@ -679,13 +680,13 @@ export function SignalCard() {
                   )}
                 </div>
 
-                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(0.9rem,4vw,1.5rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
+                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(0.82rem,3.5vw,1.35rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
                   {formatNumber(livePrice)}
                 </p>
 
-                <div className="flex w-[84px] min-w-0 shrink-0 flex-row items-center justify-end gap-1 sm:w-auto sm:min-w-[90px] sm:gap-2">
+                <div className="flex w-[72px] min-w-0 shrink-0 flex-row items-center justify-end gap-0.5 sm:w-auto sm:min-w-[90px] sm:gap-2">
                   {/* باکس سیگنال دو خطی (بزرگ‌تر) */}
-                  <div className={`tm-signal-pill inline-flex max-w-full flex-col items-center justify-center rounded-md border px-1.5 py-1 sm:px-3 ${signalPillClass}`}>
+                  <div className={`tm-signal-pill inline-flex max-w-full flex-col items-center justify-center rounded-md border px-1 py-0.5 sm:px-3 sm:py-1 ${signalPillClass}`}>
                     {/* انگلیسی بالا */}
                     <p className="whitespace-nowrap text-[10px] font-bold leading-none uppercase tracking-wide sm:text-[12px] sm:tracking-wider">
                       {isActiveSignal 
@@ -718,9 +719,9 @@ export function SignalCard() {
           {/* نمودار */}
           <div className="shrink-0">
             {series ? (
-              <Sparkline data={series} height={42} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
+              <Sparkline data={series} height={sparklineHeight} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
             ) : (
-              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: 42 }}>
+              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: sparklineHeight }}>
                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
               </div>
             )}
