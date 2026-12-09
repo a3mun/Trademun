@@ -2072,6 +2072,23 @@ async def get_traffic_stats(
     today_row = session.get(SiteTrafficDaily, tehran_today)
     yesterday_row = session.get(SiteTrafficDaily, tehran_yesterday)
 
+    # Seven-day aggregate trend; no visitor-level or identifying data is queried.
+    trend_start = tehran_today - timedelta(days=6)
+    trend_rows = session.exec(
+        select(SiteTrafficDaily)
+        .where(SiteTrafficDaily.visit_date >= trend_start)
+        .where(SiteTrafficDaily.visit_date <= tehran_today)
+        .order_by(SiteTrafficDaily.visit_date)
+    ).all()
+    trend_by_date = {row.visit_date: int(row.page_views or 0) for row in trend_rows}
+    daily = [
+        {
+            "date": (trend_start + timedelta(days=offset)).isoformat(),
+            "page_views": trend_by_date.get(trend_start + timedelta(days=offset), 0),
+        }
+        for offset in range(7)
+    ]
+
     return {
         "ok": True,
         "online_users": int(online_users),
@@ -2079,6 +2096,8 @@ async def get_traffic_stats(
         "page_views_yesterday": int(yesterday_row.page_views if yesterday_row else 0),
         "date": tehran_today.isoformat(),
         "online_window_minutes": 5,
+        "daily": daily,
+        "page_views_last_7_days": sum(day["page_views"] for day in daily),
     }
 
 
