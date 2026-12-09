@@ -235,7 +235,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
       if (wasClean) {
         reconnectTimerRef.current = setTimeout(() => {
-          if (mountedRef.current) connect();
+          if (mountedRef.current) connectRef.current();
         }, 100);
       } else {
         const idx = Math.min(backoffIdxRef.current, BACKOFF_STEPS.length - 1);
@@ -244,7 +244,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
         setStatus("reconnecting");
         reconnectTimerRef.current = setTimeout(() => {
-          if (mountedRef.current) connect();
+          if (mountedRef.current) connectRef.current();
         }, delay);
       }
     };
