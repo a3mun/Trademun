@@ -718,16 +718,16 @@ export function SignalCard() {
           {/* نمودار */}
           <div className="shrink-0">
             {series ? (
-              <Sparkline data={series} height={52} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
+              <Sparkline data={series} height={42} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
             ) : (
-              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: 52 }}>
+              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: 42 }}>
                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
               </div>
             )}
           </div>
 
           {/* SL / RR / TP */}
-          <div className={`grid grid-cols-3 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[42px]" : "min-h-[48px]"}`}>
+          <div className={`grid grid-cols-3 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[38px]" : "min-h-[48px]"}`}>
             {sl != null && tp != null ? (
               <>
                 <div className="flex flex-col items-center justify-center rounded-md border border-border/20 bg-muted/5 px-1.5 py-1">
@@ -754,11 +754,11 @@ export function SignalCard() {
 
           {/* نقطه ورود و خروج پله‌ای */}
           {(data.suggested_entry || data.tp_levels?.tp1) && (
-            <div className="grid h-[84px] min-h-[84px] grid-cols-2 gap-1.5 shrink-0">
+            <div className="grid h-[72px] min-h-[72px] grid-cols-2 gap-1.5 shrink-0">
               {data.suggested_entry && data.direction !== "neutral" ? (
                 <div className="flex h-full flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1">
                   <span className="text-[9px] font-bold text-[#d6ad60]">نقطه ورود</span>
-                  <div className="text-[14px] font-bold leading-none text-foreground">
+                  <div className="text-[12px] font-bold leading-none text-foreground sm:text-[14px]">
                     <CopyableNumber value={data.suggested_entry} />
                   </div>
                 </div>
@@ -766,16 +766,16 @@ export function SignalCard() {
 
               {data.tp_levels && data.tp_levels.tp1 != null ? (
                 <div className="flex h-full min-h-0 flex-col justify-center overflow-hidden rounded-md border border-border/20 bg-muted/5 px-2 py-1">
-                  <div className="flex h-[16px] shrink-0 items-center justify-center">
+                  <div className="flex h-[14px] shrink-0 items-center justify-center">
                     <span className="text-[9px] font-bold text-muted-foreground">خروج پله‌ای</span>
                   </div>
                   <div className="mt-0.5 grid min-h-0 grid-cols-1 gap-0">
                     {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }]
                       .filter(({ value }) => value != null)
                       .map(({ label, value }) => (
-                        <div key={label} className="flex h-[16px] min-h-[16px] items-center justify-between gap-2 border-b border-white/[0.035] px-1 leading-none last:border-0">
+                        <div key={label} className="flex h-[14px] min-h-[14px] items-center justify-between gap-1 border-b border-white/[0.035] px-1 leading-none last:border-0">
                           <span className="text-[8px] font-medium text-muted-foreground">{label}</span>
-                          <span className="num text-[9px] font-bold text-foreground"><CopyableNumber value={value!} /></span>
+                          <span className="num whitespace-nowrap text-[8px] font-bold text-foreground"><CopyableNumber value={value!} /></span>
                         </div>
                       ))}
                   </div>
