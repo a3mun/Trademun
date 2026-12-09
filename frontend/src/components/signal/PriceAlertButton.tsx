@@ -198,7 +198,7 @@ export function PriceAlertButton({
         onClick={() => { setOpen(true); setError(""); }}
         aria-label="تنظیم هشدار قیمت"
         title="هشدار قیمت"
-        className={`relative rounded-md p-1 transition-colors ${tickerAlerts.length ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}
+        className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/5 sm:h-8 sm:w-8 ${tickerAlerts.length ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}
       >
         <Bell className="h-3.5 w-3.5" />
         {tickerAlerts.length > 0 && (
