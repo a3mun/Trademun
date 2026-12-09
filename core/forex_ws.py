@@ -36,7 +36,7 @@ _forex_stats: dict[str, dict] = {}
 
 # فهرست fallback برای مواقعی که کاتالوگ بیرونی در دسترس نیست.
 SUBSCRIBE_SYMBOLS = [
-    "BTCUSDT", "XAUUSD", "XAGUSD", "USOIL", "UKOIL", "DXY",
+    "BTCUSDT", "BTCUSD", "XAUUSD", "XAGUSD", "UKOIL", "DXY",
     "US500", "US30", "USTEC", "EURUSD", "DE30",
     "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT",
     "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
