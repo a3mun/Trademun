@@ -79,7 +79,7 @@ export function CryptoIcon({
   if (forexIcon) {
     return (
       <div
-        className={`${SIZE_CLASSES[size]} shrink-0 rounded-full bg-white/5 flex items-center justify-center p-0.5 ${className}`}
+        className={`${SIZE_CLASSES[size]} tm-market-symbol-icon shrink-0 flex items-center justify-center ${className}`}
         title={alt || ticker}
       >
         {forexIcon}
@@ -110,7 +110,7 @@ export function CryptoIcon({
       <img
         src={getCryptoIconUrl(ticker)}
         alt={alt || ticker}
-        className={`${sizeClass.split(" ")[0]} shrink-0 rounded-full object-contain ${className}`}
+        className={`${sizeClass.split(" ")[0]} tm-market-symbol-icon shrink-0 object-contain ${className}`}
         loading="lazy"
         onError={() => setErrored(true)}
       />
