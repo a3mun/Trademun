@@ -539,6 +539,7 @@ export function SignalCard() {
   const isDirectional = data.direction === "long" || data.direction === "short";
   const confidenceLevel = getConfidenceLevel(data.confidence || 0, isDirectional);
   const isActiveSignal = isSignalActive(data.confidence || 0, data.direction || "neutral", data.signal || "", strategy, riskProfile);
+  const hasThreeTargets = isActiveSignal && data.tp_levels?.tp1 != null && data.tp_levels?.tp2 != null && data.tp_levels?.tp3 != null;
   const levelStyle = LEVEL_STYLES[confidenceLevel];
   const SignalIcon = data.direction === "long" ? TrendingUp : data.direction === "short" ? TrendingDown : Minus;
 
@@ -640,7 +641,7 @@ export function SignalCard() {
         </div>
 
         {/* بدنه کارت */}
-        <CardContent className="flex min-h-0 flex-1 flex-col space-y-1.5 overflow-hidden px-2 pb-1 pt-1.5">
+        <CardContent className={`flex min-h-0 flex-1 flex-col overflow-hidden px-2 pb-1 pt-1.5 ${hasThreeTargets ? "space-y-1" : "space-y-1.5"}`}>
           
           <div className="shrink-0">
 
@@ -665,7 +666,7 @@ export function SignalCard() {
 
 
             {/* قیمت و سیگنال */}
-            <div className="rounded-lg border border-border/20 bg-muted/10 px-2.5 py-1.5">
+            <div className={`rounded-lg border border-border/20 bg-muted/10 px-2.5 ${hasThreeTargets ? "py-1" : "py-1.5"}`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="shrink-0 flex flex-col items-start gap-0.5 min-w-[80px]">
                   <span className={`text-[10px] font-bold ${data.direction === "long" ? "text-green-500" : data.direction === "short" ? "text-red-500" : "text-muted-foreground"}`}>
@@ -717,16 +718,16 @@ export function SignalCard() {
           {/* نمودار */}
           <div className="shrink-0">
             {series ? (
-              <Sparkline data={series} height={60} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
+              <Sparkline data={series} height={hasThreeTargets ? 42 : 60} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
             ) : (
-              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: 60 }}>
+              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: hasThreeTargets ? 42 : 60 }}>
                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
               </div>
             )}
           </div>
 
           {/* SL / RR / TP */}
-          <div className="grid grid-cols-3 gap-1.5 min-h-[48px] shrink-0">
+          <div className={`grid grid-cols-3 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[40px]" : "min-h-[48px]"}`}>
             {sl != null && tp != null ? (
               <>
                 <div className="flex flex-col items-center justify-center rounded-md border border-border/20 bg-muted/5 px-1.5 py-1">
@@ -753,7 +754,7 @@ export function SignalCard() {
 
           {/* نقطه ورود و خروج پله‌ای */}
           {(data.suggested_entry || data.tp_levels?.tp1) && (
-            <div className="grid grid-cols-2 gap-1.5 shrink-0">
+            <div className={`grid grid-cols-2 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[76px]" : ""}`}>
               {data.suggested_entry && data.direction !== "neutral" ? (
                 <div className="flex flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1.5">
                   <span className="text-[10px] font-bold text-[#d6ad60]">نقطه ورود</span>
@@ -764,17 +765,19 @@ export function SignalCard() {
               ) : <div/>}
 
               {data.tp_levels && data.tp_levels.tp1 != null ? (
-                <div className="flex flex-col justify-center rounded-md border border-border/20 bg-muted/5 px-2 py-0">
+                <div className={`flex flex-col justify-center rounded-md border border-border/20 bg-muted/5 px-2 ${hasThreeTargets ? "py-1" : "py-0"}`}>
                   <div className="flex items-center justify-center gap-1 mb-0">
                     <span className="text-[10px] font-bold text-muted-foreground">خروج پله‌ای</span>
                   </div>
-                  <div className="space-y-0 mt-1">
-                    {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }].map(({ label, value }) => (
-                      <div key={label} className="flex items-center justify-between">
-                        <span className="text-[8px] text-muted-foreground">{label}</span>
-                        <span className="num font-bold text-[9px] text-foreground"><CopyableNumber value={value} /></span>
-                      </div>
-                    ))}
+                  <div className={`mt-0.5 grid ${hasThreeTargets ? "grid-cols-3 gap-1" : "grid-cols-1"}`}>
+                    {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }]
+                      .filter(({ value }) => value != null)
+                      .map(({ label, value }) => (
+                        <div key={label} className={`flex items-center ${hasThreeTargets ? "justify-center gap-1 rounded bg-white/[0.025] px-1 py-1" : "justify-between"}`}>
+                          <span className="text-[8px] text-muted-foreground">{label}</span>
+                          <span className="num font-bold text-[9px] text-foreground"><CopyableNumber value={value!} /></span>
+                        </div>
+                      ))}
                   </div>
                 </div>
               ) : <div/>}
