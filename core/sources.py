@@ -91,6 +91,10 @@ def resolve_symbol_and_source(
     ):
         return ticker, "tsetmc", "🇮🇷 سوییچ به بورس تهران"
 
+    # دو جفت بیت‌کوین در کاتالوگ پایه ثابت‌اند؛ بدون درخواست کاتالوگ بیرونی حفظ شوند.
+    if source == "forex" and upper in {"BTC-USD", "BTCUSD-USD"}:
+        return ticker, "forex", ""
+
     # نمادهای رمزارزی که در کاتالوگ مشترک Biquote هستند باید روی منبع جهانی بمانند.
     if source == "forex":
         try:
@@ -130,6 +134,8 @@ def resolve_source(source: str) -> str:
 def is_symbol_available_in_source(ticker: str, source: str) -> bool:
     if not ticker:
         return False
+    if source == "forex" and ticker.upper() in {"BTC-USD", "BTCUSD-USD"}:
+        return True
     if source == "forex":
         try:
             from core.forex_symbols import get_global_symbol_map
