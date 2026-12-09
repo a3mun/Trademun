@@ -206,14 +206,37 @@ export function Marquee() {
 
     try {
       const res = await api.get("/symbols/iran-prices");
-      const p = res.data?.prices || {};
+      const payload = res.data as {
+        prices?: Record<string, unknown>;
+        data?: { prices?: Record<string, unknown> } | Record<string, unknown>;
+      };
+      const nestedData = payload?.data;
+      const p =
+        payload?.prices ??
+        (nestedData && "prices" in nestedData
+          ? nestedData.prices
+          : nestedData) ??
+        {};
+
+      const asPrice = (value: unknown): number | null => {
+        if (typeof value === "number") {
+          return Number.isFinite(value) && value > 0 ? value : null;
+        }
+        if (typeof value !== "string") return null;
+        const normalized = value
+          .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+          .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+          .replace(/[٬،,\s]/g, "");
+        const parsed = Number(normalized);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+      };
 
       const rawList = [
-        { name: "دلار آزاد", price: p.dollar, unit: "تومان" },
-        { name: "طلای ۱۸ عیار", price: p.geram18, unit: "تومان" },
-        { name: "سکه امامی", price: p.sekee, unit: "تومان" },
-        { name: "انس جهانی", price: p.ons, unit: "دلار" },
-        { name: "نفت برنت", price: p.brent, unit: "دلار" },
+        { name: "دلار آزاد", price: asPrice(p.dollar), unit: "تومان" },
+        { name: "طلای ۱۸ عیار", price: asPrice(p.geram18), unit: "تومان" },
+        { name: "سکه امامی", price: asPrice(p.sekee), unit: "تومان" },
+        { name: "انس جهانی", price: asPrice(p.ons), unit: "دلار" },
+        { name: "نفت برنت", price: asPrice(p.brent), unit: "دلار" },
       ];
 
       setItems((currentItems) =>
@@ -226,10 +249,7 @@ export function Marquee() {
 
           // اگر API برای یک قیمت داده معتبر نفرستاد،
           // مقدار قبلی و رنگ آن حفظ شود.
-          if (
-            typeof value !== "number" ||
-            !Number.isFinite(value)
-          ) {
+          if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
             return current;
           }
 
