@@ -9,9 +9,16 @@ import { api } from "@/lib/api";
 import { useAppStore } from "@/store/useAppStore";
 import type { SymbolItem, Source } from "@/lib/types";
 import { CryptoIcon } from "@/components/ui/crypto-icon";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const POPULAR_CRYPTO: SymbolItem[] = [
-  { ticker: "BTC-USD", name: "بیت‌کوین / تتر", source: "nobitex" },
+  { ticker: "BTC-USD", name: "بیت‌کوین", source: "nobitex" },
   { ticker: "USDT-IRT", name: "تتر (تومان)", source: "nobitex" },
   { ticker: "ETH-USD", name: "اتریوم", source: "nobitex" },
   { ticker: "SOL-USD", name: "سولانا", source: "nobitex" },
@@ -21,66 +28,19 @@ const POPULAR_CRYPTO: SymbolItem[] = [
   { ticker: "TON-USD", name: "تون‌کوین", source: "nobitex" },
   { ticker: "AVAX-USD", name: "آوالانچ", source: "nobitex" },
   { ticker: "DOT-USD", name: "پولکادات", source: "nobitex" },
-  { ticker: "LINK-USD", name: "چین‌لینک", source: "nobitex" },
-  { ticker: "LTC-USD", name: "لایت‌کوین", source: "nobitex" },
-  { ticker: "BCH-USD", name: "بیت‌کوین کش", source: "nobitex" },
-  { ticker: "ADA-USD", name: "کاردانو", source: "nobitex" },
-  { ticker: "TRX-USD", name: "ترون", source: "nobitex" },
-  { ticker: "SHIB-USD", name: "شیبا", source: "nobitex" },
-  { ticker: "UNI-USD", name: "یونی‌سواپ", source: "nobitex" },
-  { ticker: "SUI-USD", name: "سویی", source: "nobitex" },
-  { ticker: "ARB-USD", name: "آربیتروم", source: "nobitex" },
-  { ticker: "PEPE-USD", name: "پپه", source: "nobitex" },
-  { ticker: "INJ-USD", name: "اینجکتیو", source: "nobitex" },
-  { ticker: "SEI-USD", name: "سِی", source: "nobitex" },
-  { ticker: "TIA-USD", name: "سلستیا", source: "nobitex" },
-  { ticker: "STX-USD", name: "استکس", source: "nobitex" },
-  { ticker: "IMX-USD", name: "ایمیوتبل ایکس", source: "nobitex" },
-  { ticker: "GRT-USD", name: "گراف", source: "nobitex" },
-  { ticker: "HBAR-USD", name: "هدرا", source: "nobitex" },
-  { ticker: "MKR-USD", name: "میکر", source: "nobitex" },
-  { ticker: "LDO-USD", name: "لیدو دائو", source: "nobitex" },
-  { ticker: "DYDX-USD", name: "دی‌وای‌دی‌ایکس", source: "nobitex" },
-  { ticker: "WIF-USD", name: "داگ‌ویف‌هت", source: "nobitex" },
-  { ticker: "BONK-USD", name: "بونک", source: "nobitex" },
-  { ticker: "ZEC-USD", name: "زی‌کش", source: "nobitex" },
-  { ticker: "QNT-USD", name: "کوانت", source: "nobitex" },
-  { ticker: "JUP-USD", name: "ژوپیتر", source: "nobitex" },
-  { ticker: "AAVE-USD", name: "آوه", source: "nobitex" },
-  { ticker: "PAXG-USD", name: "پکس گلد", source: "nobitex" },
-  { ticker: "XAUT-USD", name: "تتر گلد", source: "nobitex" },
 ];
 
 const POPULAR_FOREX: SymbolItem[] = [
   { ticker: "BTC-USD", name: "بیت‌کوین / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "BTCUSD-USD", name: "بیت‌کوین / دلار آمریکا", source: "forex", type: "کریپتو" },
   { ticker: "XAU-USD", name: "انس طلا", source: "forex", type: "کالا" },
   { ticker: "XAG-USD", name: "انس نقره", source: "forex", type: "کالا" },
-  { ticker: "USOIL-USD", name: "نفت WTI", source: "forex", type: "کالا" },
   { ticker: "UKOIL-USD", name: "نفت برنت", source: "forex", type: "کالا" },
   { ticker: "DXY-USD", name: "شاخص دلار", source: "forex", type: "شاخص" },
   { ticker: "US500-USD", name: "S&P 500", source: "forex", type: "شاخص" },
   { ticker: "US30-USD", name: "داوجونز", source: "forex", type: "شاخص" },
   { ticker: "USTEC-USD", name: "نزدک ۱۰۰", source: "forex", type: "شاخص" },
   { ticker: "EUR-USD", name: "یورو/دلار", source: "forex", type: "فارکس" },
-  { ticker: "DE30-USD", name: "شاخص دکس آلمان", source: "forex", type: "شاخص" },
-  { ticker: "ETH-USD", name: "اتریوم / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "SOL-USD", name: "سولانا / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "XRP-USD", name: "ریپل / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "BNB-USD", name: "بایننس کوین / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "DOGE-USD", name: "دوج‌کوین / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "ADA-USD", name: "کاردانو / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "AVAX-USD", name: "آوالانچ / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "LINK-USD", name: "چین‌لینک / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "DOT-USD", name: "پولکادات / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "BCH-USD", name: "بیت‌کوین کش / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "LTC-USD", name: "لایت‌کوین / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "TRX-USD", name: "ترون / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "SHIB-USD", name: "شیبا / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "UNI-USD", name: "یونی‌سواپ / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "SUI-USD", name: "سویی / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "ARB-USD", name: "آربیتروم / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "PEPE-USD", name: "پپه / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "AAVE-USD", name: "آوه / تتر", source: "forex", type: "کریپتو" },
 ];
 
 const POPULAR_IRAN_STOCKS: SymbolItem[] = [
@@ -92,32 +52,74 @@ const POPULAR_IRAN_STOCKS: SymbolItem[] = [
   { ticker: "خودرو", name: "خودرو", source: "tsetmc" },
   { ticker: "خساپا", name: "خساپا", source: "tsetmc" },
   { ticker: "وبملت", name: "وبملت", source: "tsetmc" },
-  { ticker: "وتجارت", name: "وتجارت", source: "tsetmc" },
-  { ticker: "وبصادر", name: "وبصادر", source: "tsetmc" },
-  { ticker: "همراه", name: "همراه", source: "tsetmc" },
-  { ticker: "اخابر", name: "اخابر", source: "tsetmc" },
-  { ticker: "فارس", name: "فارس", source: "tsetmc" },
-  { ticker: "نوری", name: "نوری", source: "tsetmc" },
-  { ticker: "شستا", name: "شستا", source: "tsetmc" },
-  { ticker: "وغدیر", name: "وغدیر", source: "tsetmc" },
-  { ticker: "کگل", name: "کگل", source: "tsetmc" },
-  { ticker: "ذوب", name: "ذوب", source: "tsetmc" },
-  { ticker: "پارسان", name: "پارسان", source: "tsetmc" },
-  { ticker: "طلا", name: "طلا", source: "tsetmc" },
-  { ticker: "عیار", name: "عیار", source: "tsetmc" },
-  { ticker: "اهرم", name: "اهرم", source: "tsetmc" },
-  { ticker: "گنج", name: "صندوق سیمای کاردان", source: "tsetmc" },
-  { ticker: "کهربا", name: "صندوق کالای کهربا", source: "tsetmc" },
-  { ticker: "مثقال", name: "صندوق کالای آگاه", source: "tsetmc" },
-  { ticker: "زر", name: "صندوق طلای زر", source: "tsetmc" },
-  { ticker: "ناب", name: "صندوق طلای ناب", source: "tsetmc" },
-  { ticker: "موج", name: "صندوق اهرمی موج فیروزه", source: "tsetmc" },
   { ticker: "توان", name: "صندوق اهرمی توان", source: "tsetmc" },
-  { ticker: "کارا", name: "صندوق سهامی کارا", source: "tsetmc" },
-  { ticker: "پالایش", name: "صندوق پالایشی یکم", source: "tsetmc" },
-  { ticker: "دارا یکم", name: "صندوق دارا یکم", source: "tsetmc" },
   { ticker: "کیان", name: "صندوق سهامی کیان", source: "tsetmc" },
 ];
+
+const FOREX_SET = new Set([
+  "BTCUSD-USD",
+  "XAU-USD",
+  "XAG-USD",
+  "UKOIL-USD",
+  "DXY-USD",
+  "US500-USD",
+  "US30-USD",
+  "USTEC-USD",
+  "EUR-USD",
+  "DE30-USD",
+]);
+
+function isTickerForex(ticker: string): boolean {
+  return FOREX_SET.has(ticker);
+}
+
+// نماد متنی ارز دیجیتال، بدون لوگو
+function getCryptoSymbol(ticker: string): string {
+  const base = ticker.split("-")[0]?.toUpperCase() || ticker.toUpperCase();
+
+  const aliases: Record<string, string> = {
+    USDT: "USDT",
+    BTC: "BTC",
+    BTCUSD: "BTC/USD",
+    XAUT: "XAU",
+    PAXG: "PAXG",
+    SOL: "SOL",
+    XRP: "XRP",
+    DOGE: "DOGE",
+    ETH: "ETH",
+    BNB: "BNB",
+  };
+
+  return aliases[base] || base.slice(0, 5);
+}
+
+// جایگاه ثابت نماد برای یکسان‌ماندن ارتفاع کارت‌ها
+function SymbolMark({
+  ticker,
+  variant = "crypto",
+}: {
+  ticker: string;
+  variant?: "crypto" | "stock";
+}) {
+  const label =
+    variant === "stock"
+      ? ticker.slice(0, 3)
+      : ticker === "BTC-IRT"
+        ? "BTC-IRT"
+        : getCryptoSymbol(ticker);
+
+  return (
+    <div
+      className={`flex h-6 min-w-8 max-w-12 shrink-0 items-center justify-center rounded-md border px-1 text-[9px] font-bold leading-none ${
+        variant === "stock"
+          ? "border-white/10 bg-white/5 text-gray-300"
+          : "border-[#d6ad60]/15 bg-[#d6ad60]/10 text-[#d6ad60]"
+      }`}
+    >
+      <span className="truncate">{label}</span>
+    </div>
+  );
+}
 
 function normalize(text: string): string {
   return text
@@ -211,6 +213,12 @@ export function SymbolSelector() {
   const [results, setResults] = useState<SymbolItem[]>([]);
   const [searching, setSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [allOpen, setAllOpen] = useState(false);
+  const [allItems, setAllItems] = useState<SymbolItem[]>([]);
+  const [allQuery, setAllQuery] = useState("");
+  const [allLoading, setAllLoading] = useState(false);
+  const [allLoaded, setAllLoaded] = useState(false);
+  const [allError, setAllError] = useState(false);
 
   const activeTab: TabType =
     source === "forex"
@@ -227,6 +235,41 @@ export function SymbolSelector() {
       : activeTab === "forex"
         ? POPULAR_FOREX
         : POPULAR_IRAN_STOCKS;
+
+  const activeTabLabel =
+    activeTab === "crypto" ? "ارز دیجیتال" : activeTab === "forex" ? "بازار جهانی" : "بورس تهران";
+
+  const openAllSymbols = async () => {
+    setAllOpen(true);
+    setAllQuery("");
+    if (allLoaded || allLoading) return;
+    setAllLoading(true);
+    setAllError(false);
+    try {
+      const response =
+        activeTab === "crypto"
+          ? await api.get("/symbols", { params: { source: "nobitex" } })
+          : activeTab === "forex"
+            ? await api.get("/symbols/forex")
+            : await api.get("/symbols/iran-stocks");
+      const items = Array.isArray(response.data?.items) ? response.data.items : [];
+      const unique = new Map<string, SymbolItem>();
+      for (const item of items as SymbolItem[]) {
+        unique.set(`${item.source}:${item.ticker}`, item);
+      }
+      setAllItems(Array.from(unique.values()));
+      setAllLoaded(true);
+    } catch {
+      setAllError(true);
+    } finally {
+      setAllLoading(false);
+    }
+  };
+
+  const filteredAllItems = allItems.filter((item) => {
+    const q = normalize(allQuery);
+    return !q || normalize(item.name).includes(q) || normalize(item.ticker).includes(q);
+  });
 
   // جستجوی زنده
   useEffect(() => {
@@ -302,9 +345,13 @@ export function SymbolSelector() {
     setQuery("");
     setResults([]);
     setShowDropdown(false);
+    setAllOpen(false);
   };
 
   const handleTabChange = (tab: TabType) => {
+    setAllLoaded(false);
+    setAllItems([]);
+    setAllQuery("");
     if (tab === "forex") {
       forceSelectSymbol("BTC-USD", "بیت‌کوین / تتر (جهانی)", "forex");
     } else if (tab === "crypto") {
@@ -519,8 +566,78 @@ export function SymbolSelector() {
               );
             })}
           </div>
+          <div className="mt-2 flex justify-center">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={openAllSymbols}
+              className="h-8 gap-1.5 px-3 text-xs text-[#d6ad60] hover:bg-[#d6ad60]/10 hover:text-[#e8c783]"
+            >
+              مشاهده همه نمادها
+              <span className="text-[10px] text-gray-500">({activeTabLabel})</span>
+            </Button>
+          </div>
         </div>
       </div>
+
+      <Dialog open={allOpen} onOpenChange={setAllOpen}>
+        <DialogContent className="w-[min(94vw,560px)] max-w-[560px] gap-3 border border-white/10 bg-[#051118] text-gray-100 sm:rounded-2xl">
+          <DialogHeader className="text-right">
+            <DialogTitle className="text-base font-bold text-white">همه نمادهای {activeTabLabel}</DialogTitle>
+            <DialogDescription className="text-xs leading-6 text-gray-400">
+              فقط نمادهایی نمایش داده می‌شوند که منبع داده آن‌ها در تریدمون پشتیبانی می‌شود.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="relative">
+            <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+            <Input
+              value={allQuery}
+              onChange={(event) => setAllQuery(event.target.value)}
+              placeholder="جستجو در همه نمادها..."
+              className="h-10 border-white/10 bg-[#030712] pr-9 text-sm text-gray-100 placeholder:text-gray-500"
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="custom-scrollbar max-h-[58vh] min-h-[180px] overflow-y-auto rounded-lg border border-white/5 bg-[#030712]/60">
+            {allLoading ? (
+              <div className="flex h-40 items-center justify-center gap-2 text-sm text-gray-400">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                در حال دریافت فهرست نمادها...
+              </div>
+            ) : allError ? (
+              <div className="p-6 text-center text-sm text-gray-400">
+                دریافت فهرست نمادها انجام نشد. دوباره پنجره را باز کنید.
+              </div>
+            ) : filteredAllItems.length ? (
+              filteredAllItems.map((item) => (
+                <button
+                  key={`${item.source}-${item.ticker}`}
+                  type="button"
+                  onClick={() => handleSelect(item)}
+                  className="flex w-full items-center gap-3 border-b border-white/5 px-3 py-2.5 text-right transition-colors last:border-b-0 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#d6ad60]"
+                >
+                  {renderSearchMark(item)}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-gray-200">{item.name}</span>
+                    <span className="num mt-0.5 block truncate text-[11px] text-gray-500" dir="ltr">{item.ticker}</span>
+                  </span>
+                  <span className="shrink-0 text-[10px] text-gray-500">
+                    {item.source === "forex" ? "جهانی" : item.source === "tsetmc" ? "بورس" : item.source === "nobitex" ? "کریپتو" : item.source}
+                  </span>
+                </button>
+              ))
+            ) : (
+              <div className="p-6 text-center text-sm text-gray-500">نمادی با این عبارت پیدا نشد.</div>
+            )}
+          </div>
+          <div className="text-left text-[11px] text-gray-500">
+            {allLoaded ? `${filteredAllItems.length.toLocaleString("en-US")} نماد` : ""}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
