@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 const VERSION = "2.1.1";
-const UPDATE_DATE = "18/09/1405";
+const UPDATE_DATE = "1405/09/18";
 const DISCLAIMER_KEY = "trademun_hide_disclaimer_forever";
 
 const quickLinks = [
