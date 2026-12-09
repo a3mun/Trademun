@@ -86,9 +86,9 @@ function AnimatedNumber({
 // در صورت اتصال API آمار، مقادیر این بخش را از پاسخ API دریافت کنید.
 const STATS = [
   {
-    label: "شاخص تحلیلی",
+    label: "اندیکاتور و ابزار تحلیلی",
     value: 25,
-    suffix: "",
+    suffix: "+",
   },
   {
     label: "گروه اصلی تحلیل",
