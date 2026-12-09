@@ -391,7 +391,7 @@ body[data-trademun-scene] [class~="bg-[#051118]"][class*="rounded"]:hover {
   border: 1px solid rgba(139, 164, 170, 0.045);
   border-radius: 50%;
   transform: perspective(1000px) rotateX(62deg) rotateZ(-11deg)
-    translate3d(calc(0px - var(--tm-pointer-x, 0px)), calc(0px - var(--tm-pointer-y, 0px)), 0);
+    translate3d(calc(0px - var(--tm-pointer-x, 0px)), calc(var(--tm-depth-parallax, 0px) - var(--tm-pointer-y, 0px)), 0);
   box-shadow:
     0 0 0 34px rgba(139, 164, 170, 0.014),
     0 0 0 72px rgba(139, 164, 170, 0.010);
@@ -400,7 +400,7 @@ body[data-trademun-scene] [class~="bg-[#051118]"][class*="rounded"]:hover {
 .tm-home-depth-grid {
   opacity: 0.20;
   transform: perspective(760px) rotateX(56deg) scale(1.45)
-    translate3d(var(--tm-pointer-x, 0px), 0, 0);
+    translate3d(var(--tm-pointer-x, 0px), var(--tm-depth-parallax, 0px), 0);
   transform-origin: center 78%;
   animation: none;
   will-change: transform;
