@@ -52,7 +52,6 @@ const nextConfig: NextConfig = {
         "/icons/:path*",
         "/crypto-icons/:path*",
         "/logos/:path*",
-        "/icon-:path*",
       ].map((source) => ({
         source,
         headers: [
@@ -66,6 +65,11 @@ const nextConfig: NextConfig = {
         "/og-image.jpg",
         "/favicon.ico",
         "/manifest.json",
+        "/icon-148.png",
+        "/icon-192.png",
+        "/icon-512-login.png",
+        "/icon-512-pwa.png",
+        "/icon-512.png",
         "/file.svg",
         "/globe.svg",
         "/next.svg",
