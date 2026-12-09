@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { Lock, LogIn } from "lucide-react";
 import { CryptoIcon } from "@/components/ui/crypto-icon";
 import { SOURCE_BY_KEY } from "@/lib/sources";
@@ -15,6 +16,21 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
   const { ticker, tickerName, source, timeframe, marketType, riskProfile } = useAppStore();
   const { quote, status } = useWebSocket();
   const currentQuote = quote && quote.ticker === ticker && quote.source === source ? quote : null;
+  const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
+  const previousPriceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const nextPrice = currentQuote?.price;
+    if (typeof nextPrice !== "number" || !Number.isFinite(nextPrice) || nextPrice <= 0) return;
+
+    const previousPrice = previousPriceRef.current;
+    previousPriceRef.current = nextPrice;
+    if (previousPrice == null || previousPrice === nextPrice) return;
+
+    setPriceFlash(nextPrice > previousPrice ? "up" : "down");
+    const timeout = window.setTimeout(() => setPriceFlash(null), 400);
+    return () => window.clearTimeout(timeout);
+  }, [currentQuote?.price]);
 
   return (
     <section className="relative z-10 flex min-h-[360px] flex-col rounded-xl border border-white/10 bg-[#051118] shadow-xl sm:min-h-[400px]">
@@ -41,7 +57,7 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
               <span className="block text-[9px] text-slate-500">قیمت زنده</span>
               <span className="mt-1 block text-[9px] text-slate-600">بازار آنلاین</span>
             </div>
-            <p className="num flex-1 text-center text-2xl font-bold leading-tight text-white" dir="ltr">
+            <p className={`num flex-1 text-center text-2xl font-bold leading-tight transition-colors duration-300 ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-white"}`} dir="ltr">
               {currentQuote ? formatNumber(currentQuote.price) : "—"}
             </p>
             <div className="min-w-[66px] shrink-0 text-center">
