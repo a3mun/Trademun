@@ -1125,7 +1125,7 @@ body[data-trademun-scene] main select {
 .tm-scene-motion {
   transform-box: fill-box;
   transform-origin: center;
-  animation: tm-scene-breathe 24s ease-in-out infinite alternate;
+  animation: tm-scene-breathe 24s ease-in-out infinite alternate !important;
 }
 @keyframes tm-scene-breathe {
   from { transform: translate3d(-4px, 3px, 0) scale(.985); }
