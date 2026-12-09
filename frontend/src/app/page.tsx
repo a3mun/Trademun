@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import HomeDashboardClient from "./HomeDashboardClient";
 
-const HOME_TITLE = "پلتفرم پایش و تحلیل هوشمند بازارهای مالی";
+const HOME_TITLE = "تریدمون | تحلیل هوشمند بازارهای مالی";
 const HOME_DESCRIPTION =
   "تریدمون پلتفرم پایش و تحلیل بازارهای رمزارز، فارکس، طلا و بورس تهران است؛ با قیمت لحظه‌ای، مقایسه صرافی‌ها و ابزارهای بررسی بازار و مدیریت ریسک.";
 
@@ -15,13 +15,13 @@ export const metadata: Metadata = {
     type: "website",
     locale: "fa_IR",
     url: "/",
-    title: "تریدمون | پایش و تحلیل هوشمند بازارهای مالی",
+    title: HOME_TITLE,
     description: HOME_DESCRIPTION,
-    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "تریدمون؛ پلتفرم پایش و تحلیل بازارهای مالی" }],
+    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "تریدمون؛ تحلیل هوشمند بازارهای مالی" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "تریدمون | پایش و تحلیل هوشمند بازارهای مالی",
+    title: HOME_TITLE,
     description: HOME_DESCRIPTION,
     images: ["/og-image.jpg"],
   },
