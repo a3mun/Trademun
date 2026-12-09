@@ -18,29 +18,13 @@ from api.deps import rate_limit_for
 from api.schemas import SymbolItem, SymbolsResponse
 from core.contracts import POPULAR_SYMBOLS, SYMBOLS
 from services.data_service import get_iran_prices
+from core.forex_symbols import get_global_market_symbols
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/symbols", tags=["Symbols"])
 
 
-# ═══════════════════════════════════════════════════════════════
-# 🔴 لیست ثابت فارکس — همون ۱۰ نماد تب فارکس فرانت
-# ═══════════════════════════════════════════════════════════════
-FOREX_SYMBOLS = [
-    {"ticker": "BTC-USD", "name": "بیت‌کوین / دلار (جهانی)", "source": "forex", "type": "کریپتو"},
-    {"ticker": "XAU-USD", "name": "انس طلا", "source": "forex", "type": "کالا"},
-    {"ticker": "XAG-USD", "name": "انس نقره", "source": "forex", "type": "کالا"},
-    {"ticker": "USOIL-USD", "name": "نفت WTI", "source": "forex", "type": "کالا"},
-    {"ticker": "UKOIL-USD", "name": "نفت برنت", "source": "forex", "type": "کالا"},
-    {"ticker": "DXY-USD", "name": "شاخص دلار", "source": "forex", "type": "شاخص"},
-    {"ticker": "US500-USD", "name": "S&P 500", "source": "forex", "type": "شاخص"},
-    {"ticker": "US30-USD", "name": "داوجونز", "source": "forex", "type": "شاخص"},
-    {"ticker": "USTEC-USD", "name": "نزدک ۱۰۰", "source": "forex", "type": "شاخص"},
-    {"ticker": "EUR-USD", "name": "یورو/دلار", "source": "forex", "type": "فارکس"},
-    {"ticker": "DE30-USD", "name": "شاخص دکس آلمان", "source": "forex", "type": "شاخص"},
-]
-
-
+# فهرست بازار جهانی از کاتالوگ مشترک Biquote و نوبیتکس ساخته می‌شود.
 def _is_bad_symbol(ticker: str) -> bool:
     if not ticker:
         return True
@@ -137,7 +121,7 @@ def _search_tsetmc_live(query: str) -> list[tuple[str, str]]:
     try:
         import requests
         url = "https://cdn.tsetmc.com/api/Instrument/GetInstrumentSearch/" + quote(query.strip(), safe="")
-        response = requests.get(url, headers={"User-Agent": "Mozilla/5.0 Trademun/2.1", "Accept": "application/json"}, timeout=4)
+        response = requests.get(url, headers={"User-Agent": "Mozilla/5.0 Trademun/2.1", "Accept": "application/json"}, timeout=2.5)
         response.raise_for_status()
         payload = response.json()
         instruments = payload.get("instrumentSearch", []) if isinstance(payload, dict) else []
@@ -147,6 +131,13 @@ def _search_tsetmc_live(query: str) -> list[tuple[str, str]]:
             name = str(instrument.get("lVal30") or symbol).strip()
             if not symbol or symbol in seen or _is_bad_symbol(symbol):
                 continue
+            try:
+                from core.market_lists import _is_valid_stock_symbol
+                if not _is_valid_stock_symbol(symbol):
+                    continue
+            except Exception:
+                if symbol.endswith("ح") or symbol[-1:].isdigit():
+                    continue
             seen.add(symbol)
             results.append((symbol, name))
     except Exception as exc:
@@ -175,7 +166,7 @@ def _search_sync(q: str, limit: int) -> dict:
         results.append(item)
 
     # ═══ ۱. فارکس (لیست ثابت) — اولویت اول ═══
-    for it in FOREX_SYMBOLS:
+    for it in get_global_market_symbols():
         if len(results) >= limit:
             break
         if query in _normalize(it["name"]) or query in _normalize(it["ticker"]):
@@ -204,12 +195,25 @@ def _search_sync(q: str, limit: int) -> dict:
         except Exception:
             logger.warning("[Symbols] TSETMC search failed", exc_info=True)
 
-    # ═══ ۳.۵ جستجوی تکمیلی TSETMC فقط برای عبارت فارسیِ بدون تطبیق محلی ═══
-    if not results and any("\u0600" <= char <= "\u06FF" for char in q):
-        for symbol, name in _search_tsetmc_live(q):
-            if len(results) >= limit:
-                break
-            _add(symbol, f"{symbol} — {name}", "tsetmc", "بورس تهران")
+    # ═══ ۳.۵ جستجوی مستقل TSETMC ═══
+    has_tsetmc_match = any(item.get("source") == "tsetmc" for item in results)
+    is_persian_query = any("\\u0600" <= char <= "\\u06FF" for char in q)
+    known_crypto_query = False
+    if not has_tsetmc_match and len(results) < limit:
+        try:
+            from core.nobitex_fetcher import NOBITEX_SYMBOLS
+            known_crypto_query = any(
+                query in _normalize(ticker) or query in _normalize(pair)
+                for ticker, pair in NOBITEX_SYMBOLS.items()
+            )
+        except Exception:
+            pass
+        is_short_ascii_query = q.strip().isascii() and q.strip().isalnum() and len(q.strip()) <= 8
+        if is_persian_query or (is_short_ascii_query and not known_crypto_query):
+            for symbol, name in _search_tsetmc_live(q):
+                if len(results) >= limit:
+                    break
+                _add(symbol, f"{symbol} — {name}", "tsetmc", "بورس تهران")
 
     # ═══ ۴. نوبیتکس ═══
     if len(results) < limit:
@@ -236,7 +240,8 @@ def _search_sync(q: str, limit: int) -> dict:
 @router.get("/forex")
 async def list_forex(request: Request):
     rate_limit_for(request, "symbols_forex", limit=120, window_sec=60)
-    return {"ok": True, "total": len(FOREX_SYMBOLS), "items": FOREX_SYMBOLS}
+    items = get_global_market_symbols()
+    return {"ok": True, "total": len(items), "items": items}
 
 
 # ═══════════════════════════════════════════════════════════
@@ -269,6 +274,18 @@ async def iran_stocks(request: Request):
         {"ticker": "عیار", "name": "صندوق طلای عیار", "source": "tsetmc"},
         {"ticker": "اهرم", "name": "صندوق اهرمی کاریزما", "source": "tsetmc"},
     ]
+    seen = {item["ticker"] for item in popular_stocks}
+    try:
+        from core.market_lists import get_iran_stock_map, _is_valid_stock_symbol
+        for ticker, name in get_iran_stock_map().items():
+            if len(popular_stocks) >= 300:
+                break
+            if ticker in seen or not _is_valid_stock_symbol(ticker):
+                continue
+            popular_stocks.append({"ticker": ticker, "name": name, "source": "tsetmc"})
+            seen.add(ticker)
+    except Exception:
+        logger.debug("[Symbols] local TSETMC catalog unavailable", exc_info=True)
     return {"ok": True, "total": len(popular_stocks), "items": popular_stocks}
 
 

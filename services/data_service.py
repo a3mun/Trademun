@@ -472,12 +472,17 @@ def fetch_quote(ticker, source="nobitex"):
         except Exception as e:
             logger.debug(f"[Quote] WS forex: {e!r}")
 
-        # ─── fallback به REST (Biquote) ───
+        # ─── fallback به REST (Biquote) با کش کوتاه مشترک بین کاربران ───
+        cache_key = f"quote:{ticker}:{source}"
+        cached = quote_cache.get(cache_key)
+        if cached is not None:
+            return cached
         try:
             from core.forex_fetcher import fetch_forex_ticker
 
             t = fetch_forex_ticker(ticker)
             if t and t.get("price"):
+                quote_cache.set(cache_key, t, 3)
                 return t
         except Exception as e:
             logger.debug(f"[Quote] REST forex: {e!r}")
@@ -495,7 +500,7 @@ def fetch_quote(ticker, source="nobitex"):
         result = None
 
     if result:
-        quote_cache.set(cache_key, result, 1)
+        quote_cache.set(cache_key, result, 3 if source == "tsetmc" else 1)
     return result
 
 

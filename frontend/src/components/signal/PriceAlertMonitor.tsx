@@ -114,20 +114,23 @@ export function PriceAlertMonitor() {
           pairs.set(key, { ticker: alert.ticker, source: alert.source });
         }
 
-        const quotes = await Promise.all(
-          Array.from(pairs.entries()).map(async ([key, pair]) => {
-            try {
-              const response = await api.get("/analyze/quote", { params: pair });
-              const price = Number(response.data?.price);
-              return Number.isFinite(price) && price > 0 ? [key, price] as const : null;
-            } catch {
-              return null;
+        const quoteEntries = Array.from(pairs.entries());
+        const quoteMap = new Map<string, number>();
+        for (let offset = 0; offset < quoteEntries.length; offset += 200) {
+          const chunk = quoteEntries.slice(offset, offset + 200);
+          const response = await api.post("/analyze/quotes", {
+            items: chunk.map(([, pair]) => pair),
+          });
+          for (const item of response.data?.items || []) {
+            const price = Number(item?.price);
+            if (Number.isFinite(price) && price > 0) {
+              quoteMap.set(`${String(item.ticker).toUpperCase()}|${item.source}`, price);
             }
-          }),
-        );
+          }
+          if (!active) return;
+        }
 
         if (!active) return;
-        const quoteMap = new Map(quotes.filter((item): item is readonly [string, number] => item !== null));
         const triggered = alerts.filter((alert) => {
           const price = quoteMap.get(`${alert.ticker.toUpperCase()}|${alert.source}`);
           if (price == null) return false;
@@ -135,21 +138,27 @@ export function PriceAlertMonitor() {
         });
 
         if (!triggered.length) return;
-        const persistedResults = await Promise.allSettled(triggered.map((alert) => {
-          const triggeredPrice = quoteMap.get(`${alert.ticker.toUpperCase()}|${alert.source}`) || alert.targetPrice;
-          return api.post("/notifications/price-alert", {
-            alert_id: alert.id,
-            ticker: alert.ticker,
-            ticker_name: alert.tickerName || alert.ticker,
-            source: alert.source,
-            condition: alert.condition,
-            target_price: alert.targetPrice,
-            triggered_price: triggeredPrice,
+        const persistedIds = new Set<string>();
+        for (let offset = 0; offset < triggered.length; offset += 200) {
+          const chunk = triggered.slice(offset, offset + 200);
+          const response = await api.post("/notifications/price-alerts/batch", {
+            items: chunk.map((alert) => ({
+              alert_id: alert.id,
+              ticker: alert.ticker,
+              ticker_name: alert.tickerName || alert.ticker,
+              source: alert.source,
+              condition: alert.condition,
+              target_price: alert.targetPrice,
+              triggered_price: quoteMap.get(`${alert.ticker.toUpperCase()}|${alert.source}`) || alert.targetPrice,
+            })),
           });
-        }));
-        const persistedAlerts = triggered.filter((_, index) => persistedResults[index].status === "fulfilled");
-        if (!persistedAlerts.length) {
-          setNotice("هشدار فعال شد، اما ثبت آن در مرکز اعلان‌ها انجام نشد؛ هشدار همچنان فعال می‌ماند.");
+          for (const item of response.data?.items || []) {
+            if (item?.alert_id) persistedIds.add(String(item.alert_id));
+          }
+        }
+        const persistedAlerts = triggered.filter((alert) => persistedIds.has(alert.id));
+        if (persistedAlerts.length !== triggered.length) {
+          setNotice("بخشی از هشدارها هنوز در مرکز اعلان ثبت نشده است؛ هشدارهای ذخیره‌شده حذف نمی‌شوند.");
           return;
         }
 
@@ -169,24 +178,15 @@ export function PriceAlertMonitor() {
         }).join(" | ");
         setNotice(`هشدار قیمت فعال شد: ${message}`);
 
-        if ("Notification" in window && Notification.permission === "granted") {
-          try {
-            new Notification("هشدار قیمت تریدمون", {
-              body: message,
-              icon: "/icon-192.png",
-              tag: `trademun-price-alert-${Date.now()}`,
-            });
-          } catch {
-            // اعلان مرکز و اعلان درون صفحه مستقل از اعلان سیستم هستند.
-          }
-        }
+        window.dispatchEvent(new Event("trademun-notifications-updated"));
       } finally {
         checking = false;
       }
     };
 
     void checkAlerts();
-    const interval = window.setInterval(() => void checkAlerts(), CHECK_INTERVAL_MS);
+    const intervalMs = Math.max(CHECK_INTERVAL_MS, Math.ceil(alerts.length / 100) * CHECK_INTERVAL_MS);
+    const interval = window.setInterval(() => void checkAlerts(), intervalMs);
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") void checkAlerts();
     };

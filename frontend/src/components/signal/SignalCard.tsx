@@ -272,24 +272,37 @@ export function SignalCard() {
 
   useEffect(() => {
     if (!loading) return;
+    const waitMs = source === "tsetmc" ? 15_000 : 30_000;
     const timer = setTimeout(() => {
       const cached = getTfData(timeframe);
       if (cached) { setLoading(false); setError(null); }
-      else { setLoading(false); setError("داده‌ی این نماد در این تایم‌فریم در دسترس نیست"); }
-    }, 30_000);
+      else {
+        setLoading(false);
+        setError(source === "tsetmc"
+          ? "قیمت زنده مستقل از تحلیل دریافت می‌شود؛ آماده‌سازی تحلیل بورس بیشتر از حد معمول زمان برد."
+          : "داده‌ی این نماد در این تایم‌فریم در دسترس نیست");
+      }
+    }, waitMs);
     return () => clearTimeout(timer);
-  }, [loading, timeframe, getTfData]);
+  }, [loading, timeframe, source, getTfData]);
 
   // ═══ polling قیمت ═══
   useEffect(() => {
     if (!ticker || !source) return;
     if (!sourceSupportsPair(source, ticker) && source !== "tsetmc") { setPolledPrice(0); return; }
     let cancelled = false;
+    let fetching = false;
     const fetchQuote = async () => {
+      if (cancelled || fetching) return;
+      fetching = true;
       try {
-        const res = await api.get("/analyze/quote", { params: { ticker, source } });
+        const res = await api.get("/analyze/quote", { params: { ticker, source }, timeout: 10000 });
         if (!cancelled && res.data?.price && res.data.price > 0) setPolledPrice(res.data.price);
-      } catch {}
+      } catch {
+        // آخرین قیمت معتبر حفظ می‌شود؛ خطای کوتاه‌مدت نباید کارت را متوقف کند.
+      } finally {
+        fetching = false;
+      }
     };
     fetchQuote();
     const id = setInterval(fetchQuote, 5000);

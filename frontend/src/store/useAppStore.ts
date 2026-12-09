@@ -165,7 +165,7 @@ export const useAppStore = create<AppState>()(
           set({
             source,
             ticker: "BTC-USD",
-            tickerName: "بیت‌کوین / دلار (جهانی)",
+            tickerName: "بیت‌کوین / تتر (جهانی)",
             marketType: "futures" as MarketType,
             timeframe: "۱ ساعت" as Timeframe,
             strategy: "swing" as Strategy,
@@ -420,16 +420,18 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "trademun-store",
-      version: 10, // 🔴 نسخه بالا رفت چون رفتار عوض شد
+      version: 11, // مهاجرت پیش‌فرض نماد به BTC/USDT
       migrate: (persistedState: unknown, version: number) => {
         const previousState =
           persistedState !== null && typeof persistedState === "object"
             ? (persistedState as Partial<AppState>)
             : {};
-        if (version < 10) {
-          return { ...DEFAULTS, ...previousState };
+        const migrated = { ...DEFAULTS, ...previousState };
+        if (version < 11 && migrated.source === "nobitex" && migrated.ticker === "USDT-IRT") {
+          migrated.ticker = "BTC-USD";
+          migrated.tickerName = "بیت‌کوین (USDT)";
         }
-        return previousState;
+        return migrated;
       },
       partialize: (state) => ({
         source: state.source,

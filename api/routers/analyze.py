@@ -10,11 +10,16 @@ Endpointهای تحلیل
 - GET  /analyze/sparkline    → نمودار سبک
 """
 
+import asyncio
 import logging
 import re
 
 from fastapi import APIRouter, HTTPException, Request, Depends
 from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
+
+from api.auth import get_current_user
+from api.models import User
 
 from api.deps import rate_limit_for, require_access
 from api.schemas import (
@@ -191,6 +196,51 @@ async def deep_analyze_endpoint(
         "name": ticker_name or ticker,
         "paragraph": paragraph,
     }
+
+
+class QuoteBatchItem(BaseModel):
+    ticker: str = Field(min_length=1, max_length=40)
+    source: str = Field(min_length=1, max_length=20)
+
+
+class QuoteBatchRequest(BaseModel):
+    items: list[QuoteBatchItem] = Field(min_length=1, max_length=200)
+
+
+@router.post("/quotes")
+async def quote_batch_endpoint(
+    payload: QuoteBatchRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+):
+    """قیمت چند نماد برای پایش هشدارها؛ یک درخواست گروهی با هم‌زمانی کنترل‌شده."""
+    if not user.is_admin:
+        rate_limit_for(request, "quotes_batch", limit=60, window_sec=60)
+
+    allowed_sources = {"nobitex", "bitpin", "wallex", "tabdeal", "forex", "tsetmc"}
+    unique: dict[tuple[str, str], None] = {}
+    for item in payload.items:
+        if item.source not in allowed_sources:
+            raise HTTPException(status_code=400, detail="منبع قیمت نامعتبر است")
+        if not re.fullmatch(r"[\w.\-]{1,40}", item.ticker, flags=re.UNICODE):
+            raise HTTPException(status_code=400, detail="نماد نامعتبر است")
+        unique[(item.ticker, item.source)] = None
+
+    from services.analyzer_service import quote as get_quote
+    semaphore = asyncio.Semaphore(12)
+
+    async def fetch_one(ticker: str, source: str) -> dict:
+        async with semaphore:
+            try:
+                result = await run_in_threadpool(get_quote, ticker=ticker, source=source)
+                price = float(result.get("price") or 0) if result else 0
+                return {"ticker": ticker, "source": source, "price": price if price > 0 else None}
+            except Exception:
+                logger.debug("[QuoteBatch] quote failed for %s/%s", ticker, source, exc_info=True)
+                return {"ticker": ticker, "source": source, "price": None}
+
+    items = await asyncio.gather(*(fetch_one(ticker, source) for ticker, source in unique))
+    return {"ok": True, "items": items}
 
 
 # ═══════════════════════════════════════════════════════════

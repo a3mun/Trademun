@@ -31,13 +31,28 @@ const POPULAR_CRYPTO: SymbolItem[] = [
   { ticker: "SUI-USD", name: "سویی", source: "nobitex" },
   { ticker: "ARB-USD", name: "آربیتروم", source: "nobitex" },
   { ticker: "PEPE-USD", name: "پپه", source: "nobitex" },
+  { ticker: "INJ-USD", name: "اینجکتیو", source: "nobitex" },
+  { ticker: "SEI-USD", name: "سِی", source: "nobitex" },
+  { ticker: "TIA-USD", name: "سلستیا", source: "nobitex" },
+  { ticker: "STX-USD", name: "استکس", source: "nobitex" },
+  { ticker: "IMX-USD", name: "ایمیوتبل ایکس", source: "nobitex" },
+  { ticker: "GRT-USD", name: "گراف", source: "nobitex" },
+  { ticker: "HBAR-USD", name: "هدرا", source: "nobitex" },
+  { ticker: "MKR-USD", name: "میکر", source: "nobitex" },
+  { ticker: "LDO-USD", name: "لیدو دائو", source: "nobitex" },
+  { ticker: "DYDX-USD", name: "دی‌وای‌دی‌ایکس", source: "nobitex" },
+  { ticker: "WIF-USD", name: "داگ‌ویف‌هت", source: "nobitex" },
+  { ticker: "BONK-USD", name: "بونک", source: "nobitex" },
+  { ticker: "ZEC-USD", name: "زی‌کش", source: "nobitex" },
+  { ticker: "QNT-USD", name: "کوانت", source: "nobitex" },
+  { ticker: "JUP-USD", name: "ژوپیتر", source: "nobitex" },
   { ticker: "AAVE-USD", name: "آوه", source: "nobitex" },
   { ticker: "PAXG-USD", name: "پکس گلد", source: "nobitex" },
   { ticker: "XAUT-USD", name: "تتر گلد", source: "nobitex" },
 ];
 
 const POPULAR_FOREX: SymbolItem[] = [
-  { ticker: "BTC-USD", name: "بیت‌کوین / دلار", source: "forex", type: "کریپتو" },
+  { ticker: "BTC-USD", name: "بیت‌کوین / تتر", source: "forex", type: "کریپتو" },
   { ticker: "XAU-USD", name: "انس طلا", source: "forex", type: "کالا" },
   { ticker: "XAG-USD", name: "انس نقره", source: "forex", type: "کالا" },
   { ticker: "USOIL-USD", name: "نفت WTI", source: "forex", type: "کالا" },
@@ -48,6 +63,24 @@ const POPULAR_FOREX: SymbolItem[] = [
   { ticker: "USTEC-USD", name: "نزدک ۱۰۰", source: "forex", type: "شاخص" },
   { ticker: "EUR-USD", name: "یورو/دلار", source: "forex", type: "فارکس" },
   { ticker: "DE30-USD", name: "شاخص دکس آلمان", source: "forex", type: "شاخص" },
+  { ticker: "ETH-USD", name: "اتریوم / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "SOL-USD", name: "سولانا / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "XRP-USD", name: "ریپل / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "BNB-USD", name: "بایننس کوین / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "DOGE-USD", name: "دوج‌کوین / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "ADA-USD", name: "کاردانو / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "AVAX-USD", name: "آوالانچ / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "LINK-USD", name: "چین‌لینک / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "DOT-USD", name: "پولکادات / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "BCH-USD", name: "بیت‌کوین کش / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "LTC-USD", name: "لایت‌کوین / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "TRX-USD", name: "ترون / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "SHIB-USD", name: "شیبا / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "UNI-USD", name: "یونی‌سواپ / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "SUI-USD", name: "سویی / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "ARB-USD", name: "آربیتروم / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "PEPE-USD", name: "پپه / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "AAVE-USD", name: "آوه / تتر", source: "forex", type: "کریپتو" },
 ];
 
 const POPULAR_IRAN_STOCKS: SymbolItem[] = [
@@ -73,6 +106,17 @@ const POPULAR_IRAN_STOCKS: SymbolItem[] = [
   { ticker: "طلا", name: "طلا", source: "tsetmc" },
   { ticker: "عیار", name: "عیار", source: "tsetmc" },
   { ticker: "اهرم", name: "اهرم", source: "tsetmc" },
+  { ticker: "گنج", name: "صندوق سیمای کاردان", source: "tsetmc" },
+  { ticker: "کهربا", name: "صندوق کالای کهربا", source: "tsetmc" },
+  { ticker: "مثقال", name: "صندوق کالای آگاه", source: "tsetmc" },
+  { ticker: "زر", name: "صندوق طلای زر", source: "tsetmc" },
+  { ticker: "ناب", name: "صندوق طلای ناب", source: "tsetmc" },
+  { ticker: "موج", name: "صندوق اهرمی موج فیروزه", source: "tsetmc" },
+  { ticker: "توان", name: "صندوق اهرمی توان", source: "tsetmc" },
+  { ticker: "کارا", name: "صندوق سهامی کارا", source: "tsetmc" },
+  { ticker: "پالایش", name: "صندوق پالایشی یکم", source: "tsetmc" },
+  { ticker: "دارا یکم", name: "صندوق دارا یکم", source: "tsetmc" },
+  { ticker: "کیان", name: "صندوق سهامی کیان", source: "tsetmc" },
 ];
 
 function normalize(text: string): string {
@@ -262,9 +306,9 @@ export function SymbolSelector() {
 
   const handleTabChange = (tab: TabType) => {
     if (tab === "forex") {
-      forceSelectSymbol("BTC-USD", "بیت‌کوین / دلار", "forex");
+      forceSelectSymbol("BTC-USD", "بیت‌کوین / تتر (جهانی)", "forex");
     } else if (tab === "crypto") {
-      forceSelectSymbol("BTC-USD", "بیت‌کوین", "nobitex");
+      forceSelectSymbol("BTC-USD", "بیت‌کوین / تتر", "nobitex");
     } else if (tab === "iran_stocks" && POPULAR_IRAN_STOCKS.length > 0) {
       const s = POPULAR_IRAN_STOCKS[0];
       forceSelectSymbol(s.ticker, s.name, "tsetmc");

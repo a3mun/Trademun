@@ -33,6 +33,10 @@ class PriceAlertEvent(BaseModel):
     triggered_price: float = Field(gt=0)
 
 
+class PriceAlertEvents(BaseModel):
+    items: list[PriceAlertEvent] = Field(min_length=1, max_length=200)
+
+
 class BroadcastCreate(BaseModel):
     title: str = Field(min_length=3, max_length=180)
     body: str = Field(min_length=3, max_length=4000)
@@ -152,6 +156,74 @@ def persist_price_alert(event: PriceAlertEvent, request: Request, user: User = D
         session.rollback()
         row = session.exec(select(AppNotification).where(AppNotification.dedupe_key == dedupe_key)).first()
     return {"ok": True, "id": row.id if row else None, "duplicate": False}
+
+
+@router.post("/notifications/price-alerts/batch")
+def persist_price_alerts_batch(
+    payload: PriceAlertEvents,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """ثبت گروهی هشدارهای فعال‌شده؛ مدیر محدودیت تعداد ندارد."""
+    if not user.is_admin:
+        rate_limit_for(request, "notification_price_alert", limit=60, window_sec=3600)
+
+    dedupe_keys = ["price-alert:" + str(user.id) + ":" + event.alert_id for event in payload.items]
+    existing_rows = session.exec(
+        select(AppNotification).where(AppNotification.dedupe_key.in_(dedupe_keys))
+    ).all()
+    existing_by_key = {row.dedupe_key: row for row in existing_rows}
+    created_rows: list[tuple[str, AppNotification]] = []
+    response_by_alert: dict[str, dict] = {}
+
+    for event, dedupe_key in zip(payload.items, dedupe_keys):
+        existing = existing_by_key.get(dedupe_key)
+        if existing:
+            response_by_alert[event.alert_id] = {"alert_id": event.alert_id, "id": existing.id, "duplicate": True}
+            continue
+        direction = "بالاتر از" if event.condition == "above" else "پایین‌تر از"
+        symbol_name = event.ticker_name.strip() or event.ticker
+        row = AppNotification(
+            user_id=user.id,
+            title="هشدار قیمت فعال شد",
+            body=f"{symbol_name}: قیمت به {event.triggered_price:,.8g} رسید (شرط ثبت‌شده: {direction} {event.target_price:,.8g}).",
+            kind="price_alert",
+            severity="success",
+            dedupe_key=dedupe_key,
+            payload_json=json.dumps({
+                "ticker": event.ticker, "ticker_name": symbol_name, "source": event.source,
+                "condition": event.condition, "target_price": event.target_price,
+                "triggered_price": event.triggered_price, "alert_id": event.alert_id,
+            }, ensure_ascii=False),
+        )
+        session.add(row)
+        created_rows.append((event.alert_id, row))
+
+    try:
+        if created_rows:
+            session.commit()
+            for _, row in created_rows:
+                session.refresh(row)
+    except IntegrityError:
+        session.rollback()
+        existing_rows = session.exec(
+            select(AppNotification).where(AppNotification.dedupe_key.in_(dedupe_keys))
+        ).all()
+        existing_by_key = {row.dedupe_key: row for row in existing_rows}
+        created_rows = []
+
+    for event, dedupe_key in zip(payload.items, dedupe_keys):
+        existing = existing_by_key.get(dedupe_key)
+        if existing:
+            response_by_alert[event.alert_id] = {"alert_id": event.alert_id, "id": existing.id, "duplicate": True}
+        else:
+            for alert_id, created in created_rows:
+                if alert_id == event.alert_id:
+                    response_by_alert[event.alert_id] = {"alert_id": alert_id, "id": created.id, "duplicate": False}
+                    break
+
+    return {"ok": True, "items": list(response_by_alert.values())}
 
 
 @router.get("/admin/notifications/broadcasts")

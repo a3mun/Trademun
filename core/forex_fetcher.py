@@ -15,6 +15,7 @@ import pandas as pd
 from core.utils import parse_number
 
 from core.tz import ensure_utc_index
+from core.forex_symbols import get_global_symbol_map
 
 try:
     from biquote import Biquote
@@ -33,32 +34,14 @@ _TF_TO_BIQUOTE = {
     "روزانه": "1d",
 }
 
-# 🔴 نمادهای فارکس (Biquote → ticker استاندارد)
-# کلید = ticker استاندارد، مقدار = symbol Biquote
-_FOREX_SYMBOLS = {
-    # ترتیب پیش‌فرض بازار جهانی: بیت‌کوین/تتر، سپس انس طلا
-    "BTC-USD": "BTCUSD",
-    "XAU-USD": "XAUUSD",
-    "XAG-USD": "XAGUSD",
-    "USOIL-USD": "USOIL",
-    "UKOIL-USD": "UKOIL",
-    "DXY-USD": "DXY",
-    "US500-USD": "US500",
-    "US30-USD": "US30",
-    "USTEC-USD": "USTEC",
-    "EUR-USD": "EURUSD",
-    "DE30-USD": "DE30",
-}
-
-
 def _to_biquote(ticker: str) -> Optional[str]:
-    """XAU-USD → XAUUSD"""
-    return _FOREX_SYMBOLS.get(ticker.upper())
+    """نماد استاندارد را با نگاشت واحد بازار جهانی به Biquote تبدیل می‌کند."""
+    return get_global_symbol_map().get((ticker or "").upper())
 
 
 def get_forex_symbols() -> dict:
-    """نگاشت ticker → symbol Biquote"""
-    return dict(_FOREX_SYMBOLS)
+    """نگاشت ticker استاندارد به نماد واقعی Biquote."""
+    return get_global_symbol_map()
 
 
 def fetch_forex_candles(

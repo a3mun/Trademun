@@ -53,13 +53,15 @@ export function NotificationCenter() {
       const nextItems: NotificationItem[] = response.data?.items || [];
       const nextIds = new Set(nextItems.map((item) => item.id));
       if (detectNew && lastIdsRef.current) {
-        const fresh = nextItems.find((item) => !lastIdsRef.current?.has(item.id) && !item.is_read);
-        if (fresh) {
-          setAnnouncement(fresh);
+        const freshItems = nextItems.filter((item) => !lastIdsRef.current?.has(item.id) && !item.is_read);
+        if (freshItems.length) {
+          setAnnouncement(freshItems[0]);
           if (systemNotify && "Notification" in window && Notification.permission === "granted") {
-            try {
-              new Notification(fresh.title, { body: fresh.body, icon: "/icon-192.png", tag: "trademun-notification-" + fresh.id });
-            } catch {}
+            for (const fresh of freshItems) {
+              try {
+                new Notification(fresh.title, { body: fresh.body, icon: "/icon-192.png", tag: "trademun-notification-" + fresh.id });
+              } catch {}
+            }
           }
         }
       }
@@ -75,22 +77,33 @@ export function NotificationCenter() {
 
   useEffect(() => {
     const onFocus = () => void loadNotifications(true);
+    const onNotificationsUpdated = () => void loadNotifications(true, true);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void loadNotifications(true);
+    };
     const onAuthChange = () => {
-      lastIdsRef.current = new Set();
+      lastIdsRef.current = null;
       setLoggedIn(Boolean(getToken()));
-      void loadNotifications(true, false);
+      void loadNotifications(false, false);
     };
     setLoggedIn(Boolean(getToken()));
     setPermission("Notification" in window ? Notification.permission : "unsupported");
-    lastIdsRef.current = new Set();
-    void loadNotifications(true, false);
-    const interval = window.setInterval(() => void loadNotifications(true), 30000);
+    lastIdsRef.current = null;
+    // بارگذاری اولیه فقط فهرست را همگام می‌کند؛ اعلان‌های قبلی دوباره پاپ‌آپ نمی‌شوند.
+    void loadNotifications(false, false);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadNotifications(true);
+    }, 30000);
     window.addEventListener("focus", onFocus);
     window.addEventListener("trademun-auth-changed", onAuthChange);
+    window.addEventListener("trademun-notifications-updated", onNotificationsUpdated);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("trademun-auth-changed", onAuthChange);
+      window.removeEventListener("trademun-notifications-updated", onNotificationsUpdated);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [loadNotifications]);
 
@@ -146,7 +159,7 @@ export function NotificationCenter() {
           <Bell className="h-4 w-4" />
           {unread > 0 && <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
         </SheetTrigger>
-        <SheetContent side="left" className="w-full overflow-y-auto border-white/10 bg-[#030712] text-white sm:max-w-md">
+        <SheetContent side="left" className="w-full overflow-y-auto border-white/10 bg-[#051118] text-white sm:max-w-md">
           <SheetHeader className="border-b border-white/10 pb-4">
             <SheetTitle className="flex items-center justify-between gap-2 text-[#d6ad60]">
               <span className="flex items-center gap-2"><Bell className="h-4 w-4" /> مرکز اعلان‌ها</span>
