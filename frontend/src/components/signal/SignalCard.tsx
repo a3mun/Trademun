@@ -602,10 +602,10 @@ export function SignalCard() {
               </TooltipTrigger>
               <TooltipContent><p className="text-[10px]">{wsConnected ? "اتصال زنده فعال" : "اتصال زنده قطع است"}</p></TooltipContent>
             </Tooltip>
-            <button onClick={handleShare} disabled={sharing} className="rounded-md p-1 text-muted-foreground transition-colors hover:text-[#d6ad60] disabled:opacity-50">
+            <button onClick={handleShare} disabled={sharing} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/5 hover:text-[#d6ad60] disabled:opacity-50 sm:h-8 sm:w-8">
               {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
             </button>
-            <button onClick={() => inWatchlist ? removeFromWatchlist(ticker) : addToWatchlist(ticker, tickerName || ticker, source)} className={`rounded-md p-1 transition-colors ${inWatchlist ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}>
+            <button onClick={() => inWatchlist ? removeFromWatchlist(ticker) : addToWatchlist(ticker, tickerName || ticker, source)} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/5 sm:h-8 sm:w-8 ${inWatchlist ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}>
               <Star className={`h-3.5 w-3.5 ${inWatchlist ? "fill-current" : ""}`} />
             </button>
             <PriceAlertButton ticker={ticker} tickerName={tickerName || ticker} source={source} currentPrice={livePrice} />
