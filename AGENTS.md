@@ -25,6 +25,7 @@ Rules:
 - Never infer the deployment branch from the repository default branch. Use only the branch and exact commit explicitly approved for that release.
 - Do not deploy, merge a Draft PR, reset the production checkout, or modify production data without explicit user authorization.
 - Do not use `docker compose down --rmi all`, remove persistent volumes, or run destructive cleanup commands.
+- Before every production deployment, inspect and confirm with the user that the currently running API and Scheduler containers have the same image ID; stop if they differ. `deploy.sh` enforces this preflight before pulling changes.
 - Backend changes must rebuild and update `api` and `scheduler` together because they share one Docker image. Verify both containers use the same image ID after updating.
 - Frontend changes require a production build and a frontend service update.
 - Changes to `api/models.py`, `api/database.py`, migration files, or `docker-compose.yml` require manual review and a verified backup/deployment plan before production pull or deployment.
