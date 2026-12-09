@@ -110,7 +110,7 @@ if [ "$NEED_BACKEND" = true ]; then
     log "API and Scheduler image IDs match: $API_IMAGE"
 
     HEALTHY=false
-    for attempt in $(seq 1 30); do
+    for ((attempt = 1; attempt <= 30; attempt++)); do
         if curl --fail --silent --show-error "$HEALTH_URL" >/tmp/trademun-deploy-health.txt 2>/dev/null; then
             HEALTHY=true
             break
