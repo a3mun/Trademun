@@ -67,17 +67,18 @@ function ClockDisplay() {
   }, []);
 
   return (
-    <div className={`${HEADER_BTN_CLASS} px-2.5 md:px-3 cursor-default`}>
+    <div className={`${HEADER_BTN_CLASS} h-8 gap-1 px-1.5 md:h-9 md:gap-1.5 md:px-3 cursor-default`}>
       <Clock className="h-3 w-3 md:h-3.5 md:w-3.5 text-[#d6ad60]/80" />
 
       <span
-        className="num tabular-nums text-gray-200"
+        className="num tabular-nums text-[10px] text-gray-200 md:text-[11px]"
         style={{ fontFamily: "monospace" }}
       >
-        {time || "--:--:--"}
+        <span className="md:hidden">{time ? time.slice(0, 5) : "--:--"}</span>
+        <span className="hidden md:inline">{time || "--:--:--"}</span>
       </span>
 
-      <span className="text-[9px] text-gray-500">TEH</span>
+      <span className="hidden text-[9px] text-gray-500 md:inline">TEH</span>
     </div>
   );
 }
