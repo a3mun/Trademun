@@ -260,7 +260,7 @@ export function Scanner() {
         {/* انتخاب صرافی */}
         <div className="space-y-1.5">
           <p className="text-[10px] font-medium text-gray-500">صرافی</p>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-3 gap-2 min-[420px]:grid-cols-5">
             {SOURCES.map((s) => {
               const meta = SOURCE_BY_KEY[s.key];
               const isActive = scanSource === s.key;
@@ -309,7 +309,7 @@ export function Scanner() {
         {/* حالت اسکن */}
         <div className="space-y-1.5">
           <p className="text-[10px] font-medium text-gray-500">حالت اسکن</p>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 min-[420px]:grid-cols-4">
             {(["all", "active", "pre_breakout", "dump"] as ScanMode[]).map((m) => {
               const isActive = scanMode === m;
               const meta = MODE_LABELS[m];
@@ -391,8 +391,8 @@ export function Scanner() {
         )}
 
         {/* جدول نتایج */}
-        <div className="overflow-hidden rounded-xl border border-white/5">
-          <Table className="w-full text-xs">
+        <div className="overflow-x-auto rounded-xl border border-white/5">
+          <Table className="w-full min-w-[420px] text-xs">
             <TableHeader className="bg-white/5">
               <TableRow className="border-white/5">
                 <TableHead className="w-[30%] py-2 text-right text-[10px] font-medium text-gray-400">نماد</TableHead>
