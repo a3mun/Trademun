@@ -451,8 +451,8 @@ export function Header() {
             </AnimatePresence>
           </div>
 
-          {/* ساعت؛ در موبایل قبل از زنگوله و در دسکتاپ بعد از حساب */}
-          <div className="order-first md:order-4">
+          {/* ساعت فقط در نمایشگرهای دسکتاپ */}
+          <div className="hidden md:block md:order-4">
             <ClockDisplay />
           </div>
 
