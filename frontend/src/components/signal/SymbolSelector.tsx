@@ -129,67 +129,6 @@ function normalize(text: string): string {
 
 type TabType = "crypto" | "forex" | "iran_stocks";
 
-const FOREX_SET = new Set([
-  "BTCUSD-USD",
-  "XAU-USD",
-  "XAG-USD",
-  "UKOIL-USD",
-  "DXY-USD",
-  "US500-USD",
-  "US30-USD",
-  "USTEC-USD",
-  "EUR-USD",
-  "DE30-USD",
-]);
-
-function isTickerForex(ticker: string): boolean {
-  return FOREX_SET.has(ticker);
-}
-
-function getCryptoSymbol(ticker: string): string {
-  const base = ticker.split("-")[0]?.toUpperCase() || ticker.toUpperCase();
-  const aliases: Record<string, string> = {
-    USDT: "USDT",
-    BTC: "BTC",
-    BTCUSD: "BTC/USD",
-    XAUT: "XAU",
-    PAXG: "PAXG",
-    SOL: "SOL",
-    XRP: "XRP",
-    DOGE: "DOGE",
-    ETH: "ETH",
-    BNB: "BNB",
-  };
-  return aliases[base] || base.slice(0, 5);
-}
-
-function SymbolMark({
-  ticker,
-  variant = "crypto",
-}: {
-  ticker: string;
-  variant?: "crypto" | "stock";
-}) {
-  const label =
-    variant === "stock"
-      ? ticker.slice(0, 3)
-      : ticker === "BTC-IRT"
-        ? "BTC-IRT"
-        : getCryptoSymbol(ticker);
-
-  return (
-    <div
-      className={`flex h-6 min-w-8 max-w-12 shrink-0 items-center justify-center rounded-md border px-1 text-[9px] font-bold leading-none ${
-        variant === "stock"
-          ? "border-white/10 bg-white/5 text-gray-300"
-          : "border-[#d6ad60]/15 bg-[#d6ad60]/10 text-[#d6ad60]"
-      }`}
-    >
-      <span className="truncate">{label}</span>
-    </div>
-  );
-}
-
 export function SymbolSelector() {
   const {
     ticker,
