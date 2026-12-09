@@ -100,7 +100,7 @@ desktop.ini
 
 # ??? Temporary / Generated Files ???
 response.json
-test_*.py
+/test_*.py
 signal_audit_report.json
 trademun_signals_*.json
 structure.txt
