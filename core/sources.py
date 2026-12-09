@@ -27,6 +27,8 @@ def detect_source_for_ticker(ticker: str) -> str:
 
     # 🔴 فارکس، کالا، شاخص (Biquote)
     if upper in (
+        "BTC-USD",
+        "BTCUSD-USD",
         "XAU-USD",
         "XAG-USD",
         "USOIL-USD",
