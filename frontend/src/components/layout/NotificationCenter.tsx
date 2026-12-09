@@ -55,7 +55,7 @@ export function NotificationCenter() {
         const fresh = nextItems.find((item) => !lastIdsRef.current?.has(item.id) && !item.is_read);
         if (fresh) {
           setAnnouncement(fresh);
-          if ("Notification" in window && Notification.permission === "granted" && document.visibilityState === "visible") {
+          if ("Notification" in window && Notification.permission === "granted") {
             try {
               new Notification(fresh.title, { body: fresh.body, icon: "/icon-192.png", tag: "trademun-notification-" + fresh.id });
             } catch {}
