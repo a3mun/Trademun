@@ -128,8 +128,25 @@ export function PageAtmosphere() {
 
   return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
+      {scene === "market" && (
+        <svg className="tm-home-depth-grid" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <pattern id="tm-home-grid-pattern" width="64" height="64" patternUnits="userSpaceOnUse">
+              <path d="M64 0 H0 V64" fill="none" stroke="#8da0a8" strokeWidth="0.8" opacity="0.22" />
+              <circle cx="0" cy="0" r="1.3" fill="#b9c3c6" opacity="0.22" />
+            </pattern>
+          </defs>
+          <rect width="1000" height="700" fill="url(#tm-home-grid-pattern)" />
+          <g fill="none" stroke="#9eabb0" strokeWidth="1" opacity="0.11">
+            <path d="M0 470 H1000 M0 535 H1000 M0 610 H1000 M0 690 H1000" />
+            <path d="M500 390 L0 700 M500 390 L125 700 M500 390 L250 700 M500 390 L375 700 M500 390 L625 700 M500 390 L750 700 M500 390 L875 700 M500 390 L1000 700" />
+          </g>
+        </svg>
+      )}
       <svg className="tm-scene-drawing" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid meet">
-        <SceneDrawing scene={scene} />
+        <g className="tm-scene-motion">
+          <SceneDrawing scene={scene} />
+        </g>
       </svg>
       <div className="tm-atmosphere-vignette" />
     </div>
