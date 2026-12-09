@@ -1446,3 +1446,57 @@ body[data-trademun-scene] main select {
   .tm-footer-neural-pulses,
   .tm-footer-neural-nodes { animation: none !important; }
 }
+
+
+/* Footer network refinement — expand the central hexagon outward, then fade to clear edges. */
+.tm-compact-footer { background: rgba(5, 17, 24, .94); }
+.tm-footer-neural {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: .38;
+  pointer-events: none;
+}
+.tm-footer-neural-facets {
+  fill: rgba(199, 181, 137, .045);
+  opacity: .48;
+  animation: tm-footer-facets 34s ease-in-out infinite alternate;
+}
+.tm-footer-neural-links {
+  fill: none;
+  stroke: rgba(199, 181, 137, .38);
+  stroke-width: 1.05;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tm-footer-neural-pulses {
+  fill: none;
+  stroke: rgba(214, 173, 96, .58);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-dasharray: 3 46;
+  animation: tm-footer-neural-flow 30s linear infinite;
+}
+.tm-footer-neural-nodes {
+  fill: #c7b58b;
+  opacity: .42;
+  animation: tm-footer-neural-pulse 11s ease-in-out infinite alternate;
+}
+@media (max-width: 640px) {
+  .tm-footer-neural {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: .30;
+  }
+  .tm-footer-neural-facets { opacity: .40; }
+  .tm-footer-neural-links { stroke-width: .95; }
+  .tm-footer-neural-pulses { stroke-width: 1.1; }
+  .tm-footer-neural-nodes { opacity: .34; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-footer-neural-facets,
+  .tm-footer-neural-pulses,
+  .tm-footer-neural-nodes { animation: none !important; }
+}
