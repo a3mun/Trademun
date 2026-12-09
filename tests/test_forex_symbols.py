@@ -1,4 +1,4 @@
-from core import forex_symbols
+from core import forex_symbols, sources
 
 
 def test_btc_usdt_is_first_global_default(monkeypatch):
@@ -25,3 +25,11 @@ def test_wti_is_removed_from_supported_global_catalog(monkeypatch):
     monkeypatch.setattr(forex_symbols, "_get_shared_biquote_symbols", lambda: ("BTCUSDT",))
     items = forex_symbols.get_global_market_symbols()
     assert all(item["ticker"] != "USOIL-USD" for item in items)
+
+
+def test_btc_global_pairs_are_detected_and_kept_on_forex():
+    for ticker in ("BTC-USD", "BTCUSD-USD"):
+        assert sources.detect_source_for_ticker(ticker) == "forex"
+        resolved_ticker, resolved_source, _ = sources.resolve_symbol_and_source(ticker, "forex")
+        assert resolved_ticker == ticker
+        assert resolved_source == "forex"
