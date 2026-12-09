@@ -220,7 +220,7 @@ export function Footer() {
 
       {/* ═══════════════ فوتر ═══════════════ */}
       <footer className="tm-glass-footer tm-compact-footer relative isolate mt-6 overflow-hidden border-t">
-        <svg className="tm-footer-neural" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <svg className="tm-footer-neural" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
             <radialGradient id="tm-footer-fade">
               <stop offset="0%" stopColor="white" stopOpacity=".96" />
@@ -233,50 +233,55 @@ export function Footer() {
             </mask>
           </defs>
           <g mask="url(#tm-footer-network-mask)">
-            <g className="tm-footer-neural-facets">
-              <path d="M600 78 L663 114 L663 186 L600 222 L537 186 L537 114 Z" />
-              <path d="M600 105 L639 127.5 L639 172.5 L600 195 L561 172.5 L561 127.5 Z" />
-              <path d="M561 127.5 L510 98 L459 127.5 L459 172.5 L561 172.5 Z" />
-              <path d="M639 127.5 L690 98 L741 127.5 L741 172.5 L639 172.5 Z" />
-              <path d="M600 105 L570 57 L600 27 L630 57 Z" />
-              <path d="M600 195 L570 243 L600 273 L630 243 Z" />
-              <path d="M459 127.5 L408 98 L357 127.5 L357 172.5 L459 172.5 Z" />
-              <path d="M741 127.5 L792 98 L843 127.5 L843 172.5 L741 172.5 Z" />
-              <path d="M510 98 L480 57 L510 27 L540 57 Z" />
-              <path d="M690 98 L660 57 L690 27 L720 57 Z" />
-              <path d="M510 202 L480 243 L510 273 L540 243 Z" />
-              <path d="M690 202 L660 243 L690 273 L720 243 Z" />
+            {/* Core: one clear hexagonal neuron with a visible signal path. */}
+            <g className="tm-footer-core">
+              <path d="M600 118 L628 134 L628 166 L600 182 L572 166 L572 134 Z" />
             </g>
+
+            {/* First ring: six separate gold hexagons, edge-to-edge without overlap. */}
+            <g className="tm-footer-ring-gold">
+              <path d="M600 70 L628 86 L628 118 L600 134 L572 118 L572 86 Z" />
+              <path d="M642 94 L670 110 L670 142 L642 158 L614 142 L614 110 Z" />
+              <path d="M642 142 L670 158 L670 190 L642 206 L614 190 L614 158 Z" />
+              <path d="M600 166 L628 182 L628 214 L600 230 L572 214 L572 182 Z" />
+              <path d="M558 142 L586 158 L586 190 L558 206 L530 190 L530 158 Z" />
+              <path d="M558 94 L586 110 L586 142 L558 158 L530 142 L530 110 Z" />
+            </g>
+
+            {/* Second ring: smaller, pale graphite hexagons with progressively softer edges. */}
+            <g className="tm-footer-ring-outer">
+              <path d="M600 22 L620 33.5 L620 56.5 L600 68 L580 56.5 L580 33.5 Z" />
+              <path d="M684 46 L704 57.5 L704 80.5 L684 92 L664 80.5 L664 57.5 Z" />
+              <path d="M726 94 L746 105.5 L746 128.5 L726 140 L706 128.5 L706 105.5 Z" />
+              <path d="M726 142 L746 153.5 L746 176.5 L726 188 L706 176.5 L706 153.5 Z" />
+              <path d="M684 190 L704 201.5 L704 224.5 L684 236 L664 224.5 L664 201.5 Z" />
+              <path d="M600 214 L620 225.5 L620 248.5 L600 260 L580 248.5 L580 225.5 Z" />
+              <path d="M516 190 L536 201.5 L536 224.5 L516 236 L496 224.5 L496 201.5 Z" />
+              <path d="M474 142 L494 153.5 L494 176.5 L474 188 L454 176.5 L454 153.5 Z" />
+              <path d="M474 94 L494 105.5 L494 128.5 L474 140 L454 128.5 L454 105.5 Z" />
+              <path d="M516 46 L536 57.5 L536 80.5 L516 92 L496 80.5 L496 57.5 Z" />
+              <path d="M642 46 L662 57.5 L662 80.5 L642 92 L622 80.5 L622 57.5 Z" />
+              <path d="M558 214 L578 225.5 L578 248.5 L558 260 L538 248.5 L538 225.5 Z" />
+            </g>
+
+            {/* Connections are independent of cell outlines, so no doubled or crossed hexagons. */}
             <g className="tm-footer-neural-links">
-              <path d="M600 78 L663 114 L663 186 L600 222 L537 186 L537 114 Z" />
-              <path d="M600 78 L600 27 M663 114 L741 127.5 M663 186 L741 172.5 M600 222 L600 273 M537 186 L459 172.5 M537 114 L459 127.5" />
-              <path d="M600 105 L639 127.5 L639 172.5 L600 195 L561 172.5 L561 127.5 Z" />
-              <path d="M561 127.5 L510 98 L459 127.5 L459 172.5 L561 172.5" />
-              <path d="M639 127.5 L690 98 L741 127.5 L741 172.5 L639 172.5" />
-              <path d="M600 105 L570 57 L600 27 L630 57 Z M600 195 L570 243 L600 273 L630 243 Z" />
-              <path d="M459 127.5 L408 98 L357 127.5 L357 172.5 L459 172.5" />
-              <path d="M741 127.5 L792 98 L843 127.5 L843 172.5 L741 172.5" />
-              <path d="M510 98 L480 57 L510 27 L540 57 M690 98 L660 57 L690 27 L720 57" />
-              <path d="M510 202 L480 243 L510 273 L540 243 M690 202 L660 243 L690 273 L720 243" />
-              <path d="M357 127.5 L306 105 L255 135 M843 127.5 L894 105 L945 135" />
-              <path d="M408 98 L357 57 L306 75 M792 98 L843 57 L894 75" />
-              <path d="M408 202 L357 243 L306 225 M792 202 L843 243 L894 225" />
+              <path d="M600 118 L600 102 M628 134 L642 126 M628 166 L642 174 M600 182 L600 198 M572 166 L558 174 M572 134 L558 126" />
+              <path d="M600 70 L600 22 M670 110 L684 92 M670 190 L684 190 M600 230 L600 260 M530 190 L516 190 M530 110 L516 92" />
+              <path d="M642 94 L684 46 M642 206 L684 236 M558 206 L516 236 M558 94 L516 46 M726 118 L790 118 M726 164 L790 164 M474 118 L410 118 M474 164 L410 164" />
             </g>
-            <path className="tm-footer-neural-pulses" d="M561 127.5 L600 105 L639 127.5 L639 172.5 L600 195 L561 172.5 Z" />
+
+            {/* Animated electrical flow remains concentrated in the core and first ring. */}
+            <path className="tm-footer-neural-pulses" d="M600 118 L628 134 L628 166 L600 182 L572 166 L572 134 Z" />
+            <path className="tm-footer-ring-pulses" d="M600 70 L628 86 L628 118 L600 134 L572 118 L572 86 Z M642 94 L670 110 L670 142 L642 158 L614 142 L614 110 Z" />
+
             <g className="tm-footer-neural-nodes">
-              <circle cx="600" cy="78" r="2.5" /><circle cx="663" cy="114" r="2.2" />
-              <circle cx="663" cy="186" r="2.2" /><circle cx="600" cy="222" r="2.5" />
-              <circle cx="537" cy="186" r="2.2" /><circle cx="537" cy="114" r="2.2" />
-              <circle cx="600" cy="105" r="2.2" /><circle cx="639" cy="127.5" r="1.9" />
-              <circle cx="639" cy="172.5" r="1.9" /><circle cx="600" cy="195" r="2.2" />
-              <circle cx="561" cy="172.5" r="1.9" /><circle cx="561" cy="127.5" r="1.9" />
-              <circle cx="510" cy="98" r="1.8" /><circle cx="459" cy="127.5" r="1.7" />
-              <circle cx="459" cy="172.5" r="1.7" /><circle cx="690" cy="98" r="1.8" />
-              <circle cx="741" cy="127.5" r="1.7" /><circle cx="741" cy="172.5" r="1.7" />
-              <circle cx="600" cy="27" r="1.6" /><circle cx="600" cy="273" r="1.6" />
-              <circle cx="357" cy="127.5" r="1.5" /><circle cx="357" cy="172.5" r="1.5" />
-              <circle cx="843" cy="127.5" r="1.5" /><circle cx="843" cy="172.5" r="1.5" />
-              <circle cx="255" cy="135" r="1.3" /><circle cx="945" cy="135" r="1.3" />
+              <circle cx="600" cy="118" r="2.8" /><circle cx="628" cy="134" r="2.3" />
+              <circle cx="628" cy="166" r="2.3" /><circle cx="600" cy="182" r="2.8" />
+              <circle cx="572" cy="166" r="2.3" /><circle cx="572" cy="134" r="2.3" />
+              <circle cx="600" cy="70" r="2.2" /><circle cx="642" cy="94" r="2" />
+              <circle cx="642" cy="142" r="2" /><circle cx="600" cy="166" r="2.2" />
+              <circle cx="558" cy="142" r="2" /><circle cx="558" cy="94" r="2" />
             </g>
           </g>
         </svg>
