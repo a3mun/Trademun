@@ -44,8 +44,8 @@ interface CachedScan {
 }
 const scanCache = new Map<string, CachedScan>();
 
-function getCacheKey(source: Source, timeframe: string, mode: string, mt: string): string {
-  return `${source}:${timeframe}:${mode}:${mt}`;
+function getCacheKey(source: Source, timeframe: string, mode: string, mt: string, riskProfile: string): string {
+  return `${source}:${timeframe}:${mode}:${mt}:${riskProfile}`;
 }
 
 type ScanMode = "all" | "pre_breakout" | "dump" | "active";
@@ -84,6 +84,7 @@ export function Scanner() {
   const [lastScanTime, setLastScanTime] = useState<string | null>(null);
   const [remainingScans, setRemainingScans] = useState<number>(DAILY_LIMIT);
   const [isAdmin, setIsAdmin] = useState(false);
+  const scanRequestIdRef = useRef(0);
 
   useEffect(() => {
     const syncAdmin = () => setIsAdmin(Boolean(getUser()?.is_admin));
@@ -99,7 +100,7 @@ export function Scanner() {
 
   // 🔴 بررسی کش با تغییر تنظیمات
   useEffect(() => {
-    const cacheKey = getCacheKey(scanSource, scanTf, scanMode, "futures");
+    const cacheKey = getCacheKey(scanSource, scanTf, scanMode, "futures", riskProfile);
     const cached = scanCache.get(cacheKey);
     
     if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
@@ -113,11 +114,13 @@ export function Scanner() {
       setCacheHit(false);
       setLastScanTime(null);
     }
-  }, [scanSource, scanTf, scanMode, cacheVersion]); // cacheVersion برای رفرش بعد از پاک کردن کش
+    scanRequestIdRef.current += 1;
+    setLoading(false);
+  }, [scanSource, scanTf, scanMode, riskProfile, cacheVersion]); // تغییر تنظیمات، پاسخ اسکن قبلی را نامعتبر می‌کند
 
   // 🔴 اسکن
   const handleScan = useCallback(() => {
-    const cacheKey = getCacheKey(scanSource, scanTf, scanMode, "futures");
+    const cacheKey = getCacheKey(scanSource, scanTf, scanMode, "futures", riskProfile);
     const cached = scanCache.get(cacheKey);
 
     // اگر کش معتبر است، آن را نمایش بده و سهمیه را کم نکن
@@ -135,6 +138,7 @@ export function Scanner() {
       return;
     }
 
+    const requestId = ++scanRequestIdRef.current;
     setLoading(true);
     setError(null);
     setCacheHit(false);
@@ -150,6 +154,7 @@ export function Scanner() {
       scan_mode: scanMode,
     })
       .then((res) => {
+        if (requestId !== scanRequestIdRef.current) return;
         const now = Date.now();
         setData(res.data);
         setError(null);
@@ -159,6 +164,7 @@ export function Scanner() {
         setLastScanTime(new Date(now).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" }));
       })
       .catch((err) => {
+        if (requestId !== scanRequestIdRef.current) return;
         setData(null);
         const status = err.response?.status;
         if (status === 429) {
@@ -168,7 +174,9 @@ export function Scanner() {
           setError("اسکن ناموفق بود — لطفاً دوباره تلاش کنید");
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (requestId === scanRequestIdRef.current) setLoading(false);
+      });
   }, [scanSource, scanTf, scanMode, riskProfile, remainingScans, isAdmin]);
 
   // 🔴 پاک کردن کش
