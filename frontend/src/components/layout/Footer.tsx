@@ -220,25 +220,43 @@ export function Footer() {
 
       {/* ═══════════════ فوتر ═══════════════ */}
       <footer className="tm-glass-footer tm-compact-footer relative isolate mt-6 overflow-hidden border-t">
-        <svg className="tm-footer-neural" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+        <svg className="tm-footer-neural" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <defs>
-            <pattern id="tm-footer-network" width="160" height="150" patternUnits="userSpaceOnUse">
-              <path className="tm-footer-neural-links" d="M0 42 L38 14 L82 48 L126 20 L160 46 M0 112 L42 78 L82 48 L112 104 L160 76 M38 14 L42 78 M82 48 L112 104 M126 20 L160 76 M42 78 L0 112 M112 104 L160 136 M0 42 L42 78 L112 104 L160 136" />
-              <path className="tm-footer-neural-facets" d="M0 42 L38 14 L82 48 L42 78 Z M82 48 L126 20 L160 46 L112 104 Z M42 78 L82 48 L112 104 L0 112 Z M112 104 L160 76 L160 136 Z" />
-              <g className="tm-footer-neural-nodes">
-                <circle cx="0" cy="42" r="1.8" /><circle cx="38" cy="14" r="2" />
-                <circle cx="82" cy="48" r="2.2" /><circle cx="126" cy="20" r="1.8" />
-                <circle cx="160" cy="46" r="1.8" /><circle cx="42" cy="78" r="2" />
-                <circle cx="112" cy="104" r="2.2" /><circle cx="160" cy="76" r="1.8" />
-                <circle cx="0" cy="112" r="1.7" /><circle cx="160" cy="136" r="1.8" />
-              </g>
-            </pattern>
-            <pattern id="tm-footer-pulses" width="160" height="150" patternUnits="userSpaceOnUse">
-              <path className="tm-footer-neural-pulses" d="M0 42 L38 14 L82 48 L126 20 L160 46 M0 112 L42 78 L82 48 L112 104 L160 76 M38 14 L82 48 L126 20 M42 78 L112 104 L160 136" />
-            </pattern>
+            <radialGradient id="tm-footer-fade">
+              <stop offset="0%" stopColor="white" stopOpacity=".95" />
+              <stop offset="42%" stopColor="white" stopOpacity=".72" />
+              <stop offset="100%" stopColor="black" stopOpacity="0" />
+            </radialGradient>
+            <mask id="tm-footer-network-mask">
+              <rect width="1200" height="300" fill="url(#tm-footer-fade)" />
+            </mask>
           </defs>
-          <rect width="1200" height="300" fill="url(#tm-footer-network)" />
-          <rect width="1200" height="300" fill="url(#tm-footer-pulses)" />
+          <g mask="url(#tm-footer-network-mask)">
+            <g className="tm-footer-neural-facets">
+              <path d="M600 98 L646 125 L646 175 L600 202 L554 175 L554 125 Z" />
+              <path d="M554 125 L505 101 L480 145 L554 175 Z" />
+              <path d="M646 125 L695 101 L720 145 L646 175 Z" />
+              <path d="M600 98 L579 57 L621 57 Z" />
+              <path d="M600 202 L579 243 L621 243 Z" />
+            </g>
+            <g className="tm-footer-neural-links">
+              <path d="M600 98 L646 125 L646 175 L600 202 L554 175 L554 125 Z" />
+              <path d="M554 125 L505 101 L480 145 L554 175" />
+              <path d="M646 125 L695 101 L720 145 L646 175" />
+              <path d="M600 98 L579 57 L621 57 Z M600 202 L579 243 L621 243 Z" />
+              <path d="M505 101 L554 125 M505 101 L554 175 M695 101 L646 125 M695 101 L646 175" />
+            </g>
+            <path className="tm-footer-neural-pulses" d="M554 125 L600 98 L646 125 L646 175 L600 202 L554 175 Z" />
+            <g className="tm-footer-neural-nodes">
+              <circle cx="600" cy="98" r="2.2" /><circle cx="646" cy="125" r="2" />
+              <circle cx="646" cy="175" r="2" /><circle cx="600" cy="202" r="2.2" />
+              <circle cx="554" cy="175" r="2" /><circle cx="554" cy="125" r="2" />
+              <circle cx="505" cy="101" r="1.8" /><circle cx="480" cy="145" r="1.6" />
+              <circle cx="695" cy="101" r="1.8" /><circle cx="720" cy="145" r="1.6" />
+              <circle cx="579" cy="57" r="1.6" /><circle cx="621" cy="57" r="1.6" />
+              <circle cx="579" cy="243" r="1.6" /><circle cx="621" cy="243" r="1.6" />
+            </g>
+          </g>
         </svg>
         <div className="container relative z-10 mx-auto px-4 py-4 md:py-5">
           {/* ═══════ موبایل ═══════ */}
