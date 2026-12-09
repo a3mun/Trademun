@@ -95,9 +95,14 @@ function SceneDrawing({ scene }: { scene: string }) {
 
 export function PageAtmosphere() {
   const pathname = usePathname() || "/";
+  const isLogin = pathname.startsWith("/login");
   const scene = getScene(pathname);
 
   useEffect(() => {
+    if (isLogin) {
+      delete document.body.dataset.trademunScene;
+      return;
+    }
     document.body.dataset.trademunScene = scene;
 
     const updateScrollDepth = () => {
@@ -117,11 +122,12 @@ export function PageAtmosphere() {
         delete document.body.dataset.trademunScene;
       }
     };
-  }, [scene]);
+  }, [isLogin, scene]);
+
+  if (isLogin) return null;
 
   return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
-      <div className="tm-atmosphere-grid" />
       <svg className="tm-scene-drawing" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid meet">
         <SceneDrawing scene={scene} />
       </svg>
