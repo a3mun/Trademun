@@ -223,8 +223,9 @@ export function Footer() {
         <svg className="tm-footer-neural" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <defs>
             <radialGradient id="tm-footer-fade">
-              <stop offset="0%" stopColor="white" stopOpacity=".95" />
-              <stop offset="42%" stopColor="white" stopOpacity=".72" />
+              <stop offset="0%" stopColor="white" stopOpacity=".96" />
+              <stop offset="34%" stopColor="white" stopOpacity=".72" />
+              <stop offset="72%" stopColor="white" stopOpacity=".22" />
               <stop offset="100%" stopColor="black" stopOpacity="0" />
             </radialGradient>
             <mask id="tm-footer-network-mask">
@@ -233,28 +234,43 @@ export function Footer() {
           </defs>
           <g mask="url(#tm-footer-network-mask)">
             <g className="tm-footer-neural-facets">
-              <path d="M600 98 L646 125 L646 175 L600 202 L554 175 L554 125 Z" />
-              <path d="M554 125 L505 101 L480 145 L554 175 Z" />
-              <path d="M646 125 L695 101 L720 145 L646 175 Z" />
-              <path d="M600 98 L579 57 L621 57 Z" />
-              <path d="M600 202 L579 243 L621 243 Z" />
+              <path d="M600 105 L639 127.5 L639 172.5 L600 195 L561 172.5 L561 127.5 Z" />
+              <path d="M561 127.5 L510 98 L459 127.5 L459 172.5 L561 172.5 Z" />
+              <path d="M639 127.5 L690 98 L741 127.5 L741 172.5 L639 172.5 Z" />
+              <path d="M600 105 L570 57 L600 27 L630 57 Z" />
+              <path d="M600 195 L570 243 L600 273 L630 243 Z" />
+              <path d="M459 127.5 L408 98 L357 127.5 L357 172.5 L459 172.5 Z" />
+              <path d="M741 127.5 L792 98 L843 127.5 L843 172.5 L741 172.5 Z" />
+              <path d="M510 98 L480 57 L510 27 L540 57 Z" />
+              <path d="M690 98 L660 57 L690 27 L720 57 Z" />
+              <path d="M510 202 L480 243 L510 273 L540 243 Z" />
+              <path d="M690 202 L660 243 L690 273 L720 243 Z" />
             </g>
             <g className="tm-footer-neural-links">
-              <path d="M600 98 L646 125 L646 175 L600 202 L554 175 L554 125 Z" />
-              <path d="M554 125 L505 101 L480 145 L554 175" />
-              <path d="M646 125 L695 101 L720 145 L646 175" />
-              <path d="M600 98 L579 57 L621 57 Z M600 202 L579 243 L621 243 Z" />
-              <path d="M505 101 L554 125 M505 101 L554 175 M695 101 L646 125 M695 101 L646 175" />
+              <path d="M600 105 L639 127.5 L639 172.5 L600 195 L561 172.5 L561 127.5 Z" />
+              <path d="M561 127.5 L510 98 L459 127.5 L459 172.5 L561 172.5" />
+              <path d="M639 127.5 L690 98 L741 127.5 L741 172.5 L639 172.5" />
+              <path d="M600 105 L570 57 L600 27 L630 57 Z M600 195 L570 243 L600 273 L630 243 Z" />
+              <path d="M459 127.5 L408 98 L357 127.5 L357 172.5 L459 172.5" />
+              <path d="M741 127.5 L792 98 L843 127.5 L843 172.5 L741 172.5" />
+              <path d="M510 98 L480 57 L510 27 L540 57 M690 98 L660 57 L690 27 L720 57" />
+              <path d="M510 202 L480 243 L510 273 L540 243 M690 202 L660 243 L690 273 L720 243" />
+              <path d="M357 127.5 L306 105 L255 135 M843 127.5 L894 105 L945 135" />
+              <path d="M408 98 L357 57 L306 75 M792 98 L843 57 L894 75" />
+              <path d="M408 202 L357 243 L306 225 M792 202 L843 243 L894 225" />
             </g>
-            <path className="tm-footer-neural-pulses" d="M554 125 L600 98 L646 125 L646 175 L600 202 L554 175 Z" />
+            <path className="tm-footer-neural-pulses" d="M561 127.5 L600 105 L639 127.5 L639 172.5 L600 195 L561 172.5 Z" />
             <g className="tm-footer-neural-nodes">
-              <circle cx="600" cy="98" r="2.2" /><circle cx="646" cy="125" r="2" />
-              <circle cx="646" cy="175" r="2" /><circle cx="600" cy="202" r="2.2" />
-              <circle cx="554" cy="175" r="2" /><circle cx="554" cy="125" r="2" />
-              <circle cx="505" cy="101" r="1.8" /><circle cx="480" cy="145" r="1.6" />
-              <circle cx="695" cy="101" r="1.8" /><circle cx="720" cy="145" r="1.6" />
-              <circle cx="579" cy="57" r="1.6" /><circle cx="621" cy="57" r="1.6" />
-              <circle cx="579" cy="243" r="1.6" /><circle cx="621" cy="243" r="1.6" />
+              <circle cx="600" cy="105" r="2.2" /><circle cx="639" cy="127.5" r="1.9" />
+              <circle cx="639" cy="172.5" r="1.9" /><circle cx="600" cy="195" r="2.2" />
+              <circle cx="561" cy="172.5" r="1.9" /><circle cx="561" cy="127.5" r="1.9" />
+              <circle cx="510" cy="98" r="1.8" /><circle cx="459" cy="127.5" r="1.7" />
+              <circle cx="459" cy="172.5" r="1.7" /><circle cx="690" cy="98" r="1.8" />
+              <circle cx="741" cy="127.5" r="1.7" /><circle cx="741" cy="172.5" r="1.7" />
+              <circle cx="600" cy="27" r="1.6" /><circle cx="600" cy="273" r="1.6" />
+              <circle cx="357" cy="127.5" r="1.5" /><circle cx="357" cy="172.5" r="1.5" />
+              <circle cx="843" cy="127.5" r="1.5" /><circle cx="843" cy="172.5" r="1.5" />
+              <circle cx="255" cy="135" r="1.3" /><circle cx="945" cy="135" r="1.3" />
             </g>
           </g>
         </svg>
