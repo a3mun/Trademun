@@ -168,7 +168,7 @@ export function OrderBookPanel() {
         </div>
       </CardHeader>
 
-      <CardContent className="flex min-h-0 flex-1 flex-col justify-evenly gap-1 px-3 pb-2 pt-1">
+      <CardContent className="flex min-h-0 flex-1 flex-col justify-evenly gap-0.5 px-3 pb-1.5 pt-1">
         {/* فشار خرید و فروش */}
         <div className="flex shrink-0 items-center gap-2">
           <span
@@ -198,14 +198,14 @@ export function OrderBookPanel() {
 
         {/* اطلاعات تکمیلی */}
         <div className="grid shrink-0 grid-cols-3 gap-1 text-[9px] min-w-0 w-full">
-          <div className="min-w-0 rounded-md border border-white/[0.07] bg-[#08141d] px-1 py-1 text-center shadow-[inset_1px_1px_2px_rgba(0,0,0,0.28),inset_-1px_-1px_2px_rgba(255,255,255,0.025)]">
-            <p className="mb-0.5 text-gray-500 truncate">اسپرد</p>
-            <p className="num font-bold text-gray-200 tabular-nums truncate">
+          <div className="min-w-0 rounded-md border border-white/[0.07] bg-[#08141d] px-1 py-0.5 text-center shadow-[inset_1px_1px_2px_rgba(0,0,0,0.28),inset_-1px_-1px_2px_rgba(255,255,255,0.025)]">
+            <p className="mb-0 text-gray-500 truncate">اسپرد</p>
+            <p className="num font-bold text-gray-200 tabular-nums leading-tight truncate">
               {data.spread_pct.toFixed(3)}%
             </p>
           </div>
 
-          <div className="min-w-0 rounded-md border border-white/[0.06] bg-white/[0.035] px-1 py-1 text-center">
+          <div className="min-w-0 rounded-md border border-white/[0.06] bg-white/[0.035] px-1 py-0.5 text-center">
             <p className="mb-0.5 text-gray-500 truncate">نقدینگی</p>
             <p className={`font-bold truncate ${liqColor}`}>{liq}</p>
           </div>
