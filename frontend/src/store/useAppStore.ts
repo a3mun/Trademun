@@ -20,7 +20,7 @@ interface WsSignal {
   ticker: string;
   timeframe: string;
   source: string;
-  data: any;
+  data: unknown;
   receivedAt: number;
 }
 
@@ -420,11 +420,15 @@ export const useAppStore = create<AppState>()(
     {
       name: "trademun-store",
       version: 10, // 🔴 نسخه بالا رفت چون رفتار عوض شد
-      migrate: (persistedState: any, version: number) => {
+      migrate: (persistedState: unknown, version: number) => {
+        const previousState =
+          persistedState !== null && typeof persistedState === "object"
+            ? (persistedState as Partial<AppState>)
+            : {};
         if (version < 10) {
-          return { ...DEFAULTS, ...persistedState };
+          return { ...DEFAULTS, ...previousState };
         }
-        return persistedState;
+        return previousState;
       },
       partialize: (state) => ({
         source: state.source,
