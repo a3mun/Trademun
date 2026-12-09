@@ -71,6 +71,10 @@ const FOREX_SET = new Set([
   "DE30-USD",
 ]);
 
+function isTickerForex(ticker: string): boolean {
+  return FOREX_SET.has(ticker);
+}
+
 // نماد متنی ارز دیجیتال، بدون لوگو
 function getCryptoSymbol(ticker: string): string {
   const base = ticker.split("-")[0]?.toUpperCase() || ticker.toUpperCase();
