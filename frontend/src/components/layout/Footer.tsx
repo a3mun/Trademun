@@ -96,7 +96,7 @@ function CopyrightInfo({ year }: { year: string }) {
       </span>
 
       <div
-        className="mt-1 flex flex-wrap items-center justify-center gap-1 border-t border-white/5 px-3 pt-2 text-[9px] text-gray-500 sm:text-[10px]"
+        className="mt-1 flex flex-wrap items-center justify-center gap-1 border-t border-white/5 px-3 pt-1.5 text-[9px] text-gray-500 sm:text-[10px]"
         dir="rtl"
       >
         <span>
@@ -219,16 +219,29 @@ export function Footer() {
       )}
 
       {/* ═══════════════ فوتر ═══════════════ */}
-      <footer className="tm-glass-footer mt-8 border-t">
-        <div className="container mx-auto px-4 py-6 md:py-7">
+      <footer className="tm-glass-footer tm-compact-footer relative isolate mt-6 overflow-hidden border-t">
+        <svg className="tm-footer-neural" viewBox="0 0 1440 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <g className="tm-footer-neural-links">
+            <path d="M70 190 L220 120 L370 166 L520 82 L690 128 L840 58 L1010 112 L1170 48 L1370 104" />
+            <path d="M220 120 L270 42 L430 28 L520 82 L610 18 L840 58 L930 198 L1090 168 L1240 220" />
+          </g>
+          <g className="tm-footer-neural-nodes">
+            <circle cx="70" cy="190" r="3"/><circle cx="220" cy="120" r="4"/><circle cx="370" cy="166" r="3"/>
+            <circle cx="520" cy="82" r="4"/><circle cx="690" cy="128" r="3"/><circle cx="840" cy="58" r="4"/>
+            <circle cx="1010" cy="112" r="3"/><circle cx="1170" cy="48" r="4"/><circle cx="1370" cy="104" r="3"/>
+            <circle cx="270" cy="42" r="2.5"/><circle cx="430" cy="28" r="2.5"/><circle cx="610" cy="18" r="2.5"/>
+            <circle cx="930" cy="198" r="3"/><circle cx="1090" cy="168" r="3"/><circle cx="1240" cy="220" r="2.5"/>
+          </g>
+        </svg>
+        <div className="container relative z-10 mx-auto px-4 py-4 md:py-5">
           {/* ═══════ موبایل ═══════ */}
-          <div className="flex flex-col items-center gap-4 text-center md:hidden">
+          <div className="flex flex-col items-center gap-3 text-center md:hidden">
             <Link href="/" className="block">
               <AnimatedLogo
-                width={145}
-                height={90}
-                imgWidth={125}
-                imgHeight={78}
+                width={116}
+                height={72}
+                imgWidth={102}
+                imgHeight={64}
               />
             </Link>
 
@@ -279,10 +292,10 @@ export function Footer() {
             <div className="col-span-4 flex flex-col items-start gap-1">
               <Link href="/" className="block">
                 <AnimatedLogo
-                  width={160}
-                  height={105}
-                  imgWidth={140}
-                  imgHeight={92}
+                  width={132}
+                  height={86}
+                  imgWidth={116}
+                  imgHeight={76}
                 />
               </Link>
               <p className="text-[11px] font-medium leading-7">
@@ -344,7 +357,7 @@ export function Footer() {
           </div>
 
           {/* کپی‌رایت */}
-          <div className="mt-5 border-t border-white/5 pt-4">
+          <div className="mt-3 border-t border-white/5 pt-3">
             <CopyrightInfo year={year} />
           </div>
         </div>
