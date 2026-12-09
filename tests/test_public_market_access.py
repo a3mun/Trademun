@@ -89,7 +89,7 @@ def test_guest_websocket_starts_quote_producer_only():
 
 
 def test_private_analysis_routes_have_server_side_access_guard():
-    protected_paths = {"/analyze", "/analyze/multi", "/analyze/deep", "/analyze/multi-stream"}
+    protected_paths = {"/analyze", "/analyze/multi", "/analyze/deep", "/analyze/sparkline", "/analyze/multi-stream"}
     found = set()
     for route in analyze_router.router.routes:
         if getattr(route, "path", None) in protected_paths:
