@@ -45,19 +45,10 @@ export function PriceAlertButton({
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 6000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
-  const symbolKey = `${ticker.toUpperCase()}|${source}`;
   const tickerAlerts = useMemo(
     () => alerts.filter((alert) => alert.ticker.toUpperCase() === ticker.toUpperCase()),
     [alerts, ticker],
-  );
-  const sourceAlerts = useMemo(
-    () => tickerAlerts.filter((alert) => alert.source === source),
-    [tickerAlerts, source],
   );
   const trackedSymbols = useMemo(
     () => new Set(alerts.map((alert) => alert.ticker.toUpperCase())),
@@ -112,36 +103,6 @@ export function PriceAlertButton({
       setNotice("ذخیره هشدارها در این مرورگر امکان‌پذیر نیست.");
     }
   }, [alerts, loaded, storageKey]);
-
-  useEffect(() => {
-    if (!loaded || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
-    const triggered = sourceAlerts.filter((alert) =>
-      alert.condition === "above"
-        ? currentPrice >= alert.targetPrice
-        : currentPrice <= alert.targetPrice
-    );
-    if (!triggered.length) return;
-
-    const triggeredIds = new Set(triggered.map((alert) => alert.id));
-    setAlerts((previous) => previous.filter((alert) => !triggeredIds.has(alert.id)));
-
-    const message = triggered
-      .map((alert) => `${alert.tickerName}: قیمت به ${formatPrice(currentPrice)} رسید.`)
-      .join(" ");
-    setNotice(message);
-
-    if ("Notification" in window && Notification.permission === "granted") {
-      try {
-        new Notification("هشدار قیمت تریدمون", {
-          body: message,
-          icon: "/icon-192.png",
-          tag: `trademun-price-${symbolKey}`,
-        });
-      } catch {
-        // هشدار داخل صفحه همچنان نمایش داده می‌شود.
-      }
-    }
-  }, [currentPrice, loaded, sourceAlerts, symbolKey]);
 
   const saveAlert = async () => {
     setError("");
@@ -275,7 +236,6 @@ export function PriceAlertButton({
             )}
 
             {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
-            {notice && <p role="status" className="text-xs leading-5 text-emerald-300">{notice}</p>}
 
             <div className="flex gap-2 pt-1">
               <Button type="button" onClick={saveAlert} disabled={!loaded || !ticker} className="flex-1 bg-[#d6ad60] text-sm font-bold text-[#07111f] hover:bg-[#e1bd78]">
@@ -291,11 +251,6 @@ export function PriceAlertButton({
           </div>
         </DialogContent>
       </Dialog>
-      {notice && (
-        <div role="status" aria-live="polite" className="fixed bottom-20 left-4 z-[90] max-w-[min(90vw,24rem)] rounded-xl border border-[#d6ad60]/25 bg-[#051118] px-4 py-3 text-xs leading-6 text-slate-200 shadow-xl">
-          {notice}
-        </div>
-      )}
     </>
   );
 }

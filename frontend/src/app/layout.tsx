@@ -8,6 +8,7 @@ import { BottomNav } from "@/components/ui/bottom-nav";
 import { MaintenanceGuard } from "@/components/layout/MaintenanceGuard";
 import { PageAtmosphere } from "@/components/layout/PageAtmosphere";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { PriceAlertMonitor } from "@/components/signal/PriceAlertMonitor";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],
@@ -172,6 +173,7 @@ export default function RootLayout({
                   {children}
                   <PageViewTracker />
                   <BottomNav />
+                  <PriceAlertMonitor />
                 </TooltipProvider>
               </SignalDataProvider>
             </WebSocketProvider>
