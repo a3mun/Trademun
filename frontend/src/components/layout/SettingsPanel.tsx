@@ -155,7 +155,7 @@ export function SettingsPanel() {
           </CardTitle>
           <div className="mt-0.5 flex flex-wrap items-center gap-1">
             <span className="rounded border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-1.5 py-0.5 text-[7px] font-extrabold text-[#d6ad60]">
-              {strategyLabel}
+              {isTsetmc ? "تحلیل روزانه" : strategyLabel}
             </span>
             <span className="rounded border border-white/5 bg-white/5 px-1.5 py-0.5 text-[7px] font-extrabold text-gray-300">
               {marketLabel}
@@ -332,6 +332,7 @@ export function SettingsPanel() {
             </p>
           )}
 
+          {!isTsetmc && (
           {/* ═══ ۴. استراتژی ═══ */}
           <div className="space-y-1.5">
             <label className="flex items-center justify-between text-[10px] font-medium text-gray-400">
@@ -392,6 +393,8 @@ export function SettingsPanel() {
               })}
             </div>
           </div>
+
+          )}
 
           {/* ═══ ۵. نوع بازار ═══ */}
           <div className="space-y-1.5">
