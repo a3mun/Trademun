@@ -1107,3 +1107,110 @@ body[data-trademun-scene] main select {
     will-change: auto;
   }
 }
+
+
+/* Page-specific technical line art + a restrained neural-network motif. */
+.tm-scene-drawing {
+  display: block !important;
+  z-index: 1;
+  width: min(52vw, 650px);
+  height: min(62vh, 560px);
+  top: 10%;
+  right: 1%;
+  color: #a9b9b4;
+  opacity: .038 !important;
+  pointer-events: none;
+  filter: none;
+}
+.tm-scene-motion {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tm-scene-breathe 24s ease-in-out infinite alternate;
+}
+@keyframes tm-scene-breathe {
+  from { transform: translate3d(-4px, 3px, 0) scale(.985); }
+  to { transform: translate3d(5px, -5px, 0) scale(1.015); }
+}
+.tm-neural-mesh {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: .035;
+}
+.tm-neural-links {
+  fill: none;
+  stroke: rgba(111, 171, 166, .72);
+  stroke-width: 1;
+  stroke-dasharray: 3 10;
+  animation: tm-neural-flow 34s linear infinite;
+}
+.tm-neural-nodes {
+  fill: #d6ad60;
+  opacity: .72;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tm-neural-pulse 8s ease-in-out infinite alternate;
+}
+@keyframes tm-neural-flow {
+  to { stroke-dashoffset: -130; }
+}
+@keyframes tm-neural-pulse {
+  from { opacity: .42; }
+  to { opacity: .82; }
+}
+
+/* Slightly stronger depth separation without increasing visual density. */
+.tm-floating-candles .candle-plane--far {
+  animation-duration: 46s;
+  opacity: .065;
+  filter: blur(3px);
+}
+.tm-floating-candles .candle-plane--mid {
+  animation-duration: 36s;
+  opacity: .115;
+  filter: blur(1.1px);
+}
+.tm-floating-candles .candle-plane--near {
+  animation-duration: 30s;
+  opacity: .09;
+  filter: blur(.2px);
+}
+@keyframes tm-candle-depth-far {
+  from { transform: translate3d(-8px, 9px, 0) scale(.48); }
+  to { transform: translate3d(9px, -8px, 0) scale(.66); }
+}
+@keyframes tm-candle-depth-mid {
+  from { transform: translate3d(9px, 11px, 0) scale(.78); }
+  to { transform: translate3d(-10px, -11px, 0) scale(1.04); }
+}
+@keyframes tm-candle-depth-near {
+  from { transform: translate3d(-11px, 13px, 0) scale(1.14, .92); }
+  to { transform: translate3d(13px, -10px, 0) scale(1.42, 1.1); }
+}
+.tm-coin-plane--far { animation-duration: 50s; }
+.tm-coin-plane--near { animation-duration: 38s; }
+
+@media (max-width: 640px) {
+  .tm-scene-drawing {
+    width: 78vw;
+    height: 48vh;
+    top: 14%;
+    right: -9vw;
+    opacity: .026 !important;
+  }
+  .tm-neural-mesh { opacity: .022; }
+  .tm-floating-candles .candle-plane--far { opacity: .045; }
+  .tm-floating-candles .candle-plane--mid { opacity: .078; }
+  .tm-floating-candles .candle-plane--near { opacity: .055; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-scene-motion,
+  .tm-neural-links,
+  .tm-neural-nodes {
+    animation: none !important;
+  }
+}
