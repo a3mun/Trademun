@@ -59,6 +59,7 @@ export function NotificationBroadcastPanel() {
     setPublishing(true);
     try {
       await api.post("/admin/notifications/broadcasts", { title: title.trim(), body: body.trim(), severity });
+      window.dispatchEvent(new Event("trademun-notifications-updated"));
       setTitle("");
       setBody("");
       setConfirming(false);
