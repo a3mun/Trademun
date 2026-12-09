@@ -211,12 +211,13 @@ export function Marquee() {
         data?: { prices?: Record<string, unknown> } | Record<string, unknown>;
       };
       const nestedData = payload?.data;
-      const p =
+      const p: Record<string, unknown> = (
         payload?.prices ??
         (nestedData && "prices" in nestedData
           ? nestedData.prices
           : nestedData) ??
-        {};
+        {}
+      ) as Record<string, unknown>;
 
       const asPrice = (value: unknown): number | null => {
         if (typeof value === "number") {
