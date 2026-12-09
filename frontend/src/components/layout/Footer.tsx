@@ -14,8 +14,8 @@ import {
   Ticket,
 } from "lucide-react";
 
-const VERSION = "2.1.1";
-const UPDATE_DATE = "1405/09/18";
+const VERSION = "V2.1.02";
+const UPDATE_DATE = "۱۴۰۵/۰۹/۱۸";
 const DISCLAIMER_KEY = "trademun_hide_disclaimer_forever";
 
 const quickLinks = [
@@ -100,7 +100,7 @@ function CopyrightInfo({ year }: { year: string }) {
       >
         <span>
           نسخه نرم‌افزار{" "}
-          <span className="font-semibold text-[#d6ad60]">{VERSION}</span>
+          <span className="font-semibold text-[#d6ad60]" dir="ltr">{VERSION}</span>
         </span>
         <span className="mx-1 text-gray-600">·</span>
         <span>به‌روزرسانی {UPDATE_DATE}</span>
