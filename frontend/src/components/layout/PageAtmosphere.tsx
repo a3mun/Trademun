@@ -150,6 +150,44 @@ export function PageAtmosphere() {
           <path d="M720 270 L-80 900 M720 270 L320 900 M720 270 L920 900 M720 270 L1520 900 M0 590 Q720 520 1440 590 M0 790 Q720 720 1440 790" />
         </g>
       </svg>
+      <svg className="tm-floating-candles" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g className="candle-plane candle-plane--far" transform="translate(0 0) scale(1.12)">
+          <g className="candle-wick" fill="none">
+            <path className="candle-up" d="M170 160 V292 M170 190 V258 M520 90 V250 M520 130 V210 M1130 130 V310 M1130 180 V270" />
+            <path className="candle-down" d="M310 80 V230 M310 120 V194 M890 70 V220 M890 112 V184 M1280 250 V420 M1280 292 V372" />
+          </g>
+          <rect className="candle-up" x="162" y="202" width="16" height="46" rx="2" />
+          <rect className="candle-up" x="512" y="148" width="16" height="58" rx="2" />
+          <rect className="candle-up" x="1122" y="202" width="16" height="52" rx="2" />
+          <rect className="candle-down" x="302" y="132" width="16" height="48" rx="2" />
+          <rect className="candle-down" x="882" y="122" width="16" height="42" rx="2" />
+          <rect className="candle-down" x="1272" y="310" width="16" height="48" rx="2" />
+        </g>
+        <g className="candle-plane candle-plane--mid">
+          <g fill="none" className="candle-wick">
+            <path className="candle-up" d="M90 480 V650 M90 520 V610 M430 360 V520 M430 390 V485 M1010 430 V620 M1010 470 V570 M1370 510 V690" />
+            <path className="candle-down" d="M250 390 V560 M250 430 V520 M700 300 V470 M700 340 V430 M1190 390 V560" />
+          </g>
+          <rect className="candle-up" x="82" y="540" width="16" height="60" rx="2" />
+          <rect className="candle-up" x="422" y="410" width="16" height="58" rx="2" />
+          <rect className="candle-up" x="1002" y="490" width="16" height="64" rx="2" />
+          <rect className="candle-up" x="1362" y="560" width="16" height="62" rx="2" />
+          <rect className="candle-down" x="242" y="445" width="16" height="52" rx="2" />
+          <rect className="candle-down" x="692" y="350" width="16" height="64" rx="2" />
+          <rect className="candle-down" x="1182" y="430" width="16" height="58" rx="2" />
+        </g>
+        <g className="candle-plane candle-plane--near">
+          <g fill="none" className="candle-wick">
+            <path className="candle-up" d="M350 660 V820 M350 690 V785 M820 570 V760 M820 610 V720 M1240 650 V830" />
+            <path className="candle-down" d="M570 600 V760 M570 630 V720 M1080 590 V760" />
+          </g>
+          <rect className="candle-up" x="342" y="700" width="16" height="62" rx="2" />
+          <rect className="candle-up" x="812" y="630" width="16" height="66" rx="2" />
+          <rect className="candle-up" x="1232" y="690" width="16" height="68" rx="2" />
+          <rect className="candle-down" x="562" y="640" width="16" height="56" rx="2" />
+          <rect className="candle-down" x="1072" y="630" width="16" height="58" rx="2" />
+        </g>
+      </svg>
       {scene === "market" && (
         <svg className="tm-home-depth-grid" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
           <defs>
