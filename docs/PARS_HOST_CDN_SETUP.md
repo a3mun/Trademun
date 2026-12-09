@@ -5,7 +5,7 @@
 ## سیاست کش در مبدأ
 
 - صفحه اصلی `https://trademun.ir/`: مقدار `s-maxage=300`، یعنی ۵ دقیقه کش در CDN و `stale-while-revalidate=3600` برای تازه‌سازی پس‌زمینه.
-- فایل‌های نسخه‌دار Next.js در `/_next/static/*`: یک سال با `immutable`؛ نام فایل‌ها دارای هش نسخه است.
+- فایل‌های نسخه‌دار Next.js در `/_next/static/*`: خود Next.js هدر یک‌ساله `immutable` می‌فرستد؛ نام فایل‌ها دارای هش نسخه است و در تنظیمات برنامه هدر سفارشی روی این مسیر اعمال نمی‌شود.
 - فایل‌های عمومی `/fonts/*`، `/images/*`، `/icons/*`، `/crypto-icons/*`، `/logos/*`، فایل‌های `icon-*`، تصویر OG، favicon و manifest: یک روز در مرورگر و هفت روز در CDN.
 - مسیرهای `/login`، `/dashboard/*`، `/admin/*`، `/subscription/*` و `/payment-result`: بدون کش.
 - تمام پاسخ‌های `api.trademun.ir`: دارای `Cache-Control: private, no-store`.
