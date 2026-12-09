@@ -918,7 +918,9 @@ def fear_greed(ticker, source="nobitex"):
 def quote(ticker, source="nobitex"):
     # fetch_quote already handles TSETMC live quote and its historical fallback.
     # Avoid a second identical live request when the first request fails.
-    return fetch_quote(ticker, source)
+    is_iranian_stock = bool(ticker) and not ticker[0].isascii()
+    effective_source = "tsetmc" if is_iranian_stock else source
+    return fetch_quote(ticker, effective_source)
 
 
 def sparkline(
