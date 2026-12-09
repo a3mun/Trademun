@@ -197,22 +197,22 @@ export function OrderBookPanel() {
         </div>
 
         {/* اطلاعات تکمیلی */}
-        <div className="grid shrink-0 grid-cols-3 gap-1 text-[9px] min-w-0 w-full">
-          <div className="min-w-0 rounded-md border border-white/[0.07] bg-[#08141d] px-1 py-0.5 text-center shadow-[inset_1px_1px_2px_rgba(0,0,0,0.28),inset_-1px_-1px_2px_rgba(255,255,255,0.025)]">
-            <p className="mb-0 truncate text-[8px] leading-tight text-gray-500">اسپرد</p>
-            <p className="num truncate text-[10px] font-bold leading-tight text-gray-200 tabular-nums">
+        <div className="grid w-full min-w-0 shrink-0 grid-cols-3 gap-0.5 text-[9px]">
+          <div className="min-w-0 rounded-md border border-white/[0.07] bg-[#08141d] px-0.5 py-0.5 text-center shadow-[inset_1px_1px_2px_rgba(0,0,0,0.28),inset_-1px_-1px_2px_rgba(255,255,255,0.025)]">
+            <p className="mb-0 truncate text-[clamp(7px,1.9vw,8px)] leading-tight text-gray-500">اسپرد</p>
+            <p className="num truncate text-[clamp(8px,2.2vw,9px)] font-bold leading-tight text-gray-200 tabular-nums">
               {data.spread_pct.toFixed(3)}%
             </p>
           </div>
 
           <div className="min-w-0 rounded-md border border-white/[0.06] bg-white/[0.035] px-1 py-0.5 text-center">
-            <p className="mb-0 truncate text-[8px] leading-tight text-gray-500">نقدینگی</p>
-            <p className={`truncate text-[10px] font-bold leading-tight ${liqColor}`}>{liq}</p>
+            <p className="mb-0 truncate text-[clamp(7px,1.9vw,8px)] leading-tight text-gray-500">نقدینگی</p>
+            <p className={`truncate text-[clamp(8px,2.2vw,9px)] font-bold leading-tight ${liqColor}`}>{liq}</p>
           </div>
 
           <div className="min-w-0 rounded-md border border-white/[0.06] bg-white/[0.035] px-1 py-0.5 text-center">
-            <p className="mb-0 truncate text-[8px] leading-tight text-gray-500">دیوار سفارش</p>
-            <p className="truncate text-[10px] font-bold leading-tight text-gray-200">
+            <p className="mb-0 truncate text-[clamp(7px,1.9vw,8px)] leading-tight text-gray-500">دیوار سفارش</p>
+            <p className="truncate text-[clamp(8px,2.2vw,9px)] font-bold leading-tight text-gray-200">
               {data.wall
                 ? data.wall.side === "bid"
                   ? "خرید"
