@@ -159,12 +159,12 @@ export const useAppStore = create<AppState>()(
         const currentSource = get().source as string;
         const newSource = source as string;
 
-        // اگر forex انتخاب شد، خودکار برو روی طلا
+        // اگر بازار جهانی انتخاب شد، بیت‌کوین/تتر نماد پیش‌فرض باشد
         if (newSource === "forex") {
           set({
             source,
-            ticker: "XAU-USD",
-            tickerName: "🥇 انس طلا",
+            ticker: "BTC-USD",
+            tickerName: "بیت‌کوین / تتر (جهانی)",
             marketType: "futures" as MarketType,
             timeframe: "۱ ساعت" as Timeframe,
             strategy: "swing" as Strategy,
