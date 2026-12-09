@@ -34,7 +34,7 @@ const CATEGORIES_BY_SOURCE: Record<string, string> = {
 };
 
 const CACHE_TTL_MS = 300_000; // ۵ دقیقه
-const DAILY_LIMIT = 20;
+const DAILY_LIMIT = 10;
 
 interface CachedScan {
   data: ScanResponse;
@@ -132,7 +132,7 @@ export function Scanner() {
 
     // محدودیت روزانه
     if (remainingScans <= 0) {
-      setError("محدودیت اسکن روزانه پر شده — فردا ساعت ۱۲ شب ریست میشه");
+      setError("محدودیت ۱۰ اسکن در بازه ۲۴ ساعته پر شده — بعد از پایان این بازه دوباره فعال می‌شود");
       return;
     }
 
@@ -163,7 +163,7 @@ export function Scanner() {
         setData(null);
         const status = err.response?.status;
         if (status === 429) {
-          setError("محدودیت اسکن روزانه پر شده — فردا ساعت ۱۲ شب ریست میشه");
+          setError("محدودیت ۱۰ اسکن در بازه ۲۴ ساعته پر شده — بعد از پایان این بازه دوباره فعال می‌شود");
           setRemainingScans(0);
         } else {
           setError("اسکن ناموفق بود — لطفاً دوباره تلاش کنید");
