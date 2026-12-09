@@ -107,6 +107,10 @@ export function PriceAlertButton({
   const saveAlert = async () => {
     setError("");
     const target = Number(targetPrice);
+    if (!storageKey) {
+      setError("برای ثبت هشدار ابتدا وارد حساب کاربری شوید.");
+      return;
+    }
     if (!Number.isFinite(target) || target <= 0) {
       setError("یک قیمت معتبر و بزرگ‌تر از صفر وارد کنید.");
       return;
@@ -148,7 +152,7 @@ export function PriceAlertButton({
       permissionMessage = "هشدار ذخیره شد.";
     }
 
-    setAlerts((previous) => [...previous, {
+    const nextAlerts = [...alerts, {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       ticker,
       source,
@@ -156,13 +160,29 @@ export function PriceAlertButton({
       condition,
       targetPrice: target,
       createdAt: Date.now(),
-    }]);
+    }];
+    setAlerts(nextAlerts);
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(nextAlerts));
+      window.dispatchEvent(new Event("trademun-price-alerts-changed"));
+    } catch {
+      setNotice("هشدار ثبت شد، اما ذخیره‌سازی محلی در دسترس نیست.");
+    }
     setTargetPrice("");
     setNotice(permissionMessage);
   };
 
   const removeAlert = (id: string) => {
-    setAlerts((previous) => previous.filter((alert) => alert.id !== id));
+    const nextAlerts = alerts.filter((alert) => alert.id !== id);
+    setAlerts(nextAlerts);
+    if (storageKey) {
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(nextAlerts));
+        window.dispatchEvent(new Event("trademun-price-alerts-changed"));
+      } catch {
+        setNotice("حذف هشدار در مرورگر ذخیره نشد.");
+      }
+    }
   };
 
   return (
@@ -236,9 +256,10 @@ export function PriceAlertButton({
             )}
 
             {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+            {notice && <p role="status" className="text-xs leading-5 text-emerald-300">{notice}</p>}
 
             <div className="flex gap-2 pt-1">
-              <Button type="button" onClick={saveAlert} disabled={!loaded || !ticker} className="flex-1 bg-[#d6ad60] text-sm font-bold text-[#07111f] hover:bg-[#e1bd78]">
+              <Button type="button" onClick={saveAlert} disabled={!loaded || !storageKey || !ticker} className="flex-1 bg-[#d6ad60] text-sm font-bold text-[#07111f] hover:bg-[#e1bd78]">
                 ثبت هشدار
               </Button>
               <Button type="button" variant="outline" onClick={() => setOpen(false)} className="border-white/15 text-sm text-slate-300 hover:bg-white/5">

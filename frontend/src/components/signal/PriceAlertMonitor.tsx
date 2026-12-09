@@ -76,9 +76,11 @@ export function PriceAlertMonitor() {
     loadAlerts();
     window.addEventListener("trademun-auth-changed", loadAlerts);
     window.addEventListener("storage", loadAlerts);
+    window.addEventListener("trademun-price-alerts-changed", loadAlerts);
     return () => {
       window.removeEventListener("trademun-auth-changed", loadAlerts);
       window.removeEventListener("storage", loadAlerts);
+      window.removeEventListener("trademun-price-alerts-changed", loadAlerts);
     };
   }, []);
 
