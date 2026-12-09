@@ -38,7 +38,8 @@ interface TfCacheEntry {
 // ⚠️ فقط روی data (تحلیل) اثر داره، نه روی livePrice.
 const TF_CACHE_TTL_MS = 300_000;
 
-// 🔴 لیست نمادهای فارکس (یک‌جا تعریف شده تا تکرار نشه)
+// BTC-USD بین بازار کریپتو و جهانی مشترک است؛ منبع انتخاب‌شده باید تعیین‌کننده باشد.
+// نمادهای اختصاصی جهانی در این مجموعه هستند تا BTC در حالت نوبیتکس اشتباه route نشود.
 const FOREX_TICKERS = new Set([
   "XAU-USD", "XAG-USD", "USOIL-USD", "UKOIL-USD",
   "DXY-USD", "US500-USD", "US30-USD", "USTEC-USD",
