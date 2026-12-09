@@ -94,15 +94,15 @@ export function NotificationBroadcastPanel() {
         <h3 className="flex items-center gap-2 text-sm font-bold text-white"><Bell className="h-4 w-4 text-[#d6ad60]" /> انتشار اطلاعیه جدید</h3>
         <label className="block space-y-1.5 text-xs text-gray-300">
           عنوان پیام
-          <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={180} placeholder="عنوان کوتاه و روشن" className="border-white/10 bg-[#030d13] text-white" />
+          <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={180} placeholder="عنوان کوتاه و روشن" className="border-white/10 bg-[#07111f] text-white" />
         </label>
         <label className="block space-y-1.5 text-xs text-gray-300">
           متن پیام
-          <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={4000} rows={5} placeholder="متن اطلاعیه برای همه کاربران..." className="w-full resize-y rounded-md border border-white/10 bg-[#030d13] p-3 text-sm leading-6 text-white outline-none focus:border-[#d6ad60]/50" />
+          <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={4000} rows={5} placeholder="متن اطلاعیه برای همه کاربران..." className="w-full resize-y rounded-md border border-white/10 bg-[#07111f] p-3 text-sm leading-6 text-white outline-none focus:border-[#d6ad60]/50" />
         </label>
         <label className="block max-w-xs space-y-1.5 text-xs text-gray-300">
           اهمیت پیام
-          <select value={severity} onChange={(event) => setSeverity(event.target.value as Broadcast["severity"])} className="h-10 w-full rounded-md border border-white/10 bg-[#030d13] px-3 text-sm text-white">
+          <select value={severity} onChange={(event) => setSeverity(event.target.value as Broadcast["severity"])} className="h-10 w-full rounded-md border border-white/10 bg-[#07111f] px-3 text-sm text-white">
             <option value="info">عادی</option>
             <option value="important">مهم</option>
             <option value="critical">ضروری</option>
