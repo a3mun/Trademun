@@ -43,6 +43,7 @@ export function PriceAlertButton({
   const [targetPrice, setTargetPrice] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const tickerAlerts = useMemo(
     () => alerts.filter((alert) => alert.ticker.toUpperCase() === ticker.toUpperCase()),
@@ -58,6 +59,7 @@ export function PriceAlertButton({
       setLoaded(false);
       setAlerts([]);
       const user = getUser();
+      setIsAdmin(Boolean(user?.is_admin));
       const identity = String(user?.id ?? user?.phone ?? "local");
       const key = `${STORAGE_KEY}:${identity}`;
       setStorageKey(key);
@@ -119,11 +121,11 @@ export function PriceAlertButton({
       setError("یک قیمت معتبر و بزرگ‌تر از صفر وارد کنید.");
       return;
     }
-    if (tickerAlerts.length >= MAX_ALERTS_PER_SYMBOL) {
+    if (!isAdmin && tickerAlerts.length >= MAX_ALERTS_PER_SYMBOL) {
       setError("برای هر نماد حداکثر دو هشدار می‌توانید ثبت کنید.");
       return;
     }
-    if (!trackedSymbols.has(ticker.toUpperCase()) && trackedSymbols.size >= MAX_SYMBOLS) {
+    if (!isAdmin && !trackedSymbols.has(ticker.toUpperCase()) && trackedSymbols.size >= MAX_SYMBOLS) {
       setError("هم‌زمان می‌توانید برای حداکثر پنج نماد هشدار فعال داشته باشید.");
       return;
     }
@@ -218,7 +220,7 @@ export function PriceAlertButton({
           <div className="space-y-3">
             <div className="rounded-lg border border-white/10 bg-black/10 p-3 text-xs text-slate-300">
               قیمت فعلی: <span className="num font-bold text-white" dir="ltr">{currentPrice > 0 ? formatPrice(currentPrice) : "—"}</span>
-              <span className="mt-1 block text-[11px] text-slate-500">حداکثر دو هشدار برای هر نماد و پنج نماد به‌صورت هم‌زمان.</span>
+              <span className="mt-1 block text-[11px] text-slate-500">{isAdmin ? "برای حساب مدیر محدودیت تعداد هشدار وجود ندارد." : "حداکثر دو هشدار برای هر نماد و پنج نماد به‌صورت هم‌زمان."}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
