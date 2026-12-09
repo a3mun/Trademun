@@ -754,28 +754,28 @@ export function SignalCard() {
 
           {/* نقطه ورود و خروج پله‌ای */}
           {(data.suggested_entry || data.tp_levels?.tp1) && (
-            <div className={`grid grid-cols-2 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[82px]" : ""}`}>
+            <div className="grid h-[72px] min-h-[72px] grid-cols-2 gap-1.5 shrink-0">
               {data.suggested_entry && data.direction !== "neutral" ? (
-                <div className="flex flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1.5">
-                  <span className="text-[10px] font-bold text-[#d6ad60]">نقطه ورود</span>
-                  <div className="text-[15px] font-bold text-foreground leading-none">
+                <div className="flex h-full flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1">
+                  <span className="text-[9px] font-bold text-[#d6ad60]">نقطه ورود</span>
+                  <div className="text-[14px] font-bold leading-none text-foreground">
                     <CopyableNumber value={data.suggested_entry} />
                   </div>
                 </div>
               ) : <div/>}
 
               {data.tp_levels && data.tp_levels.tp1 != null ? (
-                <div className={`flex flex-col justify-center rounded-md border border-border/20 bg-muted/5 px-2 ${hasThreeTargets ? "py-1" : "py-0"}`}>
-                  <div className="flex items-center justify-center gap-1 mb-0">
-                    <span className="text-[10px] font-bold text-muted-foreground">خروج پله‌ای</span>
+                <div className="flex h-full min-h-0 flex-col justify-center overflow-hidden rounded-md border border-border/20 bg-muted/5 px-2 py-1">
+                  <div className="flex h-[13px] shrink-0 items-center justify-center">
+                    <span className="text-[9px] font-bold text-muted-foreground">خروج پله‌ای</span>
                   </div>
-                  <div className={"mt-1 grid grid-cols-1 gap-y-1.5"}>
+                  <div className="mt-0.5 grid min-h-0 grid-cols-1 gap-0">
                     {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }]
                       .filter(({ value }) => value != null)
                       .map(({ label, value }) => (
-                        <div key={label} className={"flex min-h-[17px] items-center justify-between gap-2 rounded-sm border-b border-white/[0.035] px-1 py-0.5 leading-none last:border-0"}>
-                          <span className="text-[9px] font-medium text-muted-foreground">{label}</span>
-                          <span className="num font-bold text-[10px] text-foreground"><CopyableNumber value={value!} /></span>
+                        <div key={label} className="flex h-[14px] min-h-[14px] items-center justify-between gap-2 border-b border-white/[0.035] px-1 leading-none last:border-0">
+                          <span className="text-[8px] font-medium text-muted-foreground">{label}</span>
+                          <span className="num text-[9px] font-bold text-foreground"><CopyableNumber value={value!} /></span>
                         </div>
                       ))}
                   </div>
