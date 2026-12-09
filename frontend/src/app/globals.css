@@ -1216,7 +1216,7 @@ body[data-trademun-scene] main select {
 }
 
 
-/* Compact footer with a quiet animated neural motif. */
+/* Responsive polygonal neural mesh for the compact footer. */
 .tm-compact-footer {
   isolation: isolate;
   background: rgba(5, 17, 24, .76);
@@ -1227,35 +1227,54 @@ body[data-trademun-scene] main select {
   z-index: 0;
   width: 100%;
   height: 100%;
-  min-height: 150px;
   pointer-events: none;
-  opacity: .18;
+  opacity: .2;
+}
+.tm-footer-neural-facets {
+  fill: rgba(89, 151, 151, .055);
+  opacity: .75;
+  animation: tm-footer-facets 14s ease-in-out infinite alternate;
 }
 .tm-footer-neural-links {
   fill: none;
-  stroke: rgba(111, 171, 166, .72);
-  stroke-width: 1;
-  stroke-dasharray: 3 11;
-  animation: tm-footer-neural-flow 42s linear infinite;
+  stroke: rgba(111, 171, 166, .48);
+  stroke-width: 1.05;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tm-footer-neural-pulses {
+  fill: none;
+  stroke: rgba(214, 173, 96, .62);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 10 86;
+  animation: tm-footer-neural-flow 18s linear infinite;
 }
 .tm-footer-neural-nodes {
   fill: #d6ad60;
-  opacity: .55;
+  opacity: .48;
   transform-box: fill-box;
   transform-origin: center;
-  animation: tm-footer-neural-pulse 10s ease-in-out infinite alternate;
+  animation: tm-footer-neural-pulse 7s ease-in-out infinite alternate;
 }
 @keyframes tm-footer-neural-flow {
-  to { stroke-dashoffset: -150; }
+  to { stroke-dashoffset: -720; }
 }
 @keyframes tm-footer-neural-pulse {
-  from { opacity: .32; }
-  to { opacity: .68; }
+  from { opacity: .28; }
+  to { opacity: .82; }
+}
+@keyframes tm-footer-facets {
+  from { opacity: .38; }
+  to { opacity: .82; }
 }
 @media (max-width: 640px) {
-   .tm-footer-neural { opacity: .14; }
+  .tm-footer-neural { opacity: .17; }
+  .tm-footer-neural-links { stroke-width: 1.25; }
+  .tm-footer-neural-pulses { stroke-width: 1.7; animation-duration: 14s; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tm-footer-neural-links,
+  .tm-footer-neural-facets,
+  .tm-footer-neural-pulses,
   .tm-footer-neural-nodes { animation: none !important; }
 }
