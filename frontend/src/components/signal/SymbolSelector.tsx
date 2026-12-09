@@ -37,7 +37,7 @@ const POPULAR_CRYPTO: SymbolItem[] = [
 ];
 
 const POPULAR_FOREX: SymbolItem[] = [
-  { ticker: "BTC-USD", name: "بیت‌کوین / تتر", source: "forex", type: "کریپتو" },
+  { ticker: "BTC-USD", name: "بیت‌کوین / دلار", source: "forex", type: "کریپتو" },
   { ticker: "XAU-USD", name: "انس طلا", source: "forex", type: "کالا" },
   { ticker: "XAG-USD", name: "انس نقره", source: "forex", type: "کالا" },
   { ticker: "USOIL-USD", name: "نفت WTI", source: "forex", type: "کالا" },
@@ -262,7 +262,7 @@ export function SymbolSelector() {
 
   const handleTabChange = (tab: TabType) => {
     if (tab === "forex") {
-      forceSelectSymbol("BTC-USD", "بیت‌کوین / تتر", "forex");
+      forceSelectSymbol("BTC-USD", "بیت‌کوین / دلار", "forex");
     } else if (tab === "crypto") {
       forceSelectSymbol("BTC-USD", "بیت‌کوین", "nobitex");
     } else if (tab === "iran_stocks" && POPULAR_IRAN_STOCKS.length > 0) {
