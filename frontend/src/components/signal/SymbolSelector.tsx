@@ -484,7 +484,7 @@ export function SymbolSelector() {
       </div>
 
       {/* بخش نمادها */}
-      <div className="overflow-hidden rounded-xl border border-white/5 bg-[#051118]/50 shadow-sm backdrop-blur-md">
+      <div className="overflow-hidden rounded-xl border border-white/5 bg-[#051118] shadow-sm">
         {/* تب‌ها */}
         <div className="flex gap-1 border-b border-white/5 bg-white/5 p-1">
           {(
@@ -499,7 +499,7 @@ export function SymbolSelector() {
               onClick={() => handleTabChange(tab.key)}
               className={`relative flex-1 rounded-lg py-1 text-[12px] font-bold transition-all duration-300 ${
                 activeTab === tab.key
-                  ? "bg-gradient-to-b from-[#d6ad60] to-[#b88e45] text-[#101827] shadow-[0_2px_10px_rgba(214,173,96,0.3)]"
+                  ? "bg-[#d6ad60] text-[#07111f] border border-[#d6ad60]/70"
                   : "text-gray-400 hover:bg-white/5 hover:text-gray-200"
               }`}
             >
@@ -520,14 +520,13 @@ export function SymbolSelector() {
                   onClick={() => handleSelect(item)}
                   className={`group relative flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-xl border px-1 py-1 text-center transition-all duration-300 ${
                     isActive
-                      ? "border-[#d6ad60]/50 bg-gradient-to-b from-[#d6ad60]/20 to-transparent text-[#d6ad60] shadow-[0_0_15px_rgba(214,173,96,0.15)] ring-1 ring-[#d6ad60]/30"
+                      ? "border-[#d6ad60]/55 bg-[#d6ad60]/10 text-[#d6ad60] ring-1 ring-[#d6ad60]/20"
                       : "border-white/5 bg-white/5 text-gray-300 hover:border-white/20 hover:bg-white/10 hover:text-gray-100 hover:shadow-lg"
                   }`}
                 >
-                  <div className="absolute inset-0 -z-10 bg-gradient-to-tr from-transparent via-white/5 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
                   {isActive && (
-                    <div className="absolute right-1.5 top-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-[#d6ad60] shadow-[0_0_8px_#d6ad60]" />
+                    <div className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#d6ad60]" />
                   )}
 
                   {/* ارز دیجیتال: نماد متنی، بازار جهانی: آیکون، بورس: نشان متنی */}
