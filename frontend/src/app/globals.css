@@ -1769,3 +1769,53 @@ body[data-trademun-scene] main select {
     animation: none !important;
   }
 }
+
+
+/* Footer neural visibility pass: make the actual branches and traveling synapses readable. */
+.tm-footer-neural {
+  opacity: .72;
+}
+.tm-footer-brain-outline {
+  fill: rgba(214, 173, 96, .025);
+  stroke: rgba(190, 199, 194, .46);
+  stroke-width: 1.45;
+}
+.tm-footer-brain-links {
+  stroke: rgba(205, 197, 174, .58);
+  stroke-width: 1.3;
+}
+.tm-footer-brain-secondary,
+.tm-footer-brain-branches {
+  stroke: rgba(184, 194, 190, .38);
+  stroke-width: 1.1;
+}
+.tm-footer-brain-nodes {
+  fill: #e3bd76;
+  opacity: .72;
+  filter: drop-shadow(0 0 3px rgba(214, 173, 96, .42));
+}
+.tm-footer-brain-signals {
+  stroke: rgba(255, 211, 133, .98);
+  stroke-width: 2.35;
+  stroke-dasharray: 18 30;
+  filter: drop-shadow(0 0 4px rgba(255, 194, 91, .58));
+  animation:
+    tm-footer-synapse-flow 12s linear infinite,
+    tm-footer-synapse-glow 4.2s ease-in-out infinite;
+}
+@media (max-width: 640px) {
+  .tm-footer-neural { opacity: .78; }
+  .tm-footer-brain-outline { stroke-width: 1.65; }
+  .tm-footer-brain-links {
+    stroke: rgba(214, 205, 181, .66);
+    stroke-width: 1.5;
+  }
+  .tm-footer-brain-secondary,
+  .tm-footer-brain-branches { stroke-width: 1.25; }
+  .tm-footer-brain-nodes { opacity: .82; }
+  .tm-footer-brain-signals {
+    stroke-width: 2.6;
+    stroke-dasharray: 20 28;
+    animation-duration: 13s, 4.4s;
+  }
+}
