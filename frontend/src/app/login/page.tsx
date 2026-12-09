@@ -500,12 +500,12 @@ export default function LoginPage() {
       >
         {/* عمق رنگی ملایم و نور طلایی بسیار محدود */}
         <div className="absolute inset-0 bg-[#030712]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(17,42,55,0.62)_0%,rgba(3,7,18,0.12)_48%,rgba(3,7,18,0.9)_100%)]" />
-        <div className="absolute -left-24 top-[12%] h-72 w-72 rounded-full bg-[#d6ad60]/[0.035] blur-3xl sm:h-[28rem] sm:w-[28rem]" />
-        <div className="absolute -right-28 bottom-[8%] h-80 w-80 rounded-full bg-[#0f766e]/[0.07] blur-3xl sm:h-[30rem] sm:w-[30rem]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(17,42,55,0.44)_0%,rgba(3,7,18,0.12)_48%,rgba(3,7,18,0.9)_100%)]" />
+        <div className="absolute -left-24 top-[12%] h-72 w-72 rounded-full bg-[#d6ad60]/[0.022] blur-3xl sm:h-[28rem] sm:w-[28rem]" />
+        <div className="absolute -right-28 bottom-[8%] h-80 w-80 rounded-full bg-[#0f766e]/[0.04] blur-3xl sm:h-[30rem] sm:w-[30rem]" />
 
         <svg
-          className="absolute inset-0 h-full w-full opacity-55 sm:opacity-75"
+          className="absolute inset-0 h-full w-full opacity-35 sm:opacity-50"
           viewBox="0 0 1200 800"
           preserveAspectRatio="none"
         >
@@ -528,7 +528,7 @@ export default function LoginPage() {
 
           <motion.path
             initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 0.78 }}
+            animate={{ pathLength: 1, opacity: 0.42 }}
             transition={{
               duration: 14,
               repeat: Infinity,
@@ -545,14 +545,14 @@ export default function LoginPage() {
 
           <motion.path
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0.035, 0.11, 0.035] }}
+            animate={{ opacity: [0.018, 0.055, 0.018] }}
             transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
             d="M-30 580 C100 520 120 620 230 500 S360 560 450 420 S590 490 690 320 S840 390 920 250 S1080 300 1240 110 L1240 800 L-30 800 Z"
             fill="url(#login-chart-fill)"
           />
         </svg>
 
-        <div className="absolute inset-x-0 bottom-0 flex h-[36%] items-end justify-around gap-2 px-5 opacity-25 sm:h-[42%] sm:px-12 sm:opacity-30">
+        <div className="absolute inset-x-0 bottom-0 flex h-[36%] items-end justify-around gap-2 px-5 opacity-15 sm:h-[42%] sm:px-12 sm:opacity-20">
           {candleHeights.map((candle) => (
             <motion.div
               key={candle.id}
@@ -563,7 +563,7 @@ export default function LoginPage() {
                   `${candle.peak}%`,
                   `${candle.base}%`,
                 ],
-                opacity: [0.5, 0.85, 0.5],
+                opacity: [0.3, 0.55, 0.3],
               }}
               transition={{
                 duration: 6 + (candle.id % 4),
