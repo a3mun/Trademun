@@ -57,9 +57,9 @@ export function PriceAlertMonitor() {
               !Number.isFinite(item.targetPrice) || item.targetPrice <= 0) continue;
 
             const symbol = item.ticker.toUpperCase();
-            if (!symbols.has(symbol) && symbols.size >= 5) continue;
+            if (!user?.is_admin && !symbols.has(symbol) && symbols.size >= 5) continue;
             const count = counts.get(symbol) || 0;
-            if (count >= 2) continue;
+            if (!user?.is_admin && count >= 2) continue;
             symbols.add(symbol);
             counts.set(symbol, count + 1);
             normalized.push(item as PriceAlert);
@@ -135,17 +135,35 @@ export function PriceAlertMonitor() {
         });
 
         if (!triggered.length) return;
-        const ids = new Set(triggered.map((alert) => alert.id));
+        const persistedResults = await Promise.allSettled(triggered.map((alert) => {
+          const triggeredPrice = quoteMap.get(`${alert.ticker.toUpperCase()}|${alert.source}`) || alert.targetPrice;
+          return api.post("/notifications/price-alert", {
+            alert_id: alert.id,
+            ticker: alert.ticker,
+            ticker_name: alert.tickerName || alert.ticker,
+            source: alert.source,
+            condition: alert.condition,
+            target_price: alert.targetPrice,
+            triggered_price: triggeredPrice,
+          });
+        }));
+        const persistedAlerts = triggered.filter((_, index) => persistedResults[index].status === "fulfilled");
+        if (!persistedAlerts.length) {
+          setNotice("هشدار فعال شد، اما ثبت آن در مرکز اعلان‌ها انجام نشد؛ هشدار همچنان فعال می‌ماند.");
+          return;
+        }
+
+        const ids = new Set(persistedAlerts.map((alert) => alert.id));
         const remainingAlerts = alerts.filter((alert) => !ids.has(alert.id));
         setAlerts(remainingAlerts);
         try {
           window.localStorage.setItem(storageKey, JSON.stringify(remainingAlerts));
           window.dispatchEvent(new Event("trademun-price-alerts-changed"));
         } catch {
-          // اعلان ارسال می‌شود؛ اگر ذخیره محلی ناموفق باشد، در اجرای بعدی ممکن است دوباره بررسی شود.
+          // رویداد سمت سرور ثبت شده است؛ خطای ذخیره محلی نباید اعلان را حذف کند.
         }
 
-        const message = triggered.map((alert) => {
+        const message = persistedAlerts.map((alert) => {
           const price = quoteMap.get(`${alert.ticker.toUpperCase()}|${alert.source}`) || alert.targetPrice;
           return `${alert.tickerName || alert.ticker}: ${new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(price)}`;
         }).join(" | ");
@@ -159,7 +177,7 @@ export function PriceAlertMonitor() {
               tag: `trademun-price-alert-${Date.now()}`,
             });
           } catch {
-            // اعلان داخل صفحه همچنان نمایش داده می‌شود.
+            // اعلان مرکز و اعلان درون صفحه مستقل از اعلان سیستم هستند.
           }
         }
       } finally {
