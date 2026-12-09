@@ -208,7 +208,7 @@ export function Footer() {
 
             <button
               onClick={acceptDisclaimer}
-              className="mt-4 w-full rounded-lg bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-4 py-3 text-sm font-bold text-[#101827] transition-opacity hover:opacity-90"
+              className="mt-4 w-full rounded-lg bg-[#d6ad60] px-4 py-3 text-sm font-bold text-[#101827] transition-colors hover:bg-[#e2c17e]"
             >
               متوجه شدم
             </button>
