@@ -518,3 +518,35 @@ body[data-trademun-scene] main [class*="text-[9px]"] { font-size: 10px !importan
 body[data-trademun-scene] main [class*="text-[10px]"] { font-size: 11px !important; }
 body[data-trademun-scene] main [class*="text-[11px]"] { font-size: 12px !important; }
 body[data-trademun-scene] main [class*="text-[12px]"] { font-size: 13px !important; }
+
+
+/* ── Quiet spatial depth: layered surfaces, no glow or gradient wash ── */
+.scene-surface,
+[data-scene-surface] {
+  background: #0b1a26;
+  border: 1px solid rgba(148, 163, 184, 0.10);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.025) inset, 0 12px 28px rgba(0,0,0,0.16);
+  transition: border-color 180ms ease, transform 220ms ease, box-shadow 220ms ease;
+}
+.scene-surface:hover,
+[data-scene-surface]:hover {
+  border-color: rgba(214, 173, 96, 0.19);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 16px 34px rgba(0,0,0,0.21);
+}
+.scene-depth-2 {
+  background: #0d1d2a;
+  border: 1px solid rgba(148, 163, 184, 0.09);
+  box-shadow: 0 2px 0 rgba(255,255,255,0.025) inset, 0 18px 40px rgba(0,0,0,0.20);
+}
+.scene-reveal {
+  animation: scene-reveal 460ms cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes scene-reveal {
+  from { opacity: 0; transform: translate3d(0, 9px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-reveal { animation: none !important; }
+  .scene-surface,
+  [data-scene-surface] { transition: none !important; }
+}
