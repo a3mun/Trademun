@@ -1214,3 +1214,48 @@ body[data-trademun-scene] main select {
     animation: none !important;
   }
 }
+
+
+/* Compact footer with a quiet animated neural motif. */
+.tm-compact-footer {
+  isolation: isolate;
+  background: rgba(5, 17, 24, .76);
+}
+.tm-footer-neural {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
+  pointer-events: none;
+  opacity: .035;
+}
+.tm-footer-neural-links {
+  fill: none;
+  stroke: rgba(111, 171, 166, .72);
+  stroke-width: 1;
+  stroke-dasharray: 3 11;
+  animation: tm-footer-neural-flow 42s linear infinite;
+}
+.tm-footer-neural-nodes {
+  fill: #d6ad60;
+  opacity: .55;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tm-footer-neural-pulse 10s ease-in-out infinite alternate;
+}
+@keyframes tm-footer-neural-flow {
+  to { stroke-dashoffset: -150; }
+}
+@keyframes tm-footer-neural-pulse {
+  from { opacity: .32; }
+  to { opacity: .68; }
+}
+@media (max-width: 640px) {
+  .tm-footer-neural { opacity: .025; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-footer-neural-links,
+  .tm-footer-neural-nodes { animation: none !important; }
+}
