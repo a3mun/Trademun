@@ -476,7 +476,13 @@ export function SymbolSelector() {
 
                   {/* ارز دیجیتال: نماد متنی، بازار جهانی: آیکون، بورس: نشان متنی */}
                   {activeTab === "crypto" ? (
-                    <SymbolMark ticker={item.ticker} />
+                    <CryptoIcon
+                      ticker={item.ticker}
+                      size="md"
+                      className={`transition-transform duration-300 ${
+                        isActive ? "scale-110" : "group-hover:scale-110"
+                      }`}
+                    />
                   ) : activeTab === "forex" ? (
                     <div className="flex h-6 items-center justify-center">
                       <CryptoIcon
