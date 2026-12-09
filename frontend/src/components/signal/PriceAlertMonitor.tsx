@@ -136,7 +136,14 @@ export function PriceAlertMonitor() {
 
         if (!triggered.length) return;
         const ids = new Set(triggered.map((alert) => alert.id));
-        setAlerts((previous) => previous.filter((alert) => !ids.has(alert.id)));
+        const remainingAlerts = alerts.filter((alert) => !ids.has(alert.id));
+        setAlerts(remainingAlerts);
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(remainingAlerts));
+          window.dispatchEvent(new Event("trademun-price-alerts-changed"));
+        } catch {
+          // اعلان ارسال می‌شود؛ اگر ذخیره محلی ناموفق باشد، در اجرای بعدی ممکن است دوباره بررسی شود.
+        }
 
         const message = triggered.map((alert) => {
           const price = quoteMap.get(`${alert.ticker.toUpperCase()}|${alert.source}`) || alert.targetPrice;
