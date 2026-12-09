@@ -234,7 +234,7 @@ export const useAppStore = create<AppState>()(
             strategy: "swing" as Strategy,
             wsSignal: null,
           });
-        } else if (isForexTicker(ticker)) {
+        } else if (isForexTicker(ticker) || source === "forex") {
           set({
             ticker,
             tickerName: tickerName || ticker,
