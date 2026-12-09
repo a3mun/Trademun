@@ -164,17 +164,19 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased bg-background text-foreground">
         <PageAtmosphere />
-        <MaintenanceGuard>
-          <WebSocketProvider>
-            <SignalDataProvider>
-              <TooltipProvider>
-                {children}
-                <PageViewTracker />
-                <BottomNav />
-              </TooltipProvider>
-            </SignalDataProvider>
-          </WebSocketProvider>
-        </MaintenanceGuard>
+        <div className="relative z-10 min-h-screen">
+          <MaintenanceGuard>
+            <WebSocketProvider>
+              <SignalDataProvider>
+                <TooltipProvider>
+                  {children}
+                  <PageViewTracker />
+                  <BottomNav />
+                </TooltipProvider>
+              </SignalDataProvider>
+            </WebSocketProvider>
+          </MaintenanceGuard>
+        </div>
       </body>
     </html>
   );
