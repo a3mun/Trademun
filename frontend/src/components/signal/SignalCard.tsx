@@ -476,13 +476,17 @@ export function SignalCard() {
   // حالت‌های نمایش
   // ═══════════════════════════════════════════════════════════
   if (capability.planned) {
-    return <AnalysisUnavailable message={capability.message} suggestion={capability.suggestion} alternatives={[]} variant="planned" />;
+    return (
+      <div className="h-[360px] sm:h-[400px]">
+        <AnalysisUnavailable message={capability.message} suggestion={capability.suggestion} alternatives={[]} variant="planned" compact />
+      </div>
+    );
   }
 
   if (!data) {
     return (
-      <Card className="relative z-10 flex h-[360px] flex-col border border-border/40 bg-[#051118] sm:h-[400px]">
-        <CardContent className="flex h-full flex-col justify-between p-4">
+      <Card className="relative z-10 flex h-[360px] flex-col overflow-hidden border border-border/40 bg-[#051118] sm:h-[400px]">
+        <CardContent className="flex h-full min-h-0 flex-col justify-between overflow-hidden p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[10px] font-bold text-[#d6ad60]">{ticker.slice(0, 5)}</div>
@@ -519,7 +523,11 @@ export function SignalCard() {
   }
 
   if (error) {
-    return <AnalysisUnavailable message="تحلیل برای این نماد در دسترس نیست" suggestion={error} variant="no-data" />;
+    return (
+      <div className="h-[360px] sm:h-[400px]">
+        <AnalysisUnavailable message="تحلیل برای این نماد در دسترس نیست" suggestion={error} variant="no-data" compact />
+      </div>
+    );
   }
 
   // ═══ محاسبات نمایش ═══
@@ -574,10 +582,9 @@ export function SignalCard() {
   // رندر اصلی
   // ═══════════════════════════════════════════════════════════
   return (
-    <div ref={cardRef} data-signal-card className="relative">
+    <div ref={cardRef} data-signal-card className="relative h-[360px] sm:h-[400px]">
       
-      {/* 🔴 تغییر: h-[400px] به min-h-[400px] برای جلوگیری از بریده شدن */}
-      <Card className={`relative z-10 border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all min-h-[360px] sm:min-h-[400px] flex flex-col ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
+      <Card className={`relative z-10 flex h-full flex-col overflow-hidden border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
         {/* هدر کارت */}
         <div className="flex items-center justify-between gap-2 p-2 pb-0 shrink-0">
@@ -633,7 +640,7 @@ export function SignalCard() {
         </div>
 
         {/* بدنه کارت */}
-        <CardContent className="flex flex-col flex-1 space-y-1.5 px-2 pb-1 pt-1.5">
+        <CardContent className="flex min-h-0 flex-1 flex-col space-y-1.5 overflow-hidden px-2 pb-1 pt-1.5">
           
           <div className="shrink-0">
 
