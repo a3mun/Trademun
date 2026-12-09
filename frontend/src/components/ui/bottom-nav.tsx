@@ -502,7 +502,7 @@ export function BottomNav() {
       {/* منوی پایین مشترک مهمان و کاربران واردشده */}
       <>
           <nav
-            className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
+            className="fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
             aria-label="منوی پایین"
           >
             {/* تنظیمات */}
