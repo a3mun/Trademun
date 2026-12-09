@@ -18,8 +18,8 @@ import {
 } from "@/components/ui/dialog";
 
 const POPULAR_CRYPTO: SymbolItem[] = [
-  { ticker: "USDT-IRT", name: "تتر (تومان)", source: "nobitex" },
   { ticker: "BTC-USD", name: "بیت‌کوین", source: "nobitex" },
+  { ticker: "USDT-IRT", name: "تتر (تومان)", source: "nobitex" },
   { ticker: "BTC-IRT", name: "بیت‌کوین (تومان)", source: "nobitex" },
   { ticker: "XAUT-USD", name: "تتر گلد", source: "nobitex" },
   { ticker: "PAXG-USD", name: "پکس گلد", source: "nobitex" },
