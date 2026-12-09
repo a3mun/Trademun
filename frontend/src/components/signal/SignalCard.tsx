@@ -492,7 +492,7 @@ export function SignalCard() {
           </div>
           {loading ? (
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-xs text-gray-400"><Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" /> قیمت دریافت شد؛ تحلیل در پس‌زمینه در حال بارگذاری است.</div>
+              <div className="flex items-center gap-2 text-xs text-gray-400"><Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" /> قیمت لحظه‌ای مستقل از تحلیل دریافت می‌شود؛ تحلیل در پس‌زمینه در حال بارگذاری است.</div>
               <div className="grid grid-cols-2 gap-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
               <Skeleton className="h-[60px] w-full rounded-md" />
               <div className="grid grid-cols-3 gap-1.5"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
