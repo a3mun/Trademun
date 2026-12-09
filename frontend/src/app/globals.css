@@ -406,6 +406,56 @@ body[data-trademun-scene] [class~="bg-[#051118]"][class*="rounded"]:hover {
   will-change: transform;
 }
 
+
+.tm-starfield {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.20;
+  transform: translate3d(var(--tm-pointer-x, 0px), var(--tm-pointer-y, 0px), 0);
+  transition: transform 420ms ease-out;
+}
+.tm-starfield::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  border-radius: 50%;
+  background: rgba(178, 198, 190, 0.55);
+  box-shadow:
+    7vw 11vh 0 rgba(178,198,190,.38),
+    16vw 28vh 0 rgba(178,198,190,.28),
+    24vw 8vh 0 rgba(214,173,96,.30),
+    32vw 54vh 0 rgba(178,198,190,.30),
+    41vw 19vh 0 rgba(178,198,190,.34),
+    49vw 72vh 0 rgba(178,198,190,.25),
+    58vw 36vh 0 rgba(214,173,96,.24),
+    66vw 13vh 0 rgba(178,198,190,.32),
+    74vw 61vh 0 rgba(178,198,190,.30),
+    83vw 29vh 0 rgba(178,198,190,.34),
+    92vw 48vh 0 rgba(214,173,96,.25),
+    12vw 83vh 0 rgba(178,198,190,.22),
+    38vw 91vh 0 rgba(178,198,190,.24),
+    61vw 86vh 0 rgba(178,198,190,.24),
+    89vw 90vh 0 rgba(178,198,190,.20);
+  animation: tm-star-drift 42s ease-in-out infinite alternate;
+}
+@keyframes tm-star-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -5px, 0); }
+}
+@media (max-width: 640px) {
+  .tm-starfield { opacity: 0.12; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-starfield { transform: none !important; transition: none !important; }
+  .tm-starfield::before { animation: none !important; }
+}
+
 .tm-scene-drawing {
   opacity: calc(var(--tm-scene-opacity, 0.085) - var(--tm-scroll-fade, 0));
   transform: translate3d(
