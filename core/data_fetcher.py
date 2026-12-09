@@ -154,7 +154,14 @@ def fetch_iran_prices():
         if isinstance(value, (int, float)) and value > 0
     }
 
-    # TGJU نیز بررسی می‌شود تا کلیدهای غایب منبع اول جبران شوند.
+    # وقتی قیمت‌های اصلی از منبع اول کامل‌اند، مسیر سریع قبلی حفظ شود.
+    required_prices = {"dollar", "geram18", "sekee"}
+    if required_prices.issubset(valid_alanchand):
+        result["prices"] = valid_alanchand
+        result["source"] = "AlanChand"
+        return result
+
+    # در پاسخ ناقص، TGJU فقط برای تکمیل داده‌های مفقود فراخوانی می‌شود.
     tgju_prices = extract_tgju(fetch_html(TGJU_URL))
     valid_tgju = {
         key: value for key, value in tgju_prices.items()
