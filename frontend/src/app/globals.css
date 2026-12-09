@@ -1280,60 +1280,73 @@ body[data-trademun-scene] main select {
 }
 
 
-/* Compact neural signal in the footer: one centered cluster, never a full-width mesh. */
+/* Full-width market network: low-contrast geometry with restrained gold signal flow. */
+.tm-compact-footer {
+  isolation: isolate;
+  background: rgba(5, 17, 24, .92);
+}
 .tm-footer-neural {
   position: absolute;
-  left: 50%;
-  bottom: 42px;
-  top: auto;
-  width: min(340px, 72vw);
-  height: 142px;
-  transform: translateX(-50%);
-  overflow: visible;
-  opacity: 1;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  overflow: hidden;
   pointer-events: none;
+  opacity: .30;
 }
-.tm-footer-neural-facets { display: none !important; }
+.tm-footer-neural-facets {
+  display: block !important;
+  fill: rgba(214, 173, 96, .045);
+  opacity: .34;
+  animation: tm-footer-facets 26s ease-in-out infinite alternate;
+}
 .tm-footer-neural-links {
   fill: none;
-  stroke: rgba(214, 173, 96, .28);
-  stroke-width: 1;
+  stroke: rgba(214, 173, 96, .26);
+  stroke-width: 1.05;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .tm-footer-neural-pulses {
   fill: none;
-  stroke: rgba(239, 202, 125, .88);
-  stroke-width: 1.35;
+  stroke: rgba(239, 202, 125, .58);
+  stroke-width: 1.25;
   stroke-linecap: round;
-  stroke-dasharray: 2 34;
-  filter: drop-shadow(0 0 3px rgba(214, 173, 96, .72));
-  animation: tm-footer-neural-flow 7s linear infinite;
+  stroke-dasharray: 2 54;
+  filter: none;
+  animation: tm-footer-neural-flow 22s linear infinite;
 }
 .tm-footer-neural-nodes {
   fill: #d6ad60;
-  opacity: .7;
-  filter: drop-shadow(0 0 4px rgba(214, 173, 96, .68));
-  animation: tm-footer-neural-pulse 4.8s ease-in-out infinite alternate;
+  opacity: .46;
+  filter: none;
+  animation: tm-footer-neural-pulse 8s ease-in-out infinite alternate;
 }
 @keyframes tm-footer-neural-flow {
-  to { stroke-dashoffset: -144; }
+  to { stroke-dashoffset: -720; }
 }
 @keyframes tm-footer-neural-pulse {
-  from { opacity: .42; }
-  to { opacity: .9; }
+  from { opacity: .28; }
+  to { opacity: .58; }
+}
+@keyframes tm-footer-facets {
+  from { opacity: .22; }
+  to { opacity: .42; }
 }
 @media (max-width: 640px) {
-  .tm-footer-neural {
-    width: min(250px, 70vw);
-    height: 108px;
-    bottom: 54px;
-    opacity: .78;
+  .tm-footer-neural { opacity: .25; }
+  .tm-footer-neural-facets { opacity: .28; }
+  .tm-footer-neural-links { stroke-width: 1.2; }
+  .tm-footer-neural-pulses {
+    stroke-width: 1.35;
+    animation-duration: 19s;
   }
-  .tm-footer-neural-links { stroke-width: 1.1; }
-  .tm-footer-neural-pulses { stroke-width: 1.4; }
+  .tm-footer-neural-nodes { opacity: .40; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .tm-footer-neural-facets,
   .tm-footer-neural-pulses,
   .tm-footer-neural-nodes { animation: none !important; }
 }
