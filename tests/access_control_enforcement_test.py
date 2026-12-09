@@ -14,7 +14,11 @@ class _FakeSession:
         self.rows = rows or []
 
     def exec(self, _statement):
-        return SimpleNamespace(all=lambda: self.rows)
+        # Mirror the SQL predicate used by user_has_access(status == "active").
+        active_rows = [
+            row for row in self.rows if getattr(row, "status", None) == "active"
+        ]
+        return SimpleNamespace(all=lambda: active_rows)
 
 
 @pytest.fixture(autouse=True)
