@@ -27,6 +27,7 @@
 
 ## Release readiness
 - [ ] Deployment branch and exact target commit are explicitly identified.
+- [ ] Current API and Scheduler image IDs were checked and confirmed equal before deployment.
 - [ ] Backend changes will update `api` and `scheduler` together.
 - [ ] API and Scheduler image IDs will be compared after deployment.
 - [ ] Required backup and rollback plan are documented for schema changes.
