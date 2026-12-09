@@ -284,7 +284,7 @@ export function Header() {
               <HelpPanel />
             </div>
           )}
-          <div className="order-2">
+          <div className="order-2 md:order-0">
             <NotificationCenter />
           </div>
 
@@ -451,7 +451,7 @@ export function Header() {
           </div>
 
           {/* ساعت؛ در موبایل قبل از زنگوله و در دسکتاپ بعد از حساب */}
-          <div className="order-1 md:order-4">
+          <div className="order-first md:order-4">
             <ClockDisplay />
           </div>
 
