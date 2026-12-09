@@ -158,3 +158,194 @@ body {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #fff0bd;
 }
+
+
+/* ═══════════════════════════════════════════════════════════
+   Trademun Atmosphere — shared depth, glass surfaces and motion
+   ═══════════════════════════════════════════════════════════ */
+
+body {
+  isolation: isolate;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(17, 42, 55, 0.34), transparent 58%),
+    #030712;
+}
+
+body > :not(.tm-page-atmosphere) {
+  position: relative;
+  z-index: 1;
+}
+
+.tm-page-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(17, 42, 55, 0.54), rgba(3, 7, 18, 0.16) 56%, rgba(3, 7, 18, 0.72) 100%),
+    #030712;
+  contain: paint;
+}
+
+.tm-atmosphere-glow {
+  position: absolute;
+  width: min(52vw, 46rem);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.16;
+  transform: translate3d(0, 0, 0);
+  animation: tm-atmosphere-drift 24s ease-in-out infinite alternate;
+}
+
+.tm-atmosphere-glow-primary {
+  top: -24%;
+  left: -12%;
+  background: radial-gradient(circle, var(--tm-scene-primary, #d6ad60), transparent 68%);
+}
+
+.tm-atmosphere-glow-secondary {
+  right: -16%;
+  bottom: -34%;
+  background: radial-gradient(circle, var(--tm-scene-secondary, #0f766e), transparent 68%);
+  animation-delay: -12s;
+}
+
+.tm-atmosphere-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.44;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: linear-gradient(to bottom, black 0%, rgba(0,0,0,.68) 52%, transparent 100%);
+}
+
+.tm-atmosphere-chart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.78;
+}
+
+.tm-atmosphere-chart-line {
+  stroke-dasharray: 1500;
+  stroke-dashoffset: 1500;
+  animation: tm-chart-reveal 7s ease-out 0.3s forwards, tm-chart-breathe 10s ease-in-out 7.3s infinite;
+}
+
+.tm-atmosphere-chart-fill {
+  opacity: 0.7;
+  animation: tm-fill-breathe 9s ease-in-out infinite alternate;
+}
+
+.tm-atmosphere-horizon {
+  position: absolute;
+  inset: auto 0 0;
+  height: 34%;
+  background: linear-gradient(to top, rgba(3, 7, 18, 0.64), transparent);
+}
+
+.tm-page-atmosphere[data-scene="dashboard"] {
+  --tm-scene-primary: #0e7490;
+  --tm-scene-secondary: #0f766e;
+}
+
+.tm-page-atmosphere[data-scene="admin"] {
+  --tm-scene-primary: #475569;
+  --tm-scene-secondary: #7f1d1d;
+}
+
+.tm-page-atmosphere[data-scene="subscription"] {
+  --tm-scene-primary: #d6ad60;
+  --tm-scene-secondary: #047857;
+}
+
+.tm-page-atmosphere[data-scene="editorial"],
+.tm-page-atmosphere[data-scene="knowledge"] {
+  --tm-scene-primary: #b68b48;
+  --tm-scene-secondary: #1d4ed8;
+}
+
+.tm-page-atmosphere[data-scene="support"] {
+  --tm-scene-primary: #0891b2;
+  --tm-scene-secondary: #0f766e;
+}
+
+.tm-page-atmosphere[data-scene="extension"] {
+  --tm-scene-primary: #0f766e;
+  --tm-scene-secondary: #d6ad60;
+}
+
+.tm-page-atmosphere[data-scene="maintenance"] {
+  --tm-scene-primary: #64748b;
+  --tm-scene-secondary: #b45309;
+}
+
+/* Root wrappers reveal the shared fixed scene instead of painting a flat slab. */
+body[data-trademun-scene] [class~="min-h-screen"][class~="bg-background"],
+body[data-trademun-scene] [class~="min-h-screen"][class~="bg-[#030712]"] {
+  background-color: transparent !important;
+}
+
+/* Repeated dark panels become restrained translucent glass surfaces. */
+body[data-trademun-scene] [class~="bg-[#051118]"],
+body[data-trademun-scene] [class~="bg-[#08151f]/85"],
+body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
+  background: linear-gradient(145deg, rgba(15, 35, 48, 0.78), rgba(5, 17, 24, 0.66)) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(128%);
+  backdrop-filter: blur(18px) saturate(128%);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.tm-glass-header {
+  background: linear-gradient(180deg, rgba(5, 17, 24, 0.88), rgba(5, 17, 24, 0.62));
+  border-color: rgba(255, 255, 255, 0.075);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.12);
+}
+
+.tm-glass-footer {
+  background: linear-gradient(0deg, rgba(5, 17, 24, 0.88), rgba(5, 17, 24, 0.66));
+  border-color: rgba(255, 255, 255, 0.075);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  backdrop-filter: blur(22px) saturate(135%);
+}
+
+@keyframes tm-atmosphere-drift {
+  from { transform: translate3d(-2%, -1%, 0) scale(0.96); }
+  to { transform: translate3d(3%, 2%, 0) scale(1.06); }
+}
+
+@keyframes tm-chart-reveal {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes tm-chart-breathe {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.82; }
+}
+
+@keyframes tm-fill-breathe {
+  from { opacity: 0.35; }
+  to { opacity: 0.85; }
+}
+
+@media (max-width: 640px) {
+  .tm-atmosphere-grid { background-size: 58px 58px; opacity: 0.34; }
+  .tm-atmosphere-glow { width: 82vw; filter: blur(76px); opacity: 0.13; }
+  .tm-atmosphere-chart { opacity: 0.52; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-atmosphere-glow,
+  .tm-atmosphere-chart-line,
+  .tm-atmosphere-chart-fill {
+    animation: none !important;
+  }
+}
