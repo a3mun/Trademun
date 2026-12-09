@@ -163,7 +163,7 @@ body {
 
 
 /* ═══════════════════════════════════════════════════════════
-   Trademun Neo Atmosphere — restrained depth, original surfaces
+   Trademun — minimal page identity
    ═══════════════════════════════════════════════════════════ */
 
 body {
@@ -178,104 +178,48 @@ body {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 34%, rgba(18, 35, 44, 0.32), transparent 62%),
-    radial-gradient(ellipse at 50% 100%, rgba(7, 18, 28, 0.42), transparent 58%),
-    #030712;
+  background: #030712;
   contain: paint;
-}
-
-.tm-atmosphere-glow {
-  position: absolute;
-  width: min(46vw, 40rem);
-  aspect-ratio: 1;
-  border-radius: 9999px;
-  filter: blur(105px);
-  opacity: 0.075;
-  transform: translate3d(0, 0, 0);
-  animation: tm-atmosphere-drift 32s ease-in-out infinite alternate;
-}
-
-.tm-atmosphere-glow-primary {
-  top: -28%;
-  left: -18%;
-  background: radial-gradient(circle, var(--tm-scene-primary, #b99559), transparent 70%);
-}
-
-.tm-atmosphere-glow-secondary {
-  right: -20%;
-  bottom: -38%;
-  background: radial-gradient(circle, var(--tm-scene-secondary, #25665e), transparent 70%);
-  animation-delay: -16s;
 }
 
 .tm-atmosphere-grid {
   position: absolute;
   inset: 0;
-  opacity: 0.22;
+  opacity: 0.13;
   background-image:
-    linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
-  background-size: 82px 82px;
-  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.7) 28%, rgba(0,0,0,.45) 72%, transparent 100%);
+    linear-gradient(rgba(148, 163, 184, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.028) 1px, transparent 1px);
+  background-size: 88px 88px;
 }
 
-.tm-atmosphere-depth {
+.tm-scene-drawing {
   position: absolute;
-  inset: 34% -22% -42%;
-  transform: perspective(900px) rotateX(62deg) scale(1.18);
-  transform-origin: center bottom;
-  opacity: 0.32;
-  background-image:
-    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
-  background-size: 76px 76px;
-  mask-image: radial-gradient(ellipse at 50% 48%, black 0%, rgba(0,0,0,.48) 42%, transparent 72%);
+  width: min(58vw, 680px);
+  height: min(66vh, 590px);
+  top: 8%;
+  right: max(-7vw, -70px);
+  color: #b7a27b;
+  opacity: 0.105;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 450ms ease, transform 700ms ease;
 }
+
+.tm-page-atmosphere[data-scene="market"] .tm-scene-drawing { color: #7eaa9b; opacity: 0.12; }
+.tm-page-atmosphere[data-scene="dashboard"] .tm-scene-drawing { color: #8ca9b0; }
+.tm-page-atmosphere[data-scene="admin"] .tm-scene-drawing { color: #a4a9ad; }
+.tm-page-atmosphere[data-scene="subscription"] .tm-scene-drawing { color: #c1a875; }
+.tm-page-atmosphere[data-scene="editorial"] .tm-scene-drawing { color: #b7a98f; }
+.tm-page-atmosphere[data-scene="knowledge"] .tm-scene-drawing { color: #9eacb8; }
+.tm-page-atmosphere[data-scene="support"] .tm-scene-drawing { color: #91afb2; }
+.tm-page-atmosphere[data-scene="extension"] .tm-scene-drawing { color: #9eb4a4; }
+.tm-page-atmosphere[data-scene="maintenance"] .tm-scene-drawing { color: #a8adb0; }
 
 .tm-atmosphere-vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 48%, transparent 38%, rgba(1, 5, 12, 0.28) 100%);
+  background: rgba(0, 0, 0, 0.045);
 }
 
-.tm-page-atmosphere[data-scene="dashboard"] {
-  --tm-scene-primary: #4c7880;
-  --tm-scene-secondary: #37665e;
-}
-
-.tm-page-atmosphere[data-scene="admin"] {
-  --tm-scene-primary: #69717a;
-  --tm-scene-secondary: #725b50;
-}
-
-.tm-page-atmosphere[data-scene="subscription"] {
-  --tm-scene-primary: #9b8054;
-  --tm-scene-secondary: #416b5a;
-}
-
-.tm-page-atmosphere[data-scene="editorial"],
-.tm-page-atmosphere[data-scene="knowledge"] {
-  --tm-scene-primary: #927d5c;
-  --tm-scene-secondary: #4b6570;
-}
-
-.tm-page-atmosphere[data-scene="support"] {
-  --tm-scene-primary: #4e7880;
-  --tm-scene-secondary: #416b67;
-}
-
-.tm-page-atmosphere[data-scene="extension"] {
-  --tm-scene-primary: #4b7468;
-  --tm-scene-secondary: #88734e;
-}
-
-.tm-page-atmosphere[data-scene="maintenance"] {
-  --tm-scene-primary: #737b80;
-  --tm-scene-secondary: #806b50;
-}
-
-/* Reveal the shared atmosphere through page shells while preserving card fills. */
 body[data-trademun-scene] [class~="min-h-screen"][class~="bg-background"],
 body[data-trademun-scene] [class~="min-h-screen"][class~="bg-[#030712]"],
 body[data-trademun-scene] [class~="min-h-screen"][class~="bg-[#051118]"] {
@@ -285,40 +229,32 @@ body[data-trademun-scene] [class~="min-h-screen"][class~="bg-[#051118]"] {
 body[data-trademun-scene] [class~="bg-[#051118]"],
 body[data-trademun-scene] [class~="bg-[#08151f]/85"],
 body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
-  box-shadow:
-    0 9px 28px rgba(0, 0, 0, 0.13),
-    inset 0 1px 0 rgba(255, 255, 255, 0.025);
-  -webkit-backdrop-filter: blur(7px);
-  backdrop-filter: blur(7px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 .tm-glass-header {
-  background: rgba(5, 17, 24, 0.82);
+  background: rgba(5, 17, 24, 0.94);
   border-color: rgba(255, 255, 255, 0.065);
-  -webkit-backdrop-filter: blur(16px) saturate(112%);
-  backdrop-filter: blur(16px) saturate(112%);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.14);
 }
 
 .tm-glass-footer {
-  background: rgba(5, 17, 24, 0.76);
+  background: rgba(5, 17, 24, 0.96);
   border-color: rgba(255, 255, 255, 0.065);
-  -webkit-backdrop-filter: blur(16px) saturate(108%);
-  backdrop-filter: blur(16px) saturate(108%);
-}
-
-@keyframes tm-atmosphere-drift {
-  from { transform: translate3d(-1.5%, -1%, 0) scale(0.98); }
-  to { transform: translate3d(2%, 1.5%, 0) scale(1.035); }
 }
 
 @media (max-width: 640px) {
-  .tm-atmosphere-grid { background-size: 62px 62px; opacity: 0.17; }
-  .tm-atmosphere-glow { width: 78vw; filter: blur(88px); opacity: 0.06; }
-  .tm-atmosphere-depth { inset: 48% -34% -36%; opacity: 0.24; }
+  .tm-atmosphere-grid { background-size: 66px 66px; opacity: 0.1; }
+  .tm-scene-drawing {
+    width: 92vw;
+    height: 48vh;
+    top: 10%;
+    right: -28vw;
+    opacity: 0.075;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .tm-atmosphere-glow { animation: none !important; }
+  .tm-scene-drawing { transition: none; }
 }
