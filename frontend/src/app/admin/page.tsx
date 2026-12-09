@@ -107,17 +107,17 @@ const formatFaDateTime = (iso: string | null) => {
 const statusDot = (status: string) => {
   switch (status) {
     case "active":
-      return "bg-green-500 shadow-[0_0_8px_#22c55e]";
+      return "bg-green-500";
     case "free_active":
-      return "bg-yellow-500 shadow-[0_0_8px_#eab308]";
+      return "bg-yellow-500";
     case "expired":
-      return "bg-red-500 shadow-[0_0_8px_#ef4444]";
+      return "bg-red-500";
     case "reserved":
-      return "bg-yellow-500 shadow-[0_0_8px_#eab308]";
+      return "bg-yellow-500";
     case "free":
       return "bg-red-500/60";
     case "admin":
-      return "bg-blue-500 shadow-[0_0_8px_#3b82f6]";
+      return "bg-blue-500";
     default:
       return "bg-gray-500";
   }
@@ -1715,7 +1715,7 @@ const handleDeleteSub = async (subId: number) => {
             >
               <RefreshCw className="h-4 w-4" />
               <span className="hidden sm:inline">عودت‌ها</span>
-              {pendingRefundCount > 0 && <span className="absolute -top-1 -left-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-500 px-1 text-[9px] font-bold text-white shadow-[0_0_12px_rgba(168,85,247,0.55)]">{pendingRefundCount > 99 ? "99+" : pendingRefundCount}</span>}
+              {pendingRefundCount > 0 && <span className="absolute -top-1 -left-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-500 px-1 text-[9px] font-bold text-white">{pendingRefundCount > 99 ? "99+" : pendingRefundCount}</span>}
             </Button>
             <Button
               variant="ghost"
@@ -1928,7 +1928,7 @@ const handleDeleteSub = async (subId: number) => {
                             <div className="flex items-center gap-2">
                               <span
                                 className={`h-2 w-2 rounded-full ${
-                                  isUserOnline(u.last_seen_at) ? "bg-green-500 shadow-[0_0_5px_#22c55e]" : "bg-gray-500"
+                                  isUserOnline(u.last_seen_at) ? "bg-green-500" : "bg-gray-500"
                                 }`}
                                 title={isUserOnline(u.last_seen_at) ? "آنلاین" : "آفلاین"}
                               />
