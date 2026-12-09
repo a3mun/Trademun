@@ -472,17 +472,27 @@ export default function LoginPage() {
       {/* پس‌زمینه مستقل از ارتفاع محتوا و فوتر */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 h-[100dvh] overflow-hidden bg-[#030712]">
         <div className="absolute inset-0" />
-        <svg className="absolute right-[-8%] top-[10%] h-[68%] w-[72%] opacity-[0.13] sm:opacity-[0.16]" viewBox="0 0 900 620" fill="none">
-          <g stroke="#9eaaad" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M18 460 L120 402 L214 430 L312 322 L408 354 L510 246 L612 276 L714 164 L864 96" />
-            <path d="M18 500 H864 M18 540 H864 M18 580 H864" strokeDasharray="2 9" opacity=".55" />
-            <path d="M120 376 V428 M214 402 V456 M312 292 V350 M408 328 V380 M510 216 V274 M612 248 V302 M714 132 V190" />
-            <rect x="108" y="390" width="24" height="24" rx="1" />
-            <rect x="202" y="410" width="24" height="22" rx="1" />
-            <rect x="300" y="306" width="24" height="30" rx="1" />
-            <rect x="396" y="338" width="24" height="22" rx="1" />
-            <rect x="498" y="230" width="24" height="30" rx="1" />
-            <rect x="600" y="258" width="24" height="22" rx="1" />
+        <svg className="tm-login-market-chart absolute right-[-8%] top-[10%] h-[68%] w-[72%] opacity-[0.14] sm:opacity-[0.17]" viewBox="0 0 900 620" fill="none">
+          <g stroke="#9eaaad" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 500 H864 M18 540 H864 M18 580 H864" strokeDasharray="2 10" opacity=".45" />
+            <path className="tm-login-growth-line" d="M18 460 L120 402 L214 430 L312 322 L408 354 L510 246 L612 276 L714 164 L864 96" />
+            <circle className="tm-login-growth-point" cx="864" cy="96" r="5" />
+          </g>
+          <g className="tm-login-candle tm-login-candle-a" fill="#d6ad60" stroke="#d6ad60" strokeWidth="1.2">
+            <path d="M105 382 V438 M177 390 V458 M249 352 V414 M321 292 V354 M393 318 V382 M465 276 V338 M537 216 V280 M609 244 V310 M681 180 V244 M753 142 V208" />
+            <rect x="97" y="398" width="16" height="25" rx="1"/><rect x="169" y="408" width="16" height="29" rx="1"/>
+            <rect x="241" y="366" width="16" height="28" rx="1"/><rect x="313" y="306" width="16" height="27" rx="1"/>
+            <rect x="385" y="332" width="16" height="28" rx="1"/><rect x="457" y="290" width="16" height="26" rx="1"/>
+            <rect x="529" y="230" width="16" height="26" rx="1"/><rect x="601" y="260" width="16" height="24" rx="1"/>
+            <rect x="673" y="194" width="16" height="25" rx="1"/><rect x="745" y="156" width="16" height="24" rx="1"/>
+          </g>
+          <g className="tm-login-candle tm-login-candle-b" fill="#5f9e91" stroke="#5f9e91" strokeWidth="1.2">
+            <path d="M129 392 V448 M201 402 V466 M273 340 V410 M345 310 V368 M417 330 V390 M489 264 V344 M561 228 V292 M633 254 V322 M705 170 V252 M777 128 V204" />
+            <rect x="121" y="408" width="16" height="23" rx="1"/><rect x="193" y="418" width="16" height="28" rx="1"/>
+            <rect x="265" y="356" width="16" height="29" rx="1"/><rect x="337" y="324" width="16" height="25" rx="1"/>
+            <rect x="409" y="346" width="16" height="26" rx="1"/><rect x="481" y="282" width="16" height="30" rx="1"/>
+            <rect x="553" y="244" width="16" height="26" rx="1"/><rect x="625" y="270" width="16" height="29" rx="1"/>
+            <rect x="697" y="188" width="16" height="30" rx="1"/><rect x="769" y="146" width="16" height="27" rx="1"/>
           </g>
         </svg>
       </div>
