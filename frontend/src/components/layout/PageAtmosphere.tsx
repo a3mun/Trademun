@@ -134,6 +134,22 @@ export function PageAtmosphere() {
 
   return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
+      <svg className="tm-depth-vector-layer" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="tm-depth-line" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#8fa9a7" stopOpacity=".04" />
+            <stop offset=".52" stopColor="#d6ad60" stopOpacity=".22" />
+            <stop offset="1" stopColor="#8fa9a7" stopOpacity=".04" />
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="url(#tm-depth-line)" strokeWidth="1">
+          <path d="M720 270 L-80 900 M720 270 L120 900 M720 270 L320 900 M720 270 L520 900 M720 270 L920 900 M720 270 L1120 900 M720 270 L1320 900 M720 270 L1520 900" />
+          <path d="M0 510 Q720 440 1440 510 M0 590 Q720 520 1440 590 M0 680 Q720 610 1440 680 M0 790 Q720 720 1440 790 M0 880 Q720 810 1440 880" />
+        </g>
+        <g className="tm-depth-flow-lines" fill="none" stroke="#b7c5bf" strokeWidth="1" strokeDasharray="3 15" opacity=".22">
+          <path d="M720 270 L-80 900 M720 270 L320 900 M720 270 L920 900 M720 270 L1520 900 M0 590 Q720 520 1440 590 M0 790 Q720 720 1440 790" />
+        </g>
+      </svg>
       {scene === "market" && (
         <svg className="tm-home-depth-grid" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
           <defs>
