@@ -332,7 +332,7 @@ export default function HomeDashboardClient() {
                   icon={<Wallet className="h-4 w-4" />}
                   subtitle="مقایسه قیمت لحظه‌ای ۴ صرافی"
                 >
-                  <PriceComparison />
+                  {isLoggedIn ? <PriceComparison /> : <LockedFeaturePrompt label="مقایسه قیمت صرافی‌ها" isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 
@@ -343,7 +343,7 @@ export default function HomeDashboardClient() {
                   icon={<Calculator className="h-4 w-4" />}
                   subtitle="مدیریت سرمایه، حجم معامله و محاسبه سود و زیان"
                 >
-                  <PositionSizeCalculator />
+                  {isLoggedIn ? <PositionSizeCalculator /> : <LockedFeaturePrompt label="ماشین‌حساب سود و ضرر" isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 

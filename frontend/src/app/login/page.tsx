@@ -25,6 +25,8 @@ import {
   ShieldCheck,
   Activity,
   CandlestickChart,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 const API_URL =
@@ -84,24 +86,24 @@ function AnimatedNumber({
 // در صورت اتصال API آمار، مقادیر این بخش را از پاسخ API دریافت کنید.
 const STATS = [
   {
-    label: "اندیکاتور تکنیکال",
+    label: "شاخص و معیار تحلیلی",
     value: 25,
     suffix: "+",
   },
   {
-    label: "بازار و منبع معاملاتی",
-    value: 6,
+    label: "گروه اصلی تحلیل",
+    value: 5,
     suffix: "",
   },
   {
-    label: "دقت پیش‌بینی ثبت‌شده",
-    value: 78,
-    suffix: "٪",
+    label: "استراتژی معاملاتی",
+    value: 3,
+    suffix: "",
   },
   {
-    label: "تحقق اهداف ثبت‌شده",
-    value: 62,
-    suffix: "٪",
+    label: "پروفایل مدیریت ریسک",
+    value: 2,
+    suffix: "",
   },
 ];
 
@@ -144,7 +146,7 @@ const FEATURES = [
   {
     icon: ArrowLeftRight,
     title: "مقایسه قیمت صرافی‌ها",
-    desc: "بررسی و مقایسه قیمت بازارهای رمزارزی",
+    desc: "مقایسه قیمت لحظه‌ای صرافی‌ها پس از ورود به حساب",
   },
   {
     icon: BarChart3,
@@ -185,6 +187,7 @@ export default function LoginPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [timer, setTimer] = useState(0);
@@ -465,13 +468,14 @@ export default function LoginPage() {
     setLoginMode(mode);
     setError("");
     setPassword("");
+    setShowPassword(false);
   };
 
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#030712] text-white">
       {/* پس‌زمینه مستقل از ارتفاع محتوا و فوتر */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 h-[100dvh] overflow-hidden bg-[#030712]">
-        <div className="absolute inset-0" />
+        <div className="tm-login-depth-layer absolute inset-0" />
         <svg className="tm-login-market-chart absolute right-[-8%] top-[10%] h-[68%] w-[72%] opacity-[0.14] sm:opacity-[0.17]" viewBox="0 0 900 620" fill="none">
           <g stroke="#9eaaad" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 500 H864 M18 540 H864 M18 580 H864" strokeDasharray="2 10" opacity=".45" />
@@ -590,6 +594,7 @@ export default function LoginPage() {
 
           {/* توضیح آماری */}
           <p className="px-1 text-[9px] leading-5 text-gray-500">
+            بیش از ۲۵ شاخص و معیار تحلیلی در پنج گروه؛ تعداد معیارهای فعال به نماد و داده‌های در دسترس بستگی دارد.
           </p>
         </section>
 
@@ -683,18 +688,25 @@ export default function LoginPage() {
                     رمز عبور
                   </label>
 
-                  <div className="flex flex-row-reverse items-center rounded-xl border border-white/10 bg-black/40 px-3 transition-colors focus-within:border-[#d6ad60]">
+                  <div className="relative rounded-xl border border-white/10 bg-black/40 px-3 transition-colors focus-within:border-[#d6ad60]">
                     <Input
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       placeholder="••••••••"
                       value={password}
-                      onChange={(e) =>
-                        setPassword(e.target.value)
-                      }
-                      className="h-12 border-0 bg-transparent text-center text-lg text-white shadow-none focus-visible:ring-0"
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-12 border-0 bg-transparent pl-10 text-center text-lg text-white shadow-none focus-visible:ring-0"
                       dir="ltr"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((value) => !value)}
+                      aria-label={showPassword ? "مخفی کردن رمز عبور" : "نمایش رمز عبور"}
+                      aria-pressed={showPassword}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-gray-400 transition-colors hover:bg-white/5 hover:text-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
                 </div>
 

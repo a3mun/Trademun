@@ -243,3 +243,25 @@ async def update_profile(
         },
     }
 
+
+
+
+@router.delete("/password")
+async def remove_password(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Remove the optional password credential; SMS OTP login remains available."""
+    rate_limit(f"password_remove:{user.id}", limit=3, window_sec=3600)
+
+    if user.hashed_password:
+        user.hashed_password = None
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+
+    return {
+        "ok": True,
+        "message": "رمز عبور حذف شد؛ ورود بعدی از طریق پیامک انجام می‌شود.",
+        "has_password": bool(user.hashed_password),
+    }

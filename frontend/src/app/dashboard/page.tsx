@@ -16,7 +16,7 @@ import {
   Download, BookOpen, Gift, AlertTriangle, ArrowRight,
   Puzzle, Hourglass, Wallet, CreditCard, History, XCircle,
   Receipt, LayoutDashboard, UserCircle, RefreshCw, Calendar,
-  TrendingUp, CalendarDays, Bot
+  TrendingUp, CalendarDays, Bot, Eye, EyeOff, Trash2
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
@@ -116,6 +116,9 @@ export default function DashboardPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [editLoading, setEditLoading] = useState(false);
   const [hasPassword, setHasPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showRemovePasswordConfirm, setShowRemovePasswordConfirm] = useState(false);
 
   const [isUserTxDetailOpen, setIsUserTxDetailOpen] = useState(false);
   const [selectedUserTx, setSelectedUserTx] = useState<any>(null);
@@ -368,8 +371,43 @@ export default function DashboardPage() {
       setIsEditOpen(false);
       setNewPassword("");
       setConfirmPassword("");
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      setShowRemovePasswordConfirm(false);
     } catch (err: any) {
       alert(err.message);
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const handleRemovePassword = async () => {
+    setEditLoading(true);
+
+    try {
+      const res = await fetch(`${apiUrl}/auth/password`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.detail || "حذف رمز عبور انجام نشد");
+      }
+
+      setHasPassword(false);
+      setNewPassword("");
+      setConfirmPassword("");
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      setShowRemovePasswordConfirm(false);
+
+      if (user) {
+        setUser({ ...user, has_password: false });
+        setUserData({ ...user, has_password: false });
+      }
+    } catch (err: any) {
+      alert(err.message || "خطا در حذف رمز عبور");
     } finally {
       setEditLoading(false);
     }
@@ -758,7 +796,7 @@ export default function DashboardPage() {
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.07] text-[#d6ad60]"><Crown className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[10px] text-slate-400">وضعیت اشتراک</span>
-                      <span className="mt-1 block text-sm font-bold text-white">{sub ? subStatus.text : "بدون اشتراک ثبت‌شده"}</span>
+                      <span className="mt-1 block text-sm font-bold text-white">{sub ? `${subStatus.text}${reservedSubs.length > 0 ? " (دارای رزرو)" : ""}` : "بدون اشتراک ثبت‌شده"}</span>
                       <span className="mt-1 block text-[10px] text-slate-500">
                         {subStatus.active && subStatus.daysLeft != null
                           ? `${subStatus.daysLeft} روز باقی‌مانده`
@@ -1230,8 +1268,8 @@ export default function DashboardPage() {
                                     </div>
                                   </div>
 
-                                  <span className="inline-block rounded-full border border-yellow-500/20 bg-yellow-500/10 px-1.5 py-0.5 text-[8px] font-bold text-yellow-400 sm:px-2 sm:text-[10px]">
-                                    رزرو
+                                  <span className="inline-block rounded-full border border-yellow-500/20 bg-yellow-500/10 px-1.5 py-0.5 text-[8px] font-bold text-yellow-300 sm:px-2 sm:text-[10px]">
+                                    {s.is_paid ? "رزرو (پرداخت شده)" : "رزرو"}
                                   </span>
                                 </div>
                               </div>
@@ -1420,29 +1458,105 @@ export default function DashboardPage() {
                               <label className="mb-1 block text-xs text-gray-400 sm:text-sm">
                                 رمز جدید
                               </label>
-                              <Input
-                                type="password"
-                                value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)}
-                                placeholder="حداقل ۶ حرف"
-                                dir="ltr"
-                                className="border-white/10 bg-black/30 text-center text-sm"
-                              />
+                              <div className="relative">
+                                <Input
+                                  type={showNewPassword ? "text" : "password"}
+                                  autoComplete="new-password"
+                                  value={newPassword}
+                                  onChange={(e) => setNewPassword(e.target.value)}
+                                  placeholder="حداقل ۶ حرف"
+                                  dir="ltr"
+                                  className="border-white/10 bg-black/30 pl-10 text-center text-sm"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowNewPassword((value) => !value)}
+                                  aria-label={showNewPassword ? "مخفی کردن رمز جدید" : "نمایش رمز جدید"}
+                                  aria-pressed={showNewPassword}
+                                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 hover:bg-white/5 hover:text-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
+                                >
+                                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                              </div>
                             </div>
 
                             <div>
                               <label className="mb-1 block text-xs text-gray-400 sm:text-sm">
                                 تکرار رمز
                               </label>
-                              <Input
-                                type="password"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                placeholder="تکرار رمز"
-                                dir="ltr"
-                                className="border-white/10 bg-black/30 text-center text-sm"
-                              />
+                              <div className="relative">
+                                <Input
+                                  type={showConfirmPassword ? "text" : "password"}
+                                  autoComplete="new-password"
+                                  value={confirmPassword}
+                                  onChange={(e) => setConfirmPassword(e.target.value)}
+                                  placeholder="تکرار رمز"
+                                  dir="ltr"
+                                  className="border-white/10 bg-black/30 pl-10 text-center text-sm"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowConfirmPassword((value) => !value)}
+                                  aria-label={showConfirmPassword ? "مخفی کردن تکرار رمز" : "نمایش تکرار رمز"}
+                                  aria-pressed={showConfirmPassword}
+                                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 hover:bg-white/5 hover:text-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
+                                >
+                                  {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                              </div>
                             </div>
+
+                            <p className="text-[10px] leading-5 text-gray-500">
+                              برای امنیت، رمز ذخیره‌شده قابل بازیابی یا نمایش نیست؛ علامت چشم فقط مقدار جدیدی را که وارد می‌کنی نشان می‌دهد.
+                            </p>
+
+                            {hasPassword && (
+                              <div className="space-y-2 rounded-xl border border-rose-500/15 bg-rose-500/[0.035] p-3">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => setShowRemovePasswordConfirm((value) => !value)}
+                                  disabled={editLoading}
+                                  className="h-9 w-full gap-2 border-rose-500/25 text-[11px] text-rose-300 hover:bg-rose-500/10 hover:text-rose-200"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  حذف رمز و استفاده فقط از پیامک
+                                </Button>
+
+                                {showRemovePasswordConfirm && (
+                                  <div role="alert" className="space-y-2 rounded-lg border border-rose-500/20 bg-black/20 p-3">
+                                    <p className="text-[10px] leading-5 text-rose-200">
+                                      با تأیید، ورود با رمز عبور غیرفعال می‌شود. برای ورودهای بعدی باید کد پیامکی دریافت کنی.
+                                    </p>
+                                    <div className="flex gap-2">
+                                      <Button
+                                        type="button"
+                                        onClick={handleRemovePassword}
+                                        disabled={editLoading}
+                                        className="h-8 flex-1 bg-rose-600 text-[10px] font-bold text-white hover:bg-rose-500"
+                                      >
+                                        {editLoading ? "در حال حذف..." : "تأیید حذف رمز"}
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setShowRemovePasswordConfirm(false)}
+                                        disabled={editLoading}
+                                        className="h-8 flex-1 border-white/15 text-[10px] text-gray-300"
+                                      >
+                                        انصراف
+                                      </Button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {!hasPassword && (
+                              <p className="text-[10px] leading-5 text-emerald-300/80">
+                                ورود پیامکی فعال است؛ در صورت تمایل می‌توانی با وارد کردن رمز جدید، ورود با رمز را هم فعال کنی.
+                              </p>
+                            )}
                           </div>
 
                           <Button
