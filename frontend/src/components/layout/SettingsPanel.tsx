@@ -333,6 +333,7 @@ export function SettingsPanel() {
           )}
 
           {!isTsetmc && (
+            <>
           {/* ═══ ۴. استراتژی ═══ */}
           <div className="space-y-1.5">
             <label className="flex items-center justify-between text-[10px] font-medium text-gray-400">
@@ -393,7 +394,7 @@ export function SettingsPanel() {
               })}
             </div>
           </div>
-
+            </>
           )}
 
           {/* ═══ ۵. نوع بازار ═══ */}
