@@ -173,7 +173,11 @@ export function NotificationCenter() {
                   {!item.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-red-400" />}
                 </div>
                 <p className="whitespace-pre-wrap text-xs leading-6 text-gray-300">{item.body}</p>
-                <span className="mt-2 flex items-center gap-1 text-[10px] text-gray-500"><Clock3 className="h-3 w-3" />{formatDate(item.created_at)}</span>
+                <span className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-gray-500">
+                  <span className="flex items-center gap-1"><Clock3 className="h-3 w-3" />{formatDate(item.created_at)}</span>
+                  {item.severity === "critical" && <span className="rounded border border-red-500/25 px-1.5 py-0.5 text-red-400">ضروری</span>}
+                  {item.severity === "important" && <span className="rounded border border-[#d6ad60]/25 px-1.5 py-0.5 text-[#d6ad60]">مهم</span>}
+                </span>
               </button>
             ))}
           </div>
@@ -182,7 +186,7 @@ export function NotificationCenter() {
 
       <AnimatePresence>
         {announcement && (
-          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="fixed left-3 right-3 top-20 z-[120] mx-auto flex max-w-xl items-start gap-3 rounded-xl border border-[#d6ad60]/30 bg-[#051118] p-3 shadow-2xl sm:left-auto sm:right-4" role="status" aria-live="polite">
+          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className={"fixed left-3 right-3 top-20 z-[120] mx-auto flex max-w-xl items-start gap-3 rounded-xl border bg-[#051118] p-3 shadow-2xl sm:left-auto sm:right-4 " + (announcement.severity === "critical" ? "border-red-500/40" : "border-[#d6ad60]/30")} role="status" aria-live="polite">
             {announcement.kind === "broadcast" ? <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-[#d6ad60]" /> : <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-white">{announcement.title}</p>
