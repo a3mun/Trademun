@@ -178,8 +178,12 @@ def list_broadcasts(admin: User = Depends(require_admin), session: Session = Dep
 
 @router.post("/admin/notifications/broadcasts")
 def create_broadcast(payload: BroadcastCreate, admin: User = Depends(require_admin), session: Session = Depends(get_session)):
+    title = payload.title.strip()
+    body = payload.body.strip()
+    if len(title) < 3 or len(body) < 3:
+        raise HTTPException(status_code=422, detail="عنوان و متن پیام باید حداقل سه نویسه داشته باشند")
     row = AppNotification(
-        user_id=None, title=payload.title.strip(), body=payload.body.strip(),
+        user_id=None, title=title, body=body,
         kind="broadcast", severity=payload.severity, created_by_user_id=admin.id,
         expires_at=payload.expires_at, is_active=True,
     )
