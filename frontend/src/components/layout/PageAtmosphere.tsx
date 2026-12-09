@@ -183,6 +183,7 @@ export function PageAtmosphere() {
           </g>
         </svg>
       )}
+      <div className="tm-starfield" />
       <svg className="tm-scene-drawing" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid meet">
         <g className="tm-scene-motion">
           <SceneDrawing scene={scene} />
