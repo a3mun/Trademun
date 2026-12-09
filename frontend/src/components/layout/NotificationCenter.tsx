@@ -72,18 +72,21 @@ export function NotificationCenter() {
   }, []);
 
   useEffect(() => {
-    const sync = () => {
+    const onFocus = () => void loadNotifications(true);
+    const onAuthChange = () => {
+      lastIdsRef.current = null;
       setLoggedIn(Boolean(getToken()));
       void loadNotifications(false);
     };
-    sync();
+    setLoggedIn(Boolean(getToken()));
+    void loadNotifications(false);
     const interval = window.setInterval(() => void loadNotifications(true), 30000);
-    window.addEventListener("focus", sync);
-    window.addEventListener("trademun-auth-changed", sync);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("trademun-auth-changed", onAuthChange);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener("focus", sync);
-      window.removeEventListener("trademun-auth-changed", sync);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("trademun-auth-changed", onAuthChange);
     };
   }, [loadNotifications]);
 
@@ -114,7 +117,7 @@ export function NotificationCenter() {
 
   return (
     <>
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={(value) => { setOpen(value); if (value) void loadNotifications(false); }}>
         <SheetTrigger className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#051118] text-gray-300 transition-colors hover:border-[#d6ad60]/30 hover:text-[#d6ad60]" aria-label="مرکز اعلان‌ها">
           <Bell className="h-4 w-4" />
           {unread > 0 && <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
@@ -151,7 +154,7 @@ export function NotificationCenter() {
       <AnimatePresence>
         {announcement && (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="fixed left-3 right-3 top-20 z-[120] mx-auto flex max-w-xl items-start gap-3 rounded-xl border border-[#d6ad60]/30 bg-[#051118] p-3 shadow-2xl sm:left-auto sm:right-4" role="status" aria-live="polite">
-            <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-[#d6ad60]" />
+            {announcement.kind === "broadcast" ? <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-[#d6ad60]" /> : <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-white">{announcement.title}</p>
               <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-gray-300">{announcement.body}</p>
