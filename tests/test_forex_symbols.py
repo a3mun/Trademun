@@ -27,7 +27,8 @@ def test_wti_is_removed_from_supported_global_catalog(monkeypatch):
     assert all(item["ticker"] != "USOIL-USD" for item in items)
 
 
-def test_btc_global_pairs_are_kept_on_forex_without_breaking_crypto_default():
+def test_btc_global_pairs_are_kept_on_forex_without_breaking_crypto_default(monkeypatch):
+    monkeypatch.setattr(forex_symbols, "_get_shared_biquote_symbols", lambda: ("BTCUSDT",))
     assert sources.detect_source_for_ticker("BTC-USD") == "nobitex"
     assert sources.detect_source_for_ticker("BTCUSD-USD") == "forex"
     assert sources.is_symbol_available_in_source("BTC-USD", "nobitex")
