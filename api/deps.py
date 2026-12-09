@@ -79,6 +79,47 @@ async def require_admin(
 # ۲. Rate limiting ساده
 # ═══════════════════════════════════════════════════════════
 _buckets: dict[str, list[float]] = defaultdict(list)
+_ADMIN_RATE_BYPASS_TTL = 5.0
+_admin_rate_bypass_cache: dict[str, tuple[float, bool]] = {}
+
+
+def _is_verified_admin_request(request: Request) -> bool:
+    """Only bypass tool rate limits for a currently active admin in the database."""
+    authorization = request.headers.get("authorization", "")
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return False
+
+    try:
+        payload = decode_token(token)
+    except Exception:
+        return False
+
+    if payload.get("is_admin") is not True:
+        return False
+
+    phone = normalize_phone(payload.get("sub", ""))
+    if not phone:
+        return False
+
+    now = time.monotonic()
+    cached = _admin_rate_bypass_cache.get(phone)
+    if cached and cached[0] > now:
+        return cached[1]
+
+    is_admin = False
+    try:
+        with Session(engine) as session:
+            user = session.exec(select(User).where(User.phone == phone)).first()
+            is_admin = bool(user and user.is_active and user.is_admin)
+    except Exception:
+        # Fail closed: a DB lookup failure must retain the ordinary rate limit.
+        logger.warning("[RateLimit] admin verification unavailable; keeping limits", exc_info=True)
+
+    if len(_admin_rate_bypass_cache) > 500:
+        _admin_rate_bypass_cache.clear()
+    _admin_rate_bypass_cache[phone] = (now + _ADMIN_RATE_BYPASS_TTL, is_admin)
+    return is_admin
 
 
 def rate_limit(key: str, limit: int, window_sec: int = 60) -> None:
@@ -103,9 +144,13 @@ def rate_limit(key: str, limit: int, window_sec: int = 60) -> None:
 
 def reset_rate_limits() -> None:
     _buckets.clear()
+    _admin_rate_bypass_cache.clear()
 
 
 def rate_limit_for(request: Request, scope: str, limit: int, window_sec: int = 60):
+    # OTP and login IP protections remain active for every account, including admins.
+    if scope not in {"otp_send_ip", "login_ip"} and _is_verified_admin_request(request):
+        return
     rate_limit(f"{scope}:{_client_ip(request)}", limit, window_sec)
 
 
