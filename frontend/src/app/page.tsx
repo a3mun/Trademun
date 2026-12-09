@@ -255,7 +255,7 @@ export default function HomePage() {
                   icon={<Brain className="h-4 w-4" />}
                   subtitle="تحلیل و بررسی با هوش مصنوعی"
                 >
-                    {hasAccess ? <AIAnalysis /> : <LockedFeaturePrompt isLoggedIn={isLoggedIn} />}
+                    {hasAccess ? <AIAnalysis /> : <LockedFeaturePrompt label="مشاور هوشمند" isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 
@@ -266,7 +266,7 @@ export default function HomePage() {
                   icon={<MessageSquare className="h-4 w-4" />}
                   subtitle="بررسی عمیق سیگنال"
                 >
-                  {hasAccess ? <DeepAnalysis /> : <LockedFeaturePrompt isLoggedIn={isLoggedIn} />}
+                  {hasAccess ? <DeepAnalysis /> : <LockedFeaturePrompt label="تحلیل تکنیکال" isLoggedIn={isLoggedIn} />}
                 </CollapsibleSection>
               </div>
 
@@ -293,7 +293,7 @@ export default function HomePage() {
                   </CollapsibleSection>
                 ) : (
                   <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-3 text-[11px] text-yellow-500">
-                    ⚠️ اسکنر برای این جفت (صرافی، نماد) فعال نیست.
+                    اسکنر برای این جفت (صرافی و نماد) در دسترس نیست.
                   </div>
                 )}
               </div>
