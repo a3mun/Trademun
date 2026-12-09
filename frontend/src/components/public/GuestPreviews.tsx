@@ -37,26 +37,19 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
       <div className="flex flex-1 flex-col space-y-1.5 px-2 pb-1 pt-1.5">
         <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.035] px-2.5 py-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[9px] text-slate-500">آخرین قیمت بازار</span>
-            <span className="text-[9px] text-slate-500">{currentQuote ? "آنلاین" : status === "connected" ? "در انتظار قیمت" : "اتصال به بازار"}</span>
-          </div>
-          <p className="num mt-1 text-center text-2xl font-bold leading-tight text-white" dir="ltr">
-            {currentQuote ? formatNumber(currentQuote.price) : "—"}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center justify-between gap-2 rounded-md border border-white/10 bg-white/[0.02] px-2 py-2">
-          <div className="flex flex-col items-start gap-0.5">
-            <span className="text-[9px] text-slate-500">وضعیت سیگنال</span>
-            <span className="text-[10px] text-slate-500">برای کاربران مجاز</span>
-          </div>
-          <div className="rounded-md border border-white/10 px-3 py-1 text-center">
-            <Lock className="mx-auto h-3 w-3 text-slate-500" />
-            <span className="mt-0.5 block text-[9px] text-slate-500">قفل‌شده</span>
-          </div>
-          <div className="text-center">
-            <span className="block text-[9px] text-slate-500">اطمینان تحلیل</span>
-            <span className="num mt-1 block text-[11px] text-slate-600">—</span>
+            <div className="min-w-[58px] shrink-0">
+              <span className="block text-[9px] text-slate-500">قیمت زنده</span>
+              <span className="mt-1 block text-[9px] text-slate-600">بازار آنلاین</span>
+            </div>
+            <p className="num flex-1 text-center text-2xl font-bold leading-tight text-white" dir="ltr">
+              {currentQuote ? formatNumber(currentQuote.price) : "—"}
+            </p>
+            <div className="min-w-[66px] shrink-0 text-center">
+              <span className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-500">
+                <Lock className="h-2.5 w-2.5" /> قفل‌شده
+              </span>
+              <span className="mt-1 block text-[9px] text-slate-600">اطمینان —</span>
+            </div>
           </div>
         </div>
 
