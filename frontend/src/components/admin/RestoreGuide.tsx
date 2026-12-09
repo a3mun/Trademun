@@ -184,7 +184,7 @@ function EmergencyTab() {
         <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
         <span>این بخش برای تشخیص اولیه است، نه اجرای ری‌استارت یا بازیابی خودکار. پیش از هر تغییر، وضعیت سرویس‌ها و لاگ‌ها را بررسی کنید. از حذف Volume، توقف کل پروژه یا پاک‌سازی Imageها خودداری کنید.</span>
       </div>
-      <CodeBox title="بک‌آپ فوری PostgreSQL؛ بدون دستور حذف یا پاک‌سازی">{`cd ${PROJECT_DIR} && mkdir -p data/backups && set -o pipefail && docker compose exec -T postgres pg_dump -U trademun -d trademun | gzip > data/backups/emergency_$(date +%Y%m%d_%H%M%S).sql.gz`}</CodeBox>
+      <CodeBox title="بک‌آپ فوری PostgreSQL؛ بدون دستور حذف یا پاک‌سازی">{`cd ${PROJECT_DIR} && mkdir -p data/backups && set -o pipefail && docker compose exec -T postgres pg_dump -U trademun -d trademun | gzip > data/backups/Trademun_Backup_emergency_$(date +%Y%m%d_%H%M%S).sql.gz`}</CodeBox>
       <CodeBox title="وضعیت سرویس‌ها">{`cd ${PROJECT_DIR} && docker compose ps`}</CodeBox>
       <CodeBox title="سلامت API">{`curl --fail --silent --show-error http://127.0.0.1:8000/health`}</CodeBox>
       <CodeBox title="لاگ API">{`cd ${PROJECT_DIR} && docker compose logs api --tail 80`}</CodeBox>
