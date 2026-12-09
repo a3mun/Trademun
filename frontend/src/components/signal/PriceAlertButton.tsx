@@ -51,12 +51,16 @@ export function PriceAlertButton({
   }, [notice]);
 
   const symbolKey = `${ticker.toUpperCase()}|${source}`;
-  const symbolAlerts = useMemo(
-    () => alerts.filter((alert) => `${alert.ticker.toUpperCase()}|${alert.source}` === symbolKey),
-    [alerts, symbolKey],
+  const tickerAlerts = useMemo(
+    () => alerts.filter((alert) => alert.ticker.toUpperCase() === ticker.toUpperCase()),
+    [alerts, ticker],
+  );
+  const sourceAlerts = useMemo(
+    () => tickerAlerts.filter((alert) => alert.source === source),
+    [tickerAlerts, source],
   );
   const trackedSymbols = useMemo(
-    () => new Set(alerts.map((alert) => `${alert.ticker.toUpperCase()}|${alert.source}`)),
+    () => new Set(alerts.map((alert) => alert.ticker.toUpperCase())),
     [alerts],
   );
 
@@ -79,7 +83,7 @@ export function PriceAlertButton({
             if (!item || typeof item.id !== "string" || typeof item.ticker !== "string" ||
               typeof item.source !== "string" || (item.condition !== "above" && item.condition !== "below") ||
               !Number.isFinite(item.targetPrice) || item.targetPrice <= 0) continue;
-            const itemKey = `${item.ticker.toUpperCase()}|${item.source}`;
+            const itemKey = item.ticker.toUpperCase();
             if (!symbols.has(itemKey) && symbols.size >= MAX_SYMBOLS) continue;
             const count = counts.get(itemKey) || 0;
             if (count >= MAX_ALERTS_PER_SYMBOL) continue;
@@ -111,7 +115,7 @@ export function PriceAlertButton({
 
   useEffect(() => {
     if (!loaded || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
-    const triggered = symbolAlerts.filter((alert) =>
+    const triggered = sourceAlerts.filter((alert) =>
       alert.condition === "above"
         ? currentPrice >= alert.targetPrice
         : currentPrice <= alert.targetPrice
@@ -137,7 +141,7 @@ export function PriceAlertButton({
         // هشدار داخل صفحه همچنان نمایش داده می‌شود.
       }
     }
-  }, [currentPrice, loaded, symbolAlerts, symbolKey]);
+  }, [currentPrice, loaded, sourceAlerts, symbolKey]);
 
   const saveAlert = async () => {
     setError("");
@@ -146,15 +150,15 @@ export function PriceAlertButton({
       setError("یک قیمت معتبر و بزرگ‌تر از صفر وارد کنید.");
       return;
     }
-    if (symbolAlerts.length >= MAX_ALERTS_PER_SYMBOL) {
+    if (tickerAlerts.length >= MAX_ALERTS_PER_SYMBOL) {
       setError("برای هر نماد حداکثر دو هشدار می‌توانید ثبت کنید.");
       return;
     }
-    if (!trackedSymbols.has(symbolKey) && trackedSymbols.size >= MAX_SYMBOLS) {
+    if (!trackedSymbols.has(ticker.toUpperCase()) && trackedSymbols.size >= MAX_SYMBOLS) {
       setError("هم‌زمان می‌توانید برای حداکثر پنج نماد هشدار فعال داشته باشید.");
       return;
     }
-    if (symbolAlerts.some((alert) => alert.condition === condition && alert.targetPrice === target)) {
+    if (tickerAlerts.some((alert) => alert.source === source && alert.condition === condition && alert.targetPrice === target)) {
       setError("این هشدار قبلاً برای نماد انتخاب‌شده ثبت شده است.");
       return;
     }
@@ -207,10 +211,10 @@ export function PriceAlertButton({
         onClick={() => { setOpen(true); setError(""); }}
         aria-label="تنظیم هشدار قیمت"
         title="هشدار قیمت"
-        className={`relative rounded-md p-1 transition-colors ${symbolAlerts.length ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}
+        className={`relative rounded-md p-1 transition-colors ${tickerAlerts.length ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}
       >
         <Bell className="h-3.5 w-3.5" />
-        {symbolAlerts.length > 0 && (
+        {tickerAlerts.length > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3 items-center justify-center rounded-full bg-[#d6ad60] text-[8px] font-bold text-[#07111f]">
             {symbolAlerts.length}
           </span>
@@ -256,12 +260,12 @@ export function PriceAlertButton({
               />
             </label>
 
-            {symbolAlerts.length > 0 && (
+            {tickerAlerts.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-slate-300">هشدارهای فعال این نماد</p>
-                {symbolAlerts.map((alert) => (
+                {tickerAlerts.map((alert) => (
                   <div key={alert.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs">
-                    <span className="text-slate-300">{alert.condition === "above" ? "بالاتر از" : "پایین‌تر از"} <b className="num text-white" dir="ltr">{formatPrice(alert.targetPrice)}</b></span>
+                    <span className="text-slate-300">{alert.source !== source ? <small className="ml-1 text-slate-500">{alert.source}</small> : null}{alert.condition === "above" ? "بالاتر از" : "پایین‌تر از"} <b className="num text-white" dir="ltr">{formatPrice(alert.targetPrice)}</b></span>
                     <button type="button" onClick={() => removeAlert(alert.id)} aria-label="حذف هشدار" className="rounded p-1 text-slate-500 hover:text-red-400">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
