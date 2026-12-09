@@ -191,15 +191,6 @@ export default function LoginPage() {
 
   const [loginMode, setLoginMode] = useState<"otp" | "password">("otp");
 
-  const [candleHeights, setCandleHeights] = useState<
-    {
-      id: number;
-      base: number;
-      peak: number;
-      color: string;
-    }[]
-  >([]);
-
   const codeInputs = useRef<(HTMLInputElement | null)[]>([]);
   const codeFormRef = useRef<HTMLFormElement>(null);
 
@@ -219,21 +210,6 @@ export default function LoginPage() {
       router.replace("/");
     }
   }, [router]);
-
-  // کندل‌های پس‌زمینه
-  useEffect(() => {
-    setCandleHeights(
-      Array.from({ length: 7 }).map((_, i) => ({
-        id: i,
-        base: 15 + Math.random() * 35,
-        peak: 40 + Math.random() * 50,
-        color:
-          i % 2 === 0
-            ? "bg-[#10b981]/30"
-            : "bg-[#ef4444]/30",
-      }))
-    );
-  }, []);
 
   // شمارش معکوس ارسال مجدد کد
   useEffect(() => {
@@ -493,91 +469,25 @@ export default function LoginPage() {
 
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#030712] text-white">
-      {/* پس‌زمینه مستقل از ارتفاع محتوا و فوتر؛ ابعاد ثابت در موبایل و دسکتاپ */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 h-[100dvh] overflow-hidden"
-      >
-        {/* عمق رنگی ملایم و نور طلایی بسیار محدود */}
-        <div className="absolute inset-0 bg-[#030712]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(17,42,55,0.44)_0%,rgba(3,7,18,0.12)_48%,rgba(3,7,18,0.9)_100%)]" />
-        <div className="absolute -left-24 top-[12%] h-72 w-72 rounded-full bg-[#d6ad60]/[0.022] blur-3xl sm:h-[28rem] sm:w-[28rem]" />
-        <div className="absolute -right-28 bottom-[8%] h-80 w-80 rounded-full bg-[#0f766e]/[0.04] blur-3xl sm:h-[30rem] sm:w-[30rem]" />
-
-        <svg
-          className="absolute inset-0 h-full w-full opacity-35 sm:opacity-50"
-          viewBox="0 0 1200 800"
-          preserveAspectRatio="none"
-        >
-          <defs>
-            <pattern id="login-grid" width="72" height="72" patternUnits="userSpaceOnUse">
-              <path d="M 72 0 L 0 0 0 72" fill="none" stroke="#94a3b8" strokeOpacity="0.055" strokeWidth="1" />
-            </pattern>
-            <linearGradient id="login-chart-line" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#d6ad60" stopOpacity="0.08" />
-              <stop offset="48%" stopColor="#e2c17e" stopOpacity="0.62" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.28" />
-            </linearGradient>
-            <linearGradient id="login-chart-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#d6ad60" stopOpacity="0.09" />
-              <stop offset="100%" stopColor="#d6ad60" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-
-          <rect width="1200" height="800" fill="url(#login-grid)" />
-
-          <motion.path
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 0.42 }}
-            transition={{
-              duration: 14,
-              repeat: Infinity,
-              repeatType: "reverse",
-              ease: "easeInOut",
-            }}
-            d="M-30 580 C100 520 120 620 230 500 S360 560 450 420 S590 490 690 320 S840 390 920 250 S1080 300 1240 110"
-            fill="none"
-            stroke="url(#login-chart-line)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-
-          <motion.path
-            initial={{ opacity: 0 }}
-            animate={{ opacity: [0.018, 0.055, 0.018] }}
-            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-            d="M-30 580 C100 520 120 620 230 500 S360 560 450 420 S590 490 690 320 S840 390 920 250 S1080 300 1240 110 L1240 800 L-30 800 Z"
-            fill="url(#login-chart-fill)"
-          />
+      {/* پس‌زمینه مستقل از ارتفاع محتوا و فوتر */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 h-[100dvh] overflow-hidden bg-[#030712]">
+        <div className="absolute inset-0 opacity-[0.12]" style={{
+          backgroundImage: "linear-gradient(rgba(148,163,184,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.035) 1px, transparent 1px)",
+          backgroundSize: "76px 76px",
+        }} />
+        <svg className="absolute right-[-8%] top-[10%] h-[68%] w-[72%] opacity-[0.13] sm:opacity-[0.16]" viewBox="0 0 900 620" fill="none">
+          <g stroke="#9eaaad" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 460 L120 402 L214 430 L312 322 L408 354 L510 246 L612 276 L714 164 L864 96" />
+            <path d="M18 500 H864 M18 540 H864 M18 580 H864" strokeDasharray="2 9" opacity=".55" />
+            <path d="M120 376 V428 M214 402 V456 M312 292 V350 M408 328 V380 M510 216 V274 M612 248 V302 M714 132 V190" />
+            <rect x="108" y="390" width="24" height="24" rx="1" />
+            <rect x="202" y="410" width="24" height="22" rx="1" />
+            <rect x="300" y="306" width="24" height="30" rx="1" />
+            <rect x="396" y="338" width="24" height="22" rx="1" />
+            <rect x="498" y="230" width="24" height="30" rx="1" />
+            <rect x="600" y="258" width="24" height="22" rx="1" />
+          </g>
         </svg>
-
-        <div className="absolute inset-x-0 bottom-0 flex h-[36%] items-end justify-around gap-2 px-5 opacity-15 sm:h-[42%] sm:px-12 sm:opacity-20">
-          {candleHeights.map((candle) => (
-            <motion.div
-              key={candle.id}
-              initial={{ height: `${candle.base}%` }}
-              animate={{
-                height: [
-                  `${candle.base}%`,
-                  `${candle.peak}%`,
-                  `${candle.base}%`,
-                ],
-                opacity: [0.3, 0.55, 0.3],
-              }}
-              transition={{
-                duration: 6 + (candle.id % 4),
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: candle.id * 0.2,
-              }}
-              className={`w-5 rounded-t-sm border border-white/[0.06] shadow-[0_0_16px_rgba(214,173,96,0.06)] sm:w-9 ${candle.color}`}
-            />
-          ))}
-        </div>
-
-        <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#030712]/65 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#030712]/75 to-transparent" />
       </div>
 
       {/* لوگو */}
