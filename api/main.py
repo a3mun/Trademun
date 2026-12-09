@@ -31,6 +31,7 @@ from api.config import settings
 from api.database import init_db, migrate_db
 from api.routers import admin, subscription
 from api.routers import admin_ws
+from api.routers import notifications as notifications_router
 from api.routers import tickets
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -236,6 +237,7 @@ app.include_router(auth_router.router)
 app.include_router(subscription.router)
 app.include_router(admin.router)
 app.include_router(admin_ws.router)
+app.include_router(notifications_router.router)
 app.include_router(tickets.router)
 app.include_router(extension.router)
 app.include_router(share.router)
