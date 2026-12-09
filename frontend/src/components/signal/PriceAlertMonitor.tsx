@@ -179,6 +179,8 @@ export function PriceAlertMonitor() {
         setNotice(`هشدار قیمت فعال شد: ${message}`);
 
         window.dispatchEvent(new Event("trademun-notifications-updated"));
+      } catch {
+        setNotice("دریافت یا ثبت هشدارها موقتاً با مشکل روبه‌رو شد؛ هشدارهای ذخیره‌شده حفظ شده‌اند.");
       } finally {
         checking = false;
       }
