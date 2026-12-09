@@ -157,6 +157,7 @@ function getCryptoSymbol(ticker: string): string {
   const aliases: Record<string, string> = {
     USDT: "USDT",
     BTC: "BTC",
+    BTCUSD: "BTC/USD",
     XAUT: "XAU",
     PAXG: "PAXG",
     SOL: "SOL",
@@ -337,6 +338,7 @@ export function SymbolSelector() {
         setQuery("");
         setResults([]);
         setShowDropdown(false);
+        setAllOpen(false);
         return;
       }
     }
