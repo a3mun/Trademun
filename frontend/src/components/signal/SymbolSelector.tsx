@@ -454,8 +454,8 @@ export function SymbolSelector() {
         </div>
 
         {/* گرید نمادها */}
-        <div className="p-2">
-          <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+        <div className="p-1.5 sm:p-2">
+          <div className="grid grid-cols-5 gap-1 sm:grid-cols-10 sm:gap-1.5">
             {currentList.map((item) => {
               const isActive = ticker === item.ticker;
 
@@ -463,7 +463,7 @@ export function SymbolSelector() {
                 <button
                   key={item.ticker}
                   onClick={() => handleSelect(item)}
-                  className={`group relative flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-xl border px-1 py-1 text-center transition-all duration-300 ${
+                  className={`group relative flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0 overflow-hidden rounded-lg border px-0.5 py-1 text-center transition-colors duration-150 sm:min-h-[58px] sm:gap-0.5 sm:rounded-xl sm:px-1 sm:py-1 ${
                     isActive
                       ? "border-[#d6ad60]/55 bg-[#d6ad60]/10 text-[#d6ad60] ring-1 ring-[#d6ad60]/20"
                       : "border-white/5 bg-white/5 text-gray-300 hover:border-white/20 hover:bg-white/10 hover:text-gray-100"
@@ -480,7 +480,7 @@ export function SymbolSelector() {
                       ticker={item.ticker}
                       size="md"
                       className={`transition-transform duration-300 ${
-                        isActive ? "scale-110" : "group-hover:scale-110"
+                        isActive ? "scale-100 sm:scale-110" : "sm:group-hover:scale-110"
                       }`}
                     />
                   ) : activeTab === "forex" ? (
@@ -498,12 +498,12 @@ export function SymbolSelector() {
                   )}
 
                   <span
-                    className={`w-full truncate text-[10px] leading-tight ${
+                    className={`w-full truncate text-[9px] leading-[1.15] sm:text-[10px] sm:leading-tight ${
                       isActive ? "font-bold" : "font-medium"
                     }`}
                   >
                     {item.name.split(" / ").map((part, index) => (
-                      <span key={`${item.ticker}-${index}`} className={index === 0 ? "text-[10px]" : "text-[8px] leading-tight sm:text-[9px]"}>
+                      <span key={`${item.ticker}-${index}`} className={index === 0 ? "text-[9px] sm:text-[10px]" : "text-[8px] leading-tight sm:text-[9px]"}>
                         {index > 0 ? ` / ${part}` : part}
                       </span>
                     ))}
