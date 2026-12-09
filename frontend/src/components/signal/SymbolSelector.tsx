@@ -502,13 +502,13 @@ export function SymbolSelector() {
               );
             })}
           </div>
-          <div className="mt-2 flex justify-center">
+          <div className="mt-2 flex justify-end">
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={openAllSymbols}
-              className="h-8 gap-1.5 px-3 text-xs text-[#d6ad60] hover:bg-[#d6ad60]/10 hover:text-[#e8c783]"
+              className="h-7 gap-1 px-2 text-[11px] text-[#d6ad60] hover:bg-[#d6ad60]/10 hover:text-[#e8c783]"
             >
               مشاهده همه نمادها
               <span className="text-[10px] text-gray-500">({activeTabLabel})</span>
