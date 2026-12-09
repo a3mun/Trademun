@@ -102,7 +102,11 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
 }
 
 export function GuestTimeframePreview({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
-  const rows = ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"];
+  const source = useAppStore((state) => state.source);
+  const rows =
+    source === "tsetmc"
+      ? ["روزانه"]
+      : ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"];
 
   return (
     <section className="flex h-[360px] flex-col rounded-xl border border-white/10 bg-[#051118] p-2.5 sm:h-[400px] sm:p-3">
