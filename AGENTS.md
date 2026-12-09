@@ -31,3 +31,19 @@ Rules:
 - Changes to `api/models.py`, `api/database.py`, migration files, or `docker-compose.yml` require manual review and a verified backup/deployment plan before production pull or deployment.
 - Never stage secrets, `.env`, production backups, runtime data, logs, or local test artifacts.
 - A successful CI run is not a substitute for production health checks and browser smoke tests. Record the exact commit, test results, service/image status, and remaining risks for every release.
+
+## Runtime, identity, and implementation conventions
+
+- Use timezone-aware UTC timestamps in Python: `datetime.now(timezone.utc)`; do not introduce `datetime.utcnow()`.
+- In Next.js 16, use the supported `proxy.ts` convention; do not reintroduce `middleware.ts`.
+- Do not add `build-essential` back to the root Dockerfile without a demonstrated need and a reviewed compatibility test; it was removed to avoid the known libc6 package conflict.
+- Keep user-facing product UI Persian and RTL, with English digits. Preserve the existing mobile-first responsive behavior and product design system.
+- Do not hardcode private phone numbers, server IPs, passwords, tokens, or login instructions in source code or admin guides. Use approved SSH aliases such as `ssh trademun` and role-based wording.
+- Do not add Claude, DeepSeek, ChatGPT, or another AI provider as a source-code author signature. When an explicit maintainer/product attribution is needed, use the project identity `Asemun`; preserve genuine provider names where they identify a real integration or user-selectable external service.
+- After source-code changes, run the relevant tests/build and update the Graphify project map when the local development environment is available.
+
+## Branch lifecycle for the current release
+
+- Keep the approved feature/release branch isolated while validating and deploying it; do not switch the production checkout or merge to `main` prematurely.
+- After successful production health checks and browser smoke tests, review and merge the approved release into `main` with explicit user authorization.
+- After the merge is verified, return the active working branch to `main` using a safe fast-forward workflow; preserve all local changes and server-side runtime files.
