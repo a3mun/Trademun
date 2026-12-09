@@ -105,7 +105,7 @@ export function PriceAlertMonitor() {
     let checking = false;
 
     const checkAlerts = async () => {
-      if (!active || checking || document.visibilityState !== "visible" || !getToken()) return;
+      if (!active || checking || !getToken()) return;
       checking = true;
       try {
         const pairs = new Map<string, { ticker: string; source: string }>();
