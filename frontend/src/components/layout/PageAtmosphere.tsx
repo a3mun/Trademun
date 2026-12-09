@@ -118,6 +118,7 @@ export function PageAtmosphere() {
       const progress = Math.min(latestScroll / 900, 1);
       root.style.setProperty("--tm-scroll-shift", `${-progress * 34}px`);
       root.style.setProperty("--tm-scroll-fade", `${progress * 0.025}`);
+      root.style.setProperty("--tm-depth-parallax", `${-progress * 12}px`);
       if (finePointer.matches && !reducedMotion.matches) {
         root.style.setProperty("--tm-pointer-x", `${pointerX}px`);
         root.style.setProperty("--tm-pointer-y", `${pointerY}px`);
@@ -156,7 +157,7 @@ export function PageAtmosphere() {
       window.removeEventListener("pointermove", onPointerMove);
       reducedMotion.removeEventListener("change", onMotionPreferenceChange);
       if (frame) window.cancelAnimationFrame(frame);
-      ["--tm-scroll-shift", "--tm-scroll-fade", "--tm-pointer-x", "--tm-pointer-y"].forEach((key) => root.style.removeProperty(key));
+      ["--tm-scroll-shift", "--tm-scroll-fade", "--tm-depth-parallax", "--tm-pointer-x", "--tm-pointer-y"].forEach((key) => root.style.removeProperty(key));
       if (document.body.dataset.trademunScene === scene) {
         delete document.body.dataset.trademunScene;
       }
