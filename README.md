@@ -121,7 +121,7 @@ This is a product-level technology overview. Internal deployment topology, priva
 
 ## Product development
 
-Trademun has been independently designed and developed by **Mohammad Mahdi Mazinani**, with AI tools used as part of the engineering workflow. Development began in **August 2026** and continues through iterative product releases.
+Trademun has been independently designed and developed by **Mohammad Mahdi Mazinani**, with AI tools used as part of the engineering workflow. The initial idea took shape in **August 2026**; focused product development began on **September 25, 2026** and continues through iterative releases.
 
 ### Phase 1 — Public access and user experience
 
