@@ -8,6 +8,8 @@ Endpointهای نمادها — نسخه ۱۶.۹
 """
 
 import logging
+import time
+from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -25,6 +27,7 @@ router = APIRouter(prefix="/symbols", tags=["Symbols"])
 # 🔴 لیست ثابت فارکس — همون ۱۰ نماد تب فارکس فرانت
 # ═══════════════════════════════════════════════════════════════
 FOREX_SYMBOLS = [
+    {"ticker": "BTC-USD", "name": "بیت‌کوین / تتر (جهانی)", "source": "forex", "type": "کریپتو"},
     {"ticker": "XAU-USD", "name": "انس طلا", "source": "forex", "type": "کالا"},
     {"ticker": "XAG-USD", "name": "انس نقره", "source": "forex", "type": "کالا"},
     {"ticker": "USOIL-USD", "name": "نفت WTI", "source": "forex", "type": "کالا"},
@@ -34,12 +37,7 @@ FOREX_SYMBOLS = [
     {"ticker": "US30-USD", "name": "داوجونز", "source": "forex", "type": "شاخص"},
     {"ticker": "USTEC-USD", "name": "نزدک ۱۰۰", "source": "forex", "type": "شاخص"},
     {"ticker": "EUR-USD", "name": "یورو/دلار", "source": "forex", "type": "فارکس"},
-    {
-        "ticker": "BTC-USD",
-        "name": "بیت‌کوین (جهانی)",
-        "source": "forex",
-        "type": "کریپتو",
-    },
+    {"ticker": "DE30-USD", "name": "شاخص دکس آلمان", "source": "forex", "type": "شاخص"},
 ]
 
 
@@ -125,6 +123,40 @@ async def search_symbols(
         return {"ok": False, "total": 0, "items": []}
 
 
+_TSETMC_QUERY_CACHE: dict[str, tuple[float, list[tuple[str, str]]]] = {}
+
+
+def _search_tsetmc_live(query: str) -> list[tuple[str, str]]:
+    """جستجوی تکمیلی در API رسمی TSETMC؛ فقط وقتی فهرست محلی نتیجه ندارد."""
+    normalized = _normalize(query)
+    now = time.monotonic()
+    cached = _TSETMC_QUERY_CACHE.get(normalized)
+    if cached and now - cached[0] < 600:
+        return cached[1]
+    results: list[tuple[str, str]] = []
+    try:
+        import requests
+        url = "https://cdn.tsetmc.com/api/Instrument/GetInstrumentSearch/" + quote(query.strip(), safe="")
+        response = requests.get(url, headers={"User-Agent": "Mozilla/5.0 Trademun/2.1", "Accept": "application/json"}, timeout=4)
+        response.raise_for_status()
+        payload = response.json()
+        instruments = payload.get("instrumentSearch", []) if isinstance(payload, dict) else []
+        seen: set[str] = set()
+        for instrument in instruments:
+            symbol = str(instrument.get("lVal18AFC") or "").strip()
+            name = str(instrument.get("lVal30") or symbol).strip()
+            if not symbol or symbol in seen or _is_bad_symbol(symbol):
+                continue
+            seen.add(symbol)
+            results.append((symbol, name))
+    except Exception as exc:
+        logger.debug("[Symbols] live TSETMC lookup unavailable: %s", exc)
+    if len(_TSETMC_QUERY_CACHE) > 256:
+        _TSETMC_QUERY_CACHE.clear()
+    _TSETMC_QUERY_CACHE[normalized] = (now, results)
+    return results
+
+
 def _search_sync(q: str, limit: int) -> dict:
     query = _normalize(q)
     results: list[dict] = []
@@ -172,6 +204,13 @@ def _search_sync(q: str, limit: int) -> dict:
         except Exception:
             logger.warning("[Symbols] TSETMC search failed", exc_info=True)
 
+    # ═══ ۳.۵ جستجوی تکمیلی TSETMC فقط برای عبارت فارسیِ بدون تطبیق محلی ═══
+    if len(results) < limit and any("\u0600" <= char <= "\u06FF" for char in q):
+        for symbol, name in _search_tsetmc_live(q):
+            if len(results) >= limit:
+                break
+            _add(symbol, f"{symbol} — {name}", "tsetmc", "بورس تهران")
+
     # ═══ ۴. نوبیتکس ═══
     if len(results) < limit:
         try:
@@ -210,15 +249,25 @@ async def iran_stocks(request: Request):
         {"ticker": "فولاد", "name": "فولاد مبارکه", "source": "tsetmc"},
         {"ticker": "فملی", "name": "ملی صنایع مس", "source": "tsetmc"},
         {"ticker": "شپنا", "name": "پالایش نفت اصفهان", "source": "tsetmc"},
-        {"ticker": "وبصادر", "name": "بانک صادرات", "source": "tsetmc"},
-        {"ticker": "وتجارت", "name": "بانک تجارت", "source": "tsetmc"},
+        {"ticker": "شتران", "name": "پالایش نفت تهران", "source": "tsetmc"},
+        {"ticker": "شبندر", "name": "پالایش نفت بندرعباس", "source": "tsetmc"},
         {"ticker": "خودرو", "name": "ایران خودرو", "source": "tsetmc"},
         {"ticker": "خساپا", "name": "سایپا", "source": "tsetmc"},
-        {"ticker": "فارس", "name": "پتروشیمی فارس", "source": "tsetmc"},
-        {"ticker": "شتران", "name": "پالایش نفت تهران", "source": "tsetmc"},
-        {"ticker": "طلا", "name": "صندوق طلا (پارسیان)", "source": "tsetmc"},
-        {"ticker": "عیار", "name": "صندوق عیار", "source": "tsetmc"},
-        {"ticker": "شاخص", "name": "شاخص کل", "source": "tsetmc"},
+        {"ticker": "وبملت", "name": "بانک ملت", "source": "tsetmc"},
+        {"ticker": "وتجارت", "name": "بانک تجارت", "source": "tsetmc"},
+        {"ticker": "وبصادر", "name": "بانک صادرات", "source": "tsetmc"},
+        {"ticker": "همراه", "name": "همراه اول", "source": "tsetmc"},
+        {"ticker": "اخابر", "name": "مخابرات ایران", "source": "tsetmc"},
+        {"ticker": "فارس", "name": "پتروشیمی خلیج فارس", "source": "tsetmc"},
+        {"ticker": "نوری", "name": "پتروشیمی نوری", "source": "tsetmc"},
+        {"ticker": "شستا", "name": "سرمایه‌گذاری تأمین اجتماعی", "source": "tsetmc"},
+        {"ticker": "وغدیر", "name": "سرمایه‌گذاری غدیر", "source": "tsetmc"},
+        {"ticker": "کگل", "name": "گل‌گهر", "source": "tsetmc"},
+        {"ticker": "ذوب", "name": "ذوب‌آهن اصفهان", "source": "tsetmc"},
+        {"ticker": "پارسان", "name": "گسترش نفت و گاز پارسیان", "source": "tsetmc"},
+        {"ticker": "طلا", "name": "صندوق کالای پارسیان", "source": "tsetmc"},
+        {"ticker": "عیار", "name": "صندوق طلای عیار", "source": "tsetmc"},
+        {"ticker": "اهرم", "name": "صندوق اهرمی کاریزما", "source": "tsetmc"},
     ]
     return {"ok": True, "total": len(popular_stocks), "items": popular_stocks}
 
