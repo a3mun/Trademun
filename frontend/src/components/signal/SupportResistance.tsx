@@ -125,12 +125,12 @@ export function SupportResistance() {
         </div>
       </CardHeader>
 
-      <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-2 pb-2 pt-3 sm:px-3">
+      <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-1.5 pb-1.5 pt-2 sm:px-3 sm:pb-2 sm:pt-3">
         {hasData ? (
           <>
             {/* موقعیت قیمت */}
             <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
-              <span className="num shrink-0 text-xl font-bold leading-none text-foreground sm:text-2xl">
+              <span className="num shrink-0 text-[clamp(0.85rem,3vw,1.25rem)] font-bold leading-none text-foreground sm:text-2xl">
                 {Math.round(progress)}
                 <span className="text-xs text-gray-500">٪</span>
               </span>
@@ -147,41 +147,41 @@ export function SupportResistance() {
             </div>
 
             {/* قیمت‌ها */}
-            <div className="mt-4 grid min-w-0 shrink-0 grid-cols-3 gap-0 text-center">
+            <div className="mt-2 grid min-w-0 shrink-0 grid-cols-3 gap-1 overflow-hidden text-center">
               <div className="flex min-w-0 flex-col items-center gap-1 px-0.5">
-                <span className="text-[9px] text-gray-500">
+                <span className="max-w-full truncate text-[8px] leading-tight text-gray-500 sm:text-[9px]">
                   حمایت
                 </span>
                 <span
                   dir="ltr"
                   title={formatNumber(support)}
-                  className="num block w-full min-w-0 truncate text-[10px] font-semibold text-[#86a99a] sm:text-xs"
+                  className="num block max-w-full min-w-0 truncate text-[clamp(8px,2.2vw,11px)] font-semibold tracking-tight text-[#86a99a] sm:text-xs"
                 >
                   {formatNumber(support)}
                 </span>
               </div>
 
               <div className="flex min-w-0 flex-col items-center gap-1 border-x border-white/5 px-0.5">
-                <span className="text-[9px] text-gray-500">
+                <span className="max-w-full truncate text-[8px] leading-tight text-gray-500 sm:text-[9px]">
                   قیمت فعلی
                 </span>
                 <span
                   dir="ltr"
                   title={formatNumber(price)}
-                  className="num block w-full min-w-0 truncate text-[10px] font-semibold text-gray-200 sm:text-xs"
+                  className="num block max-w-full min-w-0 truncate text-[clamp(8px,2.2vw,11px)] font-semibold tracking-tight text-gray-200 sm:text-xs"
                 >
                   {formatNumber(price)}
                 </span>
               </div>
 
               <div className="flex min-w-0 flex-col items-center gap-1 px-0.5">
-                <span className="text-[9px] text-gray-500">
+                <span className="max-w-full truncate text-[8px] leading-tight text-gray-500 sm:text-[9px]">
                   مقاومت
                 </span>
                 <span
                   dir="ltr"
                   title={formatNumber(resistance)}
-                  className="num block w-full min-w-0 truncate text-[10px] font-semibold text-[#c58b8b] sm:text-xs"
+                  className="num block max-w-full min-w-0 truncate text-[clamp(8px,2.2vw,11px)] font-semibold tracking-tight text-[#c58b8b] sm:text-xs"
                 >
                   {formatNumber(resistance)}
                 </span>
