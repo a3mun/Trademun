@@ -243,7 +243,6 @@ export function sourceSupportsPair(source: string, ticker: string): boolean {
     return (
       upper === "XAU-USD" ||
       upper === "XAG-USD" ||
-      upper === "USOIL-USD" ||
       upper === "UKOIL-USD" ||
       upper === "DXY-USD" ||
       upper === "US500-USD" ||
@@ -251,8 +250,8 @@ export function sourceSupportsPair(source: string, ticker: string): boolean {
       upper === "USTEC-USD" ||
       upper === "EUR-USD" ||
       upper === "DE30-USD" ||
-      // 🟢 BTC-USD: برای مقایسه قیمت جهانی
-      (upper === "BTC-USD" && meta.hasUsdt)
+      // BTC-USD is the Biquote BTCUSDT instrument; BTCUSD-USD is the dollar-quoted pair.
+      ((upper === "BTC-USD" || upper === "BTCUSD-USD") && meta.hasUsdt)
     );
   }
   
