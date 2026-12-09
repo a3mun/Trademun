@@ -24,6 +24,7 @@ export function NotificationBroadcastPanel() {
   const [severity, setSeverity] = useState<Broadcast["severity"]>("info");
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -42,18 +43,25 @@ export function NotificationBroadcastPanel() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const publish = async () => {
+  const requestPublish = () => {
     setError("");
     setMessage("");
     if (title.trim().length < 3 || body.trim().length < 3) {
       setError("عنوان و متن پیام باید کامل باشند.");
       return;
     }
+    setConfirming(true);
+  };
+
+  const publish = async () => {
+    setError("");
+    setMessage("");
     setPublishing(true);
     try {
       await api.post("/admin/notifications/broadcasts", { title: title.trim(), body: body.trim(), severity });
       setTitle("");
       setBody("");
+      setConfirming(false);
       setMessage("پیام برای همه کاربران منتشر شد.");
       await load();
     } catch (err: any) {
@@ -111,9 +119,21 @@ export function NotificationBroadcastPanel() {
         {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
         {message && <p role="status" className="text-xs text-emerald-400">{message}</p>}
         <div className="flex justify-end">
-          <Button type="button" onClick={() => void publish()} disabled={publishing || loading} className="gap-2 bg-[#d6ad60] font-bold text-[#07111f] hover:bg-[#e1bd78]">
-            <Send className="h-4 w-4" /> {publishing ? "در حال انتشار..." : "انتشار برای همه کاربران"}
-          </Button>
+          {!confirming ? (
+            <Button type="button" onClick={requestPublish} disabled={publishing || loading} className="gap-2 bg-[#d6ad60] font-bold text-[#07111f] hover:bg-[#e1bd78]">
+              <Send className="h-4 w-4" /> بررسی و ادامه
+            </Button>
+          ) : (
+            <div className="w-full space-y-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
+              <p className="text-xs leading-6 text-amber-200">این پیام برای تمام کاربران فعال منتشر می‌شود و در مرکز اعلان‌های آن‌ها باقی می‌ماند. انتشار را تأیید می‌کنید؟</p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="ghost" disabled={publishing} onClick={() => setConfirming(false)} className="h-9 text-xs text-gray-300">انصراف</Button>
+                <Button type="button" onClick={() => void publish()} disabled={publishing || loading} className="h-9 gap-2 bg-[#d6ad60] text-xs font-bold text-[#07111f] hover:bg-[#e1bd78]">
+                  <Send className="h-4 w-4" /> {publishing ? "در حال انتشار..." : "تأیید و انتشار"}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
       <section className="space-y-3">
