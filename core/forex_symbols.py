@@ -22,7 +22,6 @@ _BASE_GLOBAL_SYMBOLS = [
     {"ticker": "US30-USD", "name": "داوجونز", "source": "forex", "type": "شاخص", "biquote": "US30"},
     {"ticker": "USTEC-USD", "name": "نزدک ۱۰۰", "source": "forex", "type": "شاخص", "biquote": "USTEC"},
     {"ticker": "EUR-USD", "name": "یورو/دلار", "source": "forex", "type": "فارکس", "biquote": "EURUSD"},
-    {"ticker": "DE30-USD", "name": "شاخص دکس آلمان", "source": "forex", "type": "شاخص", "biquote": "DE30"},
 ]
 _FALLBACK_SHARED = {
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT",
