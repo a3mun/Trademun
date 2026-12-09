@@ -10,7 +10,7 @@ def test_verified_admin_bypasses_regular_tool_rate_limits(monkeypatch):
         raise AssertionError("verified admin must bypass ordinary tool limits")
 
     monkeypatch.setattr(deps, "rate_limit", unexpected_rate_limit)
-    deps.rate_limit_for(SimpleNamespace(), "scan_daily", limit=1, window_sec=86400)
+    deps.rate_limit_for(SimpleNamespace(headers={}, client=None), "scan_daily", limit=1, window_sec=86400)
 
 
 def test_admin_bypass_does_not_disable_otp_or_login_protections(monkeypatch):
@@ -22,7 +22,7 @@ def test_admin_bypass_does_not_disable_otp_or_login_protections(monkeypatch):
         lambda key, limit, window_sec: calls.append((key, limit, window_sec)),
     )
 
-    deps.rate_limit_for(SimpleNamespace(), "otp_send_ip", limit=20, window_sec=600)
-    deps.rate_limit_for(SimpleNamespace(), "login_ip", limit=30, window_sec=300)
+    deps.rate_limit_for(SimpleNamespace(headers={}, client=None), "otp_send_ip", limit=20, window_sec=600)
+    deps.rate_limit_for(SimpleNamespace(headers={}, client=None), "login_ip", limit=30, window_sec=300)
 
     assert [call[1:] for call in calls] == [(20, 600), (30, 300)]
