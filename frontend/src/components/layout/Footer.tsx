@@ -223,9 +223,9 @@ export function Footer() {
         <svg className="tm-footer-neural" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <pattern id="tm-footer-network" width="160" height="150" patternUnits="userSpaceOnUse">
-              <path d="M0 42 L38 14 L82 48 L126 20 L160 46 M0 112 L42 78 L82 48 L112 104 L160 76 M38 14 L42 78 M82 48 L112 104 M126 20 L160 76 M42 78 L0 112 M112 104 L160 136" />
-              <path d="M0 42 L42 78 L112 104 L160 136 M38 14 L82 48 L126 20 M82 48 L160 76" />
-              <g className="tm-footer-pattern-nodes">
+              <path className="tm-footer-neural-links" d="M0 42 L38 14 L82 48 L126 20 L160 46 M0 112 L42 78 L82 48 L112 104 L160 76 M38 14 L42 78 M82 48 L112 104 M126 20 L160 76 M42 78 L0 112 M112 104 L160 136 M0 42 L42 78 L112 104 L160 136" />
+              <path className="tm-footer-neural-facets" d="M0 42 L38 14 L82 48 L42 78 Z M82 48 L126 20 L160 46 L112 104 Z M42 78 L82 48 L112 104 L0 112 Z M112 104 L160 76 L160 136 Z" />
+              <g className="tm-footer-neural-nodes">
                 <circle cx="0" cy="42" r="1.8" /><circle cx="38" cy="14" r="2" />
                 <circle cx="82" cy="48" r="2.2" /><circle cx="126" cy="20" r="1.8" />
                 <circle cx="160" cy="46" r="1.8" /><circle cx="42" cy="78" r="2" />
@@ -234,12 +234,11 @@ export function Footer() {
               </g>
             </pattern>
             <pattern id="tm-footer-pulses" width="160" height="150" patternUnits="userSpaceOnUse">
-              <path d="M0 42 L38 14 L82 48 L126 20 L160 46 M0 112 L42 78 L82 48 L112 104 L160 76 M38 14 L82 48 L126 20 M42 78 L112 104 L160 136" />
+              <path className="tm-footer-neural-pulses" d="M0 42 L38 14 L82 48 L126 20 L160 46 M0 112 L42 78 L82 48 L112 104 L160 76 M38 14 L82 48 L126 20 M42 78 L112 104 L160 136" />
             </pattern>
           </defs>
-          <rect className="tm-footer-neural-facets" width="1200" height="300" fill="url(#tm-footer-network)" />
-          <rect className="tm-footer-neural-links" width="1200" height="300" fill="url(#tm-footer-network)" />
-          <rect className="tm-footer-neural-pulses" width="1200" height="300" fill="url(#tm-footer-pulses)" />
+          <rect width="1200" height="300" fill="url(#tm-footer-network)" />
+          <rect width="1200" height="300" fill="url(#tm-footer-pulses)" />
         </svg>
         <div className="container relative z-10 mx-auto px-4 py-4 md:py-5">
           {/* ═══════ موبایل ═══════ */}
