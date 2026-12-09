@@ -151,11 +151,7 @@ body {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: linear-gradient(
-    180deg,
-    #e7c477 0%,
-    #8c6b36 100%
-  );
+  background: #8c6b36;
   border-radius: 20px;
 }
 
