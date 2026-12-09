@@ -443,7 +443,7 @@ export function Scanner() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-end gap-1">
                             {item.is_pre_breakout && (
-                              <span className="rounded px-1 text-[7px] font-bold bg-purple-500/20 text-purple-300" title="آماده پامپ">🚀</span>
+                              <span className="rounded px-1 text-[7px] font-bold bg-[#d6ad60]/15 text-[#d6ad60]" title="آماده پامپ">🚀</span>
                             )}
                             {item.is_pre_breakout_down && (
                               <span className="rounded px-1 text-[7px] font-bold bg-red-500/20 text-red-300" title="آماده دامپ">📉</span>
@@ -468,7 +468,7 @@ export function Scanner() {
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           onClick={() => handleAnalyze(item)}
-                          className="flex items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-1 text-[9px] font-medium text-blue-400 transition-colors hover:bg-blue-500/20"
+                          className="flex items-center gap-1 rounded-md border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-2 py-1 text-[9px] font-medium text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/20"
                           title="تحلیل این نماد"
                         >
                           <BarChart3 className="h-3 w-3" />
