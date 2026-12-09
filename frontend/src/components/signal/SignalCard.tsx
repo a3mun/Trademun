@@ -26,6 +26,7 @@ import { SOURCE_BY_KEY, sourceSupportsPair } from "@/lib/sources";
 import { AnalysisUnavailable } from "@/components/signal/AnalysisUnavailable";
 import { Sparkline } from "@/components/ui/sparkline";
 import { CryptoIcon } from "@/components/ui/crypto-icon";
+import { PriceAlertButton } from "@/components/signal/PriceAlertButton";
 import type { AnalyzeResponse } from "@/lib/types";
 import { CopyableNumber } from "@/components/ui/copyable-number";
 import { getConfidenceLevel, isSignalActive, type ConfidenceLevel } from "@/lib/thresholds";
@@ -522,6 +523,7 @@ export function SignalCard() {
             <button onClick={() => inWatchlist ? removeFromWatchlist(ticker) : addToWatchlist(ticker, tickerName || ticker, source)} className={`rounded-md p-1 transition-colors ${inWatchlist ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}>
               <Star className={`h-3.5 w-3.5 ${inWatchlist ? "fill-current" : ""}`} />
             </button>
+            <PriceAlertButton ticker={ticker} tickerName={tickerName || ticker} source={source} currentPrice={livePrice} />
           </div>
         </div>
 
