@@ -129,6 +129,14 @@ export function PriceAlertButton({
       setError("این هشدار قبلاً برای نماد انتخاب‌شده ثبت شده است.");
       return;
     }
+    if (currentPrice > 0 && condition === "above" && target <= currentPrice) {
+      setError("برای هشدار صعودی، قیمت هدف باید بالاتر از قیمت فعلی باشد.");
+      return;
+    }
+    if (currentPrice > 0 && condition === "below" && target >= currentPrice) {
+      setError("برای هشدار نزولی، قیمت هدف باید پایین‌تر از قیمت فعلی باشد.");
+      return;
+    }
 
     let permissionMessage = "";
     if ("Notification" in window && Notification.permission === "default") {
