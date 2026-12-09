@@ -168,6 +168,7 @@ export function PageAtmosphere() {
 
   return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
+      <div className="tm-nebula-layer" />
       {scene === "market" && (
         <svg className="tm-home-depth-grid" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
           <defs>
