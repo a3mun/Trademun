@@ -31,28 +31,29 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 BEFORE="$(git rev-parse HEAD)"
-log "Fetching and fast-forwarding from $UPSTREAM"
+log "Fetching latest refs from origin."
 git fetch --prune
-git pull --ff-only
-AFTER="$(git rev-parse HEAD)"
+TARGET="$(git rev-parse "$UPSTREAM")"
 
-if [ "$BEFORE" = "$AFTER" ]; then
+if [ "$BEFORE" = "$TARGET" ]; then
     log "No new commits. Nothing to deploy."
     exit 0
 fi
 
-CHANGED="$(git diff --name-only "$BEFORE" "$AFTER")"
-log "Changed paths:"
+git merge-base --is-ancestor "$BEFORE" "$TARGET" || die "The deployment branch is not a fast-forward of the current server commit. Reconcile branches manually; no files were changed."
+
+CHANGED="$(git diff --name-only "$BEFORE" "$TARGET")"
+log "Incoming changed paths:"
 printf '%s\n' "$CHANGED"
 
-# Schema and migration changes require a reviewed backup/migration plan.
+# Stop BEFORE pulling when schema changes require a reviewed backup/migration plan.
 if printf '%s\n' "$CHANGED" | grep -qE '^(api/models\.py|api/database\.py|alembic/|migrations/)'; then
-    die "Database model/migration files changed. Stop for explicit schema review and verified backup; no automatic migration is run."
+    die "Database model/migration files changed. Review schema, migration plan and verified backup before pulling or deploying."
 fi
 
-# Compose topology changes can affect persistent services and must be reviewed manually.
+# Compose topology changes can affect persistent services and require manual review.
 if printf '%s\n' "$CHANGED" | grep -qE '^docker-compose\.yml$'; then
-    die "docker-compose.yml changed. Review the service/volume/port diff and deployment plan manually before continuing."
+    die "docker-compose.yml changed. Review service, volume and port changes before pulling or deploying."
 fi
 
 NEED_BACKEND=false
@@ -60,7 +61,7 @@ NEED_FRONTEND=false
 NEED_CADDY=false
 NO_CACHE_BACKEND=false
 
-if printf '%s\n' "$CHANGED" | grep -qE '^(api/|core/|services/|requirements\.txt|Dockerfile)$|^(api/|core/|services/)|^(requirements\.txt|Dockerfile)$'; then
+if printf '%s\n' "$CHANGED" | grep -qE '^(api/|core/|services/)|^(requirements\.txt|Dockerfile)$'; then
     NEED_BACKEND=true
 fi
 
@@ -75,6 +76,11 @@ fi
 if printf '%s\n' "$CHANGED" | grep -qE '^(requirements\.txt|Dockerfile)$'; then
     NO_CACHE_BACKEND=true
 fi
+
+log "Fast-forwarding approved upstream commit."
+git pull --ff-only
+AFTER="$(git rev-parse HEAD)"
+[ "$AFTER" = "$TARGET" ] || die "Pulled commit does not match the inspected upstream target."
 
 docker compose config --quiet || die "docker compose config validation failed."
 
