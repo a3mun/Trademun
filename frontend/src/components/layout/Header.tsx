@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { HelpPanel } from "./HelpPanel";
+import { NotificationCenter } from "./NotificationCenter";
 import { getUser, getToken, removeToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -279,14 +280,17 @@ export function Header() {
 
           {/* راهنما - فقط برای کاربران واردشده */}
           {isLoggedIn && (
-            <div className="hidden md:flex">
+            <div className="hidden md:flex md:order-1">
               <HelpPanel />
             </div>
+          <div className="order-2">
+            <NotificationCenter />
+          </div>
           )}
 
           {/* حساب کاربری */}
           <div
-            className="relative hidden md:block"
+            className="relative order-3 hidden md:block"
             ref={dropdownRef}
           >
             <button
@@ -446,8 +450,10 @@ export function Header() {
             </AnimatePresence>
           </div>
 
-          {/* ساعت */}
-          <ClockDisplay />
+          {/* ساعت؛ در موبایل قبل از زنگوله و در دسکتاپ بعد از حساب */}
+          <div className="order-1 md:order-4">
+            <ClockDisplay />
+          </div>
 
         </div>
       </div>
