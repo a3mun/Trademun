@@ -44,7 +44,6 @@ const FOREX_ICON_MAP: Record<string, React.ReactNode> = {
   "US30-USD": <TrendingUp className="h-full w-full text-indigo-500" />,    // داوجونز
   "USTEC-USD": <BarChart3 className="h-full w-full text-purple-500" />,    // ناسداک
   "EUR-USD": <Landmark className="h-full w-full text-sky-400" />,          // یورو
-  "BTC-USD": <Bitcoin className="h-full w-full text-[#f7931a]" />,         // بیت‌کوین
   "GC=F": <Coins className="h-full w-full text-[#d6ad60]" />,              // (در صورتی که استفاده شد)
 };
 
