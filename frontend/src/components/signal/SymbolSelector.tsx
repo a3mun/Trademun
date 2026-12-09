@@ -463,7 +463,7 @@ export function SymbolSelector() {
                 <button
                   key={item.ticker}
                   onClick={() => handleSelect(item)}
-                  className={`group relative flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0 overflow-hidden rounded-lg border px-0.5 py-1 text-center transition-colors duration-150 sm:min-h-[58px] sm:gap-0.5 sm:rounded-xl sm:px-1 sm:py-1 ${
+                  className={`group relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0 overflow-hidden rounded-lg border px-0.5 py-1 text-center transition-colors duration-150 sm:min-h-[58px] sm:gap-0.5 sm:rounded-xl sm:px-1 sm:py-1 ${
                     isActive
                       ? "border-[#d6ad60]/55 bg-[#d6ad60]/10 text-[#d6ad60] ring-1 ring-[#d6ad60]/20"
                       : "border-white/5 bg-white/5 text-gray-300 hover:border-white/20 hover:bg-white/10 hover:text-gray-100"
@@ -478,7 +478,7 @@ export function SymbolSelector() {
                   {activeTab === "crypto" ? (
                     <CryptoIcon
                       ticker={item.ticker}
-                      size="md"
+                      size="sm"
                       className={`transition-transform duration-300 ${
                         isActive ? "scale-100 sm:scale-110" : "sm:group-hover:scale-110"
                       }`}
@@ -498,12 +498,12 @@ export function SymbolSelector() {
                   )}
 
                   <span
-                    className={`w-full truncate text-[9px] leading-[1.15] sm:text-[10px] sm:leading-tight ${
+                    className={`line-clamp-2 w-full min-w-0 whitespace-normal break-words text-[8px] leading-[1.05] sm:text-[10px] sm:leading-tight ${
                       isActive ? "font-bold" : "font-medium"
                     }`}
                   >
                     {item.name.split(" / ").map((part, index) => (
-                      <span key={`${item.ticker}-${index}`} className={index === 0 ? "text-[9px] sm:text-[10px]" : "text-[8px] leading-tight sm:text-[9px]"}>
+                      <span key={`${item.ticker}-${index}`} className={index === 0 ? "text-[8px] sm:text-[10px]" : "text-[7px] leading-tight sm:text-[9px]"}>
                         {index > 0 ? ` / ${part}` : part}
                       </span>
                     ))}
