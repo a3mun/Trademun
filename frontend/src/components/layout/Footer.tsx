@@ -221,32 +221,25 @@ export function Footer() {
       {/* ═══════════════ فوتر ═══════════════ */}
       <footer className="tm-glass-footer tm-compact-footer relative isolate mt-6 overflow-hidden border-t">
         <svg className="tm-footer-neural" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
-          <g className="tm-footer-neural-facets">
-            <path d="M0 68 L112 22 L196 104 L84 154 Z M112 22 L250 0 L330 72 L196 104 Z M196 104 L330 72 L410 164 L274 210 Z M330 72 L458 26 L540 116 L410 164 Z M458 26 L610 0 L690 86 L540 116 Z M540 116 L690 86 L770 178 L650 224 Z M690 86 L824 28 L910 112 L770 178 Z M824 28 L970 0 L1044 82 L910 112 Z M910 112 L1044 82 L1140 174 L1010 224 Z M1044 82 L1200 34 L1200 158 L1140 174 Z" />
-            <path d="M0 206 L84 154 L196 232 L108 300 L0 300 Z M84 154 L196 104 L274 210 L196 232 Z M274 210 L410 164 L492 258 L380 300 L196 232 Z M410 164 L540 116 L650 224 L492 258 Z M650 224 L770 178 L850 270 L740 300 L492 258 Z M770 178 L910 112 L1010 224 L850 270 Z M1010 224 L1140 174 L1200 236 L1200 300 L1080 300 Z" />
-          </g>
-          <g className="tm-footer-neural-links">
-            <path d="M0 68 L112 22 L196 104 L330 72 L458 26 L610 0" />
-            <path d="M0 206 L84 154 L196 232 L274 210 L410 164 L540 116 L690 86 L824 28 L970 0" />
-            <path d="M84 154 L112 22 M196 104 L196 232 M196 104 L274 210 M330 72 L410 164 M458 26 L540 116 L650 224 L770 178 L910 112 L1044 82 L1200 34" />
-            <path d="M410 164 L492 258 L650 224 L740 300 M540 116 L610 0 M690 86 L770 178 L850 270 L1010 224 L1140 174 L1200 236" />
-            <path d="M824 28 L910 112 L970 0 M910 112 L1010 224 M1044 82 L1080 300 M274 210 L380 300" />
-          </g>
-          <g className="tm-footer-neural-pulses">
-            <path d="M0 68 L112 22 L196 104 L330 72 L458 26 L610 0" />
-            <path d="M0 206 L84 154 L196 232 L274 210 L410 164 L540 116 L690 86 L824 28 L970 0" />
-            <path d="M410 164 L492 258 L650 224 L770 178 L910 112 L1044 82 L1200 34" />
-          </g>
-          <g className="tm-footer-neural-nodes">
-            <circle cx="0" cy="68" r="3" /><circle cx="112" cy="22" r="3.2" /><circle cx="196" cy="104" r="3.5" />
-            <circle cx="84" cy="154" r="2.8" /><circle cx="196" cy="232" r="3" /><circle cx="274" cy="210" r="2.5" />
-            <circle cx="330" cy="72" r="3.2" /><circle cx="410" cy="164" r="3.4" /><circle cx="458" cy="26" r="2.8" />
-            <circle cx="540" cy="116" r="3.3" /><circle cx="610" cy="0" r="2.6" /><circle cx="650" cy="224" r="3.1" />
-            <circle cx="690" cy="86" r="3.4" /><circle cx="770" cy="178" r="3" /><circle cx="824" cy="28" r="2.7" />
-            <circle cx="850" cy="270" r="2.8" /><circle cx="910" cy="112" r="3.4" /><circle cx="970" cy="0" r="2.8" />
-            <circle cx="1010" cy="224" r="3.2" /><circle cx="1044" cy="82" r="3" /><circle cx="1140" cy="174" r="3.2" />
-            <circle cx="1200" cy="34" r="2.8" /><circle cx="1080" cy="300" r="2.6" /><circle cx="1200" cy="236" r="2.8" />
-          </g>
+          <defs>
+            <pattern id="tm-footer-network" width="160" height="150" patternUnits="userSpaceOnUse">
+              <path d="M0 42 L38 14 L82 48 L126 20 L160 46 M0 112 L42 78 L82 48 L112 104 L160 76 M38 14 L42 78 M82 48 L112 104 M126 20 L160 76 M42 78 L0 112 M112 104 L160 136" />
+              <path d="M0 42 L42 78 L112 104 L160 136 M38 14 L82 48 L126 20 M82 48 L160 76" />
+              <g className="tm-footer-pattern-nodes">
+                <circle cx="0" cy="42" r="1.8" /><circle cx="38" cy="14" r="2" />
+                <circle cx="82" cy="48" r="2.2" /><circle cx="126" cy="20" r="1.8" />
+                <circle cx="160" cy="46" r="1.8" /><circle cx="42" cy="78" r="2" />
+                <circle cx="112" cy="104" r="2.2" /><circle cx="160" cy="76" r="1.8" />
+                <circle cx="0" cy="112" r="1.7" /><circle cx="160" cy="136" r="1.8" />
+              </g>
+            </pattern>
+            <pattern id="tm-footer-pulses" width="160" height="150" patternUnits="userSpaceOnUse">
+              <path d="M0 42 L38 14 L82 48 L126 20 L160 46 M0 112 L42 78 L82 48 L112 104 L160 76 M38 14 L82 48 L126 20 M42 78 L112 104 L160 136" />
+            </pattern>
+          </defs>
+          <rect className="tm-footer-neural-facets" width="1200" height="300" fill="url(#tm-footer-network)" />
+          <rect className="tm-footer-neural-links" width="1200" height="300" fill="url(#tm-footer-network)" />
+          <rect className="tm-footer-neural-pulses" width="1200" height="300" fill="url(#tm-footer-pulses)" />
         </svg>
         <div className="container relative z-10 mx-auto px-4 py-4 md:py-5">
           {/* ═══════ موبایل ═══════ */}
