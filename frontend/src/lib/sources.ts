@@ -252,7 +252,9 @@ export function sourceSupportsPair(source: string, ticker: string): boolean {
       upper === "DE30-USD" ||
       // BTC-USD is the Biquote BTCUSDT instrument; BTCUSD-USD is the dollar-quoted pair.
       (upper === "BTC-USD" && meta.hasUsdt) ||
-      upper === "BTCUSD-USD"
+      upper === "BTCUSD-USD" ||
+      // نمادهای رمزارزی پویا از کاتالوگ مشترک Biquote نیز با منبع جهانی تحلیل می‌شوند.
+      upper.endsWith("-USD")
     );
   }
   
