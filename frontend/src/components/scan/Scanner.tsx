@@ -70,7 +70,7 @@ const TIMEFRAMES_BY_SOURCE: Record<string, string[]> = {
 // ═══════════════════════════════════════════════════════════
 export function Scanner() {
   const {
-    setTicker, source: globalSource, setSource, addToWatchlist,
+    setTicker, setSource, addToWatchlist,
     removeFromWatchlist, watchlist, riskProfile,
   } = useAppStore();
 
@@ -94,16 +94,6 @@ export function Scanner() {
   
   // برای اجبار به رفرش UI بعد از پاک کردن کش
   const [cacheVersion, setCacheVersion] = useState(0);
-
-  // همگام‌سازی با globalSource
-  useEffect(() => {
-    const validSources = SOURCES.filter(s => !s.disabled).map(s => s.key);
-    if (!validSources.includes(globalSource as Source)) {
-      setScanSource("nobitex");
-    } else {
-      setScanSource(globalSource as Source);
-    }
-  }, [globalSource]);
 
   const availableTfs = TIMEFRAMES_BY_SOURCE[scanSource] || ["۱۵ دقیقه"];
 
