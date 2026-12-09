@@ -18,9 +18,9 @@ import {
 } from "@/components/ui/dialog";
 
 const POPULAR_CRYPTO: SymbolItem[] = [
-  { ticker: "BTC-USD", name: "بیت‌کوین", source: "nobitex" },
+  { ticker: "BTC-USD", name: "بیت‌کوین / تتر", source: "nobitex" },
   { ticker: "USDT-IRT", name: "تتر (تومان)", source: "nobitex" },
-  { ticker: "BTC-IRT", name: "بیت‌کوین (تومان)", source: "nobitex" },
+  { ticker: "BTC-IRT", name: "بیت‌کوین / تومان", source: "nobitex" },
   { ticker: "XAUT-USD", name: "تتر گلد", source: "nobitex" },
   { ticker: "PAXG-USD", name: "پکس گلد", source: "nobitex" },
   { ticker: "SOL-USD", name: "سولانا", source: "nobitex" },
@@ -32,7 +32,7 @@ const POPULAR_CRYPTO: SymbolItem[] = [
 
 const POPULAR_FOREX: SymbolItem[] = [
   { ticker: "BTC-USD", name: "بیت‌کوین / تتر", source: "forex", type: "کریپتو" },
-  { ticker: "BTCUSD-USD", name: "بیت‌کوین / دلار آمریکا", source: "forex", type: "کریپتو" },
+  { ticker: "BTCUSD-USD", name: "بیت‌کوین / دلار", source: "forex", type: "کریپتو" },
   { ticker: "XAU-USD", name: "انس طلا", source: "forex", type: "کالا" },
   { ticker: "XAG-USD", name: "انس نقره", source: "forex", type: "کالا" },
   { ticker: "UKOIL-USD", name: "نفت برنت", source: "forex", type: "کالا" },
@@ -120,6 +120,13 @@ function SymbolMark({
       <span className="truncate">{label}</span>
     </div>
   );
+}
+
+function getCanonicalSymbolName(item: SymbolItem): string {
+  if (item.ticker === "BTC-IRT") return "بیت‌کوین / تومان";
+  if (item.ticker === "BTC-USD") return "بیت‌کوین / تتر";
+  if (item.ticker === "BTCUSD-USD") return "بیت‌کوین / دلار";
+  return item.name;
 }
 
 function normalize(text: string): string {
@@ -256,6 +263,7 @@ export function SymbolSelector() {
   }, []);
 
   const handleSelect = (item: SymbolItem) => {
+    const itemName = getCanonicalSymbolName(item);
     const isIranianStock = !item.ticker[0]?.match(/[A-Za-z]/);
     const finalSource = (isIranianStock ? "tsetmc" : item.source) as Source;
 
@@ -268,7 +276,7 @@ export function SymbolSelector() {
       const currentSource = useAppStore.getState().source;
 
       if (currentSource !== "forex" && currentSource !== "tsetmc") {
-        forceSelectSymbol(item.ticker, item.name, currentSource);
+        forceSelectSymbol(item.ticker, itemName, currentSource);
         setQuery("");
         setResults([]);
         setShowDropdown(false);
@@ -277,7 +285,7 @@ export function SymbolSelector() {
       }
     }
 
-    forceSelectSymbol(item.ticker, item.name, finalSource);
+    forceSelectSymbol(item.ticker, itemName, finalSource);
     setQuery("");
     setResults([]);
     setShowDropdown(false);
@@ -289,7 +297,7 @@ export function SymbolSelector() {
     setAllItems([]);
     setAllQuery("");
     if (tab === "forex") {
-      forceSelectSymbol("BTC-USD", "بیت‌کوین / تتر (جهانی)", "forex");
+      forceSelectSymbol("BTC-USD", "بیت‌کوین / تتر", "forex");
     } else if (tab === "crypto") {
       forceSelectSymbol("BTC-USD", "بیت‌کوین / تتر", "nobitex");
     } else if (tab === "iran_stocks" && POPULAR_IRAN_STOCKS.length > 0) {
@@ -383,7 +391,7 @@ export function SymbolSelector() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <p className="truncate font-medium text-gray-200">
-                          {item.name}
+                          {getCanonicalSymbolName(item)}
                         </p>
 
                         {item.source === "forex" && (
@@ -406,7 +414,7 @@ export function SymbolSelector() {
                       if (inWatchlist) {
                         removeFromWatchlist(item.ticker);
                       } else {
-                        addToWatchlist(item.ticker, item.name, item.source);
+                        addToWatchlist(item.ticker, getCanonicalSymbolName(item), item.source);
                       }
                     }}
                     className={`rounded p-1 ${
@@ -567,7 +575,7 @@ export function SymbolSelector() {
                 >
                   {renderSearchMark(item)}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-gray-200">{item.name}</span>
+                    <span className="block truncate text-sm font-medium text-gray-200">{getCanonicalSymbolName(item)}</span>
                     <span className="num mt-0.5 block truncate text-[11px] text-gray-500" dir="ltr">{item.ticker}</span>
                   </span>
                   <span className="shrink-0 text-[10px] text-gray-500">
