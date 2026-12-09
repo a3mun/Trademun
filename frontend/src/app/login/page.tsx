@@ -493,36 +493,44 @@ export default function LoginPage() {
 
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#030712] text-white">
-      {/* پس‌زمینه نمودار؛ در موبایل فقط در انتهای صفحه نمایش داده می‌شود */}
+      {/* پس‌زمینه مستقل از ارتفاع محتوا و فوتر؛ ابعاد ثابت در موبایل و دسکتاپ */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-[85px] z-0 h-[650px] overflow-hidden sm:inset-0 sm:bottom-0 sm:h-auto"
+        className="pointer-events-none fixed inset-0 z-0 h-[100dvh] overflow-hidden"
       >
-        {/* لایه تیره در پشت نمودارها قرار دارد تا خطوط SVG پوشانده نشوند */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#030712]/15 via-[#030712]/58 to-[#030712]/95 sm:bg-gradient-to-br sm:from-[#030712]/35 sm:via-[#030712]/48 sm:to-[#030712]/78" />
+        {/* عمق رنگی ملایم و نور طلایی بسیار محدود */}
+        <div className="absolute inset-0 bg-[#030712]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(17,42,55,0.62)_0%,rgba(3,7,18,0.12)_48%,rgba(3,7,18,0.9)_100%)]" />
+        <div className="absolute -left-24 top-[12%] h-72 w-72 rounded-full bg-[#d6ad60]/[0.035] blur-3xl sm:h-[28rem] sm:w-[28rem]" />
+        <div className="absolute -right-28 bottom-[8%] h-80 w-80 rounded-full bg-[#0f766e]/[0.07] blur-3xl sm:h-[30rem] sm:w-[30rem]" />
 
         <svg
-          className="absolute inset-0 hidden h-full w-full opacity-90 sm:block sm:opacity-95"
+          className="absolute inset-0 h-full w-full opacity-55 sm:opacity-75"
           viewBox="0 0 1200 800"
           preserveAspectRatio="none"
         >
           <defs>
+            <pattern id="login-grid" width="72" height="72" patternUnits="userSpaceOnUse">
+              <path d="M 72 0 L 0 0 0 72" fill="none" stroke="#94a3b8" strokeOpacity="0.055" strokeWidth="1" />
+            </pattern>
             <linearGradient id="login-chart-line" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#d6ad60" stopOpacity="0.12" />
-              <stop offset="50%" stopColor="#e2c17e" stopOpacity="0.78" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.35" />
+              <stop offset="0%" stopColor="#d6ad60" stopOpacity="0.08" />
+              <stop offset="48%" stopColor="#e2c17e" stopOpacity="0.62" />
+              <stop offset="100%" stopColor="#10b981" stopOpacity="0.28" />
             </linearGradient>
             <linearGradient id="login-chart-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#d6ad60" stopOpacity="0.12" />
+              <stop offset="0%" stopColor="#d6ad60" stopOpacity="0.09" />
               <stop offset="100%" stopColor="#d6ad60" stopOpacity="0" />
             </linearGradient>
           </defs>
 
+          <rect width="1200" height="800" fill="url(#login-grid)" />
+
           <motion.path
             initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 0.9 }}
+            animate={{ pathLength: 1, opacity: 0.78 }}
             transition={{
-              duration: 12,
+              duration: 14,
               repeat: Infinity,
               repeatType: "reverse",
               ease: "easeInOut",
@@ -530,21 +538,21 @@ export default function LoginPage() {
             d="M-30 580 C100 520 120 620 230 500 S360 560 450 420 S590 490 690 320 S840 390 920 250 S1080 300 1240 110"
             fill="none"
             stroke="url(#login-chart-line)"
-            strokeWidth="2.5"
+            strokeWidth="2"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
           />
 
           <motion.path
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0.08, 0.2, 0.08] }}
-            transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+            animate={{ opacity: [0.035, 0.11, 0.035] }}
+            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
             d="M-30 580 C100 520 120 620 230 500 S360 560 450 420 S590 490 690 320 S840 390 920 250 S1080 300 1240 110 L1240 800 L-30 800 Z"
             fill="url(#login-chart-fill)"
           />
         </svg>
 
-        <div className="absolute inset-x-0 bottom-0 flex h-[68%] items-end justify-around gap-1 px-3 opacity-40 sm:h-[58%] sm:px-8 sm:opacity-35">
+        <div className="absolute inset-x-0 bottom-0 flex h-[36%] items-end justify-around gap-2 px-5 opacity-25 sm:h-[42%] sm:px-12 sm:opacity-30">
           {candleHeights.map((candle) => (
             <motion.div
               key={candle.id}
@@ -555,20 +563,21 @@ export default function LoginPage() {
                   `${candle.peak}%`,
                   `${candle.base}%`,
                 ],
-                opacity: [0.55, 0.95, 0.55],
+                opacity: [0.5, 0.85, 0.5],
               }}
               transition={{
-                duration: 5 + (candle.id % 4),
+                duration: 6 + (candle.id % 4),
                 repeat: Infinity,
                 ease: "easeInOut",
-                delay: candle.id * 0.18,
+                delay: candle.id * 0.2,
               }}
-              className={`w-4 rounded-t-sm border border-white/[0.06] shadow-[0_0_12px_rgba(214,173,96,0.05)] sm:w-8 ${candle.color}`}
+              className={`w-5 rounded-t-sm border border-white/[0.06] shadow-[0_0_16px_rgba(214,173,96,0.06)] sm:w-9 ${candle.color}`}
             />
           ))}
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#030712]/20 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#030712]/65 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#030712]/75 to-transparent" />
       </div>
 
       {/* لوگو */}
