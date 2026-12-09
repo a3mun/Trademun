@@ -27,7 +27,7 @@ router = APIRouter(prefix="/symbols", tags=["Symbols"])
 # 🔴 لیست ثابت فارکس — همون ۱۰ نماد تب فارکس فرانت
 # ═══════════════════════════════════════════════════════════════
 FOREX_SYMBOLS = [
-    {"ticker": "BTC-USD", "name": "بیت‌کوین / تتر (جهانی)", "source": "forex", "type": "کریپتو"},
+    {"ticker": "BTC-USD", "name": "بیت‌کوین / دلار (جهانی)", "source": "forex", "type": "کریپتو"},
     {"ticker": "XAU-USD", "name": "انس طلا", "source": "forex", "type": "کالا"},
     {"ticker": "XAG-USD", "name": "انس نقره", "source": "forex", "type": "کالا"},
     {"ticker": "USOIL-USD", "name": "نفت WTI", "source": "forex", "type": "کالا"},
