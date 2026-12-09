@@ -369,7 +369,7 @@ export function SignalCard() {
   }, [ticker, source]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNow(new Date()), 10_000);
     return () => clearInterval(t);
   }, []);
 
@@ -769,11 +769,11 @@ export function SignalCard() {
                   <div className="flex items-center justify-center gap-1 mb-0">
                     <span className="text-[10px] font-bold text-muted-foreground">خروج پله‌ای</span>
                   </div>
-                  <div className={`mt-0.5 grid ${hasThreeTargets ? "grid-cols-3 gap-1" : "grid-cols-1"}`}>
+                  <div className={"mt-0.5 grid grid-cols-1"}>
                     {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }]
                       .filter(({ value }) => value != null)
                       .map(({ label, value }) => (
-                        <div key={label} className={`flex items-center ${hasThreeTargets ? "justify-center gap-1 rounded bg-white/[0.025] px-1 py-1" : "justify-between"}`}>
+                        <div key={label} className={"flex items-center justify-between leading-none"}>
                           <span className="text-[8px] text-muted-foreground">{label}</span>
                           <span className="num font-bold text-[9px] text-foreground"><CopyableNumber value={value!} /></span>
                         </div>
