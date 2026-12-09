@@ -712,3 +712,75 @@ button:hover img.tm-market-symbol-icon {
     drop-shadow(0 0 3px rgba(125,181,173,.68))
     drop-shadow(0 0 8px rgba(214,173,96,.42));
 }
+
+
+/* Minimal, scroll-responsive atmosphere: solid base + page-specific line art. */
+.tm-page-atmosphere {
+  background: #030712 !important;
+  contain: paint;
+}
+.tm-page-atmosphere::before,
+.tm-page-atmosphere::after,
+.tm-nebula-layer,
+.tm-orbit-layer,
+.tm-dust-layer,
+.tm-starfield,
+.tm-depth-vector-layer,
+.tm-atmosphere-vignette {
+  display: none !important;
+  content: none !important;
+}
+.tm-scene-drawing {
+  width: min(54vw, 620px);
+  height: min(58vh, 500px);
+  top: 12%;
+  right: 2%;
+  color: #91a5a4;
+  opacity: calc(0.075 - var(--tm-scroll-fade, 0));
+  filter: none !important;
+  transform: translate3d(0, var(--tm-scroll-shift, 0px), 0) !important;
+  transition: none !important;
+  will-change: auto;
+}
+.tm-scene-motion {
+  animation: none !important;
+  transform: none !important;
+}
+.tm-home-depth-grid {
+  opacity: 0.075 !important;
+  transform: perspective(760px) rotateX(56deg) translate3d(0, var(--tm-scroll-shift, 0px), 0) !important;
+  animation: none !important;
+  will-change: auto;
+}
+.tm-market-symbol-icon,
+img.tm-market-symbol-icon {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+.tm-glass-header,
+.tm-glass-footer {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+body[data-trademun-scene] main [data-slot="card"],
+body[data-trademun-scene] main [class*="rounded-xl"][class*="border"][class*="bg-"],
+body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="bg-"] {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14) !important;
+  transition: none !important;
+}
+@media (max-width: 640px) {
+  .tm-scene-drawing {
+    width: 76vw;
+    height: 46vh;
+    top: 13%;
+    right: -8vw;
+    opacity: calc(0.055 - var(--tm-scroll-fade, 0));
+  }
+  .tm-home-depth-grid { opacity: 0.045 !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-scene-drawing,
+  .tm-home-depth-grid { transform: none !important; }
+}
