@@ -471,10 +471,7 @@ export default function LoginPage() {
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#030712] text-white">
       {/* پس‌زمینه مستقل از ارتفاع محتوا و فوتر */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 h-[100dvh] overflow-hidden bg-[#030712]">
-        <div className="absolute inset-0 opacity-[0.12]" style={{
-          backgroundImage: "linear-gradient(rgba(148,163,184,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.035) 1px, transparent 1px)",
-          backgroundSize: "76px 76px",
-        }} />
+        <div className="absolute inset-0" />
         <svg className="absolute right-[-8%] top-[10%] h-[68%] w-[72%] opacity-[0.13] sm:opacity-[0.16]" viewBox="0 0 900 620" fill="none">
           <g stroke="#9eaaad" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 460 L120 402 L214 430 L312 322 L408 354 L510 246 L612 276 L714 164 L864 96" />
