@@ -1545,3 +1545,98 @@ body[data-trademun-scene] main select {
     opacity: .92;
   }
 }
+
+
+/* Footer neural lattice — distinct, non-overlapping rings radiating from one active core. */
+.tm-footer-neural {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: .52;
+}
+.tm-footer-core {
+  fill: rgba(214, 173, 96, .10);
+  stroke: rgba(244, 207, 132, .88);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px rgba(214, 173, 96, .22));
+  animation: tm-footer-core-breathe 5.5s ease-in-out infinite alternate;
+}
+.tm-footer-ring-gold {
+  fill: rgba(214, 173, 96, .025);
+  stroke: rgba(214, 173, 96, .52);
+  stroke-width: 1.15;
+  stroke-linejoin: round;
+  opacity: .82;
+}
+.tm-footer-ring-outer {
+  fill: rgba(153, 166, 174, .012);
+  stroke: rgba(166, 179, 187, .25);
+  stroke-width: .9;
+  stroke-linejoin: round;
+  opacity: .48;
+  filter: blur(.15px);
+}
+.tm-footer-neural-links {
+  fill: none;
+  stroke: rgba(211, 190, 147, .26);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tm-footer-neural-pulses {
+  stroke: rgba(255, 218, 145, .95);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 5 30;
+  filter: drop-shadow(0 0 3px rgba(255, 202, 105, .65));
+  animation: tm-footer-neural-flow 7s linear infinite;
+}
+.tm-footer-ring-pulses {
+  fill: none;
+  stroke: rgba(235, 190, 105, .58);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-dasharray: 2 42;
+  filter: drop-shadow(0 0 2px rgba(214, 173, 96, .28));
+  animation: tm-footer-neural-flow 16s linear infinite;
+}
+.tm-footer-neural-nodes {
+  fill: #f0cc86;
+  opacity: .76;
+  filter: drop-shadow(0 0 2px rgba(214, 173, 96, .35));
+  animation: tm-footer-neural-pulse 5s ease-in-out infinite alternate;
+}
+@keyframes tm-footer-core-breathe {
+  from { opacity: .72; }
+  to { opacity: 1; }
+}
+@media (max-width: 640px) {
+  .tm-footer-neural {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: .68;
+  }
+  .tm-footer-core {
+    stroke-width: 2.1;
+    filter: drop-shadow(0 0 6px rgba(214, 173, 96, .3));
+  }
+  .tm-footer-ring-gold {
+    stroke-width: 1.35;
+    opacity: .92;
+  }
+  .tm-footer-ring-outer {
+    stroke-width: 1;
+    opacity: .58;
+  }
+  .tm-footer-neural-links { stroke-width: 1.1; }
+  .tm-footer-neural-pulses { stroke-width: 2.2; }
+  .tm-footer-ring-pulses { stroke-width: 1.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-footer-core,
+  .tm-footer-neural-pulses,
+  .tm-footer-ring-pulses,
+  .tm-footer-neural-nodes { animation: none !important; }
+}
