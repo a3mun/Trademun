@@ -52,14 +52,22 @@ async def list_symbols(request: Request, source: str = ""):
     rate_limit_for(request, "symbols_list", limit=120, window_sec=60)
     items = []
 
+    if source == "nobitex":
+        # کاتالوگ واقعی بازار نوبیتکس؛ شامل تمام جفت‌های فعال fetcher، نه فقط نمادهای منتخب UI.
+        for ticker, pair in NOBITEX_SYMBOLS.items():
+            if _is_bad_symbol(ticker):
+                continue
+            name = SYMBOLS.get(ticker)
+            if not name:
+                name = ticker.replace("-IRT", " / تومان").replace("-USD", " / تتر")
+            items.append(SymbolItem(ticker=ticker, name=name, source="nobitex"))
+        return SymbolsResponse(total=len(items), items=items)
+
     for ticker, name in SYMBOLS.items():
         if _is_bad_symbol(ticker):
             continue
-        if source:
-            if source == "nobitex" and ticker not in NOBITEX_SYMBOLS:
-                continue
-            if source == "global" and any(x in ticker for x in ["-IRT", "TSETMC"]):
-                continue
+        if source == "global" and "-IRT" in ticker:
+            continue
         src = "nobitex" if ticker in NOBITEX_SYMBOLS else "global"
         items.append(SymbolItem(ticker=ticker, name=name, source=src))
 
