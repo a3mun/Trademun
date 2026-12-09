@@ -220,12 +220,12 @@ export function Footer() {
 
       {/* ═══════════════ فوتر ═══════════════ */}
       <footer className="tm-glass-footer tm-compact-footer relative isolate mt-6 overflow-hidden border-t">
-        <svg className="tm-footer-neural" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <svg className="tm-footer-neural" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <defs>
             <radialGradient id="tm-footer-fade">
-              <stop offset="0%" stopColor="white" stopOpacity=".96" />
-              <stop offset="34%" stopColor="white" stopOpacity=".72" />
-              <stop offset="72%" stopColor="white" stopOpacity=".22" />
+              <stop offset="0%" stopColor="white" stopOpacity=".72" />
+              <stop offset="48%" stopColor="white" stopOpacity=".46" />
+              <stop offset="82%" stopColor="white" stopOpacity=".14" />
               <stop offset="100%" stopColor="black" stopOpacity="0" />
             </radialGradient>
             <mask id="tm-footer-network-mask">
@@ -233,39 +233,34 @@ export function Footer() {
             </mask>
           </defs>
           <g mask="url(#tm-footer-network-mask)">
-            {/* One active central hexagon. */}
-            <g className="tm-footer-core">
-              <path d="M600.0 122.0 L624.2 136.0 L624.2 164.0 L600.0 178.0 L575.8 164.0 L575.8 136.0 Z" />
+            {/* Organic bilateral neural field: branching synapses, not a tiled geometric pattern. */}
+            <g className="tm-footer-brain-outline">
+              <path d="M600 54 C574 34 544 40 527 61 C499 54 472 72 467 98 C438 108 430 139 446 160 C431 185 448 213 473 219 C480 247 511 258 536 243 C555 263 583 258 600 239 C617 258 645 263 664 243 C689 258 720 247 727 219 C752 213 769 185 754 160 C770 139 762 108 733 98 C728 72 701 54 673 61 C656 40 626 34 600 54 Z" />
+              <path d="M600 55 C594 92 607 119 599 150 C591 181 606 207 600 239" />
             </g>
-
-            {/* Six gold hexagons form a true honeycomb ring: shared edges, no overlaps. */}
-            <g className="tm-footer-ring-gold">
-              <path d="M600.0 66.0 L624.2 80.0 L624.2 108.0 L600.0 122.0 L575.8 108.0 L575.8 80.0 Z M648.5 94.0 L672.7 108.0 L672.7 136.0 L648.5 150.0 L624.3 136.0 L624.3 108.0 Z M648.5 150.0 L672.7 164.0 L672.7 192.0 L648.5 206.0 L624.3 192.0 L624.3 164.0 Z M600.0 178.0 L624.2 192.0 L624.2 220.0 L600.0 234.0 L575.8 220.0 L575.8 192.0 Z M551.5 150.0 L575.7 164.0 L575.7 192.0 L551.5 206.0 L527.3 192.0 L527.3 164.0 Z M551.5 94.0 L575.7 108.0 L575.7 136.0 L551.5 150.0 L527.3 136.0 L527.3 108.0 Z" />
+            <g className="tm-footer-brain-links">
+              <path d="M600 150 L560 119 L529 91 L494 104 M560 119 L548 158 L510 174 L474 160 M548 158 L565 202 L535 230 L503 218 M600 150 L642 116 L674 88 L708 103 M642 116 L654 158 L692 174 L726 159 M654 158 L635 202 L665 230 L697 218 M529 91 L518 72 L493 82 M674 88 L682 67 L707 79 M474 160 L458 137 M726 159 L742 137 M503 218 L486 237 M697 218 L714 237 M560 119 L574 91 L600 76 L626 91 L642 116 M565 202 L580 222 L600 239 L620 222 L635 202" />
+              <path d="M494 104 L479 126 L510 174 M708 103 L721 126 L692 174 M535 230 L555 246 L580 222 M665 230 L645 246 L620 222" />
             </g>
-
-            {/* Twelve smaller graphite hexagons sit farther out with clear spacing. */}
-            <g className="tm-footer-ring-outer">
-              <path d="M600.0 18.0 L617.3 28.0 L617.3 48.0 L600.0 58.0 L582.7 48.0 L582.7 28.0 Z M656.0 33.0 L673.3 43.0 L673.3 63.0 L656.0 73.0 L638.7 63.0 L638.7 43.0 Z M697.0 74.0 L714.3 84.0 L714.3 104.0 L697.0 114.0 L679.7 104.0 L679.7 84.0 Z M712.0 130.0 L729.3 140.0 L729.3 160.0 L712.0 170.0 L694.7 160.0 L694.7 140.0 Z M697.0 186.0 L714.3 196.0 L714.3 216.0 L697.0 226.0 L679.7 216.0 L679.7 196.0 Z M656.0 227.0 L673.3 237.0 L673.3 257.0 L656.0 267.0 L638.7 257.0 L638.7 237.0 Z M600.0 242.0 L617.3 252.0 L617.3 272.0 L600.0 282.0 L582.7 272.0 L582.7 252.0 Z M544.0 227.0 L561.3 237.0 L561.3 257.0 L544.0 267.0 L526.7 257.0 L526.7 237.0 Z M503.0 186.0 L520.3 196.0 L520.3 216.0 L503.0 226.0 L485.7 216.0 L485.7 196.0 Z M488.0 130.0 L505.3 140.0 L505.3 160.0 L488.0 170.0 L470.7 160.0 L470.7 140.0 Z M503.0 74.0 L520.3 84.0 L520.3 104.0 L503.0 114.0 L485.7 104.0 L485.7 84.0 Z M544.0 33.0 L561.3 43.0 L561.3 63.0 L544.0 73.0 L526.7 63.0 L526.7 43.0 Z" />
+            <g className="tm-footer-brain-secondary">
+              <path d="M446 160 L414 145 L388 160 L365 139 M467 98 L438 82 L416 96 L392 82 M473 219 L443 235 L421 220 L397 239 M754 160 L786 145 L812 160 L835 139 M733 98 L762 82 L784 96 L808 82 M727 219 L757 235 L779 220 L803 239 M388 160 L367 181 L343 173 M812 160 L833 181 L857 173 M416 96 L400 62 L377 55 M784 96 L800 62 L823 55" />
             </g>
-
-            {/* Fine radial links bridge the rings without crossing the hexagon cells. */}
-            <g className="tm-footer-neural-links">
-              <path d="M600 66 L600 58 M672.7 108 L679.7 104 M672.7 192 L679.7 196 M600 234 L600 242 M527.3 192 L520.3 196 M527.3 108 L520.3 104" />
+            <g className="tm-footer-brain-branches">
+              <path d="M529 91 L514 57 M494 104 L465 80 M510 174 L478 190 M535 230 L520 258 M674 88 L687 56 M708 103 L737 80 M692 174 L724 190 M665 230 L680 258 M600 76 L600 43 M600 239 L600 270 M560 119 L541 103 M642 116 L659 100" />
             </g>
-
-            {/* Signal activity starts in the core and travels into the gold ring. */}
-            <path className="tm-footer-neural-pulses" d="M600.0 122.0 L624.2 136.0 L624.2 164.0 L600.0 178.0 L575.8 164.0 L575.8 136.0 Z" />
-            <path className="tm-footer-ring-pulses" d="M600.0 66.0 L624.2 80.0 L624.2 108.0 L600.0 122.0 L575.8 108.0 L575.8 80.0 Z M648.5 94.0 L672.7 108.0 L672.7 136.0 L648.5 150.0 L624.3 136.0 L624.3 108.0 Z M648.5 150.0 L672.7 164.0 L672.7 192.0 L648.5 206.0 L624.3 192.0 L624.3 164.0 Z M600.0 178.0 L624.2 192.0 L624.2 220.0 L600.0 234.0 L575.8 220.0 L575.8 192.0 Z M551.5 150.0 L575.7 164.0 L575.7 192.0 L551.5 206.0 L527.3 192.0 L527.3 164.0 Z M551.5 94.0 L575.7 108.0 L575.7 136.0 L551.5 150.0 L527.3 136.0 L527.3 108.0 Z" />
-
-            <g className="tm-footer-neural-nodes">
-              <circle cx="600" cy="122" r="2.8" /><circle cx="624.2" cy="136" r="2.3" />
-              <circle cx="624.2" cy="164" r="2.3" /><circle cx="600" cy="178" r="2.8" />
-              <circle cx="575.8" cy="164" r="2.3" /><circle cx="575.8" cy="136" r="2.3" />
-              <circle cx="600" cy="66" r="2" /><circle cx="642.2" cy="80" r="1.8" />
-              <circle cx="672.7" cy="108" r="1.8" /><circle cx="672.7" cy="192" r="1.8" />
-              <circle cx="642.2" cy="220" r="1.8" /><circle cx="600" cy="234" r="2" />
-              <circle cx="557.8" cy="220" r="1.8" /><circle cx="527.3" cy="192" r="1.8" />
-              <circle cx="527.3" cy="108" r="1.8" /><circle cx="557.8" cy="80" r="1.8" />
+            <g className="tm-footer-brain-nodes">
+              <circle cx="600" cy="150" r="4.2" />
+              <circle cx="560" cy="119" r="3.1" /><circle cx="548" cy="158" r="2.8" /><circle cx="565" cy="202" r="3" />
+              <circle cx="642" cy="116" r="3.1" /><circle cx="654" cy="158" r="2.8" /><circle cx="635" cy="202" r="3" />
+              <circle cx="529" cy="91" r="2.5" /><circle cx="494" cy="104" r="2.2" /><circle cx="510" cy="174" r="2.4" /><circle cx="535" cy="230" r="2.2" />
+              <circle cx="674" cy="88" r="2.5" /><circle cx="708" cy="103" r="2.2" /><circle cx="692" cy="174" r="2.4" /><circle cx="665" cy="230" r="2.2" />
+              <circle cx="446" cy="160" r="2" /><circle cx="467" cy="98" r="1.8" /><circle cx="473" cy="219" r="1.8" />
+              <circle cx="754" cy="160" r="2" /><circle cx="733" cy="98" r="1.8" /><circle cx="727" cy="219" r="1.8" />
+              <circle cx="388" cy="160" r="1.5" /><circle cx="416" cy="96" r="1.5" /><circle cx="421" cy="220" r="1.5" />
+              <circle cx="812" cy="160" r="1.5" /><circle cx="784" cy="96" r="1.5" /><circle cx="779" cy="220" r="1.5" />
+            </g>
+            <g className="tm-footer-brain-signals">
+              <path d="M600 150 L560 119 L529 91 L494 104 M600 150 L642 116 L674 88 L708 103 M548 158 L510 174 L474 160 M654 158 L692 174 L726 159" />
             </g>
           </g>
         </svg>
