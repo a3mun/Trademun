@@ -216,7 +216,7 @@ export function PriceAlertButton({
         <Bell className="h-3.5 w-3.5" />
         {tickerAlerts.length > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3 items-center justify-center rounded-full bg-[#d6ad60] text-[8px] font-bold text-[#07111f]">
-            {symbolAlerts.length}
+            {tickerAlerts.length}
           </span>
         )}
       </button>
