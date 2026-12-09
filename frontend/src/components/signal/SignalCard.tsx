@@ -718,9 +718,9 @@ export function SignalCard() {
           {/* نمودار */}
           <div className="shrink-0">
             {series ? (
-              <Sparkline data={series} height={hasThreeTargets ? 72 : 72} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
+              <Sparkline data={series} height={72} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
             ) : (
-              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: hasThreeTargets ? 72 : 72 }}>
+              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: 72 }}>
                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
               </div>
             )}
