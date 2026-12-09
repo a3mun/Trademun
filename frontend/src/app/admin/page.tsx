@@ -1365,7 +1365,7 @@ const handleDeleteSub = async (subId: number) => {
   ).length;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#030712] text-white">
+    <div data-responsive-scope="admin" className="flex min-h-screen min-w-0 flex-col bg-[#030712] text-white">
       <div className="pointer-events-none fixed left-4 right-4 top-20 z-[100] flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-96">
         <AnimatePresence>
           {notifications.map((n, idx) => (
@@ -1410,7 +1410,7 @@ const handleDeleteSub = async (subId: number) => {
       </div>
 
       <Header />
-      <main className="container mx-auto max-w-6xl flex-1 space-y-5 p-4 py-8">
+      <main className="container mx-auto w-full min-w-0 max-w-6xl flex-1 space-y-5 p-4 py-8">
         {/* ═══ هدر ═══ */}
         <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
           <div className="flex items-center gap-3">
