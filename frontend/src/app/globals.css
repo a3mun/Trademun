@@ -362,7 +362,7 @@ body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
   z-index: 0;
   pointer-events: none;
   background-color: rgba(7, 17, 31, 0.10);
-  transform: translate3d(calc(var(--tm-pointer-x, 0) * 0.18px), calc(var(--tm-pointer-y, 0) * 0.14px), 0);
+  transform: translate3d(var(--tm-pointer-x, 0px), var(--tm-pointer-y, 0px), 0);
   transition: transform 260ms ease-out;
 }
 
@@ -378,7 +378,7 @@ body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
   border: 1px solid rgba(139, 164, 170, 0.045);
   border-radius: 50%;
   transform: perspective(1000px) rotateX(62deg) rotateZ(-11deg)
-    translate3d(calc(var(--tm-pointer-x, 0) * -0.16px), calc(var(--tm-pointer-y, 0) * -0.12px), 0);
+    translate3d(calc(0px - var(--tm-pointer-x, 0px)), calc(0px - var(--tm-pointer-y, 0px)), 0);
   box-shadow:
     0 0 0 34px rgba(139, 164, 170, 0.014),
     0 0 0 72px rgba(139, 164, 170, 0.010);
@@ -387,7 +387,7 @@ body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
 .tm-home-depth-grid {
   opacity: 0.20;
   transform: perspective(760px) rotateX(56deg) scale(1.45)
-    translate3d(calc(var(--tm-pointer-x, 0) * -0.28px), 0, 0);
+    translate3d(var(--tm-pointer-x, 0px), 0, 0);
   transform-origin: center 78%;
   animation: none;
   will-change: transform;
@@ -396,7 +396,7 @@ body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
 .tm-scene-drawing {
   opacity: calc(var(--tm-scene-opacity, 0.085) - var(--tm-scroll-fade, 0));
   transform: translate3d(
-    calc(var(--tm-pointer-x, 0) * -0.22px),
+    calc(0px - var(--tm-pointer-x, 0px)),
     var(--tm-scroll-shift, 0px),
     0
   );
