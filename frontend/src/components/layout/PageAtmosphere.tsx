@@ -119,8 +119,8 @@ export function PageAtmosphere() {
       root.style.setProperty("--tm-scroll-shift", `${-progress * 34}px`);
       root.style.setProperty("--tm-scroll-fade", `${progress * 0.025}`);
       if (finePointer.matches && !reducedMotion.matches) {
-        root.style.setProperty("--tm-pointer-x", String(pointerX));
-        root.style.setProperty("--tm-pointer-y", String(pointerY));
+        root.style.setProperty("--tm-pointer-x", `${pointerX}px`);
+        root.style.setProperty("--tm-pointer-y", `${pointerY}px`);
       }
     };
     const schedulePaint = () => {
@@ -132,16 +132,16 @@ export function PageAtmosphere() {
     };
     const onPointerMove = (event: PointerEvent) => {
       if (!finePointer.matches || reducedMotion.matches) return;
-      pointerX = ((event.clientX / Math.max(window.innerWidth, 1)) - 0.5) * 18;
-      pointerY = ((event.clientY / Math.max(window.innerHeight, 1)) - 0.5) * 14;
+      pointerX = ((event.clientX / Math.max(window.innerWidth, 1)) - 0.5) * 4;
+      pointerY = ((event.clientY / Math.max(window.innerHeight, 1)) - 0.5) * 3;
       schedulePaint();
     };
     const onMotionPreferenceChange = () => {
       if (reducedMotion.matches) {
         pointerX = 0;
         pointerY = 0;
-        root.style.setProperty("--tm-pointer-x", "0");
-        root.style.setProperty("--tm-pointer-y", "0");
+        root.style.setProperty("--tm-pointer-x", "0px");
+        root.style.setProperty("--tm-pointer-y", "0px");
       }
       schedulePaint();
     };
