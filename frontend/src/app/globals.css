@@ -182,13 +182,6 @@ body {
   contain: paint;
 }
 
-.tm-atmosphere-grid {
-  position: absolute;
-  inset: 0;
-  opacity: 0.13;
-  background: transparent;
-}
-
 .tm-scene-drawing {
   position: absolute;
   width: min(58vw, 680px);
@@ -241,8 +234,8 @@ body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
 }
 
 @media (max-width: 640px) {
-  .tm-atmosphere-grid { opacity: 0; }
   .tm-scene-drawing {
+    --tm-scene-opacity: 0.075;
     width: 92vw;
     height: 48vh;
     top: 10%;
