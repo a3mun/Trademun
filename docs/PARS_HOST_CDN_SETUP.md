@@ -6,7 +6,7 @@
 
 - صفحه اصلی `https://trademun.ir/`: مقدار `s-maxage=300`، یعنی ۵ دقیقه کش در CDN و `stale-while-revalidate=3600` برای تازه‌سازی پس‌زمینه.
 - فایل‌های نسخه‌دار Next.js در `/_next/static/*`: یک سال با `immutable`؛ نام فایل‌ها دارای هش نسخه است.
-- فایل‌های عمومی `/fonts/*`، `/images/*`، `/icons/*`، تصویر OG، favicon و manifest: یک روز در مرورگر و هفت روز در CDN.
+- فایل‌های عمومی `/fonts/*`، `/images/*`، `/icons/*`، `/crypto-icons/*`، `/logos/*`، فایل‌های `icon-*`، تصویر OG، favicon و manifest: یک روز در مرورگر و هفت روز در CDN.
 - مسیرهای `/login`، `/dashboard/*`، `/admin/*`، `/subscription/*` و `/payment-result`: بدون کش.
 - تمام پاسخ‌های `api.trademun.ir`: دارای `Cache-Control: private, no-store`.
 

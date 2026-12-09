@@ -46,7 +46,14 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
         ],
       },
-      ...["/fonts/:path*", "/images/:path*", "/icons/:path*"].map((source) => ({
+      ...[
+        "/fonts/:path*",
+        "/images/:path*",
+        "/icons/:path*",
+        "/crypto-icons/:path*",
+        "/logos/:path*",
+        "/icon-:path*",
+      ].map((source) => ({
         source,
         headers: [
           {
@@ -55,7 +62,16 @@ const nextConfig: NextConfig = {
           },
         ],
       })),
-      ...["/og-image.jpg", "/favicon.ico", "/manifest.json"].map((source) => ({
+      ...[
+        "/og-image.jpg",
+        "/favicon.ico",
+        "/manifest.json",
+        "/file.svg",
+        "/globe.svg",
+        "/next.svg",
+        "/vercel.svg",
+        "/window.svg",
+      ].map((source) => ({
         source,
         headers: [
           {
