@@ -13,7 +13,6 @@ import {
   Info,
   Phone,
   HelpCircle,
-  CheckCircle2,
 } from "lucide-react";
 
 export function PublicFooter() {
@@ -54,13 +53,20 @@ export function PublicFooter() {
         </Link>
         <span className="text-white/10">·</span>
         <a
-          href="https://trustseal.enamad.ir/?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
+          referrerPolicy="origin"
           target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-1 text-emerald-400 transition-colors hover:text-emerald-300"
+          href="https://trustseal.enamad.ir/?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
+          title="نماد اعتماد الکترونیکی"
+          className="flex h-9 items-center justify-center rounded-md border border-white/10 bg-white px-2 py-1"
         >
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>ثبت شده در سامانه اینماد</span>
+          <img
+            referrerPolicy="origin"
+            src="https://trustseal.enamad.ir/logo.aspx?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
+            alt="نماد اعتماد الکترونیکی"
+            style={{ cursor: "pointer" }}
+            className="h-7 w-auto object-contain"
+            {...{ code: "jUOINjWjTAjOBPnz52mIxW9RrL578POs" }}
+          />
         </a>
       </div>
 
@@ -97,15 +103,28 @@ export function PublicFooter() {
             <span>سوالات</span>
           </Link>
           <a
-            href="https://trustseal.enamad.ir/?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
+            referrerPolicy="origin"
             target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-1.5 text-emerald-400 transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/10"
+            href="https://trustseal.enamad.ir/?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
+            title="نماد اعتماد الکترونیکی"
+            className="flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white px-2 py-1"
           >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>اینماد</span>
+            <img
+              referrerPolicy="origin"
+              src="https://trustseal.enamad.ir/logo.aspx?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
+              alt="نماد اعتماد الکترونیکی"
+              style={{ cursor: "pointer" }}
+              className="h-7 w-auto object-contain"
+              {...{ code: "jUOINjWjTAjOBPnz52mIxW9RrL578POs" }}
+            />
           </a>
         </div>
+      </div>
+
+      <div className="mt-4 border-t border-white/5 pt-3 text-center text-[9px] text-slate-500" dir="rtl">
+        نسخه نرم‌افزار <span dir="ltr">2.1.1</span>
+        <span className="mx-2 text-white/20">·</span>
+        به‌روزرسانی <span dir="ltr">18/09/1405</span>
       </div>
     </footer>
   );
