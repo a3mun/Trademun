@@ -18,16 +18,16 @@ import {
 } from "@/components/ui/dialog";
 
 const POPULAR_CRYPTO: SymbolItem[] = [
-  { ticker: "BTC-USD", name: "بیت‌کوین", source: "nobitex" },
   { ticker: "USDT-IRT", name: "تتر (تومان)", source: "nobitex" },
-  { ticker: "ETH-USD", name: "اتریوم", source: "nobitex" },
+  { ticker: "BTC-USD", name: "بیت‌کوین", source: "nobitex" },
+  { ticker: "BTC-IRT", name: "بیت‌کوین (تومان)", source: "nobitex" },
+  { ticker: "XAUT-USD", name: "تتر گلد", source: "nobitex" },
+  { ticker: "PAXG-USD", name: "پکس گلد", source: "nobitex" },
   { ticker: "SOL-USD", name: "سولانا", source: "nobitex" },
   { ticker: "XRP-USD", name: "ریپل", source: "nobitex" },
-  { ticker: "BNB-USD", name: "بایننس کوین", source: "nobitex" },
   { ticker: "DOGE-USD", name: "دوج‌کوین", source: "nobitex" },
-  { ticker: "TON-USD", name: "تون‌کوین", source: "nobitex" },
-  { ticker: "AVAX-USD", name: "آوالانچ", source: "nobitex" },
-  { ticker: "DOT-USD", name: "پولکادات", source: "nobitex" },
+  { ticker: "ETH-USD", name: "اتریوم", source: "nobitex" },
+  { ticker: "BNB-USD", name: "بایننس", source: "nobitex" },
 ];
 
 const POPULAR_FOREX: SymbolItem[] = [
@@ -45,16 +45,77 @@ const POPULAR_FOREX: SymbolItem[] = [
 
 const POPULAR_IRAN_STOCKS: SymbolItem[] = [
   { ticker: "فولاد", name: "فولاد", source: "tsetmc" },
-  { ticker: "فملی", name: "فملی", source: "tsetmc" },
-  { ticker: "شپنا", name: "شپنا", source: "tsetmc" },
-  { ticker: "شتران", name: "شتران", source: "tsetmc" },
-  { ticker: "شبندر", name: "شبندر", source: "tsetmc" },
-  { ticker: "خودرو", name: "خودرو", source: "tsetmc" },
+  { ticker: "فارس", name: "فارس", source: "tsetmc" },
+  { ticker: "وتجارت", name: "وتجارت", source: "tsetmc" },
   { ticker: "خساپا", name: "خساپا", source: "tsetmc" },
-  { ticker: "وبملت", name: "وبملت", source: "tsetmc" },
+  { ticker: "خودرو", name: "خودرو", source: "tsetmc" },
+  { ticker: "طلا", name: "طلا", source: "tsetmc" },
+  { ticker: "نقرابی", name: "نقرابی", source: "tsetmc" },
+  { ticker: "عیار", name: "عیار", source: "tsetmc" },
   { ticker: "توان", name: "صندوق اهرمی توان", source: "tsetmc" },
   { ticker: "کیان", name: "صندوق سهامی کیان", source: "tsetmc" },
 ];
+
+const FOREX_SET = new Set([
+  "BTC-USD",
+  "BTCUSD-USD",
+  "XAU-USD",
+  "XAG-USD",
+  "UKOIL-USD",
+  "DXY-USD",
+  "US500-USD",
+  "US30-USD",
+  "USTEC-USD",
+  "EUR-USD",
+]);
+
+// نماد متنی ارز دیجیتال، بدون لوگو
+function getCryptoSymbol(ticker: string): string {
+  const base = ticker.split("-")[0]?.toUpperCase() || ticker.toUpperCase();
+
+  const aliases: Record<string, string> = {
+    USDT: "USDT",
+    BTC: "BTC",
+    BTCUSD: "BTC/USD",
+    XAUT: "XAU",
+    PAXG: "PAXG",
+    SOL: "SOL",
+    XRP: "XRP",
+    DOGE: "DOGE",
+    ETH: "ETH",
+    BNB: "BNB",
+  };
+
+  return aliases[base] || base.slice(0, 5);
+}
+
+// جایگاه ثابت نماد برای یکسان‌ماندن ارتفاع کارت‌ها
+function SymbolMark({
+  ticker,
+  variant = "crypto",
+}: {
+  ticker: string;
+  variant?: "crypto" | "stock";
+}) {
+  const label =
+    variant === "stock"
+      ? ticker.slice(0, 3)
+      : ticker === "BTC-IRT"
+        ? "BTC-IRT"
+        : getCryptoSymbol(ticker);
+
+  return (
+    <div
+      className={`flex h-6 min-w-8 max-w-12 shrink-0 items-center justify-center rounded-md border px-1 text-[9px] font-bold leading-none ${
+        variant === "stock"
+          ? "border-white/10 bg-white/5 text-gray-300"
+          : "border-[#d6ad60]/15 bg-[#d6ad60]/10 text-[#d6ad60]"
+      }`}
+    >
+      <span className="truncate">{label}</span>
+    </div>
+  );
+}
 
 function normalize(text: string): string {
   return text
