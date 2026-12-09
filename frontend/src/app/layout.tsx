@@ -6,6 +6,7 @@ import { SignalDataProvider } from "@/hooks/useSignalData";
 import "./globals.css";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { MaintenanceGuard } from "@/components/layout/MaintenanceGuard";
+import { PageAtmosphere } from "@/components/layout/PageAtmosphere";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
 const vazirmatn = Vazirmatn({
@@ -162,6 +163,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased bg-background text-foreground">
+        <PageAtmosphere />
         <MaintenanceGuard>
           <WebSocketProvider>
             <SignalDataProvider>
