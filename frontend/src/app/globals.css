@@ -590,3 +590,38 @@ body[data-trademun-scene] main [class*="text-[9px]"] { font-size: 10px !importan
 body[data-trademun-scene] main [class*="text-[10px]"] { font-size: 11px !important; }
 body[data-trademun-scene] main [class*="text-[11px]"] { font-size: 12px !important; }
 body[data-trademun-scene] main [class*="text-[12px]"] { font-size: 13px !important; }
+
+/* Restrained cosmic depth: soft nebula layers stay behind all readable content. */
+.tm-nebula-layer {
+  position: absolute;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.42;
+  background:
+    radial-gradient(ellipse at 18% 24%, rgba(31, 86, 91, 0.19) 0%, transparent 36%),
+    radial-gradient(ellipse at 78% 18%, rgba(92, 67, 37, 0.15) 0%, transparent 32%),
+    radial-gradient(ellipse at 62% 76%, rgba(26, 67, 82, 0.17) 0%, transparent 38%),
+    radial-gradient(ellipse at 12% 82%, rgba(70, 57, 82, 0.10) 0%, transparent 30%);
+  transform: translate3d(0, 0, 0) scale(1.02);
+  animation: tm-nebula-drift 52s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes tm-nebula-drift {
+  from { transform: translate3d(-0.4%, 0, 0) scale(1.02); }
+  to { transform: translate3d(0.6%, -0.8%, 0) scale(1.06); }
+}
+@media (max-width: 640px) {
+  .tm-nebula-layer {
+    inset: -6%;
+    opacity: 0.30;
+    animation-duration: 68s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-nebula-layer {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}
