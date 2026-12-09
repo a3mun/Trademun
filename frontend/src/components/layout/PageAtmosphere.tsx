@@ -95,14 +95,9 @@ function SceneDrawing({ scene }: { scene: string }) {
 
 export function PageAtmosphere() {
   const pathname = usePathname() || "/";
-  const isLogin = pathname.startsWith("/login");
   const scene = getScene(pathname);
 
   useEffect(() => {
-    if (isLogin) {
-      delete document.body.dataset.trademunScene;
-      return;
-    }
     document.body.dataset.trademunScene = scene;
 
     const root = document.documentElement;
@@ -162,9 +157,7 @@ export function PageAtmosphere() {
         delete document.body.dataset.trademunScene;
       }
     };
-  }, [isLogin, scene]);
-
-  if (isLogin) return null;
+  }, [scene]);
 
   return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
