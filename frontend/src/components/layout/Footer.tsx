@@ -234,6 +234,7 @@ export function Footer() {
           </defs>
           <g mask="url(#tm-footer-network-mask)">
             <g className="tm-footer-neural-facets">
+              <path d="M600 78 L663 114 L663 186 L600 222 L537 186 L537 114 Z" />
               <path d="M600 105 L639 127.5 L639 172.5 L600 195 L561 172.5 L561 127.5 Z" />
               <path d="M561 127.5 L510 98 L459 127.5 L459 172.5 L561 172.5 Z" />
               <path d="M639 127.5 L690 98 L741 127.5 L741 172.5 L639 172.5 Z" />
@@ -247,6 +248,8 @@ export function Footer() {
               <path d="M690 202 L660 243 L690 273 L720 243 Z" />
             </g>
             <g className="tm-footer-neural-links">
+              <path d="M600 78 L663 114 L663 186 L600 222 L537 186 L537 114 Z" />
+              <path d="M600 78 L600 27 M663 114 L741 127.5 M663 186 L741 172.5 M600 222 L600 273 M537 186 L459 172.5 M537 114 L459 127.5" />
               <path d="M600 105 L639 127.5 L639 172.5 L600 195 L561 172.5 L561 127.5 Z" />
               <path d="M561 127.5 L510 98 L459 127.5 L459 172.5 L561 172.5" />
               <path d="M639 127.5 L690 98 L741 127.5 L741 172.5 L639 172.5" />
@@ -261,6 +264,9 @@ export function Footer() {
             </g>
             <path className="tm-footer-neural-pulses" d="M561 127.5 L600 105 L639 127.5 L639 172.5 L600 195 L561 172.5 Z" />
             <g className="tm-footer-neural-nodes">
+              <circle cx="600" cy="78" r="2.5" /><circle cx="663" cy="114" r="2.2" />
+              <circle cx="663" cy="186" r="2.2" /><circle cx="600" cy="222" r="2.5" />
+              <circle cx="537" cy="186" r="2.2" /><circle cx="537" cy="114" r="2.2" />
               <circle cx="600" cy="105" r="2.2" /><circle cx="639" cy="127.5" r="1.9" />
               <circle cx="639" cy="172.5" r="1.9" /><circle cx="600" cy="195" r="2.2" />
               <circle cx="561" cy="172.5" r="1.9" /><circle cx="561" cy="127.5" r="1.9" />
