@@ -213,25 +213,7 @@ export default function HomeDashboardClient() {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <section aria-labelledby="home-seo-title" className="border-b border-white/[0.06] bg-[#08141c]">
-        <div className="container mx-auto grid gap-4 px-4 py-5 sm:py-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8">
-          <div className="min-w-0">
-            <p className="mb-2 text-[10px] font-bold tracking-[0.12em] text-[#d6ad60] sm:text-xs">سامانه پایش و تحلیل بازارهای مالی</p>
-            <h1 id="home-seo-title" className="max-w-3xl text-xl font-black leading-relaxed text-white sm:text-2xl lg:text-3xl">تریدمون؛ پلتفرم هوشمند پایش و تحلیل بازارهای مالی</h1>
-            <p className="mt-2 max-w-3xl text-xs leading-7 text-slate-300 sm:text-sm">
-              تریدمون بازار رمزارزها، فارکس، طلا و بورس تهران را در یک محیط یکپارچه پایش می‌کند. قیمت‌های لحظه‌ای، مقایسه صرافی‌ها، عمق بازار، شاخص ترس و طمع و سطوح حمایت و مقاومت برای آشنایی و بررسی بازار در دسترس هستند؛ تحلیل‌های پیشرفته و سیگنال‌های اختصاصی پس از ورود و داشتن دسترسی معتبر ارائه می‌شوند.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link href="/about" className="inline-flex min-h-9 items-center rounded-lg border border-white/10 px-3 text-[11px] font-semibold text-slate-200 transition-colors hover:border-[#d6ad60]/40 hover:text-[#e2c17e]">آشنایی با تریدمون</Link>
-              <Link href="/subscription" className="inline-flex min-h-9 items-center rounded-lg bg-[#c6a15b] px-3 text-[11px] font-bold text-[#101720] transition-colors hover:bg-[#d0ad6c]">مشاهده پلن‌ها و اشتراک</Link>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-[10px] sm:text-[11px] lg:w-64 lg:grid-cols-1">
-            <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><p className="font-bold text-[#e2c17e]">بازارهای تحت پوشش</p><p className="mt-1 leading-5 text-slate-400">رمزارز، فارکس، طلا و بورس تهران</p></div>
-            <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><p className="font-bold text-[#e2c17e]">ابزارهای پایش</p><p className="mt-1 leading-5 text-slate-400">قیمت زنده، عمق بازار و ابزارهای مدیریت ریسک</p></div>
-          </div>
-        </div>
-      </section>
+      <h1 className="sr-only">تریدمون؛ پلتفرم هوشمند پایش و تحلیل بازارهای مالی</h1>
       <StickyMiniHeader />
 
       <div className="w-full overflow-hidden">
