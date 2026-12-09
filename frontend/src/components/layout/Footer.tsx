@@ -118,7 +118,7 @@ export function Footer() {
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   useEffect(() => {
-    let timer: ReturnType<typeof window.setTimeout> | undefined;
+    let timer: number | undefined;
     const syncDisclaimer = () => {
       if (timer) window.clearTimeout(timer);
       setShowDisclaimer(false);
