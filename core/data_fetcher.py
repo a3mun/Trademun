@@ -141,6 +141,7 @@ def fetch_iran_prices():
     دریافت قیمت‌های ایران از AlanChand و TGJU.
     پاسخ ناقص یک منبع نباید قیمت‌های معتبر همان پاسخ را حذف کند؛
     داده‌های دو منبع ادغام می‌شوند و اولویت با AlanChand است.
+    برای قیمت‌های تکمیلی marquee، TGJU با یک درخواست کوتاه و بدون retry خوانده می‌شود.
     """
     result = {
         "prices": {},
@@ -150,21 +151,41 @@ def fetch_iran_prices():
 
     alanchand_prices = extract_alanchand(fetch_html(ALANCHAND_URL))
     valid_alanchand = {
-        key: value for key, value in alanchand_prices.items()
+        key: value
+        for key, value in alanchand_prices.items()
         if isinstance(value, (int, float)) and value > 0
     }
 
-    # وقتی قیمت‌های اصلی از منبع اول کامل‌اند، مسیر سریع قبلی حفظ شود.
     required_prices = {"dollar", "geram18", "sekee"}
+    optional_marquee_prices = {"ons", "brent"}
+
+    # وقتی قیمت‌های اصلی کامل‌اند، فقط برای قیمت‌های تکمیلیِ غایب
+    # یک درخواست کوتاه TGJU می‌زنیم؛ خطای آن نباید قیمت‌های اصلی را مختل کند.
     if required_prices.issubset(valid_alanchand):
-        result["prices"] = valid_alanchand
-        result["source"] = "AlanChand"
+        missing_optional = optional_marquee_prices - valid_alanchand.keys()
+        if not missing_optional:
+            result["prices"] = valid_alanchand
+            result["source"] = "AlanChand"
+            return result
+
+        tgju_prices = extract_tgju(
+            fetch_html(TGJU_URL, timeout=2, retries=0)
+        )
+        valid_tgju = {
+            key: value
+            for key, value in tgju_prices.items()
+            if isinstance(value, (int, float)) and value > 0
+        }
+        merged = {**valid_tgju, **valid_alanchand}
+        result["prices"] = merged
+        result["source"] = "AlanChand + TGJU" if valid_tgju else "AlanChand"
         return result
 
-    # در پاسخ ناقص، TGJU فقط برای تکمیل داده‌های مفقود فراخوانی می‌شود.
+    # اگر داده‌های اصلی AlanChand ناقص باشند، TGJU با fallback عادی تکمیل می‌کند.
     tgju_prices = extract_tgju(fetch_html(TGJU_URL))
     valid_tgju = {
-        key: value for key, value in tgju_prices.items()
+        key: value
+        for key, value in tgju_prices.items()
         if isinstance(value, (int, float)) and value > 0
     }
 
@@ -181,7 +202,6 @@ def fetch_iran_prices():
         logger.warning("[Fetcher] هیچ قیمت معتبری از AlanChand یا TGJU استخراج نشد")
 
     return result
-
 
 # سوییچ اصلی
 # ═══════════════════════════════════════════════════════════
