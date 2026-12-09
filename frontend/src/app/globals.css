@@ -52,6 +52,8 @@
 
 html {
   color-scheme: dark;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
 }
 
 body {
@@ -348,4 +350,13 @@ body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
   .tm-atmosphere-chart-fill {
     animation: none !important;
   }
+}
+
+.tm-page-atmosphere[data-scene="dashboard"] .tm-atmosphere-chart { filter: hue-rotate(32deg); }
+.tm-page-atmosphere[data-scene="admin"] .tm-atmosphere-chart { filter: hue-rotate(-28deg) saturate(0.82); }
+.tm-page-atmosphere[data-scene="support"] .tm-atmosphere-chart { filter: hue-rotate(58deg); }
+.tm-page-atmosphere[data-scene="extension"] .tm-atmosphere-chart { filter: hue-rotate(78deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
