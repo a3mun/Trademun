@@ -246,7 +246,7 @@ export function Header() {
     : null;
 
   return (
-    <header className="tm-glass-header sticky top-0 z-50 w-full border-b bg-transparent backdrop-blur-xl transition-all duration-300">
+    <header className="tm-glass-header sticky top-0 z-50 w-full border-b transition-all duration-300">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
 
         {/* لوگو */}
