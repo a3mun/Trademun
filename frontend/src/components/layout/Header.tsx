@@ -263,9 +263,9 @@ export function Header() {
           />
 
           <div className="flex flex-col justify-center leading-none">
-            <h1 className="font-display text-[18px] font-bold leading-none text-white transition-colors group-hover:text-[#d6ad60]">
+            <span className="font-display text-[18px] font-bold leading-none text-white transition-colors group-hover:text-[#d6ad60]">
               تریدمون
-            </h1>
+            </span>
 
             <p className="mt-1 text-[10px] font-medium tracking-[0.03em] leading-none text-[#d6ad60]/90">
               Trademun.ir

@@ -121,6 +121,26 @@ const structuredData = {
       inLanguage: "fa-IR",
       publisher: { "@id": `${SITE_URL}/#organization` },
     },
+    {
+      "@type": "WebApplication",
+      "@id": `${SITE_URL}/#webapp`,
+      name: "تریدمون",
+      alternateName: "Trademun",
+      url: SITE_URL,
+      applicationCategory: "FinanceApplication",
+      operatingSystem: "Web",
+      inLanguage: "fa-IR",
+      description: "پلتفرم پایش و تحلیل بازارهای رمزارز، فارکس، طلا و بورس تهران با قیمت لحظه‌ای و ابزارهای بررسی بازار.",
+      featureList: [
+        "پایش قیمت لحظه‌ای بازارهای مالی",
+        "مقایسه قیمت صرافی‌ها",
+        "نمایش عمق بازار",
+        "نمایش شاخص ترس و طمع",
+        "بررسی سطوح حمایت و مقاومت",
+        "تحلیل و سیگنال اختصاصی برای کاربران دارای دسترسی",
+      ],
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
   ],
 };
 

@@ -683,7 +683,9 @@ export default function DashboardPage() {
         </AnimatePresence>
 
         {/* تب‌ها */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:gap-2.5 sm:p-2.5">
+        <div role="tablist"
+          aria-label="بخش‌های داشبورد"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-4 sm:gap-2.5 sm:p-2.5">
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
             { id: "financial", label: "مالی", icon: Receipt },
@@ -698,12 +700,17 @@ export default function DashboardPage() {
 
             return (
               <button
+                type="button"
+                role="tab"
+                id={`dashboard-tab-${tab.id}`}
+                aria-selected={isActive}
+                aria-controls={`dashboard-panel-${tab.id}`}
                 key={tab.id}
                 onClick={() => {
                   setSwipeDirection(tabIndex > currentIndex ? 1 : -1);
                   setActiveTab(tab.id as TabKey);
                 }}
-                className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-3 text-[11px] font-bold transition-all duration-300 sm:min-h-12 sm:px-3 sm:text-[13px] ${
+                className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-3 text-[11px] font-bold transition-all duration-300 sm:min-h-12 sm:px-3 sm:text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c141e] ${
                   isActive
                     ? "bg-[#c6a15b] text-[#111720] shadow-[0_3px_10px_rgba(0,0,0,0.18)]"
                     : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
@@ -732,6 +739,10 @@ export default function DashboardPage() {
             {/* تب داشبورد */}
             {activeTab === "dashboard" && (
               <motion.div
+                role="tabpanel"
+                id="dashboard-panel-dashboard"
+                aria-labelledby="dashboard-tab-dashboard"
+                tabIndex={0}
                 key="dashboard"
                 custom={swipeDirection}
                 variants={slideVariants}
@@ -741,6 +752,50 @@ export default function DashboardPage() {
                 transition={slideTransition}
                 className="space-y-4 sm:space-y-5"
               >
+                {/* خلاصه وضعیت و دسترسی‌های پرتکرار */}
+                <section aria-label="خلاصه حساب کاربری" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Link href="/subscription" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-[#d6ad60]/15 bg-[#111a24] p-4 transition-colors hover:border-[#d6ad60]/35 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.07] text-[#d6ad60]"><Crown className="h-5 w-5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] text-slate-400">وضعیت اشتراک</span>
+                      <span className="mt-1 block text-sm font-bold text-white">{sub ? subStatus.text : "بدون اشتراک ثبت‌شده"}</span>
+                      <span className="mt-1 block text-[10px] text-slate-500">
+                        {subStatus.active && subStatus.daysLeft != null
+                          ? `${subStatus.daysLeft} روز باقی‌مانده`
+                          : subStatus.text === "در انتظار شروع"
+                          ? "اشتراک رزروشده شما هنوز شروع نشده است"
+                          : "مشاهده پلن‌ها و جزئیات دسترسی"}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
+                  </Link>
+
+                  <Link href="/dashboard/tickets" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#101923] p-4 transition-colors hover:border-[#d6ad60]/25 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                    <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#d6ad60]">
+                      <MessageSquare className="h-5 w-5" />
+                      {ticketStats?.unread_count > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{ticketStats.unread_count}</span>}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] text-slate-400">پشتیبانی</span>
+                      <span className="mt-1 block text-sm font-bold text-white">{ticketStats ? `${ticketStats.open_count || 0} درخواست باز` : "در حال دریافت وضعیت"}</span>
+                      <span className="mt-1 block text-[10px] text-slate-500">
+                        {ticketStats?.unread_count > 0 ? `${ticketStats.unread_count} پیام خوانده‌نشده` : "مشاهده و پیگیری درخواست‌ها"}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
+                  </Link>
+
+                  <button type="button" onClick={() => { setSwipeDirection(1); setActiveTab("financial"); }} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#101923] p-4 text-right transition-colors hover:border-[#d6ad60]/25 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#d6ad60]"><Receipt className="h-5 w-5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] text-slate-400">تراکنش‌های مالی</span>
+                      <span className="mt-1 block text-sm font-bold text-white">{txLoading ? "در حال دریافت..." : `${transactions.length} تراکنش`}</span>
+                      <span className="mt-1 block text-[10px] text-slate-500">{hasPendingTransaction ? "یک درخواست در انتظار بررسی است" : "مشاهده پرداخت‌ها و سوابق"}</span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
+                  </button>
+                </section>
+
                 {/* بنر اشتراک */}
                 {sub && (
                   <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/16 bg-[#111a24] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.18)] sm:p-5">
@@ -896,6 +951,10 @@ export default function DashboardPage() {
             {/* تب مالی */}
             {activeTab === "financial" && (
               <motion.div
+                role="tabpanel"
+                id="dashboard-panel-financial"
+                aria-labelledby="dashboard-tab-financial"
+                tabIndex={0}
                 key="financial"
                 custom={swipeDirection}
                 variants={slideVariants}
@@ -1241,6 +1300,10 @@ export default function DashboardPage() {
             {/* تب ربات معامله‌گر — آماده‌سازی فاز بعد */}
             {activeTab === "bot" && (
               <motion.div
+                role="tabpanel"
+                id="dashboard-panel-bot"
+                aria-labelledby="dashboard-tab-bot"
+                tabIndex={0}
                 key="bot"
                 custom={swipeDirection}
                 variants={slideVariants}
@@ -1286,6 +1349,10 @@ export default function DashboardPage() {
             {/* تب حساب کاربری */}
             {activeTab === "account" && (
               <motion.div
+                role="tabpanel"
+                id="dashboard-panel-account"
+                aria-labelledby="dashboard-tab-account"
+                tabIndex={0}
                 key="account"
                 custom={swipeDirection}
                 variants={slideVariants}
