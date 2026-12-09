@@ -141,13 +141,6 @@ function getEnglishSignal(signal: string) {
     .replace(/قوی/g, "Strong");
 }
 
-const GOLDEN_STYLES = `
-@keyframes golden-pulse {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(250,204,21,0.10); border-color: rgba(250,204,21,0.32); }
-  50% { box-shadow: 0 0 0 1px rgba(250,204,21,0.18); border-color: rgba(250,204,21,0.52); }
-}
-`;
-
 // ═══════════════════════════════════════════════════════════
 // کامپوننت
 // ═══════════════════════════════════════════════════════════
@@ -582,10 +575,9 @@ export function SignalCard() {
   // ═══════════════════════════════════════════════════════════
   return (
     <div ref={cardRef} data-signal-card className="relative">
-      <style jsx global>{GOLDEN_STYLES}</style>
       
       {/* 🔴 تغییر: h-[400px] به min-h-[400px] برای جلوگیری از بریده شدن */}
-      <Card className={`relative z-10 border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all min-h-[360px] sm:min-h-[400px] flex flex-col ${confidenceLevel === "golden" ? "shadow-[0_0_0_1px_rgba(250,204,21,0.12)]" : ""}`} style={confidenceLevel === "golden" ? { animation: "golden-pulse 2s ease-in-out infinite" } : undefined}>
+      <Card className={`relative z-10 border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all min-h-[360px] sm:min-h-[400px] flex flex-col ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
         {/* هدر کارت */}
         <div className="flex items-center justify-between gap-2 p-2 pb-0 shrink-0">
