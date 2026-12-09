@@ -496,7 +496,11 @@ export function SymbolSelector() {
                       isActive ? "font-bold" : "font-medium"
                     }`}
                   >
-                    {item.name}
+                    {item.name.split(" / ").map((part, index) => (
+                      <span key={`${item.ticker}-${index}`} className={index === 0 ? "text-[10px]" : "text-[8px] leading-tight sm:text-[9px]"}>
+                        {index > 0 ? ` / ${part}` : part}
+                      </span>
+                    ))}
                   </span>
                 </button>
               );
