@@ -232,7 +232,7 @@ export function Footer() {
               <rect width="1200" height="300" fill="url(#tm-footer-fade)" />
             </mask>
           </defs>
-          <g mask="url(#tm-footer-network-mask)">
+          <g className="tm-footer-brain-field" mask="url(#tm-footer-network-mask)">
             {/* Organic bilateral neural field: branching synapses, not a tiled geometric pattern. */}
             <g className="tm-footer-brain-outline">
               <path d="M600 54 C574 34 544 40 527 61 C499 54 472 72 467 98 C438 108 430 139 446 160 C431 185 448 213 473 219 C480 247 511 258 536 243 C555 263 583 258 600 239 C617 258 645 263 664 243 C689 258 720 247 727 219 C752 213 769 185 754 160 C770 139 762 108 733 98 C728 72 701 54 673 61 C656 40 626 34 600 54 Z" />
@@ -260,7 +260,7 @@ export function Footer() {
               <circle cx="812" cy="160" r="1.5" /><circle cx="784" cy="96" r="1.5" /><circle cx="779" cy="220" r="1.5" />
             </g>
             <g className="tm-footer-brain-signals">
-              <path d="M600 150 L560 119 L529 91 L494 104 M600 150 L642 116 L674 88 L708 103 M548 158 L510 174 L474 160 M654 158 L692 174 L726 159" />
+              <path d="M474 160 L510 174 L548 158 L560 119 L600 150 L642 116 L674 88 L708 103 M503 218 L535 230 L565 202 L600 239 L635 202 L665 230 L697 218" />
             </g>
           </g>
         </svg>
