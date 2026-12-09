@@ -4,12 +4,11 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { 
-  Copy, CheckCircle2, Terminal, AlertTriangle, Settings, BookOpen, 
+  Copy, CheckCircle2, Terminal, AlertTriangle, Settings, BookOpen, Activity, 
   RotateCcw, X, ShieldAlert, Download, Database, FileText, Server, FolderOpen,
   PowerOff, Power
 } from "lucide-react";
 
-const SERVER_IP = "185.128.139.24";
 const PROJECT_DIR = "/opt/trademun";
 const BACKUP_DIR = `${PROJECT_DIR}/data/backups`;
 
@@ -51,9 +50,10 @@ function CodeBox({ children, title }: { children: string; title?: string }) {
 function RestoreTab({ backups }: { backups: any[] }) {
   const [selectedBackup, setSelectedBackup] = useState("");
 
-  const sshCommand = `ssh root@${SERVER_IP}`;
+  const sshCommand = "ssh trademun";
   const stopCommand = `cd ${PROJECT_DIR} && docker compose stop api scheduler`;
   const serverFilePath = `${BACKUP_DIR}/${selectedBackup || "YOUR_BACKUP.sql.gz"}`;
+  const verifyCommand = `gzip -t ${serverFilePath} && ls -lh ${serverFilePath}`;
   const restoreCommand = `gunzip -c ${serverFilePath} | docker compose exec -T postgres psql -U trademun -d trademun`;
   const startCommand = `docker compose start api scheduler`;
   const healthCommand = `curl -s http://127.0.0.1:8000/health`;
@@ -81,12 +81,17 @@ function RestoreTab({ backups }: { backups: any[] }) {
           ))}
         </select>
         {selectedBackup && (
-          <div className="mt-2 rounded-lg border border-blue-500/20 bg-blue-500/5 p-2 text-[10px] text-blue-400 flex items-start gap-1.5">
-            <FolderOpen className="h-3 w-3 shrink-0 mt-0.5" />
-            <span>
-              مسیر فایل روی سرور: <code className="bg-black/40 px-1 rounded dir-ltr" dir="ltr">{serverFilePath}</code>
-            </span>
-          </div>
+          <>
+            <div className="mt-2 rounded-lg border border-blue-500/20 bg-blue-500/5 p-2 text-[10px] text-blue-400 flex items-start gap-1.5">
+              <FolderOpen className="h-3 w-3 shrink-0 mt-0.5" />
+              <span>
+                مسیر فایل روی سرور: <code className="bg-black/40 px-1 rounded dir-ltr" dir="ltr">{serverFilePath}</code>
+              </span>
+            </div>
+            <div className="mt-2">
+              <CodeBox title="اعتبارسنجی فایل انتخاب‌شده؛ پیش از توقف سرویس‌ها">{verifyCommand}</CodeBox>
+            </div>
+          </>
         )}
       </div>
 
@@ -171,112 +176,61 @@ function SSHTestsTab() {
   );
 }
 
-// ─── تب ۳: اضطراری ───
+// ─── تب ۳: بررسی وضعیت اضطراری ───
 function EmergencyTab() {
   return (
     <div className="space-y-4 text-sm text-gray-300">
       <div className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-400 leading-relaxed">
         <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-        <span>قبل از هر کار اضطراری، از دیتابیس بک‌آپ بگیرید!</span>
+        <span>این بخش برای تشخیص اولیه است، نه اجرای ری‌استارت یا بازیابی خودکار. پیش از هر تغییر، وضعیت سرویس‌ها و لاگ‌ها را بررسی کنید. از حذف Volume، توقف کل پروژه یا پاک‌سازی Imageها خودداری کنید.</span>
       </div>
-
-      <CodeBox title="بک‌آپ فوری از دیتابیس">{`cd ${PROJECT_DIR} && docker compose exec -T postgres pg_dump -U trademun --clean --if-exists trademun > data/backups/emergency_$(date +%Y%m%d_%H%M%S).sql`}</CodeBox>
-      <CodeBox title="ری‌استارت کامل سرویس‌ها">{`cd ${PROJECT_DIR} && docker compose restart`}</CodeBox>
-      <CodeBox title="ری‌استارت داکر">{`systemctl restart docker`}</CodeBox>
-      <CodeBox title="چک فضای دیسک">{`df -h && docker system df`}</CodeBox>
-      <CodeBox title="پاکسازی کش بیلد">{`docker builder prune -af && docker image prune -f`}</CodeBox>
-      <CodeBox title="حالت تعمیرات (دستی)">{`touch ${PROJECT_DIR}/data/maintenance.flag`}</CodeBox>
-      <CodeBox title="خروج از حالت تعمیرات (دستی)">{`rm -f ${PROJECT_DIR}/data/maintenance.flag`}</CodeBox>
+      <CodeBox title="بک‌آپ فوری PostgreSQL؛ بدون دستور حذف یا پاک‌سازی">{`cd ${PROJECT_DIR} && mkdir -p data/backups && set -o pipefail && docker compose exec -T postgres pg_dump -U trademun -d trademun | gzip > data/backups/emergency_$(date +%Y%m%d_%H%M%S).sql.gz`}</CodeBox>
+      <CodeBox title="وضعیت سرویس‌ها">{`cd ${PROJECT_DIR} && docker compose ps`}</CodeBox>
+      <CodeBox title="سلامت API">{`curl --fail --silent --show-error http://127.0.0.1:8000/health`}</CodeBox>
+      <CodeBox title="لاگ API">{`cd ${PROJECT_DIR} && docker compose logs api --tail 80`}</CodeBox>
+      <CodeBox title="لاگ Scheduler">{`cd ${PROJECT_DIR} && docker compose logs scheduler --tail 80`}</CodeBox>
+      <CodeBox title="بررسی Image مشترک API و Scheduler">{`docker inspect trademun-api --format '{{.Image}}' && docker inspect trademun-scheduler --format '{{.Image}}'`}</CodeBox>
+      <CodeBox title="بررسی فضای دیسک و Docker">{`df -h && docker system df`}</CodeBox>
+      <div className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 p-3 text-xs text-yellow-400 leading-relaxed"><strong>توقف و بازیابی:</strong> ری‌استارت کل Docker، حذف Imageها، پاک‌سازی اجباری Cache و بازیابی دیتابیس را از این تب اجرا نکنید. در صورت نیاز به تغییر سرویس یا بازیابی، ابتدا علت را از روی لاگ‌ها مشخص کنید و طبق راهنمای انتشار و بازیابی پروژه، با نسخه پشتیبان تأییدشده و مجوز صریح اقدام کنید.</div>
     </div>
   );
 }
-
-// ─── تب ۴: بهینه‌سازی ───
+// ─── تب ۴: انتشار و نگهداری امن ───
 function OptimizationTab() {
   return (
     <div className="space-y-4 text-sm text-gray-300">
-      <p className="text-xs text-gray-400 leading-relaxed">دستورات بهینه‌سازی سرور و بیلد (کاهش زمان و مصرف منابع).</p>
-      
-      <CodeBox title="بیلد مجدد (بدون کش)">{`cd ${PROJECT_DIR} && docker compose build --no-cache api frontend`}</CodeBox>
-      <CodeBox title="بیلد فقط API">{`cd ${PROJECT_DIR} && docker compose build api`}</CodeBox>
-      <CodeBox title="بیلد فقط Frontend">{`cd ${PROJECT_DIR} && docker compose build frontend`}</CodeBox>
-      <CodeBox title="چک مصرف RAM و Swap">{`free -h`}</CodeBox>
-      <CodeBox title="چک فضای دیسک">{`df -h && docker system df`}</CodeBox>
-      <CodeBox title="پاکسازی کش داکر">{`docker builder prune -af`}</CodeBox>
-      <CodeBox title="حذف ایمیج‌های قدیمی">{`docker image prune -f`}</CodeBox>
-      
-      <div className="rounded-xl border border-green-500/20 bg-green-500/5 p-3 text-xs text-green-400 leading-relaxed">
-        ✅ <strong>نکته:</strong> بعد از هر بیلد موفق، کش داکر را پاک کنید تا فضای دیسک آزاد شود.
-      </div>
+      <p className="text-xs text-gray-400 leading-relaxed">دستورات زیر فقط پس از تأیید شاخه و Commit مقصد و بررسی وضعیت سرور اجرا شوند. روش عادی انتشار، اسکریپت کنترل‌شده deploy.sh است.</p>
+      <CodeBox title="ساخت Image مشترک Backend">{`cd ${PROJECT_DIR} && docker compose build api`}</CodeBox>
+      <CodeBox title="به‌روزرسانی هم‌زمان API و Scheduler">{`cd ${PROJECT_DIR} && docker compose up -d api scheduler`}</CodeBox>
+      <CodeBox title="ساخت و به‌روزرسانی Frontend">{`cd ${PROJECT_DIR} && docker compose up -d --build frontend`}</CodeBox>
+      <CodeBox title="Build بدون Cache؛ فقط برای تغییر Dockerfile یا requirements.txt">{`cd ${PROJECT_DIR} && docker compose build --no-cache api && docker compose up -d api scheduler`}</CodeBox>
+      <CodeBox title="بررسی یکسان بودن Image API و Scheduler">{`docker inspect trademun-api --format '{{.Image}}' && docker inspect trademun-scheduler --format '{{.Image}}'`}</CodeBox>
+      <CodeBox title="بررسی سلامت API">{`curl --fail --silent --show-error http://127.0.0.1:8000/health`}</CodeBox>
+      <CodeBox title="بررسی RAM و Swap">{`free -h`}</CodeBox>
+      <CodeBox title="بررسی فضای دیسک و Docker">{`df -h && docker system df`}</CodeBox>
+      <div className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 p-3 text-xs text-yellow-400 leading-relaxed"><strong>قواعد مهم:</strong> با تغییر Backend، API و Scheduler باید از Image یکسان به‌روزرسانی شوند. در صورت تغییر Frontend، آن را نیز Build کنید. برای تغییرات مدل دیتابیس یا docker-compose.yml انتشار خودکار انجام ندهید. از docker compose down --rmi all، حذف Volumeها و پاک‌سازی اجباری Image/Build Cache استفاده نکنید. Cache و Imageهای نسخه قبلی برای Rollback ارزش دارند؛ پاک‌سازی فقط یک عملیات مستقل و پس از بررسی سلامت و فضای دیسک است.</div>
     </div>
   );
 }
-
 // ─── تب ۵: راهنمای مدیر ───
 function AdminGuideTab() {
   return (
     <div className="space-y-5 text-sm text-gray-300 leading-relaxed">
-      <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/5 p-3 text-xs text-[#d6ad60]">
-        📚 راهنمای کامل استفاده از پنل مدیریت تریدمون
-      </div>
-
-      <section>
-        <h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5">
-          <FileText className="h-4 w-4" /> ورود به پنل مدیر
-        </h4>
-        <p>با شماره‌ی <code className="bg-black/30 px-1.5 py-0.5 rounded text-xs" dir="ltr">09129630901</code> و کد پیامک، وارد سایت شوید. از منوی «حساب کاربری» روی «پنل مدیریت» کلیک کنید.</p>
-      </section>
-
-      <section>
-        <h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5">
-          <Server className="h-4 w-4" /> مدیریت کاربران
-        </h4>
-        <p>در تب «کاربران»: افزودن کاربر، تغییر پلن، تنظیم تاریخ انقضا، حذف کاربر (با تایید دو مرحله‌ای اگر تیکت داشته باشد).</p>
-      </section>
-
-      <section>
-        <h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5">
-          <FileText className="h-4 w-4" /> درخواست‌های پرداخت
-        </h4>
-        <p>در تب «در انتظار»: درخواست‌های کارت‌به‌کارت را تایید یا رد کنید. با تایید، اشتراک به صورت خودکار فعال می‌شود.</p>
-      </section>
-
-      <section>
-        <h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5">
-          <BookOpen className="h-4 w-4" /> تیکت‌ها
-        </h4>
-        <p>در تب «تیکت‌ها»: مشاهده و پاسخ به تیکت‌های کاربران. تیکت‌های خوانده‌نشده با بج طلایی مشخص می‌شوند.</p>
-      </section>
-
-      <section>
-        <h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5">
-          <ShieldAlert className="h-4 w-4" /> حالت تعمیرات
-        </h4>
-        <p>در تب «ابزارها»: با فعال‌سازی حالت تعمیرات، سایت را برای کاربران غیرفعال کنید (برای دیپلوی یا بازیابی). فقط ادمین‌ها می‌توانند وارد شوند.</p>
-      </section>
-
-      <section>
-        <h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5">
-          <Database className="h-4 w-4" /> بک‌آپ و بازیابی
-        </h4>
-        <p>در تب «ابزارها»: دکمه «بک‌آپ جدید» فایل فشرده دیتابیس را روی سرور می‌سازد. برای دانلود، دکمه دانلود کنار هر بک‌آپ را بزنید.</p>
-        <p className="mt-1">برای بازیابی، از تب «راهنمای بازیابی» استفاده کنید (فقط از طریق SSH).</p>
-      </section>
-
-      <section>
-        <h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5">
-          <Download className="h-4 w-4" /> خروجی اکسل
-        </h4>
-        <p>در تب «کاربران»: دکمه «اکسل» تمام اطلاعات کاربران را به فایل `.xlsx` صادر می‌کند.</p>
-      </section>
-
-      <div className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 p-3 text-xs text-yellow-400 leading-relaxed">
-        ⚠️ <strong>نکات امنیتی:</strong> هرگز پسورد یا توکن را در چت یا سایت به اشتراک نگذارید. قبل از هر بیلد بزرگ، حالت تعمیرات را فعال کنید.
-      </div>
+      <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/5 p-3 text-xs text-[#d6ad60]">راهنمای استفاده از بخش‌های مدیریتی تریدمون؛ اطلاعات ورود و دسترسی محرمانه در این راهنما درج نمی‌شود.</div>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><FileText className="h-4 w-4" /> ورود و سطح دسترسی</h4><p>با حساب مدیر مجاز و روش احراز هویت فعال وارد سایت شوید و از منوی حساب کاربری، پنل مدیریت را باز کنید. دسترسی به عملیات حساس مانند حذف بک‌آپ و بازیابی، به سطح دسترسی مدیر اصلی محدود است.</p></section>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><Server className="h-4 w-4" /> کاربران</h4><p>در تب «کاربران» می‌توانید کاربران را جست‌وجو و اطلاعات حساب و اشتراک را بررسی کنید، کاربر جدید بسازید، پلن یا تاریخ انقضا را مدیریت کنید و در صورت نیاز خروجی اکسل بگیرید. فایل خروجی شامل اطلاعات حساس کاربران است؛ آن را فقط در محل امن نگه دارید و برای دیگران ارسال نکنید.</p></section>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><FileText className="h-4 w-4" /> پرداخت‌ها، تراکنش‌ها و عودت وجه</h4><p>در تب «در حال بررسی» درخواست‌های پرداخت نیازمند رسیدگی را بررسی کنید. تب «تراکنش‌ها» و بخش «زیبال» برای مشاهده سوابق پرداخت درگاه هستند. در تب «عودت‌ها»، جزئیات درخواست را بررسی و سپس درباره تأیید یا رد آن تصمیم بگیرید؛ پیش از تأیید، مبلغ، کاربر و وضعیت تراکنش را تطبیق دهید.</p></section>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><BookOpen className="h-4 w-4" /> تیکت‌ها و پیام عمومی</h4><p>در بخش «تیکت‌ها» درخواست‌های پشتیبانی را پیگیری و پاسخ دهید. در تب «پیام عمومی» پیام‌های اطلاع‌رسانی برای کاربران ارسال می‌شود؛ متن، مخاطب و زمان ارسال را پیش از انتشار دوباره بررسی کنید.</p></section>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><Database className="h-4 w-4" /> مدیریت قیمت‌ها و راستی‌آزمایی</h4><p>در تب «مدیریت قیمت‌ها» مقادیر و پلن‌های تعریف‌شده را با دقت بازبینی و ذخیره کنید. بخش «راستی‌آزمایی» آمار و سوابق عملکرد سیگنال‌ها را نمایش می‌دهد؛ تغییر آمار نمایشی را با نتایج واقعی اشتباه نگیرید.</p></section>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><Activity className="h-4 w-4" /> بازدید و وضعیت کاربران</h4><p>در ابتدای تب «ابزارها»، تعداد کاربران دارای فعالیت ثبت‌شده در پنج دقیقه اخیر، بازدید صفحات امروز و دیروز و روند هفت‌روزه نمایش داده می‌شود. این آمار تجمیعی است و برای حفظ حریم خصوصی، شناسه بازدیدکننده و IP در این گزارش ارائه نمی‌شود.</p></section>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><ShieldAlert className="h-4 w-4" /> حالت تعمیرات</h4><p>از کنترل حالت تعمیرات فقط هنگام قطعی برنامه‌ریزی‌شده یا عملیات حساس استفاده کنید. فعال‌سازی آن دسترسی کاربران عادی به سایت را محدود می‌کند؛ پس از پایان کار، وضعیت را بررسی و سایت را دوباره فعال کنید. برای هر Build معمولی نیازی به فعال‌کردن حالت تعمیرات نیست.</p></section>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><Database className="h-4 w-4" /> بک‌آپ و بازیابی</h4><p>دکمه «بک‌آپ جدید» یک نسخه فشرده از دیتابیس ایجاد می‌کند. می‌توانید زمان و اندازه فایل‌ها را ببینید و نسخه موردنیاز را دانلود کنید. حذف بک‌آپ برگشت‌پذیر نیست؛ نسخه‌های لازم و یک کپی خارج از سرور را حفظ کنید. حذف گروهی به دسترسی مدیر اصلی نیاز دارد.</p><p className="mt-1">بازیابی PostgreSQL از پنل انجام نمی‌شود و فقط از طریق SSH امکان‌پذیر است. پیش از بازیابی، فایل دقیق را انتخاب و با gzip -t اعتبارسنجی کنید، یک بک‌آپ تازه از وضعیت فعلی بگیرید و بدانید که بازیابی می‌تواند داده‌های موجود را تغییر دهد.</p></section>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><Activity className="h-4 w-4" /> پایش سلامت و پاک‌سازی امن حافظه</h4><p>مرکز پایش، وضعیت API، اتصال دیتابیس با پرس‌وجوی فقط‌خواندنی، فضای دیسک، حافظه، سن آخرین بک‌آپ، وضعیت و آخرین اجرای Scheduler و تنظیمات پیام‌رسان‌ها را نشان می‌دهد. وضعیت زرد یا نامشخص نیازمند بررسی لاگ‌هاست و به‌تنهایی اثبات خرابی نیست.</p><p className="mt-1">دکمه «پاک‌سازی امن حافظه» فقط ورودی‌های منقضی‌شده کش را حذف می‌کند و داده‌های فعال و کارهای در حال اجرا را هدف قرار نمی‌دهد. کاهش مصرف RAM تضمین‌شده نیست.</p></section>
+      <section><h4 className="font-bold text-[#d6ad60] mb-1.5 flex items-center gap-1.5"><Terminal className="h-4 w-4" /> انتشار و نگهداری سرور</h4><p>پیش از انتشار، شاخه و Commit تأییدشده، وضعیت فایل‌های سرور و نتیجه تست‌ها را بررسی کنید. روش معمول، اجرای کنترل‌شده deploy.sh روی نسخه تأییدشده است؛ از Reset اجباری شاخه سرور استفاده نکنید. هر تغییر Backend باید API و Scheduler را با Image یکسان به‌روزرسانی کند؛ در صورت تغییر Frontend، آن سرویس نیز باید Build شود.</p><p className="mt-1">پس از انتشار، سلامت API، وضعیت کانتینرها، لاگ‌ها و یکسان‌بودن Image API و Scheduler را بررسی کنید و سپس تست مرورگر دسکتاپ و موبایل را انجام دهید. از docker compose down --rmi all، حذف Volumeها و پاک‌سازی اجباری Imageها استفاده نکنید.</p></section>
+      <div className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 p-3 text-xs text-yellow-400 leading-relaxed"><strong>نکات امنیتی:</strong> رمز، کد یک‌بارمصرف، توکن و فایل خروجی کاربران را در چت یا کانال عمومی ارسال نکنید. عملیات حذف، بازیابی دیتابیس یا تغییر زیرساخت را بدون نسخه پشتیبان معتبر، بررسی مقصد و تأیید صریح انجام ندهید.</div>
     </div>
   );
 }
-
 // ─── کامپوننت اصلی ───
 export function RestoreGuide({ backups }: { backups: any[] }) {
   const [isOpen, setIsOpen] = useState(false);
