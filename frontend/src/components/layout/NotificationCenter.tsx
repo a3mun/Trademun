@@ -144,7 +144,7 @@ export function NotificationCenter() {
           <Bell className="h-4 w-4" />
           {unread > 0 && <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
         </SheetTrigger>
-        <SheetContent side="left" className="w-full overflow-y-auto border-white/10 bg-[#030d13] text-white sm:max-w-md">
+        <SheetContent side="left" className="w-full overflow-y-auto border-white/10 bg-[#030712] text-white sm:max-w-md">
           <SheetHeader className="border-b border-white/10 pb-4">
             <SheetTitle className="flex items-center justify-between gap-2 text-[#d6ad60]">
               <span className="flex items-center gap-2"><Bell className="h-4 w-4" /> مرکز اعلان‌ها</span>
@@ -186,7 +186,7 @@ export function NotificationCenter() {
             {announcement.kind === "broadcast" ? <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-[#d6ad60]" /> : <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-white">{announcement.title}</p>
-              <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-gray-300">{announcement.body}</p>
+              <p className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-xs leading-5 text-gray-300">{announcement.body}</p>
               <button type="button" onClick={() => { setOpen(true); void markRead(announcement.id); setAnnouncement(null); }} className="mt-2 text-xs font-bold text-[#d6ad60]">مشاهده در مرکز اعلان‌ها</button>
             </div>
             <button type="button" onClick={() => setAnnouncement(null)} aria-label="بستن اعلان" className="rounded p-1 text-gray-500 hover:text-white"><X className="h-4 w-4" /></button>
