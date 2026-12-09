@@ -255,10 +255,10 @@ export function SymbolSelector() {
     const finalSource = (isIranianStock ? "tsetmc" : item.source) as Source;
 
     if (
-      item.source === "nobitex" ||
+      !allOpen && (item.source === "nobitex" ||
       item.source === "bitpin" ||
       item.source === "wallex" ||
-      item.source === "tabdeal"
+      item.source === "tabdeal")
     ) {
       const currentSource = useAppStore.getState().source;
 
@@ -296,7 +296,8 @@ export function SymbolSelector() {
   const handleManualSubmit = () => {
     if (!query.trim()) return;
 
-    const tk = query.trim().toUpperCase();
+    const rawTicker = query.trim().toUpperCase();
+    const tk = rawTicker === "BTCUSD" ? "BTCUSD-USD" : rawTicker;
     const isIranianStock = !tk[0]?.match(/[A-Za-z]/);
 
     const finalSource: Source = isIranianStock
@@ -338,7 +339,7 @@ export function SymbolSelector() {
             )}
 
             <Input
-              placeholder="جستجو: BTC، فولاد، XAU، EURUSD..."
+              placeholder="جستجو: BTC، BTCUSD، فولاد، XAU، EURUSD..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleManualSubmit()}
