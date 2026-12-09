@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Lock, LogIn, RadioTower } from "lucide-react";
+import { Lock, LogIn } from "lucide-react";
+import { CryptoIcon } from "@/components/ui/crypto-icon";
+import { SOURCE_BY_KEY } from "@/lib/sources";
 import { useAppStore } from "@/store/useAppStore";
 import { useWebSocket } from "@/lib/hooks/useWebSocket";
 import { formatNumber } from "@/lib/display";
@@ -10,7 +12,7 @@ const accessMessage = (label: string) =>
   `برای مشاهده ${label}، لطفاً حساب رایگان بسازید یا وارد شوید.`;
 
 export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
-  const { ticker, tickerName, source } = useAppStore();
+  const { ticker, tickerName, source, timeframe, marketType, riskProfile } = useAppStore();
   const { quote, status } = useWebSocket();
   const currentQuote = quote && quote.ticker === ticker && quote.source === source ? quote : null;
 
@@ -18,9 +20,7 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
     <section className="relative z-10 flex min-h-[360px] flex-col rounded-xl border border-white/10 bg-[#051118] shadow-xl sm:min-h-[400px]">
       <div className="flex shrink-0 items-center justify-between gap-2 px-2 pt-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]">
-            <RadioTower className="h-4 w-4 text-[#d6ad60]" />
-          </div>
+          <CryptoIcon ticker={ticker} size="md" />
           <p className="truncate text-sm font-bold text-white">{tickerName || ticker}</p>
         </div>
         <span className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-400">قیمت زنده</span>
@@ -28,7 +28,10 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
 
       <div className="mt-0.5 flex shrink-0 flex-wrap items-center gap-1.5 px-2 text-[10px] text-slate-500">
         <span className="num" dir="ltr">{ticker}</span><span>·</span>
-        <span>۱۵m</span><span>·</span><span>{source}</span>
+        <span dir="ltr">{({ "۱ دقیقه": "1m", "۵ دقیقه": "5m", "۱۵ دقیقه": "15m", "۳۰ دقیقه": "30m", "۱ ساعت": "1h", "روزانه": "1d" } as Record<string, string>)[timeframe] || timeframe}</span><span>·</span>
+        <span>{marketType === "futures" ? "فیوچرز" : "اسپات"}</span><span>·</span>
+        <span>{riskProfile === "aggressive" ? "جسورانه" : "محتاطانه"}</span><span>·</span>
+        <span>{SOURCE_BY_KEY[source]?.label || source}</span>
       </div>
 
       <div className="flex flex-1 flex-col space-y-1.5 px-2 pb-1 pt-1.5">
