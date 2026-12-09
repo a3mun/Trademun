@@ -119,10 +119,10 @@ export function StickyMiniHeader() {
 
   const glassTheme =
     sigDir === "long"
-      ? "border-green-400/15 bg-[#071d1b]/55"
+      ? "border-green-400/15 bg-[#071d1b]/95"
       : sigDir === "short"
-        ? "border-red-400/15 bg-[#241315]/55"
-        : "border-white/[0.12] bg-[#0b1c25]/55";
+        ? "border-red-400/15 bg-[#241315]/95"
+        : "border-white/[0.12] bg-[#0b1c25]/95";
 
   return (
     <div
@@ -133,7 +133,7 @@ export function StickyMiniHeader() {
     >
       <button
         onClick={handleClick}
-        className={`flex w-full flex-col gap-0.5 rounded-b-xl border-b border-t px-3 py-1.5 text-right shadow-[0_8px_25px_rgba(0,0,0,0.18)] backdrop-blur-2xl backdrop-saturate-150 transition-all duration-300 sm:py-1.5 ${
+        className={`tm-sticky-mini-header flex w-full flex-col gap-0.5 rounded-b-xl border-b border-t px-3 py-1.5 text-right shadow-[0_8px_25px_rgba(0,0,0,0.18)] transition-all duration-300 sm:py-1.5 ${
           glassTheme
         } ring-1 ring-white/[0.025]`}
         aria-label="کارت سیگنال"
