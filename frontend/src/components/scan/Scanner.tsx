@@ -201,7 +201,7 @@ export function Scanner() {
 
   // 🔴 چک کردن اینکه آیا برای یک صرافی/تایم‌فریم خاص کش داریم یا نه
   const hasCacheForTf = (tf: string) => {
-    const key = getCacheKey(scanSource, tf, scanMode, "futures");
+    const key = getCacheKey(scanSource, tf, scanMode, "futures", riskProfile);
     const cached = scanCache.get(key);
     return !!(cached && Date.now() - cached.cachedAt < CACHE_TTL_MS);
   };
@@ -209,7 +209,7 @@ export function Scanner() {
   const hasCacheForSource = (src: Source) => {
     const tfs = TIMEFRAMES_BY_SOURCE[src] || [];
     return tfs.some(tf => {
-      const key = getCacheKey(src, tf, scanMode, "futures");
+      const key = getCacheKey(src, tf, scanMode, "futures", riskProfile);
       const cached = scanCache.get(key);
       return !!(cached && Date.now() - cached.cachedAt < CACHE_TTL_MS);
     });
