@@ -373,7 +373,8 @@ export default function SubscriptionPage() {
 
   return (
     <div
-      className="flex min-h-screen flex-col overflow-hidden bg-[#030712] text-white"
+      data-responsive-scope="subscription"
+      className="flex min-h-screen min-w-0 flex-col overflow-hidden bg-[#030712] text-white"
       dir="rtl"
     >
       <Header />
