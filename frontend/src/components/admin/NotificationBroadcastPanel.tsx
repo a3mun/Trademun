@@ -57,7 +57,8 @@ export function NotificationBroadcastPanel() {
       setMessage("پیام برای همه کاربران منتشر شد.");
       await load();
     } catch (err: any) {
-      setError(err?.response?.data?.detail || "انتشار پیام ناموفق بود.");
+      const detail = err?.response?.data?.detail;
+      setError(typeof detail === "string" ? detail : "انتشار پیام ناموفق بود.");
     } finally {
       setPublishing(false);
     }
