@@ -166,6 +166,7 @@ export function SignalCard() {
   const data: AnalyzeResponse | null = getTfData(timeframe);
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [retryKey, setRetryKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
@@ -214,7 +215,7 @@ export function SignalCard() {
       });
 
     return () => { cancelled = true; };
-  }, [ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
+  }, [ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData, retryKey]);
 
   useEffect(() => { if (data) { setLoading(false); setError(null); } }, [data]);
 
@@ -472,20 +473,38 @@ export function SignalCard() {
     return <AnalysisUnavailable message={capability.message} suggestion={capability.suggestion} alternatives={[]} variant="planned" />;
   }
 
-  if (loading || !data) {
+  if (!data) {
     return (
-      <Card className="relative z-10 border border-border/40 bg-[#051118] h-[360px] sm:h-[400px] flex flex-col justify-center">
-        <CardContent className="space-y-3 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-8 w-8 rounded-full" />
-              <div className="space-y-1"><Skeleton className="h-4 w-24" /><Skeleton className="h-3 w-16" /></div>
+      <Card className="relative z-10 flex h-[360px] flex-col border border-border/40 bg-[#051118] sm:h-[400px]">
+        <CardContent className="flex h-full flex-col justify-between p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[10px] font-bold text-[#d6ad60]">{ticker.slice(0, 5)}</div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-white">{tickerName || ticker}</p>
+                <p className="mt-1 text-[10px] text-gray-500">{SOURCE_BY_KEY[source]?.label || source} · {timeframe}</p>
+              </div>
             </div>
-            <Skeleton className="h-7 w-24 rounded-full" />
+            <div className="shrink-0 text-left">
+              <p className="text-[10px] text-gray-500">قیمت لحظه‌ای</p>
+              <p className={"num mt-1 text-xl font-bold tabular-nums " + (priceFlash === "up" ? "text-green-400" : priceFlash === "down" ? "text-red-400" : "text-white")} dir="ltr">{livePrice > 0 ? formatNumber(livePrice) : "—"}</p>
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
-          <Skeleton className="h-[60px] w-full rounded-md" />
-          <div className="grid grid-cols-3 gap-1.5"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+          {loading ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-xs text-gray-400"><Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" /> قیمت دریافت شد؛ تحلیل در پس‌زمینه در حال بارگذاری است.</div>
+              <div className="grid grid-cols-2 gap-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+              <Skeleton className="h-[60px] w-full rounded-md" />
+              <div className="grid grid-cols-3 gap-1.5"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-lg border border-white/10 bg-black/10 p-4">
+              <p className="text-sm font-semibold text-gray-200">تحلیل در حال حاضر آماده نیست.</p>
+              <p className="text-xs leading-6 text-gray-400">{error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}</p>
+              <button type="button" onClick={() => { setError(null); setLoading(true); setRetryKey((value) => value + 1); }} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
+            </div>
+          )}
+          <p className="text-[10px] text-gray-600">قیمت زنده مستقل از وضعیت دریافت تحلیل به‌روزرسانی می‌شود.</p>
         </CardContent>
       </Card>
     );
