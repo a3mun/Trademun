@@ -134,22 +134,6 @@ export function PageAtmosphere() {
 
   return (
     <div className="tm-page-atmosphere" data-scene={scene} aria-hidden="true">
-      <svg className="tm-depth-vector-layer" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <linearGradient id="tm-depth-line" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#8fa9a7" stopOpacity=".04" />
-            <stop offset=".52" stopColor="#d6ad60" stopOpacity=".22" />
-            <stop offset="1" stopColor="#8fa9a7" stopOpacity=".04" />
-          </linearGradient>
-        </defs>
-        <g fill="none" stroke="url(#tm-depth-line)" strokeWidth="1">
-          <path d="M720 270 L-80 900 M720 270 L120 900 M720 270 L320 900 M720 270 L520 900 M720 270 L920 900 M720 270 L1120 900 M720 270 L1320 900 M720 270 L1520 900" />
-          <path d="M0 510 Q720 440 1440 510 M0 590 Q720 520 1440 590 M0 680 Q720 610 1440 680 M0 790 Q720 720 1440 790 M0 880 Q720 810 1440 880" />
-        </g>
-        <g className="tm-depth-flow-lines" fill="none" stroke="#b7c5bf" strokeWidth="1" strokeDasharray="3 15" opacity=".22">
-          <path d="M720 270 L-80 900 M720 270 L320 900 M720 270 L920 900 M720 270 L1520 900 M0 590 Q720 520 1440 590 M0 790 Q720 720 1440 790" />
-        </g>
-      </svg>
       <svg className="tm-floating-candles" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <g className="candle-plane candle-plane--far" transform="translate(0 0) scale(1.12)">
           <g className="candle-wick" fill="none">
@@ -188,24 +172,25 @@ export function PageAtmosphere() {
           <rect className="candle-down" x="1072" y="630" width="16" height="58" rx="2" />
         </g>
       </svg>
-      {scene === "market" && (
-        <svg className="tm-home-depth-grid" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <pattern id="tm-home-grid-pattern" width="64" height="64" patternUnits="userSpaceOnUse">
-              <path d="M64 0 H0 V64" fill="none" stroke="#8da0a8" strokeWidth="0.8" opacity="0.22" />
-              <circle cx="0" cy="0" r="1.3" fill="#b9c3c6" opacity="0.22" />
-            </pattern>
-          </defs>
-          <rect width="1000" height="700" fill="url(#tm-home-grid-pattern)" />
-          <g fill="none" stroke="#9eabb0" strokeWidth="1" opacity="0.11">
-            <path d="M0 470 H1000 M0 535 H1000 M0 610 H1000 M0 690 H1000" />
-            <path d="M500 390 L0 700 M500 390 L125 700 M500 390 L250 700 M500 390 L375 700 M500 390 L625 700 M500 390 L750 700 M500 390 L875 700 M500 390 L1000 700" />
-          </g>
-        </svg>
-      )}
-      <svg className="tm-scene-drawing" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid meet">
-        <SceneDrawing scene={scene} />
+      <svg className="tm-coin-bubbles" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <g className="tm-coin-plane tm-coin-plane--far">
+          <circle cx="390" cy="270" r="17" />
+          <circle cx="390" cy="270" r="12" />
+          <path d="M383 270h14 M390 263v14" />
+          <circle cx="1090" cy="390" r="13" />
+          <circle cx="1090" cy="390" r="9" />
+          <path d="M1085 390h10 M1090 385v10" />
+        </g>
+        <g className="tm-coin-plane tm-coin-plane--near">
+          <circle cx="760" cy="735" r="23" />
+          <circle cx="760" cy="735" r="17" />
+          <path d="M751 735h18 M760 726v18" />
+          <circle cx="1320" cy="180" r="19" />
+          <circle cx="1320" cy="180" r="14" />
+          <path d="M1313 180h14 M1320 173v14" />
+        </g>
       </svg>
+
     </div>
   );
 }
