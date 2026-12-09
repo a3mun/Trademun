@@ -17,6 +17,7 @@ _BASE_GLOBAL_SYMBOLS = [
     {"ticker": "XAU-USD", "name": "انس طلا", "source": "forex", "type": "کالا", "biquote": "XAUUSD"},
     {"ticker": "XAG-USD", "name": "انس نقره", "source": "forex", "type": "کالا", "biquote": "XAGUSD"},
     {"ticker": "UKOIL-USD", "name": "نفت برنت", "source": "forex", "type": "کالا", "biquote": "UKOIL"},
+    {"ticker": "USOIL-USD", "name": "نفت WTI", "source": "forex", "type": "کالا", "biquote": "USOIL"},
     {"ticker": "DXY-USD", "name": "شاخص دلار", "source": "forex", "type": "شاخص", "biquote": "DXY"},
     {"ticker": "US500-USD", "name": "S&P 500", "source": "forex", "type": "شاخص", "biquote": "US500"},
     {"ticker": "US30-USD", "name": "داوجونز", "source": "forex", "type": "شاخص", "biquote": "US30"},
