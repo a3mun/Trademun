@@ -1705,3 +1705,67 @@ body[data-trademun-scene] main select {
 @media (prefers-reduced-motion: reduce) {
   .tm-footer-brain-signals { animation: none !important; }
 }
+
+
+/* Neural pulse refinement: a slow synaptic wave travels from the left branch through the core. */
+.tm-footer-brain-field {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+.tm-footer-brain-signals {
+  stroke: rgba(214, 173, 96, .56);
+  stroke-width: 1.45;
+  stroke-dasharray: 3 34;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 2px rgba(214, 173, 96, .16));
+  animation:
+    tm-footer-synapse-flow 18s linear infinite,
+    tm-footer-synapse-glow 4.6s ease-in-out infinite;
+}
+.tm-footer-brain-nodes {
+  animation: tm-footer-neuron-beat 4.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes tm-footer-synapse-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -296; }
+}
+@keyframes tm-footer-synapse-glow {
+  0%, 100% { opacity: .28; }
+  42% { opacity: .82; }
+  54% { opacity: .56; }
+  68% { opacity: .76; }
+}
+@keyframes tm-footer-neuron-beat {
+  0%, 100% { opacity: .26; }
+  42% { opacity: .54; }
+  54% { opacity: .38; }
+  68% { opacity: .50; }
+}
+@media (max-width: 640px) {
+  .tm-footer-neural {
+    left: 50%;
+    right: auto;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 760px;
+    height: 100%;
+    transform: translateX(-50%);
+    opacity: .18;
+  }
+  .tm-footer-brain-field {
+    transform: scale(1.12);
+  }
+  .tm-footer-brain-signals {
+    stroke-width: 1.5;
+    animation-duration: 21s, 4.8s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-footer-brain-signals,
+  .tm-footer-brain-nodes {
+    animation: none !important;
+  }
+}
