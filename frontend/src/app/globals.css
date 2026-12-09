@@ -761,17 +761,22 @@ button:hover .tm-market-symbol-icon {
 img.tm-market-symbol-icon {
   background: transparent !important;
   mix-blend-mode: screen;
+  opacity: .94;
   filter:
-    saturate(.88)
-    contrast(1.08)
-    drop-shadow(0 0 2px rgba(125,181,173,.34))
-    drop-shadow(0 0 4px rgba(214,173,96,.18));
-  transition: filter 180ms ease, transform 180ms ease;
+    saturate(.82)
+    contrast(1.18)
+    brightness(1.12)
+    drop-shadow(0 0 2px rgba(125,181,173,.52))
+    drop-shadow(0 0 5px rgba(214,173,96,.30));
+  transition: filter 180ms ease, transform 180ms ease, opacity 180ms ease;
 }
 button:hover img.tm-market-symbol-icon {
+  opacity: 1;
+  transform: scale(1.06);
   filter:
-    saturate(1)
-    contrast(1.12)
-    drop-shadow(0 0 3px rgba(125,181,173,.46))
-    drop-shadow(0 0 7px rgba(214,173,96,.24));
+    saturate(.96)
+    contrast(1.22)
+    brightness(1.16)
+    drop-shadow(0 0 3px rgba(125,181,173,.68))
+    drop-shadow(0 0 8px rgba(214,173,96,.42));
 }
