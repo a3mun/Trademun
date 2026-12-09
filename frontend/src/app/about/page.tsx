@@ -121,8 +121,6 @@ export default function AboutPage() {
       <main className="flex-1">
         {/* Hero */}
         <section className="relative overflow-hidden px-4 py-16 text-center sm:py-24">
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#d6ad60]/10 via-transparent to-transparent" />
-          <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-[#d6ad60]/10 blur-[100px]" />
 
           <div className="relative mx-auto max-w-4xl">
             <motion.div
@@ -153,7 +151,7 @@ export default function AboutPage() {
 
               <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                 <Link href="/login">
-                  <Button className="h-11 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-7 text-sm font-bold text-[#07111f] hover:opacity-90 sm:w-auto">
+                  <Button className="h-11 w-full gap-2 bg-[#d6ad60] px-7 text-sm font-bold text-[#07111f] hover:opacity-90 sm:w-auto">
                     شروع رایگان
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
@@ -376,7 +374,7 @@ export default function AboutPage() {
 
         {/* Fundamental analysis coming soon */}
         <section className="px-4 py-8">
-          <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 rounded-2xl border border-[#d6ad60]/20 bg-gradient-to-l from-[#d6ad60]/10 to-transparent p-6 text-center sm:flex-row sm:justify-between sm:text-right">
+          <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 rounded-2xl border border-[#d6ad60]/20 bg-[#0d1b2d] p-6 text-center sm:flex-row sm:justify-between sm:text-right">
             <div>
               <div className="mb-2 inline-flex items-center gap-2 text-sm font-bold text-[#d6ad60]">
                 <Sparkles className="h-4 w-4" />
@@ -398,9 +396,8 @@ export default function AboutPage() {
 
         {/* CTA */}
         <section className="px-4 py-14">
-          <div className="relative mx-auto max-w-3xl overflow-hidden rounded-3xl border border-[#d6ad60]/25 bg-gradient-to-br from-[#d6ad60]/10 via-[#051118] to-[#051118] p-7 text-center shadow-sm sm:p-10">
-            <div className="pointer-events-none absolute -left-16 -top-16 h-48 w-48 rounded-full bg-[#d6ad60]/10 blur-[80px]" />
-
+          <div className="relative mx-auto max-w-3xl overflow-hidden rounded-3xl border border-[#d6ad60]/25 bg-[#0d1b2d] p-7 text-center shadow-sm sm:p-10">
+  
             <div className="relative">
               <div className="mx-auto mb-4 inline-flex rounded-2xl bg-[#d6ad60]/10 p-3">
                 <Zap className="h-6 w-6 text-[#d6ad60]" />
@@ -417,7 +414,7 @@ export default function AboutPage() {
 
               <div className="flex flex-col justify-center gap-3 sm:flex-row">
                 <Link href="/login">
-                  <Button className="h-11 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-8 text-sm font-bold text-[#07111f] hover:opacity-90 sm:w-auto">
+                  <Button className="h-11 w-full gap-2 bg-[#d6ad60] px-8 text-sm font-bold text-[#07111f] hover:opacity-90 sm:w-auto">
                     شروع رایگان
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
