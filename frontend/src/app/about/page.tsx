@@ -396,7 +396,7 @@ export default function AboutPage() {
 
         {/* CTA */}
         <section className="px-4 py-14">
-          <div className="relative mx-auto max-w-3xl overflow-hidden rounded-3xl border border-[#d6ad60]/25 bg-[#0d1b2d] p-7 text-center shadow-sm sm:p-10">
+          <div className="relative mx-auto max-w-3xl overflow-hidden rounded-3xl border border-[#d6ad60]/25 bg-[#051118] p-7 text-center shadow-sm sm:p-10">
   
             <div className="relative">
               <div className="mx-auto mb-4 inline-flex rounded-2xl bg-[#d6ad60]/10 p-3">
