@@ -13,7 +13,7 @@
 import { useState } from "react";
 import { 
   Coins, Gem, Droplet, DollarSign, BarChart3, 
-  TrendingUp, Landmark, Bitcoin, Banknote, CircleDollarSign
+  TrendingUp, Landmark, Banknote, CircleDollarSign
 } from "lucide-react";
 import {
   getCryptoIconUrl,
