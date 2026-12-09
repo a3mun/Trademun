@@ -625,7 +625,7 @@ export function AIAnalysis({
             !aiExport ||
             !historyLoaded
           }
-          className="h-10 w-full bg-gradient-to-l from-[#c89a49] to-[#e2c17e] font-bold text-[#101827] transition-all hover:opacity-90"
+          className="h-10 w-full border border-[#d6ad60] bg-[#d6ad60] font-bold text-[#07111f] transition-colors hover:bg-[#e6c27d]"
         >
           {aiLoading ? (
             <>
