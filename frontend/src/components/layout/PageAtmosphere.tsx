@@ -99,7 +99,20 @@ export function PageAtmosphere() {
 
   useEffect(() => {
     document.body.dataset.trademunScene = scene;
+
+    const updateScrollDepth = () => {
+      const progress = Math.min(window.scrollY / 720, 1);
+      document.documentElement.style.setProperty("--tm-scroll-shift", `${-progress * 20}px`);
+      document.documentElement.style.setProperty("--tm-scroll-fade", `${progress * 0.035}`);
+    };
+
+    updateScrollDepth();
+    window.addEventListener("scroll", updateScrollDepth, { passive: true });
+
     return () => {
+      window.removeEventListener("scroll", updateScrollDepth);
+      document.documentElement.style.removeProperty("--tm-scroll-shift");
+      document.documentElement.style.removeProperty("--tm-scroll-fade");
       if (document.body.dataset.trademunScene === scene) {
         delete document.body.dataset.trademunScene;
       }
