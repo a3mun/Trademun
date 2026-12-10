@@ -52,8 +52,9 @@ This branch prepares a performance and mobile-stability pass on top of
 - Added a lightweight PWA service worker registered 1.2 seconds after the first
   page load completes. It caches only immutable Next.js static assets and app icons,
   with a 100-entry cap. It does not pre-cache large bundles or intercept HTML,
-  API responses, authenticated data, live quotes, or WebSockets. This improves
-  repeat PWA launches after the first visit without adding startup download work.
+  API responses, authenticated data, live quotes, or WebSockets. The first-ever
+  visit still loads over the network; subsequent PWA launches can reuse cached
+  static assets without a large precache download or startup CPU burst.
 
 ## Automated validation
 
