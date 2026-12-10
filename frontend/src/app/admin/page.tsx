@@ -261,6 +261,10 @@ export default function AdminPage() {
   >("all");
   const [stats, setStats] = useState<any>(null);
   const [trafficStats, setTrafficStats] = useState<any>(null);
+  const [footerVersion, setFooterVersion] = useState("V2.1.02");
+  const [footerUpdateDate, setFooterUpdateDate] = useState("۱۴۰۵/۰۹/۱۸");
+  const [footerSettingsLoading, setFooterSettingsLoading] = useState(false);
+  const [footerSettingsSaving, setFooterSettingsSaving] = useState(false);
   const trafficDaily: Array<{ date: string; page_views: number }> =
     Array.isArray(trafficStats?.daily) ? trafficStats.daily : [];
   const maxTrafficViews = Math.max(1, ...trafficDaily.map((day) => Number(day.page_views) || 0));
@@ -445,6 +449,47 @@ export default function AdminPage() {
     } catch {}
   };
 
+  const fetchFooterSettings = async () => {
+    setFooterSettingsLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/admin/footer-settings`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "دریافت تنظیمات فوتر ناموفق بود");
+      setFooterVersion(data.version || "V2.1.02");
+      setFooterUpdateDate(data.update_date || "۱۴۰۵/۰۹/۱۸");
+    } catch (err: any) {
+      alert(err.message || "خطا در دریافت تنظیمات فوتر");
+    } finally {
+      setFooterSettingsLoading(false);
+    }
+  };
+
+  const saveFooterSettings = async () => {
+    setFooterSettingsSaving(true);
+    try {
+      const res = await fetch(`${apiUrl}/admin/footer-settings`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ version: footerVersion, update_date: footerUpdateDate }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "ذخیره تنظیمات فوتر ناموفق بود");
+      setFooterVersion(data.version);
+      setFooterUpdateDate(data.update_date);
+      alert("تنظیمات نسخه و تاریخ فوتر ذخیره شد.");
+    } catch (err: any) {
+      alert(err.message || "خطا در ذخیره تنظیمات فوتر");
+    } finally {
+      setFooterSettingsSaving(false);
+    }
+  };
+
   const fetchStats = async () => {
     try {
       const res = await fetch(`${apiUrl}/admin/dashboard-stats`, {
@@ -453,6 +498,7 @@ export default function AdminPage() {
       if (res.ok) setStats(await res.json());
     } catch {}
     void fetchTrafficStats();
+    void fetchFooterSettings();
   };
 
 

@@ -108,6 +108,17 @@ class User(SQLModel, table=True):
     last_seen_at: Optional[datetime] = None  # 🔴 فیلد جدید برای آنلاین بودن
 
  
+class SiteSetting(SQLModel, table=True):
+    """Small persistent key/value settings managed by administrators."""
+    __tablename__ = "site_settings"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    key: str = Field(max_length=64, unique=True, index=True)
+    value: str = Field(max_length=128)
+    updated_by: Optional[str] = None
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
 class SiteTrafficDaily(SQLModel, table=True):
     """Aggregated page views per Tehran calendar day; no visitor identifiers."""
     __tablename__ = "site_traffic_daily"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import Script from "next/script";
 import { AnimatedLogo } from "@/components/ui/animated-logo";
 import { getToken, getUser } from "@/lib/auth";
+import { api } from "@/lib/api";
 import {
   AlertTriangle,
   Send,
@@ -13,10 +14,11 @@ import {
   HelpCircle,
   Phone,
   Ticket,
+  X,
 } from "lucide-react";
 
-const VERSION = "V2.1.02";
-const UPDATE_DATE = "۱۴۰۵/۰۹/۱۸";
+const DEFAULT_VERSION = "V2.1.02";
+const DEFAULT_UPDATE_DATE = "۱۴۰۵/۰۹/۱۸";
 const DISCLAIMER_KEY = "trademun_disclaimer_seen";
 
 const quickLinks = [
@@ -83,7 +85,7 @@ function TrustBadges() {
 // ═══════════════════════════════════════════════════════════
 // CopyrightInfo
 // ═══════════════════════════════════════════════════════════
-function CopyrightInfo({ year }: { year: string }) {
+function CopyrightInfo({ year, version, updateDate }: { year: string; version: string; updateDate: string }) {
   return (
     <div className="flex flex-col items-center gap-1 text-center text-gray-400">
       <span className="text-[10px] sm:text-[11px]">
@@ -101,10 +103,10 @@ function CopyrightInfo({ year }: { year: string }) {
       >
         <span>
           نسخه نرم‌افزار{" "}
-          <span className="font-semibold text-[#d6ad60]" dir="ltr">{VERSION}</span>
+          <span className="font-semibold text-[#d6ad60]" dir="ltr">{version}</span>
         </span>
         <span className="mx-1 text-gray-600">·</span>
-        <span>به‌روزرسانی {UPDATE_DATE}</span>
+        <span>به‌روزرسانی {updateDate}</span>
       </div>
     </div>
   );
@@ -114,8 +116,28 @@ function CopyrightInfo({ year }: { year: string }) {
 // Footer
 // ═══════════════════════════════════════════════════════════
 export function Footer() {
+  const [footerSettings, setFooterSettings] = useState({
+    version: DEFAULT_VERSION,
+    update_date: DEFAULT_UPDATE_DATE,
+  });
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.get("/admin/footer-settings", { headers: { "Cache-Control": "no-cache" } })
+      .then(({ data }) => {
+        if (!active) return;
+        setFooterSettings({
+          version: typeof data?.version === "string" && data.version.trim() ? data.version : DEFAULT_VERSION,
+          update_date: typeof data?.update_date === "string" && data.update_date.trim() ? data.update_date : DEFAULT_UPDATE_DATE,
+        });
+      })
+      .catch(() => {
+        // Keep the release labels' defaults if the API is temporarily unavailable.
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -171,9 +193,17 @@ export function Footer() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="footer-disclaimer-title"
-            className="w-full max-w-md rounded-2xl border border-[#d6ad60]/30 bg-[#051118] p-5 shadow-2xl sm:p-6"
+            className="relative w-full max-w-md rounded-2xl border border-[#d6ad60]/30 bg-[#051118] p-5 shadow-2xl sm:p-6"
           >
-            <div className="mb-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={acceptDisclaimer}
+              aria-label="بستن پنجره"
+              className="absolute left-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="mb-4 flex items-center gap-3 pl-10">
               <div className="rounded-full bg-[#d6ad60]/15 p-2">
                 <AlertTriangle className="h-5 w-5 text-[#d6ad60]" />
               </div>
@@ -346,7 +376,7 @@ export function Footer() {
 
           {/* کپی‌رایت */}
           <div className="mt-3 border-t border-white/5 pt-3">
-            <CopyrightInfo year={year} />
+            <CopyrightInfo year={year} version={footerSettings.version} updateDate={footerSettings.update_date} />
           </div>
         </div>
       </footer>
