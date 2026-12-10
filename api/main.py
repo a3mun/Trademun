@@ -9,6 +9,7 @@ import logging
 
 from fastapi.responses import JSONResponse
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 
 from api.routers import analyze, backtest, orderbook, scan, symbols
 from api.routers import auth as auth_router
@@ -190,6 +191,20 @@ _tickets_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/data/tickets", StaticFiles(directory=str(_tickets_dir)), name="tickets")
 
 # ⚠️ پوشه data/backups به صورت عمومی mount نمی‌شه — فقط از endpoint امن /admin/backups/{name}/download
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_handler(request: Request, exc: RequestValidationError):
+    # Trading-bot requests contain API private keys. Never echo validation input.
+    if request.url.path.startswith("/trading-bot/"):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "درخواست نامعتبر است"},
+        )
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "درخواست نامعتبر است"},
+    )
 
 
 @app.exception_handler(Exception)
