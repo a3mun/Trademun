@@ -29,6 +29,22 @@ export const Sparkline = memo(function Sparkline({
   // 🔴 hover state
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const pointCount = data?.length ?? 0;
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<SVGSVGElement>) => {
+      if (!svgRef.current || pointCount < 2) return;
+      const rect = svgRef.current.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / rect.width;
+      const idx = Math.round(relX * (pointCount - 1));
+      setHoverIndex(Math.max(0, Math.min(pointCount - 1, idx)));
+    },
+    [pointCount]
+  );
+
+  const handleMouseLeave = useCallback(() => {
+    setHoverIndex(null);
+  }, []);
 
   if (!data || data.length < 2) {
     return (
@@ -93,23 +109,6 @@ export const Sparkline = memo(function Sparkline({
   const lineColor = COLOR_MAP[color] || autoColor;
 
 
-
-  // 🔴 محاسبه‌ی ایندکس بر اساس موقعیت موس
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent<SVGSVGElement>) => {
-      if (!svgRef.current) return;
-      const rect = svgRef.current.getBoundingClientRect();
-      const relX = (e.clientX - rect.left) / rect.width; // 0..1
-      const idx = Math.round(relX * (data.length - 1));
-      const clamped = Math.max(0, Math.min(data.length - 1, idx));
-      setHoverIndex(clamped);
-    },
-    [data.length]
-  );
-
-  const handleMouseLeave = useCallback(() => {
-    setHoverIndex(null);
-  }, []);
 
   // 🔴 موقعیت tooltip (بر اساس hoverIndex)
   const hoverPoint = hoverIndex != null ? points[hoverIndex] : null;
