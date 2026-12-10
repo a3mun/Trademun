@@ -1903,8 +1903,8 @@ body[data-trademun-scene] main select {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 58% 38% at 50% 12%, rgba(214,173,96,.065), transparent 72%),
-    radial-gradient(ellipse 42% 32% at 50% 56%, rgba(38,83,91,.045), transparent 76%);
+    radial-gradient(ellipse 64% 44% at 50% 16%, rgba(214,173,96,.095), transparent 72%),
+    radial-gradient(ellipse 48% 38% at 50% 58%, rgba(38,83,91,.065), transparent 76%);
   transform: none !important;
   animation: none !important;
   transition: none !important;
@@ -1914,10 +1914,11 @@ body[data-trademun-scene] main select {
   content: "";
   position: absolute;
   inset: 0;
-  opacity: .13;
+  opacity: .24;
   background-image:
-    linear-gradient(rgba(148,163,184,.12) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148,163,184,.12) 1px, transparent 1px);
+    linear-gradient(rgba(148,163,184,.17) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148,163,184,.17) 1px, transparent 1px);
+  mask-image: radial-gradient(ellipse 92% 82% at 50% 48%, #000 0%, rgba(0,0,0,.72) 58%, transparent 100%);
   background-size: 56px 56px;
   width: auto;
   height: auto;
@@ -1955,7 +1956,8 @@ body[data-trademun-scene] main select {
 }
 @media (max-width: 640px) {
   .tm-page-atmosphere::after {
-    opacity: .09;
+    opacity: .16;
     background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 100% 84% at 50% 46%, #000 0%, rgba(0,0,0,.68) 60%, transparent 100%);
   }
 }
