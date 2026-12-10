@@ -60,4 +60,4 @@ jobs:
           python-version: "3.11"
 
       - name: Compile changed backend modules
-        run: python -m py_compile services/analyzer_service.py api/schemas.py api/routers/analyze.py
+        run: python -m py_compile core/contracts.py services/analyzer_service.py api/schemas.py api/routers/analyze.py
