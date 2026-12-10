@@ -48,6 +48,7 @@ class AnalyzeResponse(BaseModel):
     source_requested: str = ""
     source_used: str = ""
     is_fallback: bool = False
+    fallback_signal_available: Optional[bool] = None
     timeframe: str
     market_type: str = "futures"
     risk_profile: str = "aggressive"
