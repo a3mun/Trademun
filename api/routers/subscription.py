@@ -223,9 +223,47 @@ async def get_my_subscriptions_history(
         .order_by(Subscription.created_at.desc())
     ).all()
 
+    approved_payments = session.exec(
+        select(PaymentRequest)
+        .where(PaymentRequest.user_id == user.id)
+        .where(PaymentRequest.status == "approved")
+        .where(PaymentRequest.payment_method != "refund")
+    ).all()
+    matched_payment_ids: set[int] = set()
+
+    def as_utc(value):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
     now = datetime.now(timezone.utc)
     items = []
     for sub in subs:
+        # Only associate an approved payment when it was reviewed close to
+        # this subscription's creation time and the plan matches.
+        sub_created_at = as_utc(sub.created_at)
+        matching_payments = []
+        if sub_created_at:
+            for payment in approved_payments:
+                if (
+                    payment.id in matched_payment_ids
+                    or payment.plan != sub.plan
+                    or not payment.reviewed_at
+                ):
+                    continue
+                reviewed_at = as_utc(payment.reviewed_at)
+                if reviewed_at:
+                    distance = abs((reviewed_at - sub_created_at).total_seconds())
+                    if distance <= 10 * 60:
+                        matching_payments.append((distance, payment))
+
+        is_paid = False
+        if matching_payments:
+            _, matched_payment = min(matching_payments, key=lambda item: item[0])
+            matched_payment_ids.add(matched_payment.id)
+            is_paid = True
         start = sub.start_date
         end = sub.end_date
         if start and start.tzinfo is None:
@@ -246,6 +284,7 @@ async def get_my_subscriptions_history(
                 "start_date": sub.start_date.isoformat() if sub.start_date else None,
                 "end_date": sub.end_date.isoformat() if sub.end_date else None,
                 "status": status,
+                "is_paid": is_paid,
             }
         )
 

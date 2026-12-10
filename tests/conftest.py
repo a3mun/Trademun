@@ -38,9 +38,10 @@ def _init_test_db():
        تغییر DATABASE_URL بعد از آن بی‌اثر است. مسئولیت پاک‌سازی
        ردیف‌ها بر عهده‌ی fixture هر تست است.
     """
-    from api.database import init_db
+    from api.database import init_db, migrate_db
 
     init_db()
+    migrate_db()
     yield
 
 

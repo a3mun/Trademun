@@ -107,24 +107,12 @@ class TestIsTfSupported:
         for tf in TF_NAMES:
             assert is_ohlcv_supported(tf, "bitpin"), f"بیت‌پین {tf}"
 
-    def test_wallex_no_absolute_block_except_30m(self):
-        """
-        🔴 اصلاح کلیدی: والکس فقط «۳۰ دقیقه» را قطعاً ندارد.
-
-        پیش‌تر «۵ دقیقه» هم مسدود می‌شد که غلط بود — باید
-        درخواست برود و اگر API دیتا داد، استفاده شود.
-        (در عمل والکس برای ۵ دقیقه کندل ۱ دقیقه می‌دهد که
-        اعتبارسنجی بازه ردش می‌کند و زنجیره به نوبیتکس می‌رود.)
-        """
-        # ─── تنها قید قطعی ───
-        assert is_ohlcv_supported("۳۰ دقیقه", "wallex") is False
-
-        # ─── بقیه باید «بله» باشند تا درخواست برود ───
-        for tf in ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۱ ساعت", "روزانه"]:
-            assert is_ohlcv_supported(tf, "wallex") is True, (
-                f"والکس {tf} نباید قطعاً مسدود شود — "
-                f"پشتیبانی per-نماد است"
-            )
+    def test_wallex_supports_only_hourly_and_daily(self):
+        """در تریدمون تایم‌فریم‌های مجاز تحلیل والکس فقط ۱ ساعت و روزانه‌اند."""
+        for tf in ["۱ ساعت", "روزانه"]:
+            assert is_ohlcv_supported(tf, "wallex") is True, tf
+        for tf in ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]:
+            assert is_ohlcv_supported(tf, "wallex") is False, tf
 
     def test_tsetmc_only_daily(self):
         """TSETMC واقعاً intraday ندارد → قید قطعی"""
@@ -331,29 +319,17 @@ class TestDataServiceSourceSelection:
 
     def test_unsupported_source_switches(self):
         """
-        ⚠️ بازنویسی ۱.۸: سوئیچ در این لایه فقط برای قیدهای
-        **قطعی** است — نه whitelist صرافی‌محور.
-
-        قیدهای قطعی:
-          • تبدیل (بدون OHLCV) → نوبیتکس
-          • والکس + «۳۰ دقیقه» → نوبیتکس
-
-        بقیه حفظ می‌شوند چون پشتیبانی **per-نماد** است و باید
-        درخواست واقعی تصمیم بگیرد.
+        انتخاب منبع باید با محدودیت تایم‌فریم معتبر والکس هماهنگ باشد:
+        فقط ۱ ساعت و روزانه حفظ می‌شوند؛ سایر بازه‌ها به نوبیتکس می‌روند.
         """
         from services.data_service import _resolve_source_for_tf
 
-        # ─── قید قطعی: تبدیل (کیسک ندارد) ───
         assert _resolve_source_for_tf("tabdeal", "۵ دقیقه") == "nobitex"
         assert _resolve_source_for_tf("tabdeal", "روزانه") == "nobitex"
-
-        # ─── والکس برای TFهای مورد اختلاف حفظ می‌شود
-        #     (درخواست می‌رود، اعتبارسنجی بازه تصمیم می‌گیرد) ───
-        assert _resolve_source_for_tf("wallex", "۵ دقیقه") == "wallex"
-        assert _resolve_source_for_tf("wallex", "۱۵ دقیقه") == "wallex"
-
-        # ─── «۳۰ دقیقه» تنها قید قطعی والکس → سوئیچ قبل از درخواست ───
-        assert _resolve_source_for_tf("wallex", "۳۰ دقیقه") == "nobitex"
+        assert _resolve_source_for_tf("wallex", "۱ ساعت") == "wallex"
+        assert _resolve_source_for_tf("wallex", "روزانه") == "wallex"
+        for tf in ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]:
+            assert _resolve_source_for_tf("wallex", tf) == "nobitex", tf
 
         # ─── بقیه بدون تغییر ───
         assert _resolve_source_for_tf("nobitex", "۵ دقیقه") == "nobitex"

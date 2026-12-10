@@ -79,6 +79,17 @@ class TestFeeRates:
 # ۲. 🔴 R:R خالص — قلب اصلاح
 # ═══════════════════════════════════════════════════════════
 class TestNetRR:
+    def test_wrong_side_targets_are_rejected(self):
+        # Long: TP باید بالای Entry و SL پایین آن باشد.
+        assert compute_net_rr(100, 98, 96, 0.005) == {}
+        # Short: TP باید پایین Entry و SL بالای آن باشد.
+        assert compute_net_rr(100, 102, 104, 0.005) == {}
+
+    def test_valid_short_geometry_is_supported(self):
+        result = compute_net_rr(100, 102, 96, 0.005)
+        assert result["rr_gross"] == pytest.approx(2.0)
+        assert result["rr_net"] > 0
+
     def test_net_always_below_gross(self):
         """R:R خالص همیشه کمتر از خام است (کارمزد کسر می‌شود)"""
         r = compute_net_rr(100, 98, 104, 0.005)

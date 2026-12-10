@@ -211,7 +211,9 @@ _TSETMC_RAW = {
 
 
 class _FakeResp:
-    """پاسخ HTTP جعلی — payload در زمان ساخت تزریق می‌شود."""
+    """پاسخ HTTP جعلی با حداقل رابط مورد انتظار از requests.Response."""
+
+    status_code = 200
 
     def __init__(self, payload):
         self._payload = payload

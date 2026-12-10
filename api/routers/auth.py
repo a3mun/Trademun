@@ -46,7 +46,10 @@ async def send_otp(
     phone = normalize_phone(req.phone)
     if not is_valid_phone(phone):
         raise HTTPException(status_code=400, detail="شماره نامعتبر")
+    # Per-number protection prevents repeated sends; the IP ceiling catches
+    # scripts rotating through many phone numbers without penalizing normal use.
     rate_limit(f"otp:{phone}", limit=3, window_sec=300)
+    rate_limit_for(request, "otp_send_ip", limit=20, window_sec=600)
     code = generate_otp()
     save_otp(session, phone, code, ttl_seconds=300)
     sent = send_otp_sms(phone, code)
@@ -240,3 +243,25 @@ async def update_profile(
         },
     }
 
+
+
+
+@router.delete("/password")
+async def remove_password(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Remove the optional password credential; SMS OTP login remains available."""
+    rate_limit(f"password_remove:{user.id}", limit=3, window_sec=3600)
+
+    if user.hashed_password:
+        user.hashed_password = None
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+
+    return {
+        "ok": True,
+        "message": "رمز عبور حذف شد؛ ورود بعدی از طریق پیامک انجام می‌شود.",
+        "has_password": bool(user.hashed_password),
+    }

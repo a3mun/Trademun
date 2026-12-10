@@ -80,6 +80,7 @@ class Subscription:
 class Connection:
     ws: WebSocket
     id: str
+    public_quotes_only: bool = False
     sub: Subscription = field(default_factory=Subscription)
 
     quote_task: Optional[asyncio.Task] = None
@@ -127,12 +128,12 @@ class WSManager:
         return f"ws-{self._counter}"
 
     async def connect(
-        self, ws: WebSocket, subprotocol: str | None = None
+        self, ws: WebSocket, subprotocol: str | None = None, public_quotes_only: bool = False
     ) -> Connection:
         global _shared_quote_loop_task, _shared_orderbook_loop_task
 
         await ws.accept(subprotocol=subprotocol)
-        conn = Connection(ws=ws, id=self._new_id())
+        conn = Connection(ws=ws, id=self._new_id(), public_quotes_only=public_quotes_only)
         self.connections[conn.id] = conn
         logger.info(f"[WS] اتصال جدید {conn.id} — مجموع: {len(self.connections)}")
 
@@ -219,7 +220,7 @@ class WSManager:
                 active_keys: set[str] = set()
                 key_info: dict[str, tuple[str, str]] = {}
                 for conn in list(self.connections.values()):
-                    if conn.closed or not conn.sub.ticker:
+                    if conn.closed or not conn.sub.ticker or conn.public_quotes_only:
                         continue
                     if conn.sub.source not in OB_SOURCES:
                         continue
@@ -275,8 +276,9 @@ class WSManager:
     async def start_producers(self, conn: Connection):
         await self.stop_producers(conn)
         conn.quote_task = asyncio.create_task(self._quote_pusher(conn))
-        conn.orderbook_task = asyncio.create_task(self._orderbook_pusher(conn))
-        conn.signal_task = asyncio.create_task(self._signal_loop(conn))
+        if not conn.public_quotes_only:
+            conn.orderbook_task = asyncio.create_task(self._orderbook_pusher(conn))
+            conn.signal_task = asyncio.create_task(self._signal_loop(conn))
 
     async def stop_producers(self, conn: Connection):
         for attr in ("quote_task", "orderbook_task", "signal_task"):
@@ -382,14 +384,20 @@ class WSManager:
             return
 
         if mtype == "subscribe":
+            ticker = str(msg.get("ticker", "")).strip()
+            source = str(msg.get("source", "nobitex")).lower().strip()
+            allowed_sources = {"nobitex", "bitpin", "wallex", "tabdeal", "forex", "tsetmc"}
+            if not ticker or len(ticker) > 40 or source not in allowed_sources:
+                await conn.send_json({"type": "error", "message": "نماد یا منبع قیمت نامعتبر است"})
+                return
             conn.sub = Subscription(
-                ticker=msg.get("ticker", ""),
-                source=msg.get("source", "nobitex"),
-                market_type=msg.get("market_type", "futures"),
-                risk_profile=msg.get("risk_profile", "aggressive"),
-                timeframe=msg.get("timeframe", "۵ دقیقه"),
-                ticker_name=msg.get("ticker_name", ""),
-                strategy=msg.get("strategy", "swing"),  # 🔴 فاز ۱۶.۵
+                ticker=ticker,
+                source=source,
+                market_type="spot" if conn.public_quotes_only else msg.get("market_type", "futures"),
+                risk_profile="aggressive" if conn.public_quotes_only else msg.get("risk_profile", "aggressive"),
+                timeframe="۵ دقیقه" if conn.public_quotes_only else msg.get("timeframe", "۵ دقیقه"),
+                ticker_name="" if conn.public_quotes_only else msg.get("ticker_name", ""),
+                strategy="swing" if conn.public_quotes_only else msg.get("strategy", "swing"),
             )
             logger.info(
                 f"[WS] {conn.id} subscribe → {conn.sub.ticker} @ {conn.sub.source} "

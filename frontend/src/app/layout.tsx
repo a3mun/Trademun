@@ -6,6 +6,9 @@ import { SignalDataProvider } from "@/hooks/useSignalData";
 import "./globals.css";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { MaintenanceGuard } from "@/components/layout/MaintenanceGuard";
+import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { PriceAlertMonitor } from "@/components/signal/PriceAlertMonitor";
+import { PWAServiceWorker } from "@/components/layout/PWAServiceWorker";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],
@@ -32,7 +35,7 @@ export const metadata: Metadata = {
     template: "%s | تریدمون",
   },
   description:
-    "تریدمون دستیار تحلیل بازارهای مالی است؛ تحلیل تکنیکال ارزهای دیجیتال در صرافی‌های ایرانی، بررسی طلا و فارکس، بورس تهران، بیش از ۲۵ اندیکاتور، سیگنال‌ها، اسکنر فرصت‌ها و مشاور هوشمند.",
+    "تریدمون پلتفرم پایش و تحلیل بازارهای مالی است؛ قیمت‌های لحظه‌ای، مقایسه صرافی‌ها و ابزارهای عمومی بدون ورود در دسترس‌اند و سیگنال‌ها و تحلیل‌های اختصاصی پس از ورود و دوره آزمایشی سه‌روزه ارائه می‌شوند.",
   applicationName: "تریدمون",
   authors: [{ name: "Trademun" }],
   creator: "Trademun",
@@ -46,7 +49,7 @@ export const metadata: Metadata = {
     siteName: "تریدمون",
     title: "تریدمون | تحلیل هوشمند بازارهای مالی",
     description:
-      "تحلیل بازارهای مالی، ارز دیجیتال، طلا، فارکس و بورس تهران با ابزارهای تحلیلی و مشاور هوشمند تریدمون.",
+      "قیمت لحظه‌ای و ابزارهای عمومی بازار بدون ورود؛ تحلیل و سیگنال اختصاصی پس از ورود به تریدمون.",
     images: [
       {
         url: OG_IMAGE,
@@ -61,7 +64,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "تریدمون | تحلیل هوشمند بازارهای مالی",
     description:
-      "تحلیل بازارهای مالی، ارز دیجیتال، طلا، فارکس و بورس تهران با ابزارهای تحلیلی تریدمون.",
+      "قیمت لحظه‌ای بازار و ابزارهای عمومی تریدمون؛ تحلیل اختصاصی با ورود به حساب کاربری.",
     images: [OG_IMAGE],
   },
 
@@ -120,6 +123,26 @@ const structuredData = {
       inLanguage: "fa-IR",
       publisher: { "@id": `${SITE_URL}/#organization` },
     },
+    {
+      "@type": "WebApplication",
+      "@id": `${SITE_URL}/#webapp`,
+      name: "تریدمون",
+      alternateName: "Trademun",
+      url: SITE_URL,
+      applicationCategory: "FinanceApplication",
+      operatingSystem: "Web",
+      inLanguage: "fa-IR",
+      description: "پلتفرم پایش و تحلیل بازارهای رمزارز، فارکس، طلا و بورس تهران با قیمت لحظه‌ای و ابزارهای بررسی بازار.",
+      featureList: [
+        "پایش قیمت لحظه‌ای بازارهای مالی",
+        "مقایسه قیمت صرافی‌ها",
+        "نمایش عمق بازار",
+        "نمایش شاخص ترس و طمع",
+        "بررسی سطوح حمایت و مقاومت",
+        "تحلیل و سیگنال اختصاصی برای کاربران دارای دسترسی",
+      ],
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
   ],
 };
 
@@ -141,16 +164,21 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased bg-background text-foreground">
-        <MaintenanceGuard>
-          <WebSocketProvider>
-            <SignalDataProvider>
-              <TooltipProvider>
-                {children}
-                <BottomNav />
-              </TooltipProvider>
-            </SignalDataProvider>
-          </WebSocketProvider>
-        </MaintenanceGuard>
+        <div className="relative z-10 min-h-screen">
+          <MaintenanceGuard>
+            <WebSocketProvider>
+              <SignalDataProvider>
+                <TooltipProvider>
+                  {children}
+                  <PageViewTracker />
+                  <BottomNav />
+                  <PriceAlertMonitor />
+                  <PWAServiceWorker />
+                </TooltipProvider>
+              </SignalDataProvider>
+            </WebSocketProvider>
+          </MaintenanceGuard>
+        </div>
       </body>
     </html>
   );

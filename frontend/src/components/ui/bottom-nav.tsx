@@ -169,6 +169,7 @@ export function BottomNav() {
     };
 
     window.addEventListener("focus", handleFocus);
+    window.addEventListener("trademun-auth-changed", handleFocus);
     window.addEventListener("storage", handleStorage);
 
     document.addEventListener(
@@ -178,6 +179,7 @@ export function BottomNav() {
 
     return () => {
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("trademun-auth-changed", handleFocus);
       window.removeEventListener("storage", handleStorage);
 
       document.removeEventListener(
@@ -198,7 +200,6 @@ export function BottomNav() {
   // جلوگیری از نمایش اشتباه منو قبل از دریافت اطلاعات ورود
   if (!authLoaded) return null;
 
-  const isHome = pathname === "/";
 
   const isSideSheet =
     mobileSheet === "settings" ||
@@ -206,8 +207,6 @@ export function BottomNav() {
 
   const isBottomSheet = mobileSheet === "account";
 
-  // کاربر مهمان در صفحه اصلی منوی پایین نمی‌خواهد
-  if (!isLoggedIn && isHome) return null;
 
   // باز و بسته کردن پنل‌ها
   const open = (type: "settings" | "help" | "account") => {
@@ -268,7 +267,7 @@ export function BottomNav() {
     <>
       {/* پس‌زمینه تار هنگام باز بودن پنل */}
       <AnimatePresence>
-        {mobileSheet && isLoggedIn && (
+        {mobileSheet && (isLoggedIn || isBottomSheet) && (
           <motion.div
             key="mobile-backdrop"
             initial={{ opacity: 0 }}
@@ -337,7 +336,7 @@ export function BottomNav() {
 
       {/* پنل حساب کاربری */}
       <AnimatePresence>
-        {isLoggedIn && isBottomSheet && (
+        {isBottomSheet && (
           <motion.div
             key="account-sheet"
             variants={panelVariants}
@@ -482,7 +481,7 @@ export function BottomNav() {
                     </p>
 
                     <p className="mt-1 text-xs text-gray-400">
-                      برای دسترسی به امکانات حساب وارد شوید.
+                      برای استفاده از امکانات حساب، لطفاً وارد شوید یا حساب رایگان بسازید.
                     </p>
                   </div>
 
@@ -491,7 +490,7 @@ export function BottomNav() {
                     className="h-12 w-full gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] hover:brightness-110 active:scale-[0.98]"
                   >
                     <LogIn className="h-5 w-5" />
-                    ورود به حساب
+                    ورود / ثبت‌نام
                   </Button>
                 </div>
               )}
@@ -500,49 +499,17 @@ export function BottomNav() {
         )}
       </AnimatePresence>
 
-      {/* منوی پایین کاربران مهمان */}
-      {!isLoggedIn && (
-        <>
+      {/* منوی پایین مشترک مهمان و کاربران واردشده */}
+      <>
           <nav
-            className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-center border-t border-white/[0.06] bg-[#071820]/95 px-4 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.2)] backdrop-blur-xl md:hidden"
-            aria-label="منوی پایین"
-          >
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={handleGoHome}
-              className="flex flex-col items-center gap-1 text-[#e5c47f]"
-              aria-label="صفحه اصلی"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#f0d28f]/60 bg-gradient-to-br from-[#f0d28f] to-[#bd8b3d] text-[#102027] shadow-[0_5px_18px_rgba(214,173,96,0.3)]">
-                <Home className="h-6 w-6" />
-              </div>
-
-              <span className="text-[10px] font-bold">
-                صفحه اصلی
-              </span>
-            </motion.button>
-          </nav>
-
-          <div
-            className="h-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:hidden"
-            aria-hidden="true"
-          />
-        </>
-      )}
-
-      {/* منوی پایین کاربران واردشده */}
-      {isLoggedIn && (
-        <>
-          <nav
-            className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
+            className="fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
             aria-label="منوی پایین"
           >
             {/* تنظیمات */}
             <motion.button
               type="button"
               whileTap={{ scale: 0.88 }}
-              onClick={() => open("settings")}
+              onClick={() => open(isLoggedIn ? "settings" : "account")}
               className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${
                 mobileSheet === "settings"
                   ? "text-[#e5c47f]"
@@ -625,7 +592,7 @@ export function BottomNav() {
             <motion.button
               type="button"
               whileTap={{ scale: 0.88 }}
-              onClick={() => open("help")}
+              onClick={() => open(isLoggedIn ? "help" : "account")}
               className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${
                 mobileSheet === "help"
                   ? "text-[#e5c47f]"
@@ -661,8 +628,7 @@ export function BottomNav() {
             className="h-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:hidden"
             aria-hidden="true"
           />
-        </>
-      )}
+      </>
     </>
   );
 }

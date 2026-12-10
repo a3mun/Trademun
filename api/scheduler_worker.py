@@ -9,15 +9,18 @@ api/scheduler_worker.py
 """
 
 import logging
+import json
 import os
 import gzip
 import shutil
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
+from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED, EVENT_SCHEDULER_STARTED
 from services.payment_cleanup import cleanup_stale_zibal_payments
 
 # ایمپورت‌های پایه
@@ -178,56 +181,97 @@ def run_position_scan():
 
 
 def auto_backup():
-    """بک‌آپ خودکار هفتگی"""
-    from api.database import engine, BASE_DIR
+    """بک‌آپ خودکار روزانه؛ نگهداری حداکثر ۶۰ روز."""
+    from api.config import BASE_DIR
+    from api.database import engine, is_sqlite
+    from services.backup import create_compressed_database_backup
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    is_sqlite_db = engine.url.drivername.startswith("sqlite")
-
-    raw_path = None
+    tehran_tz = ZoneInfo("Asia/Tehran")
+    timestamp = datetime.now(tehran_tz).strftime("%Y%m%d_%H%M%S")
+    backup_dir = BASE_DIR / "data" / "backups"
     try:
-        if is_sqlite_db:
-            db_path = BASE_DIR / "data" / "trademun.db"
-            raw_path = BASE_DIR / "data" / f"temp_auto_{timestamp}.db"
-            shutil.copy2(db_path, raw_path)
-            ext = "db"
-        else:
-            raw_path = BASE_DIR / "data" / f"temp_auto_{timestamp}.sql"
-            user = engine.url.username
-            dbname = engine.url.database
-            cmd = ["pg_dump", "-U", str(user)]
-            if engine.url.host:
-                cmd += ["-h", str(engine.url.host)]
-            if engine.url.port:
-                cmd += ["-p", str(engine.url.port)]
-            cmd.append(str(dbname))
-            env = os.environ.copy()
-            if engine.url.password:
-                env["PGPASSWORD"] = str(engine.url.password)
-            with open(raw_path, "wb") as dump_out:
-                result = subprocess.run(
-                    cmd, stdout=dump_out, env=env, timeout=900, check=False
-                )
-            if result.returncode != 0:
-                raise Exception("pg_dump failed")
-            ext = "sql"
+        archive_path = create_compressed_database_backup(
+            BASE_DIR, backup_dir, engine, is_sqlite, timestamp
+        )
+        cutoff = datetime.now(tehran_tz).timestamp() - (60 * 86400)
+        removed = 0
+        for old_backup in backup_dir.glob("Trademun_Backup_*.gz"):
+            if old_backup == archive_path:
+                continue
+            try:
+                if old_backup.stat().st_mtime < cutoff:
+                    old_backup.unlink()
+                    removed += 1
+            except OSError as cleanup_error:
+                logger.warning("[AutoBackup] Could not remove old backup %s: %s",
+                               old_backup.name, cleanup_error)
+        logger.info("[AutoBackup] ✅ Backup created: %s | old backups removed: %s",
+                    archive_path.name, removed)
+    except Exception as exc:
+        logger.error("[AutoBackup] ❌ خطا: %s", exc, exc_info=True)
 
-        gz_path = BASE_DIR / "data" / f"Trademun_Backup_{timestamp}.{ext}.gz"
-        with open(raw_path, "rb") as f_in:
-            with gzip.open(gz_path, "wb") as f_out:
-                shutil.copyfileobj(f_in, f_out)
-        if raw_path.exists():
-            os.remove(raw_path)
-        logger.info(f"[AutoBackup] ✅ بک‌آپ خودکار ساخته شد: {gz_path.name}")
-    except Exception as e:
-        logger.error(f"[AutoBackup] ❌ خطا: {e}")
-        if raw_path and raw_path.exists():
-            os.remove(raw_path)
+
+
+def write_scheduler_status(scheduler, event=None):
+    """Persist a small, secret-free scheduler heartbeat for admin monitoring."""
+    from api.config import BASE_DIR
+
+    status_path = BASE_DIR / "data" / "scheduler_status.json"
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        current = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
+    except (OSError, ValueError):
+        current = {}
+
+    now = datetime.now(timezone.utc).isoformat()
+    current["heartbeat_at"] = now
+    if (
+        event is not None
+        and getattr(event, "job_id", None)
+        and event.job_id != "scheduler_heartbeat"
+    ):
+        current["last_job_id"] = event.job_id
+        current["last_job_at"] = now
+        current["last_job_status"] = (
+            "error" if getattr(event, "exception", None) is not None else "success"
+        )
+        exception = getattr(event, "exception", None)
+        current["last_job_error"] = type(exception).__name__ if exception else None
+    current["jobs"] = [
+        {
+            "id": job.id,
+            "next_run_time": job.next_run_time.isoformat() if job.next_run_time else None,
+        }
+        for job in scheduler.get_jobs()
+    ]
+
+    temp_path = status_path.with_suffix(".tmp")
+    temp_path.write_text(json.dumps(current, ensure_ascii=False), encoding="utf-8")
+    temp_path.replace(status_path)
+
+
+def scheduler_status_listener(event):
+    try:
+        write_scheduler_status(scheduler_instance, event)
+    except Exception as exc:
+        logger.warning("[SchedulerStatus] Could not update heartbeat: %s", type(exc).__name__)
+
+
+scheduler_instance = None
+
+
+def scheduler_heartbeat():
+    try:
+        write_scheduler_status(scheduler_instance)
+    except Exception as exc:
+        logger.warning("[SchedulerStatus] Heartbeat failed: %s", type(exc).__name__)
 
 
 def main():
     logger.info("🚀 Scheduler worker starting | PID=%s", os.getpid())
+    global scheduler_instance
     scheduler = BlockingScheduler(timezone="UTC")
+    scheduler_instance = scheduler
 
     # ═══════════════════════════════════════════════════════════
     # چرخه ترکیبی
@@ -270,10 +314,23 @@ def main():
         kwargs={"trigger": "scheduler"},
     )
 
-    # بک‌آپ خودکار هفتگی (شنبه‌ها ساعت ۳ بامداد)
+    # پایش سبک Scheduler؛ بدون تغییر در زمان‌بندی اسکن‌ها
+    scheduler.add_job(
+        scheduler_heartbeat,
+        IntervalTrigger(seconds=60),
+        id="scheduler_heartbeat",
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_listener(
+        scheduler_status_listener,
+        EVENT_JOB_EXECUTED | EVENT_JOB_ERROR | EVENT_SCHEDULER_STARTED,
+    )
+
+    # بک‌آپ خودکار هر روز ساعت ۰۴:۳۰ به وقت تهران
     scheduler.add_job(
         auto_backup,
-        CronTrigger(day_of_week="sat", hour=3, minute=0),
+        CronTrigger(hour=4, minute=30, timezone=ZoneInfo("Asia/Tehran")),
         id="auto_backup",
         max_instances=1,
         coalesce=True,

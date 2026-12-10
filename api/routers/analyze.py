@@ -10,12 +10,19 @@ Endpointهای تحلیل
 - GET  /analyze/sparkline    → نمودار سبک
 """
 
+import asyncio
 import logging
+import re
 
 from fastapi import APIRouter, HTTPException, Request, Depends
 from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
+
+from api.auth import get_current_user
+from api.models import User
 
 from api.deps import rate_limit_for, require_access
+from core.contracts import is_source_analysis_tf_supported
 from api.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -33,13 +40,58 @@ from services.analyzer_service import (
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/analyze", tags=["Analyze"], dependencies=[Depends(require_access)])
+router = APIRouter(prefix="/analyze", tags=["Analyze"])
+
+
+# ═══════════════════════════════════════════════════════════
+# GET /analyze/public-levels — فقط سطوح قیمت عمومی، بدون افشای سیگنال
+# ═══════════════════════════════════════════════════════════
+@router.get("/public-levels")
+async def public_levels_endpoint(
+    request: Request,
+    ticker: str,
+    source: str = "nobitex",
+    timeframe: str = "۵ دقیقه",
+    market_type: str = "spot",
+    risk_profile: str = "aggressive",
+):
+    rate_limit_for(request, "public_levels", limit=20, window_sec=60)
+    if source not in {"nobitex", "bitpin", "wallex", "tabdeal", "forex", "tsetmc"}:
+        raise HTTPException(status_code=400, detail="منبع بازار نامعتبر است")
+    if not re.fullmatch(r"[\w.\-]{1,40}", ticker, flags=re.UNICODE):
+        raise HTTPException(status_code=400, detail="نماد نامعتبر است")
+    result = await run_in_threadpool(
+        analyze,
+        ticker=ticker,
+        source=source,
+        tf_name=timeframe,
+        market_type=market_type,
+        risk_profile=risk_profile,
+        ticker_name=ticker,
+        include_extras=False,
+        use_cache=True,
+        skip_record=True,
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="سطوح قیمت در دسترس نیست")
+    if result.get("analysis_available") is False:
+        raise HTTPException(status_code=404, detail="سطوح تحلیلی برای تبدیل ارائه نمی‌شود")
+    # خروجی allowlist است؛ جهت، نوع سیگنال، اطمینان، ورود، حدضرر و اهداف هرگز عمومی نمی‌شوند.
+    return {
+        "ok": True,
+        "ticker": ticker,
+        "source": source,
+        "price": result.get("price"),
+        "support": result.get("support"),
+        "resistance": result.get("resistance"),
+        "pivots": {key: (result.get("pivots") or {}).get(key) for key in ("s1", "s2", "s3", "r1", "r2", "r3")},
+    }
 
 
 # ═══════════════════════════════════════════════════════════
 # POST /analyze — تحلیل کامل یک نماد
 # ═══════════════════════════════════════════════════════════
-@router.post("", response_model=AnalyzeResponse)
+@router.post("", response_model=AnalyzeResponse, dependencies=[Depends(require_access)])
 async def analyze_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل کامل یک نماد (شامل پاراگراف، چک‌لیست، AI export)"""
     rate_limit_for(request, "analyze", limit=60, window_sec=60)
@@ -68,7 +120,7 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
 # ═══════════════════════════════════════════════════════════
 # POST /analyze/multi — تحلیل چند TF
 # ═══════════════════════════════════════════════════════════
-@router.post("/multi")
+@router.post("/multi", dependencies=[Depends(require_access)])
 async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل نماد در همه تایم‌فریم‌ها (برای جدول TF)."""
     rate_limit_for(request, "analyze_multi", limit=500, window_sec=60)
@@ -87,11 +139,15 @@ async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     if not tfs:
         raise HTTPException(status_code=404, detail="تحلیل چند TF ناموفق بود")
 
-    cl = await run_in_threadpool(
-        checklist,
-        tfs,
-        req.timeframe,
-        req.strategy,
+    cl = (
+        {}
+        if req.source == "tabdeal"
+        else await run_in_threadpool(
+            checklist,
+            tfs,
+            req.timeframe,
+            req.strategy,
+        )
     )
 
     return {
@@ -106,7 +162,7 @@ async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
 # ═══════════════════════════════════════════════════════════
 # GET /analyze/deep — پاراگراف تحلیل عمیق
 # ═══════════════════════════════════════════════════════════
-@router.get("/deep")
+@router.get("/deep", dependencies=[Depends(require_access)])
 async def deep_analyze_endpoint(
     request: Request,
     ticker: str,
@@ -118,6 +174,20 @@ async def deep_analyze_endpoint(
 ):
     """تحلیل عمیق به صورت پاراگراف (تکنیکال + روانشناسی)"""
     rate_limit_for(request, "analyze_deep", limit=20, window_sec=60)
+
+    if source == "tabdeal":
+        return {
+            "ok": True,
+            "ticker": ticker,
+            "name": ticker_name or ticker,
+            "paragraph": "",
+        }
+
+    if not is_source_analysis_tf_supported(timeframe, source):
+        raise HTTPException(
+            status_code=404,
+            detail="تحلیل عمیق برای این منبع و تایم‌فریم ارائه نمی‌شود",
+        )
 
     tfs = await run_in_threadpool(
         analyze_multi_tf,
@@ -149,6 +219,51 @@ async def deep_analyze_endpoint(
     }
 
 
+class QuoteBatchItem(BaseModel):
+    ticker: str = Field(min_length=1, max_length=40)
+    source: str = Field(min_length=1, max_length=20)
+
+
+class QuoteBatchRequest(BaseModel):
+    items: list[QuoteBatchItem] = Field(min_length=1, max_length=200)
+
+
+@router.post("/quotes")
+async def quote_batch_endpoint(
+    payload: QuoteBatchRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+):
+    """قیمت چند نماد برای پایش هشدارها؛ یک درخواست گروهی با هم‌زمانی کنترل‌شده."""
+    if not user.is_admin:
+        rate_limit_for(request, "quotes_batch", limit=60, window_sec=60)
+
+    allowed_sources = {"nobitex", "bitpin", "wallex", "tabdeal", "forex", "tsetmc"}
+    unique: dict[tuple[str, str], None] = {}
+    for item in payload.items:
+        if item.source not in allowed_sources:
+            raise HTTPException(status_code=400, detail="منبع قیمت نامعتبر است")
+        if not re.fullmatch(r"[\w.\-]{1,40}", item.ticker, flags=re.UNICODE):
+            raise HTTPException(status_code=400, detail="نماد نامعتبر است")
+        unique[(item.ticker, item.source)] = None
+
+    from services.analyzer_service import quote as get_quote
+    semaphore = asyncio.Semaphore(12)
+
+    async def fetch_one(ticker: str, source: str) -> dict:
+        async with semaphore:
+            try:
+                result = await run_in_threadpool(get_quote, ticker=ticker, source=source)
+                price = float(result.get("price") or 0) if result else 0
+                return {"ticker": ticker, "source": source, "price": price if price > 0 else None}
+            except Exception:
+                logger.debug("[QuoteBatch] quote failed for %s/%s", ticker, source, exc_info=True)
+                return {"ticker": ticker, "source": source, "price": None}
+
+    items = await asyncio.gather(*(fetch_one(ticker, source) for ticker, source in unique))
+    return {"ok": True, "items": items}
+
+
 # ═══════════════════════════════════════════════════════════
 # GET /analyze/quote — قیمت لحظه‌ای (سبک)
 # ═══════════════════════════════════════════════════════════
@@ -158,7 +273,7 @@ async def quote_endpoint(
     ticker: str,
     source: str = "nobitex",
 ):
-    """قیمت لحظه‌ای — برای poll هر ۵ ثانیه."""
+    """قیمت لحظه‌ای — برای polling سبک هر ۱۵ ثانیه."""
     from services.analyzer_service import quote as get_quote
 
     rate_limit_for(request, "quote", limit=180, window_sec=60)
@@ -196,7 +311,7 @@ async def fear_greed_endpoint(
 # ═══════════════════════════════════════════════════════════
 # GET /analyze/sparkline — نمودار سبک (فاز ۸)
 # ═══════════════════════════════════════════════════════════
-@router.get("/sparkline", response_model=SparklineResponse)
+@router.get("/sparkline", response_model=SparklineResponse, dependencies=[Depends(require_access)])
 async def sparkline_endpoint(
     request: Request,
     ticker: str,
@@ -205,6 +320,16 @@ async def sparkline_endpoint(
 ):
     """سری قیمت برای نمودار SignalCard — سبک و سریع."""
     rate_limit_for(request, "sparkline", limit=120, window_sec=60)
+
+    if not is_source_analysis_tf_supported(timeframe, source):
+        detail = (
+            "تبدیل داده کندلی مستقل برای نمودار ارائه نمی‌کند"
+            if source == "tabdeal"
+            else "در والکس فقط نمودار تایم‌فریم یک ساعت و روزانه معتبر است"
+            if source == "wallex"
+            else "نمودار این تایم‌فریم برای منبع انتخاب‌شده ارائه نمی‌شود"
+        )
+        raise HTTPException(status_code=404, detail=detail)
 
     result = await run_in_threadpool(
         sparkline, ticker=ticker, source=source, tf_name=timeframe
@@ -222,7 +347,7 @@ from fastapi.responses import StreamingResponse
 import json
 
 
-@router.post("/multi-stream")
+@router.post("/multi-stream", dependencies=[Depends(require_access)])
 async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     """
     🔴 فاز ۱۶.۹ — استریم موازی و بهینه

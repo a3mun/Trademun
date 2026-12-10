@@ -13,6 +13,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { getUser } from "@/lib/auth";
 import { useAppStore } from "@/store/useAppStore";
 import { SOURCE_BY_KEY } from "@/lib/sources";
 import type { ScanResponse, ScanItem, Source } from "@/lib/types";
@@ -34,7 +35,7 @@ const CATEGORIES_BY_SOURCE: Record<string, string> = {
 };
 
 const CACHE_TTL_MS = 300_000; // ۵ دقیقه
-const DAILY_LIMIT = 20;
+const DAILY_LIMIT = 10;
 
 interface CachedScan {
   data: ScanResponse;
@@ -43,17 +44,17 @@ interface CachedScan {
 }
 const scanCache = new Map<string, CachedScan>();
 
-function getCacheKey(source: Source, timeframe: string, mode: string, mt: string): string {
-  return `${source}:${timeframe}:${mode}:${mt}`;
+function getCacheKey(source: Source, timeframe: string, mode: string, mt: string, riskProfile: string): string {
+  return `${source}:${timeframe}:${mode}:${mt}:${riskProfile}`;
 }
 
 type ScanMode = "all" | "pre_breakout" | "dump" | "active";
 
 const MODE_LABELS: Record<ScanMode, { icon: string; label: string; activeClass: string }> = {
-  all: { icon: "🔍", label: "همه", activeClass: "border-slate-500 bg-slate-500/10 text-slate-200" },
-  active: { icon: "⚡", label: "سیگنال فعال", activeClass: "border-blue-500 bg-blue-500/10 text-blue-400" },
-  pre_breakout: { icon: "🚀", label: "آماده پامپ", activeClass: "border-purple-500 bg-purple-500/10 text-purple-400" },
-  dump: { icon: "📉", label: "آماده دامپ", activeClass: "border-red-500 bg-red-500/10 text-red-400" },
+  all: { icon: "🔍", label: "همه", activeClass: "border-[#d6ad60]/45 bg-[#d6ad60]/10 text-[#d6ad60]" },
+  active: { icon: "⚡", label: "سیگنال فعال", activeClass: "border-[#10b981]/40 bg-[#10b981]/10 text-[#10b981]" },
+  pre_breakout: { icon: "🚀", label: "آماده پامپ", activeClass: "border-[#d6ad60]/40 bg-[#d6ad60]/10 text-[#d6ad60]" },
+  dump: { icon: "📉", label: "آماده دامپ", activeClass: "border-[#ef4444]/40 bg-[#ef4444]/10 text-[#ef4444]" },
 };
 
 const TIMEFRAMES_BY_SOURCE: Record<string, string[]> = {
@@ -69,7 +70,7 @@ const TIMEFRAMES_BY_SOURCE: Record<string, string[]> = {
 // ═══════════════════════════════════════════════════════════
 export function Scanner() {
   const {
-    setTicker, source: globalSource, setSource, addToWatchlist,
+    setTicker, setSource, addToWatchlist,
     removeFromWatchlist, watchlist, riskProfile,
   } = useAppStore();
 
@@ -82,25 +83,24 @@ export function Scanner() {
   const [cacheHit, setCacheHit] = useState(false);
   const [lastScanTime, setLastScanTime] = useState<string | null>(null);
   const [remainingScans, setRemainingScans] = useState<number>(DAILY_LIMIT);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const scanRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    const syncAdmin = () => setIsAdmin(Boolean(getUser()?.is_admin));
+    syncAdmin();
+    window.addEventListener("trademun-auth-changed", syncAdmin);
+    return () => window.removeEventListener("trademun-auth-changed", syncAdmin);
+  }, []);
   
   // برای اجبار به رفرش UI بعد از پاک کردن کش
   const [cacheVersion, setCacheVersion] = useState(0);
-
-  // همگام‌سازی با globalSource
-  useEffect(() => {
-    const validSources = SOURCES.filter(s => !s.disabled).map(s => s.key);
-    if (!validSources.includes(globalSource as Source)) {
-      setScanSource("nobitex");
-    } else {
-      setScanSource(globalSource as Source);
-    }
-  }, [globalSource]);
 
   const availableTfs = TIMEFRAMES_BY_SOURCE[scanSource] || ["۱۵ دقیقه"];
 
   // 🔴 بررسی کش با تغییر تنظیمات
   useEffect(() => {
-    const cacheKey = getCacheKey(scanSource, scanTf, scanMode, "futures");
+    const cacheKey = getCacheKey(scanSource, scanTf, scanMode, "futures", riskProfile);
     const cached = scanCache.get(cacheKey);
     
     if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
@@ -114,11 +114,13 @@ export function Scanner() {
       setCacheHit(false);
       setLastScanTime(null);
     }
-  }, [scanSource, scanTf, scanMode, cacheVersion]); // cacheVersion برای رفرش بعد از پاک کردن کش
+    scanRequestIdRef.current += 1;
+    setLoading(false);
+  }, [scanSource, scanTf, scanMode, riskProfile, cacheVersion]); // تغییر تنظیمات، پاسخ اسکن قبلی را نامعتبر می‌کند
 
   // 🔴 اسکن
   const handleScan = useCallback(() => {
-    const cacheKey = getCacheKey(scanSource, scanTf, scanMode, "futures");
+    const cacheKey = getCacheKey(scanSource, scanTf, scanMode, "futures", riskProfile);
     const cached = scanCache.get(cacheKey);
 
     // اگر کش معتبر است، آن را نمایش بده و سهمیه را کم نکن
@@ -131,11 +133,12 @@ export function Scanner() {
     }
 
     // محدودیت روزانه
-    if (remainingScans <= 0) {
-      setError("محدودیت اسکن روزانه پر شده — فردا ساعت ۱۲ شب ریست میشه");
+    if (!isAdmin && remainingScans <= 0) {
+      setError("محدودیت ۱۰ اسکن در بازه ۲۴ ساعته پر شده — بعد از پایان این بازه دوباره فعال می‌شود");
       return;
     }
 
+    const requestId = ++scanRequestIdRef.current;
     setLoading(true);
     setError(null);
     setCacheHit(false);
@@ -151,26 +154,30 @@ export function Scanner() {
       scan_mode: scanMode,
     })
       .then((res) => {
+        if (requestId !== scanRequestIdRef.current) return;
         const now = Date.now();
         setData(res.data);
         setError(null);
         scanCache.set(cacheKey, { data: res.data, scannedTf: scanTf, cachedAt: now });
-        setRemainingScans((prev) => Math.max(0, prev - 1));
+        if (!isAdmin) setRemainingScans((prev) => Math.max(0, prev - 1));
         setCacheHit(false); // نتیجه جدید است، نه کش
         setLastScanTime(new Date(now).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" }));
       })
       .catch((err) => {
+        if (requestId !== scanRequestIdRef.current) return;
         setData(null);
         const status = err.response?.status;
         if (status === 429) {
-          setError("محدودیت اسکن روزانه پر شده — فردا ساعت ۱۲ شب ریست میشه");
+          setError("محدودیت ۱۰ اسکن در بازه ۲۴ ساعته پر شده — بعد از پایان این بازه دوباره فعال می‌شود");
           setRemainingScans(0);
         } else {
           setError("اسکن ناموفق بود — لطفاً دوباره تلاش کنید");
         }
       })
-      .finally(() => setLoading(false));
-  }, [scanSource, scanTf, scanMode, riskProfile, remainingScans]);
+      .finally(() => {
+        if (requestId === scanRequestIdRef.current) setLoading(false);
+      });
+  }, [scanSource, scanTf, scanMode, riskProfile, remainingScans, isAdmin]);
 
   // 🔴 پاک کردن کش
   const handleClearCache = () => {
@@ -194,7 +201,7 @@ export function Scanner() {
 
   // 🔴 چک کردن اینکه آیا برای یک صرافی/تایم‌فریم خاص کش داریم یا نه
   const hasCacheForTf = (tf: string) => {
-    const key = getCacheKey(scanSource, tf, scanMode, "futures");
+    const key = getCacheKey(scanSource, tf, scanMode, "futures", riskProfile);
     const cached = scanCache.get(key);
     return !!(cached && Date.now() - cached.cachedAt < CACHE_TTL_MS);
   };
@@ -202,7 +209,7 @@ export function Scanner() {
   const hasCacheForSource = (src: Source) => {
     const tfs = TIMEFRAMES_BY_SOURCE[src] || [];
     return tfs.some(tf => {
-      const key = getCacheKey(src, tf, scanMode, "futures");
+      const key = getCacheKey(src, tf, scanMode, "futures", riskProfile);
       const cached = scanCache.get(key);
       return !!(cached && Date.now() - cached.cachedAt < CACHE_TTL_MS);
     });
@@ -212,7 +219,7 @@ export function Scanner() {
   const scanSourceLabel = SOURCES.find((s) => s.key === scanSource)?.label ?? scanSource;
 
   return (
-    <Card className="overflow-hidden border border-white/10 bg-gradient-to-br from-[#051118] to-[#07111f] shadow-xl">
+    <Card className="overflow-hidden border border-white/10 bg-[#051118] shadow-xl">
 
       <CardHeader className="pb-2">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -253,7 +260,7 @@ export function Scanner() {
         {/* انتخاب صرافی */}
         <div className="space-y-1.5">
           <p className="text-[10px] font-medium text-gray-500">صرافی</p>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-3 gap-2 min-[420px]:grid-cols-5">
             {SOURCES.map((s) => {
               const meta = SOURCE_BY_KEY[s.key];
               const isActive = scanSource === s.key;
@@ -272,12 +279,12 @@ export function Scanner() {
                   disabled={s.disabled}
                   className={`relative flex flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 transition-all duration-300 ${
                     isActive
-                      ? "border-[#d6ad60]/50 bg-gradient-to-b from-[#d6ad60]/20 to-transparent text-[#d6ad60] shadow-[0_0_15px_rgba(214,173,96,0.15)] ring-1 ring-[#d6ad60]/30"
-                      : "border-white/5 bg-white/5 text-foreground/70 hover:border-white/20 hover:bg-white/10 hover:text-foreground hover:shadow-lg"
+                      ? "border-[#d6ad60]/55 bg-[#d6ad60]/10 text-[#d6ad60] ring-1 ring-[#d6ad60]/20"
+                      : "border-white/5 bg-white/5 text-foreground/70 hover:border-white/20 hover:bg-white/10 hover:text-foreground"
                   } ${s.disabled ? "cursor-not-allowed opacity-40" : ""}`}
                 >
                 {hasCache && (
-                    <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.8)]" />
+                    <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-green-500" />
                   )}
                   {s.disabled && (
                     <div className="absolute -top-1 -right-1 rounded-full bg-red-500 p-0.5">
@@ -302,7 +309,7 @@ export function Scanner() {
         {/* حالت اسکن */}
         <div className="space-y-1.5">
           <p className="text-[10px] font-medium text-gray-500">حالت اسکن</p>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 min-[420px]:grid-cols-4">
             {(["all", "active", "pre_breakout", "dump"] as ScanMode[]).map((m) => {
               const isActive = scanMode === m;
               const meta = MODE_LABELS[m];
@@ -341,7 +348,7 @@ export function Scanner() {
                   }`}
                 >
                   {hasCache && (
-                    <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.8)]" />
+                    <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-green-500" />
                   )}
                   {tf}
                 </button>
@@ -354,12 +361,12 @@ export function Scanner() {
         <div className="space-y-2 pt-1">
           <Button
             onClick={handleScan}
-            disabled={loading || remainingScans <= 0}
-            className="w-full gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] py-2 text-sm font-bold text-[#07111f] shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:hover:scale-100"
+            disabled={loading || (!isAdmin && remainingScans <= 0)}
+            className="w-full gap-2 rounded-xl border border-[#d6ad60] bg-[#d6ad60] py-2 text-sm font-bold text-[#07111f] transition-colors hover:bg-[#e6c27d] disabled:opacity-50"
           >
             {loading ? (
               <><Loader2 className="h-4 w-4 animate-spin" /> در حال بررسی...</>
-            ) : remainingScans <= 0 ? (
+            ) : !isAdmin && remainingScans <= 0 ? (
               <><AlertTriangle className="h-4 w-4" /> محدودیت اسکن پر شده</>
             ) : (
               <><Search className="h-4 w-4" /> بررسی روی {scanSourceLabel}</>
@@ -384,8 +391,8 @@ export function Scanner() {
         )}
 
         {/* جدول نتایج */}
-        <div className="overflow-hidden rounded-xl border border-white/5">
-          <Table className="w-full text-xs">
+        <div className="overflow-x-auto rounded-xl border border-white/5">
+          <Table className="w-full min-w-[420px] text-xs">
             <TableHeader className="bg-white/5">
               <TableRow className="border-white/5">
                 <TableHead className="w-[30%] py-2 text-right text-[10px] font-medium text-gray-400">نماد</TableHead>
@@ -434,7 +441,7 @@ export function Scanner() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-end gap-1">
                             {item.is_pre_breakout && (
-                              <span className="rounded px-1 text-[7px] font-bold bg-purple-500/20 text-purple-300" title="آماده پامپ">🚀</span>
+                              <span className="rounded px-1 text-[7px] font-bold bg-[#d6ad60]/15 text-[#d6ad60]" title="آماده پامپ">🚀</span>
                             )}
                             {item.is_pre_breakout_down && (
                               <span className="rounded px-1 text-[7px] font-bold bg-red-500/20 text-red-300" title="آماده دامپ">📉</span>
@@ -459,7 +466,7 @@ export function Scanner() {
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           onClick={() => handleAnalyze(item)}
-                          className="flex items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-1 text-[9px] font-medium text-blue-400 transition-colors hover:bg-blue-500/20"
+                          className="flex items-center gap-1 rounded-md border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-2 py-1 text-[9px] font-medium text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/20"
                           title="تحلیل این نماد"
                         >
                           <BarChart3 className="h-3 w-3" />

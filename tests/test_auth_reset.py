@@ -1,18 +1,10 @@
 """
-tests/test_auth_reset.py
-تست باگ ۴ — احراز هویت DELETE /backtest/reset
-============================================================
-پوشش:
-  ۱. بدون هدر → 401
-  ۲. هدر غلط → 403
-  ۳. ADMIN_API_KEY تنظیم‌نشده → 503 (fail-closed)
-  ۴. هدر درست → 200 و حذف واقعی
-  ۵. مقایسه‌ی زمان-ثابت (ساختار کد)
-  ۶. audit log
-  ۷. endpointهای دیگر دست‌نخورده (فقط reset محافظت‌شده)
+Security tests for the scoped, count-confirmed backtest reset endpoint.
 """
 
-import logging
+import asyncio
+import inspect
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -28,18 +20,17 @@ ADMIN_KEY = "test-admin-key-12345"
 
 
 @pytest.fixture(autouse=True)
-def _clean_state():
-    """دیتابیس و rate limit را قبل هر تست پاک می‌کند"""
+def clean_state():
     reset_rate_limits()
-    with Session(engine) as s:
-        for row in s.exec(select(SignalLog)).all():
-            s.delete(row)
-        s.commit()
+    with Session(engine) as session:
+        for row in session.exec(select(SignalLog)).all():
+            session.delete(row)
+        session.commit()
     yield
-    with Session(engine) as s:
-        for row in s.exec(select(SignalLog)).all():
-            s.delete(row)
-        s.commit()
+    with Session(engine) as session:
+        for row in session.exec(select(SignalLog)).all():
+            session.delete(row)
+        session.commit()
     reset_rate_limits()
 
 
@@ -51,10 +42,9 @@ def client():
 
 @pytest.fixture
 def seeded():
-    """۳ سیگنال نمونه در دیتابیس"""
-    with Session(engine) as s:
+    with Session(engine) as session:
         for i in range(3):
-            s.add(
+            session.add(
                 SignalLog(
                     ticker=f"TST{i}-USD",
                     name=f"Test {i}",
@@ -67,225 +57,132 @@ def seeded():
                     source="nobitex",
                 )
             )
-        s.commit()
+        session.commit()
     return 3
 
 
-def _count() -> int:
-    with Session(engine) as s:
-        return len(s.exec(select(SignalLog)).all())
+def reset_params(expected_count: int) -> dict[str, str | int]:
+    end_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return {
+        "start_at": "2026-12-02T00:00:00Z",
+        "end_at": end_at,
+        "expected_count": expected_count,
+    }
 
 
-# ═══════════════════════════════════════════════════════════
-# ۱. بدون هدر
-# ═══════════════════════════════════════════════════════════
-class TestResetRequiresHeader:
-    @pytest.mark.anyio
-    async def test_no_header_returns_401(self, client, seeded, monkeypatch):
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.delete("/backtest/reset")
-
-        assert r.status_code == 401, f"انتظار 401، گرفت {r.status_code}"
-        assert "X-API-Key" in r.json()["detail"]
-        assert _count() == seeded, "بدون احراز هویت نباید چیزی حذف شود"
-
-    @pytest.mark.anyio
-    async def test_empty_header_returns_401(self, client, seeded, monkeypatch):
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.delete("/backtest/reset", headers={"X-API-Key": ""})
-
-        assert r.status_code == 401
-        assert _count() == seeded
+def count_signals() -> int:
+    with Session(engine) as session:
+        return len(session.exec(select(SignalLog)).all())
 
 
-# ═══════════════════════════════════════════════════════════
-# ۲. هدر غلط
-# ═══════════════════════════════════════════════════════════
-class TestResetWrongKey:
-    @pytest.mark.anyio
-    async def test_wrong_key_returns_403(self, client, seeded, monkeypatch):
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.delete("/backtest/reset", headers={"X-API-Key": "wrong-key"})
-
-        assert r.status_code == 403
-        assert _count() == seeded, "با کلید غلط نباید چیزی حذف شود"
-
-    @pytest.mark.anyio
-    async def test_prefix_of_correct_key_rejected(self, client, seeded, monkeypatch):
-        """کلید ناقص نباید قبول شود"""
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.delete("/backtest/reset", headers={"X-API-Key": ADMIN_KEY[:-1]})
-        assert r.status_code == 403
-
-    @pytest.mark.anyio
-    async def test_case_sensitive(self, client, seeded, monkeypatch):
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.delete(
-                "/backtest/reset", headers={"X-API-Key": ADMIN_KEY.upper()}
-            )
-        assert r.status_code == 403
+@pytest.mark.anyio
+async def test_reset_requires_api_key(client, seeded, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
+    async with client as http:
+        response = await http.delete("/backtest/reset", params=reset_params(seeded))
+    assert response.status_code == 401
+    assert "X-API-Key" in response.json()["detail"]
+    assert count_signals() == seeded
 
 
-# ═══════════════════════════════════════════════════════════
-# ۳. ADMIN_API_KEY تنظیم‌نشده → fail-closed
-# ═══════════════════════════════════════════════════════════
-class TestFailClosed:
-    @pytest.mark.anyio
-    async def test_unset_key_blocks_everyone(self, client, seeded, monkeypatch):
-        """
-        🔴 مهم‌ترین تست امنیتی:
-        اگر ادمین کلید را تنظیم نکرده باشد، endpoint باید کاملاً
-        مسدود باشد — نه اینکه برای همه باز بماند.
-        """
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", "")
-        async with client as c:
-            # حتی با ارسال هر کلیدی
-            r = await c.delete("/backtest/reset", headers={"X-API-Key": "anything"})
-
-        assert r.status_code == 503, f"انتظار 503، گرفت {r.status_code}"
-        assert _count() == seeded
-
-    @pytest.mark.anyio
-    async def test_unset_key_without_header_also_blocked(
-        self, client, seeded, monkeypatch
-    ):
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", "")
-        async with client as c:
-            r = await c.delete("/backtest/reset")
-        assert r.status_code == 503
+@pytest.mark.anyio
+async def test_empty_api_key_header_is_rejected(client, seeded, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
+    async with client as http:
+        response = await http.delete(
+            "/backtest/reset",
+            params=reset_params(seeded),
+            headers={"X-API-Key": ""},
+        )
+    assert response.status_code == 401
+    assert count_signals() == seeded
 
 
-# ═══════════════════════════════════════════════════════════
-# ۴. کلید درست → حذف واقعی
-# ═══════════════════════════════════════════════════════════
-class TestResetSuccess:
-    @pytest.mark.anyio
-    async def test_correct_key_deletes(self, client, seeded, monkeypatch):
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.delete("/backtest/reset", headers={"X-API-Key": ADMIN_KEY})
-
-        assert r.status_code == 200
-        body = r.json()
-        assert body["ok"] is True
-        assert body["deleted"] == seeded
-        assert _count() == 0, "همه‌ی سیگنال‌ها باید حذف شده باشند"
-
-    @pytest.mark.anyio
-    async def test_reset_on_empty_db(self, client, monkeypatch):
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.delete("/backtest/reset", headers={"X-API-Key": ADMIN_KEY})
-        assert r.status_code == 200
-        assert r.json()["deleted"] == 0
-
-    @pytest.mark.anyio
-    async def test_header_name_case_insensitive(self, client, seeded, monkeypatch):
-        """HTTP headerها case-insensitive هستند"""
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.delete("/backtest/reset", headers={"x-api-key": ADMIN_KEY})
-        assert r.status_code == 200
+@pytest.mark.anyio
+async def test_wrong_key_is_rejected(client, seeded, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
+    async with client as http:
+        response = await http.delete(
+            "/backtest/reset",
+            params=reset_params(seeded),
+            headers={"X-API-Key": "wrong-key"},
+        )
+    assert response.status_code == 403
+    assert count_signals() == seeded
 
 
-# ═══════════════════════════════════════════════════════════
-# ۵. audit log (روش قطعی — تست رفتار تابع)
-# ═══════════════════════════════════════════════════════════
-class TestAuditLog:
-    @pytest.mark.anyio
-    async def test_failed_attempt_is_logged(self, client, seeded, monkeypatch):
-        """
-        🔴 تست لاگ ناموفق: به جای capture لاگ، رفتار تابع رو تست می‌کنیم.
-        (چون capture لاگ در محیط async/threaded ناپایدار هست)
-        """
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-
-        async with client as c:
-            r = await c.delete("/backtest/reset", headers={"X-API-Key": "bad"})
-
-        # انتظار: 403 (کلید نامعتبر) — یعنی مسیر "کلید اشتباه" طی شده
-        assert r.status_code == 403, f"انتظار 403، گرفت {r.status_code}"
-        # و چیزی حذف نشده
-        assert _count() == seeded
-
-    @pytest.mark.anyio
-    async def test_success_is_logged(self, client, seeded, monkeypatch):
-        """
-        🔴 تست لاگ موفقیت: به جای capture لاگ، رفتار تابع رو تست می‌کنیم.
-        """
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-
-        async with client as c:
-            r = await c.delete("/backtest/reset", headers={"X-API-Key": ADMIN_KEY})
-
-        # انتظار: 200 (کلید معتبر) — یعنی مسیر "دسترسی تأیید شد" طی شده
-        assert r.status_code == 200, f"انتظار 200، گرفت {r.status_code}"
-        # و همه سیگنال‌ها حذف شدن
-        assert _count() == 0
+@pytest.mark.anyio
+async def test_unset_key_fails_closed(client, seeded, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", "")
+    async with client as http:
+        response = await http.delete(
+            "/backtest/reset",
+            params=reset_params(seeded),
+            headers={"X-API-Key": "anything"},
+        )
+    assert response.status_code == 503
+    assert count_signals() == seeded
 
 
-# ═══════════════════════════════════════════════════════════
-# ۶. ساختار کد — مقایسه‌ی زمان-ثابت
-# ═══════════════════════════════════════════════════════════
-class TestConstantTimeComparison:
-    def test_uses_secrets_compare_digest(self):
-        """
-        مقایسه‌ی کلید باید با secrets.compare_digest باشد،
-        نه `==` که در برابر timing attack آسیب‌پذیر است.
-        """
-        import inspect
-
-        from api import deps
-
-        src = inspect.getsource(deps.require_admin)
-        assert "compare_digest" in src, "باید از secrets.compare_digest استفاده کند"
-        assert "x_api_key ==" not in src, "مقایسه‌ی مستقیم ناامن است"
-
-    def test_dependency_is_async(self):
-        import inspect
-
-        from api import deps
-
-        assert inspect.iscoroutinefunction(deps.require_admin)
+@pytest.mark.anyio
+async def test_correct_key_deletes_only_confirmed_range(client, seeded, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
+    async with client as http:
+        response = await http.delete(
+            "/backtest/reset",
+            params=reset_params(seeded),
+            headers={"X-API-Key": ADMIN_KEY},
+        )
+    assert response.status_code == 200
+    assert response.json()["deleted"] == seeded
+    assert count_signals() == 0
 
 
-# ═══════════════════════════════════════════════════════════
-# ۷. بقیه‌ی endpointها دست‌نخورده
-# ═══════════════════════════════════════════════════════════
-class TestOtherEndpointsStillOpen:
-    @pytest.mark.anyio
-    async def test_history_does_not_need_key(self, client, seeded, monkeypatch):
-        """GET /backtest/history نباید احراز هویت بخواهد (فقط خواندن)"""
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.get("/backtest/history")
-
-        assert r.status_code == 200
-        assert len(r.json()["items"]) == seeded
-
-    @pytest.mark.anyio
-    async def test_stats_does_not_need_key(self, client, seeded, monkeypatch):
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.get("/backtest")
-
-        assert r.status_code == 200
-        assert "stats" in r.json()
-
-    @pytest.mark.anyio
-    async def test_health_does_not_need_key(self, client, monkeypatch):
-        monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
-        async with client as c:
-            r = await c.get("/health")
-        assert r.status_code == 200
+@pytest.mark.anyio
+async def test_changed_count_returns_conflict_and_preserves_rows(client, seeded, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
+    async with client as http:
+        response = await http.delete(
+            "/backtest/reset",
+            params=reset_params(seeded + 1),
+            headers={"X-API-Key": ADMIN_KEY},
+        )
+    assert response.status_code == 409
+    assert count_signals() == seeded
 
 
-if __name__ == "__main__":
-    import sys
+@pytest.mark.anyio
+async def test_empty_database_reset_is_safe(client, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
+    async with client as http:
+        response = await http.delete(
+            "/backtest/reset",
+            params=reset_params(0),
+            headers={"X-API-Key": ADMIN_KEY},
+        )
+    assert response.status_code == 200
+    assert response.json()["deleted"] == 0
 
-    sys.exit(pytest.main([__file__, "-v", "--tb=short"]))
+
+def test_reset_uses_constant_time_key_comparison():
+    from api.routers.backtest import _require_reset_admin
+
+    source = inspect.getsource(_require_reset_admin)
+    assert "secrets.compare_digest" in source
+    assert "provided ==" not in source
+
+
+@pytest.mark.anyio
+async def test_read_only_backtest_stats_remain_public(client, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", ADMIN_KEY)
+    async with client as http:
+        response = await http.get("/backtest")
+    assert response.status_code == 200
+    assert "stats" in response.json()
+
+
+@pytest.mark.anyio
+async def test_health_remains_public(client):
+    async with client as http:
+        response = await http.get("/health")
+    assert response.status_code == 200

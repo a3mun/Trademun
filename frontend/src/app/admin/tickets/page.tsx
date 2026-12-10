@@ -67,9 +67,9 @@ export default function AdminTicketsPage() {
   }, [tickets, searchQuery]);
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#030811] text-white">
+    <div data-responsive-scope="admin" className="relative flex min-h-screen min-w-0 flex-col overflow-x-hidden bg-[#030811] text-white">
       <Header />
-      <main className="container mx-auto max-w-6xl flex-1 space-y-4 p-3 py-5 sm:p-5">
+      <main className="container mx-auto w-full min-w-0 max-w-6xl flex-1 space-y-4 p-3 py-5 sm:p-5">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold tracking-tight sm:text-3xl"><MessageSquare className="h-6 w-6 text-[#d6ad60]" /> مدیریت تیکت‌ها</h1>

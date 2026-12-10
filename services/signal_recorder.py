@@ -13,6 +13,7 @@ services/signal_recorder.py
 """
 
 import json
+import math
 import logging
 from datetime import datetime, timezone, timedelta
 
@@ -91,7 +92,14 @@ def _insert_ignore_conflict(session: Session, values: dict) -> bool:
         from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
         stmt = sqlite_insert(SignalLog).values(**values)
-        stmt = stmt.on_conflict_do_nothing(index_elements=["dedup_key"])
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=["dedup_key"],
+            index_where=(
+                (SignalLog.result.is_(None))
+                & (SignalLog.expired == False)  # noqa: E712
+                & (SignalLog.dedup_key.is_not(None))
+            ),
+        )
         result = session.execute(stmt)
         session.commit()
         return bool(result.rowcount)
@@ -99,7 +107,14 @@ def _insert_ignore_conflict(session: Session, values: dict) -> bool:
         from sqlalchemy.dialects.postgresql import insert as pg_insert
 
         stmt = pg_insert(SignalLog).values(**values)
-        stmt = stmt.on_conflict_do_nothing(index_elements=["dedup_key"])
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=["dedup_key"],
+            index_where=(
+                (SignalLog.result.is_(None))
+                & (SignalLog.expired == False)  # noqa: E712
+                & (SignalLog.dedup_key.is_not(None))
+            ),
+        )
         stmt = stmt.returning(SignalLog.id)
         result = session.execute(stmt)
         inserted_id = result.fetchone()
@@ -139,6 +154,8 @@ def _has_recent_same_direction_signal(
         .where(SignalLog.market_type == market_type)
         .where(SignalLog.risk_profile == risk_profile)
         .where(SignalLog.strategy == strategy)
+        .where(SignalLog.result.is_(None))
+        .where(SignalLog.expired.is_(False))
         .where(SignalLog.timestamp >= cutoff)
     ).first()
     return existing is not None
@@ -224,19 +241,38 @@ def record_signal(
         logger.debug(f"[Recorder] ⏭ {ticker} {tf_name}: price={price} نامعتبر")
         return False
 
-    # 🔴 فاز ۱۵: برای اسکالپ و سوئینگ، is_worthwhile نادیده گرفته میشه
-    if is_worthwhile is False and strategy == "position":
-        if confidence < strong_bypass:
-            logger.debug(
-                f"[Recorder] ⏭ {ticker} {tf_name}: is_worthwhile=False "
-                f"(R:R پایین) — conf={confidence}% < {strong_bypass}% "
-                f"(استراتژی={strategy})"
-            )
-            return False
-
-    if not sl_tp or not sl_tp.get("sl") or not sl_tp.get("tp"):
+    if not sl_tp or sl_tp.get("sl") is None or sl_tp.get("tp") is None:
         logger.debug(
             f"[Recorder] ⏭ {ticker} {tf_name}: sl/tp تعریف نشده (sl_tp={sl_tp})"
+        )
+        return False
+
+    # اعتبارسنجی هندسه معامله و هر دو R:R پیش از ثبت در دیتابیس/ارسال.
+    try:
+        entry_f, sl_f, tp_f = float(price), float(sl_tp["sl"]), float(sl_tp["tp"])
+        rr_f, rr_net_f = float(rr), float(rr_net)
+    except (TypeError, ValueError):
+        logger.debug(f"[Recorder] ⏭ {ticker} {tf_name}: R:R یا قیمت نامعتبر")
+        return False
+
+    if not all(math.isfinite(v) and v > 0 for v in (entry_f, sl_f, tp_f, rr_f, rr_net_f)):
+        logger.debug(f"[Recorder] ⏭ {ticker} {tf_name}: R:R یا قیمت غیرمثبت/غیرمعتبر")
+        return False
+
+    valid_geometry = (
+        sl_f < entry_f < tp_f if direction == "long"
+        else tp_f < entry_f < sl_f if direction == "short"
+        else False
+    )
+    if not valid_geometry:
+        logger.debug(f"[Recorder] ⏭ {ticker} {tf_name}: ترتیب Entry/SL/TP با جهت معامله ناسازگار است")
+        return False
+
+    if is_worthwhile is False and confidence < strong_bypass:
+        logger.debug(
+            f"[Recorder] ⏭ {ticker} {tf_name}: is_worthwhile=False "
+            f"(R:R/هزینه نامناسب) — conf={confidence}% < {strong_bypass}% "
+            f"(استراتژی={strategy})"
         )
         return False
 

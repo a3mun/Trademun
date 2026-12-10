@@ -39,6 +39,106 @@ from core.strategies import get_strategy  # 🔴 فاز ۱۴.۷.۳ — TF filter
 logger = logging.getLogger(__name__)
 
 
+def _apply_tabdeal_signal_guard(
+    output: dict,
+    ticker: str,
+    tf_name: str,
+    market_type: str,
+    risk_profile: str,
+    strategy: str,
+) -> dict:
+    """
+    Tabdeal has no independent OHLCV feed in this integration.
+    Keep its own live quote/order book, but never expose a fallback-derived
+    trading signal or analysis as if it belonged to Tabdeal.
+    """
+    if output.get("source_requested", output.get("source")) != "tabdeal":
+        return output
+
+    guarded = dict(output)
+    guarded["analysis_available"] = False
+    guarded["fallback_signal_available"] = False
+
+    # Preserve requested source metadata only. The dedicated quote and
+    # OrderBookPanel endpoints fetch Tabdeal's own live data independently;
+    # never copy fallback candle prices or order-book data into this result.
+    # Clear every field that could be interpreted as a technical analysis,
+    # directional recommendation, confidence, or trade plan.
+    guarded.update({
+        # Tabdeal's own live quote is fetched by /analyze/quote; never
+        # substitute the fallback exchange's candle close as Tabdeal price.
+        "price": 0.0,
+        "close_series": [],
+        "orderbook": None,
+        "signal": "",
+        "direction": "neutral",
+        "confidence": 0,
+        "confidence_tier": "neutral",
+        "is_golden": False,
+        "consensus": "neutral",
+        "regime": "",
+        "session_label": "",
+        "strategy_name": "",
+        "action_fa": "",
+        "explanation": "",
+        "sl": None,
+        "tp": None,
+        "rr": None,
+        "tp_levels": None,
+        "rr_gross": None,
+        "rr_net": None,
+        "fee_pct": None,
+        "fee_ratio": None,
+        "breakeven_pct": None,
+        "is_worthwhile": None,
+        "timeframe_viable": None,
+        "sl_tp_scaled": False,
+        "scale_factor": None,
+        "scale_reason": None,
+        "original_sl": None,
+        "original_tp": None,
+        "rr_decay_pct": None,
+        "execution_cost": None,
+        "sl_tp_type": None,
+        "orderbook": None,
+        "atr": 0.0,
+        "atr_mult_sl": 1.0,
+        "atr_mult_tp": 1.5,
+        "support": 0.0,
+        "resistance": 0.0,
+        "pivots": {},
+        "swings": {},
+        "fibonacci": {},
+        "groups": {},
+        "votes_long": 0,
+        "votes_short": 0,
+        "votes_neutral": 0,
+        "reasons": [],
+        "scenarios": [],
+        "traps": {},
+        "traps_summary": {},
+        "divergence": {},
+        "multi_tf_info": "",
+        "multi_tf_ok": False,
+        "neutral_explain": {},
+        "deep_analysis": "",
+        "checklist": {},
+        "ai_export": "",
+        "fundamental_lines": [],
+        "pre_breakout": {},
+        "pre_breakout_score": 0,
+        "is_pre_breakout": False,
+        "pump_score": 0,
+        "dump_score": 0,
+        "pump_warning": "none",
+        "pump_type": "none",
+        "suggested_entry": None,
+        "suggested_entry_method": None,
+        "suggested_entry_distance_pct": None,
+    })
+    return guarded
+
+
 _ORDERBOOK_ENABLED = True
 
 
@@ -143,7 +243,12 @@ def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -
         return fallback_min
 
 
-def _refresh_live_fields(cached: dict, df) -> dict:
+def _refresh_live_fields(
+    cached: dict,
+    df,
+    live_quote: Optional[dict] = None,
+    live_quote_checked: bool = False,
+) -> dict:
     try:
         if df is None or df.empty:
             return cached
@@ -154,9 +259,12 @@ def _refresh_live_fields(cached: dict, df) -> dict:
             ticker_for_quote and not ticker_for_quote[0].isascii()
         ):
             try:
-                from core.tsetmc_fetcher import fetch_tsetmc_live_quote
+                if live_quote_checked:
+                    live = live_quote
+                else:
+                    from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
-                live = fetch_tsetmc_live_quote(ticker_for_quote)
+                    live = fetch_tsetmc_live_quote(ticker_for_quote)
                 if live and live.get("price"):
                     fresh_price = float(live["price"])
                 else:
@@ -240,7 +348,7 @@ def _record_signal_safe(
     output: dict,
     skip_record: bool,
 ) -> None:
-    if skip_record:
+    if skip_record or source == "tabdeal":
         return
     if output.get("is_fallback"):
         return
@@ -327,6 +435,10 @@ def analyze(
     if not is_active_source(source) and not is_planned_source(source):
         return None
 
+    from core.contracts import is_source_analysis_tf_supported
+    if not is_source_analysis_tf_supported(tf_name, source):
+        return None
+
     is_iranian_stock = not ticker[0].isascii()
     if is_iranian_stock:
         if tf_name != "روزانه":
@@ -376,13 +488,16 @@ def _analyze_impl(
     if df is None or df.empty:
         return None
 
+    live_quote = None
+    live_quote_checked = False
     if source == "tsetmc" or is_iranian_stock:
+        live_quote_checked = True
         try:
             from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
-            live = fetch_tsetmc_live_quote(ticker)
-            if live and live.get("price"):
-                live_price = float(live["price"])
+            live_quote = fetch_tsetmc_live_quote(ticker)
+            if live_quote and live_quote.get("price"):
+                live_price = float(live_quote["price"])
                 if not df.empty:
                     df.iloc[-1, df.columns.get_loc("close")] = live_price
                     df.iloc[-1, df.columns.get_loc("high")] = max(
@@ -415,7 +530,12 @@ def _analyze_impl(
                     cached_result = None  # fingerprint عوض شده → کش باطل
 
         if cached_result is not None:
-            out = _refresh_live_fields(cached_result, df)
+            out = _refresh_live_fields(
+                cached_result,
+                df,
+                live_quote=live_quote,
+                live_quote_checked=live_quote_checked,
+            )
             out["source_used"] = data_source
             out["is_fallback"] = data_source != source
             out.pop("orderbook", None)
@@ -432,7 +552,13 @@ def _analyze_impl(
                     out,
                     skip_record,
                 )
-            return out
+            guarded = _apply_tabdeal_signal_guard(
+                out, ticker, tf_name, market_type, risk_profile, strategy
+            )
+            if source == "tabdeal":
+                # Replace any legacy raw cached analysis with the sanitized response.
+                analysis_cache.set(cache_key, guarded, get_ttl(tf_name))
+            return guarded
 
     orderbook = None
     if include_extras and _orderbook_enabled():
@@ -626,29 +752,32 @@ def _analyze_impl(
         skip_record,
     )
 
+    guarded = _apply_tabdeal_signal_guard(
+        output, ticker, tf_name, market_type, risk_profile, strategy
+    )
+
     if use_cache:
         ttl = get_ttl(tf_name)
         if include_extras:
-            analysis_cache.set(cache_key, output, ttl)
+            analysis_cache.set(cache_key, guarded, ttl)
         analysis_cache.set(fp_key, fingerprint, ttl)
 
-    return output
+    return guarded
 
 
-# 🔴 فاز ۱۶.۴ — pre-warm cache (فقط ۲ نماد پرمعامله برای کاهش بار سرور)
+# Pre-warm only the default BTC/USDT market to keep first-visit latency low
+# without spending startup resources on secondary symbols.
 _PREWARM_SYMBOLS = [
     ("BTC-USD", "nobitex", "futures"),
-    ("XAUT-USD", "nobitex", "futures"),
 ]
+_PREWARM_TIMEFRAMES = ["۱۵ دقیقه", "۱ ساعت", "۵ دقیقه", "۳۰ دقیقه", "روزانه", "۱ دقیقه"]
 
 
 def prewarm_cache():
-    """cache رو برای نمادهای پرمعامله گرم می‌کنه (بعد از startup)"""
-    from concurrent.futures import ThreadPoolExecutor
-
+    """Warm the default BTC/USDT analysis cache after startup."""
     def _warm_one(ticker, source, market_type):
-        try:
-            for tf in ["۵ دقیقه", "۱ ساعت"]:
+        for tf in _PREWARM_TIMEFRAMES:
+            try:
                 analyze(
                     ticker=ticker,
                     source=source,
@@ -656,18 +785,18 @@ def prewarm_cache():
                     market_type=market_type,
                     risk_profile="aggressive",
                     strategy="swing",
-                    include_extras=False,
+                    include_extras=True,
                     use_cache=True,
                     skip_record=True,
                 )
-        except Exception as e:
-            logger.debug(f"[Prewarm] {ticker} {tf}: {e!r}")
+            except Exception as e:
+                logger.debug(f"[Prewarm] {ticker} {tf}: {e!r}")
 
     try:
-        with ThreadPoolExecutor(max_workers=3) as executor:
-            for ticker, source, mt in _PREWARM_SYMBOLS:
-                executor.submit(_warm_one, ticker, source, mt)
-        logger.info("[Prewarm] ✅ cache گرم شد")
+        # Sequential work limits CPU/network bursts during API startup.
+        for ticker, source, mt in _PREWARM_SYMBOLS:
+            _warm_one(ticker, source, mt)
+        logger.info("[Prewarm] ✅ BTC/USDT timeframe cache warmed")
     except Exception as e:
         logger.warning(f"[Prewarm] خطا: {e!r}")
 
@@ -900,17 +1029,11 @@ def fear_greed(ticker, source="nobitex"):
 
 
 def quote(ticker, source="nobitex"):
+    # fetch_quote already handles TSETMC live quote and its historical fallback.
+    # Avoid a second identical live request when the first request fails.
     is_iranian_stock = bool(ticker) and not ticker[0].isascii()
-    if source == "tsetmc" or is_iranian_stock:
-        try:
-            from core.tsetmc_fetcher import fetch_tsetmc_live_quote
-
-            live = fetch_tsetmc_live_quote(ticker)
-            if live and live.get("price"):
-                return live
-        except Exception:
-            pass
-    return fetch_quote(ticker, source)
+    effective_source = "tsetmc" if is_iranian_stock else source
+    return fetch_quote(ticker, effective_source)
 
 
 def sparkline(
@@ -918,9 +1041,15 @@ def sparkline(
 ) -> Optional[dict]:
     if not ticker:
         return None
-    from core.contracts import is_active_source, is_planned_source
+    from core.contracts import (
+        is_active_source,
+        is_planned_source,
+        is_source_analysis_tf_supported,
+    )
 
     if not is_active_source(source) and not is_planned_source(source):
+        return None
+    if not is_source_analysis_tf_supported(tf_name, source):
         return None
     is_iranian_stock = not ticker[0].isascii()
     if is_iranian_stock:

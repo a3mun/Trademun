@@ -13,6 +13,14 @@ export function isAccessBlocked(): boolean {
   return Date.now() < accessBlockedUntil;
 }
 
+export function blockAccessFor(durationMs = 60_000): void {
+  accessBlockedUntil = Date.now() + Math.max(0, durationMs);
+}
+
+export function clearAccessBlock(): void {
+  accessBlockedUntil = 0;
+}
+
 export function handleAuthFailure(status: number, detail?: unknown): boolean {
   if (typeof window === "undefined") return false;
   if (!getToken()) return false;
@@ -26,7 +34,7 @@ export function handleAuthFailure(status: number, detail?: unknown): boolean {
     return true;
   }
   if (status === 403 && message.startsWith("SUBSCRIPTION_REQUIRED")) {
-    accessBlockedUntil = Date.now() + 60_000;
+    blockAccessFor(60_000);
     return true;
   }
   return false;

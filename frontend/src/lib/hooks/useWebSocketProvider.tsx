@@ -1,6 +1,7 @@
 "use client";
 
 import { getToken } from "@/lib/auth";
+import { usePathname } from "next/navigation";
 import { handleAuthFailure } from "@/lib/api";
 
 /**
@@ -93,6 +94,7 @@ function buildWsUrl(): string {
 
 // ═══ Provider ═══
 export function WebSocketProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy } =
     useAppStore();
   
@@ -101,16 +103,22 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<WSStatus>("idle");
 
   const wsRef = useRef<WebSocket | null>(null);
+  const authTokenRef = useRef<string | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backoffIdxRef = useRef(0);
   const mountedRef = useRef(false);
+  const connectRef = useRef<() => void>(() => undefined);
 
   // ─── ticker فعلی برای فیلتر پیام‌ها ───
   const tickerRef = useRef(ticker);
+  const sourceRef = useRef(source);
   useEffect(() => {
     tickerRef.current = ticker;
   }, [ticker]);
+  useEffect(() => {
+    sourceRef.current = source;
+  }, [source]);
 
   // ─── ارسال subscribe ───
   const sendSubscribe = useCallback(
@@ -144,13 +152,11 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
     if (wsRef.current?.readyState === WebSocket.CONNECTING) return;
 
-    // 🔒 بدون توکن (مثلاً صفحه‌ی ورود) وصل نشو؛ هر ۳ ثانیه دوباره چک کن
+    // مهمان به کانال قیمت عمومی متصل می‌شود؛ بک‌اند برای او فقط quote می‌فرستد.
     const token = getToken();
-    if (!token) {
+    authTokenRef.current = token;
+    if (!token && pathname !== "/") {
       setStatus("disconnected");
-      reconnectTimerRef.current = setTimeout(() => {
-        if (mountedRef.current) connect();
-      }, 3000);
       return;
     }
 
@@ -159,7 +165,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     const url = buildWsUrl();
     let ws: WebSocket;
     try {
-      ws = new WebSocket(url, ["bearer", token]);
+      ws = token
+        ? new WebSocket(url, ["bearer", token])
+        : new WebSocket(url);
     } catch {
       setStatus("disconnected");
       return;
@@ -190,12 +198,15 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       try {
         const msg = JSON.parse(e.data);
         const currentTicker = tickerRef.current;
+        const currentSource = sourceRef.current;
 
         if (msg.type === "quote") {
           if (msg.data?.ticker && msg.data.ticker !== currentTicker) return;
+          if (msg.data?.source && msg.data.source !== currentSource) return;
           setQuote(msg.data);
         } else if (msg.type === "orderbook") {
           if (msg.data?.ticker && msg.data.ticker !== currentTicker) return;
+          if (msg.data?.source && msg.data.source !== currentSource) return;
           setOrderbook(msg.data);
         }
         // 🔴 فاز ۱۶.۵ — handler سیگنال حذف شد
@@ -221,7 +232,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         );
         setStatus("disconnected");
         reconnectTimerRef.current = setTimeout(() => {
-          if (mountedRef.current) connect();
+          if (mountedRef.current) connectRef.current();
         }, 30000);
         return;
       }
@@ -231,7 +242,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
       if (wasClean) {
         reconnectTimerRef.current = setTimeout(() => {
-          if (mountedRef.current) connect();
+          if (mountedRef.current) connectRef.current();
         }, 100);
       } else {
         const idx = Math.min(backoffIdxRef.current, BACKOFF_STEPS.length - 1);
@@ -240,18 +251,43 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
         setStatus("reconnecting");
         reconnectTimerRef.current = setTimeout(() => {
-          if (mountedRef.current) connect();
+          if (mountedRef.current) connectRef.current();
         }, delay);
       }
     };
-  }, []); // 🔴 connect دیگر به sendSubscribe وابسته نیست
+  }, [pathname]); // reconnect public quote channel only on homepage; auth users keep full channel
+
+  // onclose can schedule reconnect before React replaces the callback.
+  // Keep the latest callback in a ref to avoid a forward reference/old closure.
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   // ═══ mount: باز کردن اتصال ═══
   useEffect(() => {
     mountedRef.current = true;
     connect();
 
+    const handleAuthChanged = () => {
+      const nextToken = getToken();
+      if (nextToken === authTokenRef.current) return;
+      authTokenRef.current = nextToken;
+      const current = wsRef.current;
+      if (current && current.readyState < WebSocket.CLOSING) {
+        current.close(4001, "authentication changed");
+      } else if (mountedRef.current) {
+        connect();
+      }
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === "trademun_token" || event.key === null) handleAuthChanged();
+    };
+    window.addEventListener("trademun-auth-changed", handleAuthChanged);
+    window.addEventListener("storage", handleStorage);
+
     return () => {
+      window.removeEventListener("trademun-auth-changed", handleAuthChanged);
+      window.removeEventListener("storage", handleStorage);
       mountedRef.current = false;
       if (pingTimerRef.current) clearInterval(pingTimerRef.current);
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);

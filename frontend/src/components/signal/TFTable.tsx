@@ -37,7 +37,7 @@ function sparkColorFromSignal(signal: string): "green" | "red" | "neutral" {
 }
 
 type Direction = "long" | "short" | "neutral";
-const ROW_HEIGHT = "h-[42px]";
+const ROW_HEIGHT = "h-9 sm:h-[42px]";
 
 /**
  * 🔴 تابع استایل سیگنال (با کلاس‌های کامل Tailwind برای متن)
@@ -116,13 +116,19 @@ export function TFTable() {
   };
 
   const sourceMeta = SOURCE_BY_KEY[source];
+  const isTabdealSource = source === "tabdeal" || sourceMeta?.label === "تبدیل";
+  const isWallexSource = source === "wallex" || sourceMeta?.label === "والکس";
 
   return (
-    <Card className="border-white/10 bg-[#051118] shadow-xl flex flex-col h-[400px]">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+    <Card className="border-white/10 bg-[#051118] shadow-xl flex flex-col gap-1 h-[360px] overflow-hidden sm:h-[408px]">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3">
         <div>
-          <CardTitle className="text-sm font-display text-gray-200">📊 تحلیل بر اساس تایم‌فریم</CardTitle>
-          <p className="text-[9px] text-gray-500">روی هر ردیف بزن تا تحلیل همون TF باز بشه</p>
+          <CardTitle className="text-sm font-display text-gray-200">تحلیل بر اساس تایم‌فریم</CardTitle>
+          {!isTabdealSource && !isWallexSource && (
+            <p className="text-[9px] text-gray-500">
+              روی هر ردیف بزن تا تحلیل همان تایم‌فریم باز شود
+            </p>
+          )}
         </div>
         {ticker && (
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -138,14 +144,14 @@ export function TFTable() {
         )}
       </CardHeader>
 
-      <CardContent className="px-1 sm:px-3 flex-1 overflow-hidden">
-        <Table className="table-fixed w-full">
+      <CardContent className="flex-1 overflow-hidden px-1 sm:px-3">
+        <Table className="w-full table-fixed">
           <TableHeader>
               <TableRow className="hover:bg-transparent border-b border-white/10">
-              <TableHead className="w-[20%] sm:w-[18%] text-right text-[9px] sm:text-[10px] py-1 text-gray-500">تایم‌فریم</TableHead>
-              <TableHead className="w-[32%] sm:w-[30%] text-center text-[9px] sm:text-[10px] py-1 text-gray-500">سیگنال</TableHead>
-              <TableHead className="w-[18%] text-center text-[9px] sm:text-[10px] py-1 text-gray-500">اطمینان</TableHead>
-              <TableHead className="w-[30%] sm:w-[34%] text-center text-[9px] sm:text-[10px] py-1 text-gray-500">نمودار</TableHead>
+              <TableHead className="w-[20%] px-1 py-1 text-right text-[9px] text-gray-400 sm:w-[18%] sm:text-[10px]">تایم‌فریم</TableHead>
+              <TableHead className="w-[32%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[30%] sm:text-[10px]">سیگنال</TableHead>
+              <TableHead className="w-[18%] px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">اطمینان</TableHead>
+              <TableHead className="w-[30%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[34%] sm:text-[10px]">نمودار</TableHead>
             </TableRow>
           </TableHeader>
 
@@ -153,14 +159,37 @@ export function TFTable() {
             {TIMEFRAMES.map((tf) => {
               const row = data[tf];
               const isActive = tf === timeframe;
-              const isAllowed = allowedTfs.includes(tf);
+              const isWallexUnsupported = isWallexSource && !["۱ ساعت", "روزانه"].includes(tf);
+              const isAllowed = allowedTfs.includes(tf) && !isWallexUnsupported;
               const isHinting = showDisabledHint === tf;
+
+              if (isTabdealSource) {
+                return (
+                  <TableRow key={tf} className={`${ROW_HEIGHT} border-white/10 cursor-not-allowed bg-white/[0.015]`}>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
+                    <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-300 py-0">
+                      فقط قیمت و عمق بازار؛ تحلیل و سیگنال ارائه نمی‌شود
+                    </TableCell>
+                  </TableRow>
+                );
+              }
+
+              if (isWallexUnsupported) {
+                return (
+                  <TableRow key={tf} className={`${ROW_HEIGHT} border-white/10 cursor-not-allowed bg-white/[0.015]`}>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
+                    <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-300 py-0">
+                      تحلیل ندارد؛ والکس فقط ۱ ساعت و روزانه
+                    </TableCell>
+                  </TableRow>
+                );
+              }
 
               if (!isAllowed) {
                 return (
                   <TableRow key={tf} onClick={() => handleRowClick(tf)} className={`${ROW_HEIGHT} cursor-not-allowed opacity-40 hover:bg-transparent border-white/10`}>
-                    <TableCell className="text-right text-[10px] sm:text-[11px] font-medium py-0 text-muted-foreground flex items-center gap-1 justify-end">
-                      {tf} <Lock className="h-2.5 w-2.5" />
+                    <TableCell className="py-0 text-right text-[10px] font-medium text-muted-foreground sm:text-[11px]">
+                      <span className="inline-flex items-center justify-end gap-1"><Lock className="h-2.5 w-2.5 shrink-0" />{tf}</span>
                     </TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
                     {isHinting 
@@ -174,11 +203,28 @@ export function TFTable() {
 
               if (!row) {
                 return (
-                  <TableRow key={tf} className={`opacity-50 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
-                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
-                    <TableCell className="text-center py-0"><div className="mx-auto h-4 w-16 animate-pulse rounded bg-muted-foreground/10" /></TableCell>
-                    <TableCell className="text-center py-0"><div className="mx-auto h-3 w-8 animate-pulse rounded bg-muted-foreground/10" /></TableCell>
-                    <TableCell className="text-center py-0"><div className="mx-auto h-4 w-16 animate-pulse rounded bg-muted-foreground/10" /></TableCell>
+                  <TableRow
+                    key={tf}
+                    className={`opacity-60 ${ROW_HEIGHT} border-white/10`}
+                    onClick={() => handleRowClick(tf)}
+                  >
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">
+                      {tf}
+                    </TableCell>
+                    <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-400 py-0">
+                      هنوز داده‌ای برای این بازه دریافت نشده است
+                    </TableCell>
+                  </TableRow>
+                );
+              }
+
+              if (row.analysis_available === false) {
+                return (
+                  <TableRow key={tf} className={`cursor-not-allowed ${ROW_HEIGHT} border-white/10 bg-white/[0.015]`}>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
+                    <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-400 py-0">
+                      برای این تایم‌فریم تحلیل ارائه نمی‌شود
+                    </TableCell>
                   </TableRow>
                 );
               }

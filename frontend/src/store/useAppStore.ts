@@ -20,7 +20,7 @@ interface WsSignal {
   ticker: string;
   timeframe: string;
   source: string;
-  data: any;
+  data: unknown;
   receivedAt: number;
 }
 
@@ -38,7 +38,8 @@ interface TfCacheEntry {
 // ⚠️ فقط روی data (تحلیل) اثر داره، نه روی livePrice.
 const TF_CACHE_TTL_MS = 300_000;
 
-// 🔴 لیست نمادهای فارکس (یک‌جا تعریف شده تا تکرار نشه)
+// BTC-USD بین بازار کریپتو و جهانی مشترک است؛ منبع انتخاب‌شده باید تعیین‌کننده باشد.
+// نمادهای اختصاصی جهانی در این مجموعه هستند تا BTC در حالت نوبیتکس اشتباه route نشود.
 const FOREX_TICKERS = new Set([
   "XAU-USD", "XAG-USD", "USOIL-USD", "UKOIL-USD",
   "DXY-USD", "US500-USD", "US30-USD", "USTEC-USD",
@@ -159,12 +160,12 @@ export const useAppStore = create<AppState>()(
         const currentSource = get().source as string;
         const newSource = source as string;
 
-        // اگر forex انتخاب شد، خودکار برو روی طلا
+        // انتخاب BTC/USDT به‌عنوان نماد پیش‌فرض هنگام ورود به بازار فارکس
         if (newSource === "forex") {
           set({
             source,
-            ticker: "XAU-USD",
-            tickerName: "🥇 انس طلا",
+            ticker: "BTC-USD",
+            tickerName: "بیت‌کوین (USDT)",
             marketType: "futures" as MarketType,
             timeframe: "۱ ساعت" as Timeframe,
             strategy: "swing" as Strategy,
@@ -234,7 +235,7 @@ export const useAppStore = create<AppState>()(
             strategy: "swing" as Strategy,
             wsSignal: null,
           });
-        } else if (isForexTicker(ticker)) {
+        } else if (isForexTicker(ticker) || source === "forex") {
           set({
             ticker,
             tickerName: tickerName || ticker,
@@ -419,12 +420,32 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "trademun-store",
-      version: 10, // 🔴 نسخه بالا رفت چون رفتار عوض شد
-      migrate: (persistedState: any, version: number) => {
-        if (version < 10) {
-          return { ...DEFAULTS, ...persistedState };
+      version: 14, // مهاجرت پیش‌فرض نمادها و تنظیمات منابع
+      migrate: (persistedState: unknown, version: number) => {
+        const previousState =
+          persistedState !== null && typeof persistedState === "object"
+            ? (persistedState as Partial<AppState>)
+            : {};
+        const migrated = { ...DEFAULTS, ...previousState };
+        if (version < 11 && migrated.source === "nobitex" && migrated.ticker === "USDT-IRT") {
+          migrated.ticker = "BTC-USD";
+          migrated.tickerName = "بیت‌کوین (USDT)";
         }
-        return persistedState;
+        if (version < 12 && migrated.source === "forex" && migrated.ticker === "BTC-USD") {
+          migrated.ticker = "XAU-USD";
+          migrated.tickerName = "انس طلا";
+        }
+        if (version < 13 && migrated.source === "wallex" && migrated.strategy === "scalp") {
+          migrated.strategy = "swing";
+          if (!["۱ ساعت", "روزانه"].includes(migrated.timeframe)) {
+            migrated.timeframe = "۱ ساعت";
+          }
+        }
+        if (version < 14 && migrated.source === "forex") {
+          migrated.ticker = "BTC-USD";
+          migrated.tickerName = "بیت‌کوین (USDT)";
+        }
+        return migrated;
       },
       partialize: (state) => ({
         source: state.source,

@@ -8,6 +8,7 @@ core/contracts.py
   - بخش جدید ۱۱.۵
 """
 
+import math
 from enum import Enum
 from datetime import timedelta
 from typing import TypedDict, Literal, NamedTuple, Optional
@@ -269,45 +270,26 @@ class AnalysisGroup(str, Enum):
 
 
 # ═══════════════════════════════════════════════════════════
-# ۱۰. تایم‌فریم‌ها — جدول واحد حقیقت (نسخه ۱.۶)
+# ۱۰. تایم‌فریم‌ها — جدول واحد حقیقت
 # ═══════════════════════════════════════════════════════════
-# ⚠️ اصلاح مهم (نسخه ۱.۶): سخت‌گیری TF حذف شد.
+# پشتیبانی هر تایم‌فریم باید با فاصله‌ی واقعی timestamp کندل‌ها
+# اعتبارسنجی شود؛ HTTP 200 به‌تنهایی اثبات پشتیبانی نیست.
 #
-# نسخه‌ی پیشین یک whitelist سخت داشت (``is_tf_supported``) که
-# **قبل** از درخواست، ترکیب‌های «ممنوع» را رد می‌کرد:
+# بررسی ثبت‌شده‌ی والکس در ۲۰۲۶-۱۰-۰۳:
+#   res=1  → پاسخ بدون کندل
+#   res=5  → کندل‌های یک‌دقیقه‌ای (بازه‌ی اشتباه)
+#   res=15 → کندل‌های یک‌دقیقه‌ای (بازه‌ی اشتباه)
+#   res=30 → خطا
+#   res=60 → کندل یک‌ساعته
+#   res=1D → کندل روزانه
 #
-#     walnut + ۵ دقیقه  → None (بدون حتی یک درخواست)
-#     walnut + ۱۵ دقیقه → None  ← 🔴 این غلط بود! والکس ۱۵ دارد
+# بنابراین در اتصال فعلی Trademun فقط ۱ ساعت و روزانه از خود
+# والکس معتبرند. برای بازه‌های دیگر نباید کندل ۱ دقیقه‌ای را
+# با برچسب ۵/۱۵ دقیقه تحلیل کرد. بازبینی مجدد باید با داده‌ی
+# زنده و بررسی cadence انجام شود، نه صرفاً status code یا docs.
 #
-# دو ایراد:
-#   ۱. پشتیبانی TF **per-نماد** است، نه per-صرافی. ممکن است
-#      BTC-USDT همه‌ی TFها را بدهد ولی SHIB-USDT فقط چند تا.
-#      پس whitelist صرافی محور از اساس اشتباه است.
-#   ۲. والکس resolution «15» را دارد، پس «۱۵ دقیقه» نباید رد شود.
-#
-# قاعده‌ی جدید:
-#   • فقط قیدهایی که **واقعاً** وجود دارند در کد می‌مانند:
-#       - TSETMC  → فقط «روزانه»
-#       - والکس   → «۳۰ دقیقه» ندارد (نه به‌عنوان ۳۰ و نه معادلش)
-#       - آبان‌تتر → OHLCV ندارد (فقط قیمت)
-#   • بقیه: درخواست می‌فرستیم و **پاسخ صرافی** تصمیم می‌گیرد.
-#   • اگر صرافی دیتا نداد → ``None`` (که با کش منفی سریع می‌شود).
-#
-# ─── پشتیبانی واقعی (کشف‌شده از API، ۲۰۲۶-۱۰-۰۳) ───
-#
-#   TF        نوبیتکس  بیت‌پین  والکس
-#   ─────────────────────────────────────
-#   ۱ دقیقه      ✓        ✓       ✗   (res=1 → no_data)
-#   ۵ دقیقه      ✓        ✓       ✗   (res=5 → error)
-#   ۱۵ دقیقه     ✓        ✓       ✓   (res=15)  ✅ اصلاح‌شده
-#   ۳۰ دقیقه     ✓        ✓       ✗   (res=30 → error)
-#   ۱ ساعت       ✓        ✓       ✓   (res=60)
-#   روزانه       ✓        ✓       ✓   (res=1D)
-#
-# ⚠️ نقشه‌ی والکس فقط برای TFهایی است که **خود والکس مستقیم**
-#    دارد. هیچ تبدیل بی‌صدایی انجام نمی‌شود: اگر والکس TF را
-#    نداشته باشد، ``None`` می‌دهد و زنجیره‌ی fallback به
-#    نوبیتکس می‌رود — که داده‌ی **درست** می‌دهد.
+# منابع دیگر همچنان بر اساس پاسخ واقعی و اعتبارسنجی interval
+# بررسی می‌شوند؛ این محدودیت مختص اتصال فعلی Wallex است.
 
 
 class TFSpec(NamedTuple):
@@ -319,7 +301,7 @@ class TFSpec(NamedTuple):
         interval:   فرمت داخلی نوبیتکس/contracts — "5m"
         udf_res:    resolution در UDF history — "5" یا "1D"
         bitpin_res: resolution بیت‌پین — "5m" یا "1d"
-        wallex_res: resolution والکس — "15" یا "1D"؛ None = پشتیبانی نمی‌شود
+        wallex_res: resolution والکس؛ None = در اتصال فعلی معتبر نیست
         period:     بازه‌ی نوبیتکس — "5d"
         period_days: بازه به روز (برای بیت‌پین/والکس) — 10
         timeout_min: مهلت سیگنال به دقیقه
@@ -336,9 +318,9 @@ class TFSpec(NamedTuple):
 
 
 TIMEFRAME_SPECS: dict[str, TFSpec] = {
-    "۱ دقیقه": TFSpec("۱ دقیقه", "1m", "1", "1m", "1", "1d", 2, 30),
+    "۱ دقیقه": TFSpec("۱ دقیقه", "1m", "1", "1m", None, "1d", 2, 30),
     "۵ دقیقه": TFSpec("۵ دقیقه", "5m", "5", "5m", None, "5d", 10, 120),  # ← والکس ندارد
-    "۱۵ دقیقه": TFSpec("۱۵ دقیقه", "15m", "15", "15m", "15", "5d", 20, 360),
+    "۱۵ دقیقه": TFSpec("۱۵ دقیقه", "15m", "15", "15m", None, "5d", 20, 360),
     "۳۰ دقیقه": TFSpec(
         "۳۰ دقیقه", "30m", "30", "30m", None, "1mo", 30, 720
     ),  # ← والکس ندارد
@@ -388,15 +370,31 @@ def source_lacks_ohlcv(source: str) -> bool:
     """
     آیا این منبع OHLCV خودش را ندارد (کندل نمی‌دهد)؟
 
-    • **تبدیل (Tabdeal)** — API عمومی‌اش endpoint OHLCV ندارد
-      (۱۲ مسیر مختلف تست شد، همه ۴۰۴). ولی قیمت و عمق بازار
-      دارد. برای تحلیل، کندل از صرافی دیگر می‌آید.
+    • **تبدیل (Tabdeal)** — در اتصال فعلی endpoint مستقل OHLCV
+      ندارد؛ قیمت و عمق بازار مستقل ارائه می‌شوند. برای جلوگیری
+      از نسبت دادن تحلیل صرافی دیگر به تبدیل، تحلیل و سیگنال
+      تایم‌فریم برای این منبع غیرفعال است.
     • **آبان‌تتر** — حذف شد (نسخه ۱.۸).
 
-    ⚠️ این تابع «کندل ندارد» را می‌گوید، نه «تحلیل نمی‌شود».
-       زنجیره‌ی fallback خودکار کندل را از منبع دیگر می‌گیرد.
+    ⚠️ نبود OHLCV مستقل به معنی مجاز بودن نمایش تحلیل fallback نیست.
+       محدودیت سطح محصول در is_source_analysis_tf_supported اعمال می‌شود.
     """
     return source == "tabdeal"
+
+
+def is_source_analysis_tf_supported(tf_name: str, source: str) -> bool:
+    """
+    Product-level analysis availability for the timeframes exposed by Trademun.
+    Wallex candles are considered reliable for analysis only on 1h and 1d.
+    This is intentionally stricter than the exchange API's raw resolution list.
+    """
+    if source == "tabdeal":
+        return False
+    if source == "wallex":
+        return tf_name in {"۱ ساعت", "روزانه"}
+    if source == "tsetmc":
+        return tf_name == "روزانه"
+    return bool(tf_name and source in TIMEFRAME_SOURCES)
 
 
 def is_ohlcv_supported(tf_name: str, source: str) -> bool:
@@ -406,7 +404,7 @@ def is_ohlcv_supported(tf_name: str, source: str) -> bool:
     این تابع فقط «قیدهای سخت» را چک می‌کند، نه یک whitelist:
 
       • TSETMC  → فقط «روزانه» (بورس تهران intraday ندارد)
-      • والکس   → «۳۰ دقیقه» ندارد (پشتیبانی خود API نه)
+      • والکس   → در تریدمون فقط «۱ ساعت» و «روزانه» برای تحلیل معتبرند
       • تبدیل   → OHLCV عمومی ندارد (بدون توجه به TF)
 
     بقیه‌ی ترکیب‌ها ``True`` می‌گیرند و درخواست فرستاده می‌شود؛
@@ -431,9 +429,8 @@ def is_ohlcv_supported(tf_name: str, source: str) -> bool:
     if source == "tabdeal":
         return False
 
-    # ─── والکس: «۳۰ دقیقه» را ندارد ───
-    # (res=30 روی API خطا می‌دهد؛ 60 هم معادل ۳۰ دقیقه نیست)
-    if source == "wallex" and tf_name == "۳۰ دقیقه":
+    # ─── والکس: فقط ۱ ساعت و روزانه در تریدمون معتبرند ───
+    if source == "wallex" and tf_name not in {"۱ ساعت", "روزانه"}:
         return False
 
     # ─── نوبیتکس / بیت‌پین / والکس بقیه: درخواست بفرست ───
@@ -725,13 +722,28 @@ def compute_net_rr(
         سود خالص = (TP − entry) − هزینه
         ضرر خالص = (entry − SL) + هزینه
     """
-    if not (entry > 0 and sl > 0 and tp > 0):
+    try:
+        entry, sl, tp, fee_rate = map(float, (entry, sl, tp, fee_rate))
+    except (TypeError, ValueError):
+        return {}
+
+    if not all(math.isfinite(v) for v in (entry, sl, tp, fee_rate)):
+        return {}
+    if entry <= 0 or sl <= 0 or tp <= 0 or fee_rate < 0:
+        return {}
+
+    # جهت معامله از جایگاه SL و TP نسبت به Entry مشخص می‌شود.
+    # دو سطح باید در دو سمت مخالف Entry باشند؛ abs() به‌تنهایی
+    # می‌تواند TP/SL اشتباه را به R:R ظاهراً مثبت تبدیل کند.
+    is_valid_long = sl < entry < tp
+    is_valid_short = tp < entry < sl
+    if not (is_valid_long or is_valid_short):
         return {}
 
     risk_gross = abs(entry - sl)
     reward_gross = abs(tp - entry)
 
-    if risk_gross <= 0:
+    if risk_gross <= 0 or reward_gross <= 0:
         return {}
 
     rr_gross = reward_gross / risk_gross
@@ -845,10 +857,37 @@ def get_adaptive_thresholds(regime: str, adx: float) -> tuple:
 # ═══════════════════════════════════════════════════════════
 POPULAR_SYMBOLS = [
     ("BTC-USD", "بیت‌کوین (USDT)", "nobitex"),
+    ("ETH-USD", "اتریوم", "nobitex"),
+    ("SOL-USD", "سولانا", "nobitex"),
+    ("XRP-USD", "ریپل", "nobitex"),
+    ("BNB-USD", "بایننس کوین", "nobitex"),
+    ("DOGE-USD", "دوج‌کوین", "nobitex"),
+    ("TON-USD", "تون‌کوین", "nobitex"),
+    ("AVAX-USD", "آوالانچ", "nobitex"),
+    ("DOT-USD", "پولکادات", "nobitex"),
+    ("LINK-USD", "چین‌لینک", "nobitex"),
+    ("LTC-USD", "لایت‌کوین", "nobitex"),
+    ("BCH-USD", "بیت‌کوین کش", "nobitex"),
+    ("ADA-USD", "کاردانو", "nobitex"),
+    ("TRX-USD", "ترون", "nobitex"),
+    ("SHIB-USD", "شیبا", "nobitex"),
+    ("UNI-USD", "یونی‌سواپ", "nobitex"),
+    ("ATOM-USD", "کازماس", "nobitex"),
+    ("NEAR-USD", "نیر", "nobitex"),
+    ("ETC-USD", "اتریوم کلاسیک", "nobitex"),
+    ("FIL-USD", "فایل‌کوین", "nobitex"),
+    ("AAVE-USD", "آوه", "nobitex"),
+    ("APT-USD", "اپتوس", "nobitex"),
+    ("SUI-USD", "سویی", "nobitex"),
+    ("ARB-USD", "آربیتروم", "nobitex"),
+    ("OP-USD", "آپتیمیسم", "nobitex"),
+    ("PEPE-USD", "پپه", "nobitex"),
+    ("INJ-USD", "اینجکتیو", "nobitex"),
+    ("PAXG-USD", "پکس گلد (USDT)", "nobitex"),
+    ("XAUT-USD", "تتر گلد", "nobitex"),
     ("BTC-IRT", "بیت‌کوین (تومان)", "nobitex"),
     ("USDT-IRT", "تتر/تومان", "nobitex"),
-    ("ETH-USD", "اتریوم", "nobitex"),
-    ("PAXG-USD", "پکس گلد (USDT)", "nobitex"),
+    ("ETH-IRT", "اتریوم (تومان)", "nobitex"),
     ("PAXG-IRT", "پکس گلد (تومان)", "nobitex"),
 ]
 
@@ -990,8 +1029,8 @@ SYMBOLS = {
     "GC=F": "طلا",
     "SI=F": "نقره",
     "BZ=F": "نفت برنت",
+    "BTC-USD": "بیت‌کوین / تتر",
     # ─── کریپتو USDT ───
-    "BTC-USD": "بیت‌کوین",
     "ETH-USD": "اتریوم",
     "SOL-USD": "سولانا",
     "XRP-USD": "ریپل",
@@ -999,6 +1038,25 @@ SYMBOLS = {
     "ADA-USD": "کاردانو",
     "DOGE-USD": "دوج‌کوین",
     "TON-USD": "تون‌کوین",
+    "AVAX-USD": "آوالانچ",
+    "DOT-USD": "پولکادات",
+    "LINK-USD": "چین‌لینک",
+    "LTC-USD": "لایت‌کوین",
+    "BCH-USD": "بیت‌کوین کش",
+    "TRX-USD": "ترون",
+    "SHIB-USD": "شیبا",
+    "UNI-USD": "یونی‌سواپ",
+    "ATOM-USD": "کازماس",
+    "NEAR-USD": "نیر",
+    "ETC-USD": "اتریوم کلاسیک",
+    "FIL-USD": "فایل‌کوین",
+    "AAVE-USD": "آوه",
+    "APT-USD": "اپتوس",
+    "SUI-USD": "سویی",
+    "ARB-USD": "آربیتروم",
+    "OP-USD": "آپتیمیسم",
+    "PEPE-USD": "پپه",
+    "INJ-USD": "اینجکتیو",
     "PAXG-USD": "پکس گلد",
     "XAUT-USD": "تتر گلد",
     # ─── جفت‌ارزهای تومانی ───

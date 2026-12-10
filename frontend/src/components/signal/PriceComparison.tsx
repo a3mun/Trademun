@@ -482,7 +482,7 @@ export function PriceComparison() {
                   isBest
                     ? "border border-green-500/30 bg-green-500/10"
                     : isUserSource
-                      ? "border border-blue-500/20 bg-blue-500/5"
+                      ? "border border-[#d6ad60]/20 bg-[#d6ad60]/5"
                       : "bg-muted/20"
                 }`}
               >

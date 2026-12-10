@@ -10,10 +10,10 @@ api/models.py
   • + timeout_planned_min (برای دیباگ)
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from typing import Optional
-from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
+from sqlalchemy import UniqueConstraint
 from datetime import datetime, timezone
 
 
@@ -23,7 +23,6 @@ def _utcnow() -> datetime:
 
 class SignalLog(SQLModel, table=True):
     __tablename__ = "signals_log"
-    __table_args__ = (UniqueConstraint("dedup_key", name="uq_signals_log_dedup_key"),)
     id: Optional[int] = Field(default=None, primary_key=True)
     timestamp: datetime = Field(default_factory=_utcnow, index=True)
     ticker: str = Field(index=True)
@@ -69,6 +68,7 @@ class SignalLog(SQLModel, table=True):
 
     exit_reason: Optional[str] = Field(default=None, index=True)
     trend_predicted_at_entry: Optional[str] = Field(default=None, index=True)
+    winning_group: Optional[str] = None
 
     # 🔴 فاز B — Pump/Dump
     pump_score: Optional[float] = None
@@ -106,6 +106,24 @@ class User(SQLModel, table=True):
     last_ip: Optional[str] = None
     last_user_agent: Optional[str] = None
     last_seen_at: Optional[datetime] = None  # 🔴 فیلد جدید برای آنلاین بودن
+
+ 
+class SiteSetting(SQLModel, table=True):
+    """Small persistent key/value settings managed by administrators."""
+    __tablename__ = "site_settings"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    key: str = Field(max_length=64, unique=True, index=True)
+    value: str = Field(max_length=128)
+    updated_by: Optional[str] = None
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class SiteTrafficDaily(SQLModel, table=True):
+    """Aggregated page views per Tehran calendar day; no visitor identifiers."""
+    __tablename__ = "site_traffic_daily"
+    visit_date: date = Field(primary_key=True)
+    page_views: int = Field(default=0)
 
 
 class OTPCode(SQLModel, table=True):
@@ -248,3 +266,35 @@ class PricingSettings(SQLModel, table=True):
     discount: int = 0
     popular: bool = False
     updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class AppNotification(SQLModel, table=True):
+    """اعلان شخصی یا پیام عمومی مدیر."""
+    __tablename__ = "notifications"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    # user_id=None یعنی پیام عمومی برای همه کاربران
+    user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
+    title: str = Field(max_length=180)
+    body: str
+    kind: str = Field(default="broadcast", index=True)
+    severity: str = Field(default="info")
+    payload_json: Optional[str] = None
+    dedupe_key: Optional[str] = Field(default=None, unique=True, index=True)
+    is_active: bool = Field(default=True, index=True)
+    created_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+    expires_at: Optional[datetime] = None
+
+
+class NotificationRead(SQLModel, table=True):
+    """وضعیت خوانده‌شدن هر اعلان برای هر کاربر."""
+    __tablename__ = "notification_reads"
+    __table_args__ = (
+        UniqueConstraint("notification_id", "user_id", name="uq_notification_read_user"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    notification_id: int = Field(foreign_key="notifications.id", index=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    read_at: datetime = Field(default_factory=_utcnow)

@@ -121,9 +121,23 @@ This is a product-level technology overview. Internal deployment topology, priva
 
 ## Product development
 
-Trademun has been independently designed and developed by **Mohammad Mahdi Mazinani**, with AI tools used as part of the engineering workflow.
+Trademun has been independently designed and developed by **Mohammad Mahdi Mazinani**, with AI tools used as part of the engineering workflow. The initial idea took shape in **August 2026**; focused product development began on **September 25, 2026** and continues through iterative releases.
 
-Development began in **August 2026**. The product has progressed from its initial analysis capabilities to a publicly available application with a modern interface, market-data integrations, scanning, backtesting, account features, a browser extension, and an AI-assisted market assistant.
+### Phase 1 — Public access and user experience
+
+- Introduced a guest experience and removed the forced redirect to the login page following the eNamad review.
+- Made the homepage publicly accessible without exposing account- or subscription-gated features.
+- Refined the visual identity, page atmosphere, and interface presentation.
+- Improved the layout of alerts and popular symbols.
+- Continued responsive refinements across mobile and desktop layouts.
+
+### Phase 2 — Trader bot (planned next phase)
+
+- This is the next planned product-development phase.
+- Secure Nobitex API integration and a dedicated bot dashboard will be designed after the main branch is stabilized.
+- Access controls, explicit user confirmation, and risk-management rules will be defined and validated before any order execution is considered.
+
+**Trading bot status:** Development has not started and the feature is not available. No trading API connection or live order execution is active. The capability will only be announced after implementation, testing, and an explicit release.
 
 The development approach combines product thinking and human technical ownership with AI-assisted research, implementation, review, testing, debugging, and iteration. AI tools support the workflow; product decisions, validation, and responsibility for delivery remain human-led.
 

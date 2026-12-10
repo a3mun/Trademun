@@ -25,6 +25,8 @@ import {
   ShieldCheck,
   Activity,
   CandlestickChart,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 const API_URL =
@@ -84,24 +86,24 @@ function AnimatedNumber({
 // در صورت اتصال API آمار، مقادیر این بخش را از پاسخ API دریافت کنید.
 const STATS = [
   {
-    label: "اندیکاتور تکنیکال",
+    label: "اندیکاتور و ابزار تحلیلی",
     value: 25,
     suffix: "+",
   },
   {
-    label: "بازار و منبع معاملاتی",
-    value: 6,
+    label: "گروه اصلی تحلیل",
+    value: 5,
     suffix: "",
   },
   {
-    label: "دقت پیش‌بینی ثبت‌شده",
-    value: 78,
-    suffix: "٪",
+    label: "استراتژی معاملاتی",
+    value: 3,
+    suffix: "",
   },
   {
-    label: "تحقق اهداف ثبت‌شده",
-    value: 62,
-    suffix: "٪",
+    label: "پروفایل مدیریت ریسک",
+    value: 2,
+    suffix: "",
   },
 ];
 
@@ -144,7 +146,7 @@ const FEATURES = [
   {
     icon: ArrowLeftRight,
     title: "مقایسه قیمت صرافی‌ها",
-    desc: "بررسی و مقایسه قیمت بازارهای رمزارزی",
+    desc: "مقایسه قیمت لحظه‌ای صرافی‌ها پس از ورود به حساب",
   },
   {
     icon: BarChart3,
@@ -185,20 +187,12 @@ export default function LoginPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [timer, setTimer] = useState(0);
 
   const [loginMode, setLoginMode] = useState<"otp" | "password">("otp");
-
-  const [candleHeights, setCandleHeights] = useState<
-    {
-      id: number;
-      base: number;
-      peak: number;
-      color: string;
-    }[]
-  >([]);
 
   const codeInputs = useRef<(HTMLInputElement | null)[]>([]);
   const codeFormRef = useRef<HTMLFormElement>(null);
@@ -219,21 +213,6 @@ export default function LoginPage() {
       router.replace("/");
     }
   }, [router]);
-
-  // کندل‌های پس‌زمینه
-  useEffect(() => {
-    setCandleHeights(
-      Array.from({ length: 7 }).map((_, i) => ({
-        id: i,
-        base: 15 + Math.random() * 35,
-        peak: 40 + Math.random() * 50,
-        color:
-          i % 2 === 0
-            ? "bg-[#10b981]/30"
-            : "bg-[#ef4444]/30",
-      }))
-    );
-  }, []);
 
   // شمارش معکوس ارسال مجدد کد
   useEffect(() => {
@@ -489,86 +468,37 @@ export default function LoginPage() {
     setLoginMode(mode);
     setError("");
     setPassword("");
+    setShowPassword(false);
   };
 
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#030712] text-white">
-      {/* پس‌زمینه نمودار؛ در موبایل فقط در انتهای صفحه نمایش داده می‌شود */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-[85px] z-0 h-[650px] overflow-hidden sm:inset-0 sm:bottom-0 sm:h-auto"
-      >
-        {/* لایه تیره در پشت نمودارها قرار دارد تا خطوط SVG پوشانده نشوند */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#030712]/15 via-[#030712]/58 to-[#030712]/95 sm:bg-gradient-to-br sm:from-[#030712]/35 sm:via-[#030712]/48 sm:to-[#030712]/78" />
-
-        <svg
-          className="absolute inset-0 hidden h-full w-full opacity-90 sm:block sm:opacity-95"
-          viewBox="0 0 1200 800"
-          preserveAspectRatio="none"
-        >
-          <defs>
-            <linearGradient id="login-chart-line" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#d6ad60" stopOpacity="0.12" />
-              <stop offset="50%" stopColor="#e2c17e" stopOpacity="0.78" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.35" />
-            </linearGradient>
-            <linearGradient id="login-chart-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#d6ad60" stopOpacity="0.12" />
-              <stop offset="100%" stopColor="#d6ad60" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-
-          <motion.path
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 0.9 }}
-            transition={{
-              duration: 12,
-              repeat: Infinity,
-              repeatType: "reverse",
-              ease: "easeInOut",
-            }}
-            d="M-30 580 C100 520 120 620 230 500 S360 560 450 420 S590 490 690 320 S840 390 920 250 S1080 300 1240 110"
-            fill="none"
-            stroke="url(#login-chart-line)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-
-          <motion.path
-            initial={{ opacity: 0 }}
-            animate={{ opacity: [0.08, 0.2, 0.08] }}
-            transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
-            d="M-30 580 C100 520 120 620 230 500 S360 560 450 420 S590 490 690 320 S840 390 920 250 S1080 300 1240 110 L1240 800 L-30 800 Z"
-            fill="url(#login-chart-fill)"
-          />
+      {/* پس‌زمینه مستقل از ارتفاع محتوا و فوتر */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 h-[100dvh] overflow-hidden bg-[#030712]">
+        <div className="tm-login-depth-layer absolute inset-0" />
+        <svg className="tm-login-market-chart absolute right-[-8%] top-[10%] h-[68%] w-[72%] opacity-[0.14] sm:opacity-[0.17]" viewBox="0 0 900 620" fill="none">
+          <g stroke="#9eaaad" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 500 H864 M18 540 H864 M18 580 H864" strokeDasharray="2 10" opacity=".45" />
+            <path className="tm-login-growth-line" d="M18 460 L120 402 L214 430 L312 322 L408 354 L510 246 L612 276 L714 164 L864 96" />
+            <circle className="tm-login-growth-point" cx="864" cy="96" r="5" />
+          </g>
+          <g className="tm-login-candle tm-login-candle-a" fill="#d6ad60" stroke="#d6ad60" strokeWidth="1.2">
+            <path d="M105 382 V438 M177 390 V458 M249 352 V414 M321 292 V354 M393 318 V382 M465 276 V338 M537 216 V280 M609 244 V310 M681 180 V244 M753 142 V208" />
+            <rect x="97" y="398" width="16" height="25" rx="1"/><rect x="169" y="408" width="16" height="29" rx="1"/>
+            <rect x="241" y="366" width="16" height="28" rx="1"/><rect x="313" y="306" width="16" height="27" rx="1"/>
+            <rect x="385" y="332" width="16" height="28" rx="1"/><rect x="457" y="290" width="16" height="26" rx="1"/>
+            <rect x="529" y="230" width="16" height="26" rx="1"/><rect x="601" y="260" width="16" height="24" rx="1"/>
+            <rect x="673" y="194" width="16" height="25" rx="1"/><rect x="745" y="156" width="16" height="24" rx="1"/>
+          </g>
+          <g className="tm-login-candle tm-login-candle-b" fill="#5f9e91" stroke="#5f9e91" strokeWidth="1.2">
+            <path d="M129 392 V448 M201 402 V466 M273 340 V410 M345 310 V368 M417 330 V390 M489 264 V344 M561 228 V292 M633 254 V322 M705 170 V252 M777 128 V204" />
+            <rect x="121" y="408" width="16" height="23" rx="1"/><rect x="193" y="418" width="16" height="28" rx="1"/>
+            <rect x="265" y="356" width="16" height="29" rx="1"/><rect x="337" y="324" width="16" height="25" rx="1"/>
+            <rect x="409" y="346" width="16" height="26" rx="1"/><rect x="481" y="282" width="16" height="30" rx="1"/>
+            <rect x="553" y="244" width="16" height="26" rx="1"/><rect x="625" y="270" width="16" height="29" rx="1"/>
+            <rect x="697" y="188" width="16" height="30" rx="1"/><rect x="769" y="146" width="16" height="27" rx="1"/>
+          </g>
         </svg>
-
-        <div className="absolute inset-x-0 bottom-0 flex h-[68%] items-end justify-around gap-1 px-3 opacity-40 sm:h-[58%] sm:px-8 sm:opacity-35">
-          {candleHeights.map((candle) => (
-            <motion.div
-              key={candle.id}
-              initial={{ height: `${candle.base}%` }}
-              animate={{
-                height: [
-                  `${candle.base}%`,
-                  `${candle.peak}%`,
-                  `${candle.base}%`,
-                ],
-                opacity: [0.55, 0.95, 0.55],
-              }}
-              transition={{
-                duration: 5 + (candle.id % 4),
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: candle.id * 0.18,
-              }}
-              className={`w-4 rounded-t-sm border border-white/[0.06] shadow-[0_0_12px_rgba(214,173,96,0.05)] sm:w-8 ${candle.color}`}
-            />
-          ))}
-        </div>
-
-        <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#030712]/20 to-transparent" />
       </div>
 
       {/* لوگو */}
@@ -664,6 +594,7 @@ export default function LoginPage() {
 
           {/* توضیح آماری */}
           <p className="px-1 text-[9px] leading-5 text-gray-500">
+            بیش از ۲۵ شاخص و ابزار تحلیلی در پنج گروه؛ همه آن‌ها در هر نماد یا شرایط بازار فعال نیستند.
           </p>
         </section>
 
@@ -757,25 +688,32 @@ export default function LoginPage() {
                     رمز عبور
                   </label>
 
-                  <div className="flex flex-row-reverse items-center rounded-xl border border-white/10 bg-black/40 px-3 transition-colors focus-within:border-[#d6ad60]">
+                  <div className="relative rounded-xl border border-white/10 bg-black/40 px-3 transition-colors focus-within:border-[#d6ad60]">
                     <Input
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       placeholder="••••••••"
                       value={password}
-                      onChange={(e) =>
-                        setPassword(e.target.value)
-                      }
-                      className="h-12 border-0 bg-transparent text-center text-lg text-white shadow-none focus-visible:ring-0"
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-12 border-0 bg-transparent pl-10 text-center text-lg text-white shadow-none focus-visible:ring-0"
                       dir="ltr"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((value) => !value)}
+                      aria-label={showPassword ? "مخفی کردن رمز عبور" : "نمایش رمز عبور"}
+                      aria-pressed={showPassword}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-gray-400 transition-colors hover:bg-white/5 hover:text-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
                 </div>
 
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="h-12 w-full rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#051118] shadow-[0_0_20px_rgba(214,173,96,0.3)] hover:opacity-90"
+                  className="h-12 w-full rounded-xl bg-[#d6ad60] text-sm font-bold text-[#051118]  hover:opacity-90"
                 >
                   {loading ? "در حال ورود..." : "ورود به حساب"}
                 </Button>
@@ -809,7 +747,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={handleSendOtp}
                   disabled={loading}
-                  className="h-12 w-full rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#051118] shadow-[0_0_20px_rgba(214,173,96,0.3)] hover:opacity-90"
+                  className="h-12 w-full rounded-xl bg-[#d6ad60] text-sm font-bold text-[#051118]  hover:opacity-90"
                 >
                   {loading ? "در حال ارسال..." : "دریافت کد ورود"}
                 </Button>
@@ -866,7 +804,7 @@ export default function LoginPage() {
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="h-12 w-full rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#051118] shadow-[0_0_20px_rgba(214,173,96,0.3)] hover:opacity-90"
+                  className="h-12 w-full rounded-xl bg-[#d6ad60] text-sm font-bold text-[#051118]  hover:opacity-90"
                 >
                   {loading ? "در حال بررسی..." : "ورود به حساب"}
                 </Button>
@@ -1066,7 +1004,9 @@ export default function LoginPage() {
   </div>
 </section>
 
-<PublicFooter />
+<div className="relative z-10">
+  <PublicFooter />
+</div>
 </main>
 
   );

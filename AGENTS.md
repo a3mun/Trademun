@@ -1,0 +1,49 @@
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
+
+Rules:
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+
+## UI/UX design system
+
+- For visual design, accessibility, typography, and responsive work, use the UI/UX Pro Max skill when installed for Codex: `npx ui-ux-pro-max-cli init --ai codex`.
+- Read `docs/UI_UX_DESIGN_SYSTEM.md` before changing UI. That document is the Trademun-specific brand override and source of truth for colors, surfaces, Persian typography, motion limits, RTL, and mobile behavior.
+- Preserve the existing component architecture and business logic. Do not introduce a second design system, new animation dependency, decorative blur/glow, or unapproved brand colors.
+- For signal cards and financial data, prioritize crisp price/signal legibility over decorative effects; honor `prefers-reduced-motion` and keep scroll/pointer work passive and frame-scheduled.
+
+## Deployment and release safety
+
+- Read `docs/PRODUCTION_DEPLOYMENT_FA.md` before preparing or executing a production release.
+- Never infer the deployment branch from the repository default branch. Use only the branch and exact commit explicitly approved for that release.
+- Do not deploy, merge a Draft PR, reset the production checkout, or modify production data without explicit user authorization.
+- Do not use `docker compose down --rmi all`, remove persistent volumes, or run destructive cleanup commands.
+- Before every production deployment, inspect and confirm with the user that the currently running API and Scheduler containers have the same image ID; stop if they differ. `deploy.sh` enforces this preflight before pulling changes.
+- Backend changes must rebuild and update `api` and `scheduler` together because they share one Docker image. Verify both containers use the same image ID after updating.
+- Frontend changes require a production build and a frontend service update.
+- Changes to `api/models.py`, `api/database.py`, migration files, or `docker-compose.yml` require manual review and a verified backup/deployment plan before production pull or deployment.
+- Never stage secrets, `.env`, production backups, runtime data, logs, or local test artifacts.
+- A successful CI run is not a substitute for production health checks and browser smoke tests. Record the exact commit, test results, service/image status, and remaining risks for every release.
+
+## Runtime, identity, and implementation conventions
+
+- Use timezone-aware UTC timestamps in Python: `datetime.now(timezone.utc)`; do not introduce `datetime.utcnow()`.
+- In Next.js 16, use the supported `proxy.ts` convention; do not reintroduce `middleware.ts`.
+- Do not add `build-essential` back to the root Dockerfile without a demonstrated need and a reviewed compatibility test; it was removed to avoid the known libc6 package conflict.
+- Keep user-facing product UI Persian and RTL, with English digits. Preserve the existing mobile-first responsive behavior and product design system.
+- Do not hardcode private phone numbers, server IPs, passwords, tokens, or login instructions in source code or admin guides. Use approved SSH aliases such as `ssh trademun` and role-based wording.
+- Do not add Claude, DeepSeek, ChatGPT, or another AI provider as a source-code author signature. When an explicit maintainer/product attribution is needed, use the project identity `Asemun`; preserve genuine provider names where they identify a real integration or user-selectable external service.
+- After source-code changes, run the relevant tests/build and update the Graphify project map when the local development environment is available.
+
+## Branch lifecycle for the current release
+
+- Keep the approved feature/release branch isolated while validating and deploying it; do not switch the production checkout or merge to `main` prematurely.
+- After successful production health checks and browser smoke tests, review and merge the approved release into `main` with explicit user authorization.
+- After the merge is verified, return the active working branch to `main` using a safe fast-forward workflow; preserve all local changes and server-side runtime files.

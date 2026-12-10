@@ -137,29 +137,72 @@ def extract_tgju(html):
 
 
 def fetch_iran_prices():
+    """
+    دریافت قیمت‌های ایران از AlanChand و TGJU.
+    پاسخ ناقص یک منبع نباید قیمت‌های معتبر همان پاسخ را حذف کند؛
+    داده‌های دو منبع ادغام می‌شوند و اولویت با AlanChand است.
+    برای قیمت‌های تکمیلی marquee، TGJU با یک درخواست کوتاه و بدون retry خوانده می‌شود.
+    """
     result = {
         "prices": {},
         "source": "None",
         "timestamp": datetime.now().strftime("%H:%M:%S"),
     }
-    html = fetch_html(ALANCHAND_URL)
-    if html:
-        prices = extract_alanchand(html)
-        if len(prices) >= 3:
-            result["prices"] = prices
+
+    alanchand_prices = extract_alanchand(fetch_html(ALANCHAND_URL))
+    valid_alanchand = {
+        key: value
+        for key, value in alanchand_prices.items()
+        if isinstance(value, (int, float)) and value > 0
+    }
+
+    required_prices = {"dollar", "geram18", "sekee"}
+    optional_marquee_prices = {"ons", "brent"}
+
+    # وقتی قیمت‌های اصلی کامل‌اند، فقط برای قیمت‌های تکمیلیِ غایب
+    # یک درخواست کوتاه TGJU می‌زنیم؛ خطای آن نباید قیمت‌های اصلی را مختل کند.
+    if required_prices.issubset(valid_alanchand):
+        missing_optional = optional_marquee_prices - valid_alanchand.keys()
+        if not missing_optional:
+            result["prices"] = valid_alanchand
             result["source"] = "AlanChand"
             return result
-    html = fetch_html(TGJU_URL)
-    if html:
-        prices = extract_tgju(html)
-        if len(prices) >= 3:
-            result["prices"] = prices
-            result["source"] = "TGJU"
-            return result
+
+        tgju_prices = extract_tgju(
+            fetch_html(TGJU_URL, timeout=2, retries=0)
+        )
+        valid_tgju = {
+            key: value
+            for key, value in tgju_prices.items()
+            if isinstance(value, (int, float)) and value > 0
+        }
+        merged = {**valid_tgju, **valid_alanchand}
+        result["prices"] = merged
+        result["source"] = "AlanChand + TGJU" if valid_tgju else "AlanChand"
+        return result
+
+    # اگر داده‌های اصلی AlanChand ناقص باشند، TGJU با fallback عادی تکمیل می‌کند.
+    tgju_prices = extract_tgju(fetch_html(TGJU_URL))
+    valid_tgju = {
+        key: value
+        for key, value in tgju_prices.items()
+        if isinstance(value, (int, float)) and value > 0
+    }
+
+    merged = {**valid_tgju, **valid_alanchand}
+    if merged:
+        sources = []
+        if valid_alanchand:
+            sources.append("AlanChand")
+        if valid_tgju:
+            sources.append("TGJU")
+        result["prices"] = merged
+        result["source"] = " + ".join(sources)
+    else:
+        logger.warning("[Fetcher] هیچ قیمت معتبری از AlanChand یا TGJU استخراج نشد")
+
     return result
 
-
-# ═══════════════════════════════════════════════════════════
 # سوییچ اصلی
 # ═══════════════════════════════════════════════════════════
 # ═══════════════════════════════════════════════════════════
@@ -373,10 +416,9 @@ def fetch_history_by_source(
     _tried.add(source)
 
     # ─── اگر این منبع از TF پشتیبانی نکند، به بعدی برو ───
-    # ⚠️ is_ohlcv_supported فقط قیدهای **قطعی** را می‌داند
-    #    (TSETMC روزانه، آبان‌تتر بدون OHLCV، والکس بدون ۳۰ دقیقه).
-    #    برای بقیه‌ی ترکیب‌ها درخواست واقعی فرستاده می‌شود و پاسخ
-    #    صرافی تصمیم می‌گیرد — چون پشتیبانی TF per-نماد است.
+    # ⚠️ قیدهای قطعی: TSETMC فقط روزانه، Tabdeal بدون OHLCV،
+    #    و Wallex در اتصال فعلی فقط ۱ ساعت و روزانه.
+    #    بازه‌های نامنطبق نیز پایین‌تر با timestamp واقعی رد می‌شوند.
     if not is_ohlcv_supported(tf_name, source):
         logger.debug(
             f"[Fetcher] {source} از «{tf_name}» OHLCV نمی‌دهد "

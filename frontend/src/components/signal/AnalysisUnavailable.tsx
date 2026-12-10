@@ -57,7 +57,7 @@ export function AnalysisUnavailable({
       : "border-border bg-muted/20 text-muted-foreground";
 
   return (
-    <Card className={tone}>
+    <Card className={`${tone} ${compact ? "h-full overflow-hidden" : ""}`}>
       <CardContent className={compact ? "p-3" : "py-6 text-center"}>
         <div
           className={`flex ${compact ? "items-start gap-2" : "flex-col items-center gap-3"}`}

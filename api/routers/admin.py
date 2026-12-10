@@ -12,7 +12,9 @@ import threading
 import time
 import sys
 import re
-from api.models import SignalLog, SiteStatsOverride, User
+import gc
+import json
+from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily
 from fastapi import Body
 from datetime import datetime, timezone
 from api.plans import PLANS, calculate_new_end_date
@@ -35,9 +37,9 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
-from api.config import BASE_DIR
+from api.config import BASE_DIR, settings
 from api.database import get_session, engine, is_sqlite
-from api.auth import require_admin
+from api.auth import is_valid_phone, normalize_phone, require_admin
 from api.models import (
     User,
     Subscription,
@@ -71,13 +73,31 @@ def _to_jalali_str(dt: datetime | None, include_time: bool = False) -> str:
         return "—"
 
 
-MAIN_ADMIN_PHONE = "09129630901"
 MAINTENANCE_FLAG = BASE_DIR / "data" / "maintenance.flag"
 
 
+def _main_admin_phone() -> str | None:
+    """اولین شماره معتبر در ADMIN_PHONES مدیر اصلی است؛ در نبود آن دسترسی مسدود می‌ماند."""
+    configured = (settings.ADMIN_PHONES or "").split(",")
+    for item in configured:
+        phone = normalize_phone(item.strip())
+        if is_valid_phone(phone):
+            return phone
+    return None
+
+
+def _is_main_admin(user: User | None) -> bool:
+    primary_phone = _main_admin_phone()
+    return bool(
+        user
+        and primary_phone
+        and normalize_phone(user.phone) == primary_phone
+    )
+
+
 def _require_main_admin(admin: User) -> None:
-    """محدودسازی عملیات حساس به مدیر اصلی."""
-    if not admin or admin.phone != MAIN_ADMIN_PHONE:
+    """محدودسازی عملیات حساس به مدیر اصلی؛ در نبود تنظیم معتبر fail-closed است."""
+    if not _is_main_admin(admin):
         raise HTTPException(
             status_code=403, detail="این عملیات فقط در اختیار مدیر اصلی است"
         )
@@ -330,6 +350,42 @@ async def get_system_health(
         else None
     )
 
+    scheduler_status = None
+    scheduler_status_path = BASE_DIR / "data" / "scheduler_status.json"
+    try:
+        if scheduler_status_path.is_file():
+            scheduler_status = json.loads(scheduler_status_path.read_text(encoding="utf-8"))
+            heartbeat = datetime.fromisoformat(scheduler_status["heartbeat_at"])
+            if heartbeat.tzinfo is None:
+                heartbeat = heartbeat.replace(tzinfo=timezone.utc)
+            scheduler_status["heartbeat_age_seconds"] = max(
+                0, int((datetime.now(timezone.utc) - heartbeat).total_seconds())
+            )
+            scheduler_status["healthy"] = scheduler_status["heartbeat_age_seconds"] <= 180
+        else:
+            scheduler_status = {"healthy": False, "heartbeat_age_seconds": None, "jobs": []}
+    except (OSError, ValueError, KeyError, TypeError):
+        scheduler_status = {"healthy": False, "heartbeat_age_seconds": None, "jobs": []}
+
+    notification_channels = {
+        "telegram_configured": bool(settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_CHAT_ID),
+        "bale_configured": bool(settings.BALE_BOT_TOKEN and settings.BALE_CHAT_ID),
+        "sending_enabled": str(settings.DISABLE_NOTIFICATIONS).lower() not in ("1", "true", "yes", "on"),
+    }
+
+    try:
+        from services.cache import (
+            data_cache, analysis_cache, quote_cache, negative_cache_stats
+        )
+        cache_stats = {
+            "market_data": data_cache.size(),
+            "analysis": analysis_cache.size(),
+            "quotes": quote_cache.size(),
+            **negative_cache_stats(),
+        }
+    except Exception:
+        cache_stats = None
+
     checks = {
         "api": {"ok": True, "label": "API"},
         "database": {"ok": db_ok, "label": "دیتابیس", "error": db_error},
@@ -338,6 +394,8 @@ async def get_system_health(
             "ok": latest_backup_age is not None and latest_backup_age < 7 * 86400,
             "label": "بک‌آپ",
         },
+        "scheduler": {"ok": bool(scheduler_status and scheduler_status.get("healthy")), "label": "Scheduler"},
+        "notifications": {"ok": notification_channels["telegram_configured"] and notification_channels["bale_configured"] and notification_channels["sending_enabled"], "label": "تنظیمات پیام‌رسان‌ها"},
     }
     return {
         "ok": db_ok and checks["disk"]["ok"],
@@ -361,6 +419,9 @@ async def get_system_health(
             "percent": round(disk.used * 100 / disk.total, 1) if disk.total else None,
         },
         "process": {"rss_bytes": process_rss},
+        "caches": cache_stats,
+        "scheduler": scheduler_status,
+        "notifications": notification_channels,
         "host": {
             "uptime_seconds": (
                 int(uptime_seconds) if uptime_seconds is not None else None
@@ -378,90 +439,65 @@ async def get_system_health(
     }
 
 
+@router.post("/memory/cleanup")
+async def cleanup_expired_memory(admin: User = Depends(require_admin)):
+    """Remove expired cache entries only; preserve active caches and running work."""
+    _require_main_admin(admin)
+
+    def read_memory():
+        try:
+            status = Path("/proc/self/status").read_text()
+            match = re.search(r"^VmRSS:\s+(\d+)\s+kB", status, re.M)
+            return int(match.group(1)) * 1024 if match else None
+        except OSError:
+            return None
+
+    before_rss = read_memory()
+    from services.cache import cleanup_expired_caches
+
+    cache_report = cleanup_expired_caches()
+    collected = gc.collect()
+    after_rss = read_memory()
+    return {
+        "ok": True,
+        "message": "فقط ورودی‌های منقضی‌شده پاک‌سازی شدند؛ داده‌های فعال دست‌نخورده ماندند.",
+        "cache": cache_report,
+        "garbage_collected": collected,
+        "process_rss_before_bytes": before_rss,
+        "process_rss_after_bytes": after_rss,
+        "rss_change_bytes": (
+            after_rss - before_rss
+            if before_rss is not None and after_rss is not None else None
+        ),
+    }
+
+
 # ═══════════════════════════════════════════════════════════
 # ۱. بک‌آپ
 # ═══════════════════════════════════════════════════════════
 @router.get("/backup")
 async def backup_database(admin: User = Depends(require_admin)):
-    # ⬅️ تاریخ شمسی به وقت تهران
+    _require_main_admin(admin)
+    from services.backup import create_compressed_database_backup
+
     now_tehran = datetime.now(ZoneInfo("Asia/Tehran"))
-    jalali = jdatetime.datetime.fromgregorian(datetime=now_tehran)
-    timestamp = jalali.strftime("%Y%m%d_%H%M%S")
-
+    timestamp = now_tehran.strftime("%Y%m%d_%H%M%S")
     backup_dir = BASE_DIR / "data" / "backups"
-    backup_dir.mkdir(parents=True, exist_ok=True)
-
-    raw_backup_path = None
-    compressed_path = None
-
     try:
-        if is_sqlite:
-            db_path = BASE_DIR / "data" / "trademun.db"
-            if not db_path.exists():
-                raise HTTPException(status_code=404, detail="فایل دیتابیس یافت نشد")
-            raw_backup_path = backup_dir / f"backup_raw_{timestamp}.db"
-            shutil.copy2(db_path, raw_backup_path)
-            ext = "db"
-        else:
-            raw_backup_path = backup_dir / f"backup_raw_{timestamp}.sql"
-            user = engine.url.username
-            dbname = engine.url.database
-            password = engine.url.password or ""
-            host = engine.url.host or "localhost"
-            port = engine.url.port or 5432
-
-            env = os.environ.copy()
-            env["PGPASSWORD"] = password
-
-            cmd = [
-                "pg_dump",
-                "-h",
-                host,
-                "-p",
-                str(port),
-                "-U",
-                user,
-                "--clean",
-                "--if-exists",
-                dbname,
-            ]
-
-            with open(raw_backup_path, "wb") as f:
-                result = subprocess.run(cmd, stdout=f, stderr=subprocess.PIPE, env=env)
-
-            if result.returncode != 0:
-                raise HTTPException(
-                    status_code=500, detail=f"خطای pg_dump: {result.stderr.decode()}"
-                )
-            ext = "sql"
-
-        compressed_path = backup_dir / f"Trademun_Backup_{timestamp}.{ext}.gz"
-        with open(raw_backup_path, "rb") as f_in:
-            with gzip.open(compressed_path, "wb") as f_out:
-                shutil.copyfileobj(f_in, f_out)
-
-        if raw_backup_path.exists():
-            os.remove(raw_backup_path)
-
+        archive_path = create_compressed_database_backup(
+            BASE_DIR, backup_dir, engine, is_sqlite, timestamp
+        )
         return {
             "ok": True,
-            "message": "بک‌آپ با موفقیت ساخته شد",
-            "name": compressed_path.name,
-            "size": compressed_path.stat().st_size,
+            "name": archive_path.name,
+            "size": archive_path.stat().st_size,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
-
-    except Exception as e:
-        if raw_backup_path and raw_backup_path.exists():
-            os.remove(raw_backup_path)
-        if compressed_path and compressed_path.exists():
-            os.remove(compressed_path)
-        raise HTTPException(status_code=500, detail=f"خطای بک‌آپ: {str(e)}")
+    except Exception as exc:
+        logger.exception("Manual database backup failed")
+        raise HTTPException(status_code=500, detail=f"خطای بک‌آپ: {type(exc).__name__}")
 
 
-# ═══════════════════════════════════════════════════════════
-# ۲. بازیابی
-# ═══════════════════════════════════════════════════════════
 @router.post("/backups/restore")
 async def restore_backup(
     file: UploadFile = File(...), admin: User = Depends(require_admin)
@@ -1174,8 +1210,7 @@ async def make_user_admin(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
@@ -1191,12 +1226,11 @@ async def remove_user_admin(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
-    if user.phone == MAIN_ADMIN_PHONE:
+    if _is_main_admin(user):
         raise HTTPException(status_code=400, detail="نمی‌توانید ادمین اصلی را حذف کنید")
     user.is_admin = False
     session.add(user)
@@ -1211,13 +1245,12 @@ async def delete_user(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
 
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
-    if user.phone == MAIN_ADMIN_PHONE:
+    if _is_main_admin(user):
         raise HTTPException(status_code=400, detail="نمی‌توانید ادمین اصلی را حذف کنید")
 
     if not hard_delete:
@@ -2031,6 +2064,109 @@ async def reject_refund(
 # ═══════════════════════════════════════════════════════════
 # 🔴 آمار کلی پنل ادمین
 # ═══════════════════════════════════════════════════════════
+
+class FooterSettingsUpdate(BaseModel):
+    version: str
+    update_date: str
+
+
+FOOTER_DEFAULTS = {
+    "version": "V2.1.02",
+    "update_date": "۱۴۰۵/۰۹/۱۸",
+}
+
+
+@router.get("/footer-settings")
+async def get_footer_settings(session: Session = Depends(get_session)):
+    """Public, read-only footer metadata; values are persisted in the database."""
+    rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.in_(FOOTER_DEFAULTS.keys()))
+    ).all()
+    stored = {row.key: row.value for row in rows}
+    return {
+        "version": stored.get("version") or FOOTER_DEFAULTS["version"],
+        "update_date": stored.get("update_date") or FOOTER_DEFAULTS["update_date"],
+    }
+
+
+@router.post("/footer-settings")
+async def update_footer_settings(
+    req: FooterSettingsUpdate,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    version = req.version.strip()
+    update_date = req.update_date.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,31}", version):
+        raise HTTPException(status_code=400, detail="قالب شماره نسخه معتبر نیست")
+    if not re.fullmatch(r"[0-9۰-۹]{4}/[0-9۰-۹]{2}/[0-9۰-۹]{2}", update_date):
+        raise HTTPException(status_code=400, detail="تاریخ باید به‌شکل سال/ماه/روز وارد شود")
+
+    for key, value in (("version", version), ("update_date", update_date)):
+        row = session.exec(select(SiteSetting).where(SiteSetting.key == key)).first()
+        if row:
+            row.value = value
+            row.updated_by = admin.phone
+            row.updated_at = datetime.now(timezone.utc)
+        else:
+            row = SiteSetting(key=key, value=value, updated_by=admin.phone)
+        session.add(row)
+
+    session.commit()
+    return {"ok": True, "version": version, "update_date": update_date}
+
+
+@router.get("/traffic-stats")
+async def get_traffic_stats(
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Return coarse site traffic totals; no visitor-level records are exposed."""
+    now = datetime.now(timezone.utc)
+    online_cutoff = now - timedelta(minutes=5)
+    online_users = (
+        session.exec(
+            select(func.count(User.id))
+            .where(User.is_active == True)
+            .where(User.last_seen_at >= online_cutoff)
+        ).one()
+        or 0
+    )
+
+    tehran_today = datetime.now(ZoneInfo("Asia/Tehran")).date()
+    tehran_yesterday = tehran_today - timedelta(days=1)
+    today_row = session.get(SiteTrafficDaily, tehran_today)
+    yesterday_row = session.get(SiteTrafficDaily, tehran_yesterday)
+
+    # Seven-day aggregate trend; no visitor-level or identifying data is queried.
+    trend_start = tehran_today - timedelta(days=6)
+    trend_rows = session.exec(
+        select(SiteTrafficDaily)
+        .where(SiteTrafficDaily.visit_date >= trend_start)
+        .where(SiteTrafficDaily.visit_date <= tehran_today)
+        .order_by(SiteTrafficDaily.visit_date)
+    ).all()
+    trend_by_date = {row.visit_date: int(row.page_views or 0) for row in trend_rows}
+    daily = [
+        {
+            "date": (trend_start + timedelta(days=offset)).isoformat(),
+            "page_views": trend_by_date.get(trend_start + timedelta(days=offset), 0),
+        }
+        for offset in range(7)
+    ]
+
+    return {
+        "ok": True,
+        "online_users": int(online_users),
+        "page_views_today": int(today_row.page_views if today_row else 0),
+        "page_views_yesterday": int(yesterday_row.page_views if yesterday_row else 0),
+        "date": tehran_today.isoformat(),
+        "online_window_minutes": 5,
+        "daily": daily,
+        "page_views_last_7_days": sum(day["page_views"] for day in daily),
+    }
+
+
 @router.get("/dashboard-stats")
 async def get_dashboard_stats(
     admin: User = Depends(require_admin),
@@ -2087,8 +2223,7 @@ async def activate_user(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")

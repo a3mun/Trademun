@@ -20,16 +20,18 @@ from fastapi import Request
 from sqlmodel import Session
 from api.database import engine
 from api.models import User
-from sqlalchemy import update
-from datetime import datetime, timezone
+from sqlalchemy import update, or_
+from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from api.routers import economic_calendar
+from api.routers import analytics
 from api.config import settings
 from api.database import init_db, migrate_db
 from api.routers import admin, subscription
 from api.routers import admin_ws
+from api.routers import notifications as notifications_router
 from api.routers import tickets
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -151,20 +153,28 @@ async def update_last_seen(request: Request, call_next):
         try:
             from api.auth import decode_token
             from api.models import User
-            from sqlalchemy import update
-            from datetime import datetime, timezone
+            from sqlalchemy import update, or_
+            from datetime import datetime, timezone, timedelta
 
             token = auth_header.split(" ")[1]
             payload = decode_token(token)
             if payload and "sub" in payload:
                 phone = payload["sub"]
+                now = datetime.now(timezone.utc)
                 with Session(engine) as session:
-                    session.exec(
+                    result = session.exec(
                         update(User)
                         .where(User.phone == phone)
-                        .values(last_seen_at=datetime.now(timezone.utc))
+                        .where(
+                            or_(
+                                User.last_seen_at.is_(None),
+                                User.last_seen_at < now - timedelta(seconds=60),
+                            )
+                        )
+                        .values(last_seen_at=now)
                     )
-                    session.commit()
+                    if result.rowcount:
+                        session.commit()
         except Exception as e:
             # 🔴 این خط رو موقتاً نگه دار تا اگه خطایی بود ببینیم
             print(f"Middleware error: {e}")
@@ -227,11 +237,13 @@ app.include_router(auth_router.router)
 app.include_router(subscription.router)
 app.include_router(admin.router)
 app.include_router(admin_ws.router)
+app.include_router(notifications_router.router)
 app.include_router(tickets.router)
 app.include_router(extension.router)
 app.include_router(share.router)
 app.include_router(ai.router)
 app.include_router(economic_calendar.router)
+app.include_router(analytics.router)
 
 # ═══════════════════════════════════════════════════════════
 # Mount WebSocket

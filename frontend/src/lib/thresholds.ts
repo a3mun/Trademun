@@ -63,7 +63,7 @@ export function getStrategyMinVotes(
  * آستانه‌ها (بدون min_conf):
  *   golden ≥85
  *   strong ≥70
- *   normal ≥45
+ *   normal ≥50
  *   weak ≥25
  *   neutral <25
  */
@@ -78,7 +78,7 @@ export function getConfidenceLevel(
   }
   if (confidence >= 85) return "golden";
   if (confidence >= 70) return "strong";
-  if (confidence >= 45) return "normal";
+  if (confidence >= 50) return "normal";
   if (confidence >= 25) return "weak";
   return "neutral";
 }

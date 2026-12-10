@@ -28,7 +28,7 @@ export interface SourceMeta {
   hasUsdt: boolean;
   /** آیا بازار تومانی دارد؟ */
   hasIrt: boolean;
-  /** تایم‌فریم‌های قطعاً پشتیبانی‌نشده (بقیه fallback می‌شوند) */
+  /** تایم‌فریم‌هایی که برای تحلیل مستقیم از این منبع معتبر نیستند */
   unsupportedTfs?: string[];
   /** نکته‌ی نمایشی */
   note?: string;
@@ -73,8 +73,8 @@ export const SOURCE_META: SourceMeta[] = [
     hasOhlcv: true,
     hasUsdt: true,
     hasIrt: true,
-    unsupportedTfs: ["۳۰ دقیقه"],
-    note: "فقط تایم فریم یک ساعت و روزانه معتبر است",
+    unsupportedTfs: ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"],
+    note: "فقط تایم‌فریم‌های یک ساعت و روزانه معتبرند",
   },
   {
     value: "tabdeal",
@@ -243,7 +243,6 @@ export function sourceSupportsPair(source: string, ticker: string): boolean {
     return (
       upper === "XAU-USD" ||
       upper === "XAG-USD" ||
-      upper === "USOIL-USD" ||
       upper === "UKOIL-USD" ||
       upper === "DXY-USD" ||
       upper === "US500-USD" ||
@@ -251,8 +250,11 @@ export function sourceSupportsPair(source: string, ticker: string): boolean {
       upper === "USTEC-USD" ||
       upper === "EUR-USD" ||
       upper === "DE30-USD" ||
-      // 🟢 BTC-USD: برای مقایسه قیمت جهانی
-      (upper === "BTC-USD" && meta.hasUsdt)
+      // BTC-USD is the Biquote BTCUSDT instrument; BTCUSD-USD is the dollar-quoted pair.
+      (upper === "BTC-USD" && meta.hasUsdt) ||
+      upper === "BTCUSD-USD" ||
+      // نمادهای رمزارزی پویا از کاتالوگ مشترک Biquote نیز با منبع جهانی تحلیل می‌شوند.
+      upper.endsWith("-USD")
     );
   }
   

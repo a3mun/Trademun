@@ -63,6 +63,7 @@ import Link from "next/link";
 import { RestoreGuide } from "@/components/admin/RestoreGuide";
 // 🔴 فاز ۱۴.۹.۱۲ — راستی‌آزمایی
 import { BacktestStats } from "@/components/backtest/BacktestStats";
+import { NotificationBroadcastPanel } from "@/components/admin/NotificationBroadcastPanel";
 
 const getPlanNameFa = (plan: string) => {
   const map: Record<string, string> = {
@@ -106,17 +107,17 @@ const formatFaDateTime = (iso: string | null) => {
 const statusDot = (status: string) => {
   switch (status) {
     case "active":
-      return "bg-green-500 shadow-[0_0_8px_#22c55e]";
+      return "bg-green-500";
     case "free_active":
-      return "bg-yellow-500 shadow-[0_0_8px_#eab308]";
+      return "bg-yellow-500";
     case "expired":
-      return "bg-red-500 shadow-[0_0_8px_#ef4444]";
+      return "bg-red-500";
     case "reserved":
-      return "bg-yellow-500 shadow-[0_0_8px_#eab308]";
+      return "bg-yellow-500";
     case "free":
       return "bg-red-500/60";
     case "admin":
-      return "bg-blue-500 shadow-[0_0_8px_#3b82f6]";
+      return "bg-blue-500";
     default:
       return "bg-gray-500";
   }
@@ -188,7 +189,8 @@ type TabKey =
   | "zibal"
   | "refunds"
   | "verification"
-  | "pricing"; // 🔴 این خط باید حتماً باشه
+  | "pricing"
+  | "broadcasts";
 
 
 // 🔴 تابع تشخیص دستگاه و مرورگر
@@ -258,6 +260,16 @@ export default function AdminPage() {
     "all" | "active" | "expired" | "inactive"
   >("all");
   const [stats, setStats] = useState<any>(null);
+  const [trafficStats, setTrafficStats] = useState<any>(null);
+  const [footerVersion, setFooterVersion] = useState("V2.1.02");
+  const [footerUpdateDate, setFooterUpdateDate] = useState("۱۴۰۵/۰۹/۱۸");
+  const [footerSettingsLoading, setFooterSettingsLoading] = useState(false);
+  const [footerSettingsSaving, setFooterSettingsSaving] = useState(false);
+  const trafficDaily: Array<{ date: string; page_views: number }> =
+    Array.isArray(trafficStats?.daily) ? trafficStats.daily : [];
+  const maxTrafficViews = Math.max(1, ...trafficDaily.map((day) => Number(day.page_views) || 0));
+  const trafficViews7d = trafficDaily.reduce((total, day) => total + (Number(day.page_views) || 0), 0);
+  const trafficAverage7d = trafficDaily.length ? Math.round(trafficViews7d / trafficDaily.length) : 0;
 
   // 🔴 فاز ۱۴.۹.۱۲ — کنترل آمار نمایشی
   const [siteStats, setSiteStats] = useState<any>(null);
@@ -343,9 +355,18 @@ export default function AdminPage() {
   const [systemHealth, setSystemHealth] = useState<any>(null);
   const [systemHealthLoading, setSystemHealthLoading] = useState(false);
   const [systemHealthError, setSystemHealthError] = useState("");
+  const [cacheCleanupLoading, setCacheCleanupLoading] = useState(false);
+  const [cacheCleanupReport, setCacheCleanupReport] = useState<any>(null);
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
   const token = getToken();
+  const cacheChartItems = [
+    { label: "داده بازار", value: Number(systemHealth?.caches?.market_data || 0), color: "bg-sky-400" },
+    { label: "تحلیل", value: Number(systemHealth?.caches?.analysis || 0), color: "bg-violet-400" },
+    { label: "قیمت‌ها", value: Number(systemHealth?.caches?.quotes || 0), color: "bg-amber-400" },
+    { label: "کش منفی", value: Number(systemHealth?.caches?.total || 0), color: "bg-rose-400" },
+  ];
+  const cacheChartMax = Math.max(1, ...cacheChartItems.map((item) => item.value));
 
   const fetchTicketStats = async () => {
     try {
@@ -399,13 +420,85 @@ export default function AdminPage() {
   };
 
   
-    const fetchStats = async () => {
+  const handleSafeMemoryCleanup = async () => {
+    if (!window.confirm("فقط ورودی‌های منقضی‌شده کش پاک می‌شوند؛ داده‌های فعال و پردازش‌های در حال اجرا حفظ خواهند شد. ادامه می‌دهید؟")) return;
+    setCacheCleanupLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/admin/memory/cleanup`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "پاک‌سازی ناموفق بود");
+      setCacheCleanupReport(data);
+      await fetchSystemHealth(true);
+    } catch (err: any) {
+      alert(err.message || "خطا در پاک‌سازی حافظه");
+    } finally {
+      setCacheCleanupLoading(false);
+    }
+  };
+
+  const fetchTrafficStats = async () => {
+    try {
+      const res = await fetch(apiUrl + "/admin/traffic-stats", {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      if (res.ok) setTrafficStats(await res.json());
+    } catch {}
+  };
+
+  const fetchFooterSettings = async () => {
+    setFooterSettingsLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/admin/footer-settings`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "دریافت تنظیمات فوتر ناموفق بود");
+      setFooterVersion(data.version || "V2.1.02");
+      setFooterUpdateDate(data.update_date || "۱۴۰۵/۰۹/۱۸");
+    } catch (err: any) {
+      alert(err.message || "خطا در دریافت تنظیمات فوتر");
+    } finally {
+      setFooterSettingsLoading(false);
+    }
+  };
+
+  const saveFooterSettings = async () => {
+    setFooterSettingsSaving(true);
+    try {
+      const res = await fetch(`${apiUrl}/admin/footer-settings`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ version: footerVersion, update_date: footerUpdateDate }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "ذخیره تنظیمات فوتر ناموفق بود");
+      setFooterVersion(data.version);
+      setFooterUpdateDate(data.update_date);
+      alert("تنظیمات نسخه و تاریخ فوتر ذخیره شد.");
+    } catch (err: any) {
+      alert(err.message || "خطا در ذخیره تنظیمات فوتر");
+    } finally {
+      setFooterSettingsSaving(false);
+    }
+  };
+
+  const fetchStats = async () => {
     try {
       const res = await fetch(`${apiUrl}/admin/dashboard-stats`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) setStats(await res.json());
     } catch {}
+    void fetchTrafficStats();
+    void fetchFooterSettings();
   };
 
 
@@ -1318,7 +1411,7 @@ const handleDeleteSub = async (subId: number) => {
   ).length;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#030712] text-white">
+    <div data-responsive-scope="admin" className="flex min-h-screen min-w-0 flex-col bg-[#030712] text-white">
       <div className="pointer-events-none fixed left-4 right-4 top-20 z-[100] flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-96">
         <AnimatePresence>
           {notifications.map((n, idx) => (
@@ -1363,7 +1456,7 @@ const handleDeleteSub = async (subId: number) => {
       </div>
 
       <Header />
-      <main className="container mx-auto max-w-6xl flex-1 space-y-5 p-4 py-8">
+      <main className="container mx-auto w-full min-w-0 max-w-6xl flex-1 space-y-5 p-4 py-8">
         {/* ═══ هدر ═══ */}
         <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
           <div className="flex items-center gap-3">
@@ -1603,12 +1696,12 @@ const handleDeleteSub = async (subId: number) => {
             const swipe = offset.x;
             if (swipe < -50) {
               // سوایپ به چپ
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "verification"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification"];
               const idx = tabs.indexOf(activeTab);
               if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
             } else if (swipe > 50) {
               // سوایپ به راست
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "verification"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification"];
               const idx = tabs.indexOf(activeTab);
               if (idx > 0) setActiveTab(tabs[idx - 1]);
             }
@@ -1668,7 +1761,7 @@ const handleDeleteSub = async (subId: number) => {
             >
               <RefreshCw className="h-4 w-4" />
               <span className="hidden sm:inline">عودت‌ها</span>
-              {pendingRefundCount > 0 && <span className="absolute -top-1 -left-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-500 px-1 text-[9px] font-bold text-white shadow-[0_0_12px_rgba(168,85,247,0.55)]">{pendingRefundCount > 99 ? "99+" : pendingRefundCount}</span>}
+              {pendingRefundCount > 0 && <span className="absolute -top-1 -left-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-500 px-1 text-[9px] font-bold text-white">{pendingRefundCount > 99 ? "99+" : pendingRefundCount}</span>}
             </Button>
             <Button
               variant="ghost"
@@ -1706,6 +1799,15 @@ const handleDeleteSub = async (subId: number) => {
               <Wrench className="h-4 w-4" />
               <span className="hidden sm:inline">ابزارها</span>
             </Button>
+            <Button
+              variant={activeTab === "broadcasts" ? "default" : "ghost"}
+              onClick={() => setActiveTab("broadcasts")}
+              className={"shrink-0 gap-2 " + (activeTab === "broadcasts" ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90" : "text-gray-400 hover:bg-white/5 hover:text-white")}
+            >
+              <Bell className="h-4 w-4" />
+              <span className="hidden sm:inline">پیام عمومی</span>
+            </Button>
+
             {/* 🔴 فاز ۱۴.۹.۱۲ — راستی‌آزمایی */}
             <Button
               variant={activeTab === "verification" ? "default" : "ghost"}
@@ -1872,7 +1974,7 @@ const handleDeleteSub = async (subId: number) => {
                             <div className="flex items-center gap-2">
                               <span
                                 className={`h-2 w-2 rounded-full ${
-                                  isUserOnline(u.last_seen_at) ? "bg-green-500 shadow-[0_0_5px_#22c55e]" : "bg-gray-500"
+                                  isUserOnline(u.last_seen_at) ? "bg-green-500" : "bg-gray-500"
                                 }`}
                                 title={isUserOnline(u.last_seen_at) ? "آنلاین" : "آفلاین"}
                               />
@@ -2309,6 +2411,111 @@ const handleDeleteSub = async (subId: number) => {
         {/* ═══ تب tools ═══ */}
         {activeTab === "tools" && (
           <div className="space-y-4">
+            <section className="rounded-xl border border-white/10 bg-[#0b151f] p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#d6ad60]">بازدید و وضعیت کاربران</h3>
+                  <p className="mt-1 text-[10px] text-gray-500">آمار تجمیعی روزانه بر اساس ساعت تهران</p>
+                </div>
+                <Button size="sm" variant="outline" onClick={fetchTrafficStats} className="h-8 gap-1 border-white/10 text-gray-300">
+                  <RotateCcw className="h-3 w-3" /> بروزرسانی
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
+                  <p className="text-[10px] text-gray-500">کاربران واردشده فعال</p>
+                  <p className="mt-1 text-2xl font-bold text-emerald-400">{Number(trafficStats?.online_users || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
+                  <p className="mt-1 text-[9px] text-gray-500">فعالیت ثبت‌شده در 5 دقیقه اخیر</p>
+                </div>
+                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
+                  <p className="text-[10px] text-gray-500">بازدید صفحات امروز</p>
+                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_today || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
+                  <p className="mt-1 text-[9px] text-gray-500">{trafficStats?.date || "—"}</p>
+                </div>
+                <div className="rounded-lg border border-white/5 bg-black/20 p-3">
+                  <p className="text-[10px] text-gray-500">بازدید صفحات دیروز</p>
+                  <p className="mt-1 text-2xl font-bold text-white">{Number(trafficStats?.page_views_yesterday || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
+                  <p className="mt-1 text-[9px] text-gray-500">مجموع بازدیدهای ثبت‌شده</p>
+                </div>
+              </div>
+              <div className="mt-3 rounded-lg border border-white/5 bg-black/20 p-3">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold text-gray-200">روند بازدید ۷ روز اخیر</p>
+                    <p className="mt-1 text-[9px] text-gray-500">مجموع: {trafficViews7d.toLocaleString("fa-IR-u-nu-latn")} · میانگین روزانه: {trafficAverage7d.toLocaleString("fa-IR-u-nu-latn")}</p>
+                  </div>
+                  <span className="text-[9px] text-gray-500">بر اساس روز تهران</span>
+                </div>
+                {trafficDaily.length ? (
+                  <div className="flex h-32 items-end justify-between gap-2">
+                    {trafficDaily.map((day) => {
+                      const views = Number(day.page_views) || 0;
+                      const barHeight = Math.max(4, Math.round((views / maxTrafficViews) * 100));
+                      const label = new Date(`${day.date}T12:00:00`).toLocaleDateString("fa-IR-u-nu-latn", { day: "2-digit", month: "2-digit" });
+                      return (
+                        <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                          <span className="num text-[9px] text-gray-400">{views.toLocaleString("fa-IR-u-nu-latn")}</span>
+                          <div className="flex h-20 w-full items-end rounded-t bg-white/[0.03]">
+                            <div className="w-full rounded-t bg-[#d6ad60]/75 transition-all" style={{ height: `${barHeight}%` }} />
+                          </div>
+                          <span className="text-[9px] text-gray-500">{label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="py-5 text-center text-[10px] text-gray-500">هنوز داده‌ای برای نمایش روند هفتگی ثبت نشده است.</p>
+                )}
+              </div>
+              <p className="mt-3 text-[9px] leading-5 text-gray-500">برای حفظ حریم خصوصی، فقط تعداد کل بازدید صفحات ذخیره می‌شود؛ IP، شماره کاربر، شناسه بازدیدکننده و User-Agent ثبت نمی‌شوند. بازدیدهای پنل مدیریت در این آمار محاسبه نمی‌شوند.</p>
+            </section>
+
+            <section className="rounded-xl border border-white/10 bg-[#0b151f] p-4 shadow-sm">
+              <div className="mb-3">
+                <h3 className="text-sm font-bold text-[#d6ad60]">مدیریت نسخه و تاریخ انتشار</h3>
+                <p className="mt-1 text-[10px] text-gray-500">این اطلاعات پس از ذخیره از طریق API در فوتر سایت نمایش داده می‌شوند و برای تغییر آن‌ها نیازی به انتشار مجدد فرانت‌اند نیست.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="footer-version" className="text-xs text-gray-300">شماره نسخه نرم‌افزار</label>
+                  <Input
+                    id="footer-version"
+                    value={footerVersion}
+                    onChange={(e) => setFooterVersion(e.target.value)}
+                    placeholder="مثلاً V2.1.02"
+                    dir="ltr"
+                    className="border-white/10 bg-black/20 text-left"
+                    disabled={footerSettingsLoading || footerSettingsSaving}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="footer-update-date" className="text-xs text-gray-300">تاریخ انتشار / به‌روزرسانی</label>
+                  <Input
+                    id="footer-update-date"
+                    value={footerUpdateDate}
+                    onChange={(e) => setFooterUpdateDate(e.target.value)}
+                    placeholder="مثلاً ۱۴۰۵/۰۹/۱۸"
+                    className="border-white/10 bg-black/20"
+                    disabled={footerSettingsLoading || footerSettingsSaving}
+                  />
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={saveFooterSettings}
+                  disabled={footerSettingsLoading || footerSettingsSaving || !footerVersion.trim() || !footerUpdateDate.trim()}
+                  className="gap-2 bg-[#d6ad60] font-semibold text-[#101827] hover:bg-[#d6ad60]/90"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {footerSettingsSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+                </Button>
+                <span className="text-[10px] text-gray-500">
+                  {footerSettingsLoading ? "در حال دریافت مقادیر فعلی..." : "مقادیر فعلی فوتر هنگام بارگذاری خوانده می‌شوند."}
+                </span>
+              </div>
+            </section>
+
             <div className="rounded-xl border border-white/10 bg-[#0b151f] p-4 shadow-sm backdrop-blur-sm">
               <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                 <h3 className="flex items-center gap-2 text-base font-bold text-[#d6ad60]">
@@ -2465,10 +2672,24 @@ const handleDeleteSub = async (subId: number) => {
                   </h3>
                   <p className="mt-1 text-[10px] text-gray-500">اطلاعات فقط‌خواندنی؛ بروزرسانی خودکار هر ۳۰ ثانیه</p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => fetchSystemHealth()} disabled={systemHealthLoading} className="h-8 gap-2 border-white/10 text-xs">
-                  <RefreshCw className={`h-3.5 w-3.5 ${systemHealthLoading ? "animate-spin" : ""}`} /> بروزرسانی
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={handleSafeMemoryCleanup} disabled={cacheCleanupLoading} className="h-8 gap-2 border-emerald-500/30 text-xs text-emerald-300">
+                    <RefreshCw className={`h-3.5 w-3.5 ${cacheCleanupLoading ? "animate-spin" : ""}`} />
+                    {cacheCleanupLoading ? "در حال پاک‌سازی..." : "پاک‌سازی امن حافظه"}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => fetchSystemHealth()} disabled={systemHealthLoading} className="h-8 gap-2 border-white/10 text-xs">
+                    <RefreshCw className={`h-3.5 w-3.5 ${systemHealthLoading ? "animate-spin" : ""}`} /> بروزرسانی
+                  </Button>
+                </div>
               </div>
+              {cacheCleanupReport && (
+                <div className="mb-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-gray-300">
+                  <p className="font-bold text-emerald-300">{cacheCleanupReport.message}</p>
+                  <p className="mt-1">تعداد ورودی‌های منقضی پاک‌شده: <b>{cacheCleanupReport.cache?.total_removed ?? 0}</b> · اشیای جمع‌آوری‌شده: <b>{cacheCleanupReport.garbage_collected ?? 0}</b></p>
+                  <p className="mt-1 text-gray-400">حافظه پردازش قبل: {formatBytes(cacheCleanupReport.process_rss_before_bytes)} · بعد: {formatBytes(cacheCleanupReport.process_rss_after_bytes)}</p>
+                  <p className="mt-1 text-[10px] text-gray-500">کاهش RSS تضمین‌شده نیست؛ آزادسازی حافظه به مدیریت حافظه پایتون و سیستم‌عامل بستگی دارد.</p>
+                </div>
+              )}
               {systemHealthError && (
                 <div className="mb-3 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-300">{systemHealthError}</div>
               )}
@@ -2476,12 +2697,14 @@ const handleDeleteSub = async (subId: number) => {
                 <div className="py-8 text-center text-xs text-gray-500">در حال دریافت اطلاعات سیستم...</div>
               ) : systemHealth ? (
                 <>
-                  <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+                  <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
                     {[
                       { key: "api", label: "API", value: systemHealth.checks?.api?.ok, detail: "سرویس فعلی" },
                       { key: "database", label: "دیتابیس", value: systemHealth.checks?.database?.ok, detail: systemHealth.checks?.database?.ok ? "پاسخ SELECT 1 موفق" : "اتصال ناموفق" },
                       { key: "disk", label: "فضای دیسک", value: systemHealth.checks?.disk?.ok, detail: `${formatBytes(systemHealth.disk?.free_bytes)} آزاد` },
                       { key: "backup", label: "بک‌آپ", value: systemHealth.checks?.backup?.ok, detail: systemHealth.backups?.latest_name ? `آخرین بک‌آپ: ${formatDuration(systemHealth.backups?.latest_age_seconds)}` : "بک‌آپ ثبت نشده" },
+                      { key: "scheduler", label: "Scheduler", value: systemHealth.checks?.scheduler?.ok, detail: systemHealth.scheduler?.last_job_id ? `آخرین کار: ${systemHealth.scheduler.last_job_id}` : "هنوز heartbeat دریافت نشده" },
+                      { key: "notifications", label: "تنظیمات پیام‌رسان", value: systemHealth.checks?.notifications?.ok, detail: `تلگرام: ${systemHealth.notifications?.telegram_configured ? "تنظیم" : "تنظیم‌نشده"} · بله: ${systemHealth.notifications?.bale_configured ? "تنظیم" : "تنظیم‌نشده"} · ارسال: ${systemHealth.notifications?.sending_enabled ? "فعال" : "خاموش"}` },
                     ].map((item) => (
                       <div key={item.key} className={`rounded-lg border p-3 ${item.value ? "border-emerald-500/20 bg-emerald-500/5" : "border-amber-500/20 bg-amber-500/5"}`}>
                         <div className="flex items-center justify-between gap-2">
@@ -2492,6 +2715,28 @@ const handleDeleteSub = async (subId: number) => {
                         <p className="mt-1 truncate text-[9px] text-gray-500">{item.detail}</p>
                       </div>
                     ))}
+                  </div>
+                  <div className="mb-3 rounded-lg border border-white/5 bg-black/20 p-3">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-gray-200">نمودار توزیع ورودی‌های کش</h4>
+                        <p className="mt-1 text-[9px] text-gray-500">مقایسه تعداد ورودی‌های فعلی؛ این نمودار روند تاریخی نیست.</p>
+                      </div>
+                      <span className="text-[10px] text-gray-400">۴ بخش</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {cacheChartItems.map((item) => (
+                        <div key={item.label}>
+                          <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
+                            <span className="text-gray-400">{item.label}</span>
+                            <b className="text-white">{item.value.toLocaleString("fa-IR")}</b>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                            <div className={`h-full rounded-full ${item.color} transition-all duration-500`} style={{ width: `${Math.min(100, (item.value / cacheChartMax) * 100)}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div className="rounded-lg border border-white/5 bg-black/20 p-3">
@@ -2507,6 +2752,7 @@ const handleDeleteSub = async (subId: number) => {
                         </div>
                         <div className="flex flex-wrap justify-between gap-2 text-gray-400"><span>مصرف حافظه پردازش API</span><b className="text-white">{formatBytes(systemHealth.process?.rss_bytes)}</b></div>
                         <div className="flex flex-wrap justify-between gap-2 text-gray-400"><span>تعداد هسته قابل مشاهده</span><b className="text-white">{systemHealth.host?.cpu_count ?? "—"}</b></div>
+                        <div className="flex flex-wrap justify-between gap-2 text-gray-400"><span>ورودی‌های کش (داده / تحلیل / قیمت / منفی)</span><b className="text-white">{systemHealth.caches ? [systemHealth.caches.market_data, systemHealth.caches.analysis, systemHealth.caches.quotes, systemHealth.caches.total].join(" / ") : "—"}</b></div>
                       </div>
                     </div>
                     <div className="rounded-lg border border-white/5 bg-black/20 p-3">
@@ -2515,6 +2761,15 @@ const handleDeleteSub = async (subId: number) => {
                         <div className="flex justify-between gap-2 text-gray-400"><span>مدت روشن بودن میزبان</span><b className="text-white">{formatDuration(systemHealth.host?.uptime_seconds)}</b></div>
                         <div className="flex justify-between gap-2 text-gray-400"><span>Load average (۱ / ۵ / ۱۵ دقیقه)</span><b className="text-white" dir="ltr">{systemHealth.host?.load_average?.map((v: number) => v.toFixed(2)).join(" / ") || "—"}</b></div>
                         <div className="flex justify-between gap-2 text-gray-400"><span>حالت تعمیرات</span><b className={systemHealth.maintenance ? "text-red-300" : "text-emerald-300"}>{systemHealth.maintenance ? "فعال" : "غیرفعال"}</b></div>
+                        <div className="flex justify-between gap-2 text-gray-400"><span>آخرین heartbeat Scheduler</span><b className="text-white">{systemHealth.scheduler?.heartbeat_age_seconds == null ? "نامشخص" : formatDuration(systemHealth.scheduler.heartbeat_age_seconds)} پیش</b></div>
+                        <div className="flex justify-between gap-2 text-gray-400"><span>آخرین اجرای Scheduler</span><b className="text-white">{systemHealth.scheduler?.last_job_id || "—"} · {formatFaDateTime(systemHealth.scheduler?.last_job_at)}</b></div>
+                        <div className="flex justify-between gap-2 text-gray-400"><span>وضعیت آخرین کار</span><b className={systemHealth.scheduler?.last_job_status === "error" ? "text-red-300" : "text-emerald-300"}>{systemHealth.scheduler?.last_job_status === "error" ? "خطا" : systemHealth.scheduler?.last_job_status === "success" ? "موفق" : "نامشخص"}</b></div>
+                        <div className="border-t border-white/5 pt-2 text-gray-400">نوبت‌های بعدی:</div>
+                        {(systemHealth.scheduler?.jobs || []).filter((job: any) => job.id !== "scheduler_heartbeat" && job.next_run_time).slice(0, 4).map((job: any) => (
+                          <div key={job.id} className="flex justify-between gap-2 text-gray-500"><span>{job.id}</span><b className="text-gray-300">{formatFaDateTime(job.next_run_time)}</b></div>
+                        ))}
+
+
                         <div className="flex justify-between gap-2 text-gray-400"><span>تعداد بک‌آپ‌ها</span><b className="text-white">{Number(systemHealth.backups?.count || 0).toLocaleString("fa-IR")}</b></div>
                         <div className="flex justify-between gap-2 text-gray-400"><span>حجم کل بک‌آپ‌ها</span><b className="text-white">{formatBytes(systemHealth.backups?.total_bytes)}</b></div>
                         <div className="border-t border-white/5 pt-2 text-gray-500">آخرین بررسی: {formatFaDateTime(systemHealth.checked_at)}</div>
@@ -2542,6 +2797,8 @@ const handleDeleteSub = async (subId: number) => {
             </div>
           </div>
         )}
+
+        {activeTab === "broadcasts" && <NotificationBroadcastPanel />}
 
         {/* ═══ تب verification ═══ */}
         {activeTab === "verification" && (
