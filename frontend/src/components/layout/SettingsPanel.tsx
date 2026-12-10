@@ -136,7 +136,7 @@ export function SettingsPanel() {
     if (newSource === "tsetmc") {
       forceSelectSymbol("فولاد", "فولاد", "tsetmc");
     } else if (newSource === "forex") {
-      forceSelectSymbol("XAU-USD", "انس طلا", "forex");
+      forceSelectSymbol("BTC-USD", "بیت‌کوین (USDT)", "forex");
     } else {
       const wasSpecial = currentSource === "tsetmc" || currentSource === "forex";
       if (wasSpecial) {
