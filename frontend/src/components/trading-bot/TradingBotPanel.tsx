@@ -134,9 +134,11 @@ export function TradingBotPanel() {
   const [notice, setNotice] = useState("");
 
   const token = getToken();
-  const authHeaders: Record<string, string> = token
-    ? { Authorization: `Bearer ${token}` }
-    : {};
+  // Stable identity prevents callback/effect churn and repeated API requests.
+  const authHeaders = useMemo<Record<string, string>>(
+    () => (token ? { Authorization: `Bearer ${token}` } : {}),
+    [token]
+  );
 
   const loadWallets = useCallback(async () => {
     if (!token) return;
