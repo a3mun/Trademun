@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
     removeConsole: process.env.NODE_ENV === "production",
   },
 
-  // ParsHost CDN: cache only the public homepage and static assets.
+  // ParsHost CDN: cache public page shells and static assets only.
   async headers() {
     return [
       {
@@ -102,8 +102,11 @@ const nextConfig: NextConfig = {
       })),
       ...[
         "/login",
+        "/dashboard",
         "/dashboard/:path*",
+        "/admin",
         "/admin/:path*",
+        "/subscription",
         "/subscription/:path*",
         "/payment-result",
       ].map((source) => ({
