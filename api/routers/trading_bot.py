@@ -140,8 +140,9 @@ def get_wallet_snapshot(
 ):
     try:
         client = build_nobitex_client_for_user(session, user_id=user.id)
-        payload = client.list_wallets()
-        wallets = _wallet_snapshot(payload)
+        spot_payload = client.list_wallets("spot")
+        margin_payload = client.list_wallets("margin")
+        wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
         mark_nobitex_verified(session, user_id=user.id)
     except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
         _raise_credential_error(exc)
