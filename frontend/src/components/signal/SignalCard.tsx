@@ -544,8 +544,7 @@ export function SignalCard() {
   const usedSource = data.source_used ?? source;
   const usedMeta = SOURCE_BY_KEY[usedSource] ?? requestedMeta;
   const isFallback = Boolean(data.is_fallback) && usedSource !== source;
-  const isAnalysisUnavailable =
-    data.analysis_available === false || (source === "tabdeal" && isFallback);
+  const isAnalysisUnavailable = source === "tabdeal" || data.analysis_available === false;
 
   const isDirectional = !isAnalysisUnavailable && (data.direction === "long" || data.direction === "short");
   const confidenceLevel = getConfidenceLevel(isAnalysisUnavailable ? 0 : data.confidence || 0, isDirectional);
