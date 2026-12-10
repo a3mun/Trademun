@@ -118,7 +118,7 @@ export function TFTable() {
   const sourceMeta = SOURCE_BY_KEY[source];
 
   return (
-    <Card className="border-white/10 bg-[#051118] shadow-xl flex flex-col h-[360px] overflow-hidden sm:h-[432px]">
+    <Card className="border-white/10 bg-[#051118] shadow-xl flex flex-col h-[360px] overflow-hidden sm:h-[408px]">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3">
         <div>
           <CardTitle className="text-sm font-display text-gray-200">تحلیل بر اساس تایم‌فریم</CardTitle>
