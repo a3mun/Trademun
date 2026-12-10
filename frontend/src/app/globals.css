@@ -66,6 +66,7 @@ html {
 
 body {
   max-width: 100%;
+  min-height: 100vh;
   overflow-x: clip;
   background: var(--color-background);
   color: var(--color-foreground);
@@ -171,16 +172,6 @@ body {
   background: #fff0bd;
 }
 
-
-/* ═══════════════════════════════════════════════════════════
-   Trademun — minimal page identity
-   ═══════════════════════════════════════════════════════════ */
-
-body {
-  isolation: isolate;
-  min-height: 100vh;
-  background: #030712;
-}
 
 .tm-login-market-chart .tm-login-growth-line {
   stroke: #c5b184;
