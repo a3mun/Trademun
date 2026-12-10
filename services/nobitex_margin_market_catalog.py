@@ -293,6 +293,83 @@ def evaluate_user_delegation(
     return result
 
 
+
+
+RISK_PROFILE_LEVERAGE_RANGES = {
+    "conservative": (Decimal("1"), Decimal("3")),
+    "aggressive": (Decimal("3"), Decimal("5")),
+}
+
+
+def validate_margin_leverage(
+    market: dict[str, Any],
+    *,
+    side: str,
+    leverage: Any,
+    risk_profile: str,
+) -> dict[str, Any]:
+    """Validate requested leverage against profile and live user delegation limits."""
+    normalized_side = str(side or "").strip().lower()
+    requested = _decimal(leverage)
+    limits = market.get("delegation_limits", {})
+    side_limits = limits.get(normalized_side) if isinstance(limits, dict) else None
+
+    result = {
+        "valid": False,
+        "side": normalized_side,
+        "requested_leverage": str(requested) if requested is not None else None,
+        "risk_profile": risk_profile,
+        "delegation_limit": None,
+        "limit_unit": "quote_currency" if normalized_side == "buy" else "base_currency",
+        "reason": None,
+        "execution_authorized": False,
+    }
+    if normalized_side not in {"buy", "sell"}:
+        result["reason"] = "invalid_side"
+        return result
+    if risk_profile not in RISK_PROFILE_LEVERAGE_RANGES:
+        result["reason"] = "unsupported_risk_profile"
+        return result
+    if requested is None or requested <= 0:
+        result["reason"] = "invalid_leverage"
+        return result
+    if market.get("user_delegation_verified") is not True:
+        result["reason"] = "user_delegation_not_verified"
+        return result
+    if market.get(f"{normalized_side}_enabled") is not True:
+        result["reason"] = "market_side_disabled"
+        return result
+    if not isinstance(side_limits, list):
+        result["reason"] = "side_delegation_limits_missing"
+        return result
+
+    profile_min, profile_max = RISK_PROFILE_LEVERAGE_RANGES[risk_profile]
+    if requested < profile_min or requested > profile_max:
+        result["reason"] = "outside_risk_profile_leverage_range"
+        return result
+
+    matching = next(
+        (
+            entry for entry in side_limits
+            if isinstance(entry, dict)
+            and _decimal(entry.get("leverage")) == requested
+            and _decimal(entry.get("limit")) is not None
+            and _decimal(entry.get("limit")) > 0
+        ),
+        None,
+    )
+    if matching is None:
+        result["reason"] = "leverage_or_delegation_capacity_unavailable"
+        return result
+
+    result.update({
+        "valid": True,
+        "delegation_limit": matching["limit"],
+        "reason": None,
+    })
+    return result
+
+
 def fetch_public_margin_market_catalog(
     *,
     session: requests.Session | None = None,
