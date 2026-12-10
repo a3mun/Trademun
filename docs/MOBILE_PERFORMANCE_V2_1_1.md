@@ -127,7 +127,7 @@ At API startup, a background task sequentially analyzes BTC-USD on Nobitex Futur
 ## SEO, guest and authenticated caching review
 
 - Public canonical/metadata, robots rules, and sitemap entries are limited to public pages; dashboard/admin/payment-result routes remain noindex and are not added to the sitemap.
-- Public homepage and informational pages use a five-minute shared CDN cache with stale-while-revalidate.
+- Public homepage, informational pages, login, subscription, and extension-guide page shells use a five-minute shared CDN cache with stale-while-revalidate. Their browser-side account state and API data remain separate.
 - Content-hashed Next.js assets use a one-year immutable cache. Public images/logos/fonts use a shorter browser/CDN policy because their filenames are not content hashes.
-- The API host keeps private, no-store globally. Authenticated responses, user-specific data, live quotes, and WebSocket traffic are not made publicly cacheable. No blanket cache rule is added to guest and logged-in API routes because that could leak account-specific responses.
+- Dashboard, admin, and payment-result route shells explicitly use private, no-store headers. The API host also keeps private, no-store globally. Authenticated responses, user-specific data, live quotes, and WebSocket traffic are not made publicly cacheable. No blanket cache rule is added to guest and logged-in API routes because that could leak account-specific responses.
 - No SEO claim, canonical URL, robots rule, or cache header is changed in this pass without a demonstrated defect.
