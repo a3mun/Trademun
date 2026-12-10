@@ -209,13 +209,13 @@ def test_margin_market_capabilities_are_user_scoped_and_never_authorize_executio
     response = client.get("/trading-bot/account/margin-markets")
     assert response.status_code == 200
     payload = response.json()
-    assert fake.calls == ["BTCUSDT"]
+    assert fake.calls == ["BTCUSDT", "ETHUSDT"]
     btc = next(item for item in payload["markets"] if item["symbol"] == "BTCUSDT")
     eth = next(item for item in payload["markets"] if item["symbol"] == "ETHUSDT")
     assert btc["user_delegation_verified"] is True
     assert btc["user_tradeable_sides"] == ["buy", "sell"]
     assert btc["user_max_leverage_by_side"] == {"buy": "2", "sell": "3"}
-    assert eth["delegation_status"] == "not_requested_public_gate_closed"
+    assert eth["user_delegation_verified"] is True\n    assert eth["user_tradeable"] is False  # public market/pool gate remains closed
     assert payload["execution_authorized"] is False
     assert all(item["execution_authorized"] is False for item in payload["markets"])
     session.close()
