@@ -1,0 +1,419 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CircleHelp,
+  KeyRound,
+  Loader2,
+  LockKeyhole,
+  RefreshCw,
+  ShieldCheck,
+  Unplug,
+  Wallet,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { getToken } from "@/lib/auth";
+
+type Connection = {
+  connected: boolean;
+  provider?: string;
+  status?: string;
+  public_key_masked?: string | null;
+  key_fingerprint?: string | null;
+  permissions?: string[];
+  last_verified_at?: string | null;
+};
+
+type WalletRow = {
+  currency: string;
+  type: "spot" | "margin";
+  active_balance: string | null;
+  blocked_balance: string | null;
+  total_balance: string | null;
+};
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
+function errorText(detail: unknown): string {
+  const code = typeof detail === "string" ? detail : "";
+  const messages: Record<string, string> = {
+    nobitex_not_connected: "ابتدا حساب نوبیتکس را متصل کنید.",
+    nobitex_request_timeout: "پاسخ نوبیتکس در زمان مقرر دریافت نشد.",
+    nobitex_network_error: "ارتباط با نوبیتکس برقرار نشد.",
+    nobitex_invalid_json_response: "پاسخ دریافتی از نوبیتکس معتبر نیست.",
+    invalid_permissions: "مجوز انتخاب‌شده معتبر نیست.",
+    read_permission_required: "کلید API باید مجوز فقط‌خواندنی READ داشته باشد.",
+    unsupported_permission_requested: "در این مرحله فقط مجوز READ پشتیبانی می‌شود.",
+    credential_encryption_not_configured: "رمزنگاری امن در سرور هنوز پیکربندی نشده است.",
+    credential_encryption_unavailable: "سرویس رمزنگاری موقتاً در دسترس نیست.",
+    nobitex_key_verification_failed: "اعتبارسنجی کلید نوبیتکس ناموفق بود.",
+    nobitex_request_rejected: "نوبیتکس درخواست را نپذیرفت؛ کلید و دسترسی آن را بررسی کنید.",
+  };
+  return messages[code] || "عملیات انجام نشد. اطلاعات اتصال و دسترسی API را بررسی کنید.";
+}
+
+function displayAmount(value: string | null): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return value;
+  return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 8 }).format(parsed);
+}
+
+function WalletCard({ wallet }: { wallet: WalletRow }) {
+  return (
+    <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3 sm:p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span className="font-mono text-sm font-bold uppercase text-white" dir="ltr">
+          {wallet.currency}
+        </span>
+        <span className={`rounded-full border px-2 py-1 text-[10px] font-bold ${wallet.type === "spot" ? "border-sky-400/20 bg-sky-400/10 text-sky-300" : "border-[#d6ad60]/20 bg-[#d6ad60]/10 text-[#e2c17e]"}`}>
+          {wallet.type === "spot" ? "اسپات" : "تعهدی"}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="min-w-0">
+          <p className="text-[9px] text-slate-500 sm:text-[10px]">موجودی آزاد</p>
+          <p className="mt-1 break-all text-[11px] font-semibold text-white sm:text-xs" dir="ltr">
+            {displayAmount(wallet.active_balance)}
+          </p>
+        </div>
+        <div className="min-w-0 border-x border-white/[0.07] px-1">
+          <p className="text-[9px] text-slate-500 sm:text-[10px]">مسدود</p>
+          <p className="mt-1 break-all text-[11px] font-semibold text-slate-300 sm:text-xs" dir="ltr">
+            {displayAmount(wallet.blocked_balance)}
+          </p>
+        </div>
+        <div className="min-w-0">
+          <p className="text-[9px] text-slate-500 sm:text-[10px]">کل موجودی</p>
+          <p className="mt-1 break-all text-[11px] font-semibold text-[#e2c17e] sm:text-xs" dir="ltr">
+            {displayAmount(wallet.total_balance)}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TradingBotPanel() {
+  const [connection, setConnection] = useState<Connection | null>(null);
+  const [wallets, setWallets] = useState<WalletRow[]>([]);
+  const [publicKey, setPublicKey] = useState("");
+  const [privateKey, setPrivateKey] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [connecting, setConnecting] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const token = getToken();
+  const authHeaders = useMemo(
+    () => token ? { Authorization: `Bearer ${token}` } : {},
+    [token],
+  );
+
+  const loadConnection = useCallback(async (withWallets = true) => {
+    if (!token) {
+      setLoading(false);
+      setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/connection`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const current = payload.connection as Connection;
+      setConnection(current);
+      if (withWallets && current?.connected) {
+        await loadWallets();
+      } else if (!current?.connected) {
+        setWallets([]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت وضعیت اتصال انجام نشد.");
+    } finally {
+      setLoading(false);
+    }
+  // loadWallets is stable and authHeaders changes only with the session token.
+  }, [token, authHeaders]);
+
+  const loadWallets = useCallback(async () => {
+    if (!token) return;
+    setWalletLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/wallets`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setWallets(Array.isArray(payload.wallets) ? payload.wallets : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت موجودی کیف‌پول‌ها انجام نشد.");
+    } finally {
+      setWalletLoading(false);
+    }
+  }, [token, authHeaders]);
+
+  useEffect(() => {
+    void loadConnection(false);
+  }, [loadConnection]);
+
+  const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!publicKey.trim() || !privateKey) {
+      setError("کلید عمومی و کلید خصوصی هر دو الزامی هستند.");
+      return;
+    }
+    if (!token) {
+      setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
+      return;
+    }
+    setConnecting(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/connection`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          public_key: publicKey.trim(),
+          private_key: privateKey,
+          permissions: ["READ"],
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setConnection(payload.connection as Connection);
+      setPublicKey("");
+      setWallets([]);
+      setNotice("حساب نوبیتکس با موفقیت اعتبارسنجی و متصل شد.");
+      await loadWallets();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "اتصال حساب انجام نشد.");
+    } finally {
+      // Never persist the private key in browser storage or leave it in the form.
+      setPrivateKey("");
+      setConnecting(false);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    if (!token || !window.confirm("اتصال نوبیتکس قطع شود؟ کلید ذخیره‌شده در تریدمون پاک خواهد شد.")) return;
+    setDisconnecting(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/connection`, {
+        method: "DELETE",
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setConnection(payload.connection as Connection);
+      setWallets([]);
+      setPrivateKey("");
+      setPublicKey("");
+      setNotice("اتصال قطع شد و اطلاعات کلید از رکورد فعال پاک شد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "قطع اتصال انجام نشد.");
+    } finally {
+      setDisconnecting(false);
+    }
+  };
+
+  const groupedWallets = useMemo(() => ({
+    spot: wallets.filter((wallet) => wallet.type === "spot"),
+    margin: wallets.filter((wallet) => wallet.type === "margin"),
+  }), [wallets]);
+
+  return (
+    <section className="space-y-4 sm:space-y-5" dir="rtl">
+      <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-[#101d28] p-4 sm:p-6">
+        <div className="pointer-events-none absolute -left-12 -top-16 h-44 w-44 rounded-full border border-[#d6ad60]/10" />
+        <div className="relative flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/10 text-[#e2c17e]">
+            <BotIcon />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-black text-white sm:text-lg">ربات معامله‌گر تریدمون</h2>
+              <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">مرحله اتصال امن</span>
+            </div>
+            <p className="mt-2 max-w-3xl text-[11px] leading-6 text-slate-300 sm:text-xs">
+              در این مرحله فقط اتصال READ و مشاهده موجودی کیف‌پول‌های اسپات و تعهدی فعال است. ثبت سفارش و انتقال وجه هنوز غیرفعال‌اند.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.07] p-3 text-xs leading-6 text-red-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+          <span>{error}</span>
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.07] p-3 text-xs leading-6 text-emerald-200">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+              <KeyRound className="h-4 w-4 text-[#d6ad60]" />
+              اتصال حساب نوبیتکس
+            </h3>
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin text-slate-500" />
+            ) : connection?.connected ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300">
+                <CheckCircle2 className="h-3 w-3" /> متصل
+              </span>
+            ) : (
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-slate-400">متصل نیست</span>
+            )}
+          </div>
+
+          {connection?.connected ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[0.05] p-3">
+                <p className="text-[10px] text-slate-400">کلید عمومی متصل</p>
+                <p className="mt-1 font-mono text-sm text-white" dir="ltr">{connection.public_key_masked || "••••"}</p>
+                <p className="mt-2 text-[10px] text-slate-500">
+                  مجوزهای ثبت‌شده: {(connection.permissions || ["READ"]).join("، ")}
+                </p>
+                {connection.last_verified_at && (
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    آخرین اعتبارسنجی: {new Date(connection.last_verified_at).toLocaleString("fa-IR")}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button type="button" onClick={() => void loadWallets()} disabled={walletLoading} variant="outline" className="flex-1 border-white/10 text-white hover:bg-white/5">
+                  {walletLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                  به‌روزرسانی موجودی
+                </Button>
+                <Button type="button" onClick={handleDisconnect} disabled={disconnecting} variant="destructive" className="flex-1">
+                  {disconnecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
+                  قطع اتصال
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleConnect} className="space-y-3">
+              <div>
+                <label htmlFor="nobitex-public-key" className="mb-1.5 block text-[11px] font-medium text-slate-300">کلید عمومی API</label>
+                <Input
+                  id="nobitex-public-key"
+                  value={publicKey}
+                  onChange={(event) => setPublicKey(event.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  dir="ltr"
+                  placeholder="Public Key"
+                  className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
+                />
+              </div>
+              <div>
+                <label htmlFor="nobitex-private-key" className="mb-1.5 block text-[11px] font-medium text-slate-300">کلید خصوصی API</label>
+                <Input
+                  id="nobitex-private-key"
+                  type="password"
+                  value={privateKey}
+                  onChange={(event) => setPrivateKey(event.target.value)}
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  dir="ltr"
+                  placeholder="Private Key"
+                  className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
+                />
+              </div>
+              <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-[10px] leading-6 text-slate-300">
+                <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
+                  <ShieldCheck className="h-3.5 w-3.5" /> دسترسی موردنیاز
+                </div>
+                برای این مرحله فقط مجوز <bdi className="font-mono text-white">READ</bdi> را روی API Key فعال کنید. مجوز معامله، برداشت یا انتقال وجه لازم نیست.
+              </div>
+              <Button type="submit" disabled={connecting || loading || !publicKey.trim() || !privateKey} className="h-10 w-full bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+                {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
+                اعتبارسنجی و اتصال امن
+              </Button>
+              <p className="text-[10px] leading-5 text-slate-500">
+                کلید خصوصی فقط برای اعتبارسنجی و رمزنگاری سمت سرور ارسال می‌شود؛ در مرورگر ذخیره نمی‌شود و پس از ارسال از فرم پاک می‌شود.
+              </p>
+            </form>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Wallet className="h-4 w-4 text-[#d6ad60]" />
+            <h3 className="text-sm font-bold text-white">موجودی کیف‌پول‌ها</h3>
+          </div>
+          {!connection?.connected ? (
+            <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#0b1620] px-4 text-center">
+              <CircleHelp className="mb-2 h-6 w-6 text-slate-500" />
+              <p className="text-xs text-slate-400">برای مشاهده موجودی، ابتدا حساب نوبیتکس را متصل کنید.</p>
+            </div>
+          ) : walletLoading && wallets.length === 0 ? (
+            <div className="flex min-h-40 items-center justify-center">
+              <Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" />
+            </div>
+          ) : wallets.length === 0 ? (
+            <div className="flex min-h-40 items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#0b1620] px-4 text-center text-xs text-slate-500">
+              کیف‌پولی برای نمایش دریافت نشد؛ دوباره به‌روزرسانی کنید.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {(["spot", "margin"] as const).map((type) => {
+                const rows = groupedWallets[type];
+                return (
+                  <div key={type}>
+                    <div className="mb-2 flex items-center justify-between">
+                      <h4 className="text-[11px] font-bold text-slate-300">{type === "spot" ? "کیف‌پول اسپات" : "کیف‌پول تعهدی"}</h4>
+                      <span className="text-[9px] text-slate-500">{rows.length} ارز</span>
+                    </div>
+                    {rows.length ? (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {rows.map((wallet) => <WalletCard key={`${wallet.type}-${wallet.currency}`} wallet={wallet} />)}
+                      </div>
+                    ) : (
+                      <p className="rounded-lg bg-[#0b1620] p-3 text-[10px] text-slate-500">موردی در این کیف‌پول برنگشت.</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-[10px] leading-6 text-amber-100/80">
+        <p className="font-bold text-amber-200">محدودیت‌های این مرحله</p>
+        <ul className="mt-1 list-inside list-disc space-y-0.5">
+          <li>این صفحه فقط وضعیت اتصال و موجودی را نمایش می‌دهد.</li>
+          <li>هیچ سفارش معاملاتی، انتقال داخلی یا برداشت وجه از این صفحه انجام نمی‌شود.</li>
+          <li>برای امنیت حساب، مجوزهای TRADE و WITHDRAW را روی کلید API فعال نکنید.</li>
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function BotIcon() {
+  return <Wallet className="h-5 w-5" />;
+}
