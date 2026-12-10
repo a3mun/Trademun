@@ -80,6 +80,7 @@ class NobitexApiKeyClient:
         base_url: str = NOBITEX_BASE_URL,
         timeout: int = DEFAULT_TIMEOUT_SECONDS,
         clock=time.time,
+        granted_permissions: set[str] | list[str] | tuple[str, ...] = ("READ",),
     ):
         if not isinstance(public_key, str) or not public_key.strip():
             raise NobitexApiKeyError("nobitex_public_key_missing")
@@ -93,6 +94,7 @@ class NobitexApiKeyClient:
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
         self._clock = clock
+        self._granted_permissions = frozenset(str(item).upper() for item in granted_permissions)
 
     def _headers(self, method: str, full_path: str, raw_body: str) -> dict[str, str]:
         timestamp = str(int(self._clock()))
@@ -153,6 +155,8 @@ class NobitexApiKeyClient:
     def read(self, method: str, path: str, *, params=None, body=None) -> dict[str, Any]:
         """Call only documented READ endpoints; all other paths fail locally."""
         key = (str(method).upper(), str(path))
+        if "READ" not in self._granted_permissions:
+            raise NobitexApiKeyError("read_permission_required")
         if key not in _READ_ALLOWLIST:
             raise NobitexApiKeyError("endpoint_not_allowed_for_read_access")
         return self._send(key[0], key[1], params=params, body=body)
@@ -187,13 +191,12 @@ class NobitexApiKeyClient:
         amount: Any,
         source: str,
         destination: str,
-        granted_permissions: set[str] | list[str] | tuple[str, ...],
         confirmed: bool,
     ) -> dict[str, Any]:
         """Manually move funds between the same user's spot/margin wallets only."""
         if confirmed is not True:
             raise NobitexApiKeyError("explicit_transfer_confirmation_required")
-        if "WALLET_TRANSFER" not in set(granted_permissions or []):
+        if "WALLET_TRANSFER" not in self._granted_permissions:
             raise NobitexApiKeyError("wallet_transfer_permission_required")
         normalized_currency = str(currency or "").strip().lower()
         if not _CURRENCY_RE.fullmatch(normalized_currency):
