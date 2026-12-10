@@ -459,7 +459,7 @@ class TestNoEarlyReturnInAnalyzer:
 
         from services import analyzer_service as svc
 
-        idx = pd.date_range("2026-09-01", periods=300, freq="5min", tz="UTC")
+        idx = pd.date_range("2026-09-01", periods=300, freq="1h", tz="UTC")
         df = pd.DataFrame(
             {
                 "open": [100.0] * 300,
@@ -476,7 +476,7 @@ class TestNoEarlyReturnInAnalyzer:
         # ⚠️ باید analyzer_service را patch کنیم نه core.data_fetcher،
         #    چون این تابع مستقیم import شده است.
         with patch.object(svc, "fetch_ohlcv", lambda *a, **k: df):
-            r = svc.analyze("BTC-USD", "wallex", "۵ دقیقه", use_cache=False)
+            r = svc.analyze("BTC-USD", "wallex", "۱ ساعت", use_cache=False)
 
         assert r is not None, "تحلیل باید نتیجه بدهد"
         assert "source_used" in r
@@ -492,7 +492,7 @@ class TestNoEarlyReturnInAnalyzer:
 
         from services import analyzer_service as svc
 
-        idx = pd.date_range("2026-09-01", periods=300, freq="5min", tz="UTC")
+        idx = pd.date_range("2026-09-01", periods=300, freq="1h", tz="UTC")
         df = pd.DataFrame(
             {
                 "open": [100.0] * 300,
@@ -506,7 +506,7 @@ class TestNoEarlyReturnInAnalyzer:
         df.attrs["data_source"] = "wallex"
 
         with patch.object(svc, "fetch_ohlcv", lambda *a, **k: df):
-            r = svc.analyze("BTC-USD", "wallex", "۵ دقیقه", use_cache=False)
+            r = svc.analyze("BTC-USD", "wallex", "۱ ساعت", use_cache=False)
 
         assert r is not None
         assert r["source_used"] == "wallex"
