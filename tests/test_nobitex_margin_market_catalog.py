@@ -16,10 +16,12 @@ def market_payload():
         "status": "ok",
         "markets": {
             "BTCUSDT": {
-                "isActive": True,
+                "srcCurrency": "btc",
+                "dstCurrency": "usdt",
+                "positionFeeRate": "0.001",
                 "maxLeverage": "5",
-                "buyPositionFeeRate": "0.001",
-                "sellPositionFeeRate": "0.002",
+                "buyEnabled": True,
+                "sellEnabled": True,
             },
             "ETHUSDT": {"srcCurrency": "eth", "dstCurrency": "usdt", "buyEnabled": True, "sellEnabled": True, "maxLeverage": "3"},
             "BTCIRT": {"srcCurrency": "btc", "dstCurrency": "rls", "buyEnabled": True, "sellEnabled": True, "maxLeverage": "5"},
@@ -82,6 +84,8 @@ def test_user_delegation_is_separate_and_requires_both_sides():
     market = {
         "symbol": "BTCUSDT",
         "public_market_gate_passed": True,
+        "buy_enabled": True,
+        "sell_enabled": True,
         "execution_authorized": False,
     }
     response = {
