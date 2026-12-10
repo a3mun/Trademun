@@ -157,6 +157,17 @@ export function TFTable() {
               const isAllowed = allowedTfs.includes(tf) && !isWallexUnsupported;
               const isHinting = showDisabledHint === tf;
 
+              if (source === "tabdeal") {
+                return (
+                  <TableRow key={tf} className={`opacity-50 ${ROW_HEIGHT} border-white/10 cursor-not-allowed`}>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
+                    <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
+                      تبدیل: تحلیل تایم‌فریم ارائه نمی‌شود
+                    </TableCell>
+                  </TableRow>
+                );
+              }
+
               if (isWallexUnsupported) {
                 return (
                   <TableRow key={tf} className={`opacity-40 ${ROW_HEIGHT} border-white/10 cursor-not-allowed`}>
@@ -186,11 +197,11 @@ export function TFTable() {
 
               if (!row) {
                 return (
-                  <TableRow key={tf} className={`opacity-50 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
+                  <TableRow key={tf} className={`opacity-60 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
-                    <TableCell className="text-center py-0"><div className="mx-auto h-4 w-16 animate-pulse rounded bg-muted-foreground/10" /></TableCell>
-                    <TableCell className="text-center py-0"><div className="mx-auto h-3 w-8 animate-pulse rounded bg-muted-foreground/10" /></TableCell>
-                    <TableCell className="text-center py-0"><div className="mx-auto h-4 w-16 animate-pulse rounded bg-muted-foreground/10" /></TableCell>
+                    <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
+                      هنوز داده‌ای برای این بازه دریافت نشده است
+                    </TableCell>
                   </TableRow>
                 );
               }
