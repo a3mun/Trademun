@@ -151,3 +151,115 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
     assert "encrypted_private_key" not in response.text
     session.close()
     engine.dispose()
+
+
+def test_margin_market_capabilities_are_user_scoped_and_never_authorize_execution(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot,
+        "fetch_public_margin_market_catalog",
+        lambda: {
+            "quote_currency": "USDT",
+            "markets": [
+                {
+                    "symbol": "BTCUSDT",
+                    "market_supported": True,
+                    "market_active": True,
+                    "buy_enabled": True,
+                    "sell_enabled": True,
+                    "pool_status": "active",
+                    "public_market_gate_passed": True,
+                },
+                {
+                    "symbol": "ETHUSDT",
+                    "market_supported": True,
+                    "market_active": True,
+                    "buy_enabled": False,
+                    "sell_enabled": False,
+                    "pool_status": "inactive",
+                    "public_market_gate_passed": False,
+                },
+            ],
+        },
+    )
+
+    class FakeReadClient:
+        calls = []
+
+        def get_delegation_limit(self, market):
+            self.calls.append(market)
+            return {
+                "status": "ok",
+                "limits": {
+                    "buy": [{"leverage": "2", "limit": "100"}],
+                    "sell": [{"leverage": "3", "limit": "0.25"}],
+                },
+            }
+
+    fake = FakeReadClient()
+    monkeypatch.setattr(
+        trading_bot,
+        "build_nobitex_client_for_user",
+        lambda db, user_id: fake,
+    )
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda db, user_id: None)
+
+    response = client.get("/trading-bot/account/margin-markets")
+    assert response.status_code == 200
+    payload = response.json()
+    assert fake.calls == ["BTCUSDT"]
+    btc = next(item for item in payload["markets"] if item["symbol"] == "BTCUSDT")
+    eth = next(item for item in payload["markets"] if item["symbol"] == "ETHUSDT")
+    assert btc["user_delegation_verified"] is True
+    assert btc["user_tradeable_sides"] == ["buy", "sell"]
+    assert btc["user_max_leverage_by_side"] == {"buy": "2", "sell": "3"}
+    assert eth["delegation_status"] == "not_requested_public_gate_closed"
+    assert payload["execution_authorized"] is False
+    assert all(item["execution_authorized"] is False for item in payload["markets"])
+    session.close()
+    engine.dispose()
+
+
+def test_margin_market_capabilities_fail_closed_when_user_delegation_read_fails(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot,
+        "fetch_public_margin_market_catalog",
+        lambda: {
+            "quote_currency": "USDT",
+            "markets": [{
+                "symbol": "BTCUSDT",
+                "market_supported": True,
+                "market_active": True,
+                "buy_enabled": True,
+                "sell_enabled": True,
+                "pool_status": "active",
+                "public_market_gate_passed": True,
+            }],
+        },
+    )
+
+    class FakeReadClient:
+        def get_delegation_limit(self, market):
+            raise trading_bot.NobitexApiKeyError("nobitex_network_error")
+
+    monkeypatch.setattr(
+        trading_bot,
+        "build_nobitex_client_for_user",
+        lambda db, user_id: FakeReadClient(),
+    )
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda db, user_id: None)
+
+    response = client.get("/trading-bot/account/margin-markets")
+    assert response.status_code == 200
+    market = next(item for item in response.json()["markets"] if item["symbol"] == "BTCUSDT")
+    assert market["delegation_status"] == "read_failed"
+    assert market["user_delegation_verified"] is False
+    assert market["user_tradeable"] is False
+    assert market["execution_authorized"] is False
+    session.close()
+    engine.dispose()
