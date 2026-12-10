@@ -341,7 +341,11 @@ export function SignalCard() {
   // ═══ Sparkline ═══
   useEffect(() => {
     if (!ticker) { setSparklineSeries([]); return; }
-    if (capability.planned || !sourceSupportsPair(source, ticker)) { setSparklineSeries([]); return; }
+    // Tabdeal has no independent OHLCV feed; do not fetch/render Nobitex fallback candles.
+    if (source === "tabdeal" || capability.planned || !sourceSupportsPair(source, ticker)) {
+      setSparklineSeries([]);
+      return;
+    }
     let cancelled = false;
     api.get<{ ok: boolean; close_series: number[]; price: number }>("/analyze/sparkline", { params: { ticker, source, timeframe } })
       .then((res) => {
@@ -608,9 +612,11 @@ export function SignalCard() {
               </TooltipTrigger>
               <TooltipContent><p className="text-[10px]">{wsConnected ? "اتصال زنده فعال" : "اتصال زنده قطع است"}</p></TooltipContent>
             </Tooltip>
-            <button onClick={handleShare} disabled={sharing} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/5 hover:text-[#d6ad60] disabled:opacity-50 sm:h-8 sm:w-8">
-              {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
-            </button>
+            {!isAnalysisUnavailable && (
+              <button onClick={handleShare} disabled={sharing} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/5 hover:text-[#d6ad60] disabled:opacity-50 sm:h-8 sm:w-8">
+                {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
+              </button>
+            )}
             <button onClick={() => inWatchlist ? removeFromWatchlist(ticker) : addToWatchlist(ticker, tickerName || ticker, source)} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/5 sm:h-8 sm:w-8 ${inWatchlist ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}>
               <Star className={`h-3.5 w-3.5 ${inWatchlist ? "fill-current" : ""}`} />
             </button>
@@ -694,7 +700,7 @@ export function SignalCard() {
                 </div>
 
                 <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1rem,4.6vw,1.5rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
-                  {formatNumber(livePrice)}
+                  {livePrice > 0 ? formatNumber(livePrice) : "—"}
                 </p>
 
                 {!isAnalysisUnavailable && (
@@ -731,7 +737,8 @@ export function SignalCard() {
             </div>
           </div>
 
-          {/* نمودار */}
+          {/* نمودار فقط برای منبع دارای داده کندلی مستقل */}
+          {!isAnalysisUnavailable && (
           <div className="shrink-0">
             {series ? (
               <Sparkline data={series} height={sparklineHeight} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
@@ -741,6 +748,7 @@ export function SignalCard() {
               </div>
             )}
           </div>
+          )}
 
           {/* SL / RR / TP */}
           {!isAnalysisUnavailable && (
