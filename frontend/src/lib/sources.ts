@@ -28,7 +28,7 @@ export interface SourceMeta {
   hasUsdt: boolean;
   /** آیا بازار تومانی دارد؟ */
   hasIrt: boolean;
-  /** تایم‌فریم‌های قطعاً پشتیبانی‌نشده (بقیه fallback می‌شوند) */
+  /** تایم‌فریم‌هایی که برای تحلیل مستقیم از این منبع معتبر نیستند */
   unsupportedTfs?: string[];
   /** نکته‌ی نمایشی */
   note?: string;
