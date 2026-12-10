@@ -131,14 +131,13 @@ Trademun has been independently designed and developed by **Mohammad Mahdi Mazin
 - Improved the layout of alerts and popular symbols.
 - Continued responsive refinements across mobile and desktop layouts.
 
-### Phase 2 — Trader bot development begins
+### Phase 2 — Trader bot (planned next phase)
 
-- Started designing the automated trading-bot experience and the Nobitex API connection flow.
-- Planned a dedicated bot dashboard within Trademun.
-- Defined the initial access, user-confirmation, and risk-management framework.
-- Separated available capabilities from features under development and future plans.
+- This is the next planned product-development phase.
+- Secure Nobitex API integration and a dedicated bot dashboard will be designed after the main branch is stabilized.
+- Access controls, explicit user confirmation, and risk-management rules will be defined and validated before any order execution is considered.
 
-**Trading bot status:** The bot is under development. The planned connection and dashboard do not mean that live order execution is currently available. No live trading capability should be assumed until it is explicitly released and documented.
+**Trading bot status:** Development has not started and the feature is not available. No trading API connection or live order execution is active. The capability will only be announced after implementation, testing, and an explicit release.
 
 The development approach combines product thinking and human technical ownership with AI-assisted research, implementation, review, testing, debugging, and iteration. AI tools support the workflow; product decisions, validation, and responsibility for delivery remain human-led.
 
