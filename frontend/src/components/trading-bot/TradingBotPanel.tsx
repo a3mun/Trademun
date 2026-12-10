@@ -35,6 +35,22 @@ type WalletRow = {
   total_balance: string | null;
 };
 
+type MarginMarketRow = {
+  symbol: string;
+  market_supported: boolean;
+  market_active?: boolean | null;
+  buy_enabled?: boolean | null;
+  sell_enabled?: boolean | null;
+  pool_status?: string;
+  public_market_gate_passed?: boolean;
+  user_delegation_verified?: boolean;
+  user_tradeable?: boolean;
+  user_tradeable_sides?: string[];
+  user_max_leverage_by_side?: { buy?: string | null; sell?: string | null };
+  delegation_status?: string;
+  execution_authorized?: boolean;
+};
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 function errorText(detail: unknown): string {
@@ -106,12 +122,14 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
 export function TradingBotPanel() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
+  const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [publicKey, setPublicKey] = useState("");
   const [privateKey, setPrivateKey] = useState("");
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [walletLoading, setWalletLoading] = useState(false);
+  const [marketLoading, setMarketLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -135,6 +153,25 @@ export function TradingBotPanel() {
       setError(err instanceof Error ? err.message : "دریافت موجودی کیف‌پول‌ها انجام نشد.");
     } finally {
       setWalletLoading(false);
+    }
+  }, [token, authHeaders]);
+
+  const loadMarginMarkets = useCallback(async () => {
+    if (!token) return;
+    setMarketLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/margin-markets`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setMarginMarkets(Array.isArray(payload.markets) ? payload.markets : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "بررسی بازارهای تعهدی انجام نشد.");
+    } finally {
+      setMarketLoading(false);
     }
   }, [token, authHeaders]);
 
@@ -200,6 +237,7 @@ export function TradingBotPanel() {
       setConnection(payload.connection as Connection);
       setPublicKey("");
       setWallets([]);
+      setMarginMarkets([]);
       setNotice("حساب نوبیتکس با موفقیت اعتبارسنجی و متصل شد.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "اتصال حساب انجام نشد.");
@@ -225,6 +263,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       setConnection(payload.connection as Connection);
       setWallets([]);
+      setMarginMarkets([]);
       setPrivateKey("");
       setPublicKey("");
       setNotice("اتصال قطع شد و اطلاعات کلید از رکورد فعال پاک شد.");
@@ -405,6 +444,78 @@ export function TradingBotPanel() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+              <ShieldCheck className="h-4 w-4 text-[#d6ad60]" />
+              بررسی بازارهای تعهدی حساب
+            </h3>
+            <p className="mt-1 text-[10px] leading-5 text-slate-500">
+              وضعیت بازار، ظرفیت استخر و محدودیت اهرم حساب برای نمادهای منتخب؛ فقط خواندنی.
+            </p>
+          </div>
+          <Button
+            type="button"
+            onClick={() => void loadMarginMarkets()}
+            disabled={!connection?.connected || marketLoading}
+            variant="outline"
+            className="h-9 shrink-0 border-white/10 text-xs text-white hover:bg-white/5"
+          >
+            {marketLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            بررسی بازارها
+          </Button>
+        </div>
+
+        {!connection?.connected ? (
+          <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#0b1620] p-3 text-[10px] text-slate-500">
+            برای بررسی محدودیت حساب، ابتدا نوبیتکس را متصل کنید.
+          </p>
+        ) : marginMarkets.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#0b1620] p-3 text-[10px] text-slate-500">
+            {marketLoading ? "در حال دریافت وضعیت بازارها و محدودیت حساب..." : "برای دریافت وضعیت نمادهای منتخب، دکمه بررسی بازارها را بزنید."}
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {marginMarkets.map((market) => {
+              const sides = market.user_tradeable_sides || [];
+              const status = !market.market_supported
+                ? "در فهرست بازارهای تعهدی نیست"
+                : !market.public_market_gate_passed
+                ? "بازار یا ظرفیت استخر در دسترس نیست"
+                : market.delegation_status === "read_failed"
+                ? "محدودیت حساب دریافت نشد"
+                : market.user_delegation_verified && market.user_tradeable
+                ? "در این حساب قابل‌دسترسی"
+                : market.user_delegation_verified
+                ? "ظرفیت این حساب کافی نیست"
+                : "محدودیت حساب تأیید نشده";
+              return (
+                <div key={market.symbol} className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-white" dir="ltr">{market.symbol}</span>
+                    <span className={`rounded-full px-2 py-1 text-[9px] font-bold ${market.user_tradeable ? "bg-emerald-500/10 text-emerald-300" : "bg-white/[0.05] text-slate-400"}`}>
+                      {market.user_tradeable ? "دسترسی حساب تأیید شد" : "غیرفعال"}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-[10px] leading-5 text-slate-400">{status}</p>
+                  {sides.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {sides.map((side) => (
+                        <span key={side} className="rounded-md border border-[#d6ad60]/15 bg-[#d6ad60]/[0.06] px-2 py-1 text-[9px] text-[#e2c17e]">
+                          {side === "buy" ? "خرید" : "فروش"} تا {market.user_max_leverage_by_side?.[side as "buy" | "sell"] || "—"}x
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-2 text-[9px] text-slate-600">مجوز اجرای ربات: غیرفعال</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-[10px] leading-6 text-amber-100/80">
