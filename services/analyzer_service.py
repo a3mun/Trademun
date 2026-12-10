@@ -1042,9 +1042,15 @@ def sparkline(
 ) -> Optional[dict]:
     if not ticker:
         return None
-    from core.contracts import is_active_source, is_planned_source
+    from core.contracts import (
+        is_active_source,
+        is_planned_source,
+        is_source_analysis_tf_supported,
+    )
 
     if not is_active_source(source) and not is_planned_source(source):
+        return None
+    if not is_source_analysis_tf_supported(tf_name, source):
         return None
     is_iranian_stock = not ticker[0].isascii()
     if is_iranian_stock:
