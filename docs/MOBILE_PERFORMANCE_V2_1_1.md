@@ -106,6 +106,6 @@ The official Wallex UDF history documentation currently lists resolutions 1, 60,
 | 60 | 1-hour bars |
 | 1D | Daily bars |
 
-Therefore, 1-minute, 5-minute, 15-minute, and 30-minute Wallex analysis remain disabled until a fresh live probe confirms correctly spaced bars. Do not trust HTTP 200 alone and do not label 1-minute bars as a longer interval.
+Therefore, 1-minute, 5-minute, 15-minute, and 30-minute Wallex analysis remain disabled until a fresh live probe confirms correctly spaced bars. Do not trust HTTP 200 alone and do not label 1-minute bars as a longer interval. The frontend skips unsupported Wallex sparkline requests; both the analyzer service and the deep-analysis/sparkline API routes reject unsupported source/timeframe combinations rather than falling back to another exchange.
 
 For Tabdeal, the timeframe table now displays a fixed no-analysis state for every row. It does not offer retry actions or animated loading placeholders. For any supported exchange/timeframe pair whose cache has not been populated yet, the table uses a static waiting label instead of repeatedly pulsing skeletons. SignalCard initializes in a non-loading state for unsupported source/timeframe combinations and skips its loading timeout/retry path.
