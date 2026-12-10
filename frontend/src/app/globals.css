@@ -1887,52 +1887,26 @@ body[data-trademun-scene] main select {
 
 
 /* ============================================================
-   Performance baseline v2.1.1 — static, low-cost page atmosphere
+   Performance baseline v2.1.2 — one subtle static central glow
    ============================================================ */
 .tm-page-atmosphere {
   position: fixed;
   inset: 0;
   z-index: 0;
-  overflow: hidden;
   pointer-events: none;
-  contain: paint;
-  background: #030912 !important;
+  background: radial-gradient(
+    ellipse 72% 46% at 50% 18%,
+    rgba(214, 173, 96, .055) 0%,
+    rgba(38, 83, 91, .025) 38%,
+    transparent 74%
+  ), #030912;
 }
-.tm-page-atmosphere::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 64% 44% at 50% 16%, rgba(214,173,96,.095), transparent 72%),
-    radial-gradient(ellipse 48% 38% at 50% 58%, rgba(38,83,91,.065), transparent 76%);
-  transform: none !important;
-  animation: none !important;
-  transition: none !important;
-  will-change: auto !important;
-}
+.tm-page-atmosphere::before,
 .tm-page-atmosphere::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: .24;
-  background-image:
-    linear-gradient(rgba(148,163,184,.17) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148,163,184,.17) 1px, transparent 1px);
-  mask-image: radial-gradient(ellipse 92% 82% at 50% 48%, #000 0%, rgba(0,0,0,.72) 58%, transparent 100%);
-  background-size: 56px 56px;
-  width: auto;
-  height: auto;
-  min-height: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  transform: none !important;
-  animation: none !important;
-  transition: none !important;
-  will-change: auto !important;
+  content: none !important;
+  display: none !important;
 }
-.tm-page-atmosphere > svg,
-.tm-page-atmosphere > canvas,
+.tm-page-atmosphere > *,
 .tm-depth-vector-layer,
 .tm-home-depth-grid,
 .tm-scene-drawing,
@@ -1953,11 +1927,4 @@ body[data-trademun-scene] main select {
   animation: none !important;
   transition: none !important;
   will-change: auto !important;
-}
-@media (max-width: 640px) {
-  .tm-page-atmosphere::after {
-    opacity: .16;
-    background-size: 64px 64px;
-    mask-image: radial-gradient(ellipse 100% 84% at 50% 46%, #000 0%, rgba(0,0,0,.68) 60%, transparent 100%);
-  }
 }
