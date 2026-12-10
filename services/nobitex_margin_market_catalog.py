@@ -231,6 +231,7 @@ def evaluate_user_delegation(
     result = dict(market)
     result["user_delegation_verified"] = False
     result["user_tradeable"] = False
+    result["execution_authorized"] = False
     result["delegation_limits"] = {"buy": [], "sell": []}
     result["user_tradeable_sides"] = []
     result["user_max_leverage_by_side"] = {"buy": None, "sell": None}
