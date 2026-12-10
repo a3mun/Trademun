@@ -6,7 +6,6 @@ import { SignalDataProvider } from "@/hooks/useSignalData";
 import "./globals.css";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { MaintenanceGuard } from "@/components/layout/MaintenanceGuard";
-import { PageAtmosphere } from "@/components/layout/PageAtmosphere";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { PriceAlertMonitor } from "@/components/signal/PriceAlertMonitor";
 
@@ -164,7 +163,6 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased bg-background text-foreground">
-        <PageAtmosphere />
         <div className="relative z-10 min-h-screen">
           <MaintenanceGuard>
             <WebSocketProvider>
