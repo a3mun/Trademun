@@ -91,3 +91,19 @@ def test_loader_uses_select_only_and_caps_sample():
     assert report["meta"]["sample_size"] == 1
     assert session.statement is not None
     assert "LIMIT" in str(session.statement).upper()
+
+
+
+def test_report_groups_by_symbol_timeframe_and_confidence_together():
+    rows = [
+        signal(confidence=82, result="win"),
+        signal(confidence=75, result="loss"),
+        signal(ticker="ETHUSDT", confidence=82, result="win"),
+    ]
+
+    report = build_signal_report(rows, min_group_samples=1)
+
+    groups = report["by"]["symbol_timeframe_confidence"]
+    assert groups["BTCUSDT|۱۵ دقیقه|80-100"]["signals"] == 1
+    assert groups["BTCUSDT|۱۵ دقیقه|70-79"]["signals"] == 1
+    assert groups["ETHUSDT|۱۵ دقیقه|80-100"]["signals"] == 1
