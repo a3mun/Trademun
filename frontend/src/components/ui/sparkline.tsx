@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { memo, useId, useState, useRef, useCallback } from "react";
 
 interface SparklineProps {
   data: number[];
@@ -14,7 +14,7 @@ interface SparklineProps {
   className?: string;
 }
 
-export function Sparkline({
+export const Sparkline = memo(function Sparkline({
   data,
   height = 70,
   showArea = true,
@@ -25,6 +25,7 @@ export function Sparkline({
   color = "auto",
   className = "",
 }: SparklineProps) {
+  const gradientId = `spark-grad-${useId().replace(/:/g, "")}`;
   // 🔴 hover state
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -62,8 +63,17 @@ export function Sparkline({
     return [x, y] as const;
   });
 
-  const linePath =
-    "M " + points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" L ");
+  const linePath = points.reduce((path, point, index) => {
+    if (index === 0) return `M ${point[0].toFixed(1)},${point[1].toFixed(1)}`;
+    const previous = points[index - 1];
+    const beforePrevious = points[index - 2] || previous;
+    const next = points[index + 1] || point;
+    const cp1x = previous[0] + (point[0] - beforePrevious[0]) / 6;
+    const cp1y = previous[1] + (point[1] - beforePrevious[1]) / 6;
+    const cp2x = point[0] - (next[0] - previous[0]) / 6;
+    const cp2y = point[1] - (next[1] - previous[1]) / 6;
+    return `${path} C ${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${point[0].toFixed(1)},${point[1].toFixed(1)}`;
+  }, "");
 
   const areaPath =
     showArea && points.length > 0
@@ -82,7 +92,7 @@ export function Sparkline({
 
   const lineColor = COLOR_MAP[color] || autoColor;
 
-  const gradientId = `spark-grad-${Math.random().toString(36).slice(2, 9)}`;
+
 
   // 🔴 محاسبه‌ی ایندکس بر اساس موقعیت موس
   const handleMouseMove = useCallback(
@@ -232,8 +242,7 @@ export function Sparkline({
       )}
     </div>
   );
-}
-
+});
 interface MiniSparklineProps {
   data: number[];
   width?: number;
