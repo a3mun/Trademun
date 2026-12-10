@@ -62,3 +62,21 @@ After a separately approved frontend deployment, verify response headers for:
 
 Purge the CDN only after the approved deployment. No Production cache purge,
 restart, API deployment, database operation, or server change is part of this branch.
+
+
+## Tabdeal behavior — price-only
+
+Tabdeal does not provide an independent OHLCV feed in the current integration.
+When its price is selected, the UI must not present a signal computed from a
+fallback exchange as a Tabdeal signal.
+
+- The SignalCard shows only Tabdeal's live quote and the separately fetched
+  Tabdeal order book.
+- No direction, confidence, entry, SL/TP, checklist, deep-analysis paragraph,
+  or timeframe signal is exposed for Tabdeal fallback responses.
+- Nobitex fallback candles and embedded fallback order-book data are not shown
+  as Tabdeal data; the Tabdeal sparkline request is skipped.
+- The timeframe table explicitly reports that signal analysis is unavailable.
+- The API's analysis-availability flag is false for Tabdeal fallback responses.
+- The card height remains fixed. For other notice-bearing cards, only the
+  sparkline height is reduced to preserve space for entry and TP1–TP3.
