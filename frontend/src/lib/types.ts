@@ -56,6 +56,7 @@ export interface AnalyzeResponse {
   source_used?: string;
   is_fallback?: boolean;
   fallback_signal_available?: boolean | null;
+  analysis_available?: boolean;
   timeframe: string;
   market_type: string;
   risk_profile: string;
