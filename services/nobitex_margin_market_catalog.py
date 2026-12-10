@@ -227,6 +227,7 @@ def evaluate_user_delegation(
     result["user_delegation_verified"] = False
     result["user_tradeable"] = False
     result["delegation_limits"] = {"buy": [], "sell": []}
+    result["user_tradeable_sides"] = []
 
     if not isinstance(delegation_payload, dict):
         result["delegation_status"] = "missing_or_invalid"
@@ -261,13 +262,19 @@ def evaluate_user_delegation(
     result["delegation_limits"] = normalized
     result["user_delegation_verified"] = True
     result["delegation_status"] = "verified"
-    has_any_capacity = any(
-        _decimal(item["limit"]) is not None and _decimal(item["limit"]) > 0
-        for side in normalized.values()
-        for item in side
-    )
+    tradeable_sides = []
+    for side in ("buy", "sell"):
+        side_enabled = result.get(f"{side}_enabled") is True
+        side_has_capacity = any(
+            _decimal(item["limit"]) is not None and _decimal(item["limit"]) > 0
+            for item in normalized[side]
+        )
+        if side_enabled and side_has_capacity:
+            tradeable_sides.append(side)
+
+    result["user_tradeable_sides"] = tradeable_sides
     result["user_tradeable"] = bool(
-        result.get("public_market_gate_passed") is True and has_any_capacity
+        result.get("public_market_gate_passed") is True and tradeable_sides
     )
     result["execution_authorized"] = False
     return result
