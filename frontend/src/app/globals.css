@@ -401,66 +401,7 @@ img.tm-market-symbol-icon {
   border-bottom-color: rgba(214, 173, 96, 0.16) !important;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38), inset 0 -1px 0 rgba(255,255,255,.025);
 }
-.tm-coin-plane {
-  fill: none;
-  stroke: rgba(214,173,96,.58);
-  stroke-width: 1.25;
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform, opacity;
-}
-.tm-coin-plane--far {
-  opacity: .12;
-  stroke-width: 1;
-  animation: tm-coin-drift-far 62s ease-in-out infinite alternate;
-}
-.tm-coin-plane--near {
-  opacity: .16;
-  animation: tm-coin-drift-near 48s ease-in-out infinite alternate;
-}
-@media (max-width: 640px) {
-  .tm-coin-plane--far { opacity: .075; }
-  .tm-coin-plane--near { opacity: .095; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-coin-plane {
-    animation: none !important;
-    will-change: auto;
-  }
-}
-@keyframes tm-scene-breathe {
-  from { transform: translate3d(-4px, 3px, 0) scale(.985); }
-  to { transform: translate3d(5px, -5px, 0) scale(1.015); }
-}
-.tm-coin-plane--far { animation-duration: 50s; }
-.tm-coin-plane--near { animation-duration: 38s; }
-
-
-/* Responsive polygonal neural mesh for the compact footer. */
 .tm-compact-footer {
   isolation: isolate;
-  background: rgba(5, 17, 24, .76);
-}
-
-
-/* Full-width market network: low-contrast geometry with restrained gold signal flow. */
-.tm-compact-footer {
-  isolation: isolate;
-  background: rgba(5, 17, 24, .92);
-}
-
-
-/* Final footer calibration: preserve the shared surface tone and use a finer tiled network. */
-.tm-compact-footer {
   background: rgba(5, 17, 24, .94);
 }
-
-
-/* Footer neural motif — one centered hexagon with a few fading triangular branches. */
-.tm-compact-footer {
-  background: rgba(5, 17, 24, .94);
-}
-
-
-/* Footer network refinement — expand the central hexagon outward, then fade to clear edges. */
-.tm-compact-footer { background: rgba(5, 17, 24, .94); }
