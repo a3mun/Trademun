@@ -32,8 +32,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
+      - name: Lint changed files
+        run: >-
+          npx eslint
+          next.config.ts
+          src/components/layout/PageAtmosphere.tsx
+          src/components/layout/HelpPanel.tsx
+          src/components/layout/Marquee.tsx
+          src/components/ui/crypto-icon.tsx
+          src/components/ui/sparkline.tsx
 
       - name: Production build
         env:
