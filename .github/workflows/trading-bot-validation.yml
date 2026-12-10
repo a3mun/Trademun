@@ -33,4 +33,4 @@ jobs:
       - name: Run trading bot analytics tests
         run: |
           python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
-          pytest tests/test_trading_bot_signal_analytics.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py -q
+          pytest tests/test_trading_bot_signal_analytics.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_nobitex_margin_market_catalog.py -q
