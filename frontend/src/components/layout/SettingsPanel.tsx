@@ -103,10 +103,13 @@ export function SettingsPanel() {
   const isTsetmc = Boolean(ticker) && ticker.charCodeAt(0) > 127;
   const selectedMeta = SOURCE_BY_KEY[source];
   const isWallex = selectedMeta?.value === "wallex";
+  const isTabdeal = selectedMeta?.value === "tabdeal";
+  const sourceUnsupportedTfs = selectedMeta?.unsupportedTfs || [];
 
   const allowedTfs = TF_ALLOWED_BY_STRATEGY[strategy] || TIMEFRAMES;
-
-  const isScalpLocked = isTsetmc;
+  const validStrategyTfs = allowedTfs.filter(
+    (tf) => !sourceUnsupportedTfs.includes(tf) && !isTabdeal
+  );
   const isSpotLocked = strategy === "scalp";
   const isConservativeLocked = strategy === "scalp";
 
@@ -116,6 +119,10 @@ export function SettingsPanel() {
   ) => {
     if (isTsetmc && key === "scalp") {
       if (isTouch) setToast("بورس تهران: اسکالپ معنی ندارد — سوئینگ یا پوزیشن");
+      return;
+    }
+    if (isWallex && key === "scalp") {
+      if (isTouch) setToast("والکس فقط تایم‌فریم یک ساعت و روزانه دارد؛ سوئینگ یا پوزیشن را انتخاب کنید.");
       return;
     }
     setStrategy(key);
@@ -136,6 +143,14 @@ export function SettingsPanel() {
       } else {
         setSource(newSource);
       }
+    }
+
+    if (
+      newSource === "wallex" &&
+      strategy !== "scalp" &&
+      SOURCE_BY_KEY.wallex?.unsupportedTfs?.includes(timeframe)
+    ) {
+      setTimeframe("۱ ساعت");
     }
   };
 
@@ -321,9 +336,9 @@ export function SettingsPanel() {
               ⚠️ والکس: فقط ۱ ساعت و روزانه
             </p>
           )}
-          {selectedMeta && !selectedMeta.hasOhlcv && !isWallex && (
-            <p className="rounded-md border border-sky-500/20 bg-sky-500/5 px-2 py-1 text-[8px] text-sky-400">
-              ℹ️ {selectedMeta.label}: کندل ندارد — تحلیل از صرافی دیگر
+          {isTabdeal && (
+            <p className="rounded-md border border-sky-500/20 bg-sky-500/5 px-2 py-1 text-[8px] leading-4 text-sky-300">
+              تبدیل: فقط قیمت زنده و عمق بازار؛ تحلیل و سیگنال ارائه نمی‌شود.
             </p>
           )}
           {!isTsetmc && selectedMeta?.unsupportedTfs?.length && !isWallex && (
@@ -342,13 +357,17 @@ export function SettingsPanel() {
                 استراتژی
               </span>
               <span className="text-[8px] text-[#d6ad60]/70">
-                {allowedTfs.length} TF فعال
+                {isTabdeal
+                  ? "تحلیل ندارد"
+                  : isWallex && strategy === "scalp"
+                    ? "اسکالپ پشتیبانی نمی‌شود"
+                    : `${validStrategyTfs.length} TF معتبر`}
               </span>
             </label>
             <div className="grid grid-cols-3 gap-1.5">
               {STRATEGIES.map((s) => {
                 const isActive = strategy === s.key;
-                const isLocked = isTsetmc && s.key === "scalp";
+                const isLocked = (isTsetmc || isWallex) && s.key === "scalp";
                 const Icon = s.icon;
 
                 return (
@@ -365,23 +384,14 @@ export function SettingsPanel() {
                         />
                       }
                     >
-                      <div className="flex flex-col items-center gap-0.5">
-                        <div className="flex items-center gap-0.5">
-                          <Icon className="h-3.5 w-3.5" />
-                          <span className="text-[10px] font-extrabold">
-                            {s.label}
-                          </span>
-                          {isLocked && (
-                            <Lock className="h-2.5 w-2.5 opacity-80" />
-                          )}
-                        </div>
-                        <span
-                          className={`text-[8px] font-bold ${
-                            isActive ? "text-[#101827]/80" : "opacity-70"
-                          }`}
-                        >
-                          {s.hint}
+                      <div className="flex min-h-5 items-center justify-center gap-1">
+                        <Icon className="h-3 w-3 shrink-0" />
+                        <span className="text-[9px] font-extrabold">
+                          {s.label}
                         </span>
+                        {isLocked && (
+                          <Lock className="h-2.5 w-2.5 shrink-0 opacity-80" />
+                        )}
                       </div>
                     </TooltipTrigger>
                     <TooltipContent>
@@ -475,8 +485,9 @@ export function SettingsPanel() {
               {TIMEFRAMES.map((tf) => {
                 const isActive = timeframe === tf;
                 const isTsetmcLocked = isTsetmc && tf !== "روزانه";
+                const isSourceLocked = isTabdeal || sourceUnsupportedTfs.includes(tf);
                 const isStrategyLocked = !allowedTfs.includes(tf);
-                const isDisabled = isTsetmcLocked || isStrategyLocked;
+                const isDisabled = isTsetmcLocked || isSourceLocked || isStrategyLocked;
 
                 return (
                   <Tooltip key={tf}>
@@ -504,10 +515,16 @@ export function SettingsPanel() {
                         <p className="text-[10px]">
                           {isTsetmcLocked
                             ? "بورس تهران فقط روزانه"
-                            : `با «${
-                                STRATEGIES.find((s) => s.key === strategy)
-                                  ?.label
-                              }» سازگار نیست`}
+                            : isTabdeal
+                              ? "تبدیل: تحلیل تایم‌فریم ارائه نمی‌شود"
+                              : isSourceLocked && isWallex
+                                ? "والکس: فقط یک ساعت و روزانه معتبرند"
+                                : isSourceLocked
+                                  ? "این تایم‌فریم برای منبع انتخاب‌شده معتبر نیست"
+                                  : `با «${
+                                      STRATEGIES.find((s) => s.key === strategy)
+                                        ?.label
+                                    }» سازگار نیست`}
                         </p>
                       </TooltipContent>
                     )}
