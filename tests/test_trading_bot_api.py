@@ -110,3 +110,44 @@ def test_connect_endpoint_rejects_extra_fields(monkeypatch):
     assert "must-not-be-accepted" not in response.text
     session.close()
     engine.dispose()
+
+
+
+def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+
+    class FakeReadClient:
+        calls = []
+
+        def list_wallets(self, wallet_type):
+            self.calls.append(wallet_type)
+            return {
+                "status": "ok",
+                "wallets": [{
+                    "currency": "usdt",
+                    "activeBalance": "12.50000000",
+                    "blockedBalance": "1.25",
+                    "balance": "13.75000000",
+                }],
+            }
+
+    fake = FakeReadClient()
+    monkeypatch.setattr(
+        trading_bot, "build_nobitex_client_for_user",
+        lambda db, user_id: fake,
+    )
+    monkeypatch.setattr(
+        trading_bot, "mark_nobitex_verified",
+        lambda db, user_id: None,
+    )
+
+    response = client.get("/trading-bot/account/wallets")
+    assert response.status_code == 200
+    assert fake.calls == ["spot", "margin"]
+    wallets = response.json()["wallets"]
+    assert [item["type"] for item in wallets] == ["spot", "margin"]
+    assert wallets[0]["active_balance"] == "12.50000000"
+    assert "private_key" not in response.text
+    assert "encrypted_private_key" not in response.text
+    session.close()
+    engine.dispose()
