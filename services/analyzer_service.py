@@ -775,8 +775,6 @@ _PREWARM_TIMEFRAMES = ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳�
 
 def prewarm_cache():
     """Warm the default BTC/USDT analysis cache after startup."""
-    from concurrent.futures import ThreadPoolExecutor
-
     def _warm_one(ticker, source, market_type):
         for tf in _PREWARM_TIMEFRAMES:
             try:
