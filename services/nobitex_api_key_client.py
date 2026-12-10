@@ -129,6 +129,7 @@ class NobitexApiKeyClient:
                 data=raw_body if raw_body else None,
                 headers=headers,
                 timeout=self._timeout,
+                allow_redirects=False,
             )
         except requests.Timeout as exc:
             if transfer:
@@ -165,7 +166,9 @@ class NobitexApiKeyClient:
         return self.read("GET", "/users/profile")
 
     def list_wallets(self, wallet_type: str | None = None) -> dict[str, Any]:
-        body = {"type": wallet_type} if wallet_type else {}
+        body = {"includeDepositAddresses": False}
+        if wallet_type:
+            body["type"] = wallet_type
         if wallet_type and wallet_type not in {"spot", "margin"}:
             raise NobitexApiKeyError("invalid_wallet_type")
         return self.read("POST", "/users/wallets/list", body=body)
@@ -199,15 +202,37 @@ class NobitexApiKeyClient:
         if "WALLET_TRANSFER" not in self._granted_permissions:
             raise NobitexApiKeyError("wallet_transfer_permission_required")
         normalized_currency = str(currency or "").strip().lower()
-        if not _CURRENCY_RE.fullmatch(normalized_currency):
-            raise NobitexApiKeyError("invalid_currency")
+        if normalized_currency not in {"usdt", "rls"}:
+            raise NobitexApiKeyError("unsupported_transfer_currency")
         if source not in {"spot", "margin"} or destination not in {"spot", "margin"}:
             raise NobitexApiKeyError("invalid_wallet_type")
         if source == destination:
             raise NobitexApiKeyError("same_wallet_transfer_not_allowed")
+        normalized_amount = _decimal_amount(amount)
+        requested = Decimal(normalized_amount)
+        wallet_payload = self.list_wallets(wallet_type=source)
+        wallets = wallet_payload.get("wallets")
+        if not isinstance(wallets, list):
+            raise NobitexApiKeyError("wallet_balance_unavailable")
+        matching = [
+            wallet for wallet in wallets
+            if isinstance(wallet, dict)
+            and str(wallet.get("currency", "")).strip().lower() == normalized_currency
+        ]
+        if len(matching) != 1:
+            raise NobitexApiKeyError("source_wallet_not_found_or_ambiguous")
+        active_balance = matching[0].get("activeBalance")
+        try:
+            available = Decimal(str(active_balance))
+        except (InvalidOperation, TypeError, ValueError) as exc:
+            raise NobitexApiKeyError("source_wallet_active_balance_unavailable") from exc
+        if not available.is_finite() or available < 0:
+            raise NobitexApiKeyError("source_wallet_active_balance_invalid")
+        if requested > available:
+            raise NobitexApiKeyError("insufficient_free_wallet_balance")
         payload = {
             "currency": normalized_currency,
-            "amount": _decimal_amount(amount),
+            "amount": normalized_amount,
             "src": source,
             "dst": destination,
         }
