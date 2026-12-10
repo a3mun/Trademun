@@ -115,36 +115,6 @@ export function TradingBotPanel() {
     [token],
   );
 
-  const loadConnection = useCallback(async (withWallets = true) => {
-    if (!token) {
-      setLoading(false);
-      setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
-      return;
-    }
-    setLoading(true);
-    setError("");
-    try {
-      const response = await fetch(`${API_URL}/trading-bot/connection`, {
-        headers: authHeaders,
-        cache: "no-store",
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(errorText(payload.detail));
-      const current = payload.connection as Connection;
-      setConnection(current);
-      if (withWallets && current?.connected) {
-        await loadWallets();
-      } else if (!current?.connected) {
-        setWallets([]);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت وضعیت اتصال انجام نشد.");
-    } finally {
-      setLoading(false);
-    }
-  // loadWallets is stable and authHeaders changes only with the session token.
-  }, [token, authHeaders]);
-
   const loadWallets = useCallback(async () => {
     if (!token) return;
     setWalletLoading(true);
@@ -163,9 +133,38 @@ export function TradingBotPanel() {
     }
   }, [token, authHeaders]);
 
+  const loadConnection = useCallback(async () => {
+    if (!token) {
+      setLoading(false);
+      setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/connection`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const current = payload.connection as Connection;
+      setConnection(current);
+      if (!current?.connected) setWallets([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت وضعیت اتصال انجام نشد.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, authHeaders]);
+
   useEffect(() => {
-    void loadConnection(false);
+    void loadConnection();
   }, [loadConnection]);
+
+  useEffect(() => {
+    if (connection?.connected) void loadWallets();
+  }, [connection?.connected, loadWallets]);
 
   const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -197,7 +196,6 @@ export function TradingBotPanel() {
       setPublicKey("");
       setWallets([]);
       setNotice("حساب نوبیتکس با موفقیت اعتبارسنجی و متصل شد.");
-      await loadWallets();
     } catch (err) {
       setError(err instanceof Error ? err.message : "اتصال حساب انجام نشد.");
     } finally {
