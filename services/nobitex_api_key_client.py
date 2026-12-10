@@ -231,6 +231,17 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("source_wallet_active_balance_invalid")
         if requested > available:
             raise NobitexApiKeyError("insufficient_free_wallet_balance")
+        if source == "margin":
+            positions_payload = self.read(
+                "GET", "/positions/list", params={"status": "active"}
+            )
+            positions = positions_payload.get("positions")
+            if not isinstance(positions, list):
+                raise NobitexApiKeyError("active_positions_unavailable")
+            if positions:
+                raise NobitexApiKeyError(
+                    "margin_to_spot_transfer_blocked_while_positions_open"
+                )
         payload = {
             "currency": normalized_currency,
             "amount": normalized_amount,
