@@ -1,7 +1,8 @@
 """Restricted Nobitex Ed25519 API-key transport.
 
-Only documented READ-scoped endpoints are enabled. No order, conversion,
-withdrawal, or internal wallet-transfer request is exposed by this client.
+READ endpoints are allowlisted. The only write operation implemented here is
+an explicitly confirmed transfer between the same user's spot and margin
+wallets; no order, conversion, withdrawal, or external transfer is exposed.
 """
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import binascii
 import json
 import re
 import time
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from urllib.parse import urlencode
 
@@ -29,11 +31,17 @@ _READ_ALLOWLIST = {
     ("GET", "/margin/v2/delegation-limit"),
     ("GET", "/positions/list"),
 }
+_TRANSFER_PATH = "/wallets/transfer"
 _CURRENCY_RE = re.compile(r"^[a-z0-9]{2,16}$")
+_ALLOWED_PERMISSIONS = frozenset({"READ", "WALLET_TRANSFER"})
 
 
 class NobitexApiKeyError(RuntimeError):
     """Safe-to-display error code; never includes credentials or raw response."""
+
+
+class NobitexTransferOutcomeUnknown(NobitexApiKeyError):
+    """Transfer request timed out after dispatch; reconcile before any retry."""
 
 
 def _decode_private_key(value: str) -> bytes:
@@ -49,7 +57,7 @@ def _decode_private_key(value: str) -> bytes:
 
 
 class NobitexApiKeyClient:
-    """Per-request Ed25519 signer restricted to the API Key READ permission."""
+    """Per-request Ed25519 signer with narrow, server-side permission gates."""
 
     def __init__(
         self,
@@ -69,8 +77,10 @@ class NobitexApiKeyClient:
         if timeout <= 0:
             raise NobitexApiKeyError("invalid_timeout")
         permissions = frozenset(str(item).strip().upper() for item in granted_permissions)
-        if permissions != {"READ"}:
-            raise NobitexApiKeyError("only_read_permission_supported")
+        if "READ" not in permissions:
+            raise NobitexApiKeyError("read_permission_required")
+        if not permissions.issubset(_ALLOWED_PERMISSIONS):
+            raise NobitexApiKeyError("unsupported_api_key_permission")
         self.public_key = public_key.strip()
         self._signer = Ed25519PrivateKey.from_private_bytes(_decode_private_key(private_key))
         self._session = session or requests.Session()
@@ -146,7 +156,11 @@ class NobitexApiKeyClient:
     def list_wallets(self, wallet_type: str = "spot") -> dict[str, Any]:
         if wallet_type not in {"spot", "margin"}:
             raise NobitexApiKeyError("invalid_wallet_type")
-        return self.read("GET", "/v2/wallets", params={"type": wallet_type})
+        # Official list endpoint returns wallets[] and accepts type=spot|margin.
+        return self.read(
+            "GET", "/users/wallets/list",
+            params={"type": wallet_type, "includeDepositAddresses": "false"},
+        )
 
     def get_wallet_balance(self, currency: str) -> dict[str, Any]:
         normalized = str(currency or "").strip().lower()
@@ -164,3 +178,78 @@ class NobitexApiKeyClient:
 
     def list_positions(self) -> dict[str, Any]:
         return self.read("GET", "/positions/list", params={"status": "active"})
+
+    def transfer_between_wallets(
+        self,
+        *,
+        currency: str,
+        amount: str | Decimal,
+        source: str,
+        destination: str,
+        confirmed: bool = False,
+    ) -> dict[str, Any]:
+        """Manually move funds between own spot/margin wallets after fresh checks."""
+        if confirmed is not True:
+            raise NobitexApiKeyError("explicit_transfer_confirmation_required")
+        if "WALLET_TRANSFER" not in self._granted_permissions:
+            raise NobitexApiKeyError("wallet_transfer_permission_required")
+        normalized_currency = str(currency or "").strip().lower()
+        if not _CURRENCY_RE.fullmatch(normalized_currency):
+            raise NobitexApiKeyError("invalid_currency")
+        if source not in {"spot", "margin"} or destination not in {"spot", "margin"}:
+            raise NobitexApiKeyError("invalid_wallet_type")
+        if source == destination:
+            raise NobitexApiKeyError("same_wallet_transfer_not_allowed")
+        try:
+            normalized_amount = Decimal(str(amount))
+        except (InvalidOperation, TypeError, ValueError) as exc:
+            raise NobitexApiKeyError("invalid_transfer_amount") from exc
+        if not normalized_amount.is_finite() or normalized_amount <= 0:
+            raise NobitexApiKeyError("invalid_transfer_amount")
+
+        # Fresh free-balance preflight; never trust a browser-provided balance.
+        wallet_payload = self.list_wallets(source)
+        wallets = wallet_payload.get("wallets")
+        if not isinstance(wallets, list):
+            raise NobitexApiKeyError("wallet_balance_unavailable")
+        matching = [
+            item for item in wallets
+            if isinstance(item, dict)
+            and str(item.get("currency") or "").strip().lower() == normalized_currency
+        ]
+        if len(matching) != 1:
+            raise NobitexApiKeyError("source_wallet_unavailable")
+        try:
+            active_balance = Decimal(str(matching[0].get("activeBalance")))
+        except (InvalidOperation, TypeError, ValueError) as exc:
+            raise NobitexApiKeyError("wallet_balance_unavailable") from exc
+        if not active_balance.is_finite() or normalized_amount > active_balance:
+            raise NobitexApiKeyError("insufficient_free_wallet_balance")
+
+        # Conservative first-release rule: do not move collateral out while any
+        # active position exists, and fail closed if the position shape is unknown.
+        if source == "margin" and destination == "spot":
+            positions_payload = self.list_positions()
+            positions = positions_payload.get("positions")
+            if not isinstance(positions, list):
+                raise NobitexApiKeyError("active_positions_unavailable")
+            if positions:
+                raise NobitexApiKeyError("margin_to_spot_transfer_blocked")
+
+        try:
+            return self._send(
+                "POST",
+                _TRANSFER_PATH,
+                body={
+                    "currency": normalized_currency,
+                    "amount": str(normalized_amount),
+                    "src": source,
+                    "dst": destination,
+                },
+            )
+        except NobitexApiKeyError as exc:
+            if str(exc) == "nobitex_request_timeout":
+                raise NobitexTransferOutcomeUnknown(
+                    "transfer_outcome_unknown_reconcile_before_retry"
+                ) from None
+            raise
