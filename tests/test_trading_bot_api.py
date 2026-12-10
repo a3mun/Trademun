@@ -263,3 +263,49 @@ def test_margin_market_capabilities_fail_closed_when_user_delegation_read_fails(
     assert market["execution_authorized"] is False
     session.close()
     engine.dispose()
+
+
+def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+
+    class FakeReadClient:
+        def list_positions(self):
+            return {
+                "status": "ok",
+                "hasNext": False,
+                "positions": [{
+                    "id": 77,
+                    "srcCurrency": "xaut",
+                    "dstCurrency": "usdt",
+                    "side": "buy",
+                    "status": "Open",
+                    "collateral": "125.50",
+                    "leverage": "2",
+                    "entryPrice": "2350.25",
+                    "unrealizedPNL": "-4.25",
+                    "unrealizedPNLPercent": "-0.17",
+                    "liquidationPrice": "1200",
+                    "privateField": "must-not-leak",
+                }],
+            }
+
+    monkeypatch.setattr(
+        trading_bot, "build_nobitex_client_for_user",
+        lambda db, user_id: FakeReadClient(),
+    )
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda db, user_id: None)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    response = client.get("/trading-bot/account/positions")
+    assert response.status_code == 200
+    payload = response.json()
+    position = payload["positions"][0]
+    assert position["srcCurrency"] == "XAUT"
+    assert position["dstCurrency"] == "USDT"
+    assert position["collateral"] == "125.50"
+    assert position["unrealizedPNL"] == "-4.25"
+    assert "privateField" not in response.text
+    assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()
