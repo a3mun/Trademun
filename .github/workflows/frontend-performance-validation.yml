@@ -36,11 +36,20 @@ jobs:
         run: >-
           npx eslint
           next.config.ts
-          src/components/layout/PageAtmosphere.tsx
+          src/app/layout.tsx
+          src/app/dashboard/page.tsx
+          src/app/faq/page.tsx
+          src/app/about/page.tsx
+          src/components/layout/SettingsPanel.tsx
           src/components/layout/HelpPanel.tsx
+          src/components/layout/Header.tsx
           src/components/layout/Marquee.tsx
+          src/components/signal/SignalCard.tsx
+          src/components/signal/TFTable.tsx
+          src/components/signal/SymbolSelector.tsx
           src/components/ui/crypto-icon.tsx
           src/components/ui/sparkline.tsx
+          src/lib/sources.ts
 
       - name: Production build
         env:
