@@ -626,15 +626,6 @@ export default function DashboardPage() {
 
   return (
     <div data-responsive-scope="dashboard" className="relative isolate flex min-h-screen min-w-0 flex-col overflow-hidden bg-[#030712] text-white">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-      >
-        <div className="absolute -right-40 -top-48 h-[34rem] w-[34rem] rounded-full bg-[#b98b3d]/[0.045] blur-[140px]" />
-        <div className="absolute -left-48 top-[38%] h-[30rem] w-[30rem] rounded-full bg-[#17384a]/[0.025] blur-[150px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(214,173,96,0.022),transparent_58%)]" />
-      </div>
-
       <Header />
 
       <main className="container mx-auto w-full min-w-0 max-w-6xl flex-1 space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-7 lg:px-8">
