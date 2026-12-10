@@ -787,7 +787,7 @@ def prewarm_cache():
                     market_type=market_type,
                     risk_profile="aggressive",
                     strategy="swing",
-                    include_extras=False,
+                    include_extras=True,
                     use_cache=True,
                     skip_record=True,
                 )
