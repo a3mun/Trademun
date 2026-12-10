@@ -400,6 +400,21 @@ def source_lacks_ohlcv(source: str) -> bool:
     return source == "tabdeal"
 
 
+def is_source_analysis_tf_supported(tf_name: str, source: str) -> bool:
+    """
+    Product-level analysis availability for the timeframes exposed by Trademun.
+    Wallex candles are considered reliable for analysis only on 1h and 1d.
+    This is intentionally stricter than the exchange API's raw resolution list.
+    """
+    if source == "tabdeal":
+        return False
+    if source == "wallex":
+        return tf_name in {"۱ ساعت", "روزانه"}
+    if source == "tsetmc":
+        return tf_name == "روزانه"
+    return bool(tf_name and source in TIMEFRAME_SOURCES)
+
+
 def is_ohlcv_supported(tf_name: str, source: str) -> bool:
     """
     آیا این منبع **قطعاً** از این تایم‌فریم OHLCV نمی‌دهد؟
@@ -407,7 +422,7 @@ def is_ohlcv_supported(tf_name: str, source: str) -> bool:
     این تابع فقط «قیدهای سخت» را چک می‌کند، نه یک whitelist:
 
       • TSETMC  → فقط «روزانه» (بورس تهران intraday ندارد)
-      • والکس   → «۳۰ دقیقه» ندارد (پشتیبانی خود API نه)
+      • والکس   → در تریدمون فقط «۱ ساعت» و «روزانه» برای تحلیل معتبرند
       • تبدیل   → OHLCV عمومی ندارد (بدون توجه به TF)
 
     بقیه‌ی ترکیب‌ها ``True`` می‌گیرند و درخواست فرستاده می‌شود؛
@@ -432,9 +447,8 @@ def is_ohlcv_supported(tf_name: str, source: str) -> bool:
     if source == "tabdeal":
         return False
 
-    # ─── والکس: «۳۰ دقیقه» را ندارد ───
-    # (res=30 روی API خطا می‌دهد؛ 60 هم معادل ۳۰ دقیقه نیست)
-    if source == "wallex" and tf_name == "۳۰ دقیقه":
+    # ─── والکس: فقط ۱ ساعت و روزانه در تریدمون معتبرند ───
+    if source == "wallex" and tf_name not in {"۱ ساعت", "روزانه"}:
         return False
 
     # ─── نوبیتکس / بیت‌پین / والکس بقیه: درخواست بفرست ───
