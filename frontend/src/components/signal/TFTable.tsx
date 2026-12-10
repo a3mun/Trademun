@@ -116,9 +116,11 @@ export function TFTable() {
   };
 
   const sourceMeta = SOURCE_BY_KEY[source];
+  const isTabdealSource = source === "tabdeal" || sourceMeta?.label === "تبدیل";
+  const isWallexSource = source === "wallex" || sourceMeta?.label === "والکس";
 
   return (
-    <Card className="border-white/10 bg-[#051118] shadow-xl flex flex-col gap-0 h-[360px] overflow-hidden sm:h-[408px]">
+    <Card className="border-white/10 bg-[#051118] shadow-xl flex flex-col gap-1 h-[360px] overflow-hidden sm:h-[408px]">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3">
         <div>
           <CardTitle className="text-sm font-display text-gray-200">تحلیل بر اساس تایم‌فریم</CardTitle>
@@ -174,14 +176,26 @@ export function TFTable() {
           </TableHeader>
 
           <TableBody>
+            {(isTabdealSource || isWallexSource) && (
+              <TableRow className="border-b border-white/10 bg-white/[0.025] hover:bg-white/[0.025]">
+                <TableCell colSpan={4} className="px-2 py-2 text-center text-[10px] font-semibold leading-5 text-amber-200">
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <Lock className="h-3 w-3 shrink-0" />
+                    {isTabdealSource
+                      ? "تبدیل فقط قیمت زنده و عمق بازار دارد؛ تحلیل و سیگنال ارائه نمی‌شود."
+                      : "والکس فقط تایم‌فریم‌های ۱ ساعت و روزانه را تحلیل می‌کند؛ سایر بازه‌ها پشتیبانی نمی‌شوند."}
+                  </span>
+                </TableCell>
+              </TableRow>
+            )}
             {TIMEFRAMES.map((tf) => {
               const row = data[tf];
               const isActive = tf === timeframe;
-              const isWallexUnsupported = source === "wallex" && !["۱ ساعت", "روزانه"].includes(tf);
+              const isWallexUnsupported = isWallexSource && !["۱ ساعت", "روزانه"].includes(tf);
               const isAllowed = allowedTfs.includes(tf) && !isWallexUnsupported;
               const isHinting = showDisabledHint === tf;
 
-              if (source === "tabdeal") {
+              if (isTabdealSource) {
                 return (
                   <TableRow key={tf} className={`${ROW_HEIGHT} border-white/10 cursor-not-allowed bg-white/[0.015]`}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
@@ -220,7 +234,7 @@ export function TFTable() {
               }
 
               if (!row) {
-                const isWallexNoAnalysis = source === "wallex";
+                const isWallexNoAnalysis = isWallexSource;
                 return (
                   <TableRow
                     key={tf}
