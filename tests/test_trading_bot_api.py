@@ -1,8 +1,11 @@
 import base64
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel
 
 from api.auth import get_current_user
@@ -12,7 +15,7 @@ from api.routers import trading_bot
 
 
 def build_test_client(monkeypatch):
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     SQLModel.metadata.create_all(engine)
     session = Session(engine)
     user = User(id=303, phone="09120000003", is_active=True)
@@ -23,6 +26,13 @@ def build_test_client(monkeypatch):
         yield session
 
     app = FastAPI()
+
+    @app.exception_handler(RequestValidationError)
+    async def redact_validation_input(request, exc):
+        if request.url.path.startswith("/trading-bot/"):
+            return JSONResponse(status_code=422, content={"detail": "درخواست نامعتبر است"})
+        return JSONResponse(status_code=422, content={"detail": exc.errors()})
+
     app.include_router(trading_bot.router)
     app.dependency_overrides[get_current_user] = lambda: user
     app.dependency_overrides[get_session] = override_session
