@@ -147,7 +147,12 @@ def build_margin_market_catalog(
         if buy_enabled is None and sell_enabled is None:
             active = _explicit_bool(metadata, "isActive", "active", "enabled")
         else:
-            active = bool(buy_enabled or sell_enabled)
+            if buy_enabled is True or sell_enabled is True:
+                active = True
+            elif buy_enabled is False and sell_enabled is False:
+                active = False
+            else:
+                active = None
         max_leverage = _decimal(metadata.get("maxLeverage"))
         renewal_fee = _decimal(metadata.get("positionFeeRate"))
         buy_fee = _decimal(metadata.get("buyPositionFeeRate"))
@@ -228,6 +233,7 @@ def evaluate_user_delegation(
     result["user_tradeable"] = False
     result["delegation_limits"] = {"buy": [], "sell": []}
     result["user_tradeable_sides"] = []
+    result["user_max_leverage_by_side"] = {"buy": None, "sell": None}
 
     if not isinstance(delegation_payload, dict):
         result["delegation_status"] = "missing_or_invalid"
@@ -269,6 +275,13 @@ def evaluate_user_delegation(
             _decimal(item["limit"]) is not None and _decimal(item["limit"]) > 0
             for item in normalized[side]
         )
+        available_leverages = [
+            _decimal(item["leverage"])
+            for item in normalized[side]
+            if _decimal(item["limit"]) is not None and _decimal(item["limit"]) > 0
+        ]
+        if available_leverages:
+            result["user_max_leverage_by_side"][side] = str(max(available_leverages))
         if side_enabled and side_has_capacity:
             tradeable_sides.append(side)
 
