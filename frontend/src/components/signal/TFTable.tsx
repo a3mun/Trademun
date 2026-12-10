@@ -166,7 +166,7 @@ export function TFTable() {
               if (source === "tabdeal") {
                 return (
                   <TableRow key={tf} className={`opacity-50 ${ROW_HEIGHT} border-white/10 cursor-not-allowed`}>
-                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
                       تبدیل: این صرافی در حال حاضر تحلیل ندارد
                     </TableCell>
@@ -177,9 +177,9 @@ export function TFTable() {
               if (isWallexUnsupported) {
                 return (
                   <TableRow key={tf} className={`opacity-40 ${ROW_HEIGHT} border-white/10 cursor-not-allowed`}>
-                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      والکس: تایم‌فریم معتبر فقط ۱ ساعت و روزانه
+                      در حال حاضر تحلیل ندارد · والکس فقط ۱ ساعت و روزانه
                     </TableCell>
                   </TableRow>
                 );
@@ -217,9 +217,9 @@ export function TFTable() {
               if (row.analysis_available === false) {
                 return (
                   <TableRow key={tf} className={`opacity-60 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
-                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      تحلیل برای این تایم‌فریم ارائه نمی‌شود
+                      در حال حاضر برای این تایم‌فریم تحلیل ندارد
                     </TableCell>
                   </TableRow>
                 );
