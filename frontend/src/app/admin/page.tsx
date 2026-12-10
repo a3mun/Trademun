@@ -2469,6 +2469,53 @@ const handleDeleteSub = async (subId: number) => {
               </div>
               <p className="mt-3 text-[9px] leading-5 text-gray-500">برای حفظ حریم خصوصی، فقط تعداد کل بازدید صفحات ذخیره می‌شود؛ IP، شماره کاربر، شناسه بازدیدکننده و User-Agent ثبت نمی‌شوند. بازدیدهای پنل مدیریت در این آمار محاسبه نمی‌شوند.</p>
             </section>
+
+            <section className="rounded-xl border border-white/10 bg-[#0b151f] p-4 shadow-sm">
+              <div className="mb-3">
+                <h3 className="text-sm font-bold text-[#d6ad60]">مدیریت نسخه و تاریخ انتشار</h3>
+                <p className="mt-1 text-[10px] text-gray-500">این اطلاعات پس از ذخیره از طریق API در فوتر سایت نمایش داده می‌شوند و برای تغییر آن‌ها نیازی به انتشار مجدد فرانت‌اند نیست.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="footer-version" className="text-xs text-gray-300">شماره نسخه نرم‌افزار</label>
+                  <Input
+                    id="footer-version"
+                    value={footerVersion}
+                    onChange={(e) => setFooterVersion(e.target.value)}
+                    placeholder="مثلاً V2.1.02"
+                    dir="ltr"
+                    className="border-white/10 bg-black/20 text-left"
+                    disabled={footerSettingsLoading || footerSettingsSaving}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="footer-update-date" className="text-xs text-gray-300">تاریخ انتشار / به‌روزرسانی</label>
+                  <Input
+                    id="footer-update-date"
+                    value={footerUpdateDate}
+                    onChange={(e) => setFooterUpdateDate(e.target.value)}
+                    placeholder="مثلاً ۱۴۰۵/۰۹/۱۸"
+                    className="border-white/10 bg-black/20"
+                    disabled={footerSettingsLoading || footerSettingsSaving}
+                  />
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={saveFooterSettings}
+                  disabled={footerSettingsLoading || footerSettingsSaving || !footerVersion.trim() || !footerUpdateDate.trim()}
+                  className="gap-2 bg-[#d6ad60] font-semibold text-[#101827] hover:bg-[#d6ad60]/90"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {footerSettingsSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+                </Button>
+                <span className="text-[10px] text-gray-500">
+                  {footerSettingsLoading ? "در حال دریافت مقادیر فعلی..." : "مقادیر فعلی فوتر هنگام بارگذاری خوانده می‌شوند."}
+                </span>
+              </div>
+            </section>
+
             <div className="rounded-xl border border-white/10 bg-[#0b151f] p-4 shadow-sm backdrop-blur-sm">
               <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                 <h3 className="flex items-center gap-2 text-base font-bold text-[#d6ad60]">
