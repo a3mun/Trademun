@@ -487,6 +487,7 @@ export function SymbolSelector() {
                     <CryptoIcon
                       ticker={item.ticker}
                       size="sm"
+                      priority
                       className={`transition-transform duration-300 ${
                         isActive ? "scale-100 sm:scale-110" : "sm:group-hover:scale-110"
                       }`}
