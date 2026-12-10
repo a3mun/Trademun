@@ -135,8 +135,9 @@ export function TradingBotPanel() {
 
   const token = getToken();
   // Stable identity prevents callback/effect churn and repeated API requests.
-  const authHeaders = useMemo<Record<string, string>>(
-    () => (token ? { Authorization: `Bearer ${token}` } : {}),
+  const authHeaders = useMemo(
+    (): Record<string, string> =>
+      token ? { Authorization: `Bearer ${token}` } : {},
     [token]
   );
 
