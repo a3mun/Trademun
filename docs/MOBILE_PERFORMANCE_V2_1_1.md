@@ -80,3 +80,8 @@ fallback exchange as a Tabdeal signal.
 - The API's analysis-availability flag is false for Tabdeal fallback responses.
 - The card height remains fixed. For other notice-bearing cards, only the
   sparkline height is reduced to preserve space for entry and TP1–TP3.
+
+
+## Wallex analysis timeframe policy
+
+Among the timeframes exposed in Trademun, only 1-hour and daily analysis are treated as valid for Wallex. The official Wallex UDF history documentation lists resolutions 1, 60, 180, 360, 720, and 1D minutes; however, Trademun deliberately exposes only 1-hour and daily as validated analysis intervals. For the other UI intervals, SignalCard skips the analysis request and immediately shows an unavailable message, the timeframe table labels the interval as unsupported, and the backend analyzer rejects the source/timeframe combination rather than falling back to another exchange.
