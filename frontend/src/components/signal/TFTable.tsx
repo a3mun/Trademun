@@ -144,14 +144,32 @@ export function TFTable() {
         )}
       </CardHeader>
 
-      <CardContent className="px-1 sm:px-3 flex-1 overflow-hidden">
-        <Table className="table-fixed w-full">
+      <CardContent className="flex-1 overflow-hidden px-1 sm:px-3">
+        {(source === "tabdeal" || source === "wallex") && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`mb-1.5 flex min-h-7 items-center gap-1.5 rounded-md border px-2 py-1 text-[9px] font-semibold leading-4 ${
+              source === "tabdeal"
+                ? "border-sky-500/25 bg-sky-500/[0.07] text-sky-200"
+                : "border-amber-500/25 bg-amber-500/[0.07] text-amber-200"
+            }`}
+          >
+            <Lock className="h-3 w-3 shrink-0" />
+            <span>
+              {source === "tabdeal"
+                ? "تبدیل: فقط قیمت زنده و عمق بازار؛ هیچ تایم‌فریمی تحلیل یا سیگنال ندارد."
+                : "والکس: فقط تایم‌فریم‌های ۱ ساعت و روزانه تحلیل می‌شوند؛ سایر بازه‌ها قفل هستند."}
+            </span>
+          </div>
+        )}
+        <Table className="w-full table-fixed">
           <TableHeader>
               <TableRow className="hover:bg-transparent border-b border-white/10">
-              <TableHead className="w-[20%] sm:w-[18%] text-right text-[9px] sm:text-[10px] py-1 text-gray-500">تایم‌فریم</TableHead>
-              <TableHead className="w-[32%] sm:w-[30%] text-center text-[9px] sm:text-[10px] py-1 text-gray-500">سیگنال</TableHead>
-              <TableHead className="w-[18%] text-center text-[9px] sm:text-[10px] py-1 text-gray-500">اطمینان</TableHead>
-              <TableHead className="w-[30%] sm:w-[34%] text-center text-[9px] sm:text-[10px] py-1 text-gray-500">نمودار</TableHead>
+              <TableHead className="w-[20%] border-b border-white/10 px-1 py-1 text-right text-[9px] text-gray-400 sm:w-[18%] sm:text-[10px]">تایم‌فریم</TableHead>
+              <TableHead className="w-[32%] border-b border-white/10 px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[30%] sm:text-[10px]">سیگنال</TableHead>
+              <TableHead className="w-[18%] border-b border-white/10 px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">اطمینان</TableHead>
+              <TableHead className="w-[30%] border-b border-white/10 px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[34%] sm:text-[10px]">نمودار</TableHead>
             </TableRow>
           </TableHeader>
 
@@ -188,8 +206,8 @@ export function TFTable() {
               if (!isAllowed) {
                 return (
                   <TableRow key={tf} onClick={() => handleRowClick(tf)} className={`${ROW_HEIGHT} cursor-not-allowed opacity-40 hover:bg-transparent border-white/10`}>
-                    <TableCell className="text-right text-[10px] sm:text-[11px] font-medium py-0 text-muted-foreground flex items-center gap-1 justify-end">
-                      {tf} <Lock className="h-2.5 w-2.5" />
+                    <TableCell className="py-0 text-right text-[10px] font-medium text-muted-foreground sm:text-[11px]">
+                      <span className="inline-flex items-center justify-end gap-1"><Lock className="h-2.5 w-2.5 shrink-0" />{tf}</span>
                     </TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
                     {isHinting 
