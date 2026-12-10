@@ -314,6 +314,12 @@ async def sparkline_endpoint(
     """سری قیمت برای نمودار SignalCard — سبک و سریع."""
     rate_limit_for(request, "sparkline", limit=120, window_sec=60)
 
+    if source == "tabdeal":
+        raise HTTPException(
+            status_code=404,
+            detail="تبدیل داده کندلی مستقل برای نمودار ارائه نمی‌کند",
+        )
+
     result = await run_in_threadpool(
         sparkline, ticker=ticker, source=source, tf_name=timeframe
     )
