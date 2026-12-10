@@ -68,6 +68,11 @@ def _apply_tabdeal_signal_guard(
     # Clear every field that could be interpreted as a technical analysis,
     # directional recommendation, confidence, or trade plan.
     guarded.update({
+        # Tabdeal's own live quote is fetched by /analyze/quote; never
+        # substitute the fallback exchange's candle close as Tabdeal price.
+        "price": 0.0,
+        "close_series": [],
+        "orderbook": None,
         "signal": "",
         "direction": "neutral",
         "confidence": 0,
