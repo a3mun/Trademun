@@ -160,12 +160,12 @@ export const useAppStore = create<AppState>()(
         const currentSource = get().source as string;
         const newSource = source as string;
 
-        // ورود به بازار فارکس با نماد اصلی این بازار (انس طلا)
+        // انتخاب BTC/USDT به‌عنوان نماد پیش‌فرض هنگام ورود به بازار فارکس
         if (newSource === "forex") {
           set({
             source,
-            ticker: "XAU-USD",
-            tickerName: "انس طلا",
+            ticker: "BTC-USD",
+            tickerName: "بیت‌کوین (USDT)",
             marketType: "futures" as MarketType,
             timeframe: "۱ ساعت" as Timeframe,
             strategy: "swing" as Strategy,
@@ -420,7 +420,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "trademun-store",
-      version: 13, // مهاجرت پیش‌فرض نمادها و تنظیمات منابع
+      version: 14, // مهاجرت پیش‌فرض نمادها و تنظیمات منابع
       migrate: (persistedState: unknown, version: number) => {
         const previousState =
           persistedState !== null && typeof persistedState === "object"
@@ -440,6 +440,10 @@ export const useAppStore = create<AppState>()(
           if (!["۱ ساعت", "روزانه"].includes(migrated.timeframe)) {
             migrated.timeframe = "۱ ساعت";
           }
+        }
+        if (version < 14 && migrated.source === "forex") {
+          migrated.ticker = "BTC-USD";
+          migrated.tickerName = "بیت‌کوین (USDT)";
         }
         return migrated;
       },
