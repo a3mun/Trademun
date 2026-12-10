@@ -13,7 +13,7 @@ from services.nobitex_api_key_client import NobitexApiKeyClient, NobitexApiKeyEr
 from services.trading_bot_credential_crypto import encrypt_private_key, decrypt_private_key
 
 
-ALLOWED_STORED_PERMISSIONS = frozenset({"READ", "WALLET_TRANSFER"})
+ALLOWED_STORED_PERMISSIONS = frozenset({"READ"})
 
 
 class TradingBotCredentialError(RuntimeError):
