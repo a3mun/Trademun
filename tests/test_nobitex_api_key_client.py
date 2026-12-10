@@ -95,10 +95,11 @@ def test_manual_transfer_requires_confirmation_and_dedicated_permission(key_mate
             currency="usdt", amount="25", source="spot", destination="margin",
 confirmed=False,
         )
+    read_only_client = make_client(key_material, session)
     with pytest.raises(NobitexApiKeyError, match="wallet_transfer_permission_required"):
-        client.transfer_between_wallets(
+        read_only_client.transfer_between_wallets(
             currency="usdt", amount="25", source="spot", destination="margin",
-confirmed=True,
+            confirmed=True,
         )
     assert session.calls == []
 
