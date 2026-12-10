@@ -25,6 +25,7 @@ interface Props {
   size?: "sm" | "md" | "lg";
   className?: string;
   alt?: string;
+  priority?: boolean;
 }
 
 const SIZE_CLASSES = {
@@ -52,6 +53,7 @@ export function CryptoIcon({
   size = "sm",
   className = "",
   alt,
+  priority = false,
 }: Props) {
   const [errored, setErrored] = useState(false);
 
@@ -92,8 +94,12 @@ export function CryptoIcon({
       <img
         src={getCryptoIconUrl(ticker)}
         alt={alt || ticker}
-        className={`${sizeClass.split(" ")[0]} shrink-0 object-contain ${className}`}
-        loading="lazy"
+        className={`${sizeClass} shrink-0 object-contain ${className}`}
+        width={size === "sm" ? 16 : size === "md" ? 20 : 24}
+        height={size === "sm" ? 16 : size === "md" ? 20 : 24}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
         onError={() => setErrored(true)}
       />
     );
