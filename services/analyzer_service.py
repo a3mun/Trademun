@@ -435,6 +435,10 @@ def analyze(
     if not is_active_source(source) and not is_planned_source(source):
         return None
 
+    from core.contracts import is_source_analysis_tf_supported
+    if not is_source_analysis_tf_supported(tf_name, source):
+        return None
+
     is_iranian_stock = not ticker[0].isascii()
     if is_iranian_stock:
         if tf_name != "روزانه":
