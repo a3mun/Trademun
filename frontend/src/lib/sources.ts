@@ -73,8 +73,8 @@ export const SOURCE_META: SourceMeta[] = [
     hasOhlcv: true,
     hasUsdt: true,
     hasIrt: true,
-    unsupportedTfs: ["۳۰ دقیقه"],
-    note: "فقط تایم فریم یک ساعت و روزانه معتبر است",
+    unsupportedTfs: ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"],
+    note: "فقط تایم‌فریم‌های یک ساعت و روزانه معتبرند",
   },
   {
     value: "tabdeal",
