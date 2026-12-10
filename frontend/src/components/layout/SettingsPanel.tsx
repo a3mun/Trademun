@@ -145,12 +145,16 @@ export function SettingsPanel() {
       }
     }
 
-    if (
-      newSource === "wallex" &&
-      strategy !== "scalp" &&
-      SOURCE_BY_KEY.wallex?.unsupportedTfs?.includes(timeframe)
-    ) {
-      setTimeframe("۱ ساعت");
+    if (newSource === "wallex") {
+      // Wallex فقط تایم‌فریم‌های یک‌ساعت و روزانه را پشتیبانی می‌کند؛
+      // ورود با تنظیم قبلی اسکالپ نباید همه ردیف‌های جدول را غیرفعال کند.
+      if (strategy === "scalp") setStrategy("swing");
+      if (
+        strategy === "scalp" ||
+        SOURCE_BY_KEY.wallex?.unsupportedTfs?.includes(timeframe)
+      ) {
+        setTimeframe("۱ ساعت");
+      }
     }
   };
 
