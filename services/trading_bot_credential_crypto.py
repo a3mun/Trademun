@@ -6,6 +6,7 @@ Plaintext credentials are never logged or persisted by this module.
 from __future__ import annotations
 
 import base64
+import os
 import binascii
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
