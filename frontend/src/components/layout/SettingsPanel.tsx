@@ -122,7 +122,7 @@ export function SettingsPanel() {
       return;
     }
     if (isWallex && key === "scalp") {
-      if (isTouch) setToast("والکس فقط تایم‌فریم یک ساعت و روزانه دارد؛ سوئینگ یا پوزیشن را انتخاب کنید.");
+      setToast("والکس فقط تایم‌فریم یک ساعت و روزانه دارد؛ سوئینگ یا پوزیشن را انتخاب کنید.");
       return;
     }
     setStrategy(key);
@@ -396,7 +396,9 @@ export function SettingsPanel() {
                     </TooltipTrigger>
                     <TooltipContent>
                       <p className="text-[10px] whitespace-pre-line">
-                        {s.tooltip}
+                        {isWallex && s.key === "scalp"
+                          ? "والکس فقط تایم‌فریم یک ساعت و روزانه دارد؛ اسکالپ در این منبع قابل استفاده نیست."
+                          : s.tooltip}
                       </p>
                     </TooltipContent>
                   </Tooltip>
