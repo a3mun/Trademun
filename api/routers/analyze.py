@@ -73,6 +73,8 @@ async def public_levels_endpoint(
     )
     if not result:
         raise HTTPException(status_code=404, detail="سطوح قیمت در دسترس نیست")
+    if result.get("analysis_available") is False:
+        raise HTTPException(status_code=404, detail="سطوح تحلیلی برای تبدیل ارائه نمی‌شود")
     # خروجی allowlist است؛ جهت، نوع سیگنال، اطمینان، ورود، حدضرر و اهداف هرگز عمومی نمی‌شوند.
     return {
         "ok": True,
