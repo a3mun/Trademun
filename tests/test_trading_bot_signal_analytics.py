@@ -1,0 +1,93 @@
+from types import SimpleNamespace
+
+import pytest
+
+from services.trading_bot_signal_analytics import (
+    build_signal_report,
+    load_recent_verified_signal_report,
+)
+
+
+def signal(**overrides):
+    values = {
+        "ticker": "BTCUSDT",
+        "tf": "۱۵ دقیقه",
+        "confidence": 75,
+        "direction": "long",
+        "strategy": "swing",
+        "result": "win",
+        "expired": False,
+        "expired_bias": None,
+        "rr_net": 1.25,
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def test_report_groups_by_symbol_timeframe_and_confidence():
+    rows = [
+        signal(result="win"),
+        signal(result="loss", confidence=72),
+        signal(ticker="ETHUSDT", tf="۱ ساعت", confidence=82, direction="short"),
+    ]
+
+    report = build_signal_report(rows, min_group_samples=2)
+
+    assert report["meta"]["sample_size"] == 3
+    assert report["overall"]["wins"] == 2
+    assert report["overall"]["losses"] == 1
+    assert report["overall"]["win_rate_pct"] == pytest.approx(66.67)
+    assert report["by"]["symbol"]["BTCUSDT"]["signals"] == 2
+    assert report["by"]["symbol_timeframe"]["BTCUSDT|۱۵ دقیقه"]["signals"] == 2
+    assert report["by"]["confidence"]["70-79"]["signals"] == 2
+    assert report["by"]["symbol"]["BTCUSDT"]["sample_sufficient"] is True
+    assert report["by"]["symbol"]["BTCUSDT"]["live_trading_eligible"] is False
+
+
+def test_expired_rows_are_not_counted_as_wins_or_losses():
+    report = build_signal_report(
+        [signal(result=None, expired=True, expired_bias="flat"), signal(result="win")],
+        min_group_samples=1,
+    )
+
+    assert report["overall"]["wins"] == 1
+    assert report["overall"]["losses"] == 0
+    assert report["overall"]["expired"] == 1
+    assert report["overall"]["decided"] == 1
+    assert report["overall"]["win_rate_pct"] == 100.0
+
+
+def test_planned_rr_is_not_reported_as_realized_pnl():
+    report = build_signal_report([signal(rr_net=1.7)])
+
+    assert report["overall"]["avg_planned_rr_net"] == 1.7
+    assert "realized_pnl" not in report["overall"]
+    assert "live_trading_eligible" in report["overall"]
+
+
+@pytest.mark.parametrize("sample_size", [0, 501, -1])
+def test_sample_size_is_bounded(sample_size):
+    with pytest.raises(ValueError):
+        build_signal_report([], sample_size=sample_size)
+
+
+def test_loader_uses_select_only_and_caps_sample():
+    class FakeResult:
+        def all(self):
+            return [signal()]
+
+    class FakeSession:
+        def __init__(self):
+            self.statement = None
+
+        def exec(self, statement):
+            self.statement = statement
+            return FakeResult()
+
+    session = FakeSession()
+    report = load_recent_verified_signal_report(session, sample_size=25)
+
+    assert report["meta"]["requested_sample_size"] == 25
+    assert report["meta"]["sample_size"] == 1
+    assert session.statement is not None
+    assert "LIMIT" in str(session.statement).upper()
