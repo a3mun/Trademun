@@ -665,7 +665,7 @@ export function SignalCard() {
               <p className="rounded-md border border-border/30 bg-muted/20 px-2 py-0.5 text-[9px] leading-tight text-muted-foreground mb-0.5">
                 {data.fallback_signal_available === false
                   ? `ℹ️ قیمت از ${requestedMeta?.label} — در ${usedMeta?.label} برای این نماد و تایم‌فریم سیگنال فعالی ثبت نشده است.`
-                  : `ℹ️ قیمت از ${requestedMeta?.label} — تحلیل بر اساس ${usedMeta?.label} و فقط با سیگنال فعال ثبت‌شده در همان منبع.`}
+                  : `ℹ️ قیمت از ${requestedMeta?.label} — تحلیل بر اساس ${usedMeta?.label} و فقط در صورت فعال بودن سیگنال همان منبع.`}
               </p>
             )}
 
