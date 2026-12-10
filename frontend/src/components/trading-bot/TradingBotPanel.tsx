@@ -116,7 +116,7 @@ export function TradingBotPanel() {
   const [notice, setNotice] = useState("");
 
   const token = getToken();
-  const authHeaders = useMemo(
+  const authHeaders = useMemo<Record<string, string>>(
     () => token ? { Authorization: `Bearer ${token}` } : {},
     [token],
   );
