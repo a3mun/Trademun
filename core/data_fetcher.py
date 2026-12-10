@@ -416,10 +416,9 @@ def fetch_history_by_source(
     _tried.add(source)
 
     # ─── اگر این منبع از TF پشتیبانی نکند، به بعدی برو ───
-    # ⚠️ is_ohlcv_supported فقط قیدهای **قطعی** را می‌داند
-    #    (TSETMC روزانه، آبان‌تتر بدون OHLCV، والکس بدون ۳۰ دقیقه).
-    #    برای بقیه‌ی ترکیب‌ها درخواست واقعی فرستاده می‌شود و پاسخ
-    #    صرافی تصمیم می‌گیرد — چون پشتیبانی TF per-نماد است.
+    # ⚠️ قیدهای قطعی: TSETMC فقط روزانه، Tabdeal بدون OHLCV،
+    #    و Wallex در اتصال فعلی فقط ۱ ساعت و روزانه.
+    #    بازه‌های نامنطبق نیز پایین‌تر با timestamp واقعی رد می‌شوند.
     if not is_ohlcv_supported(tf_name, source):
         logger.debug(
             f"[Fetcher] {source} از «{tf_name}» OHLCV نمی‌دهد "
