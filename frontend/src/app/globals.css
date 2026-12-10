@@ -45,18 +45,18 @@
 
 /* ═══ utilities سفارشی ═══ */
 @layer utilities {
-  .font-display {
+  .font-display {.font-display
     font-family: var(--font-lalezar), var(--font-vazirmatn), system-ui, sans-serif;
     letter-spacing: 0.02em;
   }
 }
 
 /* ═══ Base ═══ */
-* {
+* {*
   border-color: var(--color-border);
 }
 
-html {
+html {html
   max-width: 100%;
   overflow-x: clip;
   color-scheme: dark;
@@ -64,7 +64,7 @@ html {
   scroll-padding-top: 5rem;
 }
 
-body {
+body {body
   max-width: 100%;
   overflow-x: clip;
   background: var(--color-background);
@@ -73,26 +73,26 @@ body {
 }
 
 /* ═══ Scrollbar ═══ */
-::-webkit-scrollbar {
+::-webkit-scrollbar {::-webkit-scrollbar
   width: 8px;
   height: 8px;
 }
 
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track {::-webkit-scrollbar-track
   background: transparent;
 }
 
-::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-thumb {::-webkit-scrollbar-thumb
   background: #1e293b;
   border-radius: 4px;
 }
 
-::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb:hover {::-webkit-scrollbar-thumb:hover
   background: #d6ad6060;
 }
 
 /* ═══ اعداد فارسی/انگلیسی ═══ */
-.num {
+.num {.num
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
@@ -108,7 +108,7 @@ body {
   }
 }
 
-.pulse-green {
+.pulse-green {.pulse-green
   animation: pulse-green 2s ease-in-out infinite;
 }
 
@@ -123,7 +123,7 @@ body {
   }
 }
 
-.fade-in {
+.fade-in {.fade-in
   animation: fade-in 0.3s ease-out;
 }
 
@@ -137,7 +137,7 @@ body {
   }
 }
 
-.animate-shimmer {
+.animate-shimmer {.animate-shimmer
   animation: shimmer 1.5s infinite;
 }
 
@@ -146,28 +146,28 @@ body {
    AI Analysis — Custom Scrollbar
    ═══════════════════════════════════════════════════════════ */
 
-.custom-scrollbar {
+.custom-scrollbar {.custom-scrollbar
   scrollbar-width: thin;
   scrollbar-color: #8c6b36 transparent;
   scrollbar-gutter: stable;
 }
 
-.custom-scrollbar::-webkit-scrollbar {
+.custom-scrollbar::-webkit-scrollbar {.custom-scrollbar::-webkit-scrollbar
   width: 5px;
   height: 5px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {
+.custom-scrollbar::-webkit-scrollbar-track {.custom-scrollbar::-webkit-scrollbar-track
   background: transparent;
   margin-block: 5px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {
+.custom-scrollbar::-webkit-scrollbar-thumb {.custom-scrollbar::-webkit-scrollbar-thumb
   background: #8c6b36;
   border-radius: 20px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {.custom-scrollbar::-webkit-scrollbar-thumb:hover
   background: #fff0bd;
 }
 
@@ -176,62 +176,25 @@ body {
    Trademun — minimal page identity
    ═══════════════════════════════════════════════════════════ */
 
-body {
+body {body
   isolation: isolate;
   min-height: 100vh;
   background: #030712;
 }
 
-.tm-page-atmosphere {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  background: #030712;
-  contain: paint;
-}
 
-.tm-home-depth-grid {
-  position: absolute;
-  inset: -2% -2% 0;
-  width: 104%;
-  height: 104%;
-  opacity: 0.58;
-  transform: perspective(900px) rotateX(7deg) scale(1.025);
-  transform-origin: center top;
-  animation: tm-grid-drift 32s ease-in-out infinite alternate;
-}
 
-.tm-scene-drawing {
-  position: absolute;
-  width: min(58vw, 680px);
-  height: min(66vh, 590px);
-  top: 8%;
-  right: max(-7vw, -70px);
-  color: #b7a27b;
-  opacity: calc(var(--tm-scene-opacity, 0.105) - var(--tm-scroll-fade, 0));
-  transform: translate3d(0, var(--tm-scroll-shift, 0px), 0);
-  transition: opacity 450ms ease;
-}
 
-.tm-scene-motion {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tm-scene-float 15s ease-in-out infinite;
-}
 
-@keyframes tm-scene-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-7px); }
-}
 
-@keyframes tm-grid-drift {
-  from { transform: perspective(900px) rotateX(7deg) scale(1.025) translateY(0); }
-  to { transform: perspective(900px) rotateX(7deg) scale(1.025) translateY(-9px); }
-}
 
-.tm-login-market-chart .tm-login-growth-line {
+
+
+
+
+
+
+.tm-login-market-chart .tm-login-growth-line {.tm-login-market-chart .tm-login-growth-line
   stroke: #c5b184;
   stroke-width: 2;
   stroke-dasharray: 1100;
@@ -239,19 +202,19 @@ body {
   animation: tm-login-line-rise 7s ease-in-out infinite;
 }
 
-.tm-login-market-chart .tm-login-growth-point {
+.tm-login-market-chart .tm-login-growth-point {.tm-login-market-chart .tm-login-growth-point
   fill: #d6ad60;
   opacity: 0;
   animation: tm-login-point-pulse 7s ease-in-out infinite;
 }
 
-.tm-login-market-chart .tm-login-candle {
+.tm-login-market-chart .tm-login-candle {.tm-login-market-chart .tm-login-candle
   transform-box: fill-box;
   transform-origin: center bottom;
   animation: tm-login-candle-wave 5.8s ease-in-out infinite alternate;
 }
 
-.tm-login-market-chart .tm-login-candle-b {
+.tm-login-market-chart .tm-login-candle-b {.tm-login-market-chart .tm-login-candle-b
   animation-duration: 6.7s;
   animation-delay: -2.4s;
 }
@@ -273,54 +236,32 @@ body {
   100% { transform: scaleY(0.88); }
 }
 
- .tm-page-atmosphere[data-scene="market"] .tm-scene-drawing { color: #7eaa9b; --tm-scene-opacity: 0.18; }
- .tm-page-atmosphere[data-scene="dashboard"] .tm-scene-drawing { color: #73928b; --tm-scene-opacity: 0.12; }
-.tm-page-atmosphere[data-scene="admin"] .tm-scene-drawing { color: #a4a9ad; }
-.tm-page-atmosphere[data-scene="subscription"] .tm-scene-drawing { color: #c1a875; }
-.tm-page-atmosphere[data-scene="editorial"] .tm-scene-drawing { color: #b7a98f; }
-.tm-page-atmosphere[data-scene="knowledge"] .tm-scene-drawing { color: #9eacb8; }
-.tm-page-atmosphere[data-scene="support"] .tm-scene-drawing { color: #91afb2; }
-.tm-page-atmosphere[data-scene="extension"] .tm-scene-drawing { color: #9eb4a4; }
-.tm-page-atmosphere[data-scene="maintenance"] .tm-scene-drawing { color: #a8adb0; }
+ 
+ 
 
-.tm-atmosphere-vignette {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.045);
-}
 
-body[data-trademun-scene] [class~="min-h-screen"][class~="bg-background"],
-body[data-trademun-scene] [class~="min-h-screen"][class~="bg-[#030712]"],
-body[data-trademun-scene] [class~="min-h-screen"][class~="bg-[#051118]"] {
-  background-color: transparent !important;
-}
 
-body[data-trademun-scene] [class~="bg-[#051118]"],
-body[data-trademun-scene] [class~="bg-[#08151f]/85"],
-body[data-trademun-scene] [class~="bg-[#0d1b2d]"] {
-  border-color: rgba(148, 163, 184, 0.09);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.025),
-    0 10px 28px rgba(0, 0, 0, 0.17);
-}
 
-body[data-trademun-scene] [class~="bg-[#051118]"][class*="rounded"] {
-  transition: border-color 180ms ease, box-shadow 220ms ease;
-}
-body[data-trademun-scene] [class~="bg-[#051118]"][class*="rounded"]:hover {
-  border-color: rgba(214, 173, 96, 0.16);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.03),
-    0 14px 32px rgba(0, 0, 0, 0.21);
-}
 
-.tm-glass-header {
+
+
+
+
+
+
+
+
+
+
+
+
+.tm-glass-header {.tm-glass-header
   background: rgba(5, 17, 24, 0.985);
   border-color: rgba(255, 255, 255, 0.065);
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.14);
 }
 
-.tm-glass-footer {
+.tm-glass-footer {.tm-glass-footer
   position: relative;
   isolation: isolate;
   background: rgba(5, 17, 24, 0.96);
@@ -333,364 +274,113 @@ body[data-trademun-scene] [class~="bg-[#051118]"][class*="rounded"]:hover {
 .tm-glass-footer a,
 .tm-glass-footer p,
 .tm-glass-footer h4,
-.tm-glass-footer span {
+.tm-glass-footer span {.tm-glass-footer a,
+.tm-glass-footer p,
+.tm-glass-footer h4,
+.tm-glass-footer span
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.24);
 }
 
-.tm-glass-footer a:hover {
+.tm-glass-footer a:hover {.tm-glass-footer a:hover
   text-shadow: none;
 }
 
-@media (max-width: 640px) {
-  .tm-home-depth-grid { opacity: 0.36; animation-duration: 40s; }
-  .tm-scene-drawing {
-    --tm-scene-opacity: 0.075;
-    width: 92vw;
-    height: 48vh;
-    top: 10%;
-    right: -28vw;
-    opacity: 0.075;
-  }
-}
+
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .tm-scene-drawing { transition: none; transform: none !important; }
+  html {html scroll-behavior: auto; }
+  
   .tm-scene-motion, .tm-home-depth-grid,
   .tm-login-market-chart .tm-login-growth-line,
   .tm-login-market-chart .tm-login-growth-point,
-  .tm-login-market-chart .tm-login-candle {
+  .tm-login-market-chart .tm-login-candle {.tm-login-market-chart .tm-login-growth-line,
+.tm-login-market-chart .tm-login-growth-point,
+.tm-login-market-chart .tm-login-candle
     animation: none !important;
   }
-  .tm-login-market-chart .tm-login-growth-line { stroke-dashoffset: 0; opacity: 0.85; }
-  .tm-login-market-chart .tm-login-growth-point { opacity: 0.8; }
+  .tm-login-market-chart .tm-login-growth-line {.tm-login-market-chart .tm-login-growth-line stroke-dashoffset: 0; opacity: 0.85; }
+  .tm-login-market-chart .tm-login-growth-point {.tm-login-market-chart .tm-login-growth-point opacity: 0.8; }
 }
 
 
 /* Trademun cosmic environment v2 — layered, restrained, scroll-aware. */
-.tm-page-atmosphere {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  isolation: isolate;
-  background:
-    radial-gradient(ellipse at 50% -18%, rgba(35, 75, 79, .19), transparent 56%),
-    radial-gradient(ellipse at 100% 48%, rgba(105, 78, 42, .075), transparent 42%),
-    radial-gradient(ellipse at 0% 82%, rgba(33, 75, 92, .13), transparent 46%),
-    linear-gradient(155deg, #030912 0%, #06111b 44%, #030811 100%);
-}
-.tm-page-atmosphere::before {
-  content: "";
-  position: absolute;
-  inset: -18%;
-  z-index: 0;
-  background:
-    radial-gradient(ellipse at 24% 26%, rgba(39, 101, 105, .13), transparent 34%),
-    radial-gradient(ellipse at 76% 34%, rgba(214, 173, 96, .085), transparent 30%),
-    radial-gradient(ellipse at 55% 78%, rgba(46, 77, 116, .11), transparent 38%);
-  transform: translate3d(var(--tm-pointer-x, 0px), calc(var(--tm-depth-parallax, 0px) * .55), 0);
-  will-change: transform;
-}
-.tm-page-atmosphere::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  width: min(112vw, 1500px);
-  height: min(74vw, 900px);
-  min-height: 420px;
-  left: 50%;
-  top: 8%;
-  border: 1px solid rgba(214, 173, 96, .055);
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 38px rgba(145, 169, 171, .018),
-    0 0 0 92px rgba(145, 169, 171, .014),
-    inset 0 0 90px rgba(65, 103, 113, .035);
-  transform: translate3d(-50%, var(--tm-scroll-shift, 0px), 0) perspective(1000px) rotateX(64deg) rotateZ(-12deg);
-}
-.tm-nebula-layer {
-  position: absolute;
-  inset: -14%;
-  z-index: 1;
-  pointer-events: none;
-  opacity: .78;
-  background:
-    radial-gradient(ellipse at 14% 34%, rgba(48, 113, 112, .14) 0%, transparent 31%),
-    radial-gradient(ellipse at 82% 18%, rgba(214, 173, 96, .09) 0%, transparent 28%),
-    radial-gradient(ellipse at 68% 72%, rgba(46, 79, 125, .13) 0%, transparent 36%),
-    radial-gradient(ellipse at 28% 88%, rgba(113, 91, 67, .065) 0%, transparent 26%);
-  transform: translate3d(0, calc(var(--tm-depth-parallax, 0px) * .8), 0);
-  animation: tm-nebula-breathe 48s ease-in-out infinite alternate;
-  will-change: transform;
-}
-.tm-orbit-layer {
-  position: absolute;
-  z-index: 2;
-  width: 120vw;
-  height: 68vw;
-  min-height: 420px;
-  left: 50%;
-  top: 24%;
-  border: 1px solid rgba(157, 177, 174, .045);
-  border-radius: 50%;
-  box-shadow: 0 0 0 26px rgba(157,177,174,.012), 0 0 0 58px rgba(214,173,96,.012);
-  transform: translate3d(-50%, calc(var(--tm-scroll-shift, 0px) * -.42), 0) rotate(-17deg);
-  opacity: .75;
-}
-.tm-dust-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  opacity: .28;
-  background-image:
-    radial-gradient(1px 1px at 8% 18%, rgba(220,225,211,.55) 50%, transparent 100%),
-    radial-gradient(1px 1px at 22% 64%, rgba(214,173,96,.48) 50%, transparent 100%),
-    radial-gradient(1px 1px at 39% 31%, rgba(220,225,211,.42) 50%, transparent 100%),
-    radial-gradient(1px 1px at 57% 78%, rgba(220,225,211,.42) 50%, transparent 100%),
-    radial-gradient(1px 1px at 73% 44%, rgba(214,173,96,.48) 50%, transparent 100%),
-    radial-gradient(1px 1px at 91% 22%, rgba(220,225,211,.45) 50%, transparent 100%);
-  background-size: 100% 100%;
-  transform: translate3d(0, calc(var(--tm-scroll-shift, 0px) * .22), 0);
-}
-.tm-home-depth-grid {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  opacity: .16;
-  transform: perspective(760px) rotateX(56deg) scale(1.35) translate3d(0, var(--tm-depth-parallax, 0px), 0);
-  transform-origin: center 78%;
-}
-.tm-scene-drawing {
-  position: absolute;
-  z-index: 4;
-  width: min(72vw, 900px);
-  height: min(72vh, 760px);
-  top: 8%;
-  right: -7%;
-  color: #a9b5a9;
-  opacity: calc(var(--tm-scene-opacity, .07) - var(--tm-scroll-fade, 0));
-  transform: translate3d(var(--tm-pointer-x, 0px), calc(var(--tm-scroll-shift, 0px) + var(--tm-depth-parallax, 0px)), 0);
-  transition: opacity 450ms ease;
-}
-.tm-scene-motion { animation: tm-scene-float 36s ease-in-out infinite alternate; transform-origin: center; }
-.tm-atmosphere-vignette {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  background: radial-gradient(ellipse at 50% 42%, transparent 35%, rgba(1,5,11,.38) 100%);
-}
-@keyframes tm-nebula-breathe {
-  from { opacity: .62; filter: saturate(.82); }
-  to { opacity: .9; filter: saturate(1.04); }
-}
-@keyframes tm-scene-float {
-  from { transform: translate3d(0, -4px, 0); }
-  to { transform: translate3d(0, 7px, 0); }
-}
-.tm-glass-header {
+
+
+
+
+
+
+
+
+
+
+
+
+.tm-glass-header {.tm-glass-header
   background: rgba(5, 17, 24, .91);
   border-color: rgba(255,255,255,.07);
   box-shadow: 0 6px 22px rgba(0,0,0,.2);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
-.tm-glass-footer {
+.tm-glass-footer {.tm-glass-footer
   position: relative;
   isolation: isolate;
   background: rgba(5, 17, 24, .94);
   border-color: rgba(214,173,96,.16);
   box-shadow: 0 -10px 28px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.04);
 }
-body[data-trademun-scene] main [data-slot="card"],
-body[data-trademun-scene] main [class*="rounded-xl"][class*="border"][class*="bg-"],
-body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="bg-"] {
-  border-color: rgba(191,205,214,.13);
-  box-shadow: 0 10px 26px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.035);
-}
-body[data-trademun-scene] [data-slot="sheet-content"],
-body[data-trademun-scene] [data-slot="dialog-content"] {
-  background-color: #051118;
-  border-color: rgba(191,205,214,.14);
-}
-@media (hover:hover) and (pointer:fine) {
-  body[data-trademun-scene] main [data-slot="card"] { transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
-  body[data-trademun-scene] main [data-slot="card"]:hover { transform: translateY(-2px); border-color: rgba(214,173,96,.20); box-shadow: 0 16px 32px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.04); }
-}
-@media (max-width:640px) {
-  .tm-nebula-layer { opacity: .48; animation-duration: 62s; }
-  .tm-orbit-layer { width: 145vw; height: 110vw; top: 28%; opacity: .42; }
-  .tm-dust-layer { opacity: .18; }
-  .tm-home-depth-grid { opacity: .10; }
-  .tm-scene-drawing { width: 105vw; height: 48vh; top: 12%; right: -34vw; opacity: calc(var(--tm-scene-opacity, .055) - var(--tm-scroll-fade, 0)); }
-  .tm-page-atmosphere::after { width: 140vw; height: 100vw; top: 20%; }
-}
-@media (prefers-reduced-motion:reduce) {
-  .tm-page-atmosphere::before,.tm-page-atmosphere::after,.tm-nebula-layer,.tm-scene-drawing,.tm-scene-motion,.tm-home-depth-grid { animation:none !important; transition:none !important; transform:none !important; will-change:auto; }
-}
+
+
+
+
+
 
 /* Keep compact component typography local to each component. */
 
 /* Restrained cosmic depth: soft nebula layers stay behind all readable content. */
-.tm-nebula-layer {
-  position: absolute;
-  inset: -12%;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.42;
-  background:
-    radial-gradient(ellipse at 18% 24%, rgba(31, 86, 91, 0.19) 0%, transparent 36%),
-    radial-gradient(ellipse at 78% 18%, rgba(92, 67, 37, 0.15) 0%, transparent 32%),
-    radial-gradient(ellipse at 62% 76%, rgba(26, 67, 82, 0.17) 0%, transparent 38%),
-    radial-gradient(ellipse at 12% 82%, rgba(70, 57, 82, 0.10) 0%, transparent 30%);
-  transform: translate3d(0, 0, 0) scale(1.02);
-  animation: tm-nebula-drift 52s ease-in-out infinite alternate;
-  will-change: transform;
-}
-@keyframes tm-nebula-drift {
-  from { transform: translate3d(-0.4%, 0, 0) scale(1.02); }
-  to { transform: translate3d(0.6%, -0.8%, 0) scale(1.06); }
-}
-@media (max-width: 640px) {
-  .tm-nebula-layer {
-    inset: -6%;
-    opacity: 0.30;
-    animation-duration: 68s;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-nebula-layer {
-    animation: none !important;
-    transform: none !important;
-    will-change: auto;
-  }
-}
+
+
+
+
 
 
 /* v3 spatial scene: visible perspective, layered parallax, lightweight SVG motion */
-.tm-page-atmosphere {
-  background:
-    radial-gradient(ellipse at 50% 28%, rgba(31, 83, 87, .22), transparent 54%),
-    radial-gradient(ellipse at 82% 18%, rgba(214, 173, 96, .105), transparent 32%),
-    linear-gradient(180deg, #030912 0%, #06131e 52%, #030811 100%);
-}
-.tm-page-atmosphere::before {
-  background:
-    radial-gradient(ellipse at 18% 44%, rgba(44, 111, 111, .20), transparent 38%),
-    radial-gradient(ellipse at 78% 58%, rgba(214, 173, 96, .12), transparent 34%),
-    radial-gradient(ellipse at 48% 92%, rgba(43, 82, 124, .16), transparent 42%);
-  transform: translate3d(var(--tm-pointer-x, 0px), calc(var(--tm-depth-parallax, 0px) * .8), 0);
-}
-.tm-page-atmosphere::after {
-  width: min(150vw, 1900px);
-  height: min(92vw, 1150px);
-  min-height: 580px;
-  top: 16%;
-  border-color: rgba(214, 173, 96, .105);
-  box-shadow:
-    0 0 0 34px rgba(125, 181, 173, .035),
-    0 0 0 82px rgba(125, 181, 173, .024),
-    0 0 0 142px rgba(214, 173, 96, .018),
-    inset 0 0 110px rgba(65, 103, 113, .065);
-  transform: translate3d(-50%, calc(var(--tm-scroll-shift, 0px) * .72), 0) perspective(850px) rotateX(67deg) rotateZ(-14deg);
-}
-.tm-nebula-layer {
-  opacity: .9;
-  background:
-    radial-gradient(ellipse at 12% 38%, rgba(48, 132, 127, .19) 0%, transparent 34%),
-    radial-gradient(ellipse at 82% 22%, rgba(214, 173, 96, .13) 0%, transparent 30%),
-    radial-gradient(ellipse at 64% 78%, rgba(46, 91, 145, .16) 0%, transparent 38%),
-    radial-gradient(ellipse at 30% 88%, rgba(113, 91, 67, .09) 0%, transparent 28%);
-  animation: tm-nebula-breathe 34s ease-in-out infinite alternate;
-}
-.tm-depth-vector-layer {
-  position: absolute;
-  z-index: 2;
-  left: -8%;
-  bottom: -27%;
-  width: 116%;
-  height: 118%;
-  overflow: visible;
-  pointer-events: none;
-  opacity: .72;
-  transform-origin: 50% 76%;
-  transform: perspective(900px) rotateX(54deg) rotateZ(-3deg) translate3d(var(--tm-pointer-x, 0px), calc(var(--tm-scroll-shift, 0px) * -.85), 0) scale(1.08);
-  will-change: transform;
-}
-.tm-depth-backplane {
-  opacity: .64;
-  stroke-dasharray: 2 9;
-  animation: tm-depth-flow 42s linear infinite;
-}
-.tm-depth-orbits {
-  opacity: .86;
-  stroke-dasharray: 5 13;
-  animation: tm-orbit-drift 70s linear infinite;
-  transform-origin: 720px 410px;
-}
-.tm-depth-stars { opacity: .62; animation: tm-stars-breathe 7s ease-in-out infinite alternate; }
-.tm-orbit-layer {
-  top: 30%;
-  opacity: .9;
-  transform: translate3d(-50%, calc(var(--tm-scroll-shift, 0px) * .45), 0) perspective(900px) rotateX(62deg) rotateZ(-19deg);
-}
-.tm-dust-layer {
-  opacity: .36;
-  transform: translate3d(0, calc(var(--tm-scroll-shift, 0px) * .18), 0);
-}
-.tm-home-depth-grid {
-  opacity: .23;
-  transform: perspective(680px) rotateX(62deg) scale(1.5) translate3d(0, calc(var(--tm-depth-parallax, 0px) * .7), 0);
-}
-.tm-scene-drawing {
-  opacity: calc(var(--tm-scene-opacity, .11) - var(--tm-scroll-fade, 0));
-  filter: drop-shadow(0 0 10px rgba(125,181,173,.12));
-  transform: translate3d(var(--tm-pointer-x, 0px), calc(var(--tm-scroll-shift, 0px) * .55), 0);
-}
-@keyframes tm-depth-flow { to { stroke-dashoffset: -440; } }
-@keyframes tm-orbit-drift { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes tm-stars-breathe { from { opacity: .35; } to { opacity: .85; } }
-.tm-market-symbol-icon {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.tm-market-symbol-icon {.tm-market-symbol-icon
   filter: drop-shadow(0 0 2px rgba(125,181,173,.32)) drop-shadow(0 0 5px rgba(214,173,96,.14));
   transition: filter 180ms ease, transform 180ms ease;
 }
-button:hover .tm-market-symbol-icon {
+button:hover .tm-market-symbol-icon {button:hover .tm-market-symbol-icon
   filter: drop-shadow(0 0 4px rgba(125,181,173,.48)) drop-shadow(0 0 8px rgba(214,173,96,.22));
 }
 @media (max-width: 640px) {
-  .tm-depth-vector-layer {
-    left: -26%;
-    bottom: -15%;
-    width: 152%;
-    height: 94%;
-    opacity: .48;
-    transform: perspective(760px) rotateX(58deg) rotateZ(-4deg) translate3d(0, calc(var(--tm-scroll-shift, 0px) * -.55), 0);
-  }
-  .tm-page-atmosphere::after {
-    width: 168vw;
-    height: 132vw;
-    min-height: 430px;
-    top: 25%;
-  }
-  .tm-orbit-layer { opacity: .52; }
-  .tm-nebula-layer { opacity: .62; animation-duration: 48s; }
-  .tm-home-depth-grid { opacity: .12; }
-  .tm-dust-layer { opacity: .22; }
-  .tm-market-symbol-icon { filter: drop-shadow(0 0 2px rgba(125,181,173,.24)); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-depth-vector-layer,.tm-depth-backplane,.tm-depth-orbits,.tm-depth-stars,.tm-nebula-layer,.tm-orbit-layer {
-    animation: none !important;
-    transition: none !important;
-    will-change: auto;
-  }
+  
+  
+  
+  
+  
+  
+  .tm-market-symbol-icon {.tm-market-symbol-icon filter: drop-shadow(0 0 2px rgba(125,181,173,.24)); }
 }
 
+
 /* Preserve the original coin artwork while removing dark image plates and adding a fine edge light. */
-img.tm-market-symbol-icon {
+img.tm-market-symbol-icon {img.tm-market-symbol-icon
   background: transparent !important;
   mix-blend-mode: screen;
   opacity: .94;
@@ -702,7 +392,7 @@ img.tm-market-symbol-icon {
     drop-shadow(0 0 5px rgba(214,173,96,.30));
   transition: filter 180ms ease, transform 180ms ease, opacity 180ms ease;
 }
-button:hover img.tm-market-symbol-icon {
+button:hover img.tm-market-symbol-icon {button:hover img.tm-market-symbol-icon
   opacity: 1;
   transform: scale(1.06);
   filter:
@@ -715,235 +405,114 @@ button:hover img.tm-market-symbol-icon {
 
 
 /* Minimal, scroll-responsive atmosphere: solid base + page-specific line art. */
-.tm-page-atmosphere {
-  background: #030712 !important;
-  contain: paint;
-}
-.tm-page-atmosphere::before,
-.tm-page-atmosphere::after,
-.tm-nebula-layer,
-.tm-orbit-layer,
-.tm-dust-layer,
-.tm-starfield,
-.tm-depth-vector-layer,
-.tm-atmosphere-vignette {
-  display: none !important;
-  content: none !important;
-}
-.tm-scene-drawing {
-  width: min(54vw, 620px);
-  height: min(58vh, 500px);
-  top: 12%;
-  right: 2%;
-  color: #91a5a4;
-  opacity: calc(0.075 - var(--tm-scroll-fade, 0));
-  filter: none !important;
-  transform: translate3d(0, var(--tm-scroll-shift, 0px), 0) !important;
-  transition: none !important;
-  will-change: auto;
-}
-.tm-scene-motion {
-  animation: none !important;
-  transform: none !important;
-}
-.tm-home-depth-grid {
-  opacity: 0.075 !important;
-  transform: perspective(760px) rotateX(56deg) translate3d(0, var(--tm-scroll-shift, 0px), 0) !important;
-  animation: none !important;
-  will-change: auto;
-}
+
+
+
+
+
 .tm-market-symbol-icon,
-img.tm-market-symbol-icon {
+img.tm-market-symbol-icon {.tm-market-symbol-icon,
+img.tm-market-symbol-icon
   filter: none !important;
   mix-blend-mode: normal !important;
   box-shadow: none !important;
   transition: none !important;
 }
 .tm-glass-header,
-.tm-glass-footer {
+.tm-glass-footer {.tm-glass-header,
+.tm-glass-footer
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-body[data-trademun-scene] main [data-slot="card"],
-body[data-trademun-scene] main [class*="rounded-xl"][class*="border"][class*="bg-"],
-body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="bg-"] {
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14) !important;
-  transition: none !important;
-}
-@media (max-width: 640px) {
-  .tm-scene-drawing {
-    width: 76vw;
-    height: 46vh;
-    top: 13%;
-    right: -8vw;
-    opacity: calc(0.055 - var(--tm-scroll-fade, 0));
-  }
-  .tm-home-depth-grid { opacity: 0.045 !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-scene-drawing,
-  .tm-home-depth-grid { transform: none !important; }
-}
+
+
+
 
 
 /* Trademun design system — restrained dark neumorphism + spatial line art. */
-.tm-page-atmosphere {
-  background: #030712 !important;
-}
-.tm-depth-vector-layer {
-  display: block !important;
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-  opacity: .72;
-  transform: perspective(900px) rotateX(48deg) scale(1.16)
-    translate3d(0, calc(var(--tm-scroll-shift, 0px) * -.42), 0);
-  transform-origin: 50% 72%;
-}
-.tm-depth-flow-lines {
-  animation: tm-depth-flow-soft 46s linear infinite;
-}
-@keyframes tm-depth-flow-soft {
-  to { stroke-dashoffset: -360; }
-}
-.tm-home-depth-grid {
-  display: block !important;
-  z-index: 1;
-  opacity: .085 !important;
-  transform: perspective(850px) rotateX(58deg) scale(1.24)
-    translate3d(0, var(--tm-scroll-shift, 0px), 0) !important;
-}
-.tm-scene-drawing {
-  display: block !important;
-  z-index: 2;
-  opacity: calc(var(--tm-scene-opacity, .085) - var(--tm-scroll-fade, 0)) !important;
-  filter: none !important;
-}
-.tm-page-atmosphere[data-scene="login"] .tm-scene-drawing,
-.tm-page-atmosphere[data-scene="default"] .tm-scene-drawing {
-  --tm-scene-opacity: .10;
-}
-.tm-scene-motion { animation: tm-scene-float 28s ease-in-out infinite alternate !important; }
-@keyframes tm-scene-float {
-  from { transform: translate3d(0, -3px, 0); }
-  to { transform: translate3d(0, 5px, 0); }
-}
+
+
+
+
+
+
+
+
+
 
 /* One consistent soft-raised / inset surface language across cards and panels. */
-body[data-trademun-scene] main [data-slot="card"],
-body[data-trademun-scene] main [class*="rounded-lg"][class*="border"][class*="bg-"]:not(button):not([role="button"]):not(a),
-body[data-trademun-scene] main [class*="rounded-xl"][class*="border"][class*="bg-"]:not(button):not([role="button"]):not(a),
-body[data-trademun-scene] main [class*="rounded-2xl"][class*="border"][class*="bg-"]:not(button):not([role="button"]):not(a),
-body[data-trademun-scene] [data-slot="sheet-content"],
-body[data-trademun-scene] [data-slot="dialog-content"] {
-  border-color: rgba(148, 163, 184, .13) !important;
-  background-color: rgba(7, 19, 29, .96);
-  box-shadow:
-    5px 5px 14px rgba(0, 0, 0, .34),
-    -4px -4px 12px rgba(35, 53, 67, .12),
-    inset 1px 1px 0 rgba(255, 255, 255, .025) !important;
-}
-body[data-trademun-scene] main [data-slot="card"] [data-slot="card"],
-body[data-trademun-scene] main [class*="rounded"][class*="bg-white/"] {
-  box-shadow:
-    inset 2px 2px 5px rgba(0, 0, 0, .22),
-    inset -1px -1px 3px rgba(255, 255, 255, .025) !important;
-}
-body[data-trademun-scene] main button:not(:disabled),
-body[data-trademun-scene] main [role="button"]:not([aria-disabled="true"]) {
-  box-shadow: inset 1px 1px 0 rgba(255,255,255,.035),
-    2px 2px 6px rgba(0,0,0,.18);
-}
-body[data-trademun-scene] main input,
-body[data-trademun-scene] main textarea,
-body[data-trademun-scene] main select {
-  border-color: rgba(148,163,184,.16);
-  background: rgba(3,10,18,.72);
-  box-shadow: inset 2px 2px 5px rgba(0,0,0,.30),
-    inset -1px -1px 3px rgba(255,255,255,.025);
-}
+
+
+
+
 .tm-glass-header,
-.tm-glass-footer {
+.tm-glass-footer {.tm-glass-header,
+.tm-glass-footer
   box-shadow: 4px 4px 12px rgba(0,0,0,.25),
     -3px -3px 10px rgba(35,53,67,.08),
     inset 0 1px 0 rgba(255,255,255,.035) !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-@media (max-width: 640px) {
-  .tm-depth-vector-layer {
-    opacity: .40;
-    transform: perspective(760px) rotateX(52deg) scale(1.35)
-      translate3d(0, calc(var(--tm-scroll-shift, 0px) * -.32), 0);
-  }
-  .tm-home-depth-grid { opacity: .045 !important; }
-  .tm-scene-drawing { opacity: calc(.06 - var(--tm-scroll-fade, 0)) !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-depth-flow-lines, .tm-scene-motion { animation: none !important; }
-  .tm-depth-vector-layer, .tm-home-depth-grid { transform: none !important; }
-}
+
+
 
 
 /* Mobile-first fit pass: keep overlays opaque and prevent narrow dashboard grids from colliding. */
-.tm-sticky-mini-header {
+.tm-sticky-mini-header {.tm-sticky-mini-header
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .28) !important;
 }
 
 @media (max-width: 360px) {
-  [data-responsive-scope="admin"] {
+  [data-responsive-scope="admin"] {[data-responsive-scope="admin"]
     width: 100%;
     max-width: 100%;
     overflow-x: clip;
   }
-  [data-responsive-scope="admin"] main {
+  [data-responsive-scope="admin"] main {[data-responsive-scope="admin"] main
     width: 100%;
     min-width: 0;
     padding-left: .75rem;
     padding-right: .75rem;
   }
-  [data-responsive-scope="admin"] .grid-cols-2 {
+  [data-responsive-scope="admin"] .grid-cols-2 {[data-responsive-scope="admin"] .grid-cols-2
     grid-template-columns: minmax(0, 1fr);
   }
-  [data-responsive-scope="admin"] .grid-cols-2 > * {
+  [data-responsive-scope="admin"] .grid-cols-2 > * {[data-responsive-scope="admin"] .grid-cols-2 > *
     min-width: 0;
     max-width: 100%;
   }
-  [data-responsive-scope="subscription"] .grid-cols-2 {
+  [data-responsive-scope="subscription"] .grid-cols-2 {[data-responsive-scope="subscription"] .grid-cols-2
     grid-template-columns: minmax(0, 1fr);
   }
-  [data-responsive-scope="subscription"] .grid-cols-2 > * {
+  [data-responsive-scope="subscription"] .grid-cols-2 > * {[data-responsive-scope="subscription"] .grid-cols-2 > *
     min-width: 0;
     max-width: 100%;
   }
-  [data-responsive-scope="dashboard"] main {
+  [data-responsive-scope="dashboard"] main {[data-responsive-scope="dashboard"] main
     min-width: 0;
   }
-  [data-responsive-scope="market"] main {
+  [data-responsive-scope="market"] main {[data-responsive-scope="market"] main
     min-width: 0;
   }
 }
 
 @media (max-width: 380px) {
-  [data-signal-card] {
+  [data-signal-card] {[data-signal-card]
     min-width: 0;
     max-width: 100%;
   }
-  [data-signal-card] .tm-signal-price-row {
+  [data-signal-card] .tm-signal-price-row {[data-signal-card] .tm-signal-price-row
     gap: .25rem;
   }
-  [data-signal-card] .tm-signal-price {
+  [data-signal-card] .tm-signal-price {[data-signal-card] .tm-signal-price
     min-width: 0;
     font-size: clamp(1rem, 4.3vw, 1.12rem);
     letter-spacing: -.035em;
   }
-  [data-signal-card] .tm-signal-pill {
+  [data-signal-card] .tm-signal-pill {[data-signal-card] .tm-signal-pill
     padding-left: .3rem;
     padding-right: .3rem;
   }
@@ -951,7 +520,7 @@ body[data-trademun-scene] main select {
 
 
 /* Final UX pass: opaque, readable sticky header (no glass bleed-through). */
-.tm-glass-header {
+.tm-glass-header {.tm-glass-header
   background: #06121b !important;
   background-color: #06121b !important;
   -webkit-backdrop-filter: none !important;
@@ -961,114 +530,34 @@ body[data-trademun-scene] main select {
 }
 
 /* Floating market candles: three depth planes, intentionally subtle. */
-.tm-floating-candles {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-.tm-floating-candles .candle-plane {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tm-candle-drift 34s ease-in-out infinite alternate;
-}
-.tm-floating-candles .candle-plane--far {
-  opacity: .14;
-  filter: blur(2.4px);
-  animation-duration: 48s;
-}
-.tm-floating-candles .candle-plane--mid {
-  opacity: .22;
-  filter: blur(.8px);
-  animation-duration: 38s;
-  animation-delay: -12s;
-}
-.tm-floating-candles .candle-plane--near {
-  opacity: .16;
-  filter: blur(0);
-  animation-duration: 31s;
-  animation-delay: -7s;
-}
-.tm-floating-candles .candle-up { fill: #1c9b78; stroke: #42c69b; }
-.tm-floating-candles .candle-down { fill: #b65355; stroke: #e27b79; }
-.tm-floating-candles .candle-wick { stroke-width: 1.2; }
-@keyframes tm-candle-drift {
-  0% { transform: translate3d(-9px, 12px, 0) scale(.96); }
-  50% { transform: translate3d(4px, -7px, 0) scale(1.015); }
-  100% { transform: translate3d(12px, 5px, 0) scale(1.04); }
-}
-@media (max-width: 640px) {
-  .tm-floating-candles .candle-plane--far { opacity: .10; filter: blur(2px); }
-  .tm-floating-candles .candle-plane--mid { opacity: .15; }
-  .tm-floating-candles .candle-plane--near { opacity: .11; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-floating-candles .candle-plane { animation: none !important; }
-}
+
+
+
+
+
+
+
+
+
+
+
 
 
 /* Quiet market atmosphere: floating candles and sparse gold coin orbs only. */
-.tm-depth-vector-layer,
-.tm-home-depth-grid,
-.tm-scene-drawing,
-.tm-orbit-layer,
-.tm-dust-layer,
-.tm-starfield,
-.tm-atmosphere-vignette {
-  display: none !important;
-}
-.tm-floating-candles {
-  z-index: 2;
-  overflow: hidden;
-}
-.tm-floating-candles .candle-plane {
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform, opacity;
-}
-.tm-floating-candles .candle-plane--far {
-  opacity: .075;
-  filter: blur(2.8px);
-  animation: tm-candle-depth-far 58s ease-in-out infinite alternate;
-}
-.tm-floating-candles .candle-plane--mid {
-  opacity: .12;
-  filter: blur(1.2px);
-  animation: tm-candle-depth-mid 46s ease-in-out infinite alternate;
-}
-.tm-floating-candles .candle-plane--near {
-  opacity: .085;
-  filter: blur(.25px);
-  animation: tm-candle-depth-near 39s ease-in-out infinite alternate;
-}
-.tm-floating-candles .candle-up { fill: rgba(28,155,120,.72); stroke: rgba(66,198,155,.74); }
-.tm-floating-candles .candle-down { fill: rgba(182,83,85,.68); stroke: rgba(226,123,121,.72); }
-.tm-floating-candles .candle-wick { stroke-width: 1.15; }
-@keyframes tm-candle-depth-far {
-  from { transform: translate3d(-7px, 8px, 0) scale(.56); }
-  to { transform: translate3d(8px, -7px, 0) scale(.68); }
-}
-@keyframes tm-candle-depth-mid {
-  from { transform: translate3d(8px, 10px, 0) scale(.82); }
-  to { transform: translate3d(-9px, -10px, 0) scale(1.02); }
-}
-@keyframes tm-candle-depth-near {
-  from { transform: translate3d(-10px, 12px, 0) scale(1.12, .92); }
-  to { transform: translate3d(12px, -9px, 0) scale(1.34, 1.08); }
-}
-.tm-coin-bubbles {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  pointer-events: none;
-}
-.tm-coin-plane {
+
+
+
+
+
+
+
+
+
+
+
+
+
+.tm-coin-plane {.tm-coin-plane
   fill: none;
   stroke: rgba(214,173,96,.58);
   stroke-width: 1.25;
@@ -1076,33 +565,27 @@ body[data-trademun-scene] main select {
   transform-origin: center;
   will-change: transform, opacity;
 }
-.tm-coin-plane--far {
+.tm-coin-plane--far {.tm-coin-plane--far
   opacity: .12;
   stroke-width: 1;
   animation: tm-coin-drift-far 62s ease-in-out infinite alternate;
 }
-.tm-coin-plane--near {
+.tm-coin-plane--near {.tm-coin-plane--near
   opacity: .16;
   animation: tm-coin-drift-near 48s ease-in-out infinite alternate;
 }
-@keyframes tm-coin-drift-far {
-  from { transform: translate3d(-8px, 10px, 0) scale(.62); }
-  to { transform: translate3d(10px, -8px, 0) scale(.78); }
-}
-@keyframes tm-coin-drift-near {
-  from { transform: translate3d(9px, 12px, 0) scale(.92); }
-  to { transform: translate3d(-10px, -12px, 0) scale(1.12); }
-}
+
+
 @media (max-width: 640px) {
-  .tm-floating-candles .candle-plane--far { opacity: .05; filter: blur(2.4px); }
-  .tm-floating-candles .candle-plane--mid { opacity: .085; filter: blur(1px); }
-  .tm-floating-candles .candle-plane--near { opacity: .06; }
-  .tm-coin-plane--far { opacity: .075; }
-  .tm-coin-plane--near { opacity: .095; }
+  
+  
+  
+  .tm-coin-plane--far {.tm-coin-plane--far opacity: .075; }
+  .tm-coin-plane--near {.tm-coin-plane--near opacity: .095; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tm-floating-candles .candle-plane,
-  .tm-coin-plane {
+  .tm-coin-plane {.tm-coin-plane
     animation: none !important;
     will-change: auto;
   }
@@ -1110,51 +593,15 @@ body[data-trademun-scene] main select {
 
 
 /* Page-specific technical line art + a restrained neural-network motif. */
-.tm-scene-drawing {
-  display: block !important;
-  z-index: 1;
-  width: min(52vw, 650px);
-  height: min(62vh, 560px);
-  top: 10%;
-  right: 1%;
-  color: #a9b9b4;
-  opacity: .038 !important;
-  pointer-events: none;
-  filter: none;
-}
-.tm-scene-motion {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tm-scene-breathe 24s ease-in-out infinite alternate !important;
-}
+
+
 @keyframes tm-scene-breathe {
   from { transform: translate3d(-4px, 3px, 0) scale(.985); }
   to { transform: translate3d(5px, -5px, 0) scale(1.015); }
 }
-.tm-neural-mesh {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: hidden;
-  opacity: .035;
-}
-.tm-neural-links {
-  fill: none;
-  stroke: rgba(111, 171, 166, .72);
-  stroke-width: 1;
-  stroke-dasharray: 3 10;
-  animation: tm-neural-flow 34s linear infinite;
-}
-.tm-neural-nodes {
-  fill: #d6ad60;
-  opacity: .72;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tm-neural-pulse 8s ease-in-out infinite alternate;
-}
+
+
+
 @keyframes tm-neural-flow {
   to { stroke-dashoffset: -130; }
 }
@@ -1164,767 +611,163 @@ body[data-trademun-scene] main select {
 }
 
 /* Slightly stronger depth separation without increasing visual density. */
-.tm-floating-candles .candle-plane--far {
-  animation-duration: 46s;
-  opacity: .065;
-  filter: blur(3px);
-}
-.tm-floating-candles .candle-plane--mid {
-  animation-duration: 36s;
-  opacity: .115;
-  filter: blur(1.1px);
-}
-.tm-floating-candles .candle-plane--near {
-  animation-duration: 30s;
-  opacity: .09;
-  filter: blur(.2px);
-}
-@keyframes tm-candle-depth-far {
-  from { transform: translate3d(-8px, 9px, 0) scale(.48); }
-  to { transform: translate3d(9px, -8px, 0) scale(.66); }
-}
-@keyframes tm-candle-depth-mid {
-  from { transform: translate3d(9px, 11px, 0) scale(.78); }
-  to { transform: translate3d(-10px, -11px, 0) scale(1.04); }
-}
-@keyframes tm-candle-depth-near {
-  from { transform: translate3d(-11px, 13px, 0) scale(1.14, .92); }
-  to { transform: translate3d(13px, -10px, 0) scale(1.42, 1.1); }
-}
-.tm-coin-plane--far { animation-duration: 50s; }
-.tm-coin-plane--near { animation-duration: 38s; }
 
-@media (max-width: 640px) {
-  .tm-scene-drawing {
-    width: 78vw;
-    height: 48vh;
-    top: 14%;
-    right: -9vw;
-    opacity: .026 !important;
-  }
-  .tm-neural-mesh { opacity: .022; }
-  .tm-floating-candles .candle-plane--far { opacity: .045; }
-  .tm-floating-candles .candle-plane--mid { opacity: .078; }
-  .tm-floating-candles .candle-plane--near { opacity: .055; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-scene-motion,
-  .tm-neural-links,
-  .tm-neural-nodes {
-    animation: none !important;
-  }
-}
+
+
+
+
+
+.tm-coin-plane--far {.tm-coin-plane--far animation-duration: 50s; }
+.tm-coin-plane--near {.tm-coin-plane--near animation-duration: 38s; }
+
+
+
 
 
 /* Responsive polygonal neural mesh for the compact footer. */
-.tm-compact-footer {
+.tm-compact-footer {.tm-compact-footer
   isolation: isolate;
   background: rgba(5, 17, 24, .76);
 }
-.tm-footer-neural {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  opacity: .2;
-}
-.tm-footer-neural-facets {
-  fill: rgba(89, 151, 151, .055);
-  opacity: .75;
-  animation: tm-footer-facets 14s ease-in-out infinite alternate;
-}
-.tm-footer-neural-links {
-  fill: none;
-  stroke: rgba(111, 171, 166, .48);
-  stroke-width: 1.05;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tm-footer-neural-pulses {
-  fill: none;
-  stroke: rgba(214, 173, 96, .62);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-dasharray: 10 86;
-  animation: tm-footer-neural-flow 18s linear infinite;
-}
-.tm-footer-neural-nodes {
-  fill: #d6ad60;
-  opacity: .48;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tm-footer-neural-pulse 7s ease-in-out infinite alternate;
-}
-@keyframes tm-footer-neural-flow {
-  to { stroke-dashoffset: -720; }
-}
-@keyframes tm-footer-neural-pulse {
-  from { opacity: .28; }
-  to { opacity: .82; }
-}
-@keyframes tm-footer-facets {
-  from { opacity: .38; }
-  to { opacity: .82; }
-}
-@media (max-width: 640px) {
-  .tm-footer-neural { opacity: .17; }
-  .tm-footer-neural-links { stroke-width: 1.25; }
-  .tm-footer-neural-pulses { stroke-width: 1.7; animation-duration: 14s; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-footer-neural-facets,
-  .tm-footer-neural-pulses,
-  .tm-footer-neural-nodes { animation: none !important; }
-}
+
+
+
+
+
+
+
+
+
+
 
 
 /* Full-width market network: low-contrast geometry with restrained gold signal flow. */
-.tm-compact-footer {
+.tm-compact-footer {.tm-compact-footer
   isolation: isolate;
   background: rgba(5, 17, 24, .92);
 }
-.tm-footer-neural {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  transform: none;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: .30;
-}
-.tm-footer-neural-facets {
-  display: block !important;
-  fill: rgba(214, 173, 96, .045);
-  opacity: .34;
-  animation: tm-footer-facets 26s ease-in-out infinite alternate;
-}
-.tm-footer-neural-links {
-  fill: none;
-  stroke: rgba(214, 173, 96, .26);
-  stroke-width: 1.05;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tm-footer-neural-pulses {
-  fill: none;
-  stroke: rgba(239, 202, 125, .58);
-  stroke-width: 1.25;
-  stroke-linecap: round;
-  stroke-dasharray: 2 54;
-  filter: none;
-  animation: tm-footer-neural-flow 22s linear infinite;
-}
-.tm-footer-neural-nodes {
-  fill: #d6ad60;
-  opacity: .46;
-  filter: none;
-  animation: tm-footer-neural-pulse 8s ease-in-out infinite alternate;
-}
-@keyframes tm-footer-neural-flow {
-  to { stroke-dashoffset: -720; }
-}
-@keyframes tm-footer-neural-pulse {
-  from { opacity: .28; }
-  to { opacity: .58; }
-}
-@keyframes tm-footer-facets {
-  from { opacity: .22; }
-  to { opacity: .42; }
-}
-@media (max-width: 640px) {
-  .tm-footer-neural { opacity: .25; }
-  .tm-footer-neural-facets { opacity: .28; }
-  .tm-footer-neural-links { stroke-width: 1.2; }
-  .tm-footer-neural-pulses {
-    stroke-width: 1.35;
-    animation-duration: 19s;
-  }
-  .tm-footer-neural-nodes { opacity: .40; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-footer-neural-facets,
-  .tm-footer-neural-pulses,
-  .tm-footer-neural-nodes { animation: none !important; }
-}
+
+
+
+
+
+
+
+
+
+
 
 
 /* Final footer calibration: preserve the shared surface tone and use a finer tiled network. */
-.tm-compact-footer {
+.tm-compact-footer {.tm-compact-footer
   background: rgba(5, 17, 24, .94);
 }
-.tm-footer-neural {
-  opacity: .22;
-}
-.tm-footer-neural-facets {
-  fill: rgba(214, 173, 96, .035);
-  opacity: .26;
-  animation-duration: 30s;
-}
-.tm-footer-neural-links {
-  stroke: rgba(183, 174, 151, .34);
-  stroke-width: .95;
-}
-.tm-footer-neural-pulses {
-  stroke: rgba(214, 173, 96, .54);
-  stroke-width: 1.15;
-  stroke-dasharray: 2 38;
-  animation-duration: 24s;
-}
-.tm-footer-neural-nodes {
-  fill: #c7b58b;
-  opacity: .40;
-  animation-duration: 9s;
-}
-@media (max-width: 640px) {
-  .tm-footer-neural { opacity: .19; }
-  .tm-footer-neural-links { stroke-width: 1; }
-  .tm-footer-neural-pulses {
-    stroke-width: 1.2;
-    animation-duration: 22s;
-  }
-  .tm-footer-neural-nodes { opacity: .36; }
-}
+
+
+
+
+
+
 
 
 /* Footer neural motif — one centered hexagon with a few fading triangular branches. */
-.tm-compact-footer {
+.tm-compact-footer {.tm-compact-footer
   background: rgba(5, 17, 24, .94);
 }
-.tm-footer-neural {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  opacity: .42;
-  pointer-events: none;
-}
-.tm-footer-neural-facets {
-  fill: rgba(199, 181, 137, .055);
-  opacity: .55;
-  animation: tm-footer-facets 32s ease-in-out infinite alternate;
-}
-.tm-footer-neural-links {
-  fill: none;
-  stroke: rgba(199, 181, 137, .42);
-  stroke-width: 1.15;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tm-footer-neural-pulses {
-  fill: none;
-  stroke: rgba(214, 173, 96, .62);
-  stroke-width: 1.35;
-  stroke-linecap: round;
-  stroke-dasharray: 3 42;
-  animation: tm-footer-neural-flow 28s linear infinite;
-}
-.tm-footer-neural-nodes {
-  fill: #c7b58b;
-  opacity: .48;
-  animation: tm-footer-neural-pulse 10s ease-in-out infinite alternate;
-}
-@media (max-width: 640px) {
-  .tm-footer-neural {
-    top: 21%;
-    left: 50%;
-    width: auto;
-    height: 58%;
-    opacity: .32;
-    transform: translateX(-50%);
-  }
-  .tm-footer-neural-links { stroke-width: 1.05; }
-  .tm-footer-neural-pulses { stroke-width: 1.2; }
-  .tm-footer-neural-nodes { opacity: .40; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-footer-neural-facets,
-  .tm-footer-neural-pulses,
-  .tm-footer-neural-nodes { animation: none !important; }
-}
+
+
+
+
+
+
+
 
 
 /* Footer network refinement — expand the central hexagon outward, then fade to clear edges. */
-.tm-compact-footer { background: rgba(5, 17, 24, .94); }
-.tm-footer-neural {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: .38;
-  pointer-events: none;
-}
-.tm-footer-neural-facets {
-  fill: rgba(199, 181, 137, .045);
-  opacity: .48;
-  animation: tm-footer-facets 34s ease-in-out infinite alternate;
-}
-.tm-footer-neural-links {
-  fill: none;
-  stroke: rgba(199, 181, 137, .38);
-  stroke-width: 1.05;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tm-footer-neural-pulses {
-  fill: none;
-  stroke: rgba(214, 173, 96, .58);
-  stroke-width: 1.25;
-  stroke-linecap: round;
-  stroke-dasharray: 3 46;
-  animation: tm-footer-neural-flow 30s linear infinite;
-}
-.tm-footer-neural-nodes {
-  fill: #c7b58b;
-  opacity: .42;
-  animation: tm-footer-neural-pulse 11s ease-in-out infinite alternate;
-}
-@media (max-width: 640px) {
-  .tm-footer-neural {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: .30;
-  }
-  .tm-footer-neural-facets { opacity: .40; }
-  .tm-footer-neural-links { stroke-width: .95; }
-  .tm-footer-neural-pulses { stroke-width: 1.1; }
-  .tm-footer-neural-nodes { opacity: .34; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-footer-neural-facets,
-  .tm-footer-neural-pulses,
-  .tm-footer-neural-nodes { animation: none !important; }
-}
+.tm-compact-footer {.tm-compact-footer background: rgba(5, 17, 24, .94); }
+
+
+
+
+
+
+
 
  
 /* Final responsive footer tuning: a clearer central neuron and a wider mobile composition. */
-.tm-footer-neural {
-  opacity: .48;
-}
-.tm-footer-neural-facets path:first-child {
-  fill: rgba(214, 173, 96, .085);
-}
-.tm-footer-neural-links path:nth-child(3) {
-  stroke: rgba(232, 194, 119, .66);
-  stroke-width: 1.55;
-}
-.tm-footer-neural-nodes circle:nth-child(-n+6) {
-  fill: #e2bd73;
-  opacity: .78;
-}
-@media (max-width: 640px) {
-  .tm-footer-neural {
-    top: 0;
-    left: 50%;
-    inset: 0 auto auto 50%;
-    width: 220%;
-    height: 100%;
-    opacity: .54;
-    transform: translateX(-50%);
-  }
-  .tm-footer-neural-facets { opacity: .58; }
-  .tm-footer-neural-links {
-    stroke: rgba(199, 181, 137, .52);
-    stroke-width: 1.25;
-  }
-  .tm-footer-neural-links path:nth-child(3) {
-    stroke: rgba(232, 194, 119, .78);
-    stroke-width: 1.8;
-  }
-  .tm-footer-neural-pulses {
-    stroke: rgba(239, 202, 125, .72);
-    stroke-width: 1.45;
-  }
-  .tm-footer-neural-nodes { opacity: .52; }
-  .tm-footer-neural-nodes circle:nth-child(-n+6) {
-    opacity: .92;
-  }
-}
+
+
+
+
+
 
 
 /* Footer neural lattice — distinct, non-overlapping rings radiating from one active core. */
-.tm-footer-neural {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: .52;
-}
-.tm-footer-core {
-  fill: rgba(214, 173, 96, .10);
-  stroke: rgba(244, 207, 132, .88);
-  stroke-width: 1.8;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 5px rgba(214, 173, 96, .22));
-  animation: tm-footer-core-breathe 5.5s ease-in-out infinite alternate;
-}
-.tm-footer-ring-gold {
-  fill: rgba(214, 173, 96, .025);
-  stroke: rgba(214, 173, 96, .52);
-  stroke-width: 1.15;
-  stroke-linejoin: round;
-  opacity: .82;
-}
-.tm-footer-ring-outer {
-  fill: rgba(153, 166, 174, .012);
-  stroke: rgba(166, 179, 187, .25);
-  stroke-width: .9;
-  stroke-linejoin: round;
-  opacity: .48;
-  filter: blur(.15px);
-}
-.tm-footer-neural-links {
-  fill: none;
-  stroke: rgba(211, 190, 147, .26);
-  stroke-width: 1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tm-footer-neural-pulses {
-  stroke: rgba(255, 218, 145, .95);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 5 30;
-  filter: drop-shadow(0 0 3px rgba(255, 202, 105, .65));
-  animation: tm-footer-neural-flow 7s linear infinite;
-}
-.tm-footer-ring-pulses {
-  fill: none;
-  stroke: rgba(235, 190, 105, .58);
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-dasharray: 2 42;
-  filter: drop-shadow(0 0 2px rgba(214, 173, 96, .28));
-  animation: tm-footer-neural-flow 16s linear infinite;
-}
-.tm-footer-neural-nodes {
-  fill: #f0cc86;
-  opacity: .76;
-  filter: drop-shadow(0 0 2px rgba(214, 173, 96, .35));
-  animation: tm-footer-neural-pulse 5s ease-in-out infinite alternate;
-}
-@keyframes tm-footer-core-breathe {
-  from { opacity: .72; }
-  to { opacity: 1; }
-}
-@media (max-width: 640px) {
-  .tm-footer-neural {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: .68;
-  }
-  .tm-footer-core {
-    stroke-width: 2.1;
-    filter: drop-shadow(0 0 6px rgba(214, 173, 96, .3));
-  }
-  .tm-footer-ring-gold {
-    stroke-width: 1.35;
-    opacity: .92;
-  }
-  .tm-footer-ring-outer {
-    stroke-width: 1;
-    opacity: .58;
-  }
-  .tm-footer-neural-links { stroke-width: 1.1; }
-  .tm-footer-neural-pulses { stroke-width: 2.2; }
-  .tm-footer-ring-pulses { stroke-width: 1.55; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-footer-core,
-  .tm-footer-neural-pulses,
-  .tm-footer-ring-pulses,
-  .tm-footer-neural-nodes { animation: none !important; }
-}
+
+
+
+
+
+
+
+
+
+
+
 
 
 /* Footer: understated brain-like neural topology, with slow synaptic activity. */
-.tm-footer-neural {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: .19;
-  overflow: hidden;
-  pointer-events: none;
-}
-.tm-footer-brain-outline {
-  fill: rgba(214, 173, 96, .012);
-  stroke: rgba(181, 190, 185, .19);
-  stroke-width: 1.15;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tm-footer-brain-links {
-  fill: none;
-  stroke: rgba(185, 194, 187, .22);
-  stroke-width: 1.05;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tm-footer-brain-secondary,
-.tm-footer-brain-branches {
-  fill: none;
-  stroke: rgba(179, 190, 185, .13);
-  stroke-width: .9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tm-footer-brain-nodes {
-  fill: #cbb47f;
-  opacity: .34;
-}
-.tm-footer-brain-signals {
-  fill: none;
-  stroke: rgba(214, 173, 96, .42);
-  stroke-width: 1.2;
-  stroke-linecap: round;
-  stroke-dasharray: 2 48;
-  animation: tm-footer-synapse-flow 52s linear infinite;
-}
-@keyframes tm-footer-synapse-flow {
-  to { stroke-dashoffset: -640; }
-}
-@media (max-width: 640px) {
-  .tm-footer-neural {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: .16;
-  }
-  .tm-footer-brain-outline { stroke-width: 1.35; }
-  .tm-footer-brain-links { stroke-width: 1.1; }
-  .tm-footer-brain-secondary,
-  .tm-footer-brain-branches { stroke-width: 1; }
-  .tm-footer-brain-nodes { opacity: .30; }
-  .tm-footer-brain-signals { animation-duration: 58s; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-footer-brain-signals { animation: none !important; }
-}
+
+
+
+
+
+
+
+
+
 
 
 /* Neural pulse refinement: a slow synaptic wave travels from the left branch through the core. */
-.tm-footer-brain-field {
-  transform-box: view-box;
-  transform-origin: 50% 50%;
-}
-.tm-footer-brain-signals {
-  stroke: rgba(214, 173, 96, .56);
-  stroke-width: 1.45;
-  stroke-dasharray: 3 34;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 2px rgba(214, 173, 96, .16));
-  animation:
-    tm-footer-synapse-flow 18s linear infinite,
-    tm-footer-synapse-glow 4.6s ease-in-out infinite;
-}
-.tm-footer-brain-nodes {
-  animation: tm-footer-neuron-beat 4.6s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@keyframes tm-footer-synapse-flow {
-  from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -296; }
-}
-@keyframes tm-footer-synapse-glow {
-  0%, 100% { opacity: .28; }
-  42% { opacity: .82; }
-  54% { opacity: .56; }
-  68% { opacity: .76; }
-}
-@keyframes tm-footer-neuron-beat {
-  0%, 100% { opacity: .26; }
-  42% { opacity: .54; }
-  54% { opacity: .38; }
-  68% { opacity: .50; }
-}
-@media (max-width: 640px) {
-  .tm-footer-neural {
-    left: 50%;
-    right: auto;
-    top: 0;
-    bottom: 0;
-    width: 100%;
-    max-width: 760px;
-    height: 100%;
-    transform: translateX(-50%);
-    opacity: .18;
-  }
-  .tm-footer-brain-field {
-    transform: scale(1.12);
-  }
-  .tm-footer-brain-signals {
-    stroke-width: 1.5;
-    animation-duration: 21s, 4.8s;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-footer-brain-signals,
-  .tm-footer-brain-nodes {
-    animation: none !important;
-  }
-}
+
+
+
+
+
+
+
+
 
 
 /* Footer neural visibility pass: make the actual branches and traveling synapses readable. */
-.tm-footer-neural {
-  opacity: .72;
-}
-.tm-footer-brain-outline {
-  fill: rgba(214, 173, 96, .025);
-  stroke: rgba(190, 199, 194, .46);
-  stroke-width: 1.45;
-}
-.tm-footer-brain-links {
-  stroke: rgba(205, 197, 174, .58);
-  stroke-width: 1.3;
-}
-.tm-footer-brain-secondary,
-.tm-footer-brain-branches {
-  stroke: rgba(184, 194, 190, .38);
-  stroke-width: 1.1;
-}
-.tm-footer-brain-nodes {
-  fill: #e3bd76;
-  opacity: .72;
-  filter: drop-shadow(0 0 3px rgba(214, 173, 96, .42));
-}
-.tm-footer-brain-signals {
-  stroke: rgba(255, 211, 133, .98);
-  stroke-width: 2.35;
-  stroke-dasharray: 18 30;
-  filter: drop-shadow(0 0 4px rgba(255, 194, 91, .58));
-  animation:
-    tm-footer-synapse-flow 12s linear infinite,
-    tm-footer-synapse-glow 4.2s ease-in-out infinite;
-}
-@media (max-width: 640px) {
-  .tm-footer-neural { opacity: .78; }
-  .tm-footer-brain-outline { stroke-width: 1.65; }
-  .tm-footer-brain-links {
-    stroke: rgba(214, 205, 181, .66);
-    stroke-width: 1.5;
-  }
-  .tm-footer-brain-secondary,
-  .tm-footer-brain-branches { stroke-width: 1.25; }
-  .tm-footer-brain-nodes { opacity: .82; }
-  .tm-footer-brain-signals {
-    stroke-width: 2.6;
-    stroke-dasharray: 20 28;
-    animation-duration: 13s, 4.4s;
-  }
-}
+
+
+
+
+
+
+
 
 
 /* Neural mesh palette and unified breathing pulse. */
-.tm-footer-neural { opacity: .62; }
-.tm-footer-brain-field {
-  animation: tm-footer-network-breathe 5.8s ease-in-out infinite;
-  transform-origin: 50% 50%;
-}
-.tm-footer-zone-outer,
-.tm-footer-zone-mid,
-.tm-footer-zone-gold,
-.tm-footer-zone-core {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.tm-footer-zone-outer {
-  stroke: rgba(160, 172, 174, .18);
-  stroke-width: 1;
-}
-.tm-footer-zone-mid {
-  stroke: rgba(174, 183, 177, .32);
-  stroke-width: 1.05;
-}
-.tm-footer-zone-gold {
-  stroke: rgba(214, 173, 96, .43);
-  stroke-width: 1.15;
-}
-.tm-footer-zone-core {
-  stroke: rgba(236, 192, 105, .78);
-  stroke-width: 1.4;
-}
-.tm-footer-zone-nodes {
-  fill: #c8bda3;
-  opacity: .52;
-}
-.tm-footer-zone-nodes circle:nth-child(-n+9) {
-  fill: #e5b95f;
-  opacity: .95;
-  filter: drop-shadow(0 0 3px rgba(226, 177, 83, .42));
-}
-.tm-footer-brain-signals {
-  stroke: rgba(255, 210, 126, .8);
-  stroke-width: 1.65;
-  stroke-dasharray: 7 38;
-  filter: drop-shadow(0 0 3px rgba(214, 173, 96, .35));
-  animation: tm-footer-synapse-flow 15s linear infinite;
-}
-@keyframes tm-footer-network-breathe {
-  0%, 100% { opacity: .48; }
-  50% { opacity: .92; }
-}
-@media (max-width: 640px) {
-  .tm-footer-neural { opacity: .7; }
-  .tm-footer-zone-outer { stroke-width: 1.15; }
-  .tm-footer-zone-mid { stroke-width: 1.2; }
-  .tm-footer-zone-gold { stroke-width: 1.3; }
-  .tm-footer-zone-core { stroke-width: 1.6; }
-  .tm-footer-brain-field { animation-duration: 5.8s; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tm-footer-brain-field,
-  .tm-footer-brain-signals { animation: none !important; }
-  .tm-footer-brain-field { opacity: .68; }
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 /* ============================================================
    Performance baseline v2.1.2 — one subtle static central glow
    ============================================================ */
-.tm-page-atmosphere {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 72% 46% at 50% 18%,
-    rgba(214, 173, 96, .055) 0%,
-    rgba(38, 83, 91, .025) 38%,
-    transparent 74%
-  ), #030912;
-}
-.tm-page-atmosphere::before,
-.tm-page-atmosphere::after {
-  content: none !important;
-  display: none !important;
-}
-.tm-page-atmosphere > *,
-.tm-depth-vector-layer,
-.tm-home-depth-grid,
-.tm-scene-drawing,
-.tm-neural-mesh,
-.tm-nebula-layer,
-.tm-orbit-layer,
-.tm-dust-layer,
-.tm-starfield,
-.tm-floating-candles,
-.tm-coin-bubbles,
-.tm-footer-neural,
-.tm-footer-brain-outline,
-.tm-footer-neural-links,
-.tm-footer-neural-pulses,
-.tm-footer-neural-nodes,
-.tm-footer-neural-facets {
-  display: none !important;
-  animation: none !important;
-  transition: none !important;
-  will-change: auto !important;
-}
+
+
+
