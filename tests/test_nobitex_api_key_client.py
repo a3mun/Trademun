@@ -70,7 +70,7 @@ def test_read_request_is_signed_over_exact_method_path_and_body(key_material):
     timestamp = kwargs["headers"]["Nobitex-Timestamp"]
     signed = f"{timestamp}{method}{path}{raw_body}".encode()
     signature = base64.urlsafe_b64decode(kwargs["headers"]["Nobitex-Signature"])
-    key_material[1].public_key().verify(signature, signed)
+    key_material[1].verify(signature, signed)
 
     assert result["status"] == "ok"
     assert json.loads(raw_body) == {"currency": "usdt"}
