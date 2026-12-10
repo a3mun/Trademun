@@ -420,7 +420,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "trademun-store",
-      version: 12, // مهاجرت پیش‌فرض نمادها
+      version: 13, // مهاجرت پیش‌فرض نمادها و تنظیمات منابع
       migrate: (persistedState: unknown, version: number) => {
         const previousState =
           persistedState !== null && typeof persistedState === "object"
@@ -434,6 +434,12 @@ export const useAppStore = create<AppState>()(
         if (version < 12 && migrated.source === "forex" && migrated.ticker === "BTC-USD") {
           migrated.ticker = "XAU-USD";
           migrated.tickerName = "انس طلا";
+        }
+        if (version < 13 && migrated.source === "wallex" && migrated.strategy === "scalp") {
+          migrated.strategy = "swing";
+          if (!["۱ ساعت", "روزانه"].includes(migrated.timeframe)) {
+            migrated.timeframe = "۱ ساعت";
+          }
         }
         return migrated;
       },
