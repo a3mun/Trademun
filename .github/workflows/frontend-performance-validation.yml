@@ -38,12 +38,16 @@ jobs:
           next.config.ts
           src/app/about/page.tsx
           src/components/layout/SettingsPanel.tsx
+          src/components/layout/PWAServiceWorker.tsx
           src/components/layout/HelpPanel.tsx
           src/components/layout/Marquee.tsx
           src/components/signal/TFTable.tsx
           src/components/ui/crypto-icon.tsx
           src/components/ui/sparkline.tsx
           src/lib/sources.ts
+
+      - name: Validate PWA service worker syntax
+        run: node --check public/sw.js
 
       - name: Production build
         env:
