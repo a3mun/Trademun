@@ -116,10 +116,9 @@ export function TradingBotPanel() {
   const [notice, setNotice] = useState("");
 
   const token = getToken();
-  const authHeaders = useMemo<Record<string, string>>(
-    () => token ? { Authorization: `Bearer ${token}` } : {},
-    [token],
-  );
+  const authHeaders: Record<string, string> = token
+    ? { Authorization: `Bearer ${token}` }
+    : {};
 
   const loadWallets = useCallback(async () => {
     if (!token) return;
