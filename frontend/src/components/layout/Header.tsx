@@ -40,49 +40,6 @@ function getPlanName(plan: string) {
   return map[plan] || plan;
 }
 
-// نمایش ساعت تهران
-function ClockDisplay() {
-  const [time, setTime] = useState("");
-
-  useEffect(() => {
-    const tick = () => {
-      const now = new Date();
-
-      setTime(
-        new Intl.DateTimeFormat("en-GB", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false,
-          timeZone: "Asia/Tehran",
-        }).format(now)
-      );
-    };
-
-    tick();
-
-    const id = window.setInterval(tick, 1000);
-
-    return () => window.clearInterval(id);
-  }, []);
-
-  return (
-    <div className={`${HEADER_BTN_CLASS} h-8 gap-1 px-1.5 md:h-9 md:gap-1.5 md:px-3 cursor-default`}>
-      <Clock className="h-3 w-3 md:h-3.5 md:w-3.5 text-[#d6ad60]/80" />
-
-      <span
-        className="num tabular-nums text-[10px] text-gray-200 md:text-[11px]"
-        style={{ fontFamily: "monospace" }}
-      >
-        <span className="md:hidden">{time ? time.slice(0, 5) : "--:--"}</span>
-        <span className="hidden md:inline">{time || "--:--:--"}</span>
-      </span>
-
-      <span className="hidden text-[9px] text-gray-500 md:inline">TEH</span>
-    </div>
-  );
-}
-
 // بررسی اعتبار تاریخ
 function isValidDate(value: string | Date) {
   const date = new Date(value);
@@ -449,11 +406,6 @@ export function Header() {
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
-
-          {/* ساعت فقط در نمایشگرهای دسکتاپ */}
-          <div className="hidden md:block md:order-4">
-            <ClockDisplay />
           </div>
 
         </div>
