@@ -136,11 +136,15 @@ async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     if not tfs:
         raise HTTPException(status_code=404, detail="تحلیل چند TF ناموفق بود")
 
-    cl = await run_in_threadpool(
-        checklist,
-        tfs,
-        req.timeframe,
-        req.strategy,
+    cl = (
+        {}
+        if req.source == "tabdeal"
+        else await run_in_threadpool(
+            checklist,
+            tfs,
+            req.timeframe,
+            req.strategy,
+        )
     )
 
     return {
@@ -167,6 +171,14 @@ async def deep_analyze_endpoint(
 ):
     """تحلیل عمیق به صورت پاراگراف (تکنیکال + روانشناسی)"""
     rate_limit_for(request, "analyze_deep", limit=20, window_sec=60)
+
+    if source == "tabdeal":
+        return {
+            "ok": True,
+            "ticker": ticker,
+            "name": ticker_name or ticker,
+            "paragraph": "",
+        }
 
     tfs = await run_in_threadpool(
         analyze_multi_tf,
