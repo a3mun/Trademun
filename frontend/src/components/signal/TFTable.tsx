@@ -211,7 +211,7 @@ export function TFTable() {
                   <TableRow key={tf} className={`opacity-60 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      {source === "tabdeal" ? "تحلیل سیگنال برای تبدیل ارائه نمی‌شود" : "تحلیل برای این تایم‌فریم ارائه نمی‌شود"}
+                      تحلیل برای این تایم‌فریم ارائه نمی‌شود
                     </TableCell>
                   </TableRow>
                 );
