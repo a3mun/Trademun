@@ -267,3 +267,21 @@ def test_query_string_is_included_in_ed25519_signature(key_material):
     signed = f"{timestamp}{method}{full_path}".encode()
     signature = base64.urlsafe_b64decode(kwargs["headers"]["Nobitex-Signature"])
     key_material[1].verify(signature, signed)
+
+
+def test_wallet_list_falls_back_to_selectable_v2_when_primary_has_no_balances(key_material):
+    session = FakeSession([
+        Response({"status": "ok", "wallets": [{"currency": "xaut"}]}),
+        Response({"status": "ok", "wallets": {
+            "XAUT": {"balance": "1.25", "blocked": "0.25"},
+            "USDT": {"balance": "0", "blocked": "0"},
+        }}),
+    ])
+    client = make_client(key_material, session)
+    result = client.list_wallets("margin")
+    assert result["wallet_source"] == "v2_fallback"
+    assert result["wallets"][0] == {
+        "currency": "xaut", "balance": "1.25", "blockedBalance": "0.25", "activeBalance": "1.00"
+    }
+    assert len(session.calls) == 2
+    assert urlparse(session.calls[1][0][1]).path == "/v2/wallets"
