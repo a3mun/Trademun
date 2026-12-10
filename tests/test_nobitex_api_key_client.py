@@ -225,3 +225,29 @@ def test_margin_to_spot_transfer_requires_verified_empty_positions(key_material)
     )
     assert result["status"] == "ok"
     assert len(session.calls) == 3
+
+
+
+def test_list_wallets_uses_official_get_endpoint_and_wallet_type_query(key_material):
+    from urllib.parse import parse_qs
+
+    session = FakeSession(Response({
+        "status": "ok",
+        "wallets": [{
+            "currency": "usdt",
+            "balance": "25",
+            "blockedBalance": "2",
+            "activeBalance": "23",
+        }],
+    }))
+    client = make_client(key_material, session)
+    result = client.list_wallets("margin")
+
+    args, kwargs = session.calls[0]
+    method, url = args
+    parsed = urlparse(url)
+    assert method == "GET"
+    assert parsed.path == "/users/wallets/list"
+    assert parse_qs(parsed.query) == {"type": ["margin"]}
+    assert result["wallets"][0]["activeBalance"] == "23"
+    assert kwargs["allow_redirects"] is False
