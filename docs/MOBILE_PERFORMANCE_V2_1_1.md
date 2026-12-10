@@ -45,6 +45,10 @@ This branch prepares a performance and mobile-stability pass on top of
 - Added immutable one-year caching for content-hashed Next.js assets and five-minute
   CDN caching for public informational pages. Private pages and API responses remain
   non-cacheable.
+- Removed the full-screen subscription-verification spinner from the homepage.
+  Authenticated visitors now receive the public page shell immediately while the
+  subscription check runs; protected signal/timeframe content remains a lightweight
+  placeholder until the server confirms access.
 - Added a lightweight PWA service worker registered 1.2 seconds after the first
   page load completes. It caches only immutable Next.js static assets and app icons,
   with a 100-entry cap. It does not pre-cache large bundles or intercept HTML,
