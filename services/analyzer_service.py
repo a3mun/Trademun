@@ -765,20 +765,21 @@ def _analyze_impl(
     return guarded
 
 
-# 🔴 فاز ۱۶.۴ — pre-warm cache (فقط ۲ نماد پرمعامله برای کاهش بار سرور)
+# Pre-warm only the default BTC/USDT market to keep first-visit latency low
+# without spending startup resources on secondary symbols.
 _PREWARM_SYMBOLS = [
     ("BTC-USD", "nobitex", "futures"),
-    ("XAUT-USD", "nobitex", "futures"),
 ]
+_PREWARM_TIMEFRAMES = ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"]
 
 
 def prewarm_cache():
-    """cache رو برای نمادهای پرمعامله گرم می‌کنه (بعد از startup)"""
+    """Warm the default BTC/USDT analysis cache after startup."""
     from concurrent.futures import ThreadPoolExecutor
 
     def _warm_one(ticker, source, market_type):
-        try:
-            for tf in ["۵ دقیقه", "۱ ساعت"]:
+        for tf in _PREWARM_TIMEFRAMES:
+            try:
                 analyze(
                     ticker=ticker,
                     source=source,
@@ -790,14 +791,14 @@ def prewarm_cache():
                     use_cache=True,
                     skip_record=True,
                 )
-        except Exception as e:
-            logger.debug(f"[Prewarm] {ticker} {tf}: {e!r}")
+            except Exception as e:
+                logger.debug(f"[Prewarm] {ticker} {tf}: {e!r}")
 
     try:
-        with ThreadPoolExecutor(max_workers=3) as executor:
-            for ticker, source, mt in _PREWARM_SYMBOLS:
-                executor.submit(_warm_one, ticker, source, mt)
-        logger.info("[Prewarm] ✅ cache گرم شد")
+        # Sequential work limits CPU/network bursts during API startup.
+        for ticker, source, mt in _PREWARM_SYMBOLS:
+            _warm_one(ticker, source, mt)
+        logger.info("[Prewarm] ✅ BTC/USDT timeframe cache warmed")
     except Exception as e:
         logger.warning(f"[Prewarm] خطا: {e!r}")
 
