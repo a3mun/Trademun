@@ -84,4 +84,19 @@ fallback exchange as a Tabdeal signal.
 
 ## Wallex analysis timeframe policy
 
-Among the timeframes exposed in Trademun, only 1-hour and daily analysis are treated as valid for Wallex. The official Wallex UDF history documentation lists resolutions 1, 60, 180, 360, 720, and 1D minutes; however, Trademun deliberately exposes only 1-hour and daily as validated analysis intervals. For the other UI intervals, SignalCard skips the analysis request and immediately shows an unavailable message, the timeframe table labels the interval as unsupported, and the backend analyzer rejects the source/timeframe combination rather than falling back to another exchange.
+The current Trademun integration validates only 1-hour and daily Wallex candles.
+
+The official Wallex UDF history documentation currently lists resolutions 1, 60, 180, 360, 720, and 1D. These API labels are not sufficient evidence that every returned series has the requested cadence. The repository's recorded live probe (2026-10-03) found:
+
+| Requested resolution | Observed result |
+| --- | --- |
+| 1 | Empty response |
+| 5 | 1-minute bars (wrong cadence) |
+| 15 | 1-minute bars (wrong cadence) |
+| 30 | Error |
+| 60 | 1-hour bars |
+| 1D | Daily bars |
+
+Therefore, 1-minute, 5-minute, 15-minute, and 30-minute Wallex analysis remain disabled until a fresh live probe confirms correctly spaced bars. Do not trust HTTP 200 alone and do not label 1-minute bars as a longer interval.
+
+For Tabdeal, the timeframe table now displays a fixed no-analysis state for every row. It does not offer retry actions or animated loading placeholders. For any supported exchange/timeframe pair whose cache has not been populated yet, the table uses a static waiting label instead of repeatedly pulsing skeletons. SignalCard initializes in a non-loading state for unsupported source/timeframe combinations and skips its loading timeout/retry path.
