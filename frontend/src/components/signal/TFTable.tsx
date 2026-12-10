@@ -183,6 +183,17 @@ export function TFTable() {
                 );
               }
 
+              if (row.analysis_available === false) {
+                return (
+                  <TableRow key={tf} className={`opacity-60 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
+                    <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
+                      تحلیل سیگنال برای تبدیل ارائه نمی‌شود
+                    </TableCell>
+                  </TableRow>
+                );
+              }
+
               const conf = row.confidence || 0;
               const dirFromBackend: Direction = row.direction === "long" ? "long" : row.direction === "short" ? "short" : "neutral";
               const isActiveSignal = isSignalActive(conf, row.direction || "neutral", row.signal || "", strategy, riskProfile);
