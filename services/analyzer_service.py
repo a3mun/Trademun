@@ -348,7 +348,7 @@ def _record_signal_safe(
     output: dict,
     skip_record: bool,
 ) -> None:
-    if skip_record:
+    if skip_record or source == "tabdeal":
         return
     if output.get("is_fallback"):
         return
@@ -548,9 +548,13 @@ def _analyze_impl(
                     out,
                     skip_record,
                 )
-            return _apply_tabdeal_signal_guard(
+            guarded = _apply_tabdeal_signal_guard(
                 out, ticker, tf_name, market_type, risk_profile, strategy
             )
+            if source == "tabdeal":
+                # Replace any legacy raw cached analysis with the sanitized response.
+                analysis_cache.set(cache_key, guarded, get_ttl(tf_name))
+            return guarded
 
     orderbook = None
     if include_extras and _orderbook_enabled():
@@ -744,15 +748,17 @@ def _analyze_impl(
         skip_record,
     )
 
+    guarded = _apply_tabdeal_signal_guard(
+        output, ticker, tf_name, market_type, risk_profile, strategy
+    )
+
     if use_cache:
         ttl = get_ttl(tf_name)
         if include_extras:
-            analysis_cache.set(cache_key, output, ttl)
+            analysis_cache.set(cache_key, guarded, ttl)
         analysis_cache.set(fp_key, fingerprint, ttl)
 
-    return _apply_tabdeal_signal_guard(
-        output, ticker, tf_name, market_type, risk_profile, strategy
-    )
+    return guarded
 
 
 # 🔴 فاز ۱۶.۴ — pre-warm cache (فقط ۲ نماد پرمعامله برای کاهش بار سرور)
