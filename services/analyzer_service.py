@@ -52,10 +52,7 @@ def _apply_tabdeal_signal_guard(
     Keep its own live quote/order book, but never expose a fallback-derived
     trading signal or analysis as if it belonged to Tabdeal.
     """
-    if (
-        output.get("source_requested", output.get("source")) != "tabdeal"
-        or not output.get("is_fallback")
-    ):
+    if output.get("source_requested", output.get("source")) != "tabdeal":
         return output
 
     guarded = dict(output)
