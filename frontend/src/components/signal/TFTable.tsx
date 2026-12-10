@@ -116,6 +116,7 @@ export function TFTable() {
   };
 
   const sourceMeta = SOURCE_BY_KEY[source];
+  const isPriceOnlySource = source === "tabdeal";
 
   return (
     <Card className="border-white/10 bg-[#051118] shadow-xl flex flex-col h-[360px] overflow-hidden sm:h-[408px]">
@@ -165,10 +166,10 @@ export function TFTable() {
 
               if (source === "tabdeal") {
                 return (
-                  <TableRow key={tf} className={`opacity-50 ${ROW_HEIGHT} border-white/10 cursor-not-allowed`}>
+                  <TableRow key={tf} className={`${ROW_HEIGHT} border-white/10 cursor-not-allowed bg-white/[0.015]`}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
-                    <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      تبدیل: این صرافی در حال حاضر تحلیل ندارد
+                    <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-300 py-0">
+                      فقط قیمت و عمق بازار؛ تحلیل و سیگنال ارائه نمی‌شود
                     </TableCell>
                   </TableRow>
                 );
@@ -176,10 +177,10 @@ export function TFTable() {
 
               if (isWallexUnsupported) {
                 return (
-                  <TableRow key={tf} className={`opacity-40 ${ROW_HEIGHT} border-white/10 cursor-not-allowed`}>
+                  <TableRow key={tf} className={`${ROW_HEIGHT} border-white/10 cursor-not-allowed bg-white/[0.015]`}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
-                    <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      در حال حاضر تحلیل ندارد · والکس فقط ۱ ساعت و روزانه
+                    <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-300 py-0">
+                      تحلیل ندارد؛ والکس فقط ۱ ساعت و روزانه
                     </TableCell>
                   </TableRow>
                 );
@@ -215,9 +216,9 @@ export function TFTable() {
                         {tf}
                       </span>
                     </TableCell>
-                    <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
+                    <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-400 py-0">
                       {isWallexNoAnalysis
-                        ? "در حال حاضر تحلیل ندارد"
+                        ? "برای این تایم‌فریم تحلیل ارائه نمی‌شود"
                         : "هنوز داده‌ای برای این بازه دریافت نشده است"}
                     </TableCell>
                   </TableRow>
@@ -226,10 +227,10 @@ export function TFTable() {
 
               if (row.analysis_available === false) {
                 return (
-                  <TableRow key={tf} className={`cursor-not-allowed opacity-60 ${ROW_HEIGHT} border-white/10`}>
+                  <TableRow key={tf} className={`cursor-not-allowed ${ROW_HEIGHT} border-white/10 bg-white/[0.015]`}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
-                    <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      در حال حاضر برای این تایم‌فریم تحلیل ندارد
+                    <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-400 py-0">
+                      برای این تایم‌فریم تحلیل ارائه نمی‌شود
                     </TableCell>
                   </TableRow>
                 );
