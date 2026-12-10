@@ -477,7 +477,7 @@ export function SignalCard() {
   // ═══════════════════════════════════════════════════════════
   if (capability.planned) {
     return (
-      <div className="h-[360px] sm:h-[400px]">
+      <div className="h-[360px] sm:h-[408px]">
         <AnalysisUnavailable message={capability.message} suggestion={capability.suggestion} alternatives={[]} variant="planned" compact />
       </div>
     );
@@ -485,7 +485,7 @@ export function SignalCard() {
 
   if (!data) {
     return (
-      <Card className="relative z-10 flex h-[360px] flex-col overflow-hidden border border-border/40 bg-[#051118] sm:h-[400px]">
+      <Card className="relative z-10 flex h-[360px] flex-col overflow-hidden border border-border/40 bg-[#051118] sm:h-[408px]">
         <CardContent className="flex h-full min-h-0 flex-col justify-between overflow-hidden p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
@@ -524,7 +524,7 @@ export function SignalCard() {
 
   if (error) {
     return (
-      <div className="h-[360px] sm:h-[400px]">
+      <div className="h-[360px] sm:h-[408px]">
         <AnalysisUnavailable message="تحلیل برای این نماد در دسترس نیست" suggestion={error} variant="no-data" compact />
       </div>
     );
@@ -584,7 +584,7 @@ export function SignalCard() {
   // رندر اصلی
   // ═══════════════════════════════════════════════════════════
   return (
-    <div ref={cardRef} data-signal-card className="relative h-auto min-h-[360px] sm:h-[400px]">
+    <div ref={cardRef} data-signal-card className="relative h-auto min-h-[360px] sm:h-[408px]">
       
       <Card className={`relative z-10 flex h-auto min-h-full flex-col overflow-visible border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all sm:h-full sm:overflow-hidden ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
@@ -755,7 +755,7 @@ export function SignalCard() {
 
           {/* نقطه ورود و خروج پله‌ای */}
           {(data.suggested_entry || data.tp_levels?.tp1) && (
-            <div className="grid h-auto min-h-0 grid-cols-1 gap-1.5 shrink-0 sm:h-[72px] sm:min-h-[72px] sm:grid-cols-2">
+            <div className="grid h-auto min-h-0 grid-cols-1 gap-1.5 shrink-0 sm:h-[78px] sm:min-h-[78px] sm:grid-cols-2">
               {data.suggested_entry && data.direction !== "neutral" ? (
                 <div className="flex min-h-[42px] flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1 sm:h-full">
                   <span className="text-[9px] font-bold text-[#d6ad60]">نقطه ورود</span>
