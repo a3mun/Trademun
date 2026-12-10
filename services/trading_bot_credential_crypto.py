@@ -52,9 +52,10 @@ def encrypt_private_key(
     """Encrypt a private key and bind its ciphertext to its owner/provider."""
     if not isinstance(private_key, str) or not private_key:
         raise CredentialEncryptionError("private_key_required")
-    key = _decode_master_key(
-        master_key if master_key is not None else os.getenv("TRADING_BOT_ENCRYPTION_KEY")
-    )
+    if master_key is None:
+        from api.config import settings
+        master_key = settings.TRADING_BOT_ENCRYPTION_KEY
+    key = _decode_master_key(master_key)
     nonce = os.urandom(_NONCE_BYTES)
     ciphertext = AESGCM(key).encrypt(
         nonce, private_key.encode("utf-8"), _associated_data(user_id, provider)
@@ -73,9 +74,10 @@ def decrypt_private_key(
     """Decrypt only for the exact owner/provider used during encryption."""
     if not isinstance(encrypted_value, str) or not encrypted_value.startswith(_ENVELOPE_PREFIX):
         raise CredentialEncryptionError("unsupported_credential_ciphertext_version")
-    key = _decode_master_key(
-        master_key if master_key is not None else os.getenv("TRADING_BOT_ENCRYPTION_KEY")
-    )
+    if master_key is None:
+        from api.config import settings
+        master_key = settings.TRADING_BOT_ENCRYPTION_KEY
+    key = _decode_master_key(master_key)
     token = encrypted_value[len(_ENVELOPE_PREFIX):]
     try:
         raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
