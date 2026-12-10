@@ -62,7 +62,9 @@ def _apply_tabdeal_signal_guard(
     guarded["analysis_available"] = False
     guarded["fallback_signal_available"] = False
 
-    # Preserve quote/chart transport metadata and order book only.
+    # Preserve the requested source metadata, quote value, and price series.
+    # The embedded order book was fetched against the fallback candle source,
+    # not Tabdeal; the dedicated OrderBookPanel requests Tabdeal independently.
     # Clear every field that could be interpreted as a technical analysis,
     # directional recommendation, confidence, or trade plan.
     guarded.update({
@@ -73,6 +75,8 @@ def _apply_tabdeal_signal_guard(
         "is_golden": False,
         "consensus": "neutral",
         "regime": "",
+        "session_label": "",
+        "strategy_name": "",
         "action_fa": "",
         "explanation": "",
         "sl": None,
@@ -94,6 +98,7 @@ def _apply_tabdeal_signal_guard(
         "rr_decay_pct": None,
         "execution_cost": None,
         "sl_tp_type": None,
+        "orderbook": None,
         "atr": 0.0,
         "atr_mult_sl": 1.0,
         "atr_mult_tp": 1.5,
