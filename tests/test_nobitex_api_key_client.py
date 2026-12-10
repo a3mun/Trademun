@@ -251,3 +251,19 @@ def test_list_wallets_uses_official_get_endpoint_and_wallet_type_query(key_mater
     assert parse_qs(parsed.query) == {"type": ["margin"]}
     assert result["wallets"][0]["activeBalance"] == "23"
     assert kwargs["allow_redirects"] is False
+
+
+
+def test_query_string_is_included_in_ed25519_signature(key_material):
+    session = FakeSession(Response({"status": "ok", "wallets": []}))
+    client = make_client(key_material, session)
+    client.list_wallets("margin")
+
+    args, kwargs = session.calls[0]
+    method, url = args
+    parsed = urlparse(url)
+    full_path = parsed.path + "?" + parsed.query
+    timestamp = kwargs["headers"]["Nobitex-Timestamp"]
+    signed = f"{timestamp}{method}{full_path}".encode()
+    signature = base64.urlsafe_b64decode(kwargs["headers"]["Nobitex-Signature"])
+    key_material[1].verify(signature, signed)
