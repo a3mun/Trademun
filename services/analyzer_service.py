@@ -770,7 +770,7 @@ def _analyze_impl(
 _PREWARM_SYMBOLS = [
     ("BTC-USD", "nobitex", "futures"),
 ]
-_PREWARM_TIMEFRAMES = ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"]
+_PREWARM_TIMEFRAMES = ["۱۵ دقیقه", "۱ ساعت", "۵ دقیقه", "۳۰ دقیقه", "روزانه", "۱ دقیقه"]
 
 
 def prewarm_cache():
