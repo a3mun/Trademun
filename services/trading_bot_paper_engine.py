@@ -1,0 +1,176 @@
+"""Deterministic, exchange-independent paper-trading accounting.
+
+This module is deliberately unable to call an exchange or submit orders. It
+models conservative candle-based fills for research and paper trading only.
+All monetary arithmetic uses Decimal; callers must persist snapshots/events.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Any, Iterable
+
+ZERO = Decimal("0")
+ONE = Decimal("1")
+VALID_SIDES = {"long", "short"}
+
+
+class PaperTradeError(ValueError):
+    """Invalid paper-trade input."""
+
+
+def dec(value: Any, field: str) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise PaperTradeError(f"invalid_{field}") from exc
+    if not result.is_finite():
+        raise PaperTradeError(f"invalid_{field}")
+    return result
+
+
+@dataclass(frozen=True)
+class PaperFill:
+    price: Decimal
+    quantity: Decimal
+    fee: Decimal
+    slippage: Decimal
+    reason: str
+
+
+@dataclass(frozen=True)
+class PaperPosition:
+    side: str
+    entry_price: Decimal
+    quantity: Decimal
+    remaining_quantity: Decimal
+    stop_loss: Decimal
+    take_profits: tuple[tuple[Decimal, Decimal], ...]
+    entry_fee_remaining: Decimal
+    realized_gross_pnl: Decimal = ZERO
+    realized_fees: Decimal = ZERO
+    renewal_fees: Decimal = ZERO
+    closed: bool = False
+
+
+@dataclass(frozen=True)
+class PaperUpdate:
+    position: PaperPosition
+    fills: tuple[PaperFill, ...]
+    unrealized_gross_pnl: Decimal
+    unrealized_exit_fee: Decimal
+    net_realized_pnl: Decimal
+    net_equity_pnl: Decimal
+
+
+def _validate_position(position: PaperPosition) -> None:
+    if position.side not in VALID_SIDES:
+        raise PaperTradeError("invalid_side")
+    if position.entry_price <= ZERO or position.quantity <= ZERO:
+        raise PaperTradeError("invalid_position_size")
+    if position.remaining_quantity < ZERO or position.remaining_quantity > position.quantity:
+        raise PaperTradeError("invalid_remaining_quantity")
+    if position.side == "long" and not ZERO < position.stop_loss < position.entry_price:
+        raise PaperTradeError("invalid_long_stop")
+    if position.side == "short" and not position.stop_loss > position.entry_price:
+        raise PaperTradeError("invalid_short_stop")
+    previous = position.entry_price
+    for target, fraction in position.take_profits:
+        if target <= ZERO or fraction <= ZERO or fraction > ONE:
+            raise PaperTradeError("invalid_take_profit")
+        if position.side == "long" and target <= previous:
+            raise PaperTradeError("invalid_long_take_profit_order")
+        if position.side == "short" and target >= previous:
+            raise PaperTradeError("invalid_short_take_profit_order")
+        previous = target
+    if sum((fraction for _, fraction in position.take_profits), ZERO) > ONE:
+        raise PaperTradeError("take_profit_fractions_exceed_one")
+
+
+def open_paper_position(
+    *, side: str, entry_price: Any, quantity: Any, stop_loss: Any,
+    take_profits: Iterable[tuple[Any, Any]], fee_rate: Any = "0",
+    entry_slippage_rate: Any = "0",
+) -> tuple[PaperPosition, PaperFill]:
+    side = str(side).lower()
+    entry = dec(entry_price, "entry_price")
+    qty = dec(quantity, "quantity")
+    stop = dec(stop_loss, "stop_loss")
+    fee_rate_d = dec(fee_rate, "fee_rate")
+    slip_rate = dec(entry_slippage_rate, "slippage_rate")
+    if entry <= ZERO or qty <= ZERO or fee_rate_d < ZERO or slip_rate < ZERO:
+        raise PaperTradeError("invalid_open_parameters")
+    # Adverse entry slippage: pay more for a long, receive less for a short.
+    fill_price = entry * (ONE + slip_rate if side == "long" else ONE - slip_rate)
+    if fill_price <= ZERO:
+        raise PaperTradeError("invalid_entry_fill")
+    fee = fill_price * qty * fee_rate_d
+    levels = tuple((dec(p, "take_profit_price"), dec(f, "take_profit_fraction")) for p, f in take_profits)
+    position = PaperPosition(
+        side=side, entry_price=fill_price, quantity=qty,
+        remaining_quantity=qty, stop_loss=stop, take_profits=levels,
+        entry_fee_remaining=fee,
+    )
+    _validate_position(position)
+    return position, PaperFill(fill_price, qty, fee, abs(fill_price-entry)*qty, "entry")
+
+
+def _gross(position: PaperPosition, exit_price: Decimal, quantity: Decimal) -> Decimal:
+    direction = ONE if position.side == "long" else Decimal("-1")
+    return (exit_price - position.entry_price) * quantity * direction
+
+
+def update_paper_position(
+    position: PaperPosition, *, candle_high: Any, candle_low: Any,
+    mark_price: Any, fee_rate: Any = "0", exit_slippage_rate: Any = "0",
+    renewal_fee: Any = "0",
+) -> PaperUpdate:
+    """Apply one OHLC candle conservatively; stop wins if stop and TP touch together."""
+    _validate_position(position)
+    high, low, mark = (dec(candle_high, "candle_high"), dec(candle_low, "candle_low"), dec(mark_price, "mark_price"))
+    fee_rate_d, slip_rate, renewal = dec(fee_rate, "fee_rate"), dec(exit_slippage_rate, "slippage_rate"), dec(renewal_fee, "renewal_fee")
+    if low <= ZERO or high < low or not low <= mark <= high or fee_rate_d < ZERO or slip_rate < ZERO or renewal < ZERO:
+        raise PaperTradeError("invalid_market_update")
+    if position.closed or position.remaining_quantity == ZERO:
+        return PaperUpdate(position, (), ZERO, ZERO, position.realized_gross_pnl-position.realized_fees-position.renewal_fees, position.realized_gross_pnl-position.realized_fees-position.renewal_fees)
+
+    stop_hit = low <= position.stop_loss if position.side == "long" else high >= position.stop_loss
+    remaining = position.remaining_quantity
+    entry_fee_remaining = position.entry_fee_remaining
+    gross_realized = position.realized_gross_pnl
+    fees = position.realized_fees
+    fills: list[PaperFill] = []
+
+    def close(qty: Decimal, raw_price: Decimal, reason: str) -> None:
+        nonlocal remaining, entry_fee_remaining, gross_realized, fees
+        qty = min(qty, remaining)
+        if qty <= ZERO:
+            return
+        fill_price = raw_price * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
+        exit_fee = fill_price * qty * fee_rate_d
+        allocated_entry_fee = entry_fee_remaining * (qty / remaining)
+        gross_realized += _gross(position, fill_price, qty)
+        fees += exit_fee + allocated_entry_fee
+        entry_fee_remaining -= allocated_entry_fee
+        remaining -= qty
+        fills.append(PaperFill(fill_price, qty, exit_fee + allocated_entry_fee, abs(fill_price-raw_price)*qty, reason))
+
+    if stop_hit:
+        close(remaining, position.stop_loss, "stop_loss")
+    else:
+        for target, fraction in position.take_profits:
+            touched = high >= target if position.side == "long" else low <= target
+            if touched and remaining > ZERO:
+                close(min(position.quantity * fraction, remaining), target, "take_profit")
+    updated = PaperPosition(
+        side=position.side, entry_price=position.entry_price, quantity=position.quantity,
+        remaining_quantity=remaining, stop_loss=position.stop_loss,
+        take_profits=position.take_profits, entry_fee_remaining=entry_fee_remaining,
+        realized_gross_pnl=gross_realized, realized_fees=fees,
+        renewal_fees=position.renewal_fees + renewal, closed=remaining == ZERO,
+    )
+    unrealized = _gross(updated, mark, remaining)
+    exit_fee_estimate = mark * remaining * fee_rate_d
+    net_realized = gross_realized - fees - updated.renewal_fees
+    net_equity = net_realized + unrealized - exit_fee_estimate
+    return PaperUpdate(updated, tuple(fills), unrealized, exit_fee_estimate, net_realized, net_equity)
