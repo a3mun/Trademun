@@ -477,7 +477,7 @@ export function SignalCard() {
   // ═══════════════════════════════════════════════════════════
   if (capability.planned) {
     return (
-      <div className="h-[360px] sm:h-[432px]">
+      <div className="h-[360px] sm:h-[408px]">
         <AnalysisUnavailable message={capability.message} suggestion={capability.suggestion} alternatives={[]} variant="planned" compact />
       </div>
     );
@@ -485,7 +485,7 @@ export function SignalCard() {
 
   if (!data) {
     return (
-      <Card className="relative z-10 flex h-[360px] flex-col overflow-hidden border border-border/40 bg-[#051118] sm:h-[432px]">
+      <Card className="relative z-10 flex h-[360px] flex-col overflow-hidden border border-border/40 bg-[#051118] sm:h-[408px]">
         <CardContent className="flex h-full min-h-0 flex-col justify-between overflow-hidden p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
@@ -524,7 +524,7 @@ export function SignalCard() {
 
   if (error) {
     return (
-      <div className="h-[360px] sm:h-[432px]">
+      <div className="h-[360px] sm:h-[408px]">
         <AnalysisUnavailable message="تحلیل برای این نماد در دسترس نیست" suggestion={error} variant="no-data" compact />
       </div>
     );
@@ -587,7 +587,7 @@ export function SignalCard() {
   // رندر اصلی
   // ═══════════════════════════════════════════════════════════
   return (
-    <div ref={cardRef} data-signal-card className="relative h-auto min-h-[360px] sm:h-[432px]">
+    <div ref={cardRef} data-signal-card className="relative h-auto min-h-[360px] sm:h-[408px]">
       
       <Card className={`relative z-10 flex h-auto min-h-full flex-col overflow-visible border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all sm:h-full sm:overflow-hidden ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
