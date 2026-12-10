@@ -41,7 +41,6 @@ class SignalLog(SQLModel, table=True):
     tf: str = Field(default="۵ دقیقه", index=True)
     market_type: str = "futures"
     risk_profile: str = "aggressive"
-    # 🔴 فاز C — استراتژی
     strategy: str = Field(default="swing", index=True)
     result: Optional[str] = Field(default=None, index=True)
     result_time: Optional[datetime] = None
@@ -65,31 +64,19 @@ class SignalLog(SQLModel, table=True):
     expired_bias: Optional[str] = None
     trend_correct: Optional[bool] = None
     is_weak: bool = Field(default=False, index=True)
-
     exit_reason: Optional[str] = Field(default=None, index=True)
     trend_predicted_at_entry: Optional[str] = Field(default=None, index=True)
     winning_group: Optional[str] = None
-
-    # 🔴 فاز B — Pump/Dump
     pump_score: Optional[float] = None
     dump_score: Optional[float] = None
     pump_warning: Optional[str] = None
     pump_type: Optional[str] = None
-
-    # 🔴 فاز B — Suggested Entry
     suggested_entry: Optional[float] = None
     suggested_entry_method: Optional[str] = None
     suggested_entry_distance_pct: Optional[float] = None
-
-    # 🔴 فاز ۱۴.۷.۱ — TP Ladder در DB
     tp_levels_json: Optional[str] = None
-    # JSON: {"tp1": ..., "tp2": ..., "tp3": ...}
-
     tp_hit_level: Optional[int] = Field(default=None, index=True)
-    # 1 = TP1 لمس شد، 2 = TP2، 3 = TP3، None = هیچ‌کدام
-
     timeout_planned_min: Optional[int] = None
-    # چقدر timeout برنامه‌ریزی شده بود (برای دیباگ)
 
 
 class User(SQLModel, table=True):
@@ -105,9 +92,28 @@ class User(SQLModel, table=True):
     last_login: Optional[datetime] = None
     last_ip: Optional[str] = None
     last_user_agent: Optional[str] = None
-    last_seen_at: Optional[datetime] = None  # 🔴 فیلد جدید برای آنلاین بودن
+    last_seen_at: Optional[datetime] = None
 
- 
+
+class TradingBotCredential(SQLModel, table=True):
+    """One encrypted exchange credential per user/provider; no secret readback."""
+    __tablename__ = "trading_bot_credentials"
+    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_bot_credential_user_provider"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    provider: str = Field(default="nobitex", max_length=32, index=True)
+    public_key: str = Field(max_length=512)
+    encrypted_private_key: str = Field(max_length=8192)
+    key_fingerprint: Optional[str] = Field(default=None, max_length=128)
+    permissions_json: str = Field(default="[]", max_length=512)
+    status: str = Field(default="pending", max_length=24, index=True)
+    last_verified_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=_utcnow)
+    updated_at: datetime = Field(default_factory=_utcnow)
+    revoked_at: Optional[datetime] = None
+
+
 class SiteSetting(SQLModel, table=True):
     """Small persistent key/value settings managed by administrators."""
     __tablename__ = "site_settings"
@@ -134,167 +140,3 @@ class OTPCode(SQLModel, table=True):
     expires_at: datetime
     used: bool = Field(default=False)
     created_at: datetime = Field(default_factory=_utcnow)
-
-
-class Subscription(SQLModel, table=True):
-    __tablename__ = "subscriptions"
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="users.id", index=True)
-    plan: str = "free"
-    start_date: datetime = Field(default_factory=_utcnow)
-    end_date: Optional[datetime] = None
-    status: str = "active"
-    created_at: datetime = Field(default_factory=_utcnow)
-
-
-class PaymentRequest(SQLModel, table=True):
-    __tablename__ = "payment_requests"
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="users.id", index=True)
-    amount: int = 0
-    plan: str = "1_month"
-    status: str = "pending"
-    payment_method: Optional[str] = "card"
-    receipt_note: Optional[str] = None
-    admin_note: Optional[str] = None
-    reviewed_by: Optional[str] = None
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
-    full_name: Optional[str] = None
-    payment_time: Optional[str] = None
-    created_at: datetime = Field(default_factory=_utcnow)
-    reviewed_at: Optional[datetime] = None
-    plan_price_at_purchase: Optional[int] = None  # 🔴 فیلد جدید
-    zibal_track_id: Optional[str] = None  # 🔴 جدید: شناسه تراکنش زیبال
-    zibal_ref_id: Optional[str] = None  # 🔴 جدید: شماره پیگیری زیبال
-
-
-class Ticket(SQLModel, table=True):
-    __tablename__ = "tickets"
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="users.id", index=True)
-    subject: str = Field(max_length=200)
-    status: str = Field(default="open", index=True)
-    created_at: datetime = Field(default_factory=_utcnow, index=True)
-    updated_at: datetime = Field(default_factory=_utcnow)
-    closed_at: Optional[datetime] = None
-    closed_by: Optional[str] = None
-
-
-class TicketMessage(SQLModel, table=True):
-    __tablename__ = "ticket_messages"
-    id: Optional[int] = Field(default=None, primary_key=True)
-    ticket_id: int = Field(foreign_key="tickets.id", index=True)
-    sender_id: int = Field(foreign_key="users.id", index=True)
-    is_admin: bool = Field(default=False)
-    message: str
-    attachment_path: Optional[str] = Field(default=None)
-    attachment_name: Optional[str] = Field(default=None)
-    is_read: bool = Field(default=False, index=True)
-    created_at: datetime = Field(default_factory=_utcnow, index=True)
-
-
-class ExtensionToken(SQLModel, table=True):
-    __tablename__ = "extension_tokens"
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="users.id", index=True)
-    token_hash: str = Field(index=True)
-    expires_at: datetime
-    created_at: datetime = Field(default_factory=_utcnow)
-
-
-class ExtensionDownloadLog(SQLModel, table=True):
-    __tablename__ = "extension_download_logs"
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="users.id", index=True)
-    downloaded_at: datetime = Field(default_factory=_utcnow, index=True)
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
-
-
-class RefundRequest(SQLModel, table=True):
-    __tablename__ = "refund_requests"
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="users.id", index=True)
-    # Nullable so an admin can physically delete a subscription while keeping
-    # the financial/refund record. The original identifier is retained below.
-    subscription_id: Optional[int] = Field(
-        default=None, foreign_key="subscriptions.id", index=True
-    )
-    subscription_id_snapshot: Optional[int] = Field(default=None, index=True)
-    old_plan: str
-    new_plan: str
-    refund_amount: int = 0
-    admin_note: Optional[str] = None
-    status: str = "pending"
-    created_at: datetime = Field(default_factory=_utcnow, index=True)
-    processed_at: Optional[datetime] = None
-    processed_by: Optional[str] = None
-
-
-class SiteStatsOverride(SQLModel, table=True):
-    __tablename__ = "site_stats_overrides"
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    key: str = Field(index=True, unique=True)
-    value: float = Field(default=0.0)
-    is_hidden: bool = Field(default=False)
-    updated_by: Optional[str] = None
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-
-class SubscriptionLog(SQLModel, table=True):
-    """لاگ تغییرات دستی ادمین روی اشتراک کاربران"""
-
-    __tablename__ = "subscription_logs"
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="users.id", index=True)
-    admin_phone: str = Field(max_length=20)
-    action_type: str = Field(
-        max_length=50
-    )  # manual_plan_change, manual_date_adjust, refund
-    description: str = Field(max_length=255)
-    created_at: datetime = Field(default_factory=_utcnow, index=True)
-
-
-class PricingSettings(SQLModel, table=True):
-    __tablename__ = "pricing_settings"
-    id: Optional[int] = Field(default=None, primary_key=True)
-    plan_id: str = Field(unique=True, index=True)  # e.g., "1_month", "3_months"
-    price: int = 0
-    old_price: int = 0
-    discount: int = 0
-    popular: bool = False
-    updated_at: datetime = Field(default_factory=_utcnow)
-
-
-class AppNotification(SQLModel, table=True):
-    """اعلان شخصی یا پیام عمومی مدیر."""
-    __tablename__ = "notifications"
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    # user_id=None یعنی پیام عمومی برای همه کاربران
-    user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
-    title: str = Field(max_length=180)
-    body: str
-    kind: str = Field(default="broadcast", index=True)
-    severity: str = Field(default="info")
-    payload_json: Optional[str] = None
-    dedupe_key: Optional[str] = Field(default=None, unique=True, index=True)
-    is_active: bool = Field(default=True, index=True)
-    created_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
-    created_at: datetime = Field(default_factory=_utcnow, index=True)
-    expires_at: Optional[datetime] = None
-
-
-class NotificationRead(SQLModel, table=True):
-    """وضعیت خوانده‌شدن هر اعلان برای هر کاربر."""
-    __tablename__ = "notification_reads"
-    __table_args__ = (
-        UniqueConstraint("notification_id", "user_id", name="uq_notification_read_user"),
-    )
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    notification_id: int = Field(foreign_key="notifications.id", index=True)
-    user_id: int = Field(foreign_key="users.id", index=True)
-    read_at: datetime = Field(default_factory=_utcnow)
