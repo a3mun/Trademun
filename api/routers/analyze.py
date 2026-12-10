@@ -273,7 +273,7 @@ async def quote_endpoint(
     ticker: str,
     source: str = "nobitex",
 ):
-    """قیمت لحظه‌ای — برای poll هر ۵ ثانیه."""
+    """قیمت لحظه‌ای — برای polling سبک هر ۱۵ ثانیه."""
     from services.analyzer_service import quote as get_quote
 
     rate_limit_for(request, "quote", limit=180, window_sec=60)
