@@ -202,12 +202,22 @@ export function TFTable() {
               }
 
               if (!row) {
+                const isWallexNoAnalysis = source === "wallex";
                 return (
-                  <TableRow key={tf} className={`opacity-60 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
-                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
+                  <TableRow
+                    key={tf}
+                    className={`${isWallexNoAnalysis ? "cursor-not-allowed opacity-50" : "opacity-60"} ${ROW_HEIGHT} border-white/10`}
+                    onClick={isWallexNoAnalysis ? undefined : () => handleRowClick(tf)}
+                  >
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        {isWallexNoAnalysis && <Lock className="h-2.5 w-2.5" />}
+                        {tf}
+                      </span>
+                    </TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      {source === "wallex"
-                        ? "والکس در حال حاضر برای این تایم‌فریم تحلیل ندارد"
+                      {isWallexNoAnalysis
+                        ? "در حال حاضر تحلیل ندارد"
                         : "هنوز داده‌ای برای این بازه دریافت نشده است"}
                     </TableCell>
                   </TableRow>
@@ -216,7 +226,7 @@ export function TFTable() {
 
               if (row.analysis_available === false) {
                 return (
-                  <TableRow key={tf} className={`opacity-60 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
+                  <TableRow key={tf} className={`cursor-not-allowed opacity-60 ${ROW_HEIGHT} border-white/10`}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground"><span className="inline-flex items-center gap-1"><Lock className="h-2.5 w-2.5" />{tf}</span></TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
                       در حال حاضر برای این تایم‌فریم تحلیل ندارد
