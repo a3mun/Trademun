@@ -534,7 +534,7 @@ export function SignalCard() {
                     ? "منبع داده انتخاب‌شده این نماد را پشتیبانی نمی‌کند؛ منبع مناسب را انتخاب کنید."
                     : error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}
               </p>
-              {source !== "wallex" && (sourceSupportsPair(source, ticker) || source === "tsetmc") && (
+              {source !== "wallex" && source !== "tabdeal" && (sourceSupportsPair(source, ticker) || source === "tsetmc") && (
                 <button type="button" onClick={() => { setError(null); setLoading(true); setRetryKey((value) => value + 1); }} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
               )}
             </div>
@@ -616,8 +616,8 @@ export function SignalCard() {
       <Card className={`relative z-10 flex h-auto min-h-full flex-col overflow-visible border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all sm:h-full sm:overflow-hidden ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
         {/* هدر کارت */}
-        <div className="flex items-center justify-between gap-2 px-2 pt-0.5 pb-0 shrink-0">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div className="flex items-center justify-between gap-1 px-2 pt-0 pb-0 shrink-0">
+          <div className="flex min-w-0 flex-1 items-center gap-1">
             <CryptoIcon ticker={data.ticker} size="sm" />
             <p className="min-w-0 line-clamp-2 break-words text-[11px] font-bold leading-tight sm:text-sm">{data.name}</p>
           </div>
@@ -671,7 +671,7 @@ export function SignalCard() {
         </div>
 
         {/* بدنه کارت */}
-        <CardContent className={`flex min-h-0 flex-none flex-col overflow-visible px-2 pb-1 pt-0.5 sm:flex-1 sm:overflow-hidden ${hasThreeTargets ? "space-y-0.5" : "space-y-1"}`}>
+        <CardContent className={`flex min-h-0 flex-none flex-col overflow-visible px-2 pb-1 pt-0 sm:flex-1 sm:overflow-hidden ${hasThreeTargets ? "space-y-0" : "space-y-0.5"}`}>
           
           <div className="shrink-0">
 
