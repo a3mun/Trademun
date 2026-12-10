@@ -206,7 +206,9 @@ export function TFTable() {
                   <TableRow key={tf} className={`opacity-60 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      هنوز داده‌ای برای این بازه دریافت نشده است
+                      {source === "wallex"
+                        ? "والکس در حال حاضر برای این تایم‌فریم تحلیل ندارد"
+                        : "هنوز داده‌ای برای این بازه دریافت نشده است"}
                     </TableCell>
                   </TableRow>
                 );
