@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
+import { TradingBotPanel } from "@/components/trading-bot/TradingBotPanel";
 
 const getPlanNameFa = (plan: string) => {
   const map: Record<string, string> = {
@@ -1326,7 +1327,7 @@ export default function DashboardPage() {
             )}
 
 
-            {/* تب ربات معامله‌گر — آماده‌سازی فاز بعد */}
+            {/* تب ربات معامله‌گر */}
             {activeTab === "bot" && (
               <motion.div
                 role="tabpanel"
@@ -1342,36 +1343,7 @@ export default function DashboardPage() {
                 transition={slideTransition}
                 className="space-y-4 sm:space-y-5"
               >
-                <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#101d28] to-[#07131d] p-5 sm:p-7">
-                  <div className="pointer-events-none absolute -left-12 -top-16 h-48 w-48 rounded-full bg-[#d6ad60]/10 blur-3xl" />
-                  <div className="relative flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d6ad60]/30 bg-[#d6ad60]/10">
-                      <Bot className="h-6 w-6 text-[#e2c17e]" />
-                    </div>
-                    <div>
-                      <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-1 text-[9px] font-bold text-amber-200">به‌زودی · نسخه ۲.۱</span>
-                      <h2 className="mt-2 text-lg font-black text-white sm:text-xl">ربات معامله‌گر خودکار</h2>
-                    </div>
-                  </div>
-                  <p className="relative mt-4 max-w-2xl text-xs leading-7 text-slate-300">
-                    اتصال امن حساب صرافی، انتخاب استراتژی تریدمون، مدیریت سرمایه و اجرای خودکار سفارش‌ها در حال طراحی است. در این نسخه هنوز هیچ کلید API دریافت نمی‌شود و هیچ سفارشی ثبت نخواهد شد.
-                  </p>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {[
-                    ["اتصال امن نوبیتکس", "ثبت و نگهداری رمزنگاری‌شده کلیدهای API با دسترسی محدود"],
-                    ["تنظیمات استراتژی", "انتخاب استراتژی، نمادها، تایم‌فریم و حداقل امتیاز سیگنال"],
-                    ["مدیریت سرمایه", "درصد سرمایه هر معامله، سقف ریسک و موجودی درگیر"],
-                    ["ورود و خروج خودکار", "ورود نزدیک محدوده ورود و خروج مرحله‌ای در TP1، TP2 و TP3"],
-                    ["کنترل ریسک", "حداکثر معاملات باز، حد زیان روزانه و توقف اضطراری"],
-                    ["گزارش عملکرد", "سفارش‌ها، معاملات باز، سود و زیان و تاریخچه اجرای ربات"],
-                  ].map(([title, description]) => (
-                    <div key={title} className="rounded-xl border border-white/10 bg-[#0c1722] p-4">
-                      <h3 className="text-sm font-bold text-[#e2c17e]">{title}</h3>
-                      <p className="mt-2 text-[11px] leading-6 text-slate-400">{description}</p>
-                    </div>
-                  ))}
-                </div>
+                <TradingBotPanel />
               </motion.div>
             )}
 
