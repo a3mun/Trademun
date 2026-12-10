@@ -83,8 +83,22 @@ def _pool_asset(pool: dict[str, Any]) -> str | None:
     return None
 
 
-def _pool_active(pool: dict[str, Any]) -> bool | None:
-    return _explicit_bool(pool, "isActive", "active", "enabled")
+def _pool_capacity_state(pool: dict[str, Any]) -> tuple[str, str | None]:
+    # The documented endpoint returns only active pools, with capacity and
+    # filledCapacity. A fully allocated pool cannot support a new delegation.
+    explicit = _explicit_bool(pool, "isActive", "active", "enabled")
+    capacity = _decimal(pool.get("capacity"))
+    filled = _decimal(pool.get("filledCapacity"))
+    if explicit is False:
+        return "inactive", None
+    if capacity is not None and filled is not None:
+        available = capacity - filled
+        if available <= 0:
+            return "exhausted", str(available)
+        return "active", str(available)
+    if explicit is True:
+        return "active_capacity_unknown", None
+    return "unknown", None
 
 
 def _pool_index(pools: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
@@ -128,18 +142,33 @@ def build_margin_market_catalog(
             continue
 
         base = symbol[: -len(quote)]
-        active = _explicit_bool(metadata, "isActive", "active", "enabled")
+        buy_enabled = _explicit_bool(metadata, "buyEnabled")
+        sell_enabled = _explicit_bool(metadata, "sellEnabled")
+        if buy_enabled is None and sell_enabled is None:
+            active = _explicit_bool(metadata, "isActive", "active", "enabled")
+        else:
+            active = bool(buy_enabled or sell_enabled)
         max_leverage = _decimal(metadata.get("maxLeverage"))
+        renewal_fee = _decimal(metadata.get("positionFeeRate"))
         buy_fee = _decimal(metadata.get("buyPositionFeeRate"))
         sell_fee = _decimal(metadata.get("sellPositionFeeRate"))
 
         matching_pools = []
         for asset in _market_asset_candidates(symbol, metadata):
             matching_pools.extend(pools_by_asset.get(asset, []))
-        pool_states = [_pool_active(pool) for pool in matching_pools]
-        if any(state is True for state in pool_states):
+        pool_states = [_pool_capacity_state(pool) for pool in matching_pools]
+        available_capacities = [
+            _decimal(available)
+            for state, available in pool_states
+            if state == "active" and available is not None
+        ]
+        if any(state == "active" for state, _ in pool_states):
             pool_status = "active"
-        elif matching_pools and all(state is False for state in pool_states):
+        elif any(state == "active_capacity_unknown" for state, _ in pool_states):
+            pool_status = "active_capacity_unknown"
+        elif matching_pools and all(state == "exhausted" for state, _ in pool_states):
+            pool_status = "exhausted"
+        elif matching_pools and all(state == "inactive" for state, _ in pool_states):
             pool_status = "inactive"
         else:
             pool_status = "unknown"
@@ -153,9 +182,18 @@ def build_margin_market_catalog(
             "quote_currency": quote,
             "market_supported": True,
             "market_active": active,
+            "buy_enabled": buy_enabled,
+            "sell_enabled": sell_enabled,
             "pool_status": pool_status,
+            "pool_available_capacity": (
+                str(sum(available_capacities, Decimal("0")))
+                if available_capacities else None
+            ),
             "matching_pool_count": len(matching_pools),
             "max_leverage": str(max_leverage) if max_leverage is not None else None,
+            "daily_position_fee_rate": (
+                str(renewal_fee) if renewal_fee is not None else None
+            ),
             "buy_position_fee_rate": str(buy_fee) if buy_fee is not None else None,
             "sell_position_fee_rate": str(sell_fee) if sell_fee is not None else None,
             "public_market_gate_passed": can_open_from_public_data,
@@ -197,9 +235,9 @@ def evaluate_user_delegation(
         result["delegation_status"] = "exchange_rejected_or_business_error"
         return result
 
-    data = delegation_payload.get("data", delegation_payload)
+    data = delegation_payload.get("limits")
     if not isinstance(data, dict):
-        result["delegation_status"] = "missing_data"
+        result["delegation_status"] = "missing_limits"
         return result
 
     normalized: dict[str, list[dict[str, str]]] = {"buy": [], "sell": []}
