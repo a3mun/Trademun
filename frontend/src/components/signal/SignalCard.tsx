@@ -589,7 +589,7 @@ export function SignalCard() {
 
   // Keep the outer card height fixed; reclaim chart space only when a notice is present.
   const hasCardNotice = isAnalysisUnavailable || isFallback || isCFDSymbol || activeTraps.length > 0;
-  const sparklineHeight = isActiveSignal ? (hasCardNotice ? 40 : 68) : (hasCardNotice ? 36 : 54);
+  const sparklineHeight = isActiveSignal ? (hasCardNotice ? 52 : 76) : (hasCardNotice ? 48 : 66);
 
   const wsConnected = wsStatus === "connected";
   const series = sparklineSeries.length >= 2 ? sparklineSeries : data.close_series && data.close_series.length >= 2 ? data.close_series : null;
@@ -616,7 +616,7 @@ export function SignalCard() {
       <Card className={`relative z-10 flex h-auto min-h-full flex-col gap-0 overflow-visible border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all sm:h-full sm:overflow-hidden ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
         {/* هدر کارت */}
-        <div className="flex items-center justify-between gap-1 px-2 pt-0 pb-0 shrink-0">
+        <div className="flex shrink-0 items-center justify-between gap-1 px-3 pt-2 pb-1">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <CryptoIcon ticker={data.ticker} size="sm" />
             <p className="min-w-0 line-clamp-2 break-words text-[11px] font-bold leading-tight sm:text-sm">{data.name}</p>
@@ -643,7 +643,7 @@ export function SignalCard() {
         </div>
 
         {/* زیرنویس هدر (تک‌رنگ) */}
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 text-[9px] leading-3 text-muted-foreground mt-0 shrink-0">
+        <div className="mt-0 flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 px-3 pb-1 text-[9px] leading-3 text-muted-foreground">
           <span className="num font-medium">{data.ticker}</span>
           <span className="text-border">|</span>
           <span className="num">{tfShort(data.timeframe)}</span>
@@ -671,7 +671,7 @@ export function SignalCard() {
         </div>
 
         {/* بدنه کارت */}
-        <CardContent className={`flex min-h-0 flex-none flex-col overflow-visible px-2 pb-1 pt-0 sm:flex-1 sm:overflow-hidden ${hasThreeTargets ? "space-y-0" : "space-y-0.5"}`}>
+        <CardContent className={`flex min-h-0 flex-none flex-col overflow-visible px-3 pt-1 pb-2 sm:flex-1 sm:overflow-hidden ${hasThreeTargets ? "space-y-1.5" : "space-y-2"}`}>
           
           <div className="shrink-0">
 
@@ -700,7 +700,7 @@ export function SignalCard() {
 
 
             {/* قیمت و سیگنال */}
-            <div className={`rounded-lg border border-border/20 bg-muted/10 px-2 ${isActiveSignal ? "py-0.5" : hasThreeTargets ? "py-1" : "py-1.5"}`}>
+            <div className={`rounded-lg border border-border/25 bg-muted/10 px-2.5 ${isActiveSignal ? "py-2" : "py-2"}`}>
               <div className="tm-signal-price-row flex min-w-0 items-center justify-between gap-1 sm:gap-2">
                 <div className="flex w-[58px] min-w-0 shrink-0 flex-col items-start gap-0.5 sm:w-auto sm:min-w-[80px]">
                   {isAnalysisUnavailable ? (
@@ -717,7 +717,7 @@ export function SignalCard() {
                   )}
                 </div>
 
-                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1rem,4.6vw,1.5rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
+                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1.2rem,5vw,1.8rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
                   {livePrice > 0 ? formatNumber(livePrice) : "—"}
                 </p>
 
@@ -770,7 +770,7 @@ export function SignalCard() {
 
           {/* SL / RR / TP */}
           {!isAnalysisUnavailable && (
-          <div className={`grid grid-cols-3 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[38px]" : "min-h-[48px]"}`}>
+          <div className={`grid grid-cols-3 gap-2 shrink-0 ${hasThreeTargets ? "min-h-[44px]" : "min-h-[52px]"}`}>
             {sl != null && tp != null ? (
               <>
                 <div className="flex flex-col items-center justify-center rounded-md border border-border/20 bg-muted/5 px-1.5 py-1">
