@@ -32,7 +32,7 @@ function useIranTime() {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
+    const id = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(id);
   }, []);
 
@@ -154,7 +154,7 @@ function PriceTicker({ items }: { items: PriceItem[] }) {
 
       <style jsx>{`
         .ticker-track {
-          animation: ticker-scroll 40s linear infinite;
+          animation: ticker-scroll 48s linear infinite;
           will-change: transform;
         }
 
@@ -174,7 +174,7 @@ function PriceTicker({ items }: { items: PriceItem[] }) {
 
         @media (max-width: 767px) {
           .ticker-track {
-            animation-duration: 15s;
+            animation-duration: 28s;
           }
         }
 
@@ -327,7 +327,7 @@ export function Marquee() {
   const sessionStatus = getMarketSessionStatus(now);
 
   return (
-    <div className="w-full overflow-hidden border-b border-white/5 bg-[#051118]/80 backdrop-blur-md shadow-sm">
+    <div className="w-full overflow-hidden border-b border-white/5 bg-[#051118]/95 shadow-sm">
       <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 py-1 border-b border-white/5 md:flex-nowrap md:gap-x-7">
         {MARKETS.map((mk) => {
           const st = marketStatus(mk);
