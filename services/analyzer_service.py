@@ -143,7 +143,12 @@ def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -
         return fallback_min
 
 
-def _refresh_live_fields(cached: dict, df) -> dict:
+def _refresh_live_fields(
+    cached: dict,
+    df,
+    live_quote: Optional[dict] = None,
+    live_quote_checked: bool = False,
+) -> dict:
     try:
         if df is None or df.empty:
             return cached
@@ -154,9 +159,12 @@ def _refresh_live_fields(cached: dict, df) -> dict:
             ticker_for_quote and not ticker_for_quote[0].isascii()
         ):
             try:
-                from core.tsetmc_fetcher import fetch_tsetmc_live_quote
+                if live_quote_checked:
+                    live = live_quote
+                else:
+                    from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
-                live = fetch_tsetmc_live_quote(ticker_for_quote)
+                    live = fetch_tsetmc_live_quote(ticker_for_quote)
                 if live and live.get("price"):
                     fresh_price = float(live["price"])
                 else:
@@ -376,13 +384,16 @@ def _analyze_impl(
     if df is None or df.empty:
         return None
 
+    live_quote = None
+    live_quote_checked = False
     if source == "tsetmc" or is_iranian_stock:
+        live_quote_checked = True
         try:
             from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
-            live = fetch_tsetmc_live_quote(ticker)
-            if live and live.get("price"):
-                live_price = float(live["price"])
+            live_quote = fetch_tsetmc_live_quote(ticker)
+            if live_quote and live_quote.get("price"):
+                live_price = float(live_quote["price"])
                 if not df.empty:
                     df.iloc[-1, df.columns.get_loc("close")] = live_price
                     df.iloc[-1, df.columns.get_loc("high")] = max(
@@ -415,7 +426,12 @@ def _analyze_impl(
                     cached_result = None  # fingerprint عوض شده → کش باطل
 
         if cached_result is not None:
-            out = _refresh_live_fields(cached_result, df)
+            out = _refresh_live_fields(
+                cached_result,
+                df,
+                live_quote=live_quote,
+                live_quote_checked=live_quote_checked,
+            )
             out["source_used"] = data_source
             out["is_fallback"] = data_source != source
             out.pop("orderbook", None)
@@ -900,17 +916,11 @@ def fear_greed(ticker, source="nobitex"):
 
 
 def quote(ticker, source="nobitex"):
+    # fetch_quote already handles TSETMC live quote and its historical fallback.
+    # Avoid a second identical live request when the first request fails.
     is_iranian_stock = bool(ticker) and not ticker[0].isascii()
-    if source == "tsetmc" or is_iranian_stock:
-        try:
-            from core.tsetmc_fetcher import fetch_tsetmc_live_quote
-
-            live = fetch_tsetmc_live_quote(ticker)
-            if live and live.get("price"):
-                return live
-        except Exception:
-            pass
-    return fetch_quote(ticker, source)
+    effective_source = "tsetmc" if is_iranian_stock else source
+    return fetch_quote(ticker, effective_source)
 
 
 def sparkline(

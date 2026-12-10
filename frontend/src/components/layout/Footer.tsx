@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import { AnimatedLogo } from "@/components/ui/animated-logo";
+import { getToken, getUser } from "@/lib/auth";
+import { api } from "@/lib/api";
 import {
   AlertTriangle,
   Send,
@@ -12,11 +14,12 @@ import {
   HelpCircle,
   Phone,
   Ticket,
+  X,
 } from "lucide-react";
 
-const VERSION = "V1.17.95";
-const UPDATE_DATE = "۱۴۰۵/۰۹/۱۲";
-const DISCLAIMER_KEY = "trademun_hide_disclaimer_forever";
+const DEFAULT_VERSION = "V2.1.02";
+const DEFAULT_UPDATE_DATE = "۱۴۰۵/۰۹/۱۸";
+const DISCLAIMER_KEY = "trademun_disclaimer_seen";
 
 const quickLinks = [
   { href: "/about", label: "درباره ما", icon: Info },
@@ -82,7 +85,7 @@ function TrustBadges() {
 // ═══════════════════════════════════════════════════════════
 // CopyrightInfo
 // ═══════════════════════════════════════════════════════════
-function CopyrightInfo({ year }: { year: string }) {
+function CopyrightInfo({ year, version, updateDate }: { year: string; version: string; updateDate: string }) {
   return (
     <div className="flex flex-col items-center gap-1 text-center text-gray-400">
       <span className="text-[10px] sm:text-[11px]">
@@ -95,15 +98,15 @@ function CopyrightInfo({ year }: { year: string }) {
       </span>
 
       <div
-        className="mt-1 flex flex-wrap items-center justify-center gap-1 border-t border-white/5 px-3 pt-2 text-[9px] text-gray-500 sm:text-[10px]"
+        className="mt-1 flex flex-wrap items-center justify-center gap-1 border-t border-white/5 px-3 pt-1.5 text-[9px] text-gray-500 sm:text-[10px]"
         dir="rtl"
       >
         <span>
           نسخه نرم‌افزار{" "}
-          <span className="font-semibold text-[#d6ad60]">{VERSION}</span>
+          <span className="font-semibold text-[#d6ad60]" dir="ltr">{version}</span>
         </span>
         <span className="mx-1 text-gray-600">·</span>
-        <span>به‌روزرسانی {UPDATE_DATE}</span>
+        <span>به‌روزرسانی {updateDate}</span>
       </div>
     </div>
   );
@@ -113,22 +116,63 @@ function CopyrightInfo({ year }: { year: string }) {
 // Footer
 // ═══════════════════════════════════════════════════════════
 export function Footer() {
+  const [footerSettings, setFooterSettings] = useState({
+    version: DEFAULT_VERSION,
+    update_date: DEFAULT_UPDATE_DATE,
+  });
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   useEffect(() => {
-    const hideForever = localStorage.getItem(DISCLAIMER_KEY);
-    if (hideForever) return;
+    let active = true;
+    api.get("/admin/footer-settings", { headers: { "Cache-Control": "no-cache" } })
+      .then(({ data }) => {
+        if (!active) return;
+        setFooterSettings({
+          version: typeof data?.version === "string" && data.version.trim() ? data.version : DEFAULT_VERSION,
+          update_date: typeof data?.update_date === "string" && data.update_date.trim() ? data.update_date : DEFAULT_UPDATE_DATE,
+        });
+      })
+      .catch(() => {
+        // Keep the release labels' defaults if the API is temporarily unavailable.
+      });
+    return () => { active = false; };
+  }, []);
 
-    const timer = window.setTimeout(() => setShowDisclaimer(true), 1500);
-    return () => window.clearTimeout(timer);
+  useEffect(() => {
+    let timer: number | undefined;
+    const syncDisclaimer = () => {
+      if (timer) window.clearTimeout(timer);
+      setShowDisclaimer(false);
+      setDontShowAgain(false);
+
+      const token = getToken();
+      const user = getUser();
+      if (!token || !user) return;
+
+      const identity = String(user.id ?? user.phone ?? "account");
+      const key = `${DISCLAIMER_KEY}:${identity}`;
+      if (localStorage.getItem(key) || sessionStorage.getItem(key)) return;
+      timer = window.setTimeout(() => setShowDisclaimer(true), 900);
+    };
+
+    syncDisclaimer();
+    window.addEventListener("trademun-auth-changed", syncDisclaimer);
+    window.addEventListener("focus", syncDisclaimer);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener("trademun-auth-changed", syncDisclaimer);
+      window.removeEventListener("focus", syncDisclaimer);
+    };
   }, []);
 
   const acceptDisclaimer = () => {
-    if (dontShowAgain) {
-      localStorage.setItem(DISCLAIMER_KEY, "1");
-    } else {
-      localStorage.removeItem(DISCLAIMER_KEY);
+    const user = getUser();
+    if (user) {
+      const identity = String(user.id ?? user.phone ?? "account");
+      const key = `${DISCLAIMER_KEY}:${identity}`;
+      if (dontShowAgain) localStorage.setItem(key, "1");
+      else sessionStorage.setItem(key, "1");
     }
     setShowDisclaimer(false);
   };
@@ -149,9 +193,17 @@ export function Footer() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="footer-disclaimer-title"
-            className="w-full max-w-md rounded-2xl border border-[#d6ad60]/30 bg-[#051118] p-5 shadow-2xl sm:p-6"
+            className="relative w-full max-w-md rounded-2xl border border-[#d6ad60]/30 bg-[#051118] p-5 shadow-2xl sm:p-6"
           >
-            <div className="mb-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={acceptDisclaimer}
+              aria-label="بستن پنجره"
+              className="absolute left-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="mb-4 flex items-center gap-3 pl-10">
               <div className="rounded-full bg-[#d6ad60]/15 p-2">
                 <AlertTriangle className="h-5 w-5 text-[#d6ad60]" />
               </div>
@@ -163,33 +215,13 @@ export function Footer() {
               </h3>
             </div>
 
-            <div className="space-y-3 text-xs leading-7 text-gray-400">
+            <div className="space-y-3 text-sm leading-7 text-gray-300">
               <p>
-                ⚠️ تریدمون صرفاً ابزار تحلیل داده و ارائه سیگنال‌های کمکی است.
-                تحلیل‌ها بر پایه الگوریتم‌ها و داده‌های تاریخی انجام می‌شوند و
-                تضمینی برای سودآوری ندارند. مسئولیت تصمیم‌گیری و نتایج معاملات
-                بر عهده کاربر است.
+                تریدمون ابزار پایش و تحلیل بازار است و خروجی‌های آن ممکن است با خطا یا تأخیر همراه باشند. هیچ تحلیل یا سیگنالی توصیه قطعی سرمایه‌گذاری یا تضمین سود نیست.
               </p>
-
-              <div className="space-y-2 rounded-lg bg-white/5 p-3 text-[11px]">
-                <p>💡 برای استفاده بهتر، پیشنهاد می‌کنیم:</p>
-                <ul className="list-inside list-disc space-y-1 pr-1 text-gray-300">
-                  <li>
-                    از بخش <span className="text-[#d6ad60]">راهنما</span> دیدن
-                    کنید.
-                  </li>
-                  <li>
-                    در صورت وجود سؤال،{" "}
-                    <span className="text-[#d6ad60]">سؤالات متداول</span> را
-                    بخوانید.
-                  </li>
-                  <li>
-                    در صورت نیاز به پشتیبانی، از بخش{" "}
-                    <span className="text-[#d6ad60]">ثبت تیکت</span> استفاده
-                    کنید.
-                  </li>
-                </ul>
-              </div>
+              <p>
+                پیش از هر معامله، اطلاعات بازار را بررسی کنید، حد ضرر و حجم مناسب را در نظر بگیرید و فقط بر اساس ارزیابی شخصی خود تصمیم بگیرید. مسئولیت تصمیم و نتیجه معامله بر عهده شماست.
+              </p>
             </div>
 
             <label
@@ -208,7 +240,7 @@ export function Footer() {
 
             <button
               onClick={acceptDisclaimer}
-              className="mt-4 w-full rounded-lg bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-4 py-3 text-sm font-bold text-[#101827] transition-opacity hover:opacity-90"
+              className="mt-4 w-full rounded-lg bg-[#d6ad60] px-4 py-3 text-sm font-bold text-[#101827] transition-colors hover:bg-[#e2c17e]"
             >
               متوجه شدم
             </button>
@@ -217,16 +249,17 @@ export function Footer() {
       )}
 
       {/* ═══════════════ فوتر ═══════════════ */}
-      <footer className="mt-8 border-t border-white/5 bg-[#051118]/70 backdrop-blur-md">
-        <div className="container mx-auto px-4 py-6 md:py-7">
+      <footer className="tm-glass-footer tm-compact-footer relative isolate mt-6 overflow-hidden border-t">
+
+        <div className="container relative z-10 mx-auto px-4 py-4 md:py-5">
           {/* ═══════ موبایل ═══════ */}
-          <div className="flex flex-col items-center gap-4 text-center md:hidden">
+          <div className="flex flex-col items-center gap-3 text-center md:hidden">
             <Link href="/" className="block">
               <AnimatedLogo
-                width={145}
-                height={90}
-                imgWidth={125}
-                imgHeight={78}
+                width={116}
+                height={72}
+                imgWidth={102}
+                imgHeight={64}
               />
             </Link>
 
@@ -277,10 +310,10 @@ export function Footer() {
             <div className="col-span-4 flex flex-col items-start gap-1">
               <Link href="/" className="block">
                 <AnimatedLogo
-                  width={160}
-                  height={105}
-                  imgWidth={140}
-                  imgHeight={92}
+                  width={132}
+                  height={86}
+                  imgWidth={116}
+                  imgHeight={76}
                 />
               </Link>
               <p className="text-[11px] font-medium leading-7">
@@ -342,8 +375,8 @@ export function Footer() {
           </div>
 
           {/* کپی‌رایت */}
-          <div className="mt-5 border-t border-white/5 pt-4">
-            <CopyrightInfo year={year} />
+          <div className="mt-3 border-t border-white/5 pt-3">
+            <CopyrightInfo year={year} version={footerSettings.version} updateDate={footerSettings.update_date} />
           </div>
         </div>
       </footer>

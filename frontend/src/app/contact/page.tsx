@@ -99,7 +99,6 @@ export default function ContactPage() {
       <main className="flex-1">
         {/* هدر صفحه */}
         <section className="relative overflow-hidden px-4 py-16 text-center sm:py-20">
-          <div className="absolute inset-0 bg-gradient-to-b from-[#d6ad60]/5 to-transparent" />
 
           <div className="relative mx-auto max-w-3xl">
             <motion.div
@@ -168,7 +167,7 @@ export default function ContactPage() {
                   </>
                 );
 
-                const className = `group flex min-h-[180px] flex-col rounded-2xl border ${m.border} bg-[#051118] p-5 transition-all hover:scale-[1.02] hover:shadow-lg`;
+                const className = `group flex min-h-[180px] flex-col rounded-2xl border ${m.border} bg-[#051118] p-5 transition-colors hover:border-[#d6ad60]/30 hover:bg-[#0d1b2d]`;
 
                 return (
                   <motion.div

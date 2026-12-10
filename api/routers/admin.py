@@ -14,7 +14,7 @@ import sys
 import re
 import gc
 import json
-from api.models import SignalLog, SiteStatsOverride, User
+from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily
 from fastapi import Body
 from datetime import datetime, timezone
 from api.plans import PLANS, calculate_new_end_date
@@ -39,7 +39,7 @@ from openpyxl.utils import get_column_letter
 
 from api.config import BASE_DIR, settings
 from api.database import get_session, engine, is_sqlite
-from api.auth import require_admin
+from api.auth import is_valid_phone, normalize_phone, require_admin
 from api.models import (
     User,
     Subscription,
@@ -73,13 +73,31 @@ def _to_jalali_str(dt: datetime | None, include_time: bool = False) -> str:
         return "—"
 
 
-MAIN_ADMIN_PHONE = "09129630901"
 MAINTENANCE_FLAG = BASE_DIR / "data" / "maintenance.flag"
 
 
+def _main_admin_phone() -> str | None:
+    """اولین شماره معتبر در ADMIN_PHONES مدیر اصلی است؛ در نبود آن دسترسی مسدود می‌ماند."""
+    configured = (settings.ADMIN_PHONES or "").split(",")
+    for item in configured:
+        phone = normalize_phone(item.strip())
+        if is_valid_phone(phone):
+            return phone
+    return None
+
+
+def _is_main_admin(user: User | None) -> bool:
+    primary_phone = _main_admin_phone()
+    return bool(
+        user
+        and primary_phone
+        and normalize_phone(user.phone) == primary_phone
+    )
+
+
 def _require_main_admin(admin: User) -> None:
-    """محدودسازی عملیات حساس به مدیر اصلی."""
-    if not admin or admin.phone != MAIN_ADMIN_PHONE:
+    """محدودسازی عملیات حساس به مدیر اصلی؛ در نبود تنظیم معتبر fail-closed است."""
+    if not _is_main_admin(admin):
         raise HTTPException(
             status_code=403, detail="این عملیات فقط در اختیار مدیر اصلی است"
         )
@@ -1192,8 +1210,7 @@ async def make_user_admin(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
@@ -1209,12 +1226,11 @@ async def remove_user_admin(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
-    if user.phone == MAIN_ADMIN_PHONE:
+    if _is_main_admin(user):
         raise HTTPException(status_code=400, detail="نمی‌توانید ادمین اصلی را حذف کنید")
     user.is_admin = False
     session.add(user)
@@ -1229,13 +1245,12 @@ async def delete_user(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
 
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")
-    if user.phone == MAIN_ADMIN_PHONE:
+    if _is_main_admin(user):
         raise HTTPException(status_code=400, detail="نمی‌توانید ادمین اصلی را حذف کنید")
 
     if not hard_delete:
@@ -2049,6 +2064,109 @@ async def reject_refund(
 # ═══════════════════════════════════════════════════════════
 # 🔴 آمار کلی پنل ادمین
 # ═══════════════════════════════════════════════════════════
+
+class FooterSettingsUpdate(BaseModel):
+    version: str
+    update_date: str
+
+
+FOOTER_DEFAULTS = {
+    "version": "V2.1.02",
+    "update_date": "۱۴۰۵/۰۹/۱۸",
+}
+
+
+@router.get("/footer-settings")
+async def get_footer_settings(session: Session = Depends(get_session)):
+    """Public, read-only footer metadata; values are persisted in the database."""
+    rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.in_(FOOTER_DEFAULTS.keys()))
+    ).all()
+    stored = {row.key: row.value for row in rows}
+    return {
+        "version": stored.get("version") or FOOTER_DEFAULTS["version"],
+        "update_date": stored.get("update_date") or FOOTER_DEFAULTS["update_date"],
+    }
+
+
+@router.post("/footer-settings")
+async def update_footer_settings(
+    req: FooterSettingsUpdate,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    version = req.version.strip()
+    update_date = req.update_date.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,31}", version):
+        raise HTTPException(status_code=400, detail="قالب شماره نسخه معتبر نیست")
+    if not re.fullmatch(r"[0-9۰-۹]{4}/[0-9۰-۹]{2}/[0-9۰-۹]{2}", update_date):
+        raise HTTPException(status_code=400, detail="تاریخ باید به‌شکل سال/ماه/روز وارد شود")
+
+    for key, value in (("version", version), ("update_date", update_date)):
+        row = session.exec(select(SiteSetting).where(SiteSetting.key == key)).first()
+        if row:
+            row.value = value
+            row.updated_by = admin.phone
+            row.updated_at = datetime.now(timezone.utc)
+        else:
+            row = SiteSetting(key=key, value=value, updated_by=admin.phone)
+        session.add(row)
+
+    session.commit()
+    return {"ok": True, "version": version, "update_date": update_date}
+
+
+@router.get("/traffic-stats")
+async def get_traffic_stats(
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Return coarse site traffic totals; no visitor-level records are exposed."""
+    now = datetime.now(timezone.utc)
+    online_cutoff = now - timedelta(minutes=5)
+    online_users = (
+        session.exec(
+            select(func.count(User.id))
+            .where(User.is_active == True)
+            .where(User.last_seen_at >= online_cutoff)
+        ).one()
+        or 0
+    )
+
+    tehran_today = datetime.now(ZoneInfo("Asia/Tehran")).date()
+    tehran_yesterday = tehran_today - timedelta(days=1)
+    today_row = session.get(SiteTrafficDaily, tehran_today)
+    yesterday_row = session.get(SiteTrafficDaily, tehran_yesterday)
+
+    # Seven-day aggregate trend; no visitor-level or identifying data is queried.
+    trend_start = tehran_today - timedelta(days=6)
+    trend_rows = session.exec(
+        select(SiteTrafficDaily)
+        .where(SiteTrafficDaily.visit_date >= trend_start)
+        .where(SiteTrafficDaily.visit_date <= tehran_today)
+        .order_by(SiteTrafficDaily.visit_date)
+    ).all()
+    trend_by_date = {row.visit_date: int(row.page_views or 0) for row in trend_rows}
+    daily = [
+        {
+            "date": (trend_start + timedelta(days=offset)).isoformat(),
+            "page_views": trend_by_date.get(trend_start + timedelta(days=offset), 0),
+        }
+        for offset in range(7)
+    ]
+
+    return {
+        "ok": True,
+        "online_users": int(online_users),
+        "page_views_today": int(today_row.page_views if today_row else 0),
+        "page_views_yesterday": int(yesterday_row.page_views if yesterday_row else 0),
+        "date": tehran_today.isoformat(),
+        "online_window_minutes": 5,
+        "daily": daily,
+        "page_views_last_7_days": sum(day["page_views"] for day in daily),
+    }
+
+
 @router.get("/dashboard-stats")
 async def get_dashboard_stats(
     admin: User = Depends(require_admin),
@@ -2105,8 +2223,7 @@ async def activate_user(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    if admin.phone != MAIN_ADMIN_PHONE:
-        raise HTTPException(status_code=403, detail="فقط مدیر اصلی")
+    _require_main_admin(admin)
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="کاربر یافت نشد")

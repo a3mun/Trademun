@@ -16,7 +16,7 @@ import {
   Download, BookOpen, Gift, AlertTriangle, ArrowRight,
   Puzzle, Hourglass, Wallet, CreditCard, History, XCircle,
   Receipt, LayoutDashboard, UserCircle, RefreshCw, Calendar,
-  TrendingUp, CalendarDays
+  TrendingUp, CalendarDays, Bot, Eye, EyeOff, Trash2
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
@@ -92,7 +92,7 @@ const PENDING_KEY = "trademun_pending_request";
 const EXTENSION_VERSION = "7.5.0";
 const EXTENSION_UPDATED_AT = "1405/09/12";
 
-type TabKey = "dashboard" | "financial" | "account";
+type TabKey = "dashboard" | "financial" | "bot" | "account";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -116,6 +116,9 @@ export default function DashboardPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [editLoading, setEditLoading] = useState(false);
   const [hasPassword, setHasPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showRemovePasswordConfirm, setShowRemovePasswordConfirm] = useState(false);
 
   const [isUserTxDetailOpen, setIsUserTxDetailOpen] = useState(false);
   const [selectedUserTx, setSelectedUserTx] = useState<any>(null);
@@ -368,8 +371,43 @@ export default function DashboardPage() {
       setIsEditOpen(false);
       setNewPassword("");
       setConfirmPassword("");
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      setShowRemovePasswordConfirm(false);
     } catch (err: any) {
       alert(err.message);
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const handleRemovePassword = async () => {
+    setEditLoading(true);
+
+    try {
+      const res = await fetch(`${apiUrl}/auth/password`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.detail || "حذف رمز عبور انجام نشد");
+      }
+
+      setHasPassword(false);
+      setNewPassword("");
+      setConfirmPassword("");
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      setShowRemovePasswordConfirm(false);
+
+      if (user) {
+        setUser({ ...user, has_password: false });
+        setUserData({ ...user, has_password: false });
+      }
+    } catch (err: any) {
+      alert(err.message || "خطا در حذف رمز عبور");
     } finally {
       setEditLoading(false);
     }
@@ -543,7 +581,7 @@ export default function DashboardPage() {
       Math.abs(deltaX) > deltaY * 1.5;
 
     if (isHorizontalSwipe) {
-      const tabs: TabKey[] = ["dashboard", "financial", "account"];
+      const tabs: TabKey[] = ["dashboard", "financial", "bot", "account"];
       const currentIndex = tabs.indexOf(activeTab);
 
       if (deltaX > 0 && currentIndex > 0) {
@@ -587,7 +625,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="relative isolate flex min-h-screen flex-col overflow-hidden bg-[#030712] text-white">
+    <div data-responsive-scope="dashboard" className="relative isolate flex min-h-screen min-w-0 flex-col overflow-hidden bg-[#030712] text-white">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
@@ -599,7 +637,7 @@ export default function DashboardPage() {
 
       <Header />
 
-      <main className="container mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-7 lg:px-8">
+      <main className="container mx-auto w-full min-w-0 max-w-6xl flex-1 space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-7 lg:px-8">
         {/* هدر خوش‌آمدگویی */}
         <motion.div
           initial={{ opacity: 0, y: -16 }}
@@ -683,26 +721,34 @@ export default function DashboardPage() {
         </AnimatePresence>
 
         {/* تب‌ها */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:gap-2.5 sm:p-2.5">
+        <div role="tablist"
+          aria-label="بخش‌های داشبورد"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-4 sm:gap-2.5 sm:p-2.5">
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
             { id: "financial", label: "مالی", icon: Receipt },
+            { id: "bot", label: "ربات معامله‌گر", icon: Bot },
             { id: "account", label: "حساب کاربری", icon: UserCircle },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            const tabsArr: TabKey[] = ["dashboard", "financial", "account"];
+            const tabsArr: TabKey[] = ["dashboard", "financial", "bot", "account"];
             const currentIndex = tabsArr.indexOf(activeTab);
             const tabIndex = tabsArr.indexOf(tab.id as TabKey);
 
             return (
               <button
+                type="button"
+                role="tab"
+                id={`dashboard-tab-${tab.id}`}
+                aria-selected={isActive}
+                aria-controls={`dashboard-panel-${tab.id}`}
                 key={tab.id}
                 onClick={() => {
                   setSwipeDirection(tabIndex > currentIndex ? 1 : -1);
                   setActiveTab(tab.id as TabKey);
                 }}
-                className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-3 text-[11px] font-bold transition-all duration-300 sm:min-h-12 sm:px-3 sm:text-[13px] ${
+                className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-3 text-[11px] font-bold transition-all duration-300 sm:min-h-12 sm:px-3 sm:text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c141e] ${
                   isActive
                     ? "bg-[#c6a15b] text-[#111720] shadow-[0_3px_10px_rgba(0,0,0,0.18)]"
                     : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
@@ -731,6 +777,10 @@ export default function DashboardPage() {
             {/* تب داشبورد */}
             {activeTab === "dashboard" && (
               <motion.div
+                role="tabpanel"
+                id="dashboard-panel-dashboard"
+                aria-labelledby="dashboard-tab-dashboard"
+                tabIndex={0}
                 key="dashboard"
                 custom={swipeDirection}
                 variants={slideVariants}
@@ -740,6 +790,50 @@ export default function DashboardPage() {
                 transition={slideTransition}
                 className="space-y-4 sm:space-y-5"
               >
+                {/* خلاصه وضعیت و دسترسی‌های پرتکرار */}
+                <section aria-label="خلاصه حساب کاربری" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Link href="/subscription" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-[#d6ad60]/15 bg-[#111a24] p-4 transition-colors hover:border-[#d6ad60]/35 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.07] text-[#d6ad60]"><Crown className="h-5 w-5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] text-slate-400">وضعیت اشتراک</span>
+                      <span className="mt-1 block text-sm font-bold text-white">{sub ? `${subStatus.text}${reservedSubs.length > 0 ? " (دارای رزرو)" : ""}` : "بدون اشتراک ثبت‌شده"}</span>
+                      <span className="mt-1 block text-[10px] text-slate-500">
+                        {subStatus.active && subStatus.daysLeft != null
+                          ? `${subStatus.daysLeft} روز باقی‌مانده`
+                          : subStatus.text === "در انتظار شروع"
+                          ? "اشتراک رزروشده شما هنوز شروع نشده است"
+                          : "مشاهده پلن‌ها و جزئیات دسترسی"}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
+                  </Link>
+
+                  <Link href="/dashboard/tickets" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#101923] p-4 transition-colors hover:border-[#d6ad60]/25 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                    <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#d6ad60]">
+                      <MessageSquare className="h-5 w-5" />
+                      {ticketStats?.unread_count > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{ticketStats.unread_count}</span>}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] text-slate-400">پشتیبانی</span>
+                      <span className="mt-1 block text-sm font-bold text-white">{ticketStats ? `${ticketStats.open_count || 0} درخواست باز` : "در حال دریافت وضعیت"}</span>
+                      <span className="mt-1 block text-[10px] text-slate-500">
+                        {ticketStats?.unread_count > 0 ? `${ticketStats.unread_count} پیام خوانده‌نشده` : "مشاهده و پیگیری درخواست‌ها"}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
+                  </Link>
+
+                  <button type="button" onClick={() => { setSwipeDirection(1); setActiveTab("financial"); }} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#101923] p-4 text-right transition-colors hover:border-[#d6ad60]/25 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#d6ad60]"><Receipt className="h-5 w-5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] text-slate-400">تراکنش‌های مالی</span>
+                      <span className="mt-1 block text-sm font-bold text-white">{txLoading ? "در حال دریافت..." : `${transactions.length} تراکنش`}</span>
+                      <span className="mt-1 block text-[10px] text-slate-500">{hasPendingTransaction ? "یک درخواست در انتظار بررسی است" : "مشاهده پرداخت‌ها و سوابق"}</span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
+                  </button>
+                </section>
+
                 {/* بنر اشتراک */}
                 {sub && (
                   <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/16 bg-[#111a24] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.18)] sm:p-5">
@@ -895,6 +989,10 @@ export default function DashboardPage() {
             {/* تب مالی */}
             {activeTab === "financial" && (
               <motion.div
+                role="tabpanel"
+                id="dashboard-panel-financial"
+                aria-labelledby="dashboard-tab-financial"
+                tabIndex={0}
                 key="financial"
                 custom={swipeDirection}
                 variants={slideVariants}
@@ -1170,8 +1268,8 @@ export default function DashboardPage() {
                                     </div>
                                   </div>
 
-                                  <span className="inline-block rounded-full border border-yellow-500/20 bg-yellow-500/10 px-1.5 py-0.5 text-[8px] font-bold text-yellow-400 sm:px-2 sm:text-[10px]">
-                                    رزرو
+                                  <span className="inline-block rounded-full border border-yellow-500/20 bg-yellow-500/10 px-1.5 py-0.5 text-[8px] font-bold text-yellow-300 sm:px-2 sm:text-[10px]">
+                                    {s.is_paid ? "رزرو (پرداخت شده)" : "رزرو"}
                                   </span>
                                 </div>
                               </div>
@@ -1236,9 +1334,63 @@ export default function DashboardPage() {
               </motion.div>
             )}
 
+
+            {/* تب ربات معامله‌گر — آماده‌سازی فاز بعد */}
+            {activeTab === "bot" && (
+              <motion.div
+                role="tabpanel"
+                id="dashboard-panel-bot"
+                aria-labelledby="dashboard-tab-bot"
+                tabIndex={0}
+                key="bot"
+                custom={swipeDirection}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={slideTransition}
+                className="space-y-4 sm:space-y-5"
+              >
+                <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#101d28] to-[#07131d] p-5 sm:p-7">
+                  <div className="pointer-events-none absolute -left-12 -top-16 h-48 w-48 rounded-full bg-[#d6ad60]/10 blur-3xl" />
+                  <div className="relative flex items-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d6ad60]/30 bg-[#d6ad60]/10">
+                      <Bot className="h-6 w-6 text-[#e2c17e]" />
+                    </div>
+                    <div>
+                      <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-1 text-[9px] font-bold text-amber-200">به‌زودی · نسخه ۲.۱</span>
+                      <h2 className="mt-2 text-lg font-black text-white sm:text-xl">ربات معامله‌گر خودکار</h2>
+                    </div>
+                  </div>
+                  <p className="relative mt-4 max-w-2xl text-xs leading-7 text-slate-300">
+                    اتصال امن حساب صرافی، انتخاب استراتژی تریدمون، مدیریت سرمایه و اجرای خودکار سفارش‌ها در حال طراحی است. در این نسخه هنوز هیچ کلید API دریافت نمی‌شود و هیچ سفارشی ثبت نخواهد شد.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {[
+                    ["اتصال امن نوبیتکس", "ثبت و نگهداری رمزنگاری‌شده کلیدهای API با دسترسی محدود"],
+                    ["تنظیمات استراتژی", "انتخاب استراتژی، نمادها، تایم‌فریم و حداقل امتیاز سیگنال"],
+                    ["مدیریت سرمایه", "درصد سرمایه هر معامله، سقف ریسک و موجودی درگیر"],
+                    ["ورود و خروج خودکار", "ورود نزدیک محدوده ورود و خروج مرحله‌ای در TP1، TP2 و TP3"],
+                    ["کنترل ریسک", "حداکثر معاملات باز، حد زیان روزانه و توقف اضطراری"],
+                    ["گزارش عملکرد", "سفارش‌ها، معاملات باز، سود و زیان و تاریخچه اجرای ربات"],
+                  ].map(([title, description]) => (
+                    <div key={title} className="rounded-xl border border-white/10 bg-[#0c1722] p-4">
+                      <h3 className="text-sm font-bold text-[#e2c17e]">{title}</h3>
+                      <p className="mt-2 text-[11px] leading-6 text-slate-400">{description}</p>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+
             {/* تب حساب کاربری */}
             {activeTab === "account" && (
               <motion.div
+                role="tabpanel"
+                id="dashboard-panel-account"
+                aria-labelledby="dashboard-tab-account"
+                tabIndex={0}
                 key="account"
                 custom={swipeDirection}
                 variants={slideVariants}
@@ -1306,29 +1458,105 @@ export default function DashboardPage() {
                               <label className="mb-1 block text-xs text-gray-400 sm:text-sm">
                                 رمز جدید
                               </label>
-                              <Input
-                                type="password"
-                                value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)}
-                                placeholder="حداقل ۶ حرف"
-                                dir="ltr"
-                                className="border-white/10 bg-black/30 text-center text-sm"
-                              />
+                              <div className="relative">
+                                <Input
+                                  type={showNewPassword ? "text" : "password"}
+                                  autoComplete="new-password"
+                                  value={newPassword}
+                                  onChange={(e) => setNewPassword(e.target.value)}
+                                  placeholder="حداقل ۶ حرف"
+                                  dir="ltr"
+                                  className="border-white/10 bg-black/30 pl-10 text-center text-sm"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowNewPassword((value) => !value)}
+                                  aria-label={showNewPassword ? "مخفی کردن رمز جدید" : "نمایش رمز جدید"}
+                                  aria-pressed={showNewPassword}
+                                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 hover:bg-white/5 hover:text-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
+                                >
+                                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                              </div>
                             </div>
 
                             <div>
                               <label className="mb-1 block text-xs text-gray-400 sm:text-sm">
                                 تکرار رمز
                               </label>
-                              <Input
-                                type="password"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                placeholder="تکرار رمز"
-                                dir="ltr"
-                                className="border-white/10 bg-black/30 text-center text-sm"
-                              />
+                              <div className="relative">
+                                <Input
+                                  type={showConfirmPassword ? "text" : "password"}
+                                  autoComplete="new-password"
+                                  value={confirmPassword}
+                                  onChange={(e) => setConfirmPassword(e.target.value)}
+                                  placeholder="تکرار رمز"
+                                  dir="ltr"
+                                  className="border-white/10 bg-black/30 pl-10 text-center text-sm"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowConfirmPassword((value) => !value)}
+                                  aria-label={showConfirmPassword ? "مخفی کردن تکرار رمز" : "نمایش تکرار رمز"}
+                                  aria-pressed={showConfirmPassword}
+                                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 hover:bg-white/5 hover:text-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
+                                >
+                                  {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                              </div>
                             </div>
+
+                            <p className="text-[10px] leading-5 text-gray-500">
+                              برای امنیت، رمز ذخیره‌شده قابل بازیابی یا نمایش نیست؛ علامت چشم فقط مقدار جدیدی را که وارد می‌کنی نشان می‌دهد.
+                            </p>
+
+                            {hasPassword && (
+                              <div className="space-y-2 rounded-xl border border-rose-500/15 bg-rose-500/[0.035] p-3">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => setShowRemovePasswordConfirm((value) => !value)}
+                                  disabled={editLoading}
+                                  className="h-9 w-full gap-2 border-rose-500/25 text-[11px] text-rose-300 hover:bg-rose-500/10 hover:text-rose-200"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  حذف رمز و استفاده فقط از پیامک
+                                </Button>
+
+                                {showRemovePasswordConfirm && (
+                                  <div role="alert" className="space-y-2 rounded-lg border border-rose-500/20 bg-black/20 p-3">
+                                    <p className="text-[10px] leading-5 text-rose-200">
+                                      با تأیید، ورود با رمز عبور غیرفعال می‌شود. برای ورودهای بعدی باید کد پیامکی دریافت کنی.
+                                    </p>
+                                    <div className="flex gap-2">
+                                      <Button
+                                        type="button"
+                                        onClick={handleRemovePassword}
+                                        disabled={editLoading}
+                                        className="h-8 flex-1 bg-rose-600 text-[10px] font-bold text-white hover:bg-rose-500"
+                                      >
+                                        {editLoading ? "در حال حذف..." : "تأیید حذف رمز"}
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setShowRemovePasswordConfirm(false)}
+                                        disabled={editLoading}
+                                        className="h-8 flex-1 border-white/15 text-[10px] text-gray-300"
+                                      >
+                                        انصراف
+                                      </Button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {!hasPassword && (
+                              <p className="text-[10px] leading-5 text-emerald-300/80">
+                                ورود پیامکی فعال است؛ در صورت تمایل می‌توانی با وارد کردن رمز جدید، ورود با رمز را هم فعال کنی.
+                              </p>
+                            )}
                           </div>
 
                           <Button

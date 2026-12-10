@@ -1,0 +1,65 @@
+name: Graphify project map and skill
+
+on:
+  push:
+    branches:
+      - feature/trademun-v2.1.0-public-platform
+    paths:
+      - "api/**"
+      - "core/**"
+      - "services/**"
+      - "frontend/src/**"
+      - "scripts/dev/GRAPHIFY_INSTALL_TRIGGER"
+      - ".github/workflows/graphify-project-setup.yml"
+  pull_request:
+    branches:
+      - fix/backtest-reset-safety-and-500-stats
+    paths:
+      - "api/**"
+      - "core/**"
+      - "services/**"
+      - "frontend/src/**"
+      - "scripts/dev/GRAPHIFY_INSTALL_TRIGGER"
+
+permissions:
+  contents: write
+
+jobs:
+  graphify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/trademun-v2.1.0-public-platform
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Graphify with file watcher
+        run: uv tool install "graphifyy[watch]==0.9.95"
+      - name: Install project-scoped Codex skill
+        run: graphify install --project --platform codex
+      - name: Build current project knowledge graph
+        run: graphify . --code-only
+      - name: Upload graph snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: trademun-graphify-map
+          path: graphify-out/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Commit Graphify skill to project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .codex/ AGENTS.md
+          if git diff --cached --quiet; then
+            echo "Graphify project skill is already up to date."
+            exit 0
+          fi
+          git commit -m "chore(graphify): install project-scoped architecture skill"
+          git fetch origin feature/trademun-v2.1.0-public-platform
+          git rebase origin/feature/trademun-v2.1.0-public-platform
+          git push origin HEAD:feature/trademun-v2.1.0-public-platform

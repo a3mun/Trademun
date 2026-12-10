@@ -26,6 +26,7 @@ import { SOURCE_BY_KEY, sourceSupportsPair } from "@/lib/sources";
 import { AnalysisUnavailable } from "@/components/signal/AnalysisUnavailable";
 import { Sparkline } from "@/components/ui/sparkline";
 import { CryptoIcon } from "@/components/ui/crypto-icon";
+import { PriceAlertButton } from "@/components/signal/PriceAlertButton";
 import type { AnalyzeResponse } from "@/lib/types";
 import { CopyableNumber } from "@/components/ui/copyable-number";
 import { getConfidenceLevel, isSignalActive, type ConfidenceLevel } from "@/lib/thresholds";
@@ -140,13 +141,6 @@ function getEnglishSignal(signal: string) {
     .replace(/قوی/g, "Strong");
 }
 
-const GOLDEN_STYLES = `
-@keyframes golden-pulse {
-  0%, 100% { box-shadow: 0 0 8px rgba(250,204,21,0.3), 0 0 20px rgba(250,204,21,0.1); border-color: rgba(250,204,21,0.4); }
-  50% { box-shadow: 0 0 16px rgba(250,204,21,0.6), 0 0 32px rgba(250,204,21,0.2); border-color: rgba(250,204,21,0.8); }
-}
-`;
-
 // ═══════════════════════════════════════════════════════════
 // کامپوننت
 // ═══════════════════════════════════════════════════════════
@@ -165,6 +159,7 @@ export function SignalCard() {
   const data: AnalyzeResponse | null = getTfData(timeframe);
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [retryKey, setRetryKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
@@ -213,30 +208,94 @@ export function SignalCard() {
       });
 
     return () => { cancelled = true; };
-  }, [ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
+  }, [ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData, retryKey]);
 
   useEffect(() => { if (data) { setLoading(false); setError(null); } }, [data]);
 
+  // بازبینی خودکار تحلیل هم‌زمان با چرخه کش بک‌اند؛ فقط هنگام قابل‌مشاهده بودن صفحه.
+  // محاسبه بر پایه کندل‌های بسته انجام می‌شود تا سیگنال درون کندل مرتب تغییر نکند.
+  useEffect(() => {
+    if (!data || !ticker || !source) return;
+
+    const refreshIntervals: Record<string, number> = {
+      "۱ دقیقه": 60_000,
+      "۵ دقیقه": 120_000,
+      "۱۵ دقیقه": 300_000,
+      "۳۰ دقیقه": 600_000,
+      "۱ ساعت": 900_000,
+      "روزانه": 1_800_000,
+    };
+    const intervalMs = refreshIntervals[timeframe] || 120_000;
+    let cancelled = false;
+    let refreshing = false;
+
+    const refreshAnalysis = async () => {
+      if (cancelled || refreshing || document.visibilityState !== "visible") return;
+      refreshing = true;
+      try {
+        const response = await api.post<AnalyzeResponse>("/analyze", {
+          ticker,
+          source,
+          timeframe,
+          market_type: marketType,
+          risk_profile: riskProfile,
+          strategy,
+          ticker_name: tickerName || ticker,
+        });
+        if (!cancelled && response.data) setTfData(timeframe, response.data);
+      } catch {
+        // در خطای موقت، آخرین تحلیل معتبر روی کارت باقی می‌ماند.
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    const intervalId = window.setInterval(refreshAnalysis, intervalMs);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refreshAnalysis();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [data, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, setTfData]);
+
   useEffect(() => {
     if (!loading) return;
+    const waitMs = source === "tsetmc" ? 15_000 : 30_000;
     const timer = setTimeout(() => {
       const cached = getTfData(timeframe);
       if (cached) { setLoading(false); setError(null); }
-      else { setLoading(false); setError("داده‌ی این نماد در این تایم‌فریم در دسترس نیست"); }
-    }, 30_000);
+      else {
+        setLoading(false);
+        setError(source === "tsetmc"
+          ? "قیمت زنده مستقل از تحلیل دریافت می‌شود؛ آماده‌سازی تحلیل بورس بیشتر از حد معمول زمان برد."
+          : "داده‌ی این نماد در این تایم‌فریم در دسترس نیست");
+      }
+    }, waitMs);
     return () => clearTimeout(timer);
-  }, [loading, timeframe, getTfData]);
+  }, [loading, timeframe, source, getTfData]);
 
   // ═══ polling قیمت ═══
   useEffect(() => {
     if (!ticker || !source) return;
     if (!sourceSupportsPair(source, ticker) && source !== "tsetmc") { setPolledPrice(0); return; }
     let cancelled = false;
+    let fetching = false;
     const fetchQuote = async () => {
+      if (cancelled || fetching) return;
+      fetching = true;
       try {
-        const res = await api.get("/analyze/quote", { params: { ticker, source } });
+        const res = await api.get("/analyze/quote", { params: { ticker, source }, timeout: 10000 });
         if (!cancelled && res.data?.price && res.data.price > 0) setPolledPrice(res.data.price);
-      } catch {}
+      } catch {
+        // آخرین قیمت معتبر حفظ می‌شود؛ خطای کوتاه‌مدت نباید کارت را متوقف کند.
+      } finally {
+        fetching = false;
+      }
     };
     fetchQuote();
     const id = setInterval(fetchQuote, 5000);
@@ -310,7 +369,7 @@ export function SignalCard() {
   }, [ticker, source]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNow(new Date()), 10_000);
     return () => clearInterval(t);
   }, []);
 
@@ -417,30 +476,58 @@ export function SignalCard() {
   // حالت‌های نمایش
   // ═══════════════════════════════════════════════════════════
   if (capability.planned) {
-    return <AnalysisUnavailable message={capability.message} suggestion={capability.suggestion} alternatives={[]} variant="planned" />;
+    return (
+      <div className="h-[360px] sm:h-[400px]">
+        <AnalysisUnavailable message={capability.message} suggestion={capability.suggestion} alternatives={[]} variant="planned" compact />
+      </div>
+    );
   }
 
-  if (loading || !data) {
+  if (!data) {
     return (
-      <Card className="relative z-10 border border-border/40 bg-[#051118] backdrop-blur-md h-[400px] flex flex-col justify-center">
-        <CardContent className="space-y-3 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-8 w-8 rounded-full" />
-              <div className="space-y-1"><Skeleton className="h-4 w-24" /><Skeleton className="h-3 w-16" /></div>
+      <Card className="relative z-10 flex h-[360px] flex-col overflow-hidden border border-border/40 bg-[#051118] sm:h-[400px]">
+        <CardContent className="flex h-full min-h-0 flex-col justify-between overflow-hidden p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[10px] font-bold text-[#d6ad60]">{ticker.slice(0, 5)}</div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-white">{tickerName || ticker}</p>
+                <p className="mt-1 text-[10px] text-gray-500">{SOURCE_BY_KEY[source]?.label || source} · {timeframe}</p>
+              </div>
             </div>
-            <Skeleton className="h-7 w-24 rounded-full" />
+            <div className="shrink-0 text-left">
+              <p className="text-[10px] text-gray-500">قیمت لحظه‌ای</p>
+              <p className={"num mt-1 text-xl font-bold tabular-nums " + (priceFlash === "up" ? "text-green-400" : priceFlash === "down" ? "text-red-400" : "text-white")} dir="ltr">{livePrice > 0 ? formatNumber(livePrice) : "—"}</p>
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
-          <Skeleton className="h-[60px] w-full rounded-md" />
-          <div className="grid grid-cols-3 gap-1.5"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+          {loading ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-xs text-gray-400"><Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" /> قیمت لحظه‌ای مستقل از تحلیل دریافت می‌شود؛ تحلیل در پس‌زمینه در حال بارگذاری است.</div>
+              <div className="grid grid-cols-2 gap-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+              <Skeleton className="h-[60px] w-full rounded-md" />
+              <div className="grid grid-cols-3 gap-1.5"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-lg border border-white/10 bg-black/10 p-4">
+              <p className="text-sm font-semibold text-gray-200">تحلیل در حال حاضر آماده نیست.</p>
+              <p className="text-xs leading-6 text-gray-400">{!sourceSupportsPair(source, ticker) && source !== "tsetmc" ? "منبع داده انتخاب‌شده این نماد را پشتیبانی نمی‌کند؛ منبع مناسب را انتخاب کنید." : error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}</p>
+              {(sourceSupportsPair(source, ticker) || source === "tsetmc") && (
+                <button type="button" onClick={() => { setError(null); setLoading(true); setRetryKey((value) => value + 1); }} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
+              )}
+            </div>
+          )}
+          <p className="text-[10px] text-gray-600">قیمت زنده مستقل از وضعیت دریافت تحلیل به‌روزرسانی می‌شود.</p>
         </CardContent>
       </Card>
     );
   }
 
   if (error) {
-    return <AnalysisUnavailable message="تحلیل برای این نماد در دسترس نیست" suggestion={error} variant="no-data" />;
+    return (
+      <div className="h-[360px] sm:h-[400px]">
+        <AnalysisUnavailable message="تحلیل برای این نماد در دسترس نیست" suggestion={error} variant="no-data" compact />
+      </div>
+    );
   }
 
   // ═══ محاسبات نمایش ═══
@@ -452,6 +539,8 @@ export function SignalCard() {
   const isDirectional = data.direction === "long" || data.direction === "short";
   const confidenceLevel = getConfidenceLevel(data.confidence || 0, isDirectional);
   const isActiveSignal = isSignalActive(data.confidence || 0, data.direction || "neutral", data.signal || "", strategy, riskProfile);
+  const hasThreeTargets = isActiveSignal && data.tp_levels?.tp1 != null && data.tp_levels?.tp2 != null && data.tp_levels?.tp3 != null;
+  const sparklineHeight = isActiveSignal ? 62 : 42;
   const levelStyle = LEVEL_STYLES[confidenceLevel];
   const SignalIcon = data.direction === "long" ? TrendingUp : data.direction === "short" ? TrendingDown : Minus;
 
@@ -495,17 +584,15 @@ export function SignalCard() {
   // رندر اصلی
   // ═══════════════════════════════════════════════════════════
   return (
-    <div ref={cardRef} data-signal-card className="relative">
-      <style jsx global>{GOLDEN_STYLES}</style>
+    <div ref={cardRef} data-signal-card className="relative h-auto min-h-[360px] sm:h-[400px]">
       
-      {/* 🔴 تغییر: h-[400px] به min-h-[400px] برای جلوگیری از بریده شدن */}
-      <Card className={`relative z-10 border border-white/10 bg-[#051118] shadow-xl transition-all min-h-[400px] flex flex-col ${confidenceLevel === "golden" ? "shadow-[0_0_15px_rgba(250,204,21,0.1)]" : ""}`} style={confidenceLevel === "golden" ? { animation: "golden-pulse 2s ease-in-out infinite" } : undefined}>
+      <Card className={`relative z-10 flex h-auto min-h-full flex-col overflow-visible border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all sm:h-full sm:overflow-hidden ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
         {/* هدر کارت */}
-        <div className="flex items-center justify-between gap-2 p-2 pb-0 shrink-0">
+        <div className="flex items-center justify-between gap-2 px-2 pt-0.5 pb-0 shrink-0">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <CryptoIcon ticker={data.ticker} size="md" />
-            <p className="truncate text-sm font-bold">{data.name}</p>
+            <CryptoIcon ticker={data.ticker} size="sm" />
+            <p className="min-w-0 line-clamp-2 break-words text-[11px] font-bold leading-tight sm:text-sm">{data.name}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Tooltip>
@@ -516,17 +603,18 @@ export function SignalCard() {
               </TooltipTrigger>
               <TooltipContent><p className="text-[10px]">{wsConnected ? "اتصال زنده فعال" : "اتصال زنده قطع است"}</p></TooltipContent>
             </Tooltip>
-            <button onClick={handleShare} disabled={sharing} className="rounded-md p-1 text-muted-foreground transition-colors hover:text-[#d6ad60] disabled:opacity-50">
+            <button onClick={handleShare} disabled={sharing} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/5 hover:text-[#d6ad60] disabled:opacity-50 sm:h-8 sm:w-8">
               {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
             </button>
-            <button onClick={() => inWatchlist ? removeFromWatchlist(ticker) : addToWatchlist(ticker, tickerName || ticker, source)} className={`rounded-md p-1 transition-colors ${inWatchlist ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}>
+            <button onClick={() => inWatchlist ? removeFromWatchlist(ticker) : addToWatchlist(ticker, tickerName || ticker, source)} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/5 sm:h-8 sm:w-8 ${inWatchlist ? "text-[#d6ad60]" : "text-muted-foreground hover:text-[#d6ad60]"}`}>
               <Star className={`h-3.5 w-3.5 ${inWatchlist ? "fill-current" : ""}`} />
             </button>
+            <PriceAlertButton ticker={ticker} tickerName={tickerName || ticker} source={source} currentPrice={livePrice} />
           </div>
         </div>
 
         {/* زیرنویس هدر (تک‌رنگ) */}
-        <div className="flex flex-wrap items-center gap-2 px-2 text-[10px] text-muted-foreground mt-0.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 text-[9px] leading-3 text-muted-foreground mt-0 shrink-0">
           <span className="num font-medium">{data.ticker}</span>
           <span className="text-border">|</span>
           <span className="num">{tfShort(data.timeframe)}</span>
@@ -554,7 +642,7 @@ export function SignalCard() {
         </div>
 
         {/* بدنه کارت */}
-        <CardContent className="flex flex-col flex-1 space-y-1.5 px-2 pb-1 pt-1.5">
+        <CardContent className={`flex min-h-0 flex-none flex-col overflow-visible px-2 pb-1 pt-0.5 sm:flex-1 sm:overflow-hidden ${hasThreeTargets ? "space-y-0.5" : "space-y-1"}`}>
           
           <div className="shrink-0">
 
@@ -579,9 +667,9 @@ export function SignalCard() {
 
 
             {/* قیمت و سیگنال */}
-            <div className="rounded-lg border border-border/20 bg-muted/10 px-2.5 py-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="shrink-0 flex flex-col items-start gap-0.5 min-w-[80px]">
+            <div className={`rounded-lg border border-border/20 bg-muted/10 px-2 ${isActiveSignal ? "py-0.5" : hasThreeTargets ? "py-1" : "py-1.5"}`}>
+              <div className="tm-signal-price-row flex min-w-0 items-center justify-between gap-1 sm:gap-2">
+                <div className="flex w-[58px] min-w-0 shrink-0 flex-col items-start gap-0.5 sm:w-auto sm:min-w-[80px]">
                   <span className={`text-[10px] font-bold ${data.direction === "long" ? "text-green-500" : data.direction === "short" ? "text-red-500" : "text-muted-foreground"}`}>
                     {data.direction === "long" ? "▲ صعودی" : data.direction === "short" ? "▼ نزولی" : "● خنثی"}
                   </span>
@@ -592,21 +680,21 @@ export function SignalCard() {
                   )}
                 </div>
 
-                <p className={`num flex-1 text-center text-2xl font-bold leading-tight tracking-tight transition-colors duration-300 ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
+                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(0.82rem,3.5vw,1.35rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
                   {formatNumber(livePrice)}
                 </p>
 
-                <div className="shrink-0 flex flex-row items-center gap-2 min-w-[90px]">
+                <div className="flex w-[72px] min-w-0 shrink-0 flex-row items-center justify-end gap-0.5 sm:w-auto sm:min-w-[90px] sm:gap-2">
                   {/* باکس سیگنال دو خطی (بزرگ‌تر) */}
-                  <div className={`inline-flex flex-col items-center justify-center rounded-md border px-3 py-1 ${signalPillClass}`}>
+                  <div className={`tm-signal-pill inline-flex max-w-full flex-col items-center justify-center rounded-md border px-1 py-0.5 sm:px-3 sm:py-1 ${signalPillClass}`}>
                     {/* انگلیسی بالا */}
-                    <p className="text-[12px] font-bold leading-none whitespace-nowrap uppercase tracking-wider">
+                    <p className="whitespace-nowrap text-[10px] font-bold leading-none uppercase tracking-wide sm:text-[12px] sm:tracking-wider">
                       {isActiveSignal 
                         ? getEnglishSignal(data.signal).replace("خرید", "LONG").replace("فروش", "SHORT")
                         : "NEUTRAL"}
                     </p>
                     {/* فارسی پایین (کوچیک‌تر) */}
-                    <p className="text-[9px] opacity-80 leading-none mt-0.5 whitespace-nowrap font-medium">
+                    <p className="mt-0.5 whitespace-nowrap text-[8px] font-medium leading-none opacity-80 sm:text-[9px]">
                       {isActiveSignal 
                         ? translateSignal(data.signal).replace("Weak", "ضعیف").replace("Strong", "قوی")
                         : cardStatusText === "در حال تشکیل" 
@@ -618,8 +706,8 @@ export function SignalCard() {
                   </div>
                   
                   {/* درصد اطمینان (کوچیک‌تر و کم‌رنگ‌تر) */}
-                  <div className="flex flex-col items-center justify-center">
-                     <p className="num text-[9px] font-bold text-muted-foreground/80">
+                  <div className="flex shrink-0 flex-col items-center justify-center">
+                     <p className="num whitespace-nowrap text-[8px] font-bold text-muted-foreground/80 sm:text-[9px]">
                        {data.confidence}%
                      </p>
                   </div>
@@ -631,16 +719,16 @@ export function SignalCard() {
           {/* نمودار */}
           <div className="shrink-0">
             {series ? (
-              <Sparkline data={series} height={60} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
+              <Sparkline data={series} height={sparklineHeight} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
             ) : (
-              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: 60 }}>
+              <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: sparklineHeight }}>
                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
               </div>
             )}
           </div>
 
           {/* SL / RR / TP */}
-          <div className="grid grid-cols-3 gap-1.5 min-h-[48px] shrink-0">
+          <div className={`grid grid-cols-3 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[38px]" : "min-h-[48px]"}`}>
             {sl != null && tp != null ? (
               <>
                 <div className="flex flex-col items-center justify-center rounded-md border border-border/20 bg-muted/5 px-1.5 py-1">
@@ -667,28 +755,30 @@ export function SignalCard() {
 
           {/* نقطه ورود و خروج پله‌ای */}
           {(data.suggested_entry || data.tp_levels?.tp1) && (
-            <div className="grid grid-cols-2 gap-1.5 shrink-0">
+            <div className="grid h-auto min-h-0 grid-cols-1 gap-1.5 shrink-0 sm:h-[72px] sm:min-h-[72px] sm:grid-cols-2">
               {data.suggested_entry && data.direction !== "neutral" ? (
-                <div className="flex flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1.5">
-                  <span className="text-[10px] font-bold text-[#d6ad60]">نقطه ورود</span>
-                  <div className="text-[15px] font-bold text-foreground leading-none">
+                <div className="flex min-h-[42px] flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1 sm:h-full">
+                  <span className="text-[9px] font-bold text-[#d6ad60]">نقطه ورود</span>
+                  <div className="text-[12px] font-bold leading-none text-foreground sm:text-[14px]">
                     <CopyableNumber value={data.suggested_entry} />
                   </div>
                 </div>
               ) : <div/>}
 
               {data.tp_levels && data.tp_levels.tp1 != null ? (
-                <div className="flex flex-col justify-center rounded-md border border-border/20 bg-muted/5 px-2 py-0">
-                  <div className="flex items-center justify-center gap-1 mb-0">
-                    <span className="text-[10px] font-bold text-muted-foreground">خروج پله‌ای</span>
+                <div className="flex min-h-[62px] flex-col justify-center rounded-md border border-border/20 bg-muted/5 px-2 py-1 sm:h-full sm:min-h-0 sm:overflow-hidden">
+                  <div className="flex h-[14px] shrink-0 items-center justify-center">
+                    <span className="text-[9px] font-bold text-muted-foreground">خروج پله‌ای</span>
                   </div>
-                  <div className="space-y-0 mt-1">
-                    {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }].map(({ label, value }) => (
-                      <div key={label} className="flex items-center justify-between">
-                        <span className="text-[8px] text-muted-foreground">{label}</span>
-                        <span className="num font-bold text-[9px] text-foreground"><CopyableNumber value={value} /></span>
-                      </div>
-                    ))}
+                  <div className="mt-0.5 grid min-h-0 grid-cols-1 gap-0">
+                    {[{ label: "TP1", value: data.tp_levels.tp1 }, { label: "TP2", value: data.tp_levels.tp2 }, { label: "TP3", value: data.tp_levels.tp3 }]
+                      .filter(({ value }) => value != null)
+                      .map(({ label, value }) => (
+                        <div key={label} className="flex h-[16px] min-h-[16px] items-center justify-between gap-1 border-b border-white/[0.035] px-1 leading-none last:border-0">
+                          <span className="text-[8px] font-medium text-muted-foreground">{label}</span>
+                          <span className="num whitespace-nowrap text-[9px] font-bold text-foreground"><CopyableNumber value={value!} /></span>
+                        </div>
+                      ))}
                   </div>
                 </div>
               ) : <div/>}
@@ -698,7 +788,7 @@ export function SignalCard() {
         </CardContent>
 
         {/* فوتر کارت (mt-auto برای چسبیدن به پایین در صورت وجود فضای خالی) */}
-        <div className="flex items-center justify-between border-t border-border/20 px-3 py-1 text-[9px] shrink-0 mt-auto">
+        <div className="flex items-center justify-between border-t border-border/20 px-3 py-0.5 text-[9px] shrink-0 mt-auto">
           <div className="flex items-center gap-1.5 flex-row-reverse">
             <img src="/icon-192.png" alt="trademun" className="h-3.5 w-3.5 opacity-70 grayscale" />
             <span className="shrink-0 text-muted-foreground/60" style={{ fontFamily: "monospace", letterSpacing: "0.3px" }}>

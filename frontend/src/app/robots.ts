@@ -7,17 +7,10 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/login", "/about", "/contact", "/faq", "/subscription"],
-        disallow: [
-          "/dashboard",
-          "/dashboard/",
-          "/admin",
-          "/admin/",
-          "/api/",
-          "/payment/result",
-          "/account/",
-          "/settings/",
-        ],
+        // صفحات دارای noindex باید قابل خزش بمانند تا موتور جست‌وجو دستور را بخواند.
+        // اطلاعات خصوصی با احراز هویت محافظت می‌شوند، نه با robots.txt.
+        allow: ["/", "/login", "/about", "/contact", "/faq", "/subscription", "/extension/guide"],
+        disallow: ["/api/"],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

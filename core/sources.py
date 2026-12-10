@@ -27,6 +27,7 @@ def detect_source_for_ticker(ticker: str) -> str:
 
     # 🔴 فارکس، کالا، شاخص (Biquote)
     if upper in (
+        "BTCUSD-USD",
         "XAU-USD",
         "XAG-USD",
         "USOIL-USD",
@@ -90,6 +91,19 @@ def resolve_symbol_and_source(
     ):
         return ticker, "tsetmc", "🇮🇷 سوییچ به بورس تهران"
 
+    # دو جفت بیت‌کوین در کاتالوگ پایه ثابت‌اند؛ بدون درخواست کاتالوگ بیرونی حفظ شوند.
+    if source == "forex" and upper in {"BTC-USD", "BTCUSD-USD"}:
+        return ticker, "forex", ""
+
+    # نمادهای رمزارزی که در کاتالوگ مشترک Biquote هستند باید روی منبع جهانی بمانند.
+    if source == "forex":
+        try:
+            from core.forex_symbols import get_global_symbol_map
+            if upper in get_global_symbol_map():
+                return ticker, "forex", ""
+        except Exception:
+            pass
+
     # ═══ اگه نماد کریپتو هست ولی صرافی بورس/فارکس انتخاب شده ═══
     if is_crypto and source in ("tsetmc", "forex"):
         return ticker, "nobitex", "🔄 سوییچ به نوبیتکس"
@@ -120,6 +134,14 @@ def resolve_source(source: str) -> str:
 def is_symbol_available_in_source(ticker: str, source: str) -> bool:
     if not ticker:
         return False
+    if source == "forex" and ticker.upper() in {"BTC-USD", "BTCUSD-USD"}:
+        return True
+    if source == "forex":
+        try:
+            from core.forex_symbols import get_global_symbol_map
+            return ticker.upper() in get_global_symbol_map()
+        except Exception:
+            return False
     detected = detect_source_for_ticker(ticker)
     if detected == "tsetmc":
         return source == "tsetmc"

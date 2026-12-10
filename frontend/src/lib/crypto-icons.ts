@@ -40,7 +40,8 @@
 export function getCryptoIconUrl(ticker: string): string {
   if (!ticker) return "";
   const base = ticker.split("-")[0].toLowerCase();
-  return `/crypto-icons/${base}.png`;
+  const normalized = base === "btcusd" ? "btc" : base;
+  return `/crypto-icons/${normalized}.png`;
 }
 
 /**

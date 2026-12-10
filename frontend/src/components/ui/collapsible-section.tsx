@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, Lock } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
 interface CollapsibleSectionProps {
   id: string;
@@ -27,6 +27,7 @@ export function CollapsibleSection({
 }: CollapsibleSectionProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [hasOpened, setHasOpened] = useState(defaultOpen);
+  const reduceMotion = useReducedMotion();
   
   return (
     <div className="rounded-xl border border-white/10 bg-[#051118] shadow-md overflow-hidden transition-all hover:bg-[#051117]">
@@ -78,7 +79,7 @@ export function CollapsibleSection({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: "easeInOut" }}
+            transition={{ duration: reduceMotion ? 0 : 0.25, ease: "easeInOut" }}
             className="overflow-hidden"
           >
             <div className="border-t border-border/30 p-3 min-h-[100px]">

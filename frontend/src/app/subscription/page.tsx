@@ -373,19 +373,23 @@ export default function SubscriptionPage() {
 
   return (
     <div
-      className="flex min-h-screen flex-col overflow-hidden bg-[#030712] text-white"
+      data-responsive-scope="subscription"
+      className="flex min-h-screen min-w-0 flex-col overflow-hidden bg-[#030712] text-white"
       dir="rtl"
     >
       <Header />
 
       <main className="relative flex-1">
+        <section className="relative mx-auto mt-5 w-full max-w-6xl px-4">
+          <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] px-4 py-3 text-xs leading-7 text-slate-300">
+            دسترسی عمومی بدون ورود شامل قیمت‌های لحظه‌ای، انتخاب نماد، مقایسه قیمت، عمق بازار و ابزارهای عمومی است. مشاهده سیگنال‌ها، درصد اطمینان و تحلیل‌های اختصاصی پس از ورود فعال می‌شود؛ کاربران جدید ۳ روز دسترسی آزمایشی دریافت می‌کنند.
+          </div>
+        </section>
         {/* پس‌زمینه تزئینی */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-[520px] overflow-hidden"
         >
-          <div className="absolute -top-48 left-1/2 h-[420px] w-[700px] -translate-x-1/2 rounded-full bg-[#d6ad60]/[0.07] blur-[120px]" />
-          <div className="absolute right-[-180px] top-40 h-72 w-72 rounded-full bg-blue-500/[0.04] blur-[100px]" />
         </div>
 
         <div className="relative mx-auto w-full max-w-6xl px-4 pb-16 pt-5 sm:px-6 sm:pt-8 lg:px-8">
@@ -445,9 +449,8 @@ export default function SubscriptionPage() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.08 }}
-            className="relative mb-7 overflow-hidden rounded-2xl border border-emerald-400/20 bg-gradient-to-l from-[#0c211e] via-[#0a1b1d] to-[#09131c] p-4 sm:p-5"
+            className="relative mb-7 rounded-2xl border border-emerald-400/20 bg-[#0d1b2d] p-4 sm:p-5"
           >
-            <div className="absolute -left-10 -top-16 h-40 w-40 rounded-full bg-emerald-400/[0.07] blur-3xl" />
 
             <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3.5">
@@ -558,7 +561,7 @@ export default function SubscriptionPage() {
           </section>
 
           {/* امکانات تکمیلی اشتراک حرفه‌ای */}
-          <section className="mb-10 overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#101b29] to-[#07121d] p-4 sm:p-5">
+          <section className="mb-10 overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-[#0d1b2d] p-4 sm:p-5">
             <div className="mb-4 flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d6ad60]/10">
                 <Star className="h-5 w-5 text-[#d6ad60]" />
@@ -623,7 +626,7 @@ export default function SubscriptionPage() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#d6ad60]/30 bg-gradient-to-br from-[#101c2a] to-[#07131e] p-4 shadow-[0_15px_60px_rgba(0,0,0,0.2)] sm:p-6">
+            <div className="rounded-2xl border border-[#d6ad60]/30 bg-[#0d1b2d] p-4 sm:p-6">
               <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/10">
@@ -694,7 +697,7 @@ export default function SubscriptionPage() {
                         onClick={() => setSelectedPlan(plan.id)}
                         className={`relative flex min-h-[142px] flex-col rounded-xl p-3 text-right transition-all duration-200 sm:p-4 ${
                           isSelected
-                            ? "border border-[#d6ad60] bg-[#d6ad60]/[0.09] shadow-[0_0_25px_rgba(214,173,96,0.08)] ring-1 ring-[#d6ad60]/20"
+                            ? "border border-[#d6ad60] bg-[#d6ad60]/[0.09] ring-1 ring-[#d6ad60]/20"
                             : "border border-white/[0.07] bg-black/20 hover:border-[#d6ad60]/30 hover:bg-white/[0.035]"
                         }`}
                       >
@@ -828,7 +831,7 @@ export default function SubscriptionPage() {
 
                   <div className="mt-2 flex w-full max-w-md flex-col gap-2 sm:flex-row">
                     <Link href="/dashboard" className="flex-1">
-                      <Button className="h-11 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#07111f] hover:opacity-90">
+                      <Button className="h-11 w-full gap-2 bg-[#d6ad60] text-sm font-bold text-[#07111f] hover:opacity-90">
                         <LayoutDashboard className="h-4 w-4" />
                         رفتن به داشبورد
                       </Button>
@@ -861,7 +864,7 @@ export default function SubscriptionPage() {
 
                   <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
                     <Link href="/login">
-                      <Button className="h-11 w-full bg-gradient-to-l from-[#c89a49] to-[#e2c17e] px-7 text-sm font-bold text-[#07111f] hover:opacity-90 sm:w-auto">
+                      <Button className="h-11 w-full bg-[#d6ad60] px-7 text-sm font-bold text-[#07111f] hover:opacity-90 sm:w-auto">
                         ثبت‌نام و شروع رایگان
                       </Button>
                     </Link>
@@ -992,7 +995,7 @@ export default function SubscriptionPage() {
                       plansError ||
                       !selectedPlanData
                     }
-                    className="mt-4 h-12 w-full bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-extrabold text-[#07111f] shadow-lg shadow-[#d6ad60]/10 transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-4 h-12 w-full bg-[#d6ad60] text-sm font-extrabold text-[#07111f]  transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {loading
                       ? "در حال پردازش..."
@@ -1180,7 +1183,7 @@ export default function SubscriptionPage() {
                     loading ||
                     (paymentMethod === "card" && !paymentTime.trim())
                   }
-                  className="h-11 flex-1 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-xs font-extrabold text-[#07111f] hover:opacity-90 disabled:opacity-50"
+                  className="h-11 flex-1 bg-[#d6ad60] text-xs font-extrabold text-[#07111f] hover:opacity-90 disabled:opacity-50"
                 >
                   {loading
                     ? "در حال پردازش..."
@@ -1216,7 +1219,7 @@ export default function SubscriptionPage() {
 
             <div className="flex gap-2">
               <Link href="/dashboard/tickets" className="flex-1">
-                <Button className="h-10 w-full bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-xs font-bold text-[#07111f]">
+                <Button className="h-10 w-full bg-[#d6ad60] text-xs font-bold text-[#07111f]">
                   ثبت تیکت پشتیبانی
                 </Button>
               </Link>

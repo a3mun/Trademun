@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { HelpPanel } from "./HelpPanel";
+import { NotificationCenter } from "./NotificationCenter";
 import { getUser, getToken, removeToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -66,17 +67,18 @@ function ClockDisplay() {
   }, []);
 
   return (
-    <div className={`${HEADER_BTN_CLASS} px-2.5 md:px-3 cursor-default`}>
+    <div className={`${HEADER_BTN_CLASS} h-8 gap-1 px-1.5 md:h-9 md:gap-1.5 md:px-3 cursor-default`}>
       <Clock className="h-3 w-3 md:h-3.5 md:w-3.5 text-[#d6ad60]/80" />
 
       <span
-        className="num tabular-nums text-gray-200"
+        className="num tabular-nums text-[10px] text-gray-200 md:text-[11px]"
         style={{ fontFamily: "monospace" }}
       >
-        {time || "--:--:--"}
+        <span className="md:hidden">{time ? time.slice(0, 5) : "--:--"}</span>
+        <span className="hidden md:inline">{time || "--:--:--"}</span>
       </span>
 
-      <span className="text-[9px] text-gray-500">TEH</span>
+      <span className="hidden text-[9px] text-gray-500 md:inline">TEH</span>
     </div>
   );
 }
@@ -163,6 +165,7 @@ export function Header() {
     };
 
     window.addEventListener("focus", handleFocus);
+    window.addEventListener("trademun-auth-changed", handleFocus);
     window.addEventListener("storage", handleStorage);
 
     document.addEventListener(
@@ -172,6 +175,7 @@ export function Header() {
 
     return () => {
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("trademun-auth-changed", handleFocus);
       window.removeEventListener("storage", handleStorage);
 
       document.removeEventListener(
@@ -243,7 +247,7 @@ export function Header() {
     : null;
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-white/5 bg-[#051118]/80 backdrop-blur-xl transition-all duration-300">
+    <header className="tm-glass-header sticky top-0 z-50 w-full border-b transition-all duration-300">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
 
         {/* لوگو */}
@@ -261,9 +265,9 @@ export function Header() {
           />
 
           <div className="flex flex-col justify-center leading-none">
-            <h1 className="font-display text-[18px] font-bold leading-none text-white transition-colors group-hover:text-[#d6ad60]">
+            <span className="font-display text-[18px] font-bold leading-none text-white transition-colors group-hover:text-[#d6ad60]">
               تریدمون
-            </h1>
+            </span>
 
             <p className="mt-1 text-[10px] font-medium tracking-[0.03em] leading-none text-[#d6ad60]/90">
               Trademun.ir
@@ -277,14 +281,17 @@ export function Header() {
 
           {/* راهنما - فقط برای کاربران واردشده */}
           {isLoggedIn && (
-            <div className="hidden md:flex">
+            <div className="hidden md:flex md:order-1">
               <HelpPanel />
             </div>
           )}
+          <div className="order-2 md:order-0">
+            <NotificationCenter />
+          </div>
 
           {/* حساب کاربری */}
           <div
-            className="relative hidden md:block"
+            className="relative order-3 hidden md:block"
             ref={dropdownRef}
           >
             <button
@@ -426,7 +433,7 @@ export function Header() {
                     <div className="space-y-3 text-center">
 
                       <p className="text-[11px] text-gray-400 leading-relaxed">
-                        برای دسترسی به داشبورد وارد شوید.
+                        برای استفاده از امکانات حساب، لطفاً وارد شوید یا حساب رایگان بسازید.
                       </p>
 
                       <Button
@@ -434,7 +441,7 @@ export function Header() {
                         className="h-9 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
                       >
                         <LogIn className="h-4 w-4" />
-                        ورود به حساب
+                        ورود / ثبت‌نام
                       </Button>
 
                     </div>
@@ -444,8 +451,10 @@ export function Header() {
             </AnimatePresence>
           </div>
 
-          {/* ساعت */}
-          <ClockDisplay />
+          {/* ساعت فقط در نمایشگرهای دسکتاپ */}
+          <div className="hidden md:block md:order-4">
+            <ClockDisplay />
+          </div>
 
         </div>
       </div>

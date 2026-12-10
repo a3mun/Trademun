@@ -47,13 +47,13 @@ export function WatchlistCard() {
       {/* ═══ محتوا ═══ */}
       {open && (
         <div className="border-t border-white/5 p-1.5">
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 sm:gap-1.5">
             {watchlist.map((w) => {
               const isCurrent = w.ticker === currentTicker;
               return (
                 <div
                   key={w.ticker}
-                  className={`flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[10px] leading-tight transition-colors ${
+                  className={`flex items-center gap-0.5 rounded border px-1 py-0.5 text-[10px] leading-tight transition-colors sm:gap-1 sm:px-1.5 sm:py-1 ${
                     isCurrent
                       ? "border-[#d6ad60]/40 bg-[#d6ad60]/10 text-[#d6ad60]"
                       : "border-white/5 bg-white/5 text-gray-300 hover:bg-white/10"
@@ -62,14 +62,14 @@ export function WatchlistCard() {
                 >
                   <button
                     onClick={() => setTicker(w.ticker, w.name)}
-                    className="flex items-center gap-1"
+                    className="flex min-w-0 items-center gap-0.5 sm:gap-1"
                   >
-                    <CryptoIcon ticker={w.ticker} size="sm" />
-                    <span className="font-medium">{w.name}</span>
+                    <span className="shrink-0 scale-[0.82] sm:scale-100"><CryptoIcon ticker={w.ticker} size="sm" /></span>
+                    <span className="max-w-[4.5rem] truncate text-[9px] font-medium sm:max-w-none sm:text-[10px]">{w.name}</span>
                   </button>
                   <button
                     onClick={() => removeFromWatchlist(w.ticker)}
-                    className="ml-0.5 flex h-3 w-3 items-center justify-center rounded-sm text-gray-500 transition-colors hover:bg-red-500/20 hover:text-red-400"
+                    className="ml-0 flex h-3 w-3 shrink-0 items-center justify-center rounded-sm sm:ml-0.5 text-gray-500 transition-colors hover:bg-red-500/20 hover:text-red-400"
                     aria-label={`حذف ${w.name}`}
                   >
                     <X className="h-2 w-2" />

@@ -9,6 +9,8 @@ WebSocket فارکس (Biquote + SignalR) — نسخه ۳.۰
 
 import asyncio
 import logging
+
+from core.forex_symbols import get_global_symbol_map, get_global_subscription_symbols
 from typing import Optional
 
 try:
@@ -32,31 +34,27 @@ BIQUOTE_HUB_URL = "https://biquote.io/hubs/tick"
 _forex_prices: dict[str, float] = {}
 _forex_stats: dict[str, dict] = {}
 
-# 🔴 نمادهای Biquote (فرمت اصلی)
+# فهرست fallback برای مواقعی که کاتالوگ بیرونی در دسترس نیست.
 SUBSCRIBE_SYMBOLS = [
-    "XAUUSD",  # طلا
-    "XAGUSD",  # نقره
-    "USOIL",  # نفت WTI
-    "UKOIL",  # نفت برنت
-    "DXY",  # شاخص دلار
-    "US500",  # S&P 500
-    "US30",  # داوجونز
-    "USTEC",  # نزدک ۱۰۰
-    "EURUSD",  # یورو/دلار
-    "DE30",  # DAX آلمان
-    "BTCUSD",  # بیت‌کوین (جهانی)
+    "BTCUSDT", "BTCUSD", "XAUUSD", "XAGUSD", "UKOIL", "DXY",
+    "US500", "US30", "USTEC", "EURUSD", "DE30",
+    "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT",
+    "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
 ]
 
 
 def _biquote_to_standard(symbol: str) -> Optional[str]:
-    """XAUUSD → XAU-USD | US500 → US500-USD"""
+    """نمادهای Biquote مانند BTCUSDT را به ticker استاندارد تبدیل می‌کند."""
     if not symbol:
         return None
     upper = symbol.upper()
-    # ۶ حرفی: XAUUSD → XAU-USD
+    reverse = {value.upper(): ticker for ticker, value in get_global_symbol_map().items()}
+    if upper in reverse:
+        return reverse[upper]
+    if upper.endswith("USDT") and upper[:-4].isalnum():
+        return upper[:-4] + "-USD"
     if len(upper) == 6 and upper.isalpha():
         return upper[:3] + "-" + upper[3:]
-    # بقیه (شاخص‌ها، نفت): US500 → US500-USD
     return upper + "-USD"
 
 
@@ -110,8 +108,11 @@ async def _listen_forex():
 
             async def on_open():
                 logger.info("[ForexWS] connected — subscribing...")
-                await client.send("Subscribe", SUBSCRIBE_SYMBOLS)
-                logger.info(f"[ForexWS] subscribed to {len(SUBSCRIBE_SYMBOLS)} symbols")
+                symbols = await asyncio.to_thread(get_global_subscription_symbols)
+                if not symbols:
+                    symbols = SUBSCRIBE_SYMBOLS
+                await client.send("Subscribe", symbols)
+                logger.info(f"[ForexWS] subscribed to {len(symbols)} symbols")
 
             async def on_close():
                 logger.warning("[ForexWS] disconnected — reconnecting...")

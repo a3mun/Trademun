@@ -23,10 +23,8 @@ export function TradingPsychologyBanner() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
       // 🔴 پدینگ و min-h کاهش یافت
-      className="relative overflow-hidden rounded-lg border border-[#d6ad60]/20 bg-gradient-to-l from-[#d6ad60]/5 via-[#051118] to-[#d6ad60]/5 px-3 py-2 shadow-sm sm:px-4 sm:py-2.5 min-h-[56px] sm:min-h-[63px] flex flex-col justify-center"
+      className="relative overflow-hidden rounded-lg border border-white/10 bg-[#051118] px-3 py-2 shadow-sm sm:px-4 sm:py-2.5 min-h-[56px] sm:min-h-[63px] flex flex-col justify-center"
     >
-      <div className="pointer-events-none absolute -top-8 right-0 h-24 w-24 rounded-full bg-[#d6ad60]/10 blur-2xl" />
-      <div className="pointer-events-none absolute -bottom-8 left-0 h-24 w-24 rounded-full bg-[#d6ad60]/10 blur-2xl" />
 
       <div className="relative z-10 flex flex-col items-center justify-center text-center">
         <div className="flex items-center gap-1.5 mb-0.5">

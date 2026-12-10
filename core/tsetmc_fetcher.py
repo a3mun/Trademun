@@ -19,6 +19,8 @@ core/tsetmc_fetcher.py
 """
 
 from datetime import datetime
+import logging
+import time
 from typing import Optional
 
 import pandas as pd
@@ -30,6 +32,7 @@ from .utils import safe_num
 
 TSETMC_BASE = "https://cdn.tsetmc.com/api"
 TSETMC_TIMEOUT = 15
+logger = logging.getLogger(__name__)
 
 HEADERS = {
     "User-Agent": (
@@ -51,19 +54,46 @@ _INS_CODE_CACHE: dict[str, str] = {}
 # ابزار
 # ═══════════════════════════════════════════════════════════
 def _get(url: str) -> Optional[dict]:
-    """درخواست GET امن"""
+    """درخواست GET امن همراه با ثبت زمان پاسخ برای عیب‌یابی."""
+    started_at = time.perf_counter()
     try:
-        r = requests.get(url, headers=HEADERS, timeout=TSETMC_TIMEOUT)
-        r.raise_for_status()
-        return r.json()
+        response = requests.get(url, headers=HEADERS, timeout=TSETMC_TIMEOUT)
+        response.raise_for_status()
+        payload = response.json()
+        elapsed = time.perf_counter() - started_at
+        logger.info(
+            "[TSETMC] GET %s completed in %.2fs (HTTP %s)",
+            url.removeprefix(TSETMC_BASE),
+            elapsed,
+            response.status_code,
+        )
+        return payload
     except requests.exceptions.Timeout:
-        print(f"[TSETMC] Timeout: {url}")
-    except requests.exceptions.HTTPError as e:
-        print(f"[TSETMC] HTTP {e.response.status_code}: {url}")
-    except requests.exceptions.RequestException as e:
-        print(f"[TSETMC] Request: {e}")
-    except ValueError as e:
-        print(f"[TSETMC] JSON: {e}")
+        logger.warning(
+            "[TSETMC] Timeout after %.2fs: %s",
+            time.perf_counter() - started_at,
+            url.removeprefix(TSETMC_BASE),
+        )
+    except requests.exceptions.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else "unknown"
+        logger.warning(
+            "[TSETMC] HTTP %s after %.2fs: %s",
+            status,
+            time.perf_counter() - started_at,
+            url.removeprefix(TSETMC_BASE),
+        )
+    except requests.exceptions.RequestException as exc:
+        logger.warning(
+            "[TSETMC] Request failed after %.2fs: %s",
+            time.perf_counter() - started_at,
+            exc,
+        )
+    except ValueError as exc:
+        logger.warning(
+            "[TSETMC] Invalid JSON after %.2fs: %s",
+            time.perf_counter() - started_at,
+            exc,
+        )
     return None
 
 

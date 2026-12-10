@@ -90,7 +90,7 @@ export function OrderBookPanel() {
   // حالت بدون داده
   if (!supported || !data) {
     return (
-      <Card className="h-[160px] flex flex-col border-white/10 bg-[#051118] shadow-xl">
+      <Card className="h-[160px] min-h-[160px] flex flex-col overflow-hidden border-white/10 bg-[#051118] shadow-xl">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-1.5 text-sm text-gray-300">
             <Layers className="h-4 w-4 text-[#d6ad60]" />
@@ -154,7 +154,7 @@ export function OrderBookPanel() {
 
   return (
     <Card className="h-[160px] flex flex-col border-white/10 bg-[#051118] shadow-xl">
-      <CardHeader className="pb-0">
+      <CardHeader className="shrink-0 px-3 pb-0 pt-2">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-1.5 text-sm text-gray-300">
             <Layers className="h-4 w-4 text-[#d6ad60]" />
@@ -168,17 +168,17 @@ export function OrderBookPanel() {
         </div>
       </CardHeader>
 
-      <CardContent className="flex-1 flex flex-col justify-center space-y-3 pb-3">
+      <CardContent className="flex min-h-0 flex-1 flex-col justify-evenly gap-0.5 px-3 pb-1.5 pt-1">
         {/* فشار خرید و فروش */}
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           <span
-            className="num shrink-0 text-2xl font-bold leading-none tabular-nums"
+            className="num shrink-0 text-xl font-bold leading-none tabular-nums"
             style={{ color: valueColor }}
           >
             {imbPct}%
           </span>
 
-          <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
             <div
               className="absolute inset-y-0 right-0 rounded-full transition-all duration-500"
               style={{
@@ -190,29 +190,29 @@ export function OrderBookPanel() {
         </div>
 
         {/* راهنمای نوار */}
-        <div className="flex justify-between text-[10px] text-gray-500">
+        <div className="flex shrink-0 justify-between text-[9px] leading-none text-gray-500">
           <span>فروش</span>
           <span>تعادل</span>
           <span>خرید</span>
         </div>
 
         {/* اطلاعات تکمیلی */}
-        <div className="grid grid-cols-3 gap-1.5 text-[9px] min-w-0 w-full">
-          <div className="min-w-0 rounded-md border border-white/[0.06] bg-white/[0.035] px-1 py-1 text-center">
-            <p className="mb-0.5 text-gray-500 truncate">اسپرد</p>
-            <p className="num font-bold text-gray-200 tabular-nums truncate">
+        <div className="grid w-full min-w-0 shrink-0 grid-cols-3 gap-0.5 text-[9px]">
+          <div className="min-w-0 rounded-md border border-white/[0.07] bg-[#08141d] px-0.5 py-0.5 text-center shadow-[inset_1px_1px_2px_rgba(0,0,0,0.28),inset_-1px_-1px_2px_rgba(255,255,255,0.025)]">
+            <p className="mb-0 truncate text-[clamp(7px,1.9vw,8px)] leading-tight text-gray-500">اسپرد</p>
+            <p className="num truncate text-[clamp(8px,2.2vw,9px)] font-bold leading-tight text-gray-200 tabular-nums">
               {data.spread_pct.toFixed(3)}%
             </p>
           </div>
 
-          <div className="min-w-0 rounded-md border border-white/[0.06] bg-white/[0.035] px-1 py-1 text-center">
-            <p className="mb-0.5 text-gray-500 truncate">نقدینگی</p>
-            <p className={`font-bold truncate ${liqColor}`}>{liq}</p>
+          <div className="min-w-0 rounded-md border border-white/[0.06] bg-white/[0.035] px-1 py-0.5 text-center">
+            <p className="mb-0 truncate text-[clamp(7px,1.9vw,8px)] leading-tight text-gray-500">نقدینگی</p>
+            <p className={`truncate text-[clamp(8px,2.2vw,9px)] font-bold leading-tight ${liqColor}`}>{liq}</p>
           </div>
 
-          <div className="min-w-0 rounded-md border border-white/[0.06] bg-white/[0.035] px-1 py-1 text-center">
-            <p className="mb-0.5 text-gray-500 truncate">دیوار سفارش</p>
-            <p className="font-bold text-gray-200 truncate">
+          <div className="min-w-0 rounded-md border border-white/[0.06] bg-white/[0.035] px-1 py-0.5 text-center">
+            <p className="mb-0 truncate text-[clamp(7px,1.9vw,8px)] leading-tight text-gray-500">دیوار سفارش</p>
+            <p className="truncate text-[clamp(8px,2.2vw,9px)] font-bold leading-tight text-gray-200">
               {data.wall
                 ? data.wall.side === "bid"
                   ? "خرید"
