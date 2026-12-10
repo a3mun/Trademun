@@ -24,12 +24,18 @@ class Response:
 
 class FakeSession:
     def __init__(self, response=None, error=None):
+        self.responses = response if isinstance(response, list) else None
         self.response = response or Response({"status": "ok"})
         self.error = error
         self.calls = []
 
     def request(self, *args, **kwargs):
         self.calls.append((args, kwargs))
+        if self.responses:
+            item = self.responses.pop(0)
+            if isinstance(item, BaseException):
+                raise item
+            return item
         if self.error:
             raise self.error
         return self.response
@@ -121,14 +127,19 @@ def test_transfer_is_scoped_to_spot_margin_and_decimal_positive_amount(key_mater
 
 
 def test_transfer_sends_only_confirmed_spot_to_margin_request(key_material):
-    session = FakeSession(Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}))
+    session = FakeSession([
+        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
+        Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
+    ])
     client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
     result = client.transfer_between_wallets(
         currency="USDT", amount="10.5000", source="spot", destination="margin",
 confirmed=True,
     )
-    args, kwargs = session.calls[0]
+    assert len(session.calls) == 2
+    args, kwargs = session.calls[1]
     assert args == ("POST", "https://apiv2.nobitex.ir/wallets/transfer")
+    assert kwargs["allow_redirects"] is False
     assert json.loads(kwargs["data"]) == {
         "currency": "usdt", "amount": "10.5000", "src": "spot", "dst": "margin"
     }
@@ -136,18 +147,24 @@ confirmed=True,
 
 
 def test_transfer_timeout_is_unknown_and_never_retried(key_material):
-    session = FakeSession(error=requests.Timeout())
+    session = FakeSession(response=[
+        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
+        requests.Timeout(),
+    ])
     client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
     with pytest.raises(NobitexTransferOutcomeUnknown):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
 confirmed=True,
         )
-    assert len(session.calls) == 1
+    assert len(session.calls) == 2
 
 
 def test_http_200_business_failure_is_rejected(key_material):
-    session = FakeSession(Response({"status": "failed", "code": "InsufficientBalance"}))
+    session = FakeSession([
+        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
+        Response({"status": "failed", "code": "InsufficientBalance"}),
+    ])
     client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
     with pytest.raises(NobitexApiKeyError, match="InsufficientBalance"):
         client.transfer_between_wallets(
@@ -159,3 +176,17 @@ confirmed=True,
 def test_invalid_ed25519_private_key_is_rejected():
     with pytest.raises(NobitexApiKeyError):
         NobitexApiKeyClient("public", "not-a-private-key")
+
+
+def test_transfer_rejects_amount_above_fresh_active_balance(key_material):
+    session = FakeSession(Response({
+        "status": "ok",
+        "wallets": [{"currency": "usdt", "activeBalance": "9.99"}],
+    }))
+    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
+    with pytest.raises(NobitexApiKeyError, match="insufficient_free_wallet_balance"):
+        client.transfer_between_wallets(
+            currency="usdt", amount="10", source="spot", destination="margin",
+            confirmed=True,
+        )
+    assert len(session.calls) == 1
