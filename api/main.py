@@ -36,6 +36,7 @@ from api.routers import tickets
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from api.routers import ai
+from api.routers import trading_bot as trading_bot_router
 
 # ═══════════════════════════════════════════════════════════
 # Logging
@@ -244,6 +245,7 @@ app.include_router(share.router)
 app.include_router(ai.router)
 app.include_router(economic_calendar.router)
 app.include_router(analytics.router)
+app.include_router(trading_bot_router.router)
 
 # ═══════════════════════════════════════════════════════════
 # Mount WebSocket
