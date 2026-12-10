@@ -59,9 +59,9 @@ def _apply_tabdeal_signal_guard(
     guarded["analysis_available"] = False
     guarded["fallback_signal_available"] = False
 
-    # Preserve the requested source metadata, quote value, and price series.
-    # The embedded order book was fetched against the fallback candle source,
-    # not Tabdeal; the dedicated OrderBookPanel requests Tabdeal independently.
+    # Preserve requested source metadata only. The dedicated quote and
+    # OrderBookPanel endpoints fetch Tabdeal's own live data independently;
+    # never copy fallback candle prices or order-book data into this result.
     # Clear every field that could be interpreted as a technical analysis,
     # directional recommendation, confidence, or trade plan.
     guarded.update({
