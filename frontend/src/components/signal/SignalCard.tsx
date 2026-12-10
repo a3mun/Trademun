@@ -161,7 +161,7 @@ export function SignalCard() {
     (source === "wallex" && !["۱ ساعت", "روزانه"].includes(timeframe));
   const data: AnalyzeResponse | null = isSourceAnalysisUnsupported ? null : getTfData(timeframe);
 
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(!isSourceAnalysisUnsupported);
   const [retryKey, setRetryKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -285,7 +285,7 @@ export function SignalCard() {
       }
     }, waitMs);
     return () => clearTimeout(timer);
-  }, [loading, timeframe, source, getTfData]);
+  }, [loading, timeframe, source, getTfData, isSourceAnalysisUnsupported]);
 
   // ═══ polling قیمت ═══
   useEffect(() => {
