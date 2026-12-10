@@ -56,7 +56,7 @@ def test_wrong_master_key_and_tampering_fail_closed(master_key):
 
 def test_missing_or_invalid_master_key_fails_closed():
     with pytest.raises(CredentialEncryptionError):
-        encrypt_private_key("private", user_id=42, master_key=None)
+        encrypt_private_key("private", user_id=42, master_key="")
     with pytest.raises(CredentialEncryptionError):
         encrypt_private_key("private", user_id=42, master_key="not-a-valid-32-byte-key")
 
