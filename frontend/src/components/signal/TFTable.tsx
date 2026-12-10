@@ -124,7 +124,7 @@ export function TFTable() {
           <CardTitle className="text-sm font-display text-gray-200">تحلیل بر اساس تایم‌فریم</CardTitle>
           <p className="text-[9px] text-gray-500">
             {source === "tabdeal"
-              ? "تبدیل: تحلیل تایم‌فریم ارائه نمی‌شود"
+              ? "تبدیل: این صرافی در حال حاضر تحلیل ندارد"
               : source === "wallex"
                 ? "والکس: فقط تایم‌فریم یک ساعت و روزانه معتبر است"
                 : "روی هر ردیف بزن تا تحلیل همان تایم‌فریم باز شود"}
@@ -168,7 +168,7 @@ export function TFTable() {
                   <TableRow key={tf} className={`opacity-50 ${ROW_HEIGHT} border-white/10 cursor-not-allowed`}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      تبدیل: تحلیل تایم‌فریم ارائه نمی‌شود
+                      تبدیل: این صرافی در حال حاضر تحلیل ندارد
                     </TableCell>
                   </TableRow>
                 );
