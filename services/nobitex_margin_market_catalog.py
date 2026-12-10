@@ -1,0 +1,284 @@
+"""Read-only Nobitex margin-market discovery.
+
+This module only calls public GET endpoints. It never reads user credentials and
+never submits, edits, or cancels orders. Unknown exchange fields fail closed.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+import requests
+
+logger = logging.getLogger(__name__)
+
+NOBITEX_BASE_URL = "https://apiv2.nobitex.ir"
+MARKETS_PATH = "/margin/markets/list"
+POOLS_PATH = "/liquidity-pools/list"
+HTTP_TIMEOUT_SECONDS = 5
+CACHE_TTL_SECONDS = 60
+
+_cache_lock = threading.Lock()
+_cache: dict[str, Any] = {"expires_at": 0.0, "payload": None}
+
+
+class NobitexMarketDataError(RuntimeError):
+    """Raised when exchange market metadata is unavailable or malformed."""
+
+
+def _decimal(value: Any) -> Decimal | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return number if number.is_finite() else None
+
+
+def _explicit_bool(data: dict[str, Any], *keys: str) -> bool | None:
+    for key in keys:
+        value = data.get(key)
+        if isinstance(value, bool):
+            return value
+    return None
+
+
+def _extract_markets(payload: Any) -> dict[str, dict[str, Any]]:
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        raise NobitexMarketDataError("invalid_margin_markets_response")
+    markets = payload.get("markets")
+    if not isinstance(markets, dict):
+        raise NobitexMarketDataError("margin_markets_missing")
+    return {
+        str(symbol).upper(): metadata
+        for symbol, metadata in markets.items()
+        if isinstance(symbol, str) and isinstance(metadata, dict)
+    }
+
+
+def _extract_pools(payload: Any) -> list[dict[str, Any]]:
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        raise NobitexMarketDataError("invalid_liquidity_pools_response")
+    pools = payload.get("pools")
+    if isinstance(pools, dict):
+        return [
+            {"pool_key": str(key), **value}
+            for key, value in pools.items()
+            if isinstance(value, dict)
+        ]
+    if isinstance(pools, list):
+        return [item for item in pools if isinstance(item, dict)]
+    raise NobitexMarketDataError("liquidity_pools_missing")
+
+
+def _pool_asset(pool: dict[str, Any]) -> str | None:
+    for key in ("currency", "currencySymbol", "symbol", "asset", "pool_key"):
+        value = pool.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip().upper()
+    return None
+
+
+def _pool_active(pool: dict[str, Any]) -> bool | None:
+    return _explicit_bool(pool, "isActive", "active", "enabled")
+
+
+def _pool_index(pools: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    index: dict[str, list[dict[str, Any]]] = {}
+    for pool in pools:
+        asset = _pool_asset(pool)
+        if asset:
+            index.setdefault(asset, []).append(pool)
+    return index
+
+
+def _market_asset_candidates(symbol: str, metadata: dict[str, Any]) -> list[str]:
+    values: list[str] = []
+    for key in ("baseCurrency", "base_currency", "srcCurrency", "currency"):
+        value = metadata.get(key)
+        if isinstance(value, str) and value.strip():
+            values.append(value.strip().upper())
+    if symbol.endswith("USDT") and len(symbol) > 4:
+        values.append(symbol[:-4])
+    return list(dict.fromkeys(values))
+
+
+def build_margin_market_catalog(
+    markets_payload: Any,
+    pools_payload: Any,
+    *,
+    quote_currency: str = "USDT",
+) -> dict[str, Any]:
+    """Normalize supported USDT margin markets without guessing missing states."""
+    quote = str(quote_currency or "").strip().upper()
+    if not quote:
+        raise ValueError("quote_currency is required")
+
+    markets = _extract_markets(markets_payload)
+    pools = _extract_pools(pools_payload)
+    pools_by_asset = _pool_index(pools)
+
+    result: list[dict[str, Any]] = []
+    for symbol, metadata in sorted(markets.items()):
+        if not symbol.endswith(quote) or len(symbol) <= len(quote):
+            continue
+
+        base = symbol[: -len(quote)]
+        active = _explicit_bool(metadata, "isActive", "active", "enabled")
+        max_leverage = _decimal(metadata.get("maxLeverage"))
+        buy_fee = _decimal(metadata.get("buyPositionFeeRate"))
+        sell_fee = _decimal(metadata.get("sellPositionFeeRate"))
+
+        matching_pools = []
+        for asset in _market_asset_candidates(symbol, metadata):
+            matching_pools.extend(pools_by_asset.get(asset, []))
+        pool_states = [_pool_active(pool) for pool in matching_pools]
+        if any(state is True for state in pool_states):
+            pool_status = "active"
+        elif matching_pools and all(state is False for state in pool_states):
+            pool_status = "inactive"
+        else:
+            pool_status = "unknown"
+
+        # Public market availability is not proof that this user's account can
+        # open a position. User-specific delegation limits are a separate gate.
+        can_open_from_public_data = active is True and pool_status == "active"
+        result.append({
+            "symbol": symbol,
+            "base_currency": base,
+            "quote_currency": quote,
+            "market_supported": True,
+            "market_active": active,
+            "pool_status": pool_status,
+            "matching_pool_count": len(matching_pools),
+            "max_leverage": str(max_leverage) if max_leverage is not None else None,
+            "buy_position_fee_rate": str(buy_fee) if buy_fee is not None else None,
+            "sell_position_fee_rate": str(sell_fee) if sell_fee is not None else None,
+            "public_market_gate_passed": can_open_from_public_data,
+            "user_delegation_verified": False,
+            "user_tradeable": False,
+            "execution_authorized": False,
+        })
+
+    return {
+        "source": "nobitex_margin_public_api",
+        "quote_currency": quote,
+        "markets_count": len(result),
+        "active_market_count": sum(row["market_active"] is True for row in result),
+        "public_gate_count": sum(row["public_market_gate_passed"] for row in result),
+        "markets": result,
+        "execution_authorized": False,
+        "note": (
+            "Public support and pool status are not user-specific permission. "
+            "A fresh READ-scoped delegation-limit response is required per account "
+            "and market before the user_tradeable flag can be evaluated."
+        ),
+    }
+
+
+def evaluate_user_delegation(
+    market: dict[str, Any],
+    delegation_payload: Any,
+) -> dict[str, Any]:
+    """Attach the user's current buy/sell leverage limits; fail closed on gaps."""
+    result = dict(market)
+    result["user_delegation_verified"] = False
+    result["user_tradeable"] = False
+    result["delegation_limits"] = {"buy": [], "sell": []}
+
+    if not isinstance(delegation_payload, dict):
+        result["delegation_status"] = "missing_or_invalid"
+        return result
+    if delegation_payload.get("status") != "ok":
+        result["delegation_status"] = "exchange_rejected_or_business_error"
+        return result
+
+    data = delegation_payload.get("data", delegation_payload)
+    if not isinstance(data, dict):
+        result["delegation_status"] = "missing_data"
+        return result
+
+    normalized: dict[str, list[dict[str, str]]] = {"buy": [], "sell": []}
+    for side in ("buy", "sell"):
+        entries = data.get(side)
+        if not isinstance(entries, list):
+            result["delegation_status"] = "incomplete_side_limits"
+            return result
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            leverage = _decimal(entry.get("leverage"))
+            limit = _decimal(entry.get("limit"))
+            if leverage is None or limit is None or leverage <= 0 or limit < 0:
+                continue
+            normalized[side].append({
+                "leverage": str(leverage),
+                "limit": str(limit),
+            })
+
+    result["delegation_limits"] = normalized
+    result["user_delegation_verified"] = True
+    result["delegation_status"] = "verified"
+    has_any_capacity = any(
+        _decimal(item["limit"]) is not None and _decimal(item["limit"]) > 0
+        for side in normalized.values()
+        for item in side
+    )
+    result["user_tradeable"] = bool(
+        result.get("public_market_gate_passed") is True and has_any_capacity
+    )
+    result["execution_authorized"] = False
+    return result
+
+
+def fetch_public_margin_market_catalog(
+    *,
+    session: requests.Session | None = None,
+    force_refresh: bool = False,
+) -> dict[str, Any]:
+    """Fetch and cache public markets and active liquidity pools for 60 seconds."""
+    now = time.monotonic()
+    with _cache_lock:
+        if not force_refresh and _cache["payload"] is not None and _cache["expires_at"] > now:
+            return _cache["payload"]
+
+    client = session or requests
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "Trademun-TradingBot/1.0",
+    }
+    try:
+        markets_response = client.get(
+            f"{NOBITEX_BASE_URL}{MARKETS_PATH}",
+            headers=headers,
+            timeout=HTTP_TIMEOUT_SECONDS,
+        )
+        markets_response.raise_for_status()
+        markets_payload = markets_response.json()
+
+        pools_response = client.get(
+            f"{NOBITEX_BASE_URL}{POOLS_PATH}",
+            headers=headers,
+            timeout=HTTP_TIMEOUT_SECONDS,
+        )
+        pools_response.raise_for_status()
+        pools_payload = pools_response.json()
+    except (requests.RequestException, ValueError) as exc:
+        logger.warning("Nobitex public margin metadata unavailable: %s", type(exc).__name__)
+        raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
+
+    catalog = build_margin_market_catalog(markets_payload, pools_payload)
+    with _cache_lock:
+        _cache["payload"] = catalog
+        _cache["expires_at"] = time.monotonic() + CACHE_TTL_SECONDS
+    return catalog
+
+
+def clear_market_catalog_cache() -> None:
+    with _cache_lock:
+        _cache["payload"] = None
+        _cache["expires_at"] = 0.0
