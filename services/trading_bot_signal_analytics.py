@@ -178,10 +178,12 @@ def load_recent_verified_signal_report(
     statement = (
         select(SignalLog)
         .where(
+            SignalLog.source == "nobitex",
+            SignalLog.market_type == "futures",
             or_(
                 SignalLog.result.in_(("win", "loss")),
                 SignalLog.expired.is_(True),
-            )
+            ),
         )
         .order_by(SignalLog.timestamp.desc(), SignalLog.id.desc())
         .limit(sample_size)
