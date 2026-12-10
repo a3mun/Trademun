@@ -540,7 +540,6 @@ export function SignalCard() {
   const confidenceLevel = getConfidenceLevel(data.confidence || 0, isDirectional);
   const isActiveSignal = isSignalActive(data.confidence || 0, data.direction || "neutral", data.signal || "", strategy, riskProfile);
   const hasThreeTargets = isActiveSignal && data.tp_levels?.tp1 != null && data.tp_levels?.tp2 != null && data.tp_levels?.tp3 != null;
-  const sparklineHeight = isActiveSignal ? 76 : 58;
   const levelStyle = LEVEL_STYLES[confidenceLevel];
   const SignalIcon = data.direction === "long" ? TrendingUp : data.direction === "short" ? TrendingDown : Minus;
 
@@ -563,6 +562,10 @@ export function SignalCard() {
     }
   }
   const trapLabel = activeTraps.map((k) => TRAP_LABELS[k] || k).join(" · ");
+
+  // Keep the outer card height fixed; reclaim chart space only when a notice is present.
+  const hasCardNotice = isFallback || isCFDSymbol || activeTraps.length > 0;
+  const sparklineHeight = isActiveSignal ? (hasCardNotice ? 48 : 76) : (hasCardNotice ? 44 : 58);
 
   const wsConnected = wsStatus === "connected";
   const series = sparklineSeries.length >= 2 ? sparklineSeries : data.close_series && data.close_series.length >= 2 ? data.close_series : null;
@@ -659,7 +662,7 @@ export function SignalCard() {
 
 
             {isFallback && (
-              <p className="rounded-md border border-border/30 bg-muted/20 px-2 py-1 text-[9px] text-muted-foreground mb-1.5">
+              <p className="rounded-md border border-border/30 bg-muted/20 px-2 py-0.5 text-[9px] leading-tight text-muted-foreground mb-0.5">
                 ℹ️ قیمت از {requestedMeta?.label} — تحلیل بر اساس {usedMeta?.label}
               </p>
             )}
