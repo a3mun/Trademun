@@ -1,0 +1,151 @@
+from decimal import Decimal
+
+import pytest
+
+from services.nobitex_margin_market_catalog import (
+    NobitexMarketDataError,
+    build_margin_market_catalog,
+    clear_market_catalog_cache,
+    evaluate_user_delegation,
+    fetch_public_margin_market_catalog,
+)
+
+
+def market_payload():
+    return {
+        "status": "ok",
+        "markets": {
+            "BTCUSDT": {
+                "isActive": True,
+                "maxLeverage": "5",
+                "buyPositionFeeRate": "0.001",
+                "sellPositionFeeRate": "0.002",
+            },
+            "ETHUSDT": {"isActive": True, "maxLeverage": "3"},
+            "BTCIRT": {"isActive": True, "maxLeverage": "5"},
+            "SOLUSDT": {"isActive": False, "maxLeverage": "3"},
+            "PAXGUSDT": {"maxLeverage": "2"},
+        },
+    }
+
+
+def pool_payload():
+    return {
+        "status": "ok",
+        "pools": [
+            {"currency": "BTC", "isActive": True},
+            {"currency": "ETH", "isActive": False},
+            {"currency": "SOL", "isActive": True},
+        ],
+    }
+
+
+def test_catalog_filters_quote_and_normalizes_market_metadata():
+    report = build_margin_market_catalog(market_payload(), pool_payload())
+
+    assert report["markets_count"] == 4
+    by_symbol = {row["symbol"]: row for row in report["markets"]}
+    assert "BTCIRT" not in by_symbol
+    assert by_symbol["BTCUSDT"]["max_leverage"] == "5"
+    assert by_symbol["BTCUSDT"]["buy_position_fee_rate"] == "0.001"
+    assert by_symbol["BTCUSDT"]["pool_status"] == "active"
+    assert by_symbol["BTCUSDT"]["public_market_gate_passed"] is True
+    assert by_symbol["ETHUSDT"]["pool_status"] == "inactive"
+    assert by_symbol["ETHUSDT"]["public_market_gate_passed"] is False
+    assert by_symbol["SOLUSDT"]["market_active"] is False
+    assert by_symbol["SOLUSDT"]["public_market_gate_passed"] is False
+    assert by_symbol["PAXGUSDT"]["market_active"] is None
+    assert by_symbol["PAXGUSDT"]["public_market_gate_passed"] is False
+
+
+def test_missing_pool_match_fails_closed():
+    report = build_margin_market_catalog(
+        {"status": "ok", "markets": {"XAUTUSDT": {"isActive": True}}},
+        {"status": "ok", "pools": [{"currency": "BTC", "isActive": True}]},
+    )
+    row = report["markets"][0]
+    assert row["pool_status"] == "unknown"
+    assert row["public_market_gate_passed"] is False
+
+
+def test_bad_exchange_shapes_raise_instead_of_returning_empty_market_list():
+    with pytest.raises(NobitexMarketDataError):
+        build_margin_market_catalog({"status": "ok"}, pool_payload())
+    with pytest.raises(NobitexMarketDataError):
+        build_margin_market_catalog(market_payload(), {"status": "ok"})
+
+
+def test_user_delegation_is_separate_and_requires_both_sides():
+    market = {
+        "symbol": "BTCUSDT",
+        "public_market_gate_passed": True,
+        "execution_authorized": False,
+    }
+    response = {
+        "status": "ok",
+        "data": {
+            "buy": [{"leverage": "2", "limit": "1000"}],
+            "sell": [{"leverage": "2", "limit": "0"}],
+        },
+    }
+    checked = evaluate_user_delegation(market, response)
+
+    assert checked["user_delegation_verified"] is True
+    assert checked["user_tradeable"] is True
+    assert checked["delegation_limits"]["buy"][0]["leverage"] == "2"
+    assert checked["execution_authorized"] is False
+
+
+def test_missing_or_failed_user_delegation_fails_closed():
+    market = {"public_market_gate_passed": True}
+    assert evaluate_user_delegation(market, None)["user_tradeable"] is False
+    assert evaluate_user_delegation(
+        market, {"status": "ok", "data": {"buy": []}}
+    )["user_delegation_verified"] is False
+    assert evaluate_user_delegation(
+        market, {"status": "failed"}
+    )["user_tradeable"] is False
+
+
+def test_public_fetch_uses_only_two_get_endpoints_and_caches():
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.payload
+
+    class Session:
+        def __init__(self):
+            self.calls = []
+
+        def get(self, url, **kwargs):
+            self.calls.append((url, kwargs))
+            if url.endswith("/margin/markets/list"):
+                return Response(market_payload())
+            return Response(pool_payload())
+
+    clear_market_catalog_cache()
+    session = Session()
+    first = fetch_public_margin_market_catalog(session=session)
+    second = fetch_public_margin_market_catalog(session=session)
+
+    assert first is second
+    assert len(session.calls) == 2
+    assert all(call[1]["timeout"] > 0 for call in session.calls)
+    assert all(call[1]["headers"]["Accept"] == "application/json" for call in session.calls)
+    clear_market_catalog_cache()
+
+
+def test_exchange_network_error_is_not_silently_treated_as_no_markets():
+    class Session:
+        def get(self, url, **kwargs):
+            raise __import__("requests").Timeout()
+
+    clear_market_catalog_cache()
+    with pytest.raises(NobitexMarketDataError):
+        fetch_public_margin_market_catalog(session=Session(), force_refresh=True)
+    clear_market_catalog_cache()
