@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { getUser, getToken, removeToken, setUser } from "@/lib/auth";
 import { Header } from "@/components/layout/Header";
@@ -20,7 +21,16 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
-import { TradingBotPanel } from "@/components/trading-bot/TradingBotPanel";
+const TradingBotPanel = dynamic(
+  () => import("@/components/trading-bot/TradingBotPanel").then((mod) => mod.TradingBotPanel),
+  {
+    loading: () => (
+      <div className="flex min-h-40 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#101923] text-sm text-slate-400" role="status">
+        در حال بارگذاری پنل ربات معامله‌گر...
+      </div>
+    ),
+  }
+);
 
 const getPlanNameFa = (plan: string) => {
   const map: Record<string, string> = {
