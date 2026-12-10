@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 
 NOBITEX_BASE_URL = "https://apiv2.nobitex.ir"
+ALLOWED_BASE_URLS = {NOBITEX_BASE_URL, "https://testnetapiv2.nobitex.ir"}
 DEFAULT_TIMEOUT_SECONDS = 8
 
 _READ_ALLOWLIST = {
@@ -84,8 +85,8 @@ class NobitexApiKeyClient:
     ):
         if not isinstance(public_key, str) or not public_key.strip():
             raise NobitexApiKeyError("nobitex_public_key_missing")
-        if not base_url.startswith("https://"):
-            raise NobitexApiKeyError("https_required")
+        if base_url.rstrip("/") not in ALLOWED_BASE_URLS:
+            raise NobitexApiKeyError("untrusted_nobitex_api_host")
         if timeout <= 0:
             raise NobitexApiKeyError("invalid_timeout")
         self.public_key = public_key.strip()
