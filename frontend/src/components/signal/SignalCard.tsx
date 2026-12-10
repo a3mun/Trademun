@@ -536,17 +536,19 @@ export function SignalCard() {
   const rr = data.rr;
   const displayChange = quote != null ? quote.change_pct : null;
 
-  const isDirectional = data.direction === "long" || data.direction === "short";
-  const confidenceLevel = getConfidenceLevel(data.confidence || 0, isDirectional);
-  const isActiveSignal = isSignalActive(data.confidence || 0, data.direction || "neutral", data.signal || "", strategy, riskProfile);
-  const hasThreeTargets = isActiveSignal && data.tp_levels?.tp1 != null && data.tp_levels?.tp2 != null && data.tp_levels?.tp3 != null;
-  const levelStyle = LEVEL_STYLES[confidenceLevel];
-  const SignalIcon = data.direction === "long" ? TrendingUp : data.direction === "short" ? TrendingDown : Minus;
-
   const requestedMeta = SOURCE_BY_KEY[source];
   const usedSource = data.source_used ?? source;
   const usedMeta = SOURCE_BY_KEY[usedSource] ?? requestedMeta;
   const isFallback = Boolean(data.is_fallback) && usedSource !== source;
+  const isAnalysisUnavailable =
+    data.analysis_available === false || (source === "tabdeal" && isFallback);
+
+  const isDirectional = !isAnalysisUnavailable && (data.direction === "long" || data.direction === "short");
+  const confidenceLevel = getConfidenceLevel(isAnalysisUnavailable ? 0 : data.confidence || 0, isDirectional);
+  const isActiveSignal = !isAnalysisUnavailable && isSignalActive(data.confidence || 0, data.direction || "neutral", data.signal || "", strategy, riskProfile);
+  const hasThreeTargets = isActiveSignal && data.tp_levels?.tp1 != null && data.tp_levels?.tp2 != null && data.tp_levels?.tp3 != null;
+  const levelStyle = LEVEL_STYLES[confidenceLevel];
+  const SignalIcon = data.direction === "long" ? TrendingUp : data.direction === "short" ? TrendingDown : Minus;
   const inWatchlist = watchlist.some((w) => w.ticker === ticker);
 
   const isCFDSymbol = data.ticker === "UKOIL-USD" || data.ticker === "USOIL-USD";
@@ -564,7 +566,7 @@ export function SignalCard() {
   const trapLabel = activeTraps.map((k) => TRAP_LABELS[k] || k).join(" · ");
 
   // Keep the outer card height fixed; reclaim chart space only when a notice is present.
-  const hasCardNotice = isFallback || isCFDSymbol || activeTraps.length > 0;
+  const hasCardNotice = isAnalysisUnavailable || isFallback || isCFDSymbol || activeTraps.length > 0;
   const sparklineHeight = isActiveSignal ? (hasCardNotice ? 40 : 68) : (hasCardNotice ? 36 : 54);
 
   const wsConnected = wsStatus === "connected";
@@ -661,11 +663,13 @@ export function SignalCard() {
             )}
 
 
-            {isFallback && (
+            {isAnalysisUnavailable ? (
               <p className="rounded-md border border-border/30 bg-muted/20 px-2 py-0.5 text-[9px] leading-tight text-muted-foreground mb-0.5">
-                {data.fallback_signal_available === false
-                  ? `ℹ️ قیمت از ${requestedMeta?.label} — در ${usedMeta?.label} برای این نماد و تایم‌فریم سیگنال فعالی ثبت نشده است.`
-                  : `ℹ️ قیمت از ${requestedMeta?.label} — تحلیل بر اساس ${usedMeta?.label} و فقط در صورت فعال بودن سیگنال همان منبع.`}
+                ℹ️ قیمت زنده از تبدیل دریافت می‌شود؛ تحلیل سیگنال و سطوح معاملاتی برای این منبع ارائه نمی‌شود.
+              </p>
+            ) : isFallback && (
+              <p className="rounded-md border border-border/30 bg-muted/20 px-2 py-0.5 text-[9px] leading-tight text-muted-foreground mb-0.5">
+                ℹ️ قیمت از {requestedMeta?.label} — تحلیل بر اساس {usedMeta?.label}.
               </p>
             )}
 
@@ -675,9 +679,13 @@ export function SignalCard() {
             <div className={`rounded-lg border border-border/20 bg-muted/10 px-2 ${isActiveSignal ? "py-0.5" : hasThreeTargets ? "py-1" : "py-1.5"}`}>
               <div className="tm-signal-price-row flex min-w-0 items-center justify-between gap-1 sm:gap-2">
                 <div className="flex w-[58px] min-w-0 shrink-0 flex-col items-start gap-0.5 sm:w-auto sm:min-w-[80px]">
-                  <span className={`text-[10px] font-bold ${data.direction === "long" ? "text-green-500" : data.direction === "short" ? "text-red-500" : "text-muted-foreground"}`}>
-                    {data.direction === "long" ? "▲ صعودی" : data.direction === "short" ? "▼ نزولی" : "● خنثی"}
-                  </span>
+                  {isAnalysisUnavailable ? (
+                    <span className="text-[9px] font-medium text-muted-foreground">قیمت زنده</span>
+                  ) : (
+                    <span className={`text-[10px] font-bold ${data.direction === "long" ? "text-green-500" : data.direction === "short" ? "text-red-500" : "text-muted-foreground"}`}>
+                      {data.direction === "long" ? "▲ صعودی" : data.direction === "short" ? "▼ نزولی" : "● خنثی"}
+                    </span>
+                  )}
                   {displayChange != null && displayChange !== 0 && (
                     <span className={`num text-[9px] font-medium ${displayChange >= 0 ? "text-green-500" : "text-red-500"}`}>
                       {displayChange >= 0 ? "▲" : "▼"} {Math.abs(displayChange).toFixed(2)}%
@@ -689,6 +697,7 @@ export function SignalCard() {
                   {formatNumber(livePrice)}
                 </p>
 
+                {!isAnalysisUnavailable && (
                 <div className="flex w-[72px] min-w-0 shrink-0 flex-row items-center justify-end gap-0.5 sm:w-auto sm:min-w-[90px] sm:gap-2">
                   {/* باکس سیگنال دو خطی (بزرگ‌تر) */}
                   <div className={`tm-signal-pill inline-flex max-w-full flex-col items-center justify-center rounded-md border px-1 py-0.5 sm:px-3 sm:py-1 ${signalPillClass}`}>
@@ -717,6 +726,7 @@ export function SignalCard() {
                      </p>
                   </div>
                 </div>
+                )}
               </div>
             </div>
           </div>
@@ -733,6 +743,7 @@ export function SignalCard() {
           </div>
 
           {/* SL / RR / TP */}
+          {!isAnalysisUnavailable && (
           <div className={`grid grid-cols-3 gap-1.5 shrink-0 ${hasThreeTargets ? "min-h-[38px]" : "min-h-[48px]"}`}>
             {sl != null && tp != null ? (
               <>
@@ -757,9 +768,10 @@ export function SignalCard() {
               </div>
             )}
           </div>
+          )}
 
           {/* نقطه ورود و خروج پله‌ای */}
-          {(data.suggested_entry || data.tp_levels?.tp1) && (
+          {!isAnalysisUnavailable && (data.suggested_entry || data.tp_levels?.tp1) && (
             <div className="grid h-auto min-h-0 grid-cols-1 gap-1.5 shrink-0 sm:h-[82px] sm:min-h-[82px] sm:grid-cols-2">
               {data.suggested_entry && data.direction !== "neutral" ? (
                 <div className="flex min-h-[42px] flex-row items-center justify-between rounded-md border border-border/20 bg-muted/5 px-2 py-1 sm:h-full">
