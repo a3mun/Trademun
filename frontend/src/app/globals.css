@@ -940,7 +940,7 @@ body[data-trademun-scene] main select {
   }
   [data-signal-card] .tm-signal-price {
     min-width: 0;
-    font-size: clamp(.82rem, 3.8vw, 1rem);
+    font-size: clamp(1rem, 4.3vw, 1.12rem);
     letter-spacing: -.035em;
   }
   [data-signal-card] .tm-signal-pill {
@@ -1895,7 +1895,7 @@ body[data-trademun-scene] main select {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  contain: strict;
+  contain: paint;
   background: #030912 !important;
 }
 .tm-page-atmosphere::before {
@@ -1915,7 +1915,6 @@ body[data-trademun-scene] main select {
     linear-gradient(rgba(148,163,184,.12) 1px, transparent 1px),
     linear-gradient(90deg, rgba(148,163,184,.12) 1px, transparent 1px);
   background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse at 50% 42%, #000 8%, transparent 82%);
 }
 .tm-page-atmosphere > svg,
 .tm-page-atmosphere > canvas,
