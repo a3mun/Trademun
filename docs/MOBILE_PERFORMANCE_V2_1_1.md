@@ -1,0 +1,64 @@
+# Trademun v2.1.1 — Mobile Performance Pass
+
+## Scope
+
+This branch prepares a performance and mobile-stability pass on top of
+`feature/trademun-v2.1.0-public-platform`. It is not deployed to Production.
+
+## Implementation
+
+- Replaced the global animated SVG scene with a static CSS background: a faint grid
+  and restrained central light.
+- Removed the global atmosphere's scroll listener, animation layers, SVG scene
+  trees, floating candles, neural mesh, and coin decorations.
+- Reduced the SignalCard quote fallback polling interval from 5 seconds to 15 seconds.
+- Increased mobile SignalCard live-price typography and chart height.
+- Memoized the main Sparkline, made its SVG gradient ID deterministic, moved hooks
+  before conditional returns, and changed its path to a smooth curve.
+- Reduced the market clock's state update frequency from one second to 30 seconds.
+- Removed backdrop blur from the market marquee and slowed its ticker animation.
+- Added explicit crypto icon dimensions and eager loading for the visible crypto
+  symbol grid.
+- Split the Tehran stock-market guide from the Chrome extension guide and replaced
+  infrastructure-oriented notification wording with user instructions.
+- Added immutable one-year caching for content-hashed Next.js assets and five-minute
+  CDN caching for public informational pages. Private pages and API responses remain
+  non-cacheable.
+
+## Automated validation
+
+GitHub Actions runs ESLint on the touched files without known repository-wide
+legacy lint failures, then runs the production Next.js build. The existing
+repository-wide lint command currently reports unrelated pre-existing violations
+in other files and in untouched sections of older components; those are not silently
+treated as passing.
+
+## Manual mobile checklist
+
+- [ ] Open the public homepage on a real Android device and an iPhone if available.
+- [ ] Scroll continuously for at least 60 seconds; confirm the ticker, header, and
+      market selector remain visible and responsive.
+- [ ] Switch between crypto, global markets, and Tehran stocks repeatedly.
+- [ ] Confirm symbol icons remain visible after scrolling away and back.
+- [ ] Confirm live prices continue updating while scrolling.
+- [ ] Confirm SignalCard price is readable and does not overflow at narrow widths.
+- [ ] Confirm the sparkline is visible, smooth, and does not distort TP/SL references.
+- [ ] Open and close the guide; confirm Tehran stocks and Chrome extension are
+      separate sections and notification instructions are user-facing.
+- [ ] Repeat with a cold browser cache and then a warm cache.
+- [ ] Inspect browser Network/Performance: no recurring background SVG animation,
+      no scroll-driven atmosphere updates, and no unnecessary quote polling bursts.
+
+## CDN and cache verification
+
+After a separately approved frontend deployment, verify response headers for:
+
+- `/_next/static/*`: `Cache-Control` includes `public`, `max-age=31536000`,
+  and `immutable`.
+- `/`, `/about`, `/faq`, and `/contact`: CDN cache lifetime is five minutes
+  with stale-while-revalidate.
+- `/login`, dashboard/admin/subscription routes, and `api.trademun.ir`: private
+  or no-store behavior is preserved.
+
+Purge the CDN only after the approved deployment. No Production cache purge,
+restart, API deployment, database operation, or server change is part of this branch.
