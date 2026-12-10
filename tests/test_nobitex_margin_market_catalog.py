@@ -86,7 +86,7 @@ def test_user_delegation_is_separate_and_requires_both_sides():
     }
     response = {
         "status": "ok",
-        "data": {
+        "limits": {
             "buy": [{"leverage": "2", "limit": "1000"}],
             "sell": [{"leverage": "2", "limit": "0"}],
         },
