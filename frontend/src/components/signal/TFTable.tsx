@@ -122,7 +122,13 @@ export function TFTable() {
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3">
         <div>
           <CardTitle className="text-sm font-display text-gray-200">تحلیل بر اساس تایم‌فریم</CardTitle>
-          <p className="text-[9px] text-gray-500">روی هر ردیف بزن تا تحلیل همون TF باز بشه</p>
+          <p className="text-[9px] text-gray-500">
+            {source === "tabdeal"
+              ? "تبدیل: تحلیل تایم‌فریم ارائه نمی‌شود"
+              : source === "wallex"
+                ? "والکس: فقط تایم‌فریم یک ساعت و روزانه معتبر است"
+                : "روی هر ردیف بزن تا تحلیل همان تایم‌فریم باز شود"}
+          </p>
         </div>
         {ticker && (
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
