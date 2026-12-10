@@ -49,7 +49,10 @@ def test_wrong_master_key_and_tampering_fail_closed(master_key):
     with pytest.raises(CredentialEncryptionError):
         decrypt_private_key(encrypted, user_id=42, master_key=wrong_key)
 
-    replacement = encrypted[:-1] + ("A" if encrypted[-1] != "A" else "B")
+    token = encrypted[3:]
+    raw = bytearray(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
+    raw[-1] ^= 0x01  # Flip an authenticated ciphertext/tag bit, not unused Base64 padding bits.
+    replacement = "v1." + base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
     with pytest.raises(CredentialEncryptionError):
         decrypt_private_key(replacement, user_id=42, master_key=master_key)
 
