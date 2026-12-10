@@ -125,11 +125,9 @@ export function TFTable() {
         <div>
           <CardTitle className="text-sm font-display text-gray-200">تحلیل بر اساس تایم‌فریم</CardTitle>
           <p className="text-[9px] text-gray-500">
-            {source === "tabdeal"
-              ? "تبدیل: این صرافی در حال حاضر تحلیل ندارد"
-              : source === "wallex"
-                ? "والکس: فقط تایم‌فریم یک ساعت و روزانه معتبر است"
-                : "روی هر ردیف بزن تا تحلیل همان تایم‌فریم باز شود"}
+            {isTabdealSource || isWallexSource
+              ? "وضعیت تحلیل هر بازه در همان ردیف مشخص شده است"
+              : "روی هر ردیف بزن تا تحلیل همان تایم‌فریم باز شود"}
           </p>
         </div>
         {ticker && (
@@ -147,47 +145,17 @@ export function TFTable() {
       </CardHeader>
 
       <CardContent className="flex-1 overflow-hidden px-1 sm:px-3">
-        {(source === "tabdeal" || source === "wallex") && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`mb-1.5 flex min-h-7 items-center gap-1.5 rounded-md border px-2 py-1 text-[9px] font-semibold leading-4 ${
-              source === "tabdeal"
-                ? "border-sky-500/25 bg-sky-500/[0.07] text-sky-200"
-                : "border-amber-500/25 bg-amber-500/[0.07] text-amber-200"
-            }`}
-          >
-            <Lock className="h-3 w-3 shrink-0" />
-            <span>
-              {source === "tabdeal"
-                ? "تبدیل: فقط قیمت زنده و عمق بازار؛ هیچ تایم‌فریمی تحلیل یا سیگنال ندارد."
-                : "والکس: فقط تایم‌فریم‌های ۱ ساعت و روزانه تحلیل می‌شوند؛ سایر بازه‌ها قفل هستند."}
-            </span>
-          </div>
-        )}
         <Table className="w-full table-fixed">
           <TableHeader>
               <TableRow className="hover:bg-transparent border-b border-white/10">
-              <TableHead className="w-[20%] border-b border-white/10 px-1 py-1 text-right text-[9px] text-gray-400 sm:w-[18%] sm:text-[10px]">تایم‌فریم</TableHead>
-              <TableHead className="w-[32%] border-b border-white/10 px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[30%] sm:text-[10px]">سیگنال</TableHead>
-              <TableHead className="w-[18%] border-b border-white/10 px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">اطمینان</TableHead>
-              <TableHead className="w-[30%] border-b border-white/10 px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[34%] sm:text-[10px]">نمودار</TableHead>
+              <TableHead className="w-[20%] px-1 py-1 text-right text-[9px] text-gray-400 sm:w-[18%] sm:text-[10px]">تایم‌فریم</TableHead>
+              <TableHead className="w-[32%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[30%] sm:text-[10px]">سیگنال</TableHead>
+              <TableHead className="w-[18%] px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">اطمینان</TableHead>
+              <TableHead className="w-[30%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[34%] sm:text-[10px]">نمودار</TableHead>
             </TableRow>
           </TableHeader>
 
           <TableBody>
-            {(isTabdealSource || isWallexSource) && (
-              <TableRow className="border-b border-white/10 bg-white/[0.025] hover:bg-white/[0.025]">
-                <TableCell colSpan={4} className="px-2 py-2 text-center text-[10px] font-semibold leading-5 text-amber-200">
-                  <span className="inline-flex items-center justify-center gap-1.5">
-                    <Lock className="h-3 w-3 shrink-0" />
-                    {isTabdealSource
-                      ? "تبدیل فقط قیمت زنده و عمق بازار دارد؛ تحلیل و سیگنال ارائه نمی‌شود."
-                      : "والکس فقط تایم‌فریم‌های ۱ ساعت و روزانه را تحلیل می‌کند؛ سایر بازه‌ها پشتیبانی نمی‌شوند."}
-                  </span>
-                </TableCell>
-              </TableRow>
-            )}
             {TIMEFRAMES.map((tf) => {
               const row = data[tf];
               const isActive = tf === timeframe;
@@ -234,23 +202,17 @@ export function TFTable() {
               }
 
               if (!row) {
-                const isWallexNoAnalysis = isWallexSource;
                 return (
                   <TableRow
                     key={tf}
-                    className={`${isWallexNoAnalysis ? "cursor-not-allowed opacity-50" : "opacity-60"} ${ROW_HEIGHT} border-white/10`}
-                    onClick={isWallexNoAnalysis ? undefined : () => handleRowClick(tf)}
+                    className={`opacity-60 ${ROW_HEIGHT} border-white/10`}
+                    onClick={() => handleRowClick(tf)}
                   >
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">
-                      <span className="inline-flex items-center gap-1">
-                        {isWallexNoAnalysis && <Lock className="h-2.5 w-2.5" />}
-                        {tf}
-                      </span>
+                      {tf}
                     </TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] font-medium text-gray-400 py-0">
-                      {isWallexNoAnalysis
-                        ? "برای این تایم‌فریم تحلیل ارائه نمی‌شود"
-                        : "هنوز داده‌ای برای این بازه دریافت نشده است"}
+                      هنوز داده‌ای برای این بازه دریافت نشده است
                     </TableCell>
                   </TableRow>
                 );
