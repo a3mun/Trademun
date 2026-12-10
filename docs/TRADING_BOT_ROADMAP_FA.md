@@ -158,7 +158,7 @@
 - main و production نباید در این مسیر تغییر کنند.
 - دیپلوی production، انتقال واقعی وجه و سفارش واقعی در این مرحله انجام نشده‌اند.
 - تست‌های CI فعلی عمدتاً unit و mock هستند؛ سبز شدن CI به معنی تأیید API زنده یا اجازه عملیات مالی نیست.
-- آخرین CIهای در حال اجرا پس از اصلاحات کیف‌پول و scope باید پیش از اعلام تکمیل بررسی شوند.
+- آخرین CI: run شماره ۷۶ با شناسه 48661952230 پس از اصلاح snapshot کیف‌پول موفق شد. اجرای قبلی شماره ۷۳ یک تست snapshot را به‌علت ناهماهنگی route/parser رد کرد؛ اصلاح در commit ac0138894caf7382c1c13cf14f74510cb88d9ccd انجام شد و run شماره ۷۶ سبز شد.
 
 ## دفتر تغییرات
 
@@ -189,3 +189,11 @@
 - راهنمای API Key: https://apidocs.nobitex.ir/api_key/api-key-guide
 - کیف‌پول‌ها و موجودی: https://github.com/nobitex/docs-api/blob/master/source/includes/_user_data.md
 - انتقال داخلی spot/margin: https://github.com/nobitex/docs-api/blob/master/source/includes/_position.md
+
+
+### ثبت نتیجه CI پس از اصلاح snapshot
+
+- Run شماره ۷۳ (48661641495): ناموفق؛ ۶۳ تست موفق و فقط تست جدید snapshot کیف‌پول شکست خورد.
+- علت: امضای parser به دو ورودی spot/margin تغییر کرده بود اما بدنه route هنوز یک snapshot واحد می‌خواند.
+- اصلاح: route اکنون هر دو نوع کیف‌پول را جداگانه می‌خواند و خروجی را ادغام می‌کند.
+- Run شماره ۷۶ (48661952230): موفق؛ اصلاح route و تست جدید snapshot در CI تأیید شدند.
