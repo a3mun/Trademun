@@ -156,11 +156,49 @@ class NobitexApiKeyClient:
     def list_wallets(self, wallet_type: str = "spot") -> dict[str, Any]:
         if wallet_type not in {"spot", "margin"}:
             raise NobitexApiKeyError("invalid_wallet_type")
-        # Official list endpoint returns wallets[] and accepts type=spot|margin.
-        return self.read(
+        # Prefer the documented full wallet list. Nobitex documents that this
+        # endpoint can occasionally return an incomplete response under load;
+        # use the selectable /v2/wallets endpoint as a read-only fallback.
+        primary = self.read(
             "GET", "/users/wallets/list",
             params={"type": wallet_type},
         )
+        rows = primary.get("wallets")
+        has_numeric_balances = isinstance(rows, list) and any(
+            isinstance(row, dict)
+            and any(row.get(field) is not None for field in ("balance", "activeBalance", "blockedBalance"))
+            for row in rows
+        )
+        if has_numeric_balances:
+            return primary
+
+        fallback = self.read(
+            "GET", "/v2/wallets",
+            params={"type": wallet_type},
+        )
+        mapped = fallback.get("wallets")
+        if isinstance(mapped, dict) and mapped:
+            normalized = []
+            for currency, item in mapped.items():
+                if not isinstance(item, dict):
+                    continue
+                balance = item.get("balance")
+                blocked = item.get("blockedBalance", item.get("blocked"))
+                active = item.get("activeBalance")
+                if active is None and balance is not None and blocked is not None:
+                    try:
+                        active = str(Decimal(str(balance)) - Decimal(str(blocked)))
+                    except (InvalidOperation, TypeError, ValueError):
+                        active = None
+                normalized.append({
+                    "currency": str(currency).lower(),
+                    "balance": balance,
+                    "blockedBalance": blocked,
+                    "activeBalance": active,
+                })
+            if normalized:
+                return {"status": "ok", "wallets": normalized, "wallet_source": "v2_fallback"}
+        return primary
 
     def get_wallet_balance(self, currency: str) -> dict[str, Any]:
         normalized = str(currency or "").strip().lower()
