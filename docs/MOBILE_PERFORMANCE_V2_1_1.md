@@ -14,6 +14,8 @@ This branch prepares a performance and mobile-stability pass on top of
   (roughly 82%) while retaining the dedicated login illustration, market icon
   treatment, sticky header, and compact footer surface.
 - Reduced the SignalCard quote fallback polling interval from 5 seconds to 15 seconds.
+- Tightened SignalCard's upper header and content spacing by a few pixels without
+  increasing the card height or shrinking the lower target/entry sections.
 - Increased mobile SignalCard live-price typography and chart height.
 - Memoized the main Sparkline, made its SVG gradient ID deterministic, moved hooks
   before conditional returns, and changed its path to a smooth curve.
@@ -30,8 +32,11 @@ This branch prepares a performance and mobile-stability pass on top of
 - When a supported Wallex timeframe has no analysis result, SignalCard and the
   timeframe table explicitly state that Wallex currently has no analysis for
   that symbol/timeframe; generic temporary-error wording and retry are suppressed.
-- Selecting Forex through settings or the shared store now defaults to XAU-USD
-  (انس طلا), not BTC-USD.
+- The timeframe table shows lock icons for Tabdeal, unsupported Wallex intervals,
+  and API responses explicitly marked analysis-unavailable. A missing Wallex cache
+  entry also appears as a locked no-analysis row.
+- Selecting Forex through SettingsPanel or the shared store now defaults directly
+  to BTC-USD (بیت‌کوین / تتر); previously persisted Forex selections are migrated.
 - API startup pre-warms the complete BTC-USD/Nobitex/Futures analysis response for
   all six timeframes, sequentially in a background thread. Only the default
   market is warmed to limit startup CPU/network bursts.
@@ -40,6 +45,11 @@ This branch prepares a performance and mobile-stability pass on top of
 - Added immutable one-year caching for content-hashed Next.js assets and five-minute
   CDN caching for public informational pages. Private pages and API responses remain
   non-cacheable.
+- Added a lightweight PWA service worker registered 1.2 seconds after the first
+  page load completes. It caches only immutable Next.js static assets and app icons,
+  with a 100-entry cap. It does not pre-cache large bundles or intercept HTML,
+  API responses, authenticated data, live quotes, or WebSockets. This improves
+  repeat PWA launches after the first visit without adding startup download work.
 
 ## Automated validation
 
@@ -62,6 +72,10 @@ treated as passing.
 - [ ] Open and close the guide; confirm Tehran stocks and Chrome extension are
       separate sections and notification instructions are user-facing.
 - [ ] Confirm strategy choices remain one-line and compact in SettingsPanel.
+- [ ] Install/open the PWA once, allow the first load to finish, then reopen it with
+      a warm cache and confirm static chunks/icons are served from Cache Storage.
+- [ ] Confirm the service worker never caches HTML, API, authenticated responses,
+      quotes, or WebSocket traffic.
 - [ ] Select Wallex and verify only 1-hour/daily are enabled; select Tabdeal and
       verify the price/depth-only message with no analysis timeframe controls.
 - [ ] Repeat with a cold browser cache and then a warm cache.
@@ -78,6 +92,7 @@ After a separately approved frontend deployment, verify response headers for:
   with stale-while-revalidate.
 - `/login`, dashboard/admin/subscription routes, and `api.trademun.ir`: private
   or no-store behavior is preserved.
+- `/sw.js`: `Cache-Control: no-cache, no-store, must-revalidate` so updates are checked.
 
 Purge the CDN only after the approved deployment. No Production cache purge,
 restart, API deployment, database operation, or server change is part of this branch.
