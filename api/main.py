@@ -203,7 +203,7 @@ async def request_validation_handler(request: Request, exc: RequestValidationErr
         )
     return JSONResponse(
         status_code=422,
-        content={"detail": "درخواست نامعتبر است"},
+        content={"detail": exc.errors()},
     )
 
 
