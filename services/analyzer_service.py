@@ -40,35 +40,6 @@ from core.strategies import get_strategy  # 🔴 فاز ۱۴.۷.۳ — TF filter
 logger = logging.getLogger(__name__)
 
 
-def _find_active_nobitex_signal(
-    ticker: str,
-    tf_name: str,
-    market_type: str,
-    risk_profile: str,
-    strategy: str,
-):
-    """Return the exact active Nobitex signal matching the requested analysis context."""
-    from sqlmodel import Session, select
-
-    from api.database import engine
-    from api.models import SignalLog
-
-    with Session(engine) as session:
-        return session.exec(
-            select(SignalLog)
-            .where(SignalLog.ticker == ticker)
-            .where(SignalLog.source == "nobitex")
-            .where(SignalLog.tf == tf_name)
-            .where(SignalLog.market_type == market_type)
-            .where(SignalLog.risk_profile == risk_profile)
-            .where(SignalLog.strategy == strategy)
-            .where(SignalLog.result.is_(None))
-            .where(SignalLog.expired.is_(False))
-            .where(SignalLog.direction.in_(("long", "short")))
-            .order_by(SignalLog.timestamp.desc())
-        ).first()
-
-
 def _apply_tabdeal_signal_guard(
     output: dict,
     ticker: str,
@@ -78,40 +49,65 @@ def _apply_tabdeal_signal_guard(
     strategy: str,
 ) -> dict:
     """
-    Tabdeal has no OHLCV of its own. Its fallback analysis may display a
-    directional signal only when the same active signal already exists in
-    Nobitex history for the exact ticker/TF/market/risk/strategy tuple.
+    Tabdeal has no OHLCV of its own. Its fallback signal is displayed only
+    when the same live Nobitex analysis (same ticker/TF/market/risk/strategy)
+    currently qualifies as an active signal in the main card.
     """
     if output.get("source_requested", output.get("source")) != "tabdeal" or not output.get("is_fallback"):
         return output
 
     try:
-        confirmed = _find_active_nobitex_signal(
+        # Use the exact Nobitex analysis path used by the Nobitex card.
+        # skip_record=True prevents this verification request from creating
+        # a second signal-log entry or notification.
+        nobitex = analyze(
             ticker=ticker,
+            source="nobitex",
             tf_name=tf_name,
             market_type=market_type,
             risk_profile=risk_profile,
             strategy=strategy,
+            ticker_name=output.get("name") or ticker,
+            include_extras=False,
+            use_cache=True,
+            skip_record=True,
+        )
+        from core.strategies import get_min_confidence
+
+        min_confidence = get_min_confidence(strategy, risk_profile)
+        nobitex_signal = str((nobitex or {}).get("signal") or "")
+        nobitex_direction = (nobitex or {}).get("direction")
+        is_current_nobitex_signal = bool(
+            nobitex
+            and not nobitex.get("is_fallback")
+            and nobitex.get("source_used", "nobitex") == "nobitex"
+            and nobitex_direction in ("long", "short")
+            and int(nobitex.get("confidence") or 0) >= min_confidence
+            and nobitex_signal
+            and "در حال تشکیل" not in nobitex_signal
+            and "دور" not in nobitex_signal
+            and "خنثی" not in nobitex_signal
         )
     except Exception:
         logger.exception(
-            "[Analyzer] Could not verify active Nobitex signal for Tabdeal fallback: %s/%s",
+            "[Analyzer] Could not verify live Nobitex analysis for Tabdeal fallback: %s/%s",
             ticker,
             tf_name,
         )
-        confirmed = None
+        nobitex = None
+        is_current_nobitex_signal = False
 
     guarded = dict(output)
-    guarded["fallback_signal_available"] = confirmed is not None
-    # Do not let a fresh, unrecorded fallback calculation leak into the
-    # narrative/checklist panels, even when the card itself is neutralized.
+    guarded["fallback_signal_available"] = is_current_nobitex_signal
+    # Do not leak a separately computed fallback narrative/checklist that
+    # could contradict the live signal shown by the Nobitex card.
     guarded.update({
-        "deep_analysis": "تحلیل این بخش بر پایه داده نوبیتکس است؛ فقط سیگنال فعال ثبت‌شده در نوبیتکس نمایش داده می‌شود.",
+        "deep_analysis": "تحلیل این بخش بر پایه داده نوبیتکس است؛ وضعیت سیگنال با تحلیل زنده همان نماد در نوبیتکس تطبیق داده می‌شود.",
         "checklist": {},
         "ai_export": "",
     })
 
-    if confirmed is None:
+    if not is_current_nobitex_signal:
         guarded.update({
             "signal": "در نوبیتکس سیگنال فعالی وجود ندارد",
             "direction": "neutral",
@@ -145,50 +141,27 @@ def _apply_tabdeal_signal_guard(
             "dump_score": 0,
             "pump_warning": "none",
             "pump_type": "none",
-            "action_fa": "سیگنال فعالی در نوبیتکس ثبت نشده است",
-            "explanation": "قیمت از تبدیل دریافت می‌شود؛ برای نمایش سیگنال باید همان نماد و تایم‌فریم، سیگنال فعال ثبت‌شده در نوبیتکس داشته باشند.",
+            "action_fa": "سیگنال فعالی در نوبیتکس وجود ندارد",
+            "explanation": "قیمت از تبدیل دریافت می‌شود؛ اما تحلیل زنده نوبیتکس برای همین نماد و تایم‌فریم سیگنال فعالی ندارد.",
         })
         return guarded
 
-    try:
-        tp_levels = json.loads(confirmed.tp_levels_json) if confirmed.tp_levels_json else None
-    except (TypeError, ValueError):
-        tp_levels = None
-    try:
-        execution_cost = json.loads(confirmed.execution_cost_json) if confirmed.execution_cost_json else None
-    except (TypeError, ValueError):
-        execution_cost = None
+    # Use the exact signal and trade levels from the live Nobitex analysis.
+    for key in (
+        "signal", "direction", "confidence", "confidence_tier", "consensus",
+        "regime", "price", "sl", "tp", "rr", "tp_levels", "suggested_entry",
+        "suggested_entry_method", "suggested_entry_distance_pct", "rr_net",
+        "fee_pct", "fee_ratio", "breakeven_pct", "is_worthwhile",
+        "timeframe_viable", "rr_decay_pct", "execution_cost", "sl_tp_type",
+        "is_golden", "traps", "traps_summary", "pump_score", "dump_score",
+        "pump_warning", "pump_type",
+    ):
+        if key in nobitex:
+            guarded[key] = nobitex[key]
 
-    guarded.update({
-        "signal": confirmed.signal,
-        "direction": confirmed.direction,
-        "confidence": confirmed.confidence,
-        "consensus": confirmed.consensus,
-        "regime": confirmed.regime,
-        "price": confirmed.price,
-        "sl": confirmed.sl,
-        "tp": confirmed.tp,
-        "rr": confirmed.rr,
-        "tp_levels": tp_levels,
-        "suggested_entry": confirmed.suggested_entry,
-        "suggested_entry_method": confirmed.suggested_entry_method,
-        "suggested_entry_distance_pct": confirmed.suggested_entry_distance_pct,
-        "rr_net": confirmed.rr_net,
-        "fee_pct": confirmed.fee_pct,
-        "fee_ratio": confirmed.fee_ratio,
-        "breakeven_pct": confirmed.breakeven_pct,
-        "is_worthwhile": confirmed.is_worthwhile,
-        "timeframe_viable": confirmed.timeframe_viable,
-        "rr_decay_pct": confirmed.rr_decay_pct,
-        "execution_cost": execution_cost,
-        "sl_tp_type": confirmed.sl_tp_type,
-        "is_golden": False,
-        "fallback_signal_available": True,
-        "action_fa": "نمایش سیگنال فعال ثبت‌شده در نوبیتکس",
-        "explanation": "این سیگنال از سوابق فعال نوبیتکس خوانده شده است؛ قیمت لحظه‌ای کارت از تبدیل دریافت می‌شود.",
-    })
+    guarded["action_fa"] = "نمایش همان سیگنال فعال تحلیل زنده نوبیتکس"
+    guarded["explanation"] = "جهت، اطمینان و اهداف این کارت از تحلیل زنده نوبیتکس برای همین نماد و تایم‌فریم گرفته شده‌اند؛ قیمت لحظه‌ای از تبدیل دریافت می‌شود."
     return guarded
-
 
 _ORDERBOOK_ENABLED = True
 
