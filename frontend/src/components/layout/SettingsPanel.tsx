@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -100,14 +100,6 @@ export function SettingsPanel() {
   const isTouch = useIsTouchDevice();
   const [toast, setToast] = useState<string | null>(null);
 
-  // Repair previously persisted Wallex + scalp settings so valid rows remain selectable.
-  useEffect(() => {
-    if (source !== "wallex" || strategy !== "scalp") return;
-    setStrategy("swing");
-    if (!["۱ ساعت", "روزانه"].includes(timeframe)) {
-      setTimeframe("۱ ساعت");
-    }
-  }, [source, strategy, timeframe, setStrategy, setTimeframe]);
 
   const isTsetmc = Boolean(ticker) && ticker.charCodeAt(0) > 127;
   const selectedMeta = SOURCE_BY_KEY[source];
