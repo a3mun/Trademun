@@ -41,6 +41,10 @@ function errorText(detail: unknown): string {
   const code = typeof detail === "string" ? detail : "";
   const messages: Record<string, string> = {
     nobitex_not_connected: "ابتدا حساب نوبیتکس را متصل کنید.",
+    invalid_public_key: "کلید عمومی معتبر نیست.",
+    private_key_required: "کلید خصوصی الزامی است.",
+    nobitex_private_key_invalid: "قالب کلید خصوصی معتبر نیست.",
+    nobitex_ed25519_private_key_must_be_32_bytes: "طول کلید خصوصی با قالب Ed25519 سازگار نیست.",
     nobitex_request_timeout: "پاسخ نوبیتکس در زمان مقرر دریافت نشد.",
     nobitex_network_error: "ارتباط با نوبیتکس برقرار نشد.",
     nobitex_invalid_json_response: "پاسخ دریافتی از نوبیتکس معتبر نیست.",
@@ -57,9 +61,11 @@ function errorText(detail: unknown): string {
 
 function displayAmount(value: string | null): string {
   if (value === null || value === undefined || value === "") return "—";
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return value;
-  return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 8 }).format(parsed);
+  const normalized = value.trim();
+  if (!/^-?\\d+(\\.\\d+)?$/.test(normalized)) return "—";
+  const [integer, fraction] = normalized.split(".");
+  const grouped = integer.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ",");
+  return fraction ? `${grouped}.${fraction}` : grouped;
 }
 
 function WalletCard({ wallet }: { wallet: WalletRow }) {
