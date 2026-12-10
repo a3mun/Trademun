@@ -116,7 +116,6 @@ export function TFTable() {
   };
 
   const sourceMeta = SOURCE_BY_KEY[source];
-  const isPriceOnlySource = source === "tabdeal";
 
   return (
     <Card className="border-white/10 bg-[#051118] shadow-xl flex flex-col h-[360px] overflow-hidden sm:h-[408px]">
