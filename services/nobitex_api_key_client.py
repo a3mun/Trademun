@@ -159,7 +159,7 @@ class NobitexApiKeyClient:
         # Official list endpoint returns wallets[] and accepts type=spot|margin.
         return self.read(
             "GET", "/users/wallets/list",
-            params={"type": wallet_type, "includeDepositAddresses": "false"},
+            params={"type": wallet_type},
         )
 
     def get_wallet_balance(self, currency: str) -> dict[str, Any]:
