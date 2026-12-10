@@ -178,11 +178,7 @@ export function SignalCard() {
 
   // ═══ fetch تحلیل ═══
   useEffect(() => {
-    if (isSourceAnalysisUnsupported) {
-      setLoading(false);
-      setError(null);
-      return;
-    }
+    if (isSourceAnalysisUnsupported) return;
     if (!ticker) { setLoading(false); setError(null); return; }
     const supports = sourceSupportsPair(source, ticker);
     if (!supports && source !== "tsetmc") { setLoading(false); setError(null); return; }
@@ -350,7 +346,7 @@ export function SignalCard() {
   useEffect(() => {
     if (!ticker) { setSparklineSeries([]); return; }
     // Tabdeal has no independent OHLCV feed; do not fetch/render Nobitex fallback candles.
-    if (source === "tabdeal" || capability.planned || !sourceSupportsPair(source, ticker)) {
+    if (isSourceAnalysisUnsupported || capability.planned || !sourceSupportsPair(source, ticker)) {
       setSparklineSeries([]);
       return;
     }
@@ -365,7 +361,7 @@ export function SignalCard() {
       })
       .catch(() => { if (!cancelled) { setSparklineSeries([]); } });
     return () => { cancelled = true; };
-  }, [ticker, source, timeframe, strategy, capability.planned]);
+  }, [ticker, source, timeframe, strategy, capability.planned, isSourceAnalysisUnsupported]);
 
   // ═══ reset ═══
   useEffect(() => {
