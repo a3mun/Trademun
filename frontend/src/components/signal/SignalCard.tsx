@@ -592,7 +592,8 @@ export function SignalCard() {
 
   // Keep the outer card height fixed; reclaim chart space only when a notice is present.
   const hasCardNotice = isAnalysisUnavailable || isFallback || isCFDSymbol || activeTraps.length > 0;
-  const sparklineHeight = isActiveSignal ? (hasCardNotice ? 46 : 70) : (hasCardNotice ? 42 : 60);
+  // Give neutral / non-active analysis a little more chart breathing room without changing card height.
+  const sparklineHeight = isActiveSignal ? (hasCardNotice ? 46 : 70) : (hasCardNotice ? 46 : 64);
 
   const wsConnected = wsStatus === "connected";
   const series = sparklineSeries.length >= 2 ? sparklineSeries : data.close_series && data.close_series.length >= 2 ? data.close_series : null;
