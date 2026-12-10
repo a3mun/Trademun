@@ -151,14 +151,17 @@ export function SignalCard() {
   } = useAppStore();
 
   const capability = useAnalysisCapability(source);
+  const sourceLabel = SOURCE_BY_KEY[source]?.label;
+  const isTabdealSource = source === "tabdeal" || sourceLabel === "تبدیل";
+  const isWallexSource = source === "wallex" || sourceLabel === "والکس";
   const { quote, status: wsStatus } = useWebSocket();
 
   const tfDataCache = useAppStore((s) => s.tfDataCache);
   void tfDataCache; 
 
   const isSourceAnalysisUnsupported =
-    !sourceSupportsAnalysis(source) || source === "tabdeal" ||
-    (source === "wallex" && !["۱ ساعت", "روزانه"].includes(timeframe));
+    !sourceSupportsAnalysis(source) || isTabdealSource ||
+    (isWallexSource && !["۱ ساعت", "روزانه"].includes(timeframe));
   const data: AnalyzeResponse | null = isSourceAnalysisUnsupported ? null : getTfData(timeframe);
 
   const [loading, setLoading] = useState<boolean>(!isSourceAnalysisUnsupported);
@@ -512,9 +515,9 @@ export function SignalCard() {
             <div className="space-y-3 rounded-lg border border-white/10 bg-black/10 p-4">
               <p className="text-sm font-semibold text-gray-200">تحلیل برای این منبع ارائه نمی‌شود.</p>
               <p className="text-xs leading-6 text-gray-400">
-                {source === "tabdeal"
-                  ? "تبدیل در تریدمون فقط قیمت زنده و عمق بازار را ارائه می‌کند."
-                  : "در والکس فقط تحلیل تایم‌فریم یک ساعت و روزانه معتبر است."}
+                {isTabdealSource
+                  ? "تبدیل در تریدمون فقط قیمت زنده و عمق بازار را ارائه می‌کند؛ هیچ تحلیل یا سیگنالی از صرافی دیگر جایگزین نمی‌شود."
+                  : "در والکس فقط تایم‌فریم‌های یک ساعت و روزانه تحلیل می‌شوند؛ بازه‌های کوتاه‌تر پشتیبانی نمی‌شوند."}
               </p>
             </div>
           ) : loading ? (
@@ -528,13 +531,13 @@ export function SignalCard() {
             <div className="space-y-3 rounded-lg border border-white/10 bg-black/10 p-4">
               <p className="text-sm font-semibold text-gray-200">تحلیل در حال حاضر آماده نیست.</p>
               <p className="text-xs leading-6 text-gray-400">
-                {source === "wallex"
+                {isWallexSource
                   ? "والکس در حال حاضر برای این نماد تحلیل و سیگنال ارائه نمی‌کند؛ قیمت زنده در صورت پشتیبانی مستقل نمایش داده می‌شود."
                   : !sourceSupportsPair(source, ticker) && source !== "tsetmc"
                     ? "منبع داده انتخاب‌شده این نماد را پشتیبانی نمی‌کند؛ منبع مناسب را انتخاب کنید."
                     : error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}
               </p>
-              {source !== "wallex" && (sourceSupportsPair(source, ticker) || source === "tsetmc") && (
+              {!isWallexSource && !isTabdealSource && (sourceSupportsPair(source, ticker) || source === "tsetmc") && (
                 <button type="button" onClick={() => { setError(null); setLoading(true); setRetryKey((value) => value + 1); }} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
               )}
             </div>
@@ -563,7 +566,7 @@ export function SignalCard() {
   const usedSource = data.source_used ?? source;
   const usedMeta = SOURCE_BY_KEY[usedSource] ?? requestedMeta;
   const isFallback = Boolean(data.is_fallback) && usedSource !== source;
-  const isAnalysisUnavailable = source === "tabdeal" || data.analysis_available === false;
+  const isAnalysisUnavailable = isTabdealSource || data.analysis_available === false;
 
   const isDirectional = !isAnalysisUnavailable && (data.direction === "long" || data.direction === "short");
   const confidenceLevel = getConfidenceLevel(isAnalysisUnavailable ? 0 : data.confidence || 0, isDirectional);
@@ -589,7 +592,7 @@ export function SignalCard() {
 
   // Keep the outer card height fixed; reclaim chart space only when a notice is present.
   const hasCardNotice = isAnalysisUnavailable || isFallback || isCFDSymbol || activeTraps.length > 0;
-  const sparklineHeight = isActiveSignal ? (hasCardNotice ? 52 : 76) : (hasCardNotice ? 48 : 66);
+  const sparklineHeight = isActiveSignal ? (hasCardNotice ? 46 : 70) : (hasCardNotice ? 42 : 60);
 
   const wsConnected = wsStatus === "connected";
   const series = sparklineSeries.length >= 2 ? sparklineSeries : data.close_series && data.close_series.length >= 2 ? data.close_series : null;
@@ -616,7 +619,7 @@ export function SignalCard() {
       <Card className={`relative z-10 flex h-auto min-h-full flex-col gap-0 overflow-visible border border-white/10 bg-[#051118] shadow-[0_10px_24px_rgba(0,0,0,0.20)] transition-all sm:h-full sm:overflow-hidden ${confidenceLevel === "golden" ? "border-[#d6ad60]/40" : ""}`}>
         
         {/* هدر کارت */}
-        <div className="flex shrink-0 items-center justify-between gap-1 px-3 pt-2 pb-1">
+        <div className="flex shrink-0 items-center justify-between gap-1 px-3 pt-1 pb-0.5">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <CryptoIcon ticker={data.ticker} size="sm" />
             <p className="min-w-0 line-clamp-2 break-words text-[11px] font-bold leading-tight sm:text-sm">{data.name}</p>
@@ -643,7 +646,7 @@ export function SignalCard() {
         </div>
 
         {/* زیرنویس هدر (تک‌رنگ) */}
-        <div className="mt-0 flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 px-3 pb-1 text-[9px] leading-3 text-muted-foreground">
+        <div className="mt-0 flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 px-3 pb-0.5 text-[9px] leading-3 text-muted-foreground">
           <span className="num font-medium">{data.ticker}</span>
           <span className="text-border">|</span>
           <span className="num">{tfShort(data.timeframe)}</span>
@@ -671,7 +674,7 @@ export function SignalCard() {
         </div>
 
         {/* بدنه کارت */}
-        <CardContent className={`flex min-h-0 flex-none flex-col overflow-visible px-3 pt-1 pb-2 sm:flex-1 sm:overflow-hidden ${hasThreeTargets ? "space-y-1.5" : "space-y-2"}`}>
+        <CardContent className={`flex min-h-0 flex-none flex-col overflow-visible px-3 pt-1 pb-2 sm:flex-1 sm:overflow-hidden ${hasThreeTargets ? "space-y-1" : "space-y-1.5"}`}>
           
           <div className="shrink-0">
 
@@ -689,7 +692,7 @@ export function SignalCard() {
 
             {isAnalysisUnavailable ? (
               <p className="rounded-md border border-border/30 bg-muted/20 px-2 py-0.5 text-[9px] leading-tight text-muted-foreground mb-0.5">
-                ℹ️ قیمت زنده از تبدیل دریافت می‌شود؛ تحلیل سیگنال و سطوح معاملاتی برای این منبع ارائه نمی‌شود.
+                ℹ️ تبدیل فقط قیمت زنده و عمق بازار را ارائه می‌کند؛ تحلیل و سیگنال مستقل ندارد.
               </p>
             ) : isFallback && (
               <p className="rounded-md border border-border/30 bg-muted/20 px-2 py-0.5 text-[9px] leading-tight text-muted-foreground mb-0.5">
@@ -700,7 +703,7 @@ export function SignalCard() {
 
 
             {/* قیمت و سیگنال */}
-            <div className={`rounded-lg border border-border/25 bg-muted/10 px-2.5 ${isActiveSignal ? "py-2" : "py-2"}`}>
+            <div className={`rounded-lg border border-border/25 bg-muted/10 px-2.5 ${isActiveSignal ? "py-1.5" : "py-1.5"}`}>
               <div className="tm-signal-price-row flex min-w-0 items-center justify-between gap-1 sm:gap-2">
                 <div className="flex w-[58px] min-w-0 shrink-0 flex-col items-start gap-0.5 sm:w-auto sm:min-w-[80px]">
                   {isAnalysisUnavailable ? (
@@ -717,7 +720,7 @@ export function SignalCard() {
                   )}
                 </div>
 
-                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1.2rem,5vw,1.8rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
+                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1.1rem,4.8vw,1.65rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
                   {livePrice > 0 ? formatNumber(livePrice) : "—"}
                 </p>
 
