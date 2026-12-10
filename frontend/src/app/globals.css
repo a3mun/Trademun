@@ -1905,6 +1905,10 @@ body[data-trademun-scene] main select {
   background:
     radial-gradient(ellipse 58% 38% at 50% 12%, rgba(214,173,96,.065), transparent 72%),
     radial-gradient(ellipse 42% 32% at 50% 56%, rgba(38,83,91,.045), transparent 76%);
+  transform: none !important;
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
 }
 .tm-page-atmosphere::after {
   content: "";
@@ -1915,6 +1919,16 @@ body[data-trademun-scene] main select {
     linear-gradient(rgba(148,163,184,.12) 1px, transparent 1px),
     linear-gradient(90deg, rgba(148,163,184,.12) 1px, transparent 1px);
   background-size: 56px 56px;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none !important;
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
 }
 .tm-page-atmosphere > svg,
 .tm-page-atmosphere > canvas,
