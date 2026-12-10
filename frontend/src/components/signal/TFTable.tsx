@@ -153,8 +153,20 @@ export function TFTable() {
             {TIMEFRAMES.map((tf) => {
               const row = data[tf];
               const isActive = tf === timeframe;
-              const isAllowed = allowedTfs.includes(tf);
+              const isWallexUnsupported = source === "wallex" && !["۱ ساعت", "روزانه"].includes(tf);
+              const isAllowed = allowedTfs.includes(tf) && !isWallexUnsupported;
               const isHinting = showDisabledHint === tf;
+
+              if (isWallexUnsupported) {
+                return (
+                  <TableRow key={tf} className={`opacity-40 ${ROW_HEIGHT} border-white/10 cursor-not-allowed`}>
+                    <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
+                    <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
+                      والکس: تایم‌فریم معتبر فقط ۱ ساعت و روزانه
+                    </TableCell>
+                  </TableRow>
+                );
+              }
 
               if (!isAllowed) {
                 return (
@@ -188,7 +200,7 @@ export function TFTable() {
                   <TableRow key={tf} className={`opacity-60 ${ROW_HEIGHT} border-white/10`} onClick={() => handleRowClick(tf)}>
                     <TableCell className="text-right text-[10px] font-medium py-0 text-muted-foreground">{tf}</TableCell>
                     <TableCell colSpan={3} className="text-center text-[9px] text-muted-foreground py-0">
-                      تحلیل سیگنال برای تبدیل ارائه نمی‌شود
+                      {source === "tabdeal" ? "تحلیل سیگنال برای تبدیل ارائه نمی‌شود" : "تحلیل برای این تایم‌فریم ارائه نمی‌شود"}
                     </TableCell>
                   </TableRow>
                 );
