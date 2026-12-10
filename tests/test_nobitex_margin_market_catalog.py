@@ -8,6 +8,7 @@ from services.nobitex_margin_market_catalog import (
     clear_market_catalog_cache,
     evaluate_user_delegation,
     fetch_public_margin_market_catalog,
+    validate_margin_leverage,
 )
 
 
@@ -157,3 +158,67 @@ def test_exchange_network_error_is_not_silently_treated_as_no_markets():
     with pytest.raises(NobitexMarketDataError):
         fetch_public_margin_market_catalog(session=Session(), force_refresh=True)
     clear_market_catalog_cache()
+
+
+
+def test_leverage_must_fit_user_delegation_and_risk_profile():
+    market = {
+        "user_delegation_verified": True,
+        "buy_enabled": True,
+        "sell_enabled": True,
+        "delegation_limits": {
+            "buy": [
+                {"leverage": "1", "limit": "500"},
+                {"leverage": "2", "limit": "1000"},
+                {"leverage": "3", "limit": "1500"},
+                {"leverage": "4", "limit": "2000"},
+                {"leverage": "5", "limit": "2500"},
+            ],
+            "sell": [
+                {"leverage": "3", "limit": "0.5"},
+                {"leverage": "4", "limit": "0"},
+                {"leverage": "5", "limit": "1"},
+            ],
+        },
+    }
+
+    conservative = validate_margin_leverage(
+        market, side="buy", leverage="2", risk_profile="conservative"
+    )
+    assert conservative["valid"] is True
+    assert conservative["delegation_limit"] == "1000"
+    assert conservative["limit_unit"] == "quote_currency"
+    assert conservative["execution_authorized"] is False
+
+    aggressive = validate_margin_leverage(
+        market, side="sell", leverage="5", risk_profile="aggressive"
+    )
+    assert aggressive["valid"] is True
+    assert aggressive["limit_unit"] == "base_currency"
+
+    outside_profile = validate_margin_leverage(
+        market, side="buy", leverage="4", risk_profile="conservative"
+    )
+    assert outside_profile["reason"] == "outside_risk_profile_leverage_range"
+
+    zero_capacity = validate_margin_leverage(
+        market, side="sell", leverage="4", risk_profile="aggressive"
+    )
+    assert zero_capacity["reason"] == "leverage_or_delegation_capacity_unavailable"
+
+
+def test_leverage_fails_closed_without_verified_delegation_or_enabled_side():
+    market = {
+        "user_delegation_verified": False,
+        "buy_enabled": True,
+        "sell_enabled": False,
+        "delegation_limits": {"buy": [{"leverage": "2", "limit": "10"}], "sell": []},
+    }
+    assert validate_margin_leverage(
+        market, side="buy", leverage="2", risk_profile="conservative"
+    )["reason"] == "user_delegation_not_verified"
+
+    market["user_delegation_verified"] = True
+    assert validate_margin_leverage(
+        market, side="sell", leverage="3", risk_profile="aggressive"
+    )["reason"] == "market_side_disabled"
