@@ -116,7 +116,8 @@ def build_signal_report(
     dimensions: dict[str, dict[str, dict[str, Any]]] = {
         key: defaultdict(_new_bucket)
         for key in ("symbol", "timeframe", "confidence", "direction", "strategy",
-                    "symbol_timeframe", "symbol_confidence", "timeframe_confidence")
+                    "symbol_timeframe", "symbol_confidence", "timeframe_confidence",
+                    "symbol_timeframe_confidence")
     }
     overall = _new_bucket()
 
@@ -137,6 +138,7 @@ def build_signal_report(
             "symbol_timeframe": f"{symbol}|{timeframe}",
             "symbol_confidence": f"{symbol}|{confidence}",
             "timeframe_confidence": f"{timeframe}|{confidence}",
+            "symbol_timeframe_confidence": f"{symbol}|{timeframe}|{confidence}",
         }
         for dimension, key in keys.items():
             _add(dimensions[dimension][key], row)
