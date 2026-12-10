@@ -272,7 +272,7 @@ export function SignalCard() {
   }, [data, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, setTfData]);
 
   useEffect(() => {
-    if (!loading) return;
+    if (!loading || isSourceAnalysisUnsupported) return;
     const waitMs = source === "tsetmc" ? 15_000 : 30_000;
     const timer = setTimeout(() => {
       const cached = getTfData(timeframe);
