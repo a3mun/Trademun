@@ -50,7 +50,7 @@ def _safe_wallet_value(value: Any) -> str | None:
     return format(number, "f")
 
 
-def _wallet_snapshot(payload: dict[str, Any]) -> list[dict[str, Any]]:
+def _wallet_snapshot(payload: dict[str, Any], wallet_type: str) -> list[dict[str, Any]]:
     wallets = payload.get("wallets")
     if not isinstance(wallets, list):
         raise TradingBotCredentialError("wallet_response_unavailable")
@@ -63,7 +63,7 @@ def _wallet_snapshot(payload: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         result.append({
             "currency": currency,
-            "type": str(wallet.get("type") or "spot")[:16],
+            "type": wallet_type,
             "active_balance": _safe_wallet_value(wallet.get("activeBalance")),
             "blocked_balance": _safe_wallet_value(wallet.get("blockedBalance")),
             "total_balance": _safe_wallet_value(wallet.get("balance")),
