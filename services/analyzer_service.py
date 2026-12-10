@@ -103,6 +103,13 @@ def _apply_tabdeal_signal_guard(
 
     guarded = dict(output)
     guarded["fallback_signal_available"] = confirmed is not None
+    # Do not let a fresh, unrecorded fallback calculation leak into the
+    # narrative/checklist panels, even when the card itself is neutralized.
+    guarded.update({
+        "deep_analysis": "تحلیل این بخش بر پایه داده نوبیتکس است؛ فقط سیگنال فعال ثبت‌شده در نوبیتکس نمایش داده می‌شود.",
+        "checklist": {},
+        "ai_export": "",
+    })
 
     if confirmed is None:
         guarded.update({
@@ -127,6 +134,17 @@ def _apply_tabdeal_signal_guard(
             "timeframe_viable": None,
             "rr_decay_pct": None,
             "execution_cost": None,
+            "scenarios": [],
+            "reasons": [],
+            "votes_long": 0,
+            "votes_short": 0,
+            "pre_breakout": {},
+            "pre_breakout_score": 0,
+            "is_pre_breakout": False,
+            "pump_score": 0,
+            "dump_score": 0,
+            "pump_warning": "none",
+            "pump_type": "none",
             "action_fa": "سیگنال فعالی در نوبیتکس ثبت نشده است",
             "explanation": "قیمت از تبدیل دریافت می‌شود؛ برای نمایش سیگنال باید همان نماد و تایم‌فریم، سیگنال فعال ثبت‌شده در نوبیتکس داشته باشند.",
         })
