@@ -21,10 +21,10 @@ def market_payload():
                 "buyPositionFeeRate": "0.001",
                 "sellPositionFeeRate": "0.002",
             },
-            "ETHUSDT": {"isActive": True, "maxLeverage": "3"},
-            "BTCIRT": {"isActive": True, "maxLeverage": "5"},
-            "SOLUSDT": {"isActive": False, "maxLeverage": "3"},
-            "PAXGUSDT": {"maxLeverage": "2"},
+            "ETHUSDT": {"srcCurrency": "eth", "dstCurrency": "usdt", "buyEnabled": True, "sellEnabled": True, "maxLeverage": "3"},
+            "BTCIRT": {"srcCurrency": "btc", "dstCurrency": "rls", "buyEnabled": True, "sellEnabled": True, "maxLeverage": "5"},
+            "SOLUSDT": {"srcCurrency": "sol", "dstCurrency": "usdt", "buyEnabled": False, "sellEnabled": False, "maxLeverage": "3"},
+            "PAXGUSDT": {"srcCurrency": "paxg", "dstCurrency": "usdt", "maxLeverage": "2"},
         },
     }
 
@@ -32,11 +32,11 @@ def market_payload():
 def pool_payload():
     return {
         "status": "ok",
-        "pools": [
-            {"currency": "BTC", "isActive": True},
-            {"currency": "ETH", "isActive": False},
-            {"currency": "SOL", "isActive": True},
-        ],
+        "pools": {
+            "btc": {"capacity": "30", "filledCapacity": "28.5"},
+            "eth": {"capacity": "160", "filledCapacity": "160"},
+            "sol": {"capacity": "5000", "filledCapacity": "1000"},
+        },
     }
 
 
@@ -47,10 +47,13 @@ def test_catalog_filters_quote_and_normalizes_market_metadata():
     by_symbol = {row["symbol"]: row for row in report["markets"]}
     assert "BTCIRT" not in by_symbol
     assert by_symbol["BTCUSDT"]["max_leverage"] == "5"
-    assert by_symbol["BTCUSDT"]["buy_position_fee_rate"] == "0.001"
+    assert by_symbol["BTCUSDT"]["daily_position_fee_rate"] == "0.001"
+    assert by_symbol["BTCUSDT"]["buy_enabled"] is True
+    assert by_symbol["BTCUSDT"]["sell_enabled"] is True
     assert by_symbol["BTCUSDT"]["pool_status"] == "active"
+    assert by_symbol["BTCUSDT"]["pool_available_capacity"] == "1.5"
     assert by_symbol["BTCUSDT"]["public_market_gate_passed"] is True
-    assert by_symbol["ETHUSDT"]["pool_status"] == "inactive"
+    assert by_symbol["ETHUSDT"]["pool_status"] == "exhausted"
     assert by_symbol["ETHUSDT"]["public_market_gate_passed"] is False
     assert by_symbol["SOLUSDT"]["market_active"] is False
     assert by_symbol["SOLUSDT"]["public_market_gate_passed"] is False
@@ -61,7 +64,7 @@ def test_catalog_filters_quote_and_normalizes_market_metadata():
 def test_missing_pool_match_fails_closed():
     report = build_margin_market_catalog(
         {"status": "ok", "markets": {"XAUTUSDT": {"isActive": True}}},
-        {"status": "ok", "pools": [{"currency": "BTC", "isActive": True}]},
+        {"status": "ok", "pools": {"btc": {"capacity": "10", "filledCapacity": "2"}}},
     )
     row = report["markets"][0]
     assert row["pool_status"] == "unknown"
@@ -92,6 +95,7 @@ def test_user_delegation_is_separate_and_requires_both_sides():
 
     assert checked["user_delegation_verified"] is True
     assert checked["user_tradeable"] is True
+    assert checked["user_tradeable_sides"] == ["buy"]
     assert checked["delegation_limits"]["buy"][0]["leverage"] == "2"
     assert checked["execution_authorized"] is False
 
@@ -100,7 +104,7 @@ def test_missing_or_failed_user_delegation_fails_closed():
     market = {"public_market_gate_passed": True}
     assert evaluate_user_delegation(market, None)["user_tradeable"] is False
     assert evaluate_user_delegation(
-        market, {"status": "ok", "data": {"buy": []}}
+        market, {"status": "ok", "limits": {"buy": []}}
     )["user_delegation_verified"] is False
     assert evaluate_user_delegation(
         market, {"status": "failed"}
