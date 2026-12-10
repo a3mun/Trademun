@@ -16,6 +16,11 @@ from api.deps import rate_limit, rate_limit_for
 from api.models import User
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
+from services.nobitex_margin_market_catalog import (
+    NobitexMarketDataError,
+    evaluate_user_delegation,
+    fetch_public_margin_market_catalog,
+)
 from services.trading_bot_credentials import (
     TradingBotCredentialError,
     build_nobitex_client_for_user,
@@ -154,6 +159,94 @@ def get_wallet_snapshot(
         "provider": "nobitex",
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "wallets": wallets,
+    }
+
+
+@router.get("/account/margin-markets")
+def get_margin_market_capabilities(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Read-only shortlist of margin markets and this account's delegation limits."""
+    rate_limit_for(request, "trading_bot_margin_markets_ip", limit=6, window_sec=3600)
+    rate_limit(f"trading_bot_margin_markets_user:{user.id}", limit=1, window_sec=60)
+
+    candidate_symbols = (
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT",
+        "XRPUSDT",
+        "XAUTUSDT",
+        "PAXGUSDT",
+    )
+    try:
+        client = build_nobitex_client_for_user(session, user_id=user.id)
+        catalog = fetch_public_margin_market_catalog()
+        market_rows = catalog.get("markets")
+        if not isinstance(market_rows, list):
+            raise NobitexMarketDataError("nobitex_market_metadata_unavailable")
+        by_symbol = {
+            str(row.get("symbol") or "").upper(): row
+            for row in market_rows
+            if isinstance(row, dict) and row.get("symbol")
+        }
+        result = []
+        for symbol in candidate_symbols:
+            public_market = by_symbol.get(symbol)
+            if public_market is None:
+                result.append({
+                    "symbol": symbol,
+                    "market_supported": False,
+                    "market_active": False,
+                    "buy_enabled": False,
+                    "sell_enabled": False,
+                    "pool_status": "not_listed",
+                    "public_market_gate_passed": False,
+                    "user_delegation_verified": False,
+                    "user_tradeable": False,
+                    "user_tradeable_sides": [],
+                    "user_max_leverage_by_side": {"buy": None, "sell": None},
+                    "delegation_status": "market_not_listed",
+                    "execution_authorized": False,
+                })
+                continue
+
+            if public_market.get("public_market_gate_passed") is not True:
+                evaluated = evaluate_user_delegation(
+                    public_market,
+                    {"status": "failed", "code": "public_market_gate_closed"},
+                )
+                evaluated["delegation_status"] = "not_requested_public_gate_closed"
+                result.append(evaluated)
+                continue
+
+            try:
+                delegation = client.get_delegation_limit(symbol)
+                evaluated = evaluate_user_delegation(public_market, delegation)
+            except (NobitexApiKeyError, TradingBotCredentialError, CredentialEncryptionError) as exc:
+                evaluated = evaluate_user_delegation(public_market, None)
+                evaluated["delegation_status"] = "read_failed"
+                evaluated["delegation_error"] = str(exc)[:80]
+            evaluated["execution_authorized"] = False
+            result.append(evaluated)
+
+        mark_nobitex_verified(session, user_id=user.id)
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except NobitexMarketDataError:
+        raise HTTPException(status_code=502, detail="margin_market_catalog_unavailable") from None
+    except Exception:
+        logger.error("[TradingBot] Margin market capability read failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=502, detail="margin_market_capabilities_unavailable") from None
+
+    return {
+        "ok": True,
+        "provider": "nobitex",
+        "quote_currency": catalog.get("quote_currency", "USDT"),
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "markets": result,
+        "execution_authorized": False,
     }
 
 
