@@ -10,8 +10,8 @@ This branch prepares a performance and mobile-stability pass on top of
 - Removed the global PageAtmosphere component and its route-tracking effect; the
   application now uses the existing solid navy page background.
 - Removed unused page-wide atmosphere, grid, candle, coin, neural-mesh, and footer
-  decoration CSS. The global stylesheet was reduced from 54.6 KB to about 11.5 KB
-  (roughly 79%) while retaining the dedicated login illustration, market icon
+  decoration CSS. The global stylesheet was reduced from 54.6 KB to about 9.9 KB
+  (roughly 82%) while retaining the dedicated login illustration, market icon
   treatment, sticky header, and compact footer surface.
 - Reduced the SignalCard quote fallback polling interval from 5 seconds to 15 seconds.
 - Increased mobile SignalCard live-price typography and chart height.
@@ -33,8 +33,8 @@ This branch prepares a performance and mobile-stability pass on top of
 
 ## Automated validation
 
-GitHub Actions runs ESLint on the touched files without known repository-wide
-legacy lint failures, then runs the production Next.js build. The existing
+GitHub Actions runs ESLint on the audited files without known legacy lint debt,
+then runs the production Next.js build, which also performs the project TypeScript check. The existing
 repository-wide lint command currently reports unrelated pre-existing violations
 in other files and in untouched sections of older components; those are not silently
 treated as passing.
