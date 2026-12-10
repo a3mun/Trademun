@@ -13,7 +13,7 @@ from services.nobitex_api_key_client import NobitexApiKeyClient, NobitexApiKeyEr
 from services.trading_bot_credential_crypto import encrypt_private_key, decrypt_private_key
 
 
-ALLOWED_STORED_PERMISSIONS = frozenset({"READ"})
+ALLOWED_STORED_PERMISSIONS = frozenset({"READ", "WALLET_TRANSFER"})
 
 
 class TradingBotCredentialError(RuntimeError):
@@ -82,8 +82,9 @@ def register_nobitex_credential(
         raise TradingBotCredentialError("private_key_required")
     normalized_permissions = _normalize_permissions(permissions)
 
-    # The client is intentionally limited to READ + optional internal transfer.
-    # No TRADE permission or order endpoint can be enabled in this stage.
+    # Only READ calls are available during connection verification. The
+    # optional WALLET_TRANSFER scope is stored server-side for the later,
+    # separately gated manual-transfer flow; it does not enable trade orders.
     try:
         client = client_factory(
             public_key,
@@ -94,7 +95,6 @@ def register_nobitex_credential(
     except NobitexApiKeyError as exc:
         raise TradingBotCredentialError(str(exc)) from None
     except Exception:
-        # Never propagate transport/library exception text; it may contain request data.
         raise TradingBotCredentialError("nobitex_key_verification_failed") from None
 
     encrypted = encrypt_private_key(
