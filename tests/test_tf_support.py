@@ -57,16 +57,12 @@ class TestChecksAreConstraintsNotWhitelist:
             for tf in TF_NAMES:
                 assert is_ohlcv_supported(tf, src) is True, f"{src}/{tf}"
 
-    def test_wallex_only_30m_blocked(self):
-        """
-        🔴 اصلاح کلیدی: والکس فقط «۳۰ دقیقه» را قطعاً ندارد.
-        بقیه باید اجازه‌ی درخواست بگیرند (پشتیبانی per-نماد).
-        """
-        assert is_ohlcv_supported("۳۰ دقیقه", "wallex") is False
-        for tf in ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۱ ساعت", "روزانه"]:
-            assert is_ohlcv_supported(tf, "wallex") is True, (
-                f"والکس {tf} نباید قطعاً مسدود شود"
-            )
+    def test_wallex_only_hourly_and_daily_are_supported(self):
+        """در تریدمون تحلیل والکس فقط برای ۱ ساعت و روزانه مجاز است."""
+        for tf in ["۱ ساعت", "روزانه"]:
+            assert is_ohlcv_supported(tf, "wallex") is True, tf
+        for tf in ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]:
+            assert is_ohlcv_supported(tf, "wallex") is False, tf
 
     def test_tsetmc_only_daily(self):
         assert is_ohlcv_supported("روزانه", "tsetmc") is True
@@ -88,20 +84,13 @@ class TestChecksAreConstraintsNotWhitelist:
             "منبع ناشناخته باید False بدهد"
         )
 
-    def test_5m_not_blocked_anywhere(self):
-        """
-        🔴 رگرسیون هدف: «۵ دقیقه» قبلاً در والکس مسدود می‌شد.
-        الان باید اجازه بگیرد.
-        """
-        for src in ("nobitex", "bitpin", "wallex"):
+    def test_5m_supported_only_on_sources_that_offer_it(self):
+        for src in ("nobitex", "bitpin"):
             assert is_ohlcv_supported("۵ دقیقه", src) is True, src
+        assert is_ohlcv_supported("۵ دقیقه", "wallex") is False
 
-    def test_15m_not_blocked_in_wallex(self):
-        """
-        🔴 رگرسیون هدف: «۱۵ دقیقه» در والکس هرگز نباید
-        در لایه‌ی پشتیبانی مسدود شود (تصمیم با پاسخ API است).
-        """
-        assert is_ohlcv_supported("۱۵ دقیقه", "wallex") is True
+    def test_15m_blocked_for_wallex(self):
+        assert is_ohlcv_supported("۱۵ دقیقه", "wallex") is False
 
     def test_unknown_source_and_tf(self):
         assert is_ohlcv_supported("۵ دقیقه", "ناشناخته") is False
