@@ -268,15 +268,8 @@ def get_margin_market_capabilities(
                 })
                 continue
 
-            if public_market.get("public_market_gate_passed") is not True:
-                evaluated = evaluate_user_delegation(
-                    public_market,
-                    {"status": "failed", "code": "public_market_gate_closed"},
-                )
-                evaluated["delegation_status"] = "not_requested_public_gate_closed"
-                result.append(evaluated)
-                continue
-
+            # Read account delegation independently from public pool metadata.
+            # Pool matching can be incomplete; do not misreport account limits as absent.
             try:
                 delegation = client.get_delegation_limit(symbol)
                 evaluated = evaluate_user_delegation(public_market, delegation)
