@@ -1884,3 +1884,65 @@ body[data-trademun-scene] main select {
   .tm-footer-brain-signals { animation: none !important; }
   .tm-footer-brain-field { opacity: .68; }
 }
+
+
+/* ============================================================
+   Performance baseline v2.1.1 — static, low-cost page atmosphere
+   ============================================================ */
+.tm-page-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  background: #030912 !important;
+}
+.tm-page-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 58% 38% at 50% 12%, rgba(214,173,96,.065), transparent 72%),
+    radial-gradient(ellipse 42% 32% at 50% 56%, rgba(38,83,91,.045), transparent 76%);
+}
+.tm-page-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .13;
+  background-image:
+    linear-gradient(rgba(148,163,184,.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148,163,184,.12) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 42%, #000 8%, transparent 82%);
+}
+.tm-page-atmosphere > svg,
+.tm-page-atmosphere > canvas,
+.tm-depth-vector-layer,
+.tm-home-depth-grid,
+.tm-scene-drawing,
+.tm-neural-mesh,
+.tm-nebula-layer,
+.tm-orbit-layer,
+.tm-dust-layer,
+.tm-starfield,
+.tm-floating-candles,
+.tm-coin-bubbles,
+.tm-footer-neural,
+.tm-footer-brain-outline,
+.tm-footer-neural-links,
+.tm-footer-neural-pulses,
+.tm-footer-neural-nodes,
+.tm-footer-neural-facets {
+  display: none !important;
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+@media (max-width: 640px) {
+  .tm-page-atmosphere::after {
+    opacity: .09;
+    background-size: 64px 64px;
+  }
+}
