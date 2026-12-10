@@ -41,6 +41,12 @@ type MarginPositionRow = {
   liquidationPrice?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null;
 };
 
+type MarginPositionRow = {
+  id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
+  collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
+  liquidationPrice?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null;
+};
+
 type MarginMarketRow = {
   symbol: string;
   market_supported: boolean;
@@ -128,7 +134,7 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
 export function TradingBotPanel() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
-  const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);\n  const [positions, setPositions] = useState<MarginPositionRow[]>([]);\n  const [positionsLoading, setPositionsLoading] = useState(false);
+  const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);\n  const [positions, setPositions] = useState<MarginPositionRow[]>([]);\n  const [positionsLoading, setPositionsLoading] = useState(false);\n  const [positions, setPositions] = useState<MarginPositionRow[]>([]);\n  const [positionsLoading, setPositionsLoading] = useState(false);
   const [publicKey, setPublicKey] = useState("");
   const [privateKey, setPrivateKey] = useState("");
   const [loading, setLoading] = useState(true);
@@ -163,6 +169,19 @@ export function TradingBotPanel() {
     } finally {
       setWalletLoading(false);
     }
+  }, [token, authHeaders]);
+
+  const loadPositions = useCallback(async () => {
+    if (!token) return;
+    setPositionsLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/positions`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPositions(Array.isArray(payload.positions) ? payload.positions : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت موقعیت‌های باز انجام نشد.");
+    } finally { setPositionsLoading(false); }
   }, [token, authHeaders]);
 
   const loadPositions = useCallback(async () => {
@@ -466,6 +485,31 @@ export function TradingBotPanel() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div><h3 className="text-sm font-bold text-white">موقعیت‌های باز تعهدی</h3><p className="mt-1 text-[10px] text-slate-500">اطلاعات مستقیم از نوبیتکس؛ فقط خواندنی</p></div>
+          <Button type="button" onClick={() => void loadPositions()} disabled={!connection?.connected || positionsLoading} variant="outline" className="h-9 border-white/10 text-xs text-white">
+            {positionsLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} به‌روزرسانی
+          </Button>
+        </div>
+        {!connection?.connected ? <p className="rounded-xl border border-dashed border-white/10 bg-[#0b1620] p-3 text-[10px] text-slate-500">برای مشاهده موقعیت‌ها ابتدا حساب نوبیتکس را متصل کنید.</p>
+        : positionsLoading && positions.length === 0 ? <div className="flex min-h-20 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" /></div>
+        : positions.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 bg-[#0b1620] p-3 text-[10px] text-slate-400">در پاسخ فعلی نوبیتکس موقعیت باز فعالی دریافت نشد. این بخش موجودی کیف‌پول تعهدی را نشان نمی‌دهد.</p>
+        : <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">{positions.map((position) => (
+          <div key={position.id} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-xs font-bold text-white" dir="ltr">{position.srcCurrency}/{position.dstCurrency}</span><span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] font-bold text-emerald-300">{position.side === "buy" ? "خرید تعهدی" : "فروش تعهدی"} · {position.status}</span></div>
+            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[10px]">
+              <div><span className="text-slate-500">اهرم</span><p className="mt-1 text-white" dir="ltr">{position.leverage ?? "نامشخص"}x</p></div>
+              <div><span className="text-slate-500">وجه تضمین</span><p className="mt-1 text-white" dir="ltr">{displayAmount(position.collateral ?? null)} {position.dstCurrency}</p></div>
+              <div><span className="text-slate-500">قیمت ورود</span><p className="mt-1 text-white" dir="ltr">{displayAmount(position.entryPrice ?? null)}</p></div>
+              <div><span className="text-slate-500">قیمت لیکوئید</span><p className="mt-1 text-amber-200" dir="ltr">{displayAmount(position.liquidationPrice ?? null)}</p></div>
+              <div><span className="text-slate-500">سود/زیان شناور</span><p className="mt-1 text-white" dir="ltr">{displayAmount(position.unrealizedPNL ?? null)} {position.dstCurrency}</p></div>
+              <div><span className="text-slate-500">درصد سود/زیان</span><p className="mt-1 text-white" dir="ltr">{position.unrealizedPNLPercent ?? "نامشخص"}%</p></div>
+            </div>
+          </div>
+        ))}</div>}
       </div>
 
       <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
