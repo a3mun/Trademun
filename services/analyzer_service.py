@@ -85,13 +85,22 @@ def _apply_tabdeal_signal_guard(
     if output.get("source_requested", output.get("source")) != "tabdeal" or not output.get("is_fallback"):
         return output
 
-    confirmed = _find_active_nobitex_signal(
-        ticker=ticker,
-        tf_name=tf_name,
-        market_type=market_type,
-        risk_profile=risk_profile,
-        strategy=strategy,
-    )
+    try:
+        confirmed = _find_active_nobitex_signal(
+            ticker=ticker,
+            tf_name=tf_name,
+            market_type=market_type,
+            risk_profile=risk_profile,
+            strategy=strategy,
+        )
+    except Exception:
+        logger.exception(
+            "[Analyzer] Could not verify active Nobitex signal for Tabdeal fallback: %s/%s",
+            ticker,
+            tf_name,
+        )
+        confirmed = None
+
     guarded = dict(output)
     guarded["fallback_signal_available"] = confirmed is not None
 
