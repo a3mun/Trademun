@@ -45,18 +45,18 @@
 
 /* ═══ utilities سفارشی ═══ */
 @layer utilities {
-  .font-display {.font-display
+  .font-display {
     font-family: var(--font-lalezar), var(--font-vazirmatn), system-ui, sans-serif;
     letter-spacing: 0.02em;
   }
 }
 
 /* ═══ Base ═══ */
-* {*
+* {
   border-color: var(--color-border);
 }
 
-html {html
+html {
   max-width: 100%;
   overflow-x: clip;
   color-scheme: dark;
@@ -64,7 +64,7 @@ html {html
   scroll-padding-top: 5rem;
 }
 
-body {body
+body {
   max-width: 100%;
   overflow-x: clip;
   background: var(--color-background);
@@ -73,26 +73,26 @@ body {body
 }
 
 /* ═══ Scrollbar ═══ */
-::-webkit-scrollbar {::-webkit-scrollbar
+::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-::-webkit-scrollbar-track {::-webkit-scrollbar-track
+::-webkit-scrollbar-track {
   background: transparent;
 }
 
-::-webkit-scrollbar-thumb {::-webkit-scrollbar-thumb
+::-webkit-scrollbar-thumb {
   background: #1e293b;
   border-radius: 4px;
 }
 
-::-webkit-scrollbar-thumb:hover {::-webkit-scrollbar-thumb:hover
+::-webkit-scrollbar-thumb:hover {
   background: #d6ad6060;
 }
 
 /* ═══ اعداد فارسی/انگلیسی ═══ */
-.num {.num
+.num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
@@ -108,7 +108,7 @@ body {body
   }
 }
 
-.pulse-green {.pulse-green
+.pulse-green {
   animation: pulse-green 2s ease-in-out infinite;
 }
 
@@ -123,7 +123,7 @@ body {body
   }
 }
 
-.fade-in {.fade-in
+.fade-in {
   animation: fade-in 0.3s ease-out;
 }
 
@@ -137,7 +137,7 @@ body {body
   }
 }
 
-.animate-shimmer {.animate-shimmer
+.animate-shimmer {
   animation: shimmer 1.5s infinite;
 }
 
@@ -146,28 +146,28 @@ body {body
    AI Analysis — Custom Scrollbar
    ═══════════════════════════════════════════════════════════ */
 
-.custom-scrollbar {.custom-scrollbar
+.custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: #8c6b36 transparent;
   scrollbar-gutter: stable;
 }
 
-.custom-scrollbar::-webkit-scrollbar {.custom-scrollbar::-webkit-scrollbar
+.custom-scrollbar::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {.custom-scrollbar::-webkit-scrollbar-track
+.custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
   margin-block: 5px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {.custom-scrollbar::-webkit-scrollbar-thumb
+.custom-scrollbar::-webkit-scrollbar-thumb {
   background: #8c6b36;
   border-radius: 20px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {.custom-scrollbar::-webkit-scrollbar-thumb:hover
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #fff0bd;
 }
 
@@ -176,25 +176,13 @@ body {body
    Trademun — minimal page identity
    ═══════════════════════════════════════════════════════════ */
 
-body {body
+body {
   isolation: isolate;
   min-height: 100vh;
   background: #030712;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-.tm-login-market-chart .tm-login-growth-line {.tm-login-market-chart .tm-login-growth-line
+.tm-login-market-chart .tm-login-growth-line {
   stroke: #c5b184;
   stroke-width: 2;
   stroke-dasharray: 1100;
@@ -202,19 +190,19 @@ body {body
   animation: tm-login-line-rise 7s ease-in-out infinite;
 }
 
-.tm-login-market-chart .tm-login-growth-point {.tm-login-market-chart .tm-login-growth-point
+.tm-login-market-chart .tm-login-growth-point {
   fill: #d6ad60;
   opacity: 0;
   animation: tm-login-point-pulse 7s ease-in-out infinite;
 }
 
-.tm-login-market-chart .tm-login-candle {.tm-login-market-chart .tm-login-candle
+.tm-login-market-chart .tm-login-candle {
   transform-box: fill-box;
   transform-origin: center bottom;
   animation: tm-login-candle-wave 5.8s ease-in-out infinite alternate;
 }
 
-.tm-login-market-chart .tm-login-candle-b {.tm-login-market-chart .tm-login-candle-b
+.tm-login-market-chart .tm-login-candle-b {
   animation-duration: 6.7s;
   animation-delay: -2.4s;
 }
@@ -236,32 +224,13 @@ body {body
   100% { transform: scaleY(0.88); }
 }
 
- 
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-.tm-glass-header {.tm-glass-header
+.tm-glass-header {
   background: rgba(5, 17, 24, 0.985);
   border-color: rgba(255, 255, 255, 0.065);
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.14);
 }
 
-.tm-glass-footer {.tm-glass-footer
+.tm-glass-footer {
   position: relative;
   isolation: isolate;
   background: rgba(5, 17, 24, 0.96);
@@ -274,113 +243,51 @@ body {body
 .tm-glass-footer a,
 .tm-glass-footer p,
 .tm-glass-footer h4,
-.tm-glass-footer span {.tm-glass-footer a,
-.tm-glass-footer p,
-.tm-glass-footer h4,
-.tm-glass-footer span
+.tm-glass-footer span {
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.24);
 }
 
-.tm-glass-footer a:hover {.tm-glass-footer a:hover
+.tm-glass-footer a:hover {
   text-shadow: none;
 }
 
-
-
 @media (prefers-reduced-motion: reduce) {
-  html {html scroll-behavior: auto; }
-  
-  .tm-scene-motion, .tm-home-depth-grid,
+  html { scroll-behavior: auto; }
   .tm-login-market-chart .tm-login-growth-line,
-  .tm-login-market-chart .tm-login-growth-point,
-  .tm-login-market-chart .tm-login-candle {.tm-login-market-chart .tm-login-growth-line,
 .tm-login-market-chart .tm-login-growth-point,
-.tm-login-market-chart .tm-login-candle
+.tm-login-market-chart .tm-login-candle {
     animation: none !important;
   }
-  .tm-login-market-chart .tm-login-growth-line {.tm-login-market-chart .tm-login-growth-line stroke-dashoffset: 0; opacity: 0.85; }
-  .tm-login-market-chart .tm-login-growth-point {.tm-login-market-chart .tm-login-growth-point opacity: 0.8; }
+  .tm-login-market-chart .tm-login-growth-line { stroke-dashoffset: 0; opacity: 0.85; }
+  .tm-login-market-chart .tm-login-growth-point { opacity: 0.8; }
 }
-
-
-/* Trademun cosmic environment v2 — layered, restrained, scroll-aware. */
-
-
-
-
-
-
-
-
-
-
-
-
-.tm-glass-header {.tm-glass-header
+.tm-glass-header {
   background: rgba(5, 17, 24, .91);
   border-color: rgba(255,255,255,.07);
   box-shadow: 0 6px 22px rgba(0,0,0,.2);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
-.tm-glass-footer {.tm-glass-footer
+.tm-glass-footer {
   position: relative;
   isolation: isolate;
   background: rgba(5, 17, 24, .94);
   border-color: rgba(214,173,96,.16);
   box-shadow: 0 -10px 28px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.04);
 }
-
-
-
-
-
-
-/* Keep compact component typography local to each component. */
-
-/* Restrained cosmic depth: soft nebula layers stay behind all readable content. */
-
-
-
-
-
-
-/* v3 spatial scene: visible perspective, layered parallax, lightweight SVG motion */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-.tm-market-symbol-icon {.tm-market-symbol-icon
+.tm-market-symbol-icon {
   filter: drop-shadow(0 0 2px rgba(125,181,173,.32)) drop-shadow(0 0 5px rgba(214,173,96,.14));
   transition: filter 180ms ease, transform 180ms ease;
 }
-button:hover .tm-market-symbol-icon {button:hover .tm-market-symbol-icon
+button:hover .tm-market-symbol-icon {
   filter: drop-shadow(0 0 4px rgba(125,181,173,.48)) drop-shadow(0 0 8px rgba(214,173,96,.22));
 }
 @media (max-width: 640px) {
-  
-  
-  
-  
-  
-  
-  .tm-market-symbol-icon {.tm-market-symbol-icon filter: drop-shadow(0 0 2px rgba(125,181,173,.24)); }
+  .tm-market-symbol-icon { filter: drop-shadow(0 0 2px rgba(125,181,173,.24)); }
 }
 
-
 /* Preserve the original coin artwork while removing dark image plates and adding a fine edge light. */
-img.tm-market-symbol-icon {img.tm-market-symbol-icon
+img.tm-market-symbol-icon {
   background: transparent !important;
   mix-blend-mode: screen;
   opacity: .94;
@@ -392,7 +299,7 @@ img.tm-market-symbol-icon {img.tm-market-symbol-icon
     drop-shadow(0 0 5px rgba(214,173,96,.30));
   transition: filter 180ms ease, transform 180ms ease, opacity 180ms ease;
 }
-button:hover img.tm-market-symbol-icon {button:hover img.tm-market-symbol-icon
+button:hover img.tm-market-symbol-icon {
   opacity: 1;
   transform: scale(1.06);
   filter:
@@ -402,52 +309,20 @@ button:hover img.tm-market-symbol-icon {button:hover img.tm-market-symbol-icon
     drop-shadow(0 0 3px rgba(125,181,173,.68))
     drop-shadow(0 0 8px rgba(214,173,96,.42));
 }
-
-
-/* Minimal, scroll-responsive atmosphere: solid base + page-specific line art. */
-
-
-
-
-
 .tm-market-symbol-icon,
-img.tm-market-symbol-icon {.tm-market-symbol-icon,
-img.tm-market-symbol-icon
+img.tm-market-symbol-icon {
   filter: none !important;
   mix-blend-mode: normal !important;
   box-shadow: none !important;
   transition: none !important;
 }
 .tm-glass-header,
-.tm-glass-footer {.tm-glass-header,
-.tm-glass-footer
+.tm-glass-footer {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-
-
-
-
-
-/* Trademun design system — restrained dark neumorphism + spatial line art. */
-
-
-
-
-
-
-
-
-
-
-/* One consistent soft-raised / inset surface language across cards and panels. */
-
-
-
-
 .tm-glass-header,
-.tm-glass-footer {.tm-glass-header,
-.tm-glass-footer
+.tm-glass-footer {
   box-shadow: 4px 4px 12px rgba(0,0,0,.25),
     -3px -3px 10px rgba(35,53,67,.08),
     inset 0 1px 0 rgba(255,255,255,.035) !important;
@@ -456,63 +331,61 @@ img.tm-market-symbol-icon
 }
 
 
-
-
 /* Mobile-first fit pass: keep overlays opaque and prevent narrow dashboard grids from colliding. */
-.tm-sticky-mini-header {.tm-sticky-mini-header
+.tm-sticky-mini-header {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .28) !important;
 }
 
 @media (max-width: 360px) {
-  [data-responsive-scope="admin"] {[data-responsive-scope="admin"]
+  [data-responsive-scope="admin"] {
     width: 100%;
     max-width: 100%;
     overflow-x: clip;
   }
-  [data-responsive-scope="admin"] main {[data-responsive-scope="admin"] main
+  [data-responsive-scope="admin"] main {
     width: 100%;
     min-width: 0;
     padding-left: .75rem;
     padding-right: .75rem;
   }
-  [data-responsive-scope="admin"] .grid-cols-2 {[data-responsive-scope="admin"] .grid-cols-2
+  [data-responsive-scope="admin"] .grid-cols-2 {
     grid-template-columns: minmax(0, 1fr);
   }
-  [data-responsive-scope="admin"] .grid-cols-2 > * {[data-responsive-scope="admin"] .grid-cols-2 > *
+  [data-responsive-scope="admin"] .grid-cols-2 > * {
     min-width: 0;
     max-width: 100%;
   }
-  [data-responsive-scope="subscription"] .grid-cols-2 {[data-responsive-scope="subscription"] .grid-cols-2
+  [data-responsive-scope="subscription"] .grid-cols-2 {
     grid-template-columns: minmax(0, 1fr);
   }
-  [data-responsive-scope="subscription"] .grid-cols-2 > * {[data-responsive-scope="subscription"] .grid-cols-2 > *
+  [data-responsive-scope="subscription"] .grid-cols-2 > * {
     min-width: 0;
     max-width: 100%;
   }
-  [data-responsive-scope="dashboard"] main {[data-responsive-scope="dashboard"] main
+  [data-responsive-scope="dashboard"] main {
     min-width: 0;
   }
-  [data-responsive-scope="market"] main {[data-responsive-scope="market"] main
+  [data-responsive-scope="market"] main {
     min-width: 0;
   }
 }
 
 @media (max-width: 380px) {
-  [data-signal-card] {[data-signal-card]
+  [data-signal-card] {
     min-width: 0;
     max-width: 100%;
   }
-  [data-signal-card] .tm-signal-price-row {[data-signal-card] .tm-signal-price-row
+  [data-signal-card] .tm-signal-price-row {
     gap: .25rem;
   }
-  [data-signal-card] .tm-signal-price {[data-signal-card] .tm-signal-price
+  [data-signal-card] .tm-signal-price {
     min-width: 0;
     font-size: clamp(1rem, 4.3vw, 1.12rem);
     letter-spacing: -.035em;
   }
-  [data-signal-card] .tm-signal-pill {[data-signal-card] .tm-signal-pill
+  [data-signal-card] .tm-signal-pill {
     padding-left: .3rem;
     padding-right: .3rem;
   }
@@ -520,7 +393,7 @@ img.tm-market-symbol-icon
 
 
 /* Final UX pass: opaque, readable sticky header (no glass bleed-through). */
-.tm-glass-header {.tm-glass-header
+.tm-glass-header {
   background: #06121b !important;
   background-color: #06121b !important;
   -webkit-backdrop-filter: none !important;
@@ -528,36 +401,7 @@ img.tm-market-symbol-icon
   border-bottom-color: rgba(214, 173, 96, 0.16) !important;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38), inset 0 -1px 0 rgba(255,255,255,.025);
 }
-
-/* Floating market candles: three depth planes, intentionally subtle. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-/* Quiet market atmosphere: floating candles and sparse gold coin orbs only. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-.tm-coin-plane {.tm-coin-plane
+.tm-coin-plane {
   fill: none;
   stroke: rgba(214,173,96,.58);
   stroke-width: 1.25;
@@ -565,209 +409,58 @@ img.tm-market-symbol-icon
   transform-origin: center;
   will-change: transform, opacity;
 }
-.tm-coin-plane--far {.tm-coin-plane--far
+.tm-coin-plane--far {
   opacity: .12;
   stroke-width: 1;
   animation: tm-coin-drift-far 62s ease-in-out infinite alternate;
 }
-.tm-coin-plane--near {.tm-coin-plane--near
+.tm-coin-plane--near {
   opacity: .16;
   animation: tm-coin-drift-near 48s ease-in-out infinite alternate;
 }
-
-
 @media (max-width: 640px) {
-  
-  
-  
-  .tm-coin-plane--far {.tm-coin-plane--far opacity: .075; }
-  .tm-coin-plane--near {.tm-coin-plane--near opacity: .095; }
+  .tm-coin-plane--far { opacity: .075; }
+  .tm-coin-plane--near { opacity: .095; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tm-floating-candles .candle-plane,
-  .tm-coin-plane {.tm-coin-plane
+  .tm-coin-plane {
     animation: none !important;
     will-change: auto;
   }
 }
-
-
-/* Page-specific technical line art + a restrained neural-network motif. */
-
-
 @keyframes tm-scene-breathe {
   from { transform: translate3d(-4px, 3px, 0) scale(.985); }
   to { transform: translate3d(5px, -5px, 0) scale(1.015); }
 }
-
-
-
-@keyframes tm-neural-flow {
-  to { stroke-dashoffset: -130; }
-}
-@keyframes tm-neural-pulse {
-  from { opacity: .42; }
-  to { opacity: .82; }
-}
-
-/* Slightly stronger depth separation without increasing visual density. */
-
-
-
-
-
-
-.tm-coin-plane--far {.tm-coin-plane--far animation-duration: 50s; }
-.tm-coin-plane--near {.tm-coin-plane--near animation-duration: 38s; }
-
-
-
+.tm-coin-plane--far { animation-duration: 50s; }
+.tm-coin-plane--near { animation-duration: 38s; }
 
 
 /* Responsive polygonal neural mesh for the compact footer. */
-.tm-compact-footer {.tm-compact-footer
+.tm-compact-footer {
   isolation: isolate;
   background: rgba(5, 17, 24, .76);
 }
 
 
-
-
-
-
-
-
-
-
-
-
 /* Full-width market network: low-contrast geometry with restrained gold signal flow. */
-.tm-compact-footer {.tm-compact-footer
+.tm-compact-footer {
   isolation: isolate;
   background: rgba(5, 17, 24, .92);
 }
 
 
-
-
-
-
-
-
-
-
-
-
 /* Final footer calibration: preserve the shared surface tone and use a finer tiled network. */
-.tm-compact-footer {.tm-compact-footer
+.tm-compact-footer {
   background: rgba(5, 17, 24, .94);
 }
-
-
-
-
-
-
 
 
 /* Footer neural motif — one centered hexagon with a few fading triangular branches. */
-.tm-compact-footer {.tm-compact-footer
+.tm-compact-footer {
   background: rgba(5, 17, 24, .94);
 }
 
 
-
-
-
-
-
-
-
 /* Footer network refinement — expand the central hexagon outward, then fade to clear edges. */
-.tm-compact-footer {.tm-compact-footer background: rgba(5, 17, 24, .94); }
-
-
-
-
-
-
-
-
- 
-/* Final responsive footer tuning: a clearer central neuron and a wider mobile composition. */
-
-
-
-
-
-
-
-/* Footer neural lattice — distinct, non-overlapping rings radiating from one active core. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-/* Footer: understated brain-like neural topology, with slow synaptic activity. */
-
-
-
-
-
-
-
-
-
-
-
-/* Neural pulse refinement: a slow synaptic wave travels from the left branch through the core. */
-
-
-
-
-
-
-
-
-
-
-/* Footer neural visibility pass: make the actual branches and traveling synapses readable. */
-
-
-
-
-
-
-
-
-
-/* Neural mesh palette and unified breathing pulse. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/* ============================================================
-   Performance baseline v2.1.2 — one subtle static central glow
-   ============================================================ */
-
-
-
+.tm-compact-footer { background: rgba(5, 17, 24, .94); }
