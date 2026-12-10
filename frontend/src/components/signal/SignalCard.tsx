@@ -298,7 +298,7 @@ export function SignalCard() {
       }
     };
     fetchQuote();
-    const id = setInterval(fetchQuote, 5000);
+    const id = setInterval(fetchQuote, 15000);
     return () => { cancelled = true; clearInterval(id); };
   }, [ticker, source]);
   
@@ -540,7 +540,7 @@ export function SignalCard() {
   const confidenceLevel = getConfidenceLevel(data.confidence || 0, isDirectional);
   const isActiveSignal = isSignalActive(data.confidence || 0, data.direction || "neutral", data.signal || "", strategy, riskProfile);
   const hasThreeTargets = isActiveSignal && data.tp_levels?.tp1 != null && data.tp_levels?.tp2 != null && data.tp_levels?.tp3 != null;
-  const sparklineHeight = isActiveSignal ? 62 : 42;
+  const sparklineHeight = isActiveSignal ? 76 : 58;
   const levelStyle = LEVEL_STYLES[confidenceLevel];
   const SignalIcon = data.direction === "long" ? TrendingUp : data.direction === "short" ? TrendingDown : Minus;
 
@@ -680,7 +680,7 @@ export function SignalCard() {
                   )}
                 </div>
 
-                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(0.82rem,3.5vw,1.35rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
+                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1rem,4.6vw,1.5rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
                   {formatNumber(livePrice)}
                 </p>
 
