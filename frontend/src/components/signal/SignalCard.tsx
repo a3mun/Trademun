@@ -534,7 +534,7 @@ export function SignalCard() {
                     ? "منبع داده انتخاب‌شده این نماد را پشتیبانی نمی‌کند؛ منبع مناسب را انتخاب کنید."
                     : error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}
               </p>
-              {source !== "wallex" && source !== "tabdeal" && (sourceSupportsPair(source, ticker) || source === "tsetmc") && (
+              {source !== "wallex" && (sourceSupportsPair(source, ticker) || source === "tsetmc") && (
                 <button type="button" onClick={() => { setError(null); setLoading(true); setRetryKey((value) => value + 1); }} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
               )}
             </div>
