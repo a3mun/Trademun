@@ -156,7 +156,10 @@ export function SignalCard() {
   const tfDataCache = useAppStore((s) => s.tfDataCache);
   void tfDataCache; 
 
-  const data: AnalyzeResponse | null = getTfData(timeframe);
+  const isSourceAnalysisUnsupported =
+    source === "tabdeal" ||
+    (source === "wallex" && !["۱ ساعت", "روزانه"].includes(timeframe));
+  const data: AnalyzeResponse | null = isSourceAnalysisUnsupported ? null : getTfData(timeframe);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [retryKey, setRetryKey] = useState(0);
@@ -175,6 +178,11 @@ export function SignalCard() {
 
   // ═══ fetch تحلیل ═══
   useEffect(() => {
+    if (isSourceAnalysisUnsupported) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
     if (!ticker) { setLoading(false); setError(null); return; }
     const supports = sourceSupportsPair(source, ticker);
     if (!supports && source !== "tsetmc") { setLoading(false); setError(null); return; }
@@ -208,7 +216,7 @@ export function SignalCard() {
       });
 
     return () => { cancelled = true; };
-  }, [ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData, retryKey]);
+  }, [ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData, retryKey, isSourceAnalysisUnsupported]);
 
   useEffect(() => { if (data) { setLoading(false); setError(null); } }, [data]);
 
@@ -504,7 +512,16 @@ export function SignalCard() {
               <p className={"num mt-1 text-xl font-bold tabular-nums " + (priceFlash === "up" ? "text-green-400" : priceFlash === "down" ? "text-red-400" : "text-white")} dir="ltr">{livePrice > 0 ? formatNumber(livePrice) : "—"}</p>
             </div>
           </div>
-          {loading ? (
+          {isSourceAnalysisUnsupported ? (
+            <div className="space-y-3 rounded-lg border border-white/10 bg-black/10 p-4">
+              <p className="text-sm font-semibold text-gray-200">تحلیل برای این منبع ارائه نمی‌شود.</p>
+              <p className="text-xs leading-6 text-gray-400">
+                {source === "tabdeal"
+                  ? "تبدیل در تریدمون فقط قیمت زنده و عمق بازار را ارائه می‌کند."
+                  : "در والکس فقط تحلیل تایم‌فریم یک ساعت و روزانه معتبر است."}
+              </p>
+            </div>
+          ) : loading ? (
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-xs text-gray-400"><Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" /> قیمت لحظه‌ای مستقل از تحلیل دریافت می‌شود؛ تحلیل در پس‌زمینه در حال بارگذاری است.</div>
               <div className="grid grid-cols-2 gap-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
