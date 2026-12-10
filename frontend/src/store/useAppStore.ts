@@ -420,7 +420,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "trademun-store",
-      version: 11, // مهاجرت پیش‌فرض نماد به BTC/USDT
+      version: 12, // مهاجرت پیش‌فرض نمادها
       migrate: (persistedState: unknown, version: number) => {
         const previousState =
           persistedState !== null && typeof persistedState === "object"
@@ -430,6 +430,10 @@ export const useAppStore = create<AppState>()(
         if (version < 11 && migrated.source === "nobitex" && migrated.ticker === "USDT-IRT") {
           migrated.ticker = "BTC-USD";
           migrated.tickerName = "بیت‌کوین (USDT)";
+        }
+        if (version < 12 && migrated.source === "forex" && migrated.ticker === "BTC-USD") {
+          migrated.ticker = "XAU-USD";
+          migrated.tickerName = "انس طلا";
         }
         return migrated;
       },
