@@ -9,6 +9,7 @@ services/analyzer_service.py
   • بقیه دست‌نخورده
 """
 
+import json
 import logging
 import math
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -37,6 +38,129 @@ from core.data_fetcher import get_data_source
 from core.strategies import get_strategy  # 🔴 فاز ۱۴.۷.۳ — TF filter
 
 logger = logging.getLogger(__name__)
+
+
+def _find_active_nobitex_signal(
+    ticker: str,
+    tf_name: str,
+    market_type: str,
+    risk_profile: str,
+    strategy: str,
+):
+    """Return the exact active Nobitex signal matching the requested analysis context."""
+    from sqlmodel import Session, select
+
+    from api.database import engine
+    from api.models import SignalLog
+
+    with Session(engine) as session:
+        return session.exec(
+            select(SignalLog)
+            .where(SignalLog.ticker == ticker)
+            .where(SignalLog.source == "nobitex")
+            .where(SignalLog.tf == tf_name)
+            .where(SignalLog.market_type == market_type)
+            .where(SignalLog.risk_profile == risk_profile)
+            .where(SignalLog.strategy == strategy)
+            .where(SignalLog.result.is_(None))
+            .where(SignalLog.expired.is_(False))
+            .where(SignalLog.direction.in_(("long", "short")))
+            .order_by(SignalLog.timestamp.desc())
+        ).first()
+
+
+def _apply_tabdeal_signal_guard(
+    output: dict,
+    ticker: str,
+    tf_name: str,
+    market_type: str,
+    risk_profile: str,
+    strategy: str,
+) -> dict:
+    """
+    Tabdeal has no OHLCV of its own. Its fallback analysis may display a
+    directional signal only when the same active signal already exists in
+    Nobitex history for the exact ticker/TF/market/risk/strategy tuple.
+    """
+    if output.get("source_requested", output.get("source")) != "tabdeal" or not output.get("is_fallback"):
+        return output
+
+    confirmed = _find_active_nobitex_signal(
+        ticker=ticker,
+        tf_name=tf_name,
+        market_type=market_type,
+        risk_profile=risk_profile,
+        strategy=strategy,
+    )
+    guarded = dict(output)
+    guarded["fallback_signal_available"] = confirmed is not None
+
+    if confirmed is None:
+        guarded.update({
+            "signal": "در نوبیتکس سیگنال فعالی وجود ندارد",
+            "direction": "neutral",
+            "confidence": 0,
+            "confidence_tier": "neutral",
+            "is_golden": False,
+            "consensus": "neutral",
+            "sl": None,
+            "tp": None,
+            "rr": None,
+            "tp_levels": None,
+            "suggested_entry": None,
+            "suggested_entry_method": None,
+            "suggested_entry_distance_pct": None,
+            "rr_net": None,
+            "fee_pct": None,
+            "fee_ratio": None,
+            "breakeven_pct": None,
+            "is_worthwhile": None,
+            "timeframe_viable": None,
+            "rr_decay_pct": None,
+            "execution_cost": None,
+            "action_fa": "سیگنال فعالی در نوبیتکس ثبت نشده است",
+            "explanation": "قیمت از تبدیل دریافت می‌شود؛ برای نمایش سیگنال باید همان نماد و تایم‌فریم، سیگنال فعال ثبت‌شده در نوبیتکس داشته باشند.",
+        })
+        return guarded
+
+    try:
+        tp_levels = json.loads(confirmed.tp_levels_json) if confirmed.tp_levels_json else None
+    except (TypeError, ValueError):
+        tp_levels = None
+    try:
+        execution_cost = json.loads(confirmed.execution_cost_json) if confirmed.execution_cost_json else None
+    except (TypeError, ValueError):
+        execution_cost = None
+
+    guarded.update({
+        "signal": confirmed.signal,
+        "direction": confirmed.direction,
+        "confidence": confirmed.confidence,
+        "consensus": confirmed.consensus,
+        "regime": confirmed.regime,
+        "price": confirmed.price,
+        "sl": confirmed.sl,
+        "tp": confirmed.tp,
+        "rr": confirmed.rr,
+        "tp_levels": tp_levels,
+        "suggested_entry": confirmed.suggested_entry,
+        "suggested_entry_method": confirmed.suggested_entry_method,
+        "suggested_entry_distance_pct": confirmed.suggested_entry_distance_pct,
+        "rr_net": confirmed.rr_net,
+        "fee_pct": confirmed.fee_pct,
+        "fee_ratio": confirmed.fee_ratio,
+        "breakeven_pct": confirmed.breakeven_pct,
+        "is_worthwhile": confirmed.is_worthwhile,
+        "timeframe_viable": confirmed.timeframe_viable,
+        "rr_decay_pct": confirmed.rr_decay_pct,
+        "execution_cost": execution_cost,
+        "sl_tp_type": confirmed.sl_tp_type,
+        "is_golden": False,
+        "fallback_signal_available": True,
+        "action_fa": "نمایش سیگنال فعال ثبت‌شده در نوبیتکس",
+        "explanation": "این سیگنال از سوابق فعال نوبیتکس خوانده شده است؛ قیمت لحظه‌ای کارت از تبدیل دریافت می‌شود.",
+    })
+    return guarded
 
 
 _ORDERBOOK_ENABLED = True
@@ -448,7 +572,9 @@ def _analyze_impl(
                     out,
                     skip_record,
                 )
-            return out
+            return _apply_tabdeal_signal_guard(
+                out, ticker, tf_name, market_type, risk_profile, strategy
+            )
 
     orderbook = None
     if include_extras and _orderbook_enabled():
@@ -648,7 +774,9 @@ def _analyze_impl(
             analysis_cache.set(cache_key, output, ttl)
         analysis_cache.set(fp_key, fingerprint, ttl)
 
-    return output
+    return _apply_tabdeal_signal_guard(
+        output, ticker, tf_name, market_type, risk_profile, strategy
+    )
 
 
 # 🔴 فاز ۱۶.۴ — pre-warm cache (فقط ۲ نماد پرمعامله برای کاهش بار سرور)
