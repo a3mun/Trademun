@@ -162,6 +162,62 @@ def get_wallet_snapshot(
     }
 
 
+@router.get("/account/positions")
+def get_active_margin_positions(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return the authenticated user's active margin positions (read-only)."""
+    rate_limit_for(request, "trading_bot_positions_ip", limit=12, window_sec=3600)
+    rate_limit(f"trading_bot_positions_user:{user.id}", limit=6, window_sec=60)
+    try:
+        client = build_nobitex_client_for_user(session, user_id=user.id)
+        payload = client.list_positions()
+        positions = payload.get("positions")
+        if not isinstance(positions, list):
+            raise TradingBotCredentialError("position_response_unavailable")
+        safe_fields = (
+            "id", "srcCurrency", "dstCurrency", "side", "status", "marginType",
+            "collateral", "leverage", "openedAt", "liquidationPrice", "entryPrice",
+            "delegatedAmount", "liability", "totalAsset", "marginRatio",
+            "unrealizedPNL", "unrealizedPNLPercent", "expirationDate",
+            "extensionFee", "markPrice",
+        )
+        normalized = []
+        for item in positions:
+            if not isinstance(item, dict):
+                continue
+            row = {key: item.get(key) for key in safe_fields if key in item}
+            row["id"] = str(row.get("id") or "")
+            row["srcCurrency"] = str(row.get("srcCurrency") or "").upper()
+            row["dstCurrency"] = str(row.get("dstCurrency") or "").upper()
+            row["side"] = str(row.get("side") or "").lower()
+            row["status"] = str(row.get("status") or "")
+            for key in (
+                "collateral", "leverage", "liquidationPrice", "entryPrice",
+                "delegatedAmount", "liability", "totalAsset", "marginRatio",
+                "unrealizedPNL", "unrealizedPNLPercent", "extensionFee", "markPrice",
+            ):
+                if key in row:
+                    row[key] = _safe_wallet_value(row[key])
+            normalized.append(row)
+        mark_nobitex_verified(session, user_id=user.id)
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except Exception:
+        logger.error("[TradingBot] Active position read failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=502, detail="position_snapshot_unavailable") from None
+    return {
+        "ok": True,
+        "provider": "nobitex",
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "positions": normalized,
+        "has_next": bool(payload.get("hasNext", False)),
+        "execution_authorized": False,
+    }
+
+
 @router.get("/account/margin-markets")
 def get_margin_market_capabilities(
     request: Request,
