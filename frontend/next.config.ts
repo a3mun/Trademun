@@ -32,7 +32,7 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      ...["/about", "/faq", "/contact", "/login", "/subscription", "/extension/guide"].map((source) => ({
+      ...["/about", "/faq", "/contact", "/extension/guide"].map((source) => ({
         source,
         headers: [
           {
@@ -62,19 +62,6 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      ...["/dashboard/:path*", "/admin/:path*", "/payment-result", "/payment/result"].map((source) => ({
-        source,
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "private, no-store, max-age=0",
-          },
-          {
-            key: "CDN-Cache-Control",
-            value: "no-store",
-          },
-        ],
-      })),
       ...[
         "/fonts/:path*",
         "/images/:path*",
