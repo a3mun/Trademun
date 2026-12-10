@@ -196,3 +196,32 @@ def test_api_client_rejects_untrusted_hosts(key_material):
     private_key, _, _ = key_material
     with pytest.raises(NobitexApiKeyError, match="untrusted_nobitex_api_host"):
         NobitexApiKeyClient("public", private_key, base_url="https://attacker.example")
+
+
+def test_margin_to_spot_transfer_is_blocked_while_positions_are_open(key_material):
+    session = FakeSession(response=[
+        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
+        Response({"status": "ok", "positions": [{"id": 123, "status": "Active"}]}),
+    ])
+    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
+    with pytest.raises(NobitexApiKeyError, match="margin_to_spot_transfer_blocked"):
+        client.transfer_between_wallets(
+            currency="usdt", amount="10", source="margin", destination="spot",
+            confirmed=True,
+        )
+    assert len(session.calls) == 2
+
+
+def test_margin_to_spot_transfer_requires_verified_empty_positions(key_material):
+    session = FakeSession(response=[
+        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
+        Response({"status": "ok", "positions": []}),
+        Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
+    ])
+    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
+    result = client.transfer_between_wallets(
+        currency="usdt", amount="10", source="margin", destination="spot",
+        confirmed=True,
+    )
+    assert result["status"] == "ok"
+    assert len(session.calls) == 3
