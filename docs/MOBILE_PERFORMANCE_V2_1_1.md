@@ -7,10 +7,12 @@ This branch prepares a performance and mobile-stability pass on top of
 
 ## Implementation
 
-- Replaced the global animated SVG scene with a static CSS background: a faint grid
-  and restrained central light.
-- Removed the global atmosphere's scroll listener, animation layers, SVG scene
-  trees, floating candles, neural mesh, and coin decorations.
+- Removed the global PageAtmosphere component and its route-tracking effect; the
+  application now uses the existing solid navy page background.
+- Removed unused page-wide atmosphere, grid, candle, coin, neural-mesh, and footer
+  decoration CSS. The global stylesheet was reduced from 54.6 KB to about 11.5 KB
+  (roughly 79%) while retaining the dedicated login illustration, market icon
+  treatment, sticky header, and compact footer surface.
 - Reduced the SignalCard quote fallback polling interval from 5 seconds to 15 seconds.
 - Increased mobile SignalCard live-price typography and chart height.
 - Memoized the main Sparkline, made its SVG gradient ID deterministic, moved hooks
@@ -21,6 +23,10 @@ This branch prepares a performance and mobile-stability pass on top of
   symbol grid.
 - Split the Tehran stock-market guide from the Chrome extension guide and replaced
   infrastructure-oriented notification wording with user instructions.
+- Kept the strategy controls on one compact row, disabled source-incompatible
+  timeframes in SettingsPanel, and corrected Tabdeal's price-only guidance.
+- Audited the public FAQ and About copy: indicator counts now consistently say
+  more than 25, and guest-only feature descriptions match the actual access gates.
 - Added immutable one-year caching for content-hashed Next.js assets and five-minute
   CDN caching for public informational pages. Private pages and API responses remain
   non-cacheable.
@@ -45,6 +51,9 @@ treated as passing.
 - [ ] Confirm the sparkline is visible, smooth, and does not distort TP/SL references.
 - [ ] Open and close the guide; confirm Tehran stocks and Chrome extension are
       separate sections and notification instructions are user-facing.
+- [ ] Confirm strategy choices remain one-line and compact in SettingsPanel.
+- [ ] Select Wallex and verify only 1-hour/daily are enabled; select Tabdeal and
+      verify the price/depth-only message with no analysis timeframe controls.
 - [ ] Repeat with a cold browser cache and then a warm cache.
 - [ ] Inspect browser Network/Performance: no recurring background SVG animation,
       no scroll-driven atmosphere updates, and no unnecessary quote polling bursts.
