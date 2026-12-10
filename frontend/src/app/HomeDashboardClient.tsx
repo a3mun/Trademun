@@ -202,14 +202,6 @@ export default function HomeDashboardClient() {
 
   const coherent = sourceSupportsPair(source, ticker);
 
-  if (isChecking) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#051118]">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#d6ad60]" />
-      </div>
-    );
-  }
-
   return (
     <div data-responsive-scope="market" className="min-h-screen min-w-0 bg-background">
       <Header />
@@ -238,7 +230,7 @@ export default function HomeDashboardClient() {
             <div className="contents lg:flex lg:flex-col lg:gap-4 lg:min-w-0">
 
               <div className="order-1 lg:order-none min-w-0">
-                {hasAccess ? <SignalCard /> : <GuestSignalPreview isLoggedIn={isLoggedIn} />}
+                {hasAccess ? <SignalCard /> : isChecking ? <SectionChunkLoading /> : <GuestSignalPreview isLoggedIn={isLoggedIn} />}
               </div>
 
               <div className="order-4 lg:order-none min-w-0">
@@ -304,7 +296,7 @@ export default function HomeDashboardClient() {
             <div className="contents lg:flex lg:flex-col lg:gap-4 lg:min-w-0">
 
               <div className="order-2 lg:order-none min-w-0">
-                {hasAccess ? <TFTable /> : <GuestTimeframePreview isLoggedIn={isLoggedIn} />}
+                {hasAccess ? <TFTable /> : isChecking ? <SectionChunkLoading /> : <GuestTimeframePreview isLoggedIn={isLoggedIn} />}
               </div>
 
               <div className="order-3 lg:order-none min-w-0">
