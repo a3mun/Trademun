@@ -22,6 +22,7 @@ from api.auth import get_current_user
 from api.models import User
 
 from api.deps import rate_limit_for, require_access
+from core.contracts import is_source_analysis_tf_supported
 from api.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -182,6 +183,12 @@ async def deep_analyze_endpoint(
             "paragraph": "",
         }
 
+    if not is_source_analysis_tf_supported(timeframe, source):
+        raise HTTPException(
+            status_code=404,
+            detail="تحلیل عمیق برای این منبع و تایم‌فریم ارائه نمی‌شود",
+        )
+
     tfs = await run_in_threadpool(
         analyze_multi_tf,
         ticker=ticker,
@@ -314,11 +321,15 @@ async def sparkline_endpoint(
     """سری قیمت برای نمودار SignalCard — سبک و سریع."""
     rate_limit_for(request, "sparkline", limit=120, window_sec=60)
 
-    if source == "tabdeal":
-        raise HTTPException(
-            status_code=404,
-            detail="تبدیل داده کندلی مستقل برای نمودار ارائه نمی‌کند",
+    if not is_source_analysis_tf_supported(timeframe, source):
+        detail = (
+            "تبدیل داده کندلی مستقل برای نمودار ارائه نمی‌کند"
+            if source == "tabdeal"
+            else "در والکس فقط نمودار تایم‌فریم یک ساعت و روزانه معتبر است"
+            if source == "wallex"
+            else "نمودار این تایم‌فریم برای منبع انتخاب‌شده ارائه نمی‌شود"
         )
+        raise HTTPException(status_code=404, detail=detail)
 
     result = await run_in_threadpool(
         sparkline, ticker=ticker, source=source, tf_name=timeframe
