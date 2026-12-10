@@ -98,7 +98,7 @@ def open_paper_position(
     stop = dec(stop_loss, "stop_loss")
     fee_rate_d = dec(fee_rate, "fee_rate")
     slip_rate = dec(entry_slippage_rate, "slippage_rate")
-    if entry <= ZERO or qty <= ZERO or fee_rate_d < ZERO or slip_rate < ZERO:
+    if entry <= ZERO or qty <= ZERO or fee_rate_d < ZERO or slip_rate < ZERO or slip_rate >= ONE:
         raise PaperTradeError("invalid_open_parameters")
     # Adverse entry slippage: pay more for a long, receive less for a short.
     fill_price = entry * (ONE + slip_rate if side == "long" else ONE - slip_rate)
@@ -129,7 +129,7 @@ def update_paper_position(
     _validate_position(position)
     high, low, mark = (dec(candle_high, "candle_high"), dec(candle_low, "candle_low"), dec(mark_price, "mark_price"))
     fee_rate_d, slip_rate, renewal = dec(fee_rate, "fee_rate"), dec(exit_slippage_rate, "slippage_rate"), dec(renewal_fee, "renewal_fee")
-    if low <= ZERO or high < low or not low <= mark <= high or fee_rate_d < ZERO or slip_rate < ZERO or renewal < ZERO:
+    if low <= ZERO or high < low or not low <= mark <= high or fee_rate_d < ZERO or slip_rate < ZERO or slip_rate >= ONE or renewal < ZERO:
         raise PaperTradeError("invalid_market_update")
     if position.closed or position.remaining_quantity == ZERO:
         return PaperUpdate(position, (), ZERO, ZERO, position.realized_gross_pnl-position.realized_fees-position.renewal_fees, position.realized_gross_pnl-position.realized_fees-position.renewal_fees)
