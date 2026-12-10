@@ -25,6 +25,16 @@ This branch prepares a performance and mobile-stability pass on top of
   infrastructure-oriented notification wording with user instructions.
 - Kept the strategy controls on one compact row, disabled source-incompatible
   timeframes in SettingsPanel, and corrected Tabdeal's price-only guidance.
+- Selecting Wallex now normalizes an incompatible persisted scalp setup to Swing
+  and a valid 1-hour timeframe; the same correction also runs after reload.
+- When a supported Wallex timeframe has no analysis result, SignalCard and the
+  timeframe table explicitly state that Wallex currently has no analysis for
+  that symbol/timeframe; generic temporary-error wording and retry are suppressed.
+- Selecting Forex through settings or the shared store now defaults to XAU-USD
+  (انس طلا), not BTC-USD.
+- API startup pre-warms the complete BTC-USD/Nobitex/Futures analysis response for
+  all six timeframes, sequentially in a background thread. Only the default
+  market is warmed to limit startup CPU/network bursts.
 - Audited the public FAQ and About copy: indicator counts now consistently say
   more than 25, and guest-only feature descriptions match the actual access gates.
 - Added immutable one-year caching for content-hashed Next.js assets and five-minute
@@ -108,4 +118,16 @@ The official Wallex UDF history documentation currently lists resolutions 1, 60,
 
 Therefore, 1-minute, 5-minute, 15-minute, and 30-minute Wallex analysis remain disabled until a fresh live probe confirms correctly spaced bars. Do not trust HTTP 200 alone and do not label 1-minute bars as a longer interval. The frontend skips unsupported Wallex sparkline requests; both the analyzer service and the deep-analysis/sparkline API routes reject unsupported source/timeframe combinations rather than falling back to another exchange.
 
-For Tabdeal, the timeframe table now displays a fixed no-analysis state for every row. It does not offer retry actions or animated loading placeholders. For any supported exchange/timeframe pair whose cache has not been populated yet, the table uses a static waiting label instead of repeatedly pulsing skeletons. SignalCard initializes in a non-loading state for unsupported source/timeframe combinations and skips its loading timeout/retry path.
+For Tabdeal, the timeframe table now displays a fixed no-analysis state for every row. It does not offer retry actions or animated loading placeholders. For Wallex, the 1-hour and daily rows remain the only potentially supported analysis intervals; if no result exists, the UI says that Wallex currently has no analysis for that symbol/timeframe and does not invite a retry. Unsupported Wallex intervals remain visibly disabled. The settings panel repairs a previously persisted Wallex + scalp combination by switching to Swing and 1-hour. For any other supported exchange/timeframe pair whose cache has not been populated yet, the table uses a static waiting label instead of repeatedly pulsing skeletons. SignalCard initializes in a non-loading state for unsupported source/timeframe combinations and skips its loading timeout/retry path.
+
+## BTC/USDT analysis cache warm-up
+
+At API startup, a background task sequentially analyzes BTC-USD on Nobitex Futures for all six application timeframes (1m, 5m, 15m, 30m, 1h, daily), with the complete response enabled so the normal analysis cache is populated. Signal recording is skipped. Only this default market is warmed; the former secondary XAUT warm-up was removed to reduce work. Cache freshness still follows the existing timeframe TTL policy (30 seconds through 30 minutes). This is a one-time startup warm-up, not a periodic job: no recurring six-timeframe computation is added to the 2 GB production server. If a user arrives after a timeframe cache expires, normal on-demand analysis may still be required.
+
+## SEO, guest and authenticated caching review
+
+- Public canonical/metadata, robots rules, and sitemap entries are limited to public pages; dashboard/admin/payment-result routes remain noindex and are not added to the sitemap.
+- Public homepage and informational pages use a five-minute shared CDN cache with stale-while-revalidate.
+- Content-hashed Next.js assets use a one-year immutable cache. Public images/logos/fonts use a shorter browser/CDN policy because their filenames are not content hashes.
+- The API host keeps private, no-store globally. Authenticated responses, user-specific data, live quotes, and WebSocket traffic are not made publicly cacheable. No blanket cache rule is added to guest and logged-in API routes because that could leak account-specific responses.
+- No SEO claim, canonical URL, robots rule, or cache header is changed in this pass without a demonstrated defect.
