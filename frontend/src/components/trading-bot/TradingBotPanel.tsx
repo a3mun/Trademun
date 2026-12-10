@@ -350,6 +350,8 @@ export function TradingBotPanel() {
                   <ShieldCheck className="h-3.5 w-3.5" /> دسترسی موردنیاز
                 </div>
                 برای این مرحله فقط مجوز <bdi className="font-mono text-white">READ</bdi> را روی API Key فعال کنید. مجوز معامله، برداشت یا انتقال وجه لازم نیست.
+                <span className="mt-1 block">اگر محدودیت IP روی کلید فعال است، IP خروجی سرور API تریدمون باید در فهرست مجاز باشد.</span>
+                <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">راهنمای رسمی ساخت API Key</a>
               </div>
               <Button type="submit" disabled={connecting || loading || !publicKey.trim() || !privateKey} className="h-10 w-full bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
                 {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
