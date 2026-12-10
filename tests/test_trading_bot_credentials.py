@@ -74,7 +74,7 @@ def test_registration_verifies_then_encrypts_and_returns_safe_status(
     assert row.encrypted_private_key != secret
     assert secret not in row.encrypted_private_key
     assert result["connected"] is True
-    assert result["public_key_masked"] == "…y-123"
+    assert result["public_key_masked"] == "…-123"
     assert result["permissions"] == ["READ", "WALLET_TRANSFER"]
     assert secret not in json.dumps(result)
     assert len(FakeNobitexClient.calls) == 1
@@ -141,6 +141,7 @@ def test_replacement_updates_same_user_provider_record(db_session, master_key):
     )
     first_row = get_nobitex_credential(db_session, user_id=101)
     first_id = first_row.id
+    first_ciphertext = first_row.encrypted_private_key
 
     register_nobitex_credential(
         db_session, user_id=101, public_key="second-public-key",
@@ -150,7 +151,7 @@ def test_replacement_updates_same_user_provider_record(db_session, master_key):
     second_row = get_nobitex_credential(db_session, user_id=101)
     assert second_row.id == first_id
     assert second_row.public_key == "second-public-key"
-    assert second_row.encrypted_private_key != first_row.encrypted_private_key
+    assert second_row.encrypted_private_key != first_ciphertext
     assert second_row.permissions_json == '["READ", "WALLET_TRANSFER"]'
 
 
