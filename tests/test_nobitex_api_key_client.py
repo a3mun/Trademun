@@ -190,3 +190,9 @@ def test_transfer_rejects_amount_above_fresh_active_balance(key_material):
             confirmed=True,
         )
     assert len(session.calls) == 1
+
+
+def test_api_client_rejects_untrusted_hosts(key_material):
+    private_key, _, _ = key_material
+    with pytest.raises(NobitexApiKeyError, match="untrusted_nobitex_api_host"):
+        NobitexApiKeyClient("public", private_key, base_url="https://attacker.example")
