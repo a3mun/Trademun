@@ -33,7 +33,7 @@ jobs:
       - name: Run trading bot analytics tests
         run: |
           python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
-          pytest tests/test_trading_bot_signal_analytics.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_nobitex_margin_market_catalog.py tests/test_trading_bot_credential_crypto.py tests/test_nobitex_api_key_client.py tests/test_trading_bot_credentials.py tests/test_trading_bot_api.py tests/test_trading_bot_paper_engine.py tests/test_trading_bot_paper_persistence.py tests/test_nobitex_wallet_valuation.py tests/test_trading_bot_equity_snapshots.py tests/test_trading_bot_provider_registry.py -q
+          pytest tests/test_trading_bot_signal_analytics.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_nobitex_margin_market_catalog.py tests/test_trading_bot_credential_crypto.py tests/test_nobitex_api_key_client.py tests/test_trading_bot_credentials.py tests/test_trading_bot_api.py tests/test_trading_bot_paper_engine.py tests/test_trading_bot_paper_persistence.py tests/test_trading_bot_paper_market_data.py tests/test_nobitex_wallet_valuation.py tests/test_trading_bot_equity_snapshots.py tests/test_trading_bot_provider_registry.py -q
 
 
   frontend-build:
