@@ -51,6 +51,7 @@ class PaperPosition:
     realized_fees: Decimal = ZERO
     renewal_fees: Decimal = ZERO
     closed: bool = False
+    executed_take_profits: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,10 @@ def _validate_position(position: PaperPosition) -> None:
     if position.side == "short" and not position.stop_loss > position.entry_price:
         raise PaperTradeError("invalid_short_stop")
     previous = position.entry_price
+    if any(index < 0 or index >= len(position.take_profits) for index in position.executed_take_profits):
+        raise PaperTradeError("invalid_executed_take_profit_index")
+    if len(set(position.executed_take_profits)) != len(position.executed_take_profits):
+        raise PaperTradeError("duplicate_executed_take_profit_index")
     for target, fraction in position.take_profits:
         if target <= ZERO or fraction <= ZERO or fraction > ONE:
             raise PaperTradeError("invalid_take_profit")
@@ -140,6 +145,7 @@ def update_paper_position(
     gross_realized = position.realized_gross_pnl
     fees = position.realized_fees
     fills: list[PaperFill] = []
+    executed_targets = set(position.executed_take_profits)
 
     def close(qty: Decimal, raw_price: Decimal, reason: str) -> None:
         nonlocal remaining, entry_fee_remaining, gross_realized, fees
@@ -158,16 +164,20 @@ def update_paper_position(
     if stop_hit:
         close(remaining, position.stop_loss, "stop_loss")
     else:
-        for target, fraction in position.take_profits:
+        for index, (target, fraction) in enumerate(position.take_profits):
+            if index in executed_targets:
+                continue
             touched = high >= target if position.side == "long" else low <= target
             if touched and remaining > ZERO:
                 close(min(position.quantity * fraction, remaining), target, "take_profit")
+                executed_targets.add(index)
     updated = PaperPosition(
         side=position.side, entry_price=position.entry_price, quantity=position.quantity,
         remaining_quantity=remaining, stop_loss=position.stop_loss,
         take_profits=position.take_profits, entry_fee_remaining=entry_fee_remaining,
         realized_gross_pnl=gross_realized, realized_fees=fees,
         renewal_fees=position.renewal_fees + renewal, closed=remaining == ZERO,
+        executed_take_profits=tuple(sorted(executed_targets)),
     )
     unrealized = _gross(updated, mark, remaining)
     exit_fee_estimate = mark * remaining * fee_rate_d
