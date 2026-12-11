@@ -333,3 +333,75 @@ class NotificationRead(SQLModel, table=True):
     notification_id: int = Field(foreign_key="notifications.id", index=True)
     user_id: int = Field(foreign_key="users.id", index=True)
     read_at: datetime = Field(default_factory=_utcnow)
+
+class TradingBotPaperSession(SQLModel, table=True):
+    """User-isolated paper-trading account/session; never connected to live orders."""
+    __tablename__ = "trading_bot_paper_sessions"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    provider: str = Field(default="nobitex", max_length=32, index=True)
+    status: str = Field(default="active", max_length=16, index=True)
+    initial_equity: str = Field(max_length=48)
+    current_equity: str = Field(max_length=48)
+    realized_pnl: str = Field(default="0", max_length=48)
+    unrealized_pnl: str = Field(default="0", max_length=48)
+    config_json: str = Field(default="{}")
+    started_at: datetime = Field(default_factory=_utcnow, index=True)
+    stopped_at: Optional[datetime] = None
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class TradingBotPaperPosition(SQLModel, table=True):
+    """Serialized deterministic paper-engine state, scoped to its owner."""
+    __tablename__ = "trading_bot_paper_positions"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    session_id: int = Field(foreign_key="trading_bot_paper_sessions.id", index=True)
+    symbol: str = Field(max_length=32, index=True)
+    timeframe: str = Field(default="5m", max_length=16)
+    side: str = Field(max_length=8)
+    status: str = Field(default="open", max_length=16, index=True)
+    state_json: str
+    opened_at: datetime = Field(default_factory=_utcnow, index=True)
+    updated_at: datetime = Field(default_factory=_utcnow)
+    closed_at: Optional[datetime] = None
+
+
+class TradingBotPaperFill(SQLModel, table=True):
+    """Immutable simulated fills; unique per position and source event."""
+    __tablename__ = "trading_bot_paper_fills"
+    __table_args__ = (
+        UniqueConstraint("position_id", "event_key", name="uq_paper_fill_position_event"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    session_id: int = Field(foreign_key="trading_bot_paper_sessions.id", index=True)
+    position_id: int = Field(foreign_key="trading_bot_paper_positions.id", index=True)
+    event_key: str = Field(max_length=180)
+    reason: str = Field(max_length=24)
+    price: str = Field(max_length=48)
+    quantity: str = Field(max_length=48)
+    fee: str = Field(max_length=48)
+    slippage: str = Field(max_length=48)
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+
+
+class TradingBotPaperEvent(SQLModel, table=True):
+    """Idempotent paper-engine event ledger, isolated by user."""
+    __tablename__ = "trading_bot_paper_events"
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_key", name="uq_paper_event_user_key"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    session_id: int = Field(foreign_key="trading_bot_paper_sessions.id", index=True)
+    position_id: Optional[int] = Field(default=None, foreign_key="trading_bot_paper_positions.id", index=True)
+    event_key: str = Field(max_length=180)
+    event_type: str = Field(max_length=32, index=True)
+    payload_json: str
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+
