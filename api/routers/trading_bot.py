@@ -21,6 +21,7 @@ from services.nobitex_margin_market_catalog import (
     evaluate_user_delegation,
     fetch_public_margin_market_catalog,
 )
+from services.nobitex_wallet_valuation import value_wallet_snapshot
 from services.trading_bot_credentials import (
     TradingBotCredentialError,
     build_nobitex_client_for_user,
@@ -147,7 +148,8 @@ def get_wallet_snapshot(
         client = build_nobitex_client_for_user(session, user_id=user.id)
         spot_payload = client.list_wallets("spot")
         margin_payload = client.list_wallets("margin")
-        wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
+        raw_wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
+        wallets, wallet_totals_toman = value_wallet_snapshot(raw_wallets)
         mark_nobitex_verified(session, user_id=user.id)
     except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
         _raise_credential_error(exc)
@@ -159,6 +161,8 @@ def get_wallet_snapshot(
         "provider": "nobitex",
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "wallets": wallets,
+        "wallet_totals_toman": wallet_totals_toman,
+        "minimum_visible_value_toman": "1000",
     }
 
 
