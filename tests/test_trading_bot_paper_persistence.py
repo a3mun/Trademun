@@ -1,0 +1,170 @@
+from datetime import datetime, timezone
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import create_engine, func
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, select
+
+from api.models import (
+    TradingBotPaperEvent,
+    TradingBotPaperFill,
+    TradingBotPaperPosition,
+    User,
+)
+from services.trading_bot_paper_engine import open_paper_position, update_paper_position
+from services.trading_bot_paper_persistence import (
+    PaperPersistenceError,
+    create_paper_session,
+    list_user_paper_positions,
+    persist_paper_update,
+    stop_paper_session,
+)
+
+
+@pytest.fixture
+def paper_db():
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add(User(id=101, phone="09120000101", is_active=True))
+        db.add(User(id=202, phone="09120000202", is_active=True))
+        db.commit()
+        yield db
+    engine.dispose()
+
+
+def make_update():
+    position, _entry_fill = open_paper_position(
+        side="long",
+        entry_price="100",
+        quantity="1",
+        stop_loss="95",
+        take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
+        fee_rate=".001",
+    )
+    update = update_paper_position(
+        position,
+        candle_high="106",
+        candle_low="99",
+        mark_price="104",
+        fee_rate=".001",
+    )
+    return position, update
+
+
+def test_paper_session_and_position_are_persisted_for_owner_only(paper_db):
+    paper_session = create_paper_session(
+        paper_db, user_id=101, initial_equity="1000.00",
+        config={"risk_profile": "conservative"},
+    )
+    original, update = make_update()
+    result = persist_paper_update(
+        paper_db,
+        user_id=101,
+        session_id=paper_session.id,
+        symbol="btcusdt",
+        position=original,
+        update=update,
+        event_key="BTCUSDT:5m:2026-12-11T10:00:00Z",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    assert result["processed"] is True
+    rows = list_user_paper_positions(
+        paper_db, user_id=101, session_id=paper_session.id
+    )
+    assert len(rows) == 1
+    assert rows[0].symbol == "BTCUSDT"
+    assert rows[0].status == "open"
+    assert list_user_paper_positions(
+        paper_db, user_id=202, session_id=paper_session.id
+    ) == []
+
+
+def test_duplicate_candle_event_is_idempotent_and_does_not_duplicate_fills(paper_db):
+    paper_session = create_paper_session(
+        paper_db, user_id=101, initial_equity="1000"
+    )
+    original, update = make_update()
+    args = dict(
+        user_id=101,
+        session_id=paper_session.id,
+        symbol="BTCUSDT",
+        position=original,
+        update=update,
+        event_key="candle-unique-1",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    first = persist_paper_update(paper_db, **args)
+    second = persist_paper_update(
+        paper_db, **{**args, "position_id": first["position_id"]}
+    )
+    assert first["processed"] is True
+    assert second["processed"] is False
+    assert paper_db.exec(select(func.count()).select_from(TradingBotPaperEvent)).one() == 1
+    assert paper_db.exec(select(func.count()).select_from(TradingBotPaperFill)).one() == 1
+
+
+def test_position_id_cannot_be_used_by_another_user(paper_db):
+    owner_session = create_paper_session(
+        paper_db, user_id=101, initial_equity="1000"
+    )
+    other_session = create_paper_session(
+        paper_db, user_id=202, initial_equity="500"
+    )
+    original, update = make_update()
+    created = persist_paper_update(
+        paper_db,
+        user_id=101,
+        session_id=owner_session.id,
+        symbol="BTCUSDT",
+        position=original,
+        update=update,
+        event_key="owner-event",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    with pytest.raises(PaperPersistenceError, match="paper_position_not_found"):
+        persist_paper_update(
+            paper_db,
+            user_id=202,
+            session_id=other_session.id,
+            symbol="BTCUSDT",
+            position=original,
+            update=update,
+            event_key="other-user-event",
+            candle_timestamp=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
+            position_id=created["position_id"],
+        )
+
+
+def test_stopped_session_rejects_new_paper_events(paper_db):
+    paper_session = create_paper_session(
+        paper_db, user_id=101, initial_equity=Decimal("1000")
+    )
+    stop_paper_session(
+        paper_db, user_id=101, session_id=paper_session.id
+    )
+    original, update = make_update()
+    with pytest.raises(PaperPersistenceError, match="paper_session_not_active"):
+        persist_paper_update(
+            paper_db,
+            user_id=101,
+            session_id=paper_session.id,
+            symbol="BTCUSDT",
+            position=original,
+            update=update,
+            event_key="after-stop",
+            candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+        )
+
+
+def test_user_cannot_stop_another_users_session(paper_db):
+    paper_session = create_paper_session(
+        paper_db, user_id=101, initial_equity="1000"
+    )
+    with pytest.raises(PaperPersistenceError, match="paper_session_not_found"):
+        stop_paper_session(
+            paper_db, user_id=202, session_id=paper_session.id
+        )
