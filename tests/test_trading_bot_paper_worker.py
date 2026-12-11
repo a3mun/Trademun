@@ -27,7 +27,7 @@ def paper_worker_db():
 def _seed_open_position(db):
     paper = create_paper_session(
         db, user_id=801, initial_equity="1000",
-        config={"paper_execution_costs": {
+        config={"mode": "paper", "execution_authorized": False, "paper_execution_costs": {
             "fee_rate": "0.001",
             "exit_slippage_rate": "0.001",
             "renewal_fee_per_candle": "0",
@@ -70,7 +70,7 @@ def test_worker_applies_closed_candle_to_open_paper_position(paper_worker_db):
     row = paper_worker_db.exec(
         select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
     ).one()
-    assert stats["processed"] == 1
+    assert stats["processed"] == 1, stats
     assert row.status == "open"
     assert Decimal(row.state_json and __import__("json").loads(row.state_json)["remaining_quantity"]) == Decimal("0.5")
 
