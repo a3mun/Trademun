@@ -287,6 +287,41 @@ def persist_paper_update(
     return {"processed": True, "position_id": row.id, "event_id": event.id}
 
 
+def load_user_paper_position(
+    db: Session, *, user_id: int, session_id: int, position_id: int,
+) -> PaperPosition:
+    """Restore the exact Decimal engine state after a worker/process restart."""
+    row = db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.id == position_id,
+            TradingBotPaperPosition.user_id == user_id,
+            TradingBotPaperPosition.session_id == session_id,
+        )
+    ).first()
+    if row is None:
+        raise PaperPersistenceError("paper_position_not_found")
+    try:
+        payload = json.loads(row.state_json)
+        return PaperPosition(
+            side=str(payload["side"]),
+            entry_price=Decimal(payload["entry_price"]),
+            quantity=Decimal(payload["quantity"]),
+            remaining_quantity=Decimal(payload["remaining_quantity"]),
+            stop_loss=Decimal(payload["stop_loss"]),
+            take_profits=tuple(
+                (Decimal(item[0]), Decimal(item[1]))
+                for item in payload["take_profits"]
+            ),
+            entry_fee_remaining=Decimal(payload["entry_fee_remaining"]),
+            realized_gross_pnl=Decimal(payload["realized_gross_pnl"]),
+            realized_fees=Decimal(payload["realized_fees"]),
+            renewal_fees=Decimal(payload["renewal_fees"]),
+            closed=bool(payload["closed"]),
+        )
+    except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
+        raise PaperPersistenceError("paper_position_state_corrupt") from exc
+
+
 def list_user_paper_positions(
     db: Session, *, user_id: int, session_id: int,
     status: str | None = None, limit: int = 100,
