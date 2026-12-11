@@ -22,14 +22,13 @@ def test_rls_wallet_amount_is_converted_from_rial_to_toman_and_threshold_applied
 
 def test_usdt_and_crypto_values_use_market_rates_and_small_rows_stay_in_total(monkeypatch):
     valuation.clear_wallet_price_cache()
-    prices = {
-        ("usdt", "rls"): {"price": 100000},
-        ("btc", "rls"): None,
-        ("btc", "usdt"): {"price": 2},
+    payloads = {
+        "rls": {"status": "ok", "stats": {"usdt-rls": {"latest": "1000000"}}},
+        "usdt": {"status": "ok", "stats": {"btc-usdt": {"latest": "2"}}},
     }
     monkeypatch.setattr(
-        "core.nobitex_fetcher.fetch_nobitex_stats",
-        lambda src, dst: prices.get((src, dst)),
+        "core.nobitex_fetcher._get",
+        lambda url, params=None: payloads.get(params["dstCurrency"], {"status": "ok", "stats": {}}),
     )
     rows = [
         {"currency": "usdt", "type": "margin", "active_balance": "2.5", "blocked_balance": "0", "total_balance": "2.5"},
@@ -46,7 +45,7 @@ def test_usdt_and_crypto_values_use_market_rates_and_small_rows_stay_in_total(mo
 
 def test_unknown_market_price_is_not_guessed_or_added_to_totals(monkeypatch):
     valuation.clear_wallet_price_cache()
-    monkeypatch.setattr("core.nobitex_fetcher.fetch_nobitex_stats", lambda *_: None)
+    monkeypatch.setattr("core.nobitex_fetcher._get", lambda *_args, **_kwargs: {"status": "ok", "stats": {}})
     rows = [{
         "currency": "unlistedcoin", "type": "spot",
         "active_balance": "10", "blocked_balance": "0", "total_balance": "10",
