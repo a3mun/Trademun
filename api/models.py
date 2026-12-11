@@ -129,6 +129,20 @@ class TradingBotCredential(SQLModel, table=True):
     revoked_at: Optional[datetime] = None
 
 
+class TradingBotEquitySnapshot(SQLModel, table=True):
+    """Periodic read-only wallet equity snapshots for daily account-value tracking."""
+    __tablename__ = "trading_bot_equity_snapshots"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    captured_at: datetime = Field(default_factory=_utcnow, index=True)
+    tehran_date: str = Field(max_length=10, index=True)
+    spot_toman: str = Field(max_length=48)
+    margin_toman: str = Field(max_length=48)
+    total_toman: str = Field(max_length=48)
+    valuation_complete: bool = Field(default=False, index=True)
+
+
 class SiteSetting(SQLModel, table=True):
     """Small persistent key/value settings managed by administrators."""
     __tablename__ = "site_settings"
