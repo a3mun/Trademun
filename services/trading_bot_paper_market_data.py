@@ -88,7 +88,8 @@ def get_latest_closed_nobitex_candle(
         raise PaperMarketDataError("timezone_aware_clock_required")
     current = current.astimezone(timezone.utc)
 
-    canonical_timeframe = normalize_paper_timeframe(timeframe)\n    frame = fetch_ohlcv(market, canonical_timeframe, source="nobitex", use_cache=True)
+    canonical_timeframe = normalize_paper_timeframe(timeframe)
+    frame = fetch_ohlcv(market, canonical_timeframe, source="nobitex", use_cache=True)
     if frame is None or getattr(frame, "empty", True):
         raise PaperMarketDataError("paper_market_data_unavailable")
     if get_data_source(frame, "") != "nobitex":
@@ -133,7 +134,7 @@ def get_latest_closed_nobitex_candle(
 
     return ClosedMarketCandle(
         symbol=market,
-        timeframe=timeframe,
+        timeframe=canonical_timeframe,
         source="nobitex",
         opened_at=opened,
         closed_at=closed_at,
