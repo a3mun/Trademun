@@ -1,0 +1,160 @@
+"""Bounded, fail-closed manager for already-open paper positions.
+
+This worker never opens positions and has no exchange order/credential imports.
+It only applies closed Nobitex candles to persisted paper positions after the
+session has an explicit, validated execution-cost profile.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from typing import Callable
+
+from sqlmodel import Session, select
+
+from api.models import TradingBotPaperPosition, TradingBotPaperSession
+from services.trading_bot_paper_engine import update_paper_position
+from services.trading_bot_paper_market_data import (
+    ClosedMarketCandle,
+    get_latest_closed_nobitex_candle,
+)
+from services.trading_bot_paper_persistence import (
+    PaperPersistenceError,
+    load_user_paper_position,
+    persist_paper_update,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class PaperWorkerError(ValueError):
+    """Invalid worker configuration or paper state."""
+
+
+def _cost_profile(config_json: str) -> tuple[Decimal, Decimal, Decimal]:
+    try:
+        config = json.loads(config_json or "{}")
+        costs = config["paper_execution_costs"]
+        fee = Decimal(str(costs["fee_rate"]))
+        slippage = Decimal(str(costs["exit_slippage_rate"]))
+        renewal = Decimal(str(costs["renewal_fee_per_candle"]))
+    except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
+        raise PaperWorkerError("paper_execution_cost_profile_missing") from exc
+    if (
+        not all(value.is_finite() for value in (fee, slippage, renewal))
+        or fee < 0 or fee >= Decimal("0.1")
+        or slippage < 0 or slippage >= Decimal("0.05")
+        or renewal < 0
+    ):
+        raise PaperWorkerError("paper_execution_cost_profile_invalid")
+    return fee, slippage, renewal
+
+
+def process_open_paper_positions(
+    db: Session,
+    *,
+    candle_loader: Callable[..., ClosedMarketCandle] | None = None,
+    now: datetime | None = None,
+    max_sessions: int = 50,
+    max_positions_per_session: int = 100,
+) -> dict[str, int]:
+    """Process at most bounded active sessions/positions using closed candles only."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise PaperWorkerError("timezone_aware_clock_required")
+    if not 1 <= max_sessions <= 200 or not 1 <= max_positions_per_session <= 200:
+        raise PaperWorkerError("invalid_worker_batch_limit")
+
+    load_candle = candle_loader or get_latest_closed_nobitex_candle
+    stats = {"sessions_seen": 0, "positions_seen": 0, "processed": 0,
+             "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0, "errors": 0}
+    sessions = db.exec(
+        select(TradingBotPaperSession)
+        .where(TradingBotPaperSession.status == "active",
+               TradingBotPaperSession.provider == "nobitex")
+        .order_by(TradingBotPaperSession.updated_at.asc())
+        .limit(max_sessions)
+    ).all()
+
+    for paper_session in sessions:
+        stats["sessions_seen"] += 1
+        try:
+            fee_rate, exit_slippage, renewal_fee = _cost_profile(paper_session.config_json)
+        except PaperWorkerError:
+            stats["blocked_cost_profile"] += 1
+            continue
+
+        positions = db.exec(
+            select(TradingBotPaperPosition)
+            .where(
+                TradingBotPaperPosition.user_id == paper_session.user_id,
+                TradingBotPaperPosition.session_id == paper_session.id,
+                TradingBotPaperPosition.status == "open",
+            )
+            .order_by(TradingBotPaperPosition.updated_at.asc())
+            .limit(max_positions_per_session)
+        ).all()
+
+        for row in positions:
+            stats["positions_seen"] += 1
+            try:
+                candle = load_candle(row.symbol, row.timeframe, now=current)
+                if (
+                    not isinstance(candle, ClosedMarketCandle)
+                    or candle.source != "nobitex"
+                    or candle.symbol != row.symbol
+                    or candle.timeframe != row.timeframe
+                    or candle.closed_at.tzinfo is None
+                    or candle.closed_at > current
+                ):
+                    stats["skipped"] += 1
+                    continue
+
+                event_key = (
+                    f"paper:{paper_session.id}:position:{row.id}:"
+                    f"{row.symbol}:{row.timeframe}:{candle.opened_at.isoformat()}"
+                )
+                restored = load_user_paper_position(
+                    db, user_id=paper_session.user_id,
+                    session_id=paper_session.id, position_id=row.id,
+                )
+                update = update_paper_position(
+                    restored,
+                    candle_high=candle.high,
+                    candle_low=candle.low,
+                    mark_price=candle.close,
+                    fee_rate=fee_rate,
+                    exit_slippage_rate=exit_slippage,
+                    renewal_fee=renewal_fee,
+                )
+                saved = persist_paper_update(
+                    db,
+                    user_id=paper_session.user_id,
+                    session_id=paper_session.id,
+                    symbol=row.symbol,
+                    timeframe=row.timeframe,
+                    position=update.position,
+                    update=update,
+                    event_key=event_key,
+                    candle_timestamp=candle.closed_at,
+                    position_id=row.id,
+                )
+                if saved["processed"]:
+                    stats["processed"] += 1
+                else:
+                    stats["duplicates"] += 1
+            except (PaperPersistenceError, PaperWorkerError, ValueError):
+                stats["errors"] += 1
+                logger.warning(
+                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s)",
+                    paper_session.id, row.id,
+                )
+            except Exception as exc:
+                stats["errors"] += 1
+                logger.error(
+                    "[PaperWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
+                    paper_session.id, row.id, type(exc).__name__,
+                )
+    return stats
