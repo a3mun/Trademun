@@ -84,9 +84,9 @@ function errorText(detail: unknown): string {
 function displayAmount(value: string | null): string {
   if (value === null || value === undefined || value === "") return "—";
   const normalized = value.trim();
-  if (!/^-?\\d+(\\.\\d+)?$/.test(normalized)) return "—";
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return "—";
   const [integer, fraction] = normalized.split(".");
-  const grouped = integer.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ",");
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return fraction ? `${grouped}.${fraction}` : grouped;
 }
 
