@@ -108,10 +108,17 @@ function displayAmount(value: string | null, maxFractionDigits = 3): string {
   let integer = rawInteger || "0";
   let fraction = rawFraction.slice(0, digits).padEnd(digits, "0");
   if (rawFraction.length > digits && rawFraction[digits] >= "5") {
-    const scale = 10n ** BigInt(digits);
-    const scaled = BigInt(integer) * scale + BigInt(fraction || "0") + 1n;
-    integer = (scaled / scale).toString();
-    fraction = digits ? (scaled % scale).toString().padStart(digits, "0") : "";
+    const scaled = (integer + fraction).split("");
+    let carry = 1;
+    for (let index = scaled.length - 1; index >= 0 && carry; index -= 1) {
+      const next = Number(scaled[index]) + carry;
+      scaled[index] = String(next % 10);
+      carry = next >= 10 ? 1 : 0;
+    }
+    if (carry) scaled.unshift("1");
+    const rounded = scaled.join("");
+    integer = digits ? rounded.slice(0, -digits) || "0" : rounded;
+    fraction = digits ? rounded.slice(-digits).padStart(digits, "0") : "";
   }
   integer = integer.replace(/^0+(?=\d)/, "");
   fraction = fraction.replace(/0+$/, "");
