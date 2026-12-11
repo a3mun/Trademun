@@ -34,6 +34,24 @@ def test_long_partial_take_profit_uses_original_position_fractions():
     assert result.position.closed is False
 
 
+def test_take_profit_level_is_not_executed_again_on_later_candles():
+    opened = position()
+    first = update_paper_position(
+        opened, candle_high="106", candle_low="99", mark_price="104",
+        fee_rate=".001",
+    )
+    assert first.position.remaining_quantity == Decimal(".5")
+    assert first.position.executed_take_profits == (0,)
+
+    second = update_paper_position(
+        first.position, candle_high="106", candle_low="103", mark_price="105",
+        fee_rate=".001",
+    )
+    assert second.fills == ()
+    assert second.position.remaining_quantity == Decimal(".5")
+    assert second.position.executed_take_profits == (0,)
+
+
 def test_stop_loss_wins_if_stop_and_take_profit_touch_same_candle():
     result = update_paper_position(
         position(), candle_high="106", candle_low="94", mark_price="100",
