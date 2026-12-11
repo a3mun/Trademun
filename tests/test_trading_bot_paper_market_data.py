@@ -1,0 +1,81 @@
+from datetime import datetime, timezone
+
+import pandas as pd
+import pytest
+
+from services import trading_bot_paper_market_data as market_data
+
+
+def frame(index, *, source="nobitex", invalid=False):
+    rows = [
+        {"open": 100, "high": 106 if not invalid else 95, "low": 99, "close": 104, "volume": 12},
+        {"open": 104, "high": 108, "low": 103, "close": 107, "volume": 14},
+        {"open": 107, "high": 111, "low": 106, "close": 110, "volume": 16},
+    ][: len(index)]
+    result = pd.DataFrame(rows, index=index)
+    result.attrs["data_source"] = source
+    return result
+
+
+def test_adapter_uses_latest_closed_candle_and_ignores_incomplete(monkeypatch):
+    idx = pd.to_datetime(
+        ["2026-12-11T10:00:00Z", "2026-12-11T10:05:00Z", "2026-12-11T10:10:00Z"],
+        utc=True,
+    )
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    now = datetime(2026, 12, 11, 10, 12, 30, tzinfo=timezone.utc)
+    candle = market_data.get_latest_closed_nobitex_candle(
+        "BTCUSDT", "۵ دقیقه", now=now
+    )
+    assert candle.source == "nobitex"
+    assert candle.symbol == "BTCUSDT"
+    assert candle.opened_at == datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc)
+    assert candle.closed_at == datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc)
+    assert candle.close == "107"
+
+
+def test_adapter_rejects_fallback_candles(monkeypatch):
+    idx = pd.to_datetime(["2026-12-11T10:00:00Z"], utc=True)
+    monkeypatch.setattr(
+        market_data, "fetch_ohlcv", lambda *a, **k: frame(idx, source="bitpin")
+    )
+    with pytest.raises(market_data.PaperMarketDataError, match="wrong_source"):
+        market_data.get_latest_closed_nobitex_candle(
+            "BTCUSDT", "۵ دقیقه",
+            now=datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc),
+        )
+
+
+def test_adapter_rejects_stale_candles(monkeypatch):
+    idx = pd.to_datetime(["2026-12-11T10:00:00Z"], utc=True)
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    with pytest.raises(market_data.PaperMarketDataError, match="stale"):
+        market_data.get_latest_closed_nobitex_candle(
+            "BTCUSDT", "۵ دقیقه",
+            now=datetime(2026, 12, 11, 10, 30, tzinfo=timezone.utc),
+        )
+
+
+def test_adapter_rejects_naive_candle_timestamps(monkeypatch):
+    idx = pd.DatetimeIndex(["2026-12-11T10:00:00"])
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    with pytest.raises(
+        market_data.PaperMarketDataError,
+        match="timezone_aware_candle_timestamp_required",
+    ):
+        market_data.get_latest_closed_nobitex_candle(
+            "BTCUSDT", "۵ دقیقه",
+            now=datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc),
+        )
+
+
+def test_adapter_rejects_invalid_ohlc(monkeypatch):
+    idx = pd.to_datetime(["2026-12-11T10:00:00Z"], utc=True)
+    monkeypatch.setattr(
+        market_data, "fetch_ohlcv", lambda *a, **k: frame(idx, invalid=True)
+    )
+    with pytest.raises(market_data.PaperMarketDataError, match="invalid_candle_ohlc"):
+        market_data.get_latest_closed_nobitex_candle(
+            "BTCUSDT", "۵ دقیقه",
+            now=datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc),
+        )
