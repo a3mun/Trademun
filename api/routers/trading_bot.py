@@ -345,7 +345,7 @@ from services.trading_bot_paper_persistence import (
 class PaperSessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    initial_equity: str = Field(min_length=1, max_length=48)
+    initial_equity: str = Field(min_length=1, max_length=19, pattern=r"^\d{1,12}(\.\d{1,6})?$")
     equity_currency: str = Field(default="USDT", pattern="^USDT$")
 
 
