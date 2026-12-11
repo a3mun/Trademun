@@ -267,6 +267,20 @@ def scheduler_heartbeat():
         logger.warning("[SchedulerStatus] Heartbeat failed: %s", type(exc).__name__)
 
 
+def run_paper_position_management():
+    """Manage exits for persisted paper positions only; never opens a new position."""
+    from sqlmodel import Session
+    from api.database import engine
+    from services.trading_bot_paper_worker import process_open_paper_positions
+
+    try:
+        with Session(engine) as db:
+            stats = process_open_paper_positions(db, max_sessions=50, max_positions_per_session=100)
+        logger.info("[PaperWorker] cycle complete: %s", stats)
+    except Exception as exc:
+        logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
+
+
 def main():
     logger.info("🚀 Scheduler worker starting | PID=%s", os.getpid())
     global scheduler_instance
@@ -313,6 +327,27 @@ def main():
         coalesce=True,
         kwargs={"trigger": "scheduler"},
     )
+
+    # Paper position manager is opt-in and only manages existing paper positions.
+    # It never opens new positions or submits exchange orders.
+    paper_worker_enabled = os.getenv(
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    if paper_worker_enabled:
+        scheduler.add_job(
+            run_paper_position_management,
+            IntervalTrigger(minutes=1),
+            id="trading_bot_paper_position_manager",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=30,
+        )
+        logger.warning(
+            "[PaperWorker] ENABLED: managing existing paper positions only; "
+            "new entries and live orders remain disabled"
+        )
+    else:
+        logger.info("[PaperWorker] disabled (TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false)")
 
     # پایش سبک Scheduler؛ بدون تغییر در زمان‌بندی اسکن‌ها
     scheduler.add_job(
