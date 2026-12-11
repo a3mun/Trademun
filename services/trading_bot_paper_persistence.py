@@ -49,6 +49,7 @@ def _position_payload(position: PaperPosition) -> dict[str, Any]:
         "realized_fees": str(position.realized_fees),
         "renewal_fees": str(position.renewal_fees),
         "closed": bool(position.closed),
+        "executed_take_profits": list(position.executed_take_profits),
     }
 
 
@@ -330,6 +331,7 @@ def load_user_paper_position(
             realized_fees=Decimal(payload["realized_fees"]),
             renewal_fees=Decimal(payload["renewal_fees"]),
             closed=bool(payload["closed"]),
+            executed_take_profits=tuple(int(index) for index in payload.get("executed_take_profits", [])),
         )
     except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
         raise PaperPersistenceError("paper_position_state_corrupt") from exc
