@@ -22,6 +22,7 @@ from services.nobitex_margin_market_catalog import (
     fetch_public_margin_market_catalog,
 )
 from services.nobitex_wallet_valuation import value_wallet_snapshot
+from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
 from services.trading_bot_credentials import (
     TradingBotCredentialError,
     build_nobitex_client_for_user,
@@ -161,12 +162,18 @@ def get_wallet_snapshot(
     except Exception:
         logger.error("[TradingBot] Nobitex wallet snapshot failed (user_id=%s)", user.id)
         raise HTTPException(status_code=502, detail="wallet_snapshot_unavailable") from None
+    account_value_change = record_wallet_equity_snapshot(
+        session,
+        user_id=user.id,
+        totals=wallet_totals_toman,
+    )
     return {
         "ok": True,
         "provider": "nobitex",
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "wallets": wallets,
         "wallet_totals_toman": wallet_totals_toman,
+        "account_value_change_today": account_value_change,
         "minimum_visible_value_toman": "1000",
     }
 
