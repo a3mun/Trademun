@@ -18,7 +18,7 @@ from api.models import (
     TradingBotPaperPosition,
     TradingBotPaperSession,
 )
-from services.trading_bot_paper_engine import PaperPosition, PaperUpdate
+from services.trading_bot_paper_engine import PaperFill, PaperPosition, PaperUpdate
 
 
 class PaperPersistenceError(ValueError):
@@ -118,7 +118,7 @@ def persist_paper_update(
     db: Session, *, user_id: int, session_id: int, symbol: str,
     position: PaperPosition, update: PaperUpdate, event_key: str,
     candle_timestamp: datetime, timeframe: str = "5m",
-    position_id: int | None = None,
+    position_id: int | None = None, entry_fill: PaperFill | None = None,
 ) -> dict[str, Any]:
     """Atomically persist one candle result; duplicate user/event keys are no-ops."""
     key = str(event_key).strip()
@@ -165,6 +165,8 @@ def persist_paper_update(
         update.unrealized_gross_pnl - update.unrealized_exit_fee, "unrealized_pnl"
     )
     position_net_equity = _decimal(update.net_equity_pnl, "net_equity_pnl")
+    if row is not None and entry_fill is not None:
+        raise PaperPersistenceError("entry_fill_only_allowed_for_new_position")
     if row is None:
         row = TradingBotPaperPosition(
             user_id=user_id,
@@ -183,6 +185,19 @@ def persist_paper_update(
         )
         db.add(row)
         db.flush()
+        if entry_fill is not None:
+            db.add(TradingBotPaperFill(
+                user_id=user_id,
+                session_id=session_id,
+                position_id=row.id,
+                event_key=f"{key}:entry",
+                reason="entry",
+                price=str(entry_fill.price),
+                quantity=str(entry_fill.quantity),
+                fee=str(entry_fill.fee),
+                slippage=str(entry_fill.slippage),
+                created_at=candle_timestamp,
+            ))
     else:
         row.symbol = market
         row.timeframe = tf
