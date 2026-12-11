@@ -250,8 +250,7 @@ export function TradingBotPanel() {
   useEffect(() => {
     if (!connection?.connected) return;
     void loadPositions();
-    void loadMarginMarkets();
-  }, [connection?.connected, loadPositions, loadMarginMarkets]);
+  }, [connection?.connected, loadPositions]);
 
   const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
