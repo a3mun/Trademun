@@ -133,8 +133,8 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
 
     fake = FakeReadClient()
     monkeypatch.setattr(
-        trading_bot, "build_nobitex_client_for_user",
-        lambda db, user_id: fake,
+        trading_bot, "build_exchange_client_for_user",
+        lambda db, user_id, provider="nobitex": fake,
     )
     monkeypatch.setattr(
         trading_bot, "mark_nobitex_verified",
@@ -205,8 +205,8 @@ def test_margin_market_capabilities_are_user_scoped_and_never_authorize_executio
     fake = FakeReadClient()
     monkeypatch.setattr(
         trading_bot,
-        "build_nobitex_client_for_user",
-        lambda db, user_id: fake,
+        "build_exchange_client_for_user",
+        lambda db, user_id, provider="nobitex": fake,
     )
     monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda db, user_id: None)
 
@@ -254,8 +254,8 @@ def test_margin_market_capabilities_fail_closed_when_user_delegation_read_fails(
 
     monkeypatch.setattr(
         trading_bot,
-        "build_nobitex_client_for_user",
-        lambda db, user_id: FakeReadClient(),
+        "build_exchange_client_for_user",
+        lambda db, user_id, provider="nobitex": FakeReadClient(),
     )
     monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda db, user_id: None)
 
@@ -295,8 +295,8 @@ def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
             }
 
     monkeypatch.setattr(
-        trading_bot, "build_nobitex_client_for_user",
-        lambda db, user_id: FakeReadClient(),
+        trading_bot, "build_exchange_client_for_user",
+        lambda db, user_id, provider="nobitex": FakeReadClient(),
     )
     monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda db, user_id: None)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
