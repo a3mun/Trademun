@@ -247,6 +247,12 @@ export function TradingBotPanel() {
     if (connection?.connected) void loadWallets();
   }, [connection?.connected, loadWallets]);
 
+  useEffect(() => {
+    if (!connection?.connected) return;
+    void loadPositions();
+    void loadMarginMarkets();
+  }, [connection?.connected, loadPositions, loadMarginMarkets]);
+
   const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!publicKey.trim() || !privateKey) {
@@ -541,6 +547,7 @@ export function TradingBotPanel() {
             </h3>
             <p className="mt-1 text-[10px] leading-5 text-slate-500">
               وضعیت بازار، ظرفیت استخر و محدودیت اهرم حساب برای نمادهای منتخب؛ فقط خواندنی.
+              <span className="mt-1 block text-[#e2c17e]">فهرست ربات در این مرحله فقط جفت‌های USDT را بررسی می‌کند؛ موجودی ریالی جداگانه ارزش‌گذاری می‌شود و تبدیل یا انتقال خودکار وجه انجام نمی‌شود.</span>
             </p>
           </div>
           <Button
