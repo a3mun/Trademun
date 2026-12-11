@@ -17,6 +17,7 @@ from api.models import (
     TradingBotPaperFill,
     TradingBotPaperPosition,
     TradingBotPaperSession,
+    User,
 )
 from services.trading_bot_paper_engine import PaperFill, PaperPosition, PaperUpdate
 
@@ -60,6 +61,13 @@ def create_paper_session(
     provider_id = str(provider).strip().lower()
     if provider_id != "nobitex":
         raise PaperPersistenceError("paper_provider_not_enabled")
+    # Serialize session creation per user on PostgreSQL. This closes the
+    # check-then-insert race when two requests arrive concurrently.
+    owner = db.exec(
+        select(User).where(User.id == user_id).with_for_update()
+    ).first()
+    if owner is None:
+        raise PaperPersistenceError("paper_user_not_found")
     active = db.exec(
         select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user_id,
