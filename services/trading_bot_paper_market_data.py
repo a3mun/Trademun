@@ -40,7 +40,7 @@ def normalize_paper_timeframe(timeframe: str) -> str:
     if value in TIMEFRAME_SPECS:
         return value
     for name, spec in TIMEFRAME_SPECS.items():
-        if value in {spec.interval, spec.tv_interval, spec.exchange_interval}:
+        if value in {spec.interval, spec.udf_res, spec.bitpin_res, spec.wallex_res}:
             return name
     raise PaperMarketDataError("unsupported_paper_timeframe")
 
