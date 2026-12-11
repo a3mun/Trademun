@@ -91,7 +91,7 @@ def stop_paper_session(
         select(TradingBotPaperSession).where(
             TradingBotPaperSession.id == session_id,
             TradingBotPaperSession.user_id == user_id,
-        )
+        ).with_for_update()
     ).first()
     if row is None:
         raise PaperPersistenceError("paper_session_not_found")
