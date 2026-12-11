@@ -33,7 +33,14 @@ type WalletRow = {
   active_balance: string | null;
   blocked_balance: string | null;
   total_balance: string | null;
+  value_toman: string;
+  unit_label: string;
+  display_active_balance: string | null;
+  display_blocked_balance: string | null;
+  display_total_balance: string | null;
 };
+
+type WalletTotals = { spot: string; margin: string; total: string; valuation_complete: string };
 
 type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
@@ -105,21 +112,25 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
         <div className="min-w-0">
           <p className="text-[9px] text-slate-500 sm:text-[10px]">موجودی آزاد</p>
           <p className="mt-1 break-all text-[11px] font-semibold text-white sm:text-xs" dir="ltr">
-            {displayAmount(wallet.active_balance)}
+            {displayAmount(wallet.display_active_balance ?? wallet.active_balance)}
           </p>
         </div>
         <div className="min-w-0 border-x border-white/[0.07] px-1">
           <p className="text-[9px] text-slate-500 sm:text-[10px]">مسدود</p>
           <p className="mt-1 break-all text-[11px] font-semibold text-slate-300 sm:text-xs" dir="ltr">
-            {displayAmount(wallet.blocked_balance)}
+            {displayAmount(wallet.display_blocked_balance ?? wallet.blocked_balance)}
           </p>
         </div>
         <div className="min-w-0">
           <p className="text-[9px] text-slate-500 sm:text-[10px]">کل موجودی</p>
           <p className="mt-1 break-all text-[11px] font-semibold text-[#e2c17e] sm:text-xs" dir="ltr">
-            {displayAmount(wallet.total_balance)}
+            {displayAmount(wallet.display_total_balance ?? wallet.total_balance)}
           </p>
         </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2">
+        <span className="text-[10px] text-slate-500">ارزش تقریبی به تومان</span>
+        <span className="text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(wallet.value_toman)} تومان</span>
       </div>
     </div>
   );
@@ -128,6 +139,7 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
 export function TradingBotPanel() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
+  const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
   const [positionsLoading, setPositionsLoading] = useState(false);
@@ -160,6 +172,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setWallets(Array.isArray(payload.wallets) ? payload.wallets : []);
+      setWalletTotals(payload.wallet_totals_toman && typeof payload.wallet_totals_toman === "object" ? payload.wallet_totals_toman as WalletTotals : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت موجودی کیف‌پول‌ها انجام نشد.");
     } finally {
@@ -263,6 +276,7 @@ export function TradingBotPanel() {
       setConnection(payload.connection as Connection);
       setPublicKey("");
       setWallets([]);
+      setWalletTotals(null);
       setMarginMarkets([]);
       setNotice("حساب نوبیتکس با موفقیت اعتبارسنجی و متصل شد.");
     } catch (err) {
@@ -434,6 +448,26 @@ export function TradingBotPanel() {
             <Wallet className="h-4 w-4 text-[#d6ad60]" />
             <h3 className="text-sm font-bold text-white">موجودی کیف‌پول‌ها</h3>
           </div>
+          {connection?.connected && walletTotals && (
+            <div className="mb-4 grid grid-cols-3 gap-2">
+              {([
+                { key: "total", label: "ارزش کل" },
+                { key: "spot", label: "اسپات" },
+                { key: "margin", label: "تعهدی" },
+              ] as const).map((item) => (
+                <div key={item.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-2.5 text-center">
+                  <p className="text-[9px] text-slate-500">{item.label}</p>
+                  <p className="mt-1 break-all text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key])}</p>
+                  <p className="text-[9px] text-slate-500">تومان</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {connection?.connected && walletTotals?.valuation_complete === "false" && (
+            <p className="mb-3 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[9px] leading-5 text-amber-200">
+              قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.
+            </p>
+          )}
           {!connection?.connected ? (
             <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#0b1620] px-4 text-center">
               <CircleHelp className="mb-2 h-6 w-6 text-slate-500" />
@@ -445,7 +479,7 @@ export function TradingBotPanel() {
             </div>
           ) : wallets.length === 0 ? (
             <div className="flex min-h-40 items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#0b1620] px-4 text-center text-xs text-slate-500">
-              کیف‌پولی برای نمایش دریافت نشد؛ دوباره به‌روزرسانی کنید.
+              دارایی با ارزش بیش از ۱٬۰۰۰ تومان برای نمایش وجود ندارد.
             </div>
           ) : (
             <div className="space-y-4">
