@@ -1,16 +1,17 @@
 """Persist conservative wallet-value snapshots; never label raw balance changes as profit."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, select
 
 from api.models import TradingBotEquitySnapshot
 
 _TEHRAN = ZoneInfo("Asia/Tehran")
 _SNAPSHOT_INTERVAL_SECONDS = 300
+_SNAPSHOT_RETENTION_DAYS = 30
 
 
 def _amount(value: object) -> Decimal | None:
@@ -86,6 +87,15 @@ def record_wallet_equity_snapshot(
             total_toman=format(total, "f"),
             valuation_complete=True,
         ))
+        session.commit()
+        # Bound per-user history so repeated dashboard refreshes cannot grow the
+        # snapshot table indefinitely.
+        session.exec(
+            delete(TradingBotEquitySnapshot).where(
+                TradingBotEquitySnapshot.user_id == user_id,
+                TradingBotEquitySnapshot.captured_at < now - timedelta(days=_SNAPSHOT_RETENTION_DAYS),
+            )
+        )
         session.commit()
 
     first = session.exec(
