@@ -140,6 +140,10 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
         trading_bot, "mark_nobitex_verified",
         lambda db, user_id: None,
     )
+    monkeypatch.setattr(
+        trading_bot, "value_wallet_snapshot",
+        lambda rows: (rows, {"spot": "0", "margin": "0", "total": "0", "valuation_complete": "true"}),
+    )
 
     response = client.get("/trading-bot/account/wallets")
     assert response.status_code == 200
