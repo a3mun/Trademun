@@ -141,9 +141,14 @@ def connect_nobitex(
 
 @router.get("/account/wallets")
 def get_wallet_snapshot(
+    request: Request,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    # Two private wallet-list requests per refresh; stay below Nobitex's
+    # documented per-account wallet-list rate limit.
+    rate_limit_for(request, "trading_bot_wallets_ip", limit=12, window_sec=120)
+    rate_limit(f"trading_bot_wallets_user:{user.id}", limit=8, window_sec=120)
     try:
         client = build_nobitex_client_for_user(session, user_id=user.id)
         spot_payload = client.list_wallets("spot")
