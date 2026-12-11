@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session, SQLModel, select
 
 from api.models import User, TradingBotEquitySnapshot
 from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
@@ -49,7 +49,7 @@ def test_daily_account_value_change_uses_persistent_user_scoped_snapshots():
             captured_at=first_at + timedelta(minutes=2),
         )
         assert coalesced["available"] is False
-        assert session.query(TradingBotEquitySnapshot).filter_by(user_id=901).count() == 1
+        assert len(session.exec(select(TradingBotEquitySnapshot).where(TradingBotEquitySnapshot.user_id == 901)).all()) == 1
 
         second = record_wallet_equity_snapshot(
             session,
@@ -69,7 +69,7 @@ def test_daily_account_value_change_uses_persistent_user_scoped_snapshots():
             captured_at=first_at + timedelta(minutes=7),
         )
         assert other_user["available"] is False
-        assert session.query(TradingBotEquitySnapshot).filter_by(user_id=902).count() == 1
+        assert len(session.exec(select(TradingBotEquitySnapshot).where(TradingBotEquitySnapshot.user_id == 902)).all()) == 1
     finally:
         session.close()
         engine.dispose()
@@ -91,7 +91,7 @@ def test_incomplete_valuation_never_creates_a_snapshot_or_daily_change():
         )
         assert result["available"] is False
         assert result["reason"] == "valuation_incomplete"
-        assert session.query(TradingBotEquitySnapshot).count() == 0
+        assert len(session.exec(select(TradingBotEquitySnapshot)).all()) == 0
     finally:
         session.close()
         engine.dispose()
