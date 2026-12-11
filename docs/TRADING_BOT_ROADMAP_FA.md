@@ -25,9 +25,10 @@
 | P2 | کاتالوگ بازار تعهدی و محدودیت حساب | endpoint و UI اولیه پیاده‌سازی؛ CI سبز | تست زنده testnet و اعتبارسنجی ظرفیت/سمت‌ها |
 | P3 | رمزنگاری credential و امضای Ed25519 | پیاده‌سازی اولیه | بازبینی امنیتی، مدیریت کلید و بازیابی |
 | P4 | API و رابط اتصال/قطع اتصال credential | پیاده‌سازی شده؛ CI سبز | بازبینی امنیتی، audit و تست زنده testnet |
-| P5 | API و رابط snapshot کیف‌پول spot/margin | پیاده‌سازی شده؛ CI سبز | تست زنده testnet، زمان‌مندی snapshot و مانیتور خطا |\n| P5.1 | ارزش کل تومانی و تغییر ارزش روزانه | جمع اسپات/تعهدی و snapshot پایدار اولیه؛ CI در انتظار | اتصال ledger و تعدیل واریز/برداشت برای محاسبه سود واقعی |
+| P5 | API و رابط snapshot کیف‌پول spot/margin | پیاده‌سازی شده؛ CI سبز | تست زنده testnet، زمان‌مندی snapshot و مانیتور خطا |
+| P5.1 | ارزش کل تومانی و تغییر ارزش روزانه | جمع اسپات/تعهدی و snapshot پایدار اولیه؛ تست‌های CI موجود | اتصال ledger و تعدیل واریز/برداشت برای محاسبه سود واقعی |
 | P6 | انتقال داخلی دستی spot/margin | کلاینت محدود و تست واحد؛ **غیرفعال در API/UI** | تأیید API Key در testnet، intent، idempotency، audit و UI |
-| P7 | شبیه‌سازی و Paper Trading | موتور حسابداری + جداول و لایه ذخیره پایدار session/position/fill/event با tenant isolation و idempotency؛ تست‌های پایه اضافه شد | اتصال worker داده بازار، replay، spread/depth، partial fill و API/UI گزارش |
+| P7 | شبیه‌سازی و Paper Trading | موتور حسابداری + لایه ذخیره پایدار session/position/fill/event + adapter کندل بسته‌شده و تازه Nobitex؛ isolation، idempotency و تست‌های پایه | اتصال worker داده بازار، replay، spread/depth، partial fill و API/UI گزارش |
 | P8 | تنظیمات و کنترل ریسک کاربر | برنامه‌ریزی‌شده | بودجه، اهرم، SL/TP، سقف زیان و kill switch |
 | P9 | معامله نیمه‌خودکار | مسدود | مجوز TRADE، تأیید هر سفارش و reconciliation |
 | P10 | معامله خودکار محدود | مسدود | paper trading پایدار و ارزیابی مستقل |
