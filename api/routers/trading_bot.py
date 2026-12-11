@@ -25,13 +25,13 @@ from services.nobitex_wallet_valuation import value_wallet_snapshot
 from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
 from services.trading_bot_credentials import (
     TradingBotCredentialError,
-    build_nobitex_client_for_user,
     credential_status,
     get_nobitex_credential,
     mark_nobitex_verified,
     register_nobitex_credential,
     revoke_nobitex_credential,
 )
+from services.trading_bot_provider_registry import build_exchange_client_for_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/trading-bot", tags=["Trading Bot"])
@@ -151,7 +151,7 @@ def get_wallet_snapshot(
     rate_limit_for(request, "trading_bot_wallets_ip", limit=12, window_sec=120)
     rate_limit(f"trading_bot_wallets_user:{user.id}", limit=8, window_sec=120)
     try:
-        client = build_nobitex_client_for_user(session, user_id=user.id)
+        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         spot_payload = client.list_wallets("spot")
         margin_payload = client.list_wallets("margin")
         raw_wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
@@ -188,7 +188,7 @@ def get_active_margin_positions(
     rate_limit_for(request, "trading_bot_positions_ip", limit=12, window_sec=3600)
     rate_limit(f"trading_bot_positions_user:{user.id}", limit=6, window_sec=60)
     try:
-        client = build_nobitex_client_for_user(session, user_id=user.id)
+        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         payload = client.list_positions()
         positions = payload.get("positions")
         if not isinstance(positions, list):
@@ -253,7 +253,7 @@ def get_margin_market_capabilities(
         "PAXGUSDT",
     )
     try:
-        client = build_nobitex_client_for_user(session, user_id=user.id)
+        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         catalog = fetch_public_margin_market_catalog()
         market_rows = catalog.get("markets")
         if not isinstance(market_rows, list):
