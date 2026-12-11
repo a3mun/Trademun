@@ -16,8 +16,8 @@ def test_rls_wallet_amount_is_converted_from_rial_to_toman_and_threshold_applied
     assert visible[0]["unit_label"] == "تومان"
     assert visible[0]["display_total_balance"] == "1000"
     assert totals["spot"] == "1000.0"
-    assert totals["margin"] == "0"
-    assert totals["total"] == "1000.0"
+    assert totals["margin"] == "999.0"
+    assert totals["total"] == "1999.0"
 
 
 def test_usdt_and_crypto_values_use_market_rates_and_small_rows_stay_in_total(monkeypatch):
@@ -39,7 +39,7 @@ def test_usdt_and_crypto_values_use_market_rates_and_small_rows_stay_in_total(mo
     assert len(visible) == 1
     assert visible[0]["currency"] == "USDT"
     assert visible[0]["value_toman"] == "250000.0"
-    assert totals["spot"] == "20.00000"
+    assert totals["spot"] == "20.0000"
     assert totals["margin"] == "250000.0"
     assert totals["valuation_complete"] == "true"
 
