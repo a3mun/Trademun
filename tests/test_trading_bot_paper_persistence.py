@@ -37,7 +37,7 @@ def paper_db():
 
 
 def make_update():
-    position, _entry_fill = open_paper_position(
+    position, entry_fill = open_paper_position(
         side="long",
         entry_price="100",
         quantity="1",
@@ -52,7 +52,7 @@ def make_update():
         mark_price="104",
         fee_rate=".001",
     )
-    return position, update
+    return position, entry_fill, update
 
 
 def test_paper_session_and_position_are_persisted_for_owner_only(paper_db):
@@ -60,13 +60,14 @@ def test_paper_session_and_position_are_persisted_for_owner_only(paper_db):
         paper_db, user_id=101, initial_equity="1000.00",
         config={"risk_profile": "conservative"},
     )
-    original, update = make_update()
+    original, entry_fill, update = make_update()
     result = persist_paper_update(
         paper_db,
         user_id=101,
         session_id=paper_session.id,
         symbol="btcusdt",
         position=original,
+        entry_fill=entry_fill,
         update=update,
         event_key="BTCUSDT:5m:2026-12-11T10:00:00Z",
         candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
@@ -93,6 +94,7 @@ def test_duplicate_candle_event_is_idempotent_and_does_not_duplicate_fills(paper
         session_id=paper_session.id,
         symbol="BTCUSDT",
         position=original,
+        entry_fill=entry_fill,
         update=update,
         event_key="candle-unique-1",
         candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
@@ -104,7 +106,7 @@ def test_duplicate_candle_event_is_idempotent_and_does_not_duplicate_fills(paper
     assert first["processed"] is True
     assert second["processed"] is False
     assert paper_db.exec(select(func.count()).select_from(TradingBotPaperEvent)).one() == 1
-    assert paper_db.exec(select(func.count()).select_from(TradingBotPaperFill)).one() == 1
+    assert paper_db.exec(select(func.count()).select_from(TradingBotPaperFill)).one() == 2
 
 
 def test_position_id_cannot_be_used_by_another_user(paper_db):
@@ -132,6 +134,7 @@ def test_position_id_cannot_be_used_by_another_user(paper_db):
             session_id=other_session.id,
             symbol="BTCUSDT",
             position=original,
+            entry_fill=entry_fill,
             update=update,
             event_key="other-user-event",
             candle_timestamp=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
@@ -175,8 +178,8 @@ def test_session_equity_aggregates_all_open_positions(paper_db):
     paper_session = create_paper_session(
         paper_db, user_id=101, initial_equity="1000"
     )
-    first_position, first_update = make_update()
-    second_position, _ = open_paper_position(
+    first_position, first_entry_fill, first_update = make_update()
+    second_position, second_entry_fill = open_paper_position(
         side="long", entry_price="200", quantity="2", stop_loss="190",
         take_profits=[("210", ".5"), ("220", ".5")], fee_rate=".001",
     )
@@ -191,12 +194,12 @@ def test_session_equity_aggregates_all_open_positions(paper_db):
     )
     persist_paper_update(
         paper_db, **common, symbol="BTCUSDT", position=first_position,
-        update=first_update, event_key="aggregate-btc",
+        entry_fill=first_entry_fill, update=first_update, event_key="aggregate-btc",
         candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
     )
     persist_paper_update(
         paper_db, **common, symbol="ETHUSDT", position=second_position,
-        update=second_update, event_key="aggregate-eth",
+        entry_fill=second_entry_fill, update=second_update, event_key="aggregate-eth",
         candle_timestamp=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
     )
     paper_db.refresh(paper_session)
