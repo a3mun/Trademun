@@ -219,7 +219,8 @@ def test_margin_market_capabilities_are_user_scoped_and_never_authorize_executio
     assert btc["user_delegation_verified"] is True
     assert btc["user_tradeable_sides"] == ["buy", "sell"]
     assert btc["user_max_leverage_by_side"] == {"buy": "2", "sell": "3"}
-    assert eth["user_delegation_verified"] is True\n    assert eth["user_tradeable"] is False  # public market/pool gate remains closed
+    assert eth["user_delegation_verified"] is True
+    assert eth["user_tradeable"] is False  # public market/pool gate remains closed
     assert payload["execution_authorized"] is False
     assert all(item["execution_authorized"] is False for item in payload["markets"])
     session.close()
