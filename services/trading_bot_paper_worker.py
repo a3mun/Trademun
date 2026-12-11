@@ -19,6 +19,8 @@ from services.trading_bot_paper_engine import update_paper_position
 from services.trading_bot_paper_market_data import (
     ClosedMarketCandle,
     get_latest_closed_nobitex_candle,
+    normalize_paper_timeframe,
+    _interval_seconds,
 )
 from services.trading_bot_paper_persistence import (
     PaperPersistenceError,
@@ -36,6 +38,8 @@ class PaperWorkerError(ValueError):
 def _cost_profile(config_json: str) -> tuple[Decimal, Decimal, Decimal]:
     try:
         config = json.loads(config_json or "{}")
+        if config.get("mode") != "paper" or config.get("execution_authorized") is not False:
+            raise PaperWorkerError("paper_session_mode_not_safe")
         costs = config["paper_execution_costs"]
         fee = Decimal(str(costs["fee_rate"]))
         slippage = Decimal(str(costs["exit_slippage_rate"]))
@@ -105,9 +109,10 @@ def process_open_paper_positions(
                     not isinstance(candle, ClosedMarketCandle)
                     or candle.source != "nobitex"
                     or candle.symbol != row.symbol
-                    or candle.timeframe != row.timeframe
+                    or normalize_paper_timeframe(candle.timeframe) != normalize_paper_timeframe(row.timeframe)
                     or candle.closed_at.tzinfo is None
                     or candle.closed_at > current
+                    or current - candle.closed_at > timedelta(seconds=_interval_seconds(row.timeframe) * 2)
                 ):
                     stats["skipped"] += 1
                     continue
