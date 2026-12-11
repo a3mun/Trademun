@@ -328,3 +328,161 @@ def disconnect_nobitex(
         logger.error("[TradingBot] Nobitex credential revocation failed (user_id=%s)", user.id)
         raise HTTPException(status_code=500, detail="credential_revocation_failed") from None
     return {"ok": True, "connection": connection}
+
+
+# ── Paper Trading session controls (simulation only; no exchange order path) ──
+
+from sqlmodel import select as _select
+from api.models import TradingBotPaperSession
+from services.trading_bot_paper_persistence import (
+    PaperPersistenceError,
+    create_paper_session,
+    list_user_paper_positions,
+    stop_paper_session,
+)
+
+
+class PaperSessionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    initial_equity: str = Field(min_length=1, max_length=48)
+    equity_currency: str = Field(default="USDT", pattern="^USDT$")
+
+
+def _paper_session_payload(row: TradingBotPaperSession) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "provider": row.provider,
+        "status": row.status,
+        "initial_equity": row.initial_equity,
+        "current_equity": row.current_equity,
+        "realized_pnl": row.realized_pnl,
+        "unrealized_pnl": row.unrealized_pnl,
+        "equity_currency": "USDT",
+        "started_at": row.started_at.isoformat() if row.started_at else None,
+        "stopped_at": row.stopped_at.isoformat() if row.stopped_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/session")
+def get_paper_session(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = session.exec(
+        _select(TradingBotPaperSession)
+        .where(TradingBotPaperSession.user_id == user.id)
+        .order_by(TradingBotPaperSession.started_at.desc())
+        .limit(1)
+    ).first()
+    return {
+        "ok": True,
+        "session": _paper_session_payload(row) if row else None,
+        "execution_authorized": False,
+    }
+
+
+@router.post("/paper/session", status_code=status.HTTP_201_CREATED)
+def start_paper_session(
+    body: PaperSessionCreateRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_paper_session_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_session_user:{user.id}", limit=3, window_sec=3600)
+    try:
+        row = create_paper_session(
+            session,
+            user_id=user.id,
+            provider="nobitex",
+            initial_equity=body.initial_equity,
+            config={
+                "equity_currency": body.equity_currency,
+                "mode": "paper",
+                "execution_authorized": False,
+            },
+        )
+    except PaperPersistenceError as exc:
+        code = str(exc)
+        if code == "active_paper_session_exists":
+            raise HTTPException(status_code=409, detail=code) from None
+        raise HTTPException(status_code=422, detail=code) from None
+    except Exception:
+        logger.error("[TradingBot] Paper session creation failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=500, detail="paper_session_creation_failed") from None
+    return {
+        "ok": True,
+        "session": _paper_session_payload(row),
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/positions")
+def get_paper_positions(
+    session_id: int,
+    status_filter: str | None = None,
+    limit: int = 100,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    if status_filter not in (None, "open", "closed"):
+        raise HTTPException(status_code=422, detail="invalid_position_status")
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=422, detail="invalid_limit")
+    owner_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user.id,
+        )
+    ).first()
+    if owner_session is None:
+        raise HTTPException(status_code=404, detail="paper_session_not_found")
+    rows = list_user_paper_positions(
+        session, user_id=user.id, session_id=session_id,
+        status=status_filter, limit=limit,
+    )
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "positions": [{
+            "id": row.id,
+            "symbol": row.symbol,
+            "timeframe": row.timeframe,
+            "side": row.side,
+            "status": row.status,
+            "realized_pnl": row.realized_pnl,
+            "unrealized_pnl": row.unrealized_pnl,
+            "net_equity_pnl": row.net_equity_pnl,
+            "opened_at": row.opened_at.isoformat() if row.opened_at else None,
+            "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+        } for row in rows],
+        "execution_authorized": False,
+    }
+
+
+@router.post("/paper/session/{session_id}/stop")
+def stop_user_paper_session(
+    session_id: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_paper_stop_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_stop_user:{user.id}", limit=5, window_sec=3600)
+    try:
+        row = stop_paper_session(session, user_id=user.id, session_id=session_id)
+    except PaperPersistenceError as exc:
+        code = str(exc)
+        if code == "paper_session_not_found":
+            raise HTTPException(status_code=404, detail=code) from None
+        if code == "paper_session_has_open_positions":
+            raise HTTPException(status_code=409, detail=code) from None
+        raise HTTPException(status_code=422, detail=code) from None
+    return {
+        "ok": True,
+        "session": _paper_session_payload(row),
+        "execution_authorized": False,
+    }
