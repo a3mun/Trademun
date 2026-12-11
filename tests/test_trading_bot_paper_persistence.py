@@ -168,3 +168,65 @@ def test_user_cannot_stop_another_users_session(paper_db):
         stop_paper_session(
             paper_db, user_id=202, session_id=paper_session.id
         )
+
+
+
+def test_session_equity_aggregates_all_open_positions(paper_db):
+    paper_session = create_paper_session(
+        paper_db, user_id=101, initial_equity="1000"
+    )
+    first_position, first_update = make_update()
+    second_position, _ = open_paper_position(
+        side="long", entry_price="200", quantity="2", stop_loss="190",
+        take_profits=[("210", ".5"), ("220", ".5")], fee_rate=".001",
+    )
+    second_update = update_paper_position(
+        second_position, candle_high="202", candle_low="199",
+        mark_price="201", fee_rate=".001",
+    )
+    common = dict(
+        user_id=101,
+        session_id=paper_session.id,
+        timeframe="۵ دقیقه",
+    )
+    persist_paper_update(
+        paper_db, **common, symbol="BTCUSDT", position=first_position,
+        update=first_update, event_key="aggregate-btc",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    persist_paper_update(
+        paper_db, **common, symbol="ETHUSDT", position=second_position,
+        update=second_update, event_key="aggregate-eth",
+        candle_timestamp=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
+    )
+    paper_db.refresh(paper_session)
+    expected_realized = first_update.net_realized_pnl + second_update.net_realized_pnl
+    expected_unrealized = (
+        first_update.unrealized_gross_pnl - first_update.unrealized_exit_fee
+        + second_update.unrealized_gross_pnl - second_update.unrealized_exit_fee
+    )
+    expected_equity = Decimal("1000") + first_update.net_equity_pnl + second_update.net_equity_pnl
+    assert Decimal(paper_session.realized_pnl) == expected_realized
+    assert Decimal(paper_session.unrealized_pnl) == expected_unrealized
+    assert Decimal(paper_session.current_equity) == expected_equity
+
+
+def test_active_session_cannot_stop_while_positions_remain_open(paper_db):
+    paper_session = create_paper_session(
+        paper_db, user_id=101, initial_equity="1000"
+    )
+    original, update = make_update()
+    persist_paper_update(
+        paper_db,
+        user_id=101,
+        session_id=paper_session.id,
+        symbol="BTCUSDT",
+        position=original,
+        update=update,
+        event_key="open-before-stop",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    with pytest.raises(PaperPersistenceError, match="paper_session_has_open_positions"):
+        stop_paper_session(
+            paper_db, user_id=101, session_id=paper_session.id
+        )
