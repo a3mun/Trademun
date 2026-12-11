@@ -333,13 +333,14 @@ def disconnect_nobitex(
 # ── Paper Trading session controls (simulation only; no exchange order path) ──
 
 from sqlmodel import select as _select
-from api.models import TradingBotPaperSession
+from api.models import TradingBotPaperFill, TradingBotPaperSession, TradingBotPaperPosition
 from services.trading_bot_paper_persistence import (
     PaperPersistenceError,
     create_paper_session,
     list_user_paper_positions,
     stop_paper_session,
 )
+from services.trading_bot_paper_analytics import build_paper_performance_report
 
 
 class PaperSessionCreateRequest(BaseModel):
@@ -484,5 +485,58 @@ def stop_user_paper_session(
     return {
         "ok": True,
         "session": _paper_session_payload(row),
+        "execution_authorized": False,
+    }
+
+
+
+@router.get("/paper/report")
+def get_paper_performance_report(
+    session_id: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return tenant-scoped simulated performance metrics for one paper session."""
+    rate_limit(request, f"trading_bot_paper_report_user:{user.id}", limit=30, window_sec=60)
+    owner_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user.id,
+        )
+    ).first()
+    if owner_session is None:
+        raise HTTPException(status_code=404, detail="paper_session_not_found")
+
+    positions = session.exec(
+        _select(TradingBotPaperPosition)
+        .where(
+            TradingBotPaperPosition.user_id == user.id,
+            TradingBotPaperPosition.session_id == session_id,
+        )
+        .order_by(TradingBotPaperPosition.closed_at.asc())
+        .limit(5000)
+    ).all()
+    fills = session.exec(
+        _select(TradingBotPaperFill)
+        .where(
+            TradingBotPaperFill.user_id == user.id,
+            TradingBotPaperFill.session_id == session_id,
+        )
+        .order_by(TradingBotPaperFill.created_at.asc())
+        .limit(20000)
+    ).all()
+    report = build_paper_performance_report(
+        positions,
+        fills,
+        initial_equity=owner_session.initial_equity,
+        realized_pnl=owner_session.realized_pnl,
+        unrealized_pnl=owner_session.unrealized_pnl,
+        current_equity=owner_session.current_equity,
+    )
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "report": report,
         "execution_authorized": False,
     }
