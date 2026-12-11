@@ -96,6 +96,15 @@ def stop_paper_session(
     if row is None:
         raise PaperPersistenceError("paper_session_not_found")
     if row.status == "active":
+        open_positions = db.exec(
+            select(TradingBotPaperPosition).where(
+                TradingBotPaperPosition.user_id == user_id,
+                TradingBotPaperPosition.session_id == session_id,
+                TradingBotPaperPosition.status == "open",
+            ).limit(1)
+        ).first()
+        if open_positions is not None:
+            raise PaperPersistenceError("paper_session_has_open_positions")
         row.status = "stopped"
         row.stopped_at = stopped_at or datetime.now(timezone.utc)
         row.updated_at = datetime.now(timezone.utc)
@@ -151,6 +160,11 @@ def persist_paper_update(
 
     now = datetime.now(timezone.utc)
     state = _position_payload(update.position)
+    position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
+    position_unrealized = _decimal(
+        update.unrealized_gross_pnl - update.unrealized_exit_fee, "unrealized_pnl"
+    )
+    position_net_equity = _decimal(update.net_equity_pnl, "net_equity_pnl")
     if row is None:
         row = TradingBotPaperPosition(
             user_id=user_id,
@@ -160,6 +174,9 @@ def persist_paper_update(
             side=position.side,
             status="closed" if update.position.closed else "open",
             state_json=json.dumps(state, separators=(",", ":"), sort_keys=True),
+            realized_pnl=str(position_realized),
+            unrealized_pnl=str(position_unrealized),
+            net_equity_pnl=str(position_net_equity),
             opened_at=candle_timestamp,
             updated_at=now,
             closed_at=candle_timestamp if update.position.closed else None,
@@ -172,6 +189,9 @@ def persist_paper_update(
         row.side = update.position.side
         row.status = "closed" if update.position.closed else "open"
         row.state_json = json.dumps(state, separators=(",", ":"), sort_keys=True)
+        row.realized_pnl = str(position_realized)
+        row.unrealized_pnl = str(position_unrealized)
+        row.net_equity_pnl = str(position_net_equity)
         row.updated_at = now
         row.closed_at = candle_timestamp if update.position.closed else None
         db.add(row)
@@ -191,14 +211,31 @@ def persist_paper_update(
             created_at=candle_timestamp,
         ))
 
-    realized = _decimal(update.net_realized_pnl, "realized_pnl")
-    unrealized = _decimal(update.unrealized_gross_pnl - update.unrealized_exit_fee, "unrealized_pnl")
-    equity = _decimal(owner_session.initial_equity, "initial_equity") + _decimal(
-        update.net_equity_pnl, "net_equity_pnl"
+    # Aggregate every position in this paper session. Updating one position
+    # must never overwrite another position's contribution to account equity.
+    session_positions = db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.user_id == user_id,
+            TradingBotPaperPosition.session_id == session_id,
+        )
+    ).all()
+    realized_total = sum(
+        (_decimal(item.realized_pnl, "position_realized_pnl") for item in session_positions),
+        Decimal("0"),
     )
-    owner_session.realized_pnl = str(realized)
-    owner_session.unrealized_pnl = str(unrealized)
-    owner_session.current_equity = str(equity)
+    unrealized_total = sum(
+        (_decimal(item.unrealized_pnl, "position_unrealized_pnl") for item in session_positions),
+        Decimal("0"),
+    )
+    net_equity_total = sum(
+        (_decimal(item.net_equity_pnl, "position_net_equity_pnl") for item in session_positions),
+        Decimal("0"),
+    )
+    owner_session.realized_pnl = str(realized_total)
+    owner_session.unrealized_pnl = str(unrealized_total)
+    owner_session.current_equity = str(
+        _decimal(owner_session.initial_equity, "initial_equity") + net_equity_total
+    )
     owner_session.updated_at = now
     db.add(owner_session)
     event = TradingBotPaperEvent(
