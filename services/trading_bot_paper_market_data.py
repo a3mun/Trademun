@@ -34,10 +34,20 @@ class ClosedMarketCandle:
     volume: str
 
 
+def normalize_paper_timeframe(timeframe: str) -> str:
+    """Normalize supported API aliases (5m/1h/1d) to Trademun timeframe labels."""
+    value = str(timeframe or "").strip()
+    if value in TIMEFRAME_SPECS:
+        return value
+    for name, spec in TIMEFRAME_SPECS.items():
+        if value in {spec.interval, spec.tv_interval, spec.exchange_interval}:
+            return name
+    raise PaperMarketDataError("unsupported_paper_timeframe")
+
+
 def _interval_seconds(timeframe: str) -> int:
-    if timeframe not in TIMEFRAME_SPECS:
-        raise PaperMarketDataError("unsupported_paper_timeframe")
-    spec = get_tf_spec(timeframe)
+    canonical = normalize_paper_timeframe(timeframe)
+    spec = get_tf_spec(canonical)
     match = re.fullmatch(r"(\d+)([mhd])", spec.interval)
     if not match:
         raise PaperMarketDataError("unsupported_paper_timeframe")
@@ -78,7 +88,7 @@ def get_latest_closed_nobitex_candle(
         raise PaperMarketDataError("timezone_aware_clock_required")
     current = current.astimezone(timezone.utc)
 
-    frame = fetch_ohlcv(market, timeframe, source="nobitex", use_cache=True)
+    canonical_timeframe = normalize_paper_timeframe(timeframe)\n    frame = fetch_ohlcv(market, canonical_timeframe, source="nobitex", use_cache=True)
     if frame is None or getattr(frame, "empty", True):
         raise PaperMarketDataError("paper_market_data_unavailable")
     if get_data_source(frame, "") != "nobitex":
