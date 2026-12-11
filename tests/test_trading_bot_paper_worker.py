@@ -1,0 +1,119 @@
+from datetime import datetime, timezone
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import create_engine, func
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, select
+
+from api.models import TradingBotPaperFill, TradingBotPaperPosition, User
+from services.trading_bot_paper_engine import open_paper_position, update_paper_position
+from services.trading_bot_paper_market_data import ClosedMarketCandle
+from services.trading_bot_paper_persistence import create_paper_session, persist_paper_update
+from services.trading_bot_paper_worker import process_open_paper_positions
+
+
+@pytest.fixture
+def paper_worker_db():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add(User(id=801, phone="09120000801", is_active=True))
+        db.commit()
+        yield db
+    engine.dispose()
+
+
+def _seed_open_position(db):
+    paper = create_paper_session(
+        db, user_id=801, initial_equity="1000",
+        config={"paper_execution_costs": {
+            "fee_rate": "0.001",
+            "exit_slippage_rate": "0.001",
+            "renewal_fee_per_candle": "0",
+        }},
+    )
+    position, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="90",
+        take_profits=[("110", "0.5"), ("120", "0.5")],
+        fee_rate="0.001",
+    )
+    initial = update_paper_position(
+        position, candle_high="101", candle_low="99", mark_price="100",
+        fee_rate="0.001",
+    )
+    saved = persist_paper_update(
+        db, user_id=801, session_id=paper.id, symbol="BTCUSDT",
+        timeframe="5m", position=position, update=initial,
+        entry_fill=entry_fill, event_key="seed-position",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    return paper, saved["position_id"]
+
+
+def _candle(*, high="111", low="99", close="110"):
+    opened = datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc)
+    return ClosedMarketCandle(
+        symbol="BTCUSDT", timeframe="۵ دقیقه", source="nobitex",
+        opened_at=opened, closed_at=datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc),
+        open="100", high=high, low=low, close=close, volume="10",
+    )
+
+
+def test_worker_applies_closed_candle_to_open_paper_position(paper_worker_db):
+    paper, position_id = _seed_open_position(paper_worker_db)
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: _candle(),
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    assert stats["processed"] == 1
+    assert row.status == "open"
+    assert Decimal(row.state_json and __import__("json").loads(row.state_json)["remaining_quantity"]) == Decimal("0.5")
+
+
+def test_worker_requires_explicit_execution_cost_profile(paper_worker_db):
+    paper, _ = _seed_open_position(paper_worker_db)
+    paper.config_json = "{}"
+    paper_worker_db.add(paper)
+    paper_worker_db.commit()
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: pytest.fail("must not fetch candle without cost config"),
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    assert stats["blocked_cost_profile"] == 1
+    assert stats["processed"] == 0
+
+
+def test_worker_duplicate_candle_does_not_duplicate_fills(paper_worker_db):
+    paper, position_id = _seed_open_position(paper_worker_db)
+    candle = _candle()
+    loader = lambda *args, **kwargs: candle
+    now = datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc)
+    first = process_open_paper_positions(paper_worker_db, candle_loader=loader, now=now)
+    before = paper_worker_db.exec(select(func.count()).select_from(TradingBotPaperFill)).one()
+    second = process_open_paper_positions(paper_worker_db, candle_loader=loader, now=now)
+    after = paper_worker_db.exec(select(func.count()).select_from(TradingBotPaperFill)).one()
+    assert first["processed"] == 1
+    assert second["duplicates"] == 1
+    assert before == after
+
+
+def test_worker_rejects_future_or_wrong_source_candle(paper_worker_db):
+    paper, _ = _seed_open_position(paper_worker_db)
+    bad = _candle()
+    bad = ClosedMarketCandle(
+        symbol=bad.symbol, timeframe=bad.timeframe, source="bitpin",
+        opened_at=bad.opened_at, closed_at=bad.closed_at, open=bad.open,
+        high=bad.high, low=bad.low, close=bad.close, volume=bad.volume,
+    )
+    stats = process_open_paper_positions(
+        paper_worker_db, candle_loader=lambda *args, **kwargs: bad,
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    assert stats["skipped"] == 1
+    assert stats["processed"] == 0
