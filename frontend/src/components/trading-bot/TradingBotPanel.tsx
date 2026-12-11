@@ -99,6 +99,20 @@ type MarginMarketRow = {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
+function normalizeUsdtAmount(raw: string): string | null {
+  const digits = raw
+    .trim()
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const normalized = digits
+    .replace(/[٬,]/g, "")
+    .replace(/٫/g, ".")
+    .replace(/\s/g, "");
+  if (!/^\d{1,12}(\.\d{1,6})?$/.test(normalized)) return null;
+  const numeric = Number(normalized);
+  return Number.isFinite(numeric) && numeric > 0 ? normalized : null;
+}
+
 function errorText(detail: unknown): string {
   const code = typeof detail === "string" ? detail : "";
   const messages: Record<string, string> = {
@@ -287,8 +301,8 @@ export function TradingBotPanel() {
 
   const startPaperSession = async () => {
     if (!token || !connection?.connected) return;
-    const amount = paperEquity.trim();
-    if (!/^\d+(\.\d{1,6})?$/.test(amount) || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+    const amount = normalizeUsdtAmount(paperEquity);
+    if (!amount) {
       setError("سرمایه آزمایشی باید یک عدد مثبت به USDT باشد.");
       return;
     }
