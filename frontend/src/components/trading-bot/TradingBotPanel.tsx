@@ -300,7 +300,7 @@ export function TradingBotPanel() {
   }, [token, authHeaders, paperSession]);
 
   const startPaperSession = async () => {
-    if (!token || !connection?.connected) return;
+    if (!token) return;
     const amount = normalizeUsdtAmount(paperEquity);
     if (!amount) {
       setError("سرمایه آزمایشی باید یک عدد مثبت به USDT باشد.");
@@ -740,11 +740,11 @@ export function TradingBotPanel() {
                 <label htmlFor="paper-equity" className="mb-1 block text-[10px] text-slate-400">سرمایه اولیه (USDT)</label>
                 <Input id="paper-equity" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="100" />
               </div>
-              <Button type="button" onClick={() => void startPaperSession()} disabled={!connection?.connected || paperLoading || !paperEquity.trim()} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+              <Button type="button" onClick={() => void startPaperSession()} disabled={paperLoading || !paperEquity.trim()} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
                 {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد حساب آزمایشی
               </Button>
             </div>
-            {!connection?.connected && <p className="mt-2 text-[10px] text-amber-200/80">ابتدا اتصال READ نوبیتکس را برقرار کنید.</p>}
+            <p className="mt-2 text-[10px] text-slate-500">حساب آزمایشی مستقل از کلید API و موجودی واقعی است؛ داده‌های بازار از منبع عمومی نوبیتکس دریافت می‌شوند.</p>
           </div>
         ) : (
           <div className="mt-4 space-y-3">
