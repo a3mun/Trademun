@@ -12,6 +12,7 @@ from services.trading_bot_paper_persistence import (
     PaperPersistenceError,
     create_paper_session,
     list_user_paper_positions,
+    load_user_paper_position,
     persist_paper_update,
     stop_paper_session,
 )
@@ -172,3 +173,38 @@ def test_active_session_cannot_stop_while_positions_remain_open(paper_db):
     )
     with pytest.raises(PaperPersistenceError, match="paper_session_has_open_positions"):
         stop_paper_session(paper_db, user_id=101, session_id=paper_session.id)
+
+
+
+def test_persisted_position_can_be_restored_exactly_after_restart(paper_db):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, update = make_update()
+    created = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=update,
+        event_key="restore-state",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    restored = load_user_paper_position(
+        paper_db, user_id=101, session_id=paper_session.id,
+        position_id=created["position_id"],
+    )
+    assert restored == update.position
+
+
+def test_existing_position_cannot_be_reassigned_to_another_symbol(paper_db):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, update = make_update()
+    created = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=update,
+        event_key="fixed-symbol",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    with pytest.raises(PaperPersistenceError, match="paper_position_identity_mismatch"):
+        persist_paper_update(
+            paper_db, user_id=101, session_id=paper_session.id, symbol="ETHUSDT",
+            position=update.position, update=update, event_key="wrong-symbol",
+            candle_timestamp=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
+            position_id=created["position_id"],
+        )
