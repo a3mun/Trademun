@@ -97,13 +97,26 @@ function errorText(detail: unknown): string {
   return messages[code] || "عملیات انجام نشد. اطلاعات اتصال و دسترسی API را بررسی کنید.";
 }
 
-function displayAmount(value: string | null): string {
+function displayAmount(value: string | null, maxFractionDigits = 3): string {
   if (value === null || value === undefined || value === "") return "—";
   const normalized = value.trim();
   if (!/^-?\d+(\.\d+)?$/.test(normalized)) return "—";
-  const [integer, fraction] = normalized.split(".");
+  const negative = normalized.startsWith("-");
+  const unsigned = negative ? normalized.slice(1) : normalized;
+  const [rawInteger, rawFraction = ""] = unsigned.split(".");
+  const digits = Math.max(0, Math.min(6, maxFractionDigits));
+  let integer = rawInteger || "0";
+  let fraction = rawFraction.slice(0, digits).padEnd(digits, "0");
+  if (rawFraction.length > digits && rawFraction[digits] >= "5") {
+    const scale = 10n ** BigInt(digits);
+    const scaled = BigInt(integer) * scale + BigInt(fraction || "0") + 1n;
+    integer = (scaled / scale).toString();
+    fraction = digits ? (scaled % scale).toString().padStart(digits, "0") : "";
+  }
+  integer = integer.replace(/^0+(?=\d)/, "");
+  fraction = fraction.replace(/0+$/, "");
   const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return fraction ? `${grouped}.${fraction}` : grouped;
+  return `${negative && (integer !== "0" || fraction) ? "-" : ""}${grouped}${fraction ? `.${fraction}` : ""}`;
 }
 
 function WalletCard({ wallet }: { wallet: WalletRow }) {
@@ -121,25 +134,25 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
         <div className="min-w-0">
           <p className="text-[9px] text-slate-500 sm:text-[10px]">موجودی آزاد</p>
           <p className="mt-1 break-all text-[11px] font-semibold text-white sm:text-xs" dir="ltr">
-            {displayAmount(wallet.display_active_balance ?? wallet.active_balance)}
+            {displayAmount(wallet.display_active_balance ?? wallet.active_balance, wallet.currency === "RLS" ? 0 : 3)}
           </p>
         </div>
         <div className="min-w-0 border-x border-white/[0.07] px-1">
           <p className="text-[9px] text-slate-500 sm:text-[10px]">مسدود</p>
           <p className="mt-1 break-all text-[11px] font-semibold text-slate-300 sm:text-xs" dir="ltr">
-            {displayAmount(wallet.display_blocked_balance ?? wallet.blocked_balance)}
+            {displayAmount(wallet.display_blocked_balance ?? wallet.blocked_balance, wallet.currency === "RLS" ? 0 : 3)}
           </p>
         </div>
         <div className="min-w-0">
           <p className="text-[9px] text-slate-500 sm:text-[10px]">کل موجودی</p>
           <p className="mt-1 break-all text-[11px] font-semibold text-[#e2c17e] sm:text-xs" dir="ltr">
-            {displayAmount(wallet.display_total_balance ?? wallet.total_balance)}
+            {displayAmount(wallet.display_total_balance ?? wallet.total_balance, wallet.currency === "RLS" ? 0 : 3)}
           </p>
         </div>
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2">
         <span className="text-[10px] text-slate-500">ارزش تقریبی به تومان</span>
-        <span className="text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(wallet.value_toman)} تومان</span>
+        <span className="text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(wallet.value_toman, 0)} تومان</span>
       </div>
     </div>
   );
@@ -475,7 +488,7 @@ export function TradingBotPanel() {
               ] as const).map((item) => (
                 <div key={item.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-2.5 text-center">
                   <p className="text-[9px] text-slate-500">{item.label}</p>
-                  <p className="mt-1 break-all text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key])}</p>
+                  <p className="mt-1 break-all text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key], 0)}</p>
                   <p className="text-[9px] text-slate-500">تومان</p>
                 </div>
               ))}
@@ -491,9 +504,9 @@ export function TradingBotPanel() {
                 {accountValueChange.available ? (
                   <div className="text-left" dir="ltr">
                     <p className={`text-sm font-black ${Number(accountValueChange.daily_change_toman) >= 0 ? "text-emerald-300" : "text-red-300"}`}>
-                      {Number(accountValueChange.daily_change_toman) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_toman ?? null)} تومان
+                      {Number(accountValueChange.daily_change_toman) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_toman ?? null, 0)} تومان
                     </p>
-                    <p className="text-[10px] text-slate-400">{Number(accountValueChange.daily_change_percent) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_percent ?? null)}%</p>
+                    <p className="text-[10px] text-slate-400">{Number(accountValueChange.daily_change_percent) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_percent ?? null, 2)}%</p>
                   </div>
                 ) : (
                   <span className="text-[10px] text-slate-500">برای محاسبه تغییر روزانه، ثبت بعدی موجودی لازم است.</span>
