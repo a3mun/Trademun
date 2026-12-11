@@ -15,11 +15,11 @@ Paper Trading برای سنجش کیفیت واقعیِ قابل‌اجراست�
 - این ماژول هیچ درخواست HTTP، دسترسی credential، یا تابع ثبت سفارش ندارد.
 
 ## مواردی که قبل از Paper Trading پایدار باید تکمیل شوند
-1. Adapter داده بازار با timestamp و تشخیص کندل ناقص/کهنه؛ شبیه‌سازی فقط روی کندل بسته‌شده یا stream معتبر اجرا شود.
+1. **Adapter اولیه پیاده‌سازی شد:** از `services.data_service.fetch_ohlcv` و کش مشترک فعلی استفاده می‌کند؛ فقط کندل بسته‌شده UTC، تازه و دارای برچسب منبع واقعی Nobitex پذیرفته می‌شود. داده fallback، timestamp بدون timezone، OHLC نامعتبر و کندل stale رد می‌شود. هنوز worker زمان‌بندی/stream برای مصرف این adapter فعال نشده است.
 2. مدل spread و عمق order book؛ قیمت اجرای فرضی نباید صرفاً برابر close کندل باشد.
 3. مدل partial fill، صف سفارش Limit، رد سفارش، حداقل مقدار/ارزش سفارش و precision هر بازار.
 4. کارمزد و هزینه تمدید واقعی هر بازار/حساب از قرارداد رسمی و داده معتبر؛ هیچ نرخ پیش‌فرضی نباید به‌عنوان نرخ واقعی گزارش شود.
-5. مسیر پایدار ذخیره position، fills، equity snapshots و event log با قیود مالکیت کاربر و idempotency.
+5. **زیرساخت ذخیره پایدار اولیه پیاده‌سازی شد:** session، position، fill و event با مالکیت کاربر و idempotency؛ تست‌های جداسازی tenant و replay تکراری اضافه شده‌اند. اتصال worker و reconciliation هنوز باقی است.
 6. جداسازی محیط paper از هر adapter زنده؛ هیچ مسیر اجرایی مشترک یا fallback به live وجود نداشته باشد.
 7. آزمون بازپخش داده تاریخی و paper-forward با ثبت نسخه analyzer، داده، پارامتر و مدل هزینه.
 8. گزارش جداگانه net PnL، expectancy، profit factor، max drawdown، exposure، turnover، هزینه‌ها و تعداد معاملات؛ آمار سیگنال تأییدشده نباید با عملکرد paper ادغام شود.
