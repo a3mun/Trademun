@@ -231,7 +231,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       const current = payload.connection as Connection;
       setConnection(current);
-      if (!current?.connected) setWallets([]);
+      if (!current?.connected) { setWallets([]); setWalletTotals(null); }
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت وضعیت اتصال انجام نشد.");
     } finally {
@@ -303,6 +303,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       setConnection(payload.connection as Connection);
       setWallets([]);
+      setWalletTotals(null);
       setMarginMarkets([]);
       setPrivateKey("");
       setPublicKey("");
