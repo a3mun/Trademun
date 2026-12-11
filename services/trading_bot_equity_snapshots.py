@@ -139,7 +139,7 @@ def record_wallet_equity_snapshot(
         "available": True,
         "reason": None,
         "daily_change_toman": format(change, "f"),
-        "daily_change_percent": format(percent, "f"),
+        "daily_change_percent": format(percent.normalize(), "f"),
         "baseline_at": first.captured_at.isoformat(),
         "latest_at": latest.captured_at.isoformat(),
         "is_profit": False,
