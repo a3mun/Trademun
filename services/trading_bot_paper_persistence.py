@@ -132,7 +132,7 @@ def persist_paper_update(
             TradingBotPaperSession.id == session_id,
             TradingBotPaperSession.user_id == user_id,
             TradingBotPaperSession.status == "active",
-        )
+        ).with_for_update()
     ).first()
     if owner_session is None:
         raise PaperPersistenceError("paper_session_not_active")
@@ -153,7 +153,7 @@ def persist_paper_update(
                 TradingBotPaperPosition.id == position_id,
                 TradingBotPaperPosition.user_id == user_id,
                 TradingBotPaperPosition.session_id == session_id,
-            )
+            ).with_for_update()
         ).first()
         if row is None:
             raise PaperPersistenceError("paper_position_not_found")
