@@ -115,7 +115,7 @@ def persist_paper_update(
     key = str(event_key).strip()
     market = str(symbol).strip().upper()
     tf = str(timeframe).strip().lower()
-    if not key or len(key) > 180 or not market or len(market) > 32 or not tf or len(tf) > 16:
+    if not key or len(key) > 178 or not market or len(market) > 32 or not tf or len(tf) > 16:
         raise PaperPersistenceError("invalid_paper_event_identity")
 
     owner_session = db.exec(
