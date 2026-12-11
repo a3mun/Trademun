@@ -102,7 +102,7 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
     <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3 sm:p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <span className="font-mono text-sm font-bold uppercase text-white" dir="ltr">
-          {wallet.currency}
+          {wallet.currency === "RLS" ? "تومان" : wallet.currency}
         </span>
         <span className={`rounded-full border px-2 py-1 text-[10px] font-bold ${wallet.type === "spot" ? "border-sky-400/20 bg-sky-400/10 text-sky-300" : "border-[#d6ad60]/20 bg-[#d6ad60]/10 text-[#e2c17e]"}`}>
           {wallet.type === "spot" ? "اسپات" : "تعهدی"}
