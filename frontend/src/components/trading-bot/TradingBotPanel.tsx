@@ -134,7 +134,9 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
 export function TradingBotPanel() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
-  const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);\n  const [positions, setPositions] = useState<MarginPositionRow[]>([]);\n  const [positionsLoading, setPositionsLoading] = useState(false);
+  const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
+  const [positions, setPositions] = useState<MarginPositionRow[]>([]);
+  const [positionsLoading, setPositionsLoading] = useState(false);
   const [publicKey, setPublicKey] = useState("");
   const [privateKey, setPrivateKey] = useState("");
   const [loading, setLoading] = useState(true);
