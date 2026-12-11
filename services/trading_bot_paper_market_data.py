@@ -1,0 +1,129 @@
+"""Closed-candle adapter over Trademun's shared OHLCV cache.
+
+Paper processing accepts only candles tagged as originating from Nobitex.
+Fallback candles, incomplete bars, naive timestamps, and stale data fail closed.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
+import re
+from typing import Any
+
+from core.contracts import get_tf_spec
+from core.data_fetcher import get_data_source
+from services.data_service import fetch_ohlcv
+
+
+class PaperMarketDataError(ValueError):
+    """Market data is missing, stale, incomplete, or not from the requested venue."""
+
+
+@dataclass(frozen=True)
+class ClosedMarketCandle:
+    symbol: str
+    timeframe: str
+    source: str
+    opened_at: datetime
+    closed_at: datetime
+    open: str
+    high: str
+    low: str
+    close: str
+    volume: str
+
+
+def _interval_seconds(timeframe: str) -> int:
+    spec = get_tf_spec(timeframe)
+    match = re.fullmatch(r"(\d+)([mhd])", spec.interval)
+    if not match:
+        raise PaperMarketDataError("unsupported_paper_timeframe")
+    amount = int(match.group(1))
+    unit = {"m": 60, "h": 3600, "d": 86400}[match.group(2)]
+    seconds = amount * unit
+    if seconds <= 0 or seconds > 86400:
+        raise PaperMarketDataError("unsupported_paper_timeframe")
+    return seconds
+
+
+def _decimal_string(value: Any, field: str, *, positive: bool = False) -> str:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise PaperMarketDataError(f"invalid_candle_{field}") from exc
+    if not number.is_finite() or (positive and number <= 0):
+        raise PaperMarketDataError(f"invalid_candle_{field}")
+    return format(number, "f")
+
+
+def get_latest_closed_nobitex_candle(
+    symbol: str,
+    timeframe: str,
+    *,
+    now: datetime | None = None,
+    max_stale_intervals: int = 2,
+) -> ClosedMarketCandle:
+    """Read one fresh, fully closed Nobitex candle via the existing shared data service."""
+    market = str(symbol or "").strip().upper()
+    if not market or len(market) > 32:
+        raise PaperMarketDataError("invalid_paper_symbol")
+    interval = _interval_seconds(timeframe)
+    if not isinstance(max_stale_intervals, int) or not 1 <= max_stale_intervals <= 3:
+        raise PaperMarketDataError("invalid_staleness_policy")
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise PaperMarketDataError("timezone_aware_clock_required")
+    current = current.astimezone(timezone.utc)
+
+    frame = fetch_ohlcv(market, timeframe, source="nobitex", use_cache=True)
+    if frame is None or getattr(frame, "empty", True):
+        raise PaperMarketDataError("paper_market_data_unavailable")
+    if get_data_source(frame, "") != "nobitex":
+        raise PaperMarketDataError("paper_market_data_wrong_source")
+
+    required = {"open", "high", "low", "close", "volume"}
+    if not required.issubset(set(frame.columns)):
+        raise PaperMarketDataError("paper_market_data_incomplete")
+
+    # UDF history timestamps are UTC candle-open times. A naive index is not
+    # silently interpreted using the host's local timezone.
+    closed_rows: list[tuple[datetime, Any]] = []
+    for index, row in frame.iterrows():
+        try:
+            opened = index.to_pydatetime() if hasattr(index, "to_pydatetime") else index
+        except Exception as exc:
+            raise PaperMarketDataError("invalid_candle_timestamp") from exc
+        if not isinstance(opened, datetime) or opened.tzinfo is None or opened.utcoffset() is None:
+            raise PaperMarketDataError("timezone_aware_candle_timestamp_required")
+        opened = opened.astimezone(timezone.utc)
+        closed_at = opened + timedelta(seconds=interval)
+        if closed_at <= current:
+            closed_rows.append((opened, row))
+
+    if not closed_rows:
+        raise PaperMarketDataError("no_closed_candle_available")
+    opened, row = max(closed_rows, key=lambda item: item[0])
+    closed_at = opened + timedelta(seconds=interval)
+    if current - closed_at > timedelta(seconds=interval * max_stale_intervals):
+        raise PaperMarketDataError("paper_market_data_stale")
+
+    values = {
+        name: _decimal_string(row[name], name, positive=(name != "volume"))
+        for name in ("open", "high", "low", "close", "volume")
+    }
+    high, low = Decimal(values["high"]), Decimal(values["low"])
+    open_price, close_price = Decimal(values["open"]), Decimal(values["close"])
+    if high < low or high < open_price or high < close_price or low > open_price or low > close_price:
+        raise PaperMarketDataError("invalid_candle_ohlc")
+    if Decimal(values["volume"]) < 0:
+        raise PaperMarketDataError("invalid_candle_volume")
+
+    return ClosedMarketCandle(
+        symbol=market,
+        timeframe=timeframe,
+        source="nobitex",
+        opened_at=opened,
+        closed_at=closed_at,
+        **values,
+    )
