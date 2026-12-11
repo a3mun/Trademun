@@ -81,6 +81,22 @@ type PaperPositionRow = {
   net_equity_pnl: string;
 };
 
+type PaperReport = {
+  closed_trades: number;
+  open_positions: number;
+  wins: number;
+  losses: number;
+  win_rate_pct: string | null;
+  net_closed_pnl: string;
+  expectancy_per_closed_trade: string | null;
+  profit_factor: string | null;
+  max_drawdown_usdt: string;
+  max_drawdown_pct: string;
+  simulated_fill_fees: string;
+  simulated_fill_slippage: string;
+  execution_authorized: false;
+};
+
 type MarginMarketRow = {
   symbol: string;
   market_supported: boolean;
@@ -213,6 +229,8 @@ export function TradingBotPanel() {
   const [positionsLoading, setPositionsLoading] = useState(false);
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
+  const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
+  const [paperReportLoading, setPaperReportLoading] = useState(false);
   const [paperEquity, setPaperEquity] = useState("100");
   const [paperLoading, setPaperLoading] = useState(false);
   const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
@@ -296,6 +314,24 @@ export function TradingBotPanel() {
       setError(err instanceof Error ? err.message : "دریافت موقعیت‌های آزمایشی انجام نشد.");
     } finally {
       setPaperPositionsLoading(false);
+    }
+  }, [token, authHeaders, paperSession]);
+
+  const loadPaperReport = useCallback(async () => {
+    if (!token || !paperSession) return;
+    setPaperReportLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/report?session_id=${paperSession.id}`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperReport(payload.report && typeof payload.report === "object" ? payload.report as PaperReport : null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت گزارش عملکرد آزمایشی انجام نشد.");
+    } finally {
+      setPaperReportLoading(false);
     }
   }, [token, authHeaders, paperSession]);
 
@@ -400,9 +436,14 @@ export function TradingBotPanel() {
   }, [loadConnection, loadPaperSession]);
 
   useEffect(() => {
-    if (paperSession) void loadPaperPositions();
-    else setPaperPositions([]);
-  }, [paperSession?.id, loadPaperPositions]);
+    if (paperSession) {
+      void loadPaperPositions();
+      void loadPaperReport();
+    } else {
+      setPaperPositions([]);
+      setPaperReport(null);
+    }
+  }, [paperSession?.id, loadPaperPositions, loadPaperReport]);
 
   useEffect(() => {
     if (connection?.connected) void loadWallets();
@@ -759,7 +800,7 @@ export function TradingBotPanel() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[10px] text-slate-500">وضعیت: {paperSession.status === "active" ? "فعال" : "متوقف"} · شناسه #{paperSession.id}</p>
               <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); }} disabled={paperLoading || paperPositionsLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> به‌روزرسانی</Button>
+                <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); void loadPaperReport(); }} disabled={paperLoading || paperPositionsLoading || paperReportLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> به‌روزرسانی</Button>
                 {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} className="h-9 text-xs">توقف نشست</Button>}
               </div>
             </div>
@@ -767,6 +808,29 @@ export function TradingBotPanel() {
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between"><h4 className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
               {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span></div>)}</div>}
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h4 className="text-[11px] font-bold text-slate-200">گزارش عملکرد شبیه‌سازی</h4>
+                {paperReportLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" />}
+              </div>
+              {paperReport ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {[
+                      { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades) },
+                      { label: "نرخ برد", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
+                      { label: "Profit Factor", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 4) },
+                      { label: "حداکثر افت سرمایه", value: `${displayAmount(paperReport.max_drawdown_usdt, 3)} USDT` },
+                    ].map((item) => <div key={item.label} className="rounded-lg border border-white/[0.06] p-2"><p className="text-[9px] text-slate-500">{item.label}</p><p className="mt-1 font-mono text-xs font-bold text-white" dir="ltr">{item.value}</p></div>)}
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+                    <p className="text-slate-400">امید ریاضی هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
+                    <p className="text-slate-400">کارمزد ثبت‌شده: <b className="font-mono text-white" dir="ltr">{displayAmount(paperReport.simulated_fill_fees, 4)} USDT</b></p>
+                  </div>
+                  <p className="mt-2 text-[9px] leading-5 text-amber-200/70">افت سرمایه فعلاً از معاملات بسته‌شده بازسازی می‌شود و هنوز نمودار افت لحظه‌ای درون معامله نیست؛ نتایج صرفاً شبیه‌سازی‌اند.</p>
+                </>
+              ) : <p className="text-[10px] text-slate-500">گزارش پس از ثبت معاملات آزمایشی محاسبه می‌شود.</p>}
             </div>
           </div>
         )}
