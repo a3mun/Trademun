@@ -288,7 +288,7 @@ export function TradingBotPanel() {
   const startPaperSession = async () => {
     if (!token || !connection?.connected) return;
     const amount = paperEquity.trim();
-    if (!/^\\d+(\\.\\d{1,6})?$/.test(amount) || Number(amount) <= 0) {
+    if (!/^\d+(\.\d{1,6})?$/.test(amount) || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
       setError("سرمایه آزمایشی باید یک عدد مثبت به USDT باشد.");
       return;
     }
