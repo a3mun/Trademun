@@ -10,7 +10,7 @@ from sqlmodel import Session, SQLModel
 
 from api.auth import get_current_user
 from api.database import get_session
-from api.models import User
+from api.models import User, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession
 from api.routers import trading_bot
 
 
@@ -312,5 +312,81 @@ def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
     assert position["unrealizedPNL"] == "-4.25"
     assert "privateField" not in response.text
     assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
+
+def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
+    from datetime import datetime, timezone
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    now = datetime.now(timezone.utc)
+    own = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1010",
+        realized_pnl="10",
+        unrealized_pnl="0",
+    )
+    other_user = User(id=404, phone="09120000004", is_active=True)
+    session.add(other_user)
+    session.add(own)
+    session.commit()
+    session.refresh(own)
+    other = TradingBotPaperSession(
+        user_id=other_user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="5000",
+        current_equity="9000",
+        realized_pnl="4000",
+        unrealized_pnl="0",
+    )
+    session.add(other)
+    session.commit()
+    session.refresh(other)
+    session.add(TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=own.id,
+        symbol="BTCUSDT",
+        timeframe="5m",
+        side="long",
+        status="closed",
+        state_json="{}",
+        realized_pnl="10",
+        unrealized_pnl="0",
+        net_equity_pnl="10",
+        opened_at=now,
+        updated_at=now,
+        closed_at=now,
+    ))
+    session.add(TradingBotPaperFill(
+        user_id=user.id,
+        session_id=own.id,
+        position_id=1,
+        event_key="paper-test-fill",
+        reason="entry",
+        price="100",
+        quantity="1",
+        fee="0.1",
+        slippage="0.02",
+        created_at=now,
+    ))
+    session.commit()
+
+    own_response = client.get(f"/trading-bot/paper/report?session_id={own.id}")
+    assert own_response.status_code == 200
+    report = own_response.json()["report"]
+    assert report["closed_trades"] == 1
+    assert report["net_closed_pnl"] == "10"
+    assert report["simulated_fill_fees"] == "0.1"
+
+    foreign_response = client.get(f"/trading-bot/paper/report?session_id={other.id}")
+    assert foreign_response.status_code == 404
+    assert "4000" not in foreign_response.text
     session.close()
     engine.dispose()
