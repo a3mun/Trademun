@@ -158,6 +158,11 @@ def persist_paper_update(
         if row is None:
             raise PaperPersistenceError("paper_position_not_found")
 
+    if row is not None and (
+        row.symbol != market or row.timeframe != tf or row.side != position.side
+    ):
+        raise PaperPersistenceError("paper_position_identity_mismatch")
+
     now = datetime.now(timezone.utc)
     state = _position_payload(update.position)
     position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
