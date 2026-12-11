@@ -55,7 +55,7 @@ def test_user_cannot_create_second_active_paper_session(monkeypatch):
 def test_paper_session_rejects_non_positive_or_non_finite_equity(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
-    for amount in ("0", "-1", "NaN", "Infinity"):
+    for amount in ("0", "-1", "NaN", "Infinity", "1e3", "1,000", "100.1234567", "1234567890123"):
         response = client.post(
             "/trading-bot/paper/session",
             json={"initial_equity": amount},
