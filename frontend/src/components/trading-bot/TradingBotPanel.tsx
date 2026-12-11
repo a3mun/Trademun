@@ -57,6 +57,30 @@ type MarginPositionRow = {
   liquidationPrice?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null;
 };
 
+type PaperSession = {
+  id: number;
+  status: "active" | "stopped";
+  initial_equity: string;
+  current_equity: string;
+  realized_pnl: string;
+  unrealized_pnl: string;
+  equity_currency: "USDT";
+  started_at?: string | null;
+  stopped_at?: string | null;
+  execution_authorized: false;
+};
+
+type PaperPositionRow = {
+  id: number;
+  symbol: string;
+  timeframe: string;
+  side: string;
+  status: string;
+  realized_pnl: string;
+  unrealized_pnl: string;
+  net_equity_pnl: string;
+};
+
 type MarginMarketRow = {
   symbol: string;
   market_supported: boolean;
@@ -173,6 +197,11 @@ export function TradingBotPanel() {
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
   const [positionsLoading, setPositionsLoading] = useState(false);
+  const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
+  const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
+  const [paperEquity, setPaperEquity] = useState("100");
+  const [paperLoading, setPaperLoading] = useState(false);
+  const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
   const [publicKey, setPublicKey] = useState("");
   const [privateKey, setPrivateKey] = useState("");
   const [loading, setLoading] = useState(true);
@@ -226,6 +255,87 @@ export function TradingBotPanel() {
 
 
 
+  const loadPaperSession = useCallback(async () => {
+    if (!token) return;
+    setPaperLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/session`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperSession(payload.session && typeof payload.session === "object" ? payload.session as PaperSession : null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت وضعیت حساب آزمایشی انجام نشد.");
+    } finally {
+      setPaperLoading(false);
+    }
+  }, [token, authHeaders]);
+
+  const loadPaperPositions = useCallback(async () => {
+    if (!token || !paperSession) return;
+    setPaperPositionsLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${paperSession.id}&limit=50`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperPositions(Array.isArray(payload.positions) ? payload.positions : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت موقعیت‌های آزمایشی انجام نشد.");
+    } finally {
+      setPaperPositionsLoading(false);
+    }
+  }, [token, authHeaders, paperSession]);
+
+  const startPaperSession = async () => {
+    if (!token || !connection?.connected) return;
+    const amount = paperEquity.trim();
+    if (!/^\\d+(\\.\\d{1,6})?$/.test(amount) || Number(amount) <= 0) {
+      setError("سرمایه آزمایشی باید یک عدد مثبت به USDT باشد.");
+      return;
+    }
+    setPaperLoading(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/session`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ initial_equity: amount, equity_currency: "USDT" }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail === "active_paper_session_exists" ? "یک نشست آزمایشی فعال دارید." : errorText(payload.detail));
+      setPaperSession(payload.session as PaperSession);
+      setPaperPositions([]);
+      setNotice("حساب آزمایشی ایجاد شد؛ هنوز پردازش خودکار معاملات فعال نشده است.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ایجاد حساب آزمایشی انجام نشد.");
+    } finally {
+      setPaperLoading(false);
+    }
+  };
+
+  const stopPaperSession = async () => {
+    if (!token || !paperSession || paperSession.status !== "active") return;
+    if (!window.confirm("نشست آزمایشی متوقف شود؟")) return;
+    setPaperLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/session/${paperSession.id}/stop`, {
+        method: "POST",
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail === "paper_session_has_open_positions" ? "تا وقتی موقعیت آزمایشی باز دارید، نشست متوقف نمی‌شود." : errorText(payload.detail));
+      setPaperSession(payload.session as PaperSession);
+      setNotice("نشست آزمایشی متوقف شد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "توقف نشست آزمایشی انجام نشد.");
+    } finally {
+      setPaperLoading(false);
+    }
+  };
+
   const loadMarginMarkets = useCallback(async () => {
     if (!token) return;
     setMarketLoading(true);
@@ -272,7 +382,13 @@ export function TradingBotPanel() {
 
   useEffect(() => {
     void loadConnection();
-  }, [loadConnection]);
+    void loadPaperSession();
+  }, [loadConnection, loadPaperSession]);
+
+  useEffect(() => {
+    if (paperSession) void loadPaperPositions();
+    else setPaperPositions([]);
+  }, [paperSession?.id, loadPaperPositions]);
 
   useEffect(() => {
     if (connection?.connected) void loadWallets();
@@ -590,6 +706,56 @@ export function TradingBotPanel() {
             </div>
           </div>
         ))}</div>}
+      </div>
+
+      <div className="rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-white">حساب آزمایشی (Paper Trading)</h3>
+            <p className="mt-1 text-[10px] leading-5 text-slate-400">سرمایه فرضی به USDT؛ بدون سفارش واقعی و بدون انتقال وجه.</p>
+          </div>
+          <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">فقط شبیه‌سازی</span>
+        </div>
+        {paperLoading && !paperSession ? (
+          <div className="mt-4 flex min-h-16 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" /></div>
+        ) : !paperSession ? (
+          <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+            <p className="text-[11px] leading-6 text-slate-300">برای ساخت حساب آزمایشی، سرمایه فرضی موردنظر را وارد کنید. این مبلغ از کیف‌پول واقعی کسر نمی‌شود.</p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <div className="flex-1">
+                <label htmlFor="paper-equity" className="mb-1 block text-[10px] text-slate-400">سرمایه اولیه (USDT)</label>
+                <Input id="paper-equity" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="100" />
+              </div>
+              <Button type="button" onClick={() => void startPaperSession()} disabled={!connection?.connected || paperLoading || !paperEquity.trim()} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+                {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد حساب آزمایشی
+              </Button>
+            </div>
+            {!connection?.connected && <p className="mt-2 text-[10px] text-amber-200/80">ابتدا اتصال READ نوبیتکس را برقرار کنید.</p>}
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                { label: "سرمایه اولیه", value: paperSession.initial_equity },
+                { label: "ارزش حساب", value: paperSession.current_equity },
+                { label: "سود/زیان تحقق‌یافته", value: paperSession.realized_pnl },
+                { label: "سود/زیان شناور", value: paperSession.unrealized_pnl },
+              ].map((item) => <div key={item.label} className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3"><p className="text-[9px] text-slate-500">{item.label}</p><p className="mt-1 break-all font-mono text-xs font-bold text-white" dir="ltr">{displayAmount(item.value, 3)} USDT</p></div>)}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[10px] text-slate-500">وضعیت: {paperSession.status === "active" ? "فعال" : "متوقف"} · شناسه #{paperSession.id}</p>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); }} disabled={paperLoading || paperPositionsLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> به‌روزرسانی</Button>
+                {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} className="h-9 text-xs">توقف نشست</Button>}
+              </div>
+            </div>
+            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">زیرساخت حساب و ثبت رویداد آماده است؛ worker پردازش خودکار کندل‌ها هنوز فعال نشده، بنابراین فعلاً معامله آزمایشی به‌صورت خودکار ایجاد نمی‌شود.</p>}
+            <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+              <div className="mb-2 flex items-center justify-between"><h4 className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
+              {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span></div>)}</div>}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
