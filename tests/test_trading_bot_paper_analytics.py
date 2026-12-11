@@ -1,0 +1,86 @@
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from services.trading_bot_paper_analytics import build_paper_performance_report
+
+
+def row(status, pnl, stamp):
+    return SimpleNamespace(
+        status=status,
+        realized_pnl=str(pnl),
+        closed_at=stamp,
+        updated_at=stamp,
+        opened_at=stamp,
+    )
+
+
+def test_report_calculates_closed_trade_metrics_and_realized_drawdown():
+    base = datetime(2026, 12, 11, tzinfo=timezone.utc)
+    positions = [
+        row("closed", "10", base),
+        row("closed", "-4", base.replace(minute=5)),
+        row("closed", "2", base.replace(minute=10)),
+        row("open", "0", None),
+    ]
+    fills = [
+        SimpleNamespace(fee="0.1", slippage="0.02"),
+        SimpleNamespace(fee="0.2", slippage="0.03"),
+    ]
+
+    report = build_paper_performance_report(
+        positions,
+        fills,
+        initial_equity="1000",
+        realized_pnl="8",
+        unrealized_pnl="1.5",
+        current_equity="1009.5",
+    )
+
+    assert report["closed_trades"] == 3
+    assert report["open_positions"] == 1
+    assert report["wins"] == 2
+    assert report["losses"] == 1
+    assert report["win_rate_pct"] == "66.67"
+    assert report["net_closed_pnl"] == "8"
+    assert report["expectancy_per_closed_trade"] == "2.66666667"
+    assert report["profit_factor"] == "3.0000"
+    assert report["max_drawdown_usdt"] == "4"
+    assert report["max_drawdown_pct"] == "0.40"
+    assert report["simulated_fill_fees"] == "0.3"
+    assert report["simulated_fill_slippage"] == "0.05"
+    assert report["scope"] == "paper_trading_only"
+    assert report["execution_authorized"] is False
+
+
+def test_report_handles_empty_history_without_inventing_win_rate_or_profit_factor():
+    report = build_paper_performance_report(
+        [],
+        [],
+        initial_equity="250",
+        realized_pnl="0",
+        unrealized_pnl="0",
+        current_equity="250",
+    )
+
+    assert report["closed_trades"] == 0
+    assert report["win_rate_pct"] is None
+    assert report["expectancy_per_closed_trade"] is None
+    assert report["profit_factor"] is None
+    assert report["max_drawdown_usdt"] == "0"
+    assert report["max_drawdown_pct"] == "0.00"
+    assert report["sample_complete"] is True
+
+
+def test_report_does_not_count_unclosed_position_as_a_closed_trade():
+    open_position = row("open", "99", datetime(2026, 12, 11, tzinfo=timezone.utc))
+    report = build_paper_performance_report(
+        [open_position],
+        [],
+        initial_equity="100",
+        realized_pnl="0",
+        unrealized_pnl="99",
+        current_equity="199",
+    )
+    assert report["closed_trades"] == 0
+    assert report["open_positions"] == 1
+    assert report["net_closed_pnl"] == "0"
