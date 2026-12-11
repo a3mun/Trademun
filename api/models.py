@@ -364,6 +364,9 @@ class TradingBotPaperPosition(SQLModel, table=True):
     side: str = Field(max_length=8)
     status: str = Field(default="open", max_length=16, index=True)
     state_json: str
+    realized_pnl: str = Field(default="0", max_length=48)
+    unrealized_pnl: str = Field(default="0", max_length=48)
+    net_equity_pnl: str = Field(default="0", max_length=48)
     opened_at: datetime = Field(default_factory=_utcnow, index=True)
     updated_at: datetime = Field(default_factory=_utcnow)
     closed_at: Optional[datetime] = None
