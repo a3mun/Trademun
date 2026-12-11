@@ -1,8 +1,8 @@
 """Conservative Toman valuation for Nobitex wallet snapshots.
 
-Wallet RLS balances are denominated in Rials (official API example); market
-statistics quoted in RLS are converted by the existing Nobitex fetcher to
-Toman. Unknown prices are never guessed or replaced with zero.
+The authenticated wallet API reports RLS balances in Rial. Public market
+statistics can return all RLS-quoted pairs in one request; those market prices
+are converted from Rial to Toman here. Unknown prices are never guessed.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 _CACHE_TTL_SECONDS = 45.0
-_PRICE_CACHE: dict[str, tuple[float, Decimal | None]] = {}
+_RATE_CACHE: dict[str, tuple[float, dict[str, Decimal]]] = {}
 _CACHE_LOCK = threading.Lock()
 MIN_VISIBLE_VALUE_TOMAN = Decimal("1000")
 
@@ -25,40 +25,58 @@ def _decimal(value: Any) -> Decimal | None:
     return number if number.is_finite() else None
 
 
-def _market_price_toman(currency: str) -> Decimal | None:
-    key = currency.lower()
+def _market_rates_toman(quote_currency: str) -> dict[str, Decimal]:
+    quote = quote_currency.lower()
     now = time.monotonic()
     with _CACHE_LOCK:
-        cached = _PRICE_CACHE.get(key)
+        cached = _RATE_CACHE.get(quote)
         if cached and now - cached[0] < _CACHE_TTL_SECONDS:
             return cached[1]
 
-    price: Decimal | None = None
+    rates: dict[str, Decimal] = {}
     try:
-        # This existing fetcher normalizes RLS-quoted market prices to Toman.
-        from core.nobitex_fetcher import fetch_nobitex_stats
+        # Nobitex supports dstCurrency-only stats queries for all pairs with
+        # that quote currency. One request avoids N requests for dusty wallets.
+        from core.nobitex_fetcher import NOBITEX_BASE, _get
 
-        direct = fetch_nobitex_stats(key, "rls")
-        direct_price = _decimal(direct.get("price")) if isinstance(direct, dict) else None
-        if direct_price is not None and direct_price > 0:
-            price = direct_price
-        elif key != "usdt":
-            asset_usdt = fetch_nobitex_stats(key, "usdt")
-            usdt_toman = fetch_nobitex_stats("usdt", "rls")
-            asset_price = _decimal(asset_usdt.get("price")) if isinstance(asset_usdt, dict) else None
-            usdt_price = _decimal(usdt_toman.get("price")) if isinstance(usdt_toman, dict) else None
-            if asset_price is not None and usdt_price is not None and asset_price > 0 and usdt_price > 0:
-                price = asset_price * usdt_price
+        payload = _get(f"{NOBITEX_BASE}/market/stats", params={"dstCurrency": quote})
+        stats = payload.get("stats") if isinstance(payload, dict) and payload.get("status") == "ok" else None
+        if isinstance(stats, dict):
+            for pair, values in stats.items():
+                if not isinstance(values, dict):
+                    continue
+                parts = str(pair).lower().split("-", 1)
+                if len(parts) != 2 or parts[1] != quote:
+                    continue
+                latest = _decimal(values.get("latest"))
+                if latest is None or latest <= 0:
+                    continue
+                # Market prices quoted in RLS are Rials; display in Toman.
+                rates[parts[0]] = latest / 10 if quote == "rls" else latest
     except Exception:
-        # Valuation is supplemental; a failed public ticker must not break
-        # access to the underlying wallet snapshot.
-        price = None
+        rates = {}
 
     with _CACHE_LOCK:
-        if len(_PRICE_CACHE) > 512:
-            _PRICE_CACHE.clear()
-        _PRICE_CACHE[key] = (now, price)
-    return price
+        if len(_RATE_CACHE) > 8:
+            _RATE_CACHE.clear()
+        _RATE_CACHE[quote] = (now, rates)
+    return rates
+
+
+def _market_price_toman(currency: str) -> Decimal | None:
+    key = currency.lower()
+    rial_rates = _market_rates_toman("rls")
+    direct = rial_rates.get(key)
+    if direct is not None and direct > 0:
+        return direct
+    if key == "usdt":
+        return None
+    usdt_rates = _market_rates_toman("usdt")
+    asset_usdt = usdt_rates.get(key)
+    usdt_toman = rial_rates.get("usdt")
+    if asset_usdt is None or usdt_toman is None or asset_usdt <= 0 or usdt_toman <= 0:
+        return None
+    return asset_usdt * usdt_toman
 
 
 def value_wallet_snapshot(
@@ -66,7 +84,7 @@ def value_wallet_snapshot(
     *,
     minimum_visible_value_toman: Decimal = MIN_VISIBLE_VALUE_TOMAN,
 ) -> tuple[list[dict[str, Any]], dict[str, str | None]]:
-    """Return only meaningful rows plus complete spot/margin totals in Toman."""
+    """Return meaningful detail rows plus complete spot/margin totals in Toman."""
     visible: list[dict[str, Any]] = []
     totals = {"spot": Decimal("0"), "margin": Decimal("0")}
     unknown_value_exists = False
@@ -82,12 +100,8 @@ def value_wallet_snapshot(
         if total is None or total <= 0:
             continue
 
-        if currency == "rls":
-            # Nobitex wallet API reports RLS in Rial; 10 Rials = 1 Toman.
-            rate = Decimal("0.1")
-        else:
-            rate = _market_price_toman(currency)
-
+        # Nobitex wallet API reports RLS wallet amounts in Rial.
+        rate = Decimal("0.1") if currency == "rls" else _market_price_toman(currency)
         if rate is None or rate <= 0:
             unknown_value_exists = True
             continue
@@ -124,4 +138,4 @@ def value_wallet_snapshot(
 def clear_wallet_price_cache() -> None:
     """Clear cached public prices; exposed for deterministic tests only."""
     with _CACHE_LOCK:
-        _PRICE_CACHE.clear()
+        _RATE_CACHE.clear()
