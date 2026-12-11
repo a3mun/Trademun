@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 import re
 from typing import Any
 
-from core.contracts import get_tf_spec
+from core.contracts import TIMEFRAME_SPECS, get_tf_spec
 from core.data_fetcher import get_data_source
 from services.data_service import fetch_ohlcv
 
@@ -35,6 +35,8 @@ class ClosedMarketCandle:
 
 
 def _interval_seconds(timeframe: str) -> int:
+    if timeframe not in TIMEFRAME_SPECS:
+        raise PaperMarketDataError("unsupported_paper_timeframe")
     spec = get_tf_spec(timeframe)
     match = re.fullmatch(r"(\d+)([mhd])", spec.interval)
     if not match:
