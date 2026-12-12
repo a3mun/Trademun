@@ -1,0 +1,110 @@
+from decimal import Decimal
+
+import pytest
+
+from services.trading_bot_paper_risk import (
+    PaperRiskError,
+    calculate_paper_position_size,
+    validate_paper_risk_settings,
+)
+
+
+BASE = {
+    "risk_profile": "conservative",
+    "allocation_usdt": "700",
+    "max_margin_per_trade_usdt": "100",
+    "risk_per_trade_pct": "1",
+    "max_daily_loss_pct": "3",
+    "max_concurrent_positions": 2,
+    "max_daily_trades": 5,
+    "max_leverage": 3,
+}
+
+
+def test_risk_settings_are_normalized_and_never_enable_execution():
+    result = validate_paper_risk_settings(BASE, initial_equity="1000")
+    assert result["allocation_usdt"] == "700"
+    assert result["max_leverage"] == 3
+    assert result["enabled"] is False
+    assert result["execution_authorized"] is False
+
+
+@pytest.mark.parametrize(
+    ("updates", "expected"),
+    [
+        ({"allocation_usdt": "1001"}, "allocation_exceeds_paper_equity"),
+        ({"max_margin_per_trade_usdt": "701"}, "per_trade_margin_exceeds_allocation"),
+        ({"risk_per_trade_pct": "2.1"}, "risk_per_trade_out_of_range"),
+        ({"max_daily_loss_pct": "10.1"}, "daily_loss_limit_out_of_range"),
+        ({"max_concurrent_positions": 6}, "concurrent_position_limit_out_of_range"),
+        ({"max_daily_trades": 21}, "daily_trade_limit_out_of_range"),
+        ({"max_leverage": 4}, "leverage_outside_risk_profile"),
+        ({"max_leverage": 11}, "leverage_outside_risk_profile"),
+    ],
+)
+def test_risk_policy_rejects_limits_outside_hard_bounds(updates, expected):
+    settings = {**BASE, **updates}
+    with pytest.raises(PaperRiskError, match=expected):
+        validate_paper_risk_settings(settings, initial_equity="1000")
+
+
+def test_aggressive_profile_is_capped_at_five_even_if_exchange_allows_ten():
+    settings = {
+        **BASE,
+        "risk_profile": "aggressive",
+        "max_leverage": 5,
+    }
+    assert validate_paper_risk_settings(settings, initial_equity="1000")["max_leverage"] == 5
+    with pytest.raises(PaperRiskError, match="leverage_outside_risk_profile"):
+        validate_paper_risk_settings(
+            {**settings, "max_leverage": 10}, initial_equity="1000"
+        )
+
+
+def test_position_size_is_capped_by_margin_and_risk_budget():
+    preview = calculate_paper_position_size(
+        BASE,
+        initial_equity="1000",
+        entry_price="100",
+        stop_loss="95",
+        side="long",
+        leverage=3,
+    )
+    assert Decimal(preview["margin_required_usdt"]) <= Decimal("100")
+    assert Decimal(preview["estimated_stop_loss_usdt"]) <= Decimal("10")
+    assert preview["position_created"] is False
+    assert preview["execution_ready"] is False
+    assert preview["execution_authorized"] is False
+
+
+def test_position_size_supports_short_and_rejects_invalid_geometry():
+    preview = calculate_paper_position_size(
+        BASE,
+        initial_equity="1000",
+        entry_price="100",
+        stop_loss="105",
+        side="short",
+        leverage=2,
+    )
+    assert preview["side"] == "short"
+    with pytest.raises(PaperRiskError, match="stop_loss_geometry_invalid"):
+        calculate_paper_position_size(
+            BASE, initial_equity="1000", entry_price="100",
+            stop_loss="95", side="short", leverage=2,
+        )
+
+
+def test_position_preview_rejects_leverage_above_user_limit():
+    with pytest.raises(PaperRiskError, match="requested_leverage_exceeds_user_limit"):
+        calculate_paper_position_size(
+            BASE, initial_equity="1000", entry_price="100",
+            stop_loss="95", side="long", leverage=4,
+        )
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-1", "0"])
+def test_risk_settings_reject_non_finite_or_non_positive_capital(value):
+    with pytest.raises(PaperRiskError):
+        validate_paper_risk_settings(
+            {**BASE, "allocation_usdt": value}, initial_equity="1000"
+        )
