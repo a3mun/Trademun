@@ -210,147 +210,147 @@ def process_open_paper_positions(
         ).all()
 
         for row in positions:
-        stats["positions_seen"] += 1
-        try:
-            watermark = _position_candle_watermark(row)
-            if candles_loader is not None:
-                candles = candles_loader(row.symbol, row.timeframe, since=watermark, now=current)
-            elif candle_loader is not None:
-                single = candle_loader(row.symbol, row.timeframe, now=current)
-                candles = [single] if single is not None else []
-            else:
-                candles = get_closed_nobitex_candles_since(
-                    row.symbol, row.timeframe, since=watermark, now=current,
-                )
-            if not isinstance(candles, (list, tuple)):
-                raise PaperWorkerError("invalid_candle_batch")
-            if not candles:
-                stats["skipped"] += 1
-                continue
-
-            interval = _interval_seconds(row.timeframe)
-            previous_open: datetime | None = None
-            validated: list[ClosedMarketCandle] = []
-            for candle in candles:
-                if (
-                    not isinstance(candle, ClosedMarketCandle)
-                    or candle.source != "nobitex"
-                    or candle.symbol != row.symbol
-                    or normalize_paper_timeframe(candle.timeframe) != normalize_paper_timeframe(row.timeframe)
-                    or candle.opened_at.tzinfo is None
-                    or candle.opened_at.utcoffset() is None
-                    or candle.closed_at.tzinfo is None
-                    or candle.closed_at.utcoffset() is None
-                    or candle.closed_at <= candle.opened_at
-                    or candle.closed_at - candle.opened_at != timedelta(seconds=interval)
-                    or candle.closed_at > current
-                    or candle.closed_at <= watermark
-                ):
-                    raise PaperWorkerError("invalid_or_stale_closed_candle")
-                opened_at = candle.opened_at.astimezone(timezone.utc)
-                if previous_open is not None and opened_at - previous_open != timedelta(seconds=interval):
-                    raise PaperWorkerError("paper_market_data_gap_detected")
-                previous_open = opened_at
-                validated.append(candle)
-            if not validated:
-                stats["skipped"] += 1
-                continue
-            if current - validated[-1].closed_at.astimezone(timezone.utc) > timedelta(seconds=interval * 2):
-                raise PaperWorkerError("latest_closed_candle_stale")
-
-            for candle in validated:
-                if row.status != "open":
-                    break
-                last_processed = _position_candle_watermark(row)
-                candle_closed_at = candle.closed_at.astimezone(timezone.utc)
-                if candle_closed_at <= last_processed:
-                    stats["duplicates"] += 1
+            stats["positions_seen"] += 1
+            try:
+                watermark = _position_candle_watermark(row)
+                if candles_loader is not None:
+                    candles = candles_loader(row.symbol, row.timeframe, since=watermark, now=current)
+                elif candle_loader is not None:
+                    single = candle_loader(row.symbol, row.timeframe, now=current)
+                    candles = [single] if single is not None else []
+                else:
+                    candles = get_closed_nobitex_candles_since(
+                        row.symbol, row.timeframe, since=watermark, now=current,
+                    )
+                if not isinstance(candles, (list, tuple)):
+                    raise PaperWorkerError("invalid_candle_batch")
+                if not candles:
+                    stats["skipped"] += 1
                     continue
-                event_key = (
-                    f"paper:{paper_session.id}:position:{row.id}:"
-                    f"{row.symbol}:{row.timeframe}:{candle.opened_at.isoformat()}"
-                )
-                restored = load_user_paper_position(
-                    db, user_id=paper_session.user_id,
-                    session_id=paper_session.id, position_id=row.id,
-                )
-                expires_at = row.opened_at.astimezone(timezone.utc) + timedelta(days=60)
-                expired = candle_closed_at >= expires_at
-                update = update_paper_position(
-                    restored,
-                    candle_high=candle.high,
-                    candle_low=candle.low,
-                    mark_price=candle.close,
-                    fee_rate=fee_rate,
-                    exit_slippage_rate=exit_slippage,
-                    renewal_fee=renewal_fee,
-                    force_close=expired,
-                    force_close_reason="expired" if expired else "manual_close",
-                )
-                saved = persist_paper_update(
+
+                interval = _interval_seconds(row.timeframe)
+                previous_open: datetime | None = None
+                validated: list[ClosedMarketCandle] = []
+                for candle in candles:
+                    if (
+                        not isinstance(candle, ClosedMarketCandle)
+                        or candle.source != "nobitex"
+                        or candle.symbol != row.symbol
+                        or normalize_paper_timeframe(candle.timeframe) != normalize_paper_timeframe(row.timeframe)
+                        or candle.opened_at.tzinfo is None
+                        or candle.opened_at.utcoffset() is None
+                        or candle.closed_at.tzinfo is None
+                        or candle.closed_at.utcoffset() is None
+                        or candle.closed_at <= candle.opened_at
+                        or candle.closed_at - candle.opened_at != timedelta(seconds=interval)
+                        or candle.closed_at > current
+                        or candle.closed_at <= watermark
+                    ):
+                        raise PaperWorkerError("invalid_or_stale_closed_candle")
+                    opened_at = candle.opened_at.astimezone(timezone.utc)
+                    if previous_open is not None and opened_at - previous_open != timedelta(seconds=interval):
+                        raise PaperWorkerError("paper_market_data_gap_detected")
+                    previous_open = opened_at
+                    validated.append(candle)
+                if not validated:
+                    stats["skipped"] += 1
+                    continue
+                if current - validated[-1].closed_at.astimezone(timezone.utc) > timedelta(seconds=interval * 2):
+                    raise PaperWorkerError("latest_closed_candle_stale")
+
+                for candle in validated:
+                    if row.status != "open":
+                        break
+                    last_processed = _position_candle_watermark(row)
+                    candle_closed_at = candle.closed_at.astimezone(timezone.utc)
+                    if candle_closed_at <= last_processed:
+                        stats["duplicates"] += 1
+                        continue
+                    event_key = (
+                        f"paper:{paper_session.id}:position:{row.id}:"
+                        f"{row.symbol}:{row.timeframe}:{candle.opened_at.isoformat()}"
+                    )
+                    restored = load_user_paper_position(
+                        db, user_id=paper_session.user_id,
+                        session_id=paper_session.id, position_id=row.id,
+                    )
+                    expires_at = row.opened_at.astimezone(timezone.utc) + timedelta(days=30)
+                    expired = candle_closed_at >= expires_at
+                    update = update_paper_position(
+                        restored,
+                        candle_high=candle.high,
+                        candle_low=candle.low,
+                        mark_price=candle.close,
+                        fee_rate=fee_rate,
+                        exit_slippage_rate=exit_slippage,
+                        renewal_fee=renewal_fee,
+                        force_close=expired,
+                        force_close_reason="expired" if expired else "manual_close",
+                    )
+                    saved = persist_paper_update(
+                        db,
+                        user_id=paper_session.user_id,
+                        session_id=paper_session.id,
+                        symbol=row.symbol,
+                        timeframe=row.timeframe,
+                        position=update.position,
+                        update=update,
+                        event_key=event_key,
+                        candle_timestamp=candle.closed_at,
+                        position_id=row.id,
+                        expected_updated_at=row.updated_at,
+                    )
+                    db.refresh(row)
+                    if saved["processed"]:
+                        stats["processed"] += 1
+                        if any(fill.reason == "expired" for fill in update.fills):
+                            stats["expired_positions"] += 1
+                    else:
+                        stats["duplicates"] += 1
+                        if _position_candle_watermark(row) < candle_closed_at:
+                            raise PaperWorkerError("duplicate_candle_without_watermark_advance")
+            except (PaperPersistenceError, PaperWorkerError, ValueError) as exc:
+                stats["errors"] += 1
+                db.rollback()
+                _record_worker_event(
                     db,
                     user_id=paper_session.user_id,
                     session_id=paper_session.id,
-                    symbol=row.symbol,
-                    timeframe=row.timeframe,
-                    position=update.position,
-                    update=update,
-                    event_key=event_key,
-                    candle_timestamp=candle.closed_at,
                     position_id=row.id,
-                    expected_updated_at=row.updated_at,
+                    event_type="worker_error",
+                    event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    payload={
+                        "stage": "position_update",
+                        "symbol": row.symbol,
+                        "timeframe": row.timeframe,
+                        "error_code": str(exc)[:80],
+                    },
+                    occurred_at=current,
                 )
-                db.refresh(row)
-                if saved["processed"]:
-                    stats["processed"] += 1
-                    if any(fill.reason == "expired" for fill in update.fills):
-                        stats["expired_positions"] += 1
-                else:
-                    stats["duplicates"] += 1
-                    if _position_candle_watermark(row) < candle_closed_at:
-                        raise PaperWorkerError("duplicate_candle_without_watermark_advance")
-        except (PaperPersistenceError, PaperWorkerError, ValueError) as exc:
-            stats["errors"] += 1
-            db.rollback()
-            _record_worker_event(
-                db,
-                user_id=paper_session.user_id,
-                session_id=paper_session.id,
-                position_id=row.id,
-                event_type="worker_error",
-                event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
-                payload={
-                    "stage": "position_update",
-                    "symbol": row.symbol,
-                    "timeframe": row.timeframe,
-                    "error_code": str(exc)[:80],
-                },
-                occurred_at=current,
-            )
-            logger.warning(
-                "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error=%s)",
-                paper_session.id, row.id, type(exc).__name__,
-            )
-        except Exception as exc:
-            stats["errors"] += 1
-            db.rollback()
-            _record_worker_event(
-                db,
-                user_id=paper_session.user_id,
-                session_id=paper_session.id,
-                position_id=row.id,
-                event_type="worker_error",
-                event_key=f"paper-worker:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
-                payload={
-                    "stage": "position_update",
-                    "symbol": row.symbol,
-                    "timeframe": row.timeframe,
-                    "error_code": type(exc).__name__,
-                },
-                occurred_at=current,
-            )
-            logger.error(
-                "[PaperWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
-                paper_session.id, row.id, type(exc).__name__,
-            )
+                logger.warning(
+                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error=%s)",
+                    paper_session.id, row.id, type(exc).__name__,
+                )
+            except Exception as exc:
+                stats["errors"] += 1
+                db.rollback()
+                _record_worker_event(
+                    db,
+                    user_id=paper_session.user_id,
+                    session_id=paper_session.id,
+                    position_id=row.id,
+                    event_type="worker_error",
+                    event_key=f"paper-worker:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    payload={
+                        "stage": "position_update",
+                        "symbol": row.symbol,
+                        "timeframe": row.timeframe,
+                        "error_code": type(exc).__name__,
+                    },
+                    occurred_at=current,
+                )
+                logger.error(
+                    "[PaperWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
+                    paper_session.id, row.id, type(exc).__name__,
+                )
     return stats
