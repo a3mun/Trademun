@@ -11,6 +11,9 @@ from datetime import datetime, timezone
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.interval import IntervalTrigger
+from dotenv import load_dotenv
+
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 WORKER_ENV = "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED"
