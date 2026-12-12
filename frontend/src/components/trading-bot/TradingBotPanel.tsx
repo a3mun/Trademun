@@ -81,6 +81,19 @@ type PaperPositionRow = {
   net_equity_pnl: string;
 };
 
+type PaperExecutionCosts = {
+  fee_rate: string;
+  exit_slippage_rate: string;
+  renewal_fee_per_candle: "0";
+  cost_source: "user_estimate";
+  user_confirmed: true;
+  execution_authorized: false;
+};
+type PaperExecutionCostDraft = {
+  fee_pct: string;
+  exit_slippage_pct: string;
+};
+
 type PaperRiskSettings = {
   risk_profile: "conservative" | "aggressive";
   allocation_usdt: string;
@@ -180,6 +193,20 @@ function normalizeUsdtAmount(raw: string): string | null {
   if (!/^\d{1,12}(\.\d{1,6})?$/.test(normalized)) return null;
   const numeric = Number(normalized);
   return Number.isFinite(numeric) && numeric > 0 ? normalized : null;
+}
+
+function normalizeRatePercent(raw: string, maximum: number): string | null {
+  const digits = raw.trim()
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const normalized = digits.replace(/[٬,]/g, "").replace(/٫/g, ".").replace(/\s/g, "");
+  if (!/^\d{1,2}(\.\d{1,6})?$/.test(normalized)) return null;
+  const number = Number(normalized);
+  return Number.isFinite(number) && number >= 0 && number <= maximum ? normalized : null;
+}
+
+function percentToRate(percent: string): string {
+  return (Number(percent) / 100).toFixed(10).replace(/\.?0+$/, "") || "0";
 }
 
 function errorText(detail: unknown): string {
@@ -289,6 +316,9 @@ export function TradingBotPanel() {
   const [paperEquity, setPaperEquity] = useState("100");
   const [paperLoading, setPaperLoading] = useState(false);
   const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
+  const [paperExecutionCosts, setPaperExecutionCosts] = useState<PaperExecutionCosts | null>(null);
+  const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "", exit_slippage_pct: "" });
+  const [paperExecutionCostSaving, setPaperExecutionCostSaving] = useState(false);
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
   const [paperRiskSettingsPersisted, setPaperRiskSettingsPersisted] = useState(false);
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
@@ -400,6 +430,54 @@ export function TradingBotPanel() {
       setError(err instanceof Error ? err.message : "دریافت تنظیمات ریسک انجام نشد.");
     }
   }, [token, authHeaders, paperSession?.id, paperSession?.status]);
+
+  const loadPaperExecutionCosts = useCallback(async () => {
+    if (!token || !paperSession || paperSession.status !== "active") return;
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/execution-costs`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const costs = payload.execution_costs as PaperExecutionCosts | null;
+      setPaperExecutionCosts(costs);
+      setPaperExecutionCostDraft(costs ? {
+        fee_pct: (Number(costs.fee_rate) * 100).toString(),
+        exit_slippage_pct: (Number(costs.exit_slippage_rate) * 100).toString(),
+      } : { fee_pct: "", exit_slippage_pct: "" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت فرض هزینه اجرا انجام نشد.");
+    }
+  }, [token, authHeaders, paperSession?.id, paperSession?.status]);
+
+  const savePaperExecutionCosts = async () => {
+    if (!token || !paperSession || paperSession.status !== "active" || paperExecutionCostSaving) return;
+    const feePct = normalizeRatePercent(paperExecutionCostDraft.fee_pct, 10);
+    const exitPct = normalizeRatePercent(paperExecutionCostDraft.exit_slippage_pct, 5);
+    if (feePct === null || exitPct === null) {
+      setError("نرخ کارمزد باید بین صفر تا ۱۰٪ و لغزش خروج بین صفر تا ۵٪ باشد.");
+      return;
+    }
+    setPaperExecutionCostSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/execution-costs`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fee_rate: percentToRate(feePct),
+          exit_slippage_rate: percentToRate(exitPct),
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperExecutionCosts(payload.execution_costs as PaperExecutionCosts);
+      setNotice("فرض هزینه‌های شبیه‌سازی ذخیره شد؛ این مقادیر نرخ برآوردی شما هستند، نه نرخ تأییدشده صرافی.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ذخیره فرض هزینه اجرا انجام نشد.");
+    } finally {
+      setPaperExecutionCostSaving(false);
+    }
+  };
 
   const savePaperRiskSettings = async () => {
     if (!token || !paperSession || paperSession.status !== "active" || paperRiskSaving) return;
@@ -603,14 +681,17 @@ export function TradingBotPanel() {
       void loadPaperPositions();
       void loadPaperReport();
       void loadPaperRiskSettings();
+      void loadPaperExecutionCosts();
     } else {
       setPaperPositions([]);
       setPaperReport(null);
       setPaperRiskSettings(null);
+      setPaperExecutionCosts(null);
+      setPaperExecutionCostDraft({ fee_pct: "", exit_slippage_pct: "" });
       setPaperRiskSettingsPersisted(false);
       setPaperRiskPreview(null);
     }
-  }, [paperSession?.id, loadPaperPositions, loadPaperReport, loadPaperRiskSettings]);
+  }, [paperSession?.id, loadPaperPositions, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts]);
 
   useEffect(() => {
     if (connection?.connected) void loadWallets();
@@ -996,6 +1077,27 @@ export function TradingBotPanel() {
                 {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-[10px]"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">حجم اسمی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">مارجین: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">ریسک برآوردی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
               </div>
             )}
+            <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-[11px] font-bold text-slate-200">فرض هزینه اجرای شبیه‌سازی</h4>
+                  <p className="mt-1 text-[9px] text-slate-500">کارمزد هر سمت و لغزش خروج؛ فقط مقادیر برآوردی وارد کنید.</p>
+                </div>
+                {paperExecutionCosts && <span className="text-[9px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <label className="text-[9px] text-slate-400">کارمزد هر سمت (%)
+                  <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="مثلاً 0.1" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
+                </label>
+                <label className="text-[9px] text-slate-400">لغزش خروج (%)
+                  <Input value={paperExecutionCostDraft.exit_slippage_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, exit_slippage_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="مثلاً 0.05" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
+                </label>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="max-w-2xl text-[9px] leading-5 text-amber-200/70">نرخ تمدید تعهدی فعلاً در مدل زمانی مستقل پشتیبانی نمی‌شود و صفر فرض می‌ماند؛ برای نمایش دقیق‌تر، نرخ کارمزد را از شرایط حساب خودتان وارد کنید. این تنظیمات اجرای خودکار را فعال نمی‌کند.</p>
+                <Button type="button" onClick={() => void savePaperExecutionCosts()} disabled={paperExecutionCostSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperExecutionCostSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره فرض هزینه‌ها</Button>
+              </div>
+            </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between"><h4 className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
               {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span></div>)}</div>}
