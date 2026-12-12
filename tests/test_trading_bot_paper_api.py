@@ -1,6 +1,6 @@
 from sqlmodel import select
 
-from api.models import TradingBotPaperPosition, TradingBotPaperSession, User
+from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingBotPaperEvent, User
 from services.trading_bot_paper_persistence import create_paper_session
 from tests.test_trading_bot_api import build_test_client
 
@@ -497,5 +497,79 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     disabled = client.put("/trading-bot/paper/auto-entry", json={"active": False})
     assert disabled.status_code == 200
     assert disabled.json()["paper_auto_entry_enabled"] is False
+    db.close()
+    engine.dispose()
+
+
+def test_paper_event_history_is_tenant_scoped_ordered_and_paginated(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="100")
+    base = datetime(2026, 12, 12, 10, tzinfo=timezone.utc)
+    for index in range(3):
+        db.add(TradingBotPaperEvent(
+            user_id=user.id,
+            session_id=paper.id,
+            position_id=None,
+            event_key=f"timeline-{index}",
+            event_type="paper_test_event",
+            payload_json='{"sequence": %d}' % index,
+            created_at=base + timedelta(minutes=index),
+        ))
+    db.add(User(id=505, phone="09120000505", is_active=True))
+    db.commit()
+    foreign_session = create_paper_session(db, user_id=505, initial_equity="50")
+    db.add(TradingBotPaperEvent(
+        user_id=505,
+        session_id=foreign_session.id,
+        event_key="foreign-event",
+        event_type="must_not_leak",
+        payload_json='{"secret": "foreign"}',
+        created_at=base + timedelta(minutes=5),
+    ))
+    db.commit()
+
+    first = client.get(
+        "/trading-bot/paper/events",
+        params={"session_id": paper.id, "limit": 2},
+    )
+    assert first.status_code == 200
+    payload = first.json()
+    assert [item["payload"]["sequence"] for item in payload["events"]] == [2, 1]
+    assert payload["has_more"] is True
+    assert payload["next_before_id"] == payload["events"][-1]["id"]
+    assert all(item["event_type"] == "paper_test_event" for item in payload["events"])
+
+    second = client.get(
+        "/trading-bot/paper/events",
+        params={
+            "session_id": paper.id,
+            "limit": 2,
+            "before_id": payload["next_before_id"],
+        },
+    )
+    assert second.status_code == 200
+    assert [item["payload"]["sequence"] for item in second.json()["events"]] == [0]
+    assert second.json()["has_more"] is False
+    assert "foreign" not in second.text
+
+    missing = client.get(
+        "/trading-bot/paper/events",
+        params={"session_id": foreign_session.id},
+    )
+    assert missing.status_code == 404
+
+    invalid_limit = client.get(
+        "/trading-bot/paper/events",
+        params={"session_id": paper.id, "limit": 101},
+    )
+    assert invalid_limit.status_code == 422
+    invalid_cursor = client.get(
+        "/trading-bot/paper/events",
+        params={"session_id": paper.id, "before_id": 0},
+    )
+    assert invalid_cursor.status_code == 422
     db.close()
     engine.dispose()
