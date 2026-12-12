@@ -474,6 +474,16 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     db.add(row)
     db.commit()
 
+    disconnected = client.put("/trading-bot/paper/auto-entry", json={"active": True})
+    assert disconnected.status_code == 409
+    assert disconnected.json()["detail"] == "nobitex_read_connection_required"
+
+    import api.routers.trading_bot as trading_bot
+    monkeypatch.setattr(trading_bot, "get_nobitex_credential", lambda *args, **kwargs: object())
+    monkeypatch.setattr(
+        trading_bot, "credential_status",
+        lambda row: {"connected": True, "permissions": ["READ"]},
+    )
     enabled = client.put("/trading-bot/paper/auto-entry", json={"active": True})
     assert enabled.status_code == 200
     assert enabled.json()["paper_auto_entry_enabled"] is True
