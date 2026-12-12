@@ -37,6 +37,10 @@ from services.trading_bot_paper_daily_risk import (
     PaperDailyRiskError,
     read_daily_paper_baseline,
 )
+from services.trading_bot_paper_costs import (
+    PaperExecutionCostError,
+    validate_paper_execution_costs,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/trading-bot", tags=["Trading Bot"])
@@ -360,6 +364,13 @@ class PaperSessionCreateRequest(BaseModel):
     equity_currency: str = Field(default="USDT", pattern="^USDT$")
 
 
+class PaperExecutionCostRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fee_rate: str = Field(min_length=1, max_length=16, pattern=r"^\d{1,2}(\.\d{1,8})?$")
+    exit_slippage_rate: str = Field(min_length=1, max_length=16, pattern=r"^\d{1,2}(\.\d{1,8})?$")
+
+
 class PaperRiskSettingsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -620,6 +631,84 @@ def get_paper_opportunities(
         ),
     }
 
+
+
+@router.get("/paper/execution-costs")
+def get_paper_execution_costs(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        costs = config.get("paper_execution_costs") if isinstance(config, dict) else None
+        if not isinstance(costs, dict) or costs.get("cost_source") != "user_estimate":
+            costs = None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "execution_costs": costs,
+        "configured": costs is not None,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/execution-costs")
+def update_paper_execution_costs(
+    body: PaperExecutionCostRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_paper_costs_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_costs_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        costs = validate_paper_execution_costs(
+            fee_rate=body.fee_rate,
+            exit_slippage_rate=body.exit_slippage_rate,
+        )
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        costs["saved_at"] = datetime.now(timezone.utc).isoformat()
+        config["paper_execution_costs"] = costs
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except PaperExecutionCostError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=422, detail="invalid_paper_execution_costs") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "execution_costs": costs,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
 
 
 @router.get("/paper/risk-settings")
