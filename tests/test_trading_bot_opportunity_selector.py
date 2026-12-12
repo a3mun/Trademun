@@ -166,7 +166,7 @@ def test_non_positive_historical_net_expectancy_blocks_candidate():
         report({key: evidence(net_expectancy_r=-0.05)}),
     )
     assert result["screenable_count"] == 0
-    assert "historical_net_expectancy_unavailable" in result["blocked_candidates"][0]["screening_reasons"]
+    assert "historical_net_expectancy_not_positive" in result["blocked_candidates"][0]["screening_reasons"]
 
 
 def test_profit_factor_below_one_blocks_candidate():
