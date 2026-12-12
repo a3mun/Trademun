@@ -268,3 +268,40 @@ def test_confirmed_paper_short_entry_uses_sell_side_and_bid_depth(entry_db, monk
     assert result["side"] == "short"
     assert Decimal(result["entry_price"]) < Decimal("100")
     assert result["stop_loss"] == "105"
+
+
+def test_entry_guard_counts_existing_sqlite_position_with_naive_db_timestamp(entry_db, monkeypatch):
+    from decimal import Decimal
+    from services.trading_bot_paper_engine import PaperUpdate, open_paper_position
+    from services.trading_bot_paper_persistence import persist_paper_update
+
+    _mock_dependencies(monkeypatch)
+    paper = create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    existing, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="90",
+        take_profits=[("110", "0.5"), ("120", "0.3"), ("130", "0.2")],
+        margin_usdt="50", leverage=2, risk_profile="conservative",
+    )
+    existing_update = PaperUpdate(
+        position=existing, fills=(),
+        unrealized_gross_pnl=Decimal("0"),
+        unrealized_exit_fee=Decimal("0"),
+        net_realized_pnl=Decimal("0"),
+        net_equity_pnl=-entry_fill.fee,
+    )
+    persist_paper_update(
+        entry_db, user_id=911, session_id=paper.id, symbol="ETHUSDT",
+        timeframe="۱۵ دقیقه", position=existing, update=existing_update,
+        event_key="existing-eth-position",
+        candle_timestamp=datetime(2026, 12, 12, 7, 0, tzinfo=timezone.utc),
+        entry_fill=entry_fill,
+    )
+    result = create_confirmed_paper_entry(
+        entry_db, user_id=911, market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه", leverage=2,
+        idempotency_key="request-key-with-open-position",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
