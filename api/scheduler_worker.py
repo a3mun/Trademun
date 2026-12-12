@@ -347,6 +347,15 @@ def main():
     paper_auto_entry_worker_enabled = os.getenv(
         "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false"
     ).strip().lower() in {"1", "true", "yes", "on"}
+    paper_position_worker_requested = os.getenv(
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    if paper_auto_entry_worker_enabled and not paper_position_worker_requested:
+        logger.error(
+            "[PaperAutoEntry] not scheduled: TRADING_BOT_PAPER_POSITION_WORKER_ENABLED "
+            "must also be true so open paper positions are managed"
+        )
+        paper_auto_entry_worker_enabled = False
     if paper_auto_entry_worker_enabled:
         scheduler.add_job(
             run_paper_auto_entry_cycle,
