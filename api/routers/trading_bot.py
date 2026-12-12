@@ -337,6 +337,16 @@ def create_internal_wallet_transfer(
         )
     ).first()
     if existing is not None:
+        if (
+            existing.currency != "usdt"
+            or existing.amount != normalized_amount
+            or existing.source_wallet != body.source_wallet
+            or existing.destination_wallet != body.destination_wallet
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="idempotency_key_reused_with_different_request",
+            )
         if existing.status == "completed":
             return {
                 "ok": True,
