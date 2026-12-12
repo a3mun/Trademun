@@ -406,3 +406,40 @@ def test_paper_kill_switch_status_includes_flag_when_daily_baseline_exists(monke
     assert status.json()["daily_risk"]["paper_kill_switch_active"] is True
     db.close()
     engine.dispose()
+
+
+def test_manual_paper_close_endpoint_is_authenticated_and_paper_only(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    import api.routers.trading_bot as trading_bot_router
+    captured = {}
+
+    def fake_close(db_arg, **kwargs):
+        captured.update(kwargs)
+        return {
+            "created": True,
+            "closed": False,
+            "filled_quantity": "0.5",
+            "remaining_quantity": "0.5",
+            "execution_authorized": False,
+            "live_order_submitted": False,
+        }
+
+    monkeypatch.setattr(trading_bot_router, "close_paper_position_manually", fake_close)
+    response = client.post(
+        "/trading-bot/paper/positions/88/close",
+        json={"idempotency_key": "manual-close-api-0001"},
+    )
+    assert response.status_code == 200
+    assert response.json()["live_order_submitted"] is False
+    assert response.json()["closed"] is False
+    assert captured["user_id"] == user.id
+    assert captured["position_id"] == 88
+
+    invalid = client.post(
+        "/trading-bot/paper/positions/88/close",
+        json={"idempotency_key": "manual-close-api-0002", "quantity": "999"},
+    )
+    assert invalid.status_code == 422
+    db.close()
+    engine.dispose()
