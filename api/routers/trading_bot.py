@@ -5,7 +5,7 @@ import logging
 import json
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -15,7 +15,7 @@ from api.auth import get_current_user
 from api.database import get_session
 from api.deps import rate_limit, rate_limit_for
 from api.models import User
-from services.nobitex_api_key_client import NobitexApiKeyError
+from services.nobitex_api_key_client import NobitexApiKeyError, NobitexTransferOutcomeUnknown
 from services.trading_bot_credential_crypto import CredentialEncryptionError
 from services.nobitex_margin_market_catalog import (
     NobitexMarketDataError,
@@ -63,6 +63,18 @@ class NobitexConnectionRequest(BaseModel):
     public_key: str = Field(min_length=4, max_length=512)
     private_key: SecretStr
     permissions: list[str] = Field(default_factory=lambda: ["READ"], max_length=2)
+
+
+class NobitexWalletTransferRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    currency: str = Field(default="usdt", min_length=2, max_length=16)
+    amount: str = Field(min_length=1, max_length=48)
+    source_wallet: Literal["spot", "margin"]
+    destination_wallet: Literal["spot", "margin"]
+    idempotency_key: str = Field(min_length=16, max_length=128)
+    confirmed: bool = False
+    confirmation_phrase: str = Field(default="", max_length=32)
 
 
 def _safe_wallet_value(value: Any) -> str | None:
@@ -353,7 +365,7 @@ def disconnect_nobitex(
 # ── Paper Trading session controls (simulation only; no exchange order path) ──
 
 from sqlmodel import select as _select
-from api.models import TradingBotPaperFill, TradingBotPaperSession, TradingBotPaperPosition, TradingBotPaperEvent
+from api.models import TradingBotPaperFill, TradingBotPaperSession, TradingBotPaperPosition, TradingBotPaperEvent, TradingBotWalletTransfer
 from services.trading_bot_paper_persistence import (
     PaperPersistenceError,
     create_paper_session,
