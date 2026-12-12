@@ -35,3 +35,113 @@ def validate_paper_execution_costs(
         "user_confirmed": True,
         "execution_authorized": False,
     }
+
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+
+class NobitexRenewalEvidenceError(ValueError):
+    """Malformed exchange evidence; never a charge instruction."""
+
+
+@dataclass(frozen=True)
+class NobitexRenewalFeeEvidence:
+    """Validated read-only evidence about Nobitex renewal costs.
+
+    This deliberately is not a fee quote or ledger event. The public daily
+    rate, pool snapshot and position extensionFee do not establish an
+    incremental per-renewal debit or its exact amount basis.
+    """
+
+    source: Literal["nobitex_margin_read_api"]
+    observed_at: datetime
+    symbol: str
+    side: Literal["buy", "sell"]
+    quote_currency: str
+    daily_position_fee_rate: Decimal | None
+    pool_status: Literal[
+        "active", "active_capacity_unknown", "exhausted", "inactive", "unknown"
+    ]
+    position_id: int | None
+    exchange_reported_extension_fee: Decimal | None
+    extension_fee_currency: str | None
+    evidence_status: Literal["partial", "complete"]
+    chargeable: Literal[False] = False
+
+
+def build_nobitex_renewal_fee_evidence(
+    *,
+    symbol: str,
+    side: str,
+    observed_at: datetime,
+    market: dict[str, Any],
+    pool_status: str,
+    position: dict[str, Any] | None = None,
+) -> NobitexRenewalFeeEvidence:
+    """Validate a read-only fee snapshot without turning it into a debit.
+
+    positionFeeRate is retained as a *daily* rate. extensionFee is retained
+    as the exchange-reported position amount in dstCurrency. Neither field
+    is converted into an 8-hour charge here.
+    """
+    if not isinstance(observed_at, datetime) or observed_at.tzinfo is None or observed_at.utcoffset() is None:
+        raise NobitexRenewalEvidenceError("timezone_aware_observation_required")
+    normalized_symbol = str(symbol or "").strip().upper()
+    normalized_side = str(side or "").strip().lower()
+    if not normalized_symbol or normalized_side not in {"buy", "sell"}:
+        raise NobitexRenewalEvidenceError("invalid_market_identity")
+    if not isinstance(market, dict) or str(market.get("symbol", "")).upper() != normalized_symbol:
+        raise NobitexRenewalEvidenceError("market_identity_mismatch")
+    if market.get(f"{normalized_side}_enabled") is not True:
+        raise NobitexRenewalEvidenceError("market_side_not_verified")
+    if pool_status not in {"active", "active_capacity_unknown", "exhausted", "inactive", "unknown"}:
+        raise NobitexRenewalEvidenceError("invalid_pool_status")
+
+    quote_currency = str(market.get("quote_currency") or "").strip().upper()
+    if not quote_currency:
+        raise NobitexRenewalEvidenceError("quote_currency_missing")
+
+    daily_rate = _rate(
+        market.get("daily_position_fee_rate"),
+        "daily_position_fee_rate",
+        maximum=Decimal("1"),
+    ) if market.get("daily_position_fee_rate") is not None else None
+
+    position_id = None
+    reported_fee = None
+    fee_currency = None
+    if position is not None:
+        if not isinstance(position, dict):
+            raise NobitexRenewalEvidenceError("invalid_position_snapshot")
+        if str(position.get("srcCurrency", "")).upper() + str(position.get("dstCurrency", "")).upper() != normalized_symbol:
+            raise NobitexRenewalEvidenceError("position_market_mismatch")
+        if str(position.get("side", "")).lower() != normalized_side:
+            raise NobitexRenewalEvidenceError("position_side_mismatch")
+        raw_id = position.get("id")
+        if isinstance(raw_id, bool) or not isinstance(raw_id, int) or raw_id <= 0:
+            raise NobitexRenewalEvidenceError("position_id_missing")
+        position_id = raw_id
+        raw_fee = position.get("extensionFee")
+        if raw_fee is not None:
+            reported_fee = _rate(raw_fee, "extension_fee", maximum=Decimal("1e30"))
+            fee_currency = str(position.get("dstCurrency") or "").strip().upper()
+            if fee_currency != quote_currency:
+                raise NobitexRenewalEvidenceError("extension_fee_currency_mismatch")
+
+    complete = daily_rate is not None and position_id is not None and reported_fee is not None
+    return NobitexRenewalFeeEvidence(
+        source="nobitex_margin_read_api",
+        observed_at=observed_at,
+        symbol=normalized_symbol,
+        side=normalized_side,
+        quote_currency=quote_currency,
+        daily_position_fee_rate=daily_rate,
+        pool_status=pool_status,
+        position_id=position_id,
+        exchange_reported_extension_fee=reported_fee,
+        extension_fee_currency=fee_currency,
+        evidence_status="complete" if complete else "partial",
+        chargeable=False,
+    )
