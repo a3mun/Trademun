@@ -131,3 +131,40 @@ def test_risk_settings_require_active_session(monkeypatch):
     assert response.json()["detail"] == "active_paper_session_required"
     db.close()
     engine.dispose()
+
+
+def test_auto_entry_and_kill_switch_changes_are_audited(monkeypatch):
+    import json
+    from sqlmodel import select
+    from api.models import TradingBotPaperEvent
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+
+    auto_entry = client.put(
+        "/trading-bot/paper/auto-entry",
+        json={"active": False},
+    )
+    assert auto_entry.status_code == 200
+    kill_switch = client.put(
+        "/trading-bot/paper/kill-switch",
+        json={"active": True},
+    )
+    assert kill_switch.status_code == 200
+
+    events = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.event_type.in_([
+                "paper_auto_entry_toggled",
+                "paper_kill_switch_toggled",
+            ]),
+        )
+    ).all()
+    payloads = {event.event_type: json.loads(event.payload_json) for event in events}
+    assert payloads["paper_auto_entry_toggled"]["active"] is False
+    assert payloads["paper_kill_switch_toggled"]["active"] is True
+    assert payloads["paper_kill_switch_toggled"]["execution_authorized"] is False
+    db.close()
+    engine.dispose()
