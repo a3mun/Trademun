@@ -489,6 +489,95 @@ def stop_user_paper_session(
     }
 
 
+@router.get("/paper/opportunities")
+def get_paper_opportunities(
+    request: Request,
+    risk_profile: str = "conservative",
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Analyze a bounded Nobitex USDT shortlist for paper-only opportunity review."""
+    rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=6, window_sec=3600)
+    rate_limit(f"trading_bot_paper_opportunities_user:{user.id}", limit=1, window_sec=60)
+    if risk_profile not in {"conservative", "aggressive"}:
+        raise HTTPException(status_code=422, detail="invalid_paper_risk_profile")
+
+    active_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if active_session is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+
+    # Deliberately bounded: 6 USDT markets × 2 timeframes. Analysis is shared
+    # through Trademun's existing data/analyzer cache; no user exchange socket.
+    symbols = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT")
+    timeframes = ("۱۵ دقیقه", "۱ ساعت")
+    from services.trading_bot_signal_provider import analyze_bot_symbol
+    from services.trading_bot_signal_analytics import load_recent_verified_signal_report
+    from services.trading_bot_opportunity_selector import rank_opportunity_candidates
+
+    candidates: list[dict[str, Any]] = []
+    analysis_errors: list[dict[str, str]] = []
+    for symbol in symbols:
+        try:
+            result = analyze_bot_symbol(
+                symbol,
+                timeframes=timeframes,
+                risk_profile=risk_profile,
+                strategy="swing",
+            )
+            rows = result.get("candidates", [])
+            if isinstance(rows, list):
+                candidates.extend(
+                    row for row in rows
+                    if isinstance(row, dict)
+                    and row.get("source") == "nobitex"
+                    and row.get("market_type") == "futures"
+                    and row.get("execution_authorized") is False
+                )
+        except Exception as exc:
+            logger.warning(
+                "[TradingBot] Paper opportunity analysis failed (symbol=%s, error=%s)",
+                symbol, type(exc).__name__,
+            )
+            analysis_errors.append({"symbol": symbol, "reason": "analysis_unavailable"})
+
+    signal_report = load_recent_verified_signal_report(
+        session, sample_size=500, min_group_samples=20
+    )
+    ranked = rank_opportunity_candidates(
+        candidates,
+        signal_report,
+        min_group_samples=20,
+        min_win_rate_pct=50.0,
+        min_planned_rr_net=1.0,
+    )
+    return {
+        "ok": True,
+        "session_id": active_session.id,
+        "provider": "nobitex",
+        "market_type": "futures",
+        "quote_currency": "USDT",
+        "risk_profile": risk_profile,
+        "timeframes": list(timeframes),
+        "ranked_candidates": ranked["ranked_candidates"],
+        "blocked_candidates": ranked["blocked_candidates"],
+        "candidate_count": ranked["candidate_count"],
+        "screenable_count": ranked["screenable_count"],
+        "blocked_count": ranked["blocked_count"],
+        "analysis_errors": analysis_errors,
+        "execution_authorized": False,
+        "note": (
+            "Analysis and historical signal screening only. This endpoint does not "
+            "verify current account delegation, order-book execution costs, or margin "
+            "capacity and cannot create a paper or live order."
+        ),
+    }
+
+
 
 @router.get("/paper/report")
 def get_paper_performance_report(
