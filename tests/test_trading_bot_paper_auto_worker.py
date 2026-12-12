@@ -95,3 +95,25 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     assert calls[0]["idempotency_key"] == calls[1]["idempotency_key"]
     assert calls[0]["market_symbol"] == "BTCUSDT"
     assert calls[0]["leverage"] == 3
+
+
+def test_auto_worker_respects_user_kill_switch_before_analysis(auto_db, monkeypatch):
+    import json
+    import services.trading_bot_paper_auto_worker as worker
+    paper = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+    )
+    config = json.loads(paper.config_json)
+    config["paper_kill_switch_active"] = True
+    paper.config_json = json.dumps(config)
+    auto_db.add(paper)
+    auto_db.commit()
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles: pytest.fail("kill switch must block before analysis"),
+    )
+    stats = process_paper_auto_entries(
+        auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    )
+    assert stats["enabled"] == 0
+    assert stats["blocked"] == 1
