@@ -55,7 +55,7 @@ def _outcome(row: Any) -> str:
     return "unclassified"
 
 
-def _realized_net_result(row: Any) -> tuple[float, float, str] | None:
+def _realized_net_result(row: Any) -> tuple[float, float, str, int] | None:
     """Calculate realized net R from recorded entry/SL/exit and round-trip fee."""
     if _outcome(row) not in {"win", "loss"}:
         return None
@@ -88,7 +88,7 @@ def _realized_net_result(row: Any) -> tuple[float, float, str] | None:
         return None
     timestamp = getattr(row, "result_time", None) or getattr(row, "timestamp", None)
     timestamp_key = timestamp.isoformat() if hasattr(timestamp, "isoformat") else str(timestamp or "")
-    return net_r, net_return_pct, timestamp_key
+    return net_r, net_return_pct, timestamp_key, int(getattr(row, "id", 0) or 0)
 
 
 def _new_bucket() -> dict[str, Any]:
@@ -129,10 +129,10 @@ def _add(bucket: dict[str, Any], row: Any) -> None:
 
     realized = _realized_net_result(row)
     if realized is not None:
-        net_r, net_return_pct, timestamp_key = realized
+        net_r, net_return_pct, timestamp_key, row_id = realized
         bucket["realized_net_r_values"].append(net_r)
         bucket["realized_net_return_pct_values"].append(net_return_pct)
-        bucket["realized_curve"].append((timestamp_key, net_r))
+        bucket["realized_curve"].append((timestamp_key, row_id, net_r))
 
 
 def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
@@ -142,11 +142,11 @@ def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
     rr_values = bucket["rr_net_values"]
     realized_values = bucket["realized_net_r_values"]
     return_values = bucket["realized_net_return_pct_values"]
-    curve = sorted(bucket["realized_curve"], key=lambda item: item[0])
+    curve = sorted(bucket["realized_curve"], key=lambda item: (item[0], item[1]))
     equity_r = 0.0
     peak_r = 0.0
     max_drawdown_r = 0.0
-    for _, value in curve:
+    for _, _, value in curve:
         equity_r += value
         peak_r = max(peak_r, equity_r)
         max_drawdown_r = max(max_drawdown_r, peak_r - equity_r)
