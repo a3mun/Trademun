@@ -120,3 +120,74 @@ def test_paper_positions_endpoint_rejects_unbounded_limit(monkeypatch):
     assert response.status_code == 422
     db.close()
     engine.dispose()
+
+
+
+def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+
+    from services import trading_bot_signal_provider, trading_bot_signal_analytics
+
+    calls = []
+
+    def fake_analyze(symbol, **kwargs):
+        calls.append((symbol, kwargs))
+        if symbol != "BTCUSDT":
+            return {"candidates": [], "execution_authorized": False}
+        return {
+            "candidates": [{
+                "ticker": "BTCUSDT",
+                "source": "nobitex",
+                "market_type": "futures",
+                "timeframe": "۱۵ دقیقه",
+                "confidence": 85,
+                "direction": "long",
+                "price": 100,
+                "stop_loss": 95,
+                "take_profit": 112,
+                "rr_net": 2.0,
+                "execution_authorized": False,
+            }],
+            "execution_authorized": False,
+        }
+
+    monkeypatch.setattr(trading_bot_signal_provider, "analyze_bot_symbol", fake_analyze)
+    monkeypatch.setattr(
+        trading_bot_signal_analytics,
+        "load_recent_verified_signal_report",
+        lambda *args, **kwargs: {
+            "by": {
+                "symbol_timeframe_confidence": {
+                    "BTCUSDT|۱۵ دقیقه|80-100": {
+                        "signals": 25, "decided": 25, "wins": 15, "losses": 10,
+                        "expired": 0, "win_rate_pct": 60.0,
+                        "avg_planned_rr_net": 1.5,
+                    }
+                }
+            }
+        },
+    )
+
+    response = client.get("/trading-bot/paper/opportunities")
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(calls) == 6
+    assert payload["candidate_count"] == 1
+    assert payload["screenable_count"] == 1
+    assert payload["ranked_candidates"][0]["ticker"] == "BTCUSDT"
+    assert payload["execution_authorized"] is False
+    assert payload["ranked_candidates"][0]["execution_authorized"] is False
+    db.close()
+    engine.dispose()
+
+
+def test_paper_opportunities_requires_active_session(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    response = client.get("/trading-bot/paper/opportunities")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "active_paper_session_required"
+    db.close()
+    engine.dispose()
