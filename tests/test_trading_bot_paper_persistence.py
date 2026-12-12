@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -77,6 +78,11 @@ def test_paper_session_and_position_are_persisted_for_owner_only(paper_db):
     ) == []
     fills = paper_db.exec(select(TradingBotPaperFill)).all()
     assert [fill.reason for fill in fills] == ["entry", "take_profit"]
+    event = paper_db.get(TradingBotPaperEvent, result["event_id"])
+    event_payload = json.loads(event.payload_json)
+    assert event_payload["breakeven_activated"] is True
+    assert event_payload["move_stop_to_breakeven_after_tp1"] is True
+    assert Decimal(event_payload["stop_loss"]) >= Decimal("100")
 
 
 def test_duplicate_candle_event_is_idempotent_and_does_not_duplicate_fills(paper_db):
