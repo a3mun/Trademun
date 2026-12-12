@@ -281,6 +281,7 @@ def persist_paper_update(
     event_fills = list(update.fills)
     if entry_fill is not None:
         event_fills.insert(0, entry_fill)
+    processed_at = datetime.now(timezone.utc)
     event = TradingBotPaperEvent(
         user_id=user_id,
         session_id=session_id,
@@ -291,6 +292,7 @@ def persist_paper_update(
             "symbol": market,
             "timeframe": tf,
             "candle_timestamp": candle_timestamp.isoformat(),
+            "processed_at": processed_at.isoformat(),
             "fill_count": len(event_fills),
             "fills": [{
                 "reason": fill.reason,
@@ -305,7 +307,7 @@ def persist_paper_update(
             "net_equity_pnl": str(update.net_equity_pnl),
             "renewal_fees_total": str(update.position.renewal_fees),
         }, separators=(",", ":"), sort_keys=True),
-        created_at=candle_timestamp,
+        created_at=processed_at,
     )
     db.add(event)
     try:
