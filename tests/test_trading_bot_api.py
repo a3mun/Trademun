@@ -433,6 +433,12 @@ def test_internal_transfer_requires_explicit_confirmation_and_usdt_only(monkeypa
         json=_transfer_payload(destination_wallet="external"),
     )
     assert external.status_code == 422
+
+    excessive_precision = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(amount="0.000000001"),
+    )
+    assert excessive_precision.status_code == 422
     assert len(session.exec(select(TradingBotWalletTransfer)).all()) == 0
     session.close()
     engine.dispose()
