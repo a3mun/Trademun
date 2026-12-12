@@ -75,7 +75,13 @@ def evaluate_paper_entry_guard(
         raise PaperEntryGuardError("invalid_committed_margin")
     if allocation > equity:
         raise PaperEntryGuardError("allocation_exceeds_paper_equity")
-    if margin_cap > allocation or daily_limit > Decimal("10") or max_leverage > Decimal("5"):
+    if (
+        margin_cap > allocation
+        or daily_limit < Decimal("0.5")
+        or daily_limit > Decimal("10")
+        or max_leverage != max_leverage.to_integral_value()
+        or max_leverage > Decimal("5")
+    ):
         raise PaperEntryGuardError("invalid_risk_settings")
     if leverage != leverage.to_integral_value() or leverage > Decimal("5"):
         raise PaperEntryGuardError("invalid_requested_leverage")
