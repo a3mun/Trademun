@@ -154,7 +154,9 @@ def test_session_equity_aggregates_all_open_positions(paper_db):
     expected_realized = first_update.net_realized_pnl + second_update.net_realized_pnl
     expected_unrealized = (
         first_update.unrealized_gross_pnl - first_update.unrealized_exit_fee
+        - first_update.position.entry_fee_remaining
         + second_update.unrealized_gross_pnl - second_update.unrealized_exit_fee
+        - second_update.position.entry_fee_remaining
     )
     expected_equity = Decimal("1000") + first_update.net_equity_pnl + second_update.net_equity_pnl
     assert Decimal(paper_session.realized_pnl) == expected_realized
