@@ -1052,8 +1052,6 @@ def get_paper_opportunities(
     session: Session = Depends(get_session),
 ):
     """Analyze a bounded Nobitex USDT shortlist for paper-only opportunity review."""
-    rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=6, window_sec=3600)
-    rate_limit(f"trading_bot_paper_opportunities_user:{user.id}", limit=1, window_sec=60)
     if risk_profile not in {"conservative", "aggressive"}:
         raise HTTPException(status_code=422, detail="invalid_paper_risk_profile")
 
@@ -1065,6 +1063,56 @@ def get_paper_opportunities(
     ).first()
     if active_session is None:
         raise HTTPException(status_code=409, detail="active_paper_session_required")
+
+    # A completed scan is an immutable observation for this session/risk profile.
+    # Reuse it for 60 seconds so refreshes and repeated clicks do not consume the
+    # expensive-analysis quota or turn a successful result into a misleading 429.
+    latest_scan = session.exec(
+        _select(TradingBotPaperEvent)
+        .where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.session_id == active_session.id,
+            TradingBotPaperEvent.event_type == "opportunity_scan",
+        )
+        .order_by(TradingBotPaperEvent.id.desc())
+        .limit(1)
+    ).first()
+    if latest_scan is not None:
+        try:
+            cached_payload = json.loads(latest_scan.payload_json or "{}")
+            scan_created_at = latest_scan.created_at
+            if scan_created_at is not None and scan_created_at.tzinfo is None:
+                scan_created_at = scan_created_at.replace(tzinfo=timezone.utc)
+            cache_age = (
+                (datetime.now(timezone.utc) - scan_created_at).total_seconds()
+                if scan_created_at is not None else -1
+            )
+            if (
+                0 <= cache_age < 60
+                and cached_payload.get("risk_profile") == risk_profile
+                and isinstance(cached_payload.get("ranked_candidates"), list)
+                and isinstance(cached_payload.get("blocked_candidates"), list)
+            ):
+                return {
+                    "ok": True,
+                    "session_id": active_session.id,
+                    "provider": "nobitex",
+                    "market_type": "futures",
+                    "quote_currency": "USDT",
+                    **cached_payload,
+                    "cached": True,
+                    "scan_at": scan_created_at.isoformat(),
+                    "execution_authorized": False,
+                    "note": (
+                        "Cached analysis only. No exchange order, transfer, or paper "
+                        "position was created by this request."
+                    ),
+                }
+        except (TypeError, ValueError, json.JSONDecodeError):
+            logger.warning("[TradingBot] Cached opportunity scan could not be decoded (user_id=%s)", user.id)
+
+    rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=6, window_sec=3600)
+    rate_limit(f"trading_bot_paper_opportunities_user:{user.id}", limit=1, window_sec=60)
 
     # Deliberately bounded: 6 USDT markets × 2 timeframes. Analysis is shared
     # through Trademun's existing data/analyzer cache; no user exchange socket.
@@ -1156,18 +1204,10 @@ def get_paper_opportunities(
         "analysis_error_count": len(analysis_errors),
         "analysis_attempt_count": len(symbols) * len(timeframes),
         "analysis_diagnostics": analysis_diagnostics,
-        "ranked_candidates": [{
-            "market_symbol": item.get("market_symbol"),
-            "timeframe": item.get("timeframe"),
-            "direction": item.get("direction"),
-            "confidence": item.get("confidence"),
-            "rr_net": item.get("rr_net"),
-        } for item in ranked["ranked_candidates"]],
-        "blocked_candidates": [{
-            "market_symbol": item.get("market_symbol"),
-            "timeframe": item.get("timeframe"),
-            "screening_reasons": item.get("screening_reasons", []),
-        } for item in ranked["blocked_candidates"]],
+        # Keep the complete, already-screened result in the audit event so the
+        # exact scan can be restored after a page refresh without re-analysis.
+        "ranked_candidates": ranked["ranked_candidates"],
+        "blocked_candidates": ranked["blocked_candidates"],
         "analysis_errors": analysis_errors,
         "execution_authorized": False,
     }
@@ -1197,6 +1237,8 @@ def get_paper_opportunities(
         "analysis_errors": analysis_errors,
         "analysis_attempt_count": len(symbols) * len(timeframes),
         "analysis_diagnostics": analysis_diagnostics,
+        "cached": False,
+        "scan_at": scan_time.isoformat(),
         "execution_authorized": False,
         "note": (
             "Analysis and historical signal screening only. This endpoint does not "
