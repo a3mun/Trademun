@@ -143,3 +143,28 @@ def test_guard_rejects_invalid_hard_risk_caps(overrides):
             market_data_fresh=True, market_enabled=True,
             delegation_verified=True,
         )
+
+
+def test_guard_supports_configured_position_limit_up_to_ten():
+    policy = settings(max_concurrent_positions=10)
+    allowed = evaluate_paper_entry_guard(
+        policy,
+        initial_equity="1000", current_equity="1000",
+        daily_start_equity="1000", committed_margin="600",
+        requested_margin="50", requested_leverage=3,
+        open_positions=9, trades_today=2, has_stop_loss=True,
+        market_data_fresh=True, market_enabled=True,
+        delegation_verified=True,
+    )
+    assert allowed["paper_entry_gate_passed"] is True
+
+    blocked = evaluate_paper_entry_guard(
+        policy,
+        initial_equity="1000", current_equity="1000",
+        daily_start_equity="1000", committed_margin="600",
+        requested_margin="50", requested_leverage=3,
+        open_positions=10, trades_today=2, has_stop_loss=True,
+        market_data_fresh=True, market_enabled=True,
+        delegation_verified=True,
+    )
+    assert "concurrent_position_limit_reached" in blocked["blocked_reasons"]
