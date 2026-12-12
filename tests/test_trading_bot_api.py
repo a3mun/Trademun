@@ -10,7 +10,7 @@ from sqlmodel import Session, SQLModel
 
 from api.auth import get_current_user
 from api.database import get_session
-from api.models import User, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession
+from api.models import User, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
 from api.routers import trading_bot
 
 
@@ -392,5 +392,140 @@ def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
     foreign_response = client.get(f"/trading-bot/paper/report?session_id={other.id}")
     assert foreign_response.status_code == 404
     assert "4000" not in foreign_response.text
+    session.close()
+    engine.dispose()
+
+
+def _transfer_payload(key="transfer-idempotency-key-0001", **overrides):
+    payload = {
+        "currency": "usdt",
+        "amount": "10.5000",
+        "source_wallet": "spot",
+        "destination_wallet": "margin",
+        "idempotency_key": key,
+        "confirmed": True,
+        "confirmation_phrase": "انتقال داخلی",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_internal_transfer_requires_explicit_confirmation_and_usdt_only(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    missing_phrase = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(confirmation_phrase=""),
+    )
+    assert missing_phrase.status_code == 422
+
+    non_usdt = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(currency="btc"),
+    )
+    assert non_usdt.status_code == 422
+
+    external = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(destination_wallet="external"),
+    )
+    assert external.status_code == 422
+    assert session.query(TradingBotWalletTransfer).count() == 0
+    session.close()
+    engine.dispose()
+
+
+def test_internal_transfer_is_idempotent_and_user_scoped(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda *args, **kwargs: None)
+
+    class FakeTransferClient:
+        calls = 0
+
+        def transfer_between_wallets(self, **kwargs):
+            self.calls += 1
+            assert kwargs == {
+                "currency": "usdt",
+                "amount": "10.5",
+                "source": "spot",
+                "destination": "margin",
+                "confirmed": True,
+            }
+            return {"status": "ok", "id": 789}
+
+    fake = FakeTransferClient()
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: fake,
+    )
+    payload = _transfer_payload()
+    first = client.post("/trading-bot/account/transfers", json=payload)
+    assert first.status_code == 200
+    assert first.json()["transfer"]["status"] == "completed"
+    assert first.json()["transfer"]["exchange_transfer_id"] == "789"
+    assert first.json()["transfer"]["reconciliation_required"] is True
+
+    second = client.post("/trading-bot/account/transfers", json=payload)
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+    assert fake.calls == 1
+
+    foreign = User(id=404, phone="09120000004", is_active=True)
+    session.add(foreign)
+    session.add(TradingBotWalletTransfer(
+        user_id=foreign.id,
+        event_key="foreign-transfer-key-0001",
+        currency="usdt",
+        amount="99",
+        source_wallet="spot",
+        destination_wallet="margin",
+        status="completed",
+    ))
+    session.commit()
+    history = client.get("/trading-bot/account/transfers")
+    assert history.status_code == 200
+    assert len(history.json()["transfers"]) == 1
+    assert history.json()["transfers"][0]["amount"] == "10.5"
+    session.close()
+    engine.dispose()
+
+
+def test_unknown_internal_transfer_outcome_cannot_be_retried_with_same_key(monkeypatch):
+    from services.nobitex_api_key_client import NobitexTransferOutcomeUnknown
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    class UnknownTransferClient:
+        calls = 0
+
+        def transfer_between_wallets(self, **kwargs):
+            self.calls += 1
+            raise NobitexTransferOutcomeUnknown(
+                "transfer_outcome_unknown_reconcile_before_retry"
+            )
+
+    fake = UnknownTransferClient()
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: fake,
+    )
+    payload = _transfer_payload("transfer-unknown-idempotency-key-01")
+    first = client.post("/trading-bot/account/transfers", json=payload)
+    assert first.status_code == 409
+    assert first.json()["detail"]["retry_allowed"] is False
+
+    second = client.post("/trading-bot/account/transfers", json=payload)
+    assert second.status_code == 409
+    assert second.json()["detail"]["status"] == "unknown"
+    assert fake.calls == 1
+    row = session.query(TradingBotWalletTransfer).one()
+    assert row.status == "unknown"
+    assert row.reconciled is False
     session.close()
     engine.dispose()
