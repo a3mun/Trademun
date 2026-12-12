@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -124,6 +125,31 @@ def test_renewal_fee_reduces_net_equity_not_gross_pnl():
     )
     assert result.position.renewal_fees == Decimal(".25")
     assert result.net_equity_pnl < result.unrealized_gross_pnl
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("entry_price", Decimal("NaN")),
+        ("quantity", Decimal("Infinity")),
+        ("stop_loss", Decimal("-Infinity")),
+        ("entry_fee_remaining", Decimal("-0.01")),
+        ("realized_fees", Decimal("NaN")),
+        ("renewal_fees", Decimal("-1")),
+        ("margin_usdt", Decimal("Infinity")),
+        ("leverage", Decimal("NaN")),
+        ("closed", 1),
+        ("executed_take_profits", (True,)),
+        ("take_profits", ((Decimal("NaN"), Decimal("0.5")),)),
+    ],
+)
+def test_position_state_rejects_non_finite_or_invalid_persisted_values(field, value):
+    opened = position()
+    corrupted = replace(opened, **{field: value})
+    with pytest.raises(PaperTradeError):
+        update_paper_position(
+            corrupted, candle_high="101", candle_low="99", mark_price="100",
+        )
 
 
 def test_invalid_take_profit_fraction_is_rejected():
