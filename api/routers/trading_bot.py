@@ -967,6 +967,11 @@ def update_paper_auto_entry(
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
         if body.active is True:
+            connection = credential_status(
+                get_nobitex_credential(session, user_id=user.id)
+            )
+            if connection.get("connected") is not True or "READ" not in connection.get("permissions", []):
+                raise HTTPException(status_code=409, detail="nobitex_read_connection_required")
             risk = config.get("risk_settings")
             costs = config.get("paper_execution_costs")
             if not isinstance(risk, dict):
