@@ -217,3 +217,36 @@ def test_paper_opportunities_isolates_per_symbol_analysis_errors(monkeypatch):
     assert payload["execution_authorized"] is False
     db.close()
     engine.dispose()
+
+
+def test_daily_paper_risk_status_is_read_only_and_tenant_scoped(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+
+    missing = client.get(
+        "/trading-bot/paper/risk-status",
+        params={"session_id": paper.id},
+    )
+    assert missing.status_code == 200
+    assert missing.json()["daily_risk"]["available"] is False
+
+    from services.trading_bot_paper_daily_risk import ensure_daily_paper_baseline
+    ensure_daily_paper_baseline(
+        db, user_id=user.id, session_id=paper.id,
+    )
+    ready = client.get(
+        "/trading-bot/paper/risk-status",
+        params={"session_id": paper.id},
+    )
+    assert ready.status_code == 200
+    assert ready.json()["daily_risk"]["available"] is True
+    assert ready.json()["execution_authorized"] is False
+
+    foreign = client.get(
+        "/trading-bot/paper/risk-status",
+        params={"session_id": paper.id + 9999},
+    )
+    assert foreign.status_code == 404
+    db.close()
+    engine.dispose()
