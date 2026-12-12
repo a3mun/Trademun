@@ -229,3 +229,85 @@ def test_position_margin_and_leverage_metadata_survive_restart(paper_db):
     assert restored.margin_usdt == Decimal("25")
     assert restored.leverage == Decimal("3")
     assert restored.risk_profile == "conservative"
+
+
+def test_paper_execution_events_capture_entry_fills_and_net_accounting(paper_db):
+    from api.models import TradingBotPaperEvent
+    import json
+
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, update = make_update()
+    created_at = datetime(2026, 12, 12, 10, tzinfo=timezone.utc)
+    result = persist_paper_update(
+        paper_db,
+        user_id=101,
+        session_id=paper_session.id,
+        symbol="BTCUSDT",
+        position=original,
+        entry_fill=entry_fill,
+        update=update,
+        event_key="paper-entry:1:unique-entry-audit",
+        candle_timestamp=created_at,
+    )
+    event = paper_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == 101,
+            TradingBotPaperEvent.event_key == "paper-entry:1:unique-entry-audit",
+        )
+    ).one()
+    payload = json.loads(event.payload_json)
+    assert result["processed"] is True
+    assert event.event_type == "paper_entry"
+    assert payload["fill_count"] == 2
+    assert {item["reason"] for item in payload["fills"]} == {"entry", "take_profit"}
+    assert payload["remaining_quantity"] == str(update.position.remaining_quantity)
+    assert payload["net_realized_pnl"] == str(update.net_realized_pnl)
+    assert payload["net_equity_pnl"] == str(update.net_equity_pnl)
+    assert payload["renewal_fees_total"] == str(update.position.renewal_fees)
+
+
+def test_paper_manual_close_event_is_classified_separately(paper_db):
+    from api.models import TradingBotPaperEvent
+
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, update = make_update()
+    first = persist_paper_update(
+        paper_db,
+        user_id=101,
+        session_id=paper_session.id,
+        symbol="BTCUSDT",
+        position=original,
+        entry_fill=entry_fill,
+        update=update,
+        event_key="initial-position",
+        candle_timestamp=datetime(2026, 12, 12, 10, tzinfo=timezone.utc),
+    )
+    restored = load_user_paper_position(
+        paper_db, user_id=101, session_id=paper_session.id,
+        position_id=first["position_id"],
+    )
+    close_update = update_paper_position(
+        restored,
+        candle_high="104",
+        candle_low="104",
+        mark_price="104",
+        fee_rate=".001",
+        force_close=True,
+    )
+    persist_paper_update(
+        paper_db,
+        user_id=101,
+        session_id=paper_session.id,
+        symbol="BTCUSDT",
+        position=restored,
+        update=close_update,
+        event_key="paper-manual-close:1:2:unique-close-audit",
+        candle_timestamp=datetime(2026, 12, 12, 10, 5, tzinfo=timezone.utc),
+        position_id=first["position_id"],
+    )
+    event = paper_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_key == "paper-manual-close:1:2:unique-close-audit"
+        )
+    ).one()
+    assert event.event_type == "paper_manual_close"
