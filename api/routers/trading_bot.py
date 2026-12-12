@@ -1239,6 +1239,12 @@ def update_paper_risk_settings(
     except (ValueError, TypeError, json.JSONDecodeError):
         session.rollback()
         raise HTTPException(status_code=422, detail="invalid_paper_risk_settings") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        event_type="risk_settings_updated",
+        payload={"risk_settings": settings, "execution_authorized": False},
+    )
     return {
         "ok": True,
         "session_id": row.id,
@@ -1412,6 +1418,12 @@ def update_paper_auto_entry(
     except (ValueError, TypeError, json.JSONDecodeError):
         session.rollback()
         raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        event_type="paper_auto_entry_toggled",
+        payload={"active": config["paper_auto_entry_enabled"], "execution_authorized": False},
+    )
     return {
         "ok": True,
         "session_id": row.id,
@@ -1456,6 +1468,12 @@ def update_paper_kill_switch(
     except (ValueError, TypeError, json.JSONDecodeError):
         session.rollback()
         raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        event_type="paper_kill_switch_toggled",
+        payload={"active": config["paper_kill_switch_active"], "execution_authorized": False},
+    )
     return {
         "ok": True,
         "session_id": row.id,
