@@ -893,7 +893,7 @@ def get_paper_event_history(
     session: Session = Depends(get_session),
 ):
     """Return a bounded, tenant-scoped, newest-first audit timeline for a paper session."""
-    rate_limit(request, f"trading_bot_paper_events_user:{user.id}", limit=30, window_sec=60)
+    rate_limit(f"trading_bot_paper_events_user:{user.id}", limit=30, window_sec=60)
     if not 1 <= limit <= 100:
         raise HTTPException(status_code=422, detail="invalid_limit")
     if before_id is not None and before_id <= 0:
@@ -955,7 +955,7 @@ def get_paper_cost_ledger(
     session: Session = Depends(get_session),
 ):
     """Return tenant-scoped immutable cost evidence; no PnL posting occurs here."""
-    rate_limit(request, f"trading_bot_paper_cost_events_user:{user.id}", limit=30, window_sec=60)
+    rate_limit(f"trading_bot_paper_cost_events_user:{user.id}", limit=30, window_sec=60)
     if not 1 <= limit <= 100:
         raise HTTPException(status_code=422, detail="invalid_limit")
 
@@ -1359,7 +1359,7 @@ def get_paper_daily_risk_status(
     session: Session = Depends(get_session),
 ):
     """Read the stored Tehran-day baseline used by the paper daily-loss guard."""
-    rate_limit(request, f"trading_bot_paper_risk_status_user:{user.id}", limit=30, window_sec=60)
+    rate_limit(f"trading_bot_paper_risk_status_user:{user.id}", limit=30, window_sec=60)
     try:
         risk_status = read_daily_paper_baseline(
             session, user_id=user.id, session_id=session_id
@@ -1385,7 +1385,7 @@ def preview_paper_position_size(
     session: Session = Depends(get_session),
 ):
     """Calculate a risk-capped size preview without reserving funds or opening a position."""
-    rate_limit(request, f"trading_bot_paper_preview_user:{user.id}", limit=20, window_sec=60)
+    rate_limit(f"trading_bot_paper_preview_user:{user.id}", limit=20, window_sec=60)
     row = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
@@ -1683,7 +1683,7 @@ def get_paper_performance_report(
     session: Session = Depends(get_session),
 ):
     """Return tenant-scoped simulated performance metrics for one paper session."""
-    rate_limit(request, f"trading_bot_paper_report_user:{user.id}", limit=30, window_sec=60)
+    rate_limit(f"trading_bot_paper_report_user:{user.id}", limit=30, window_sec=60)
     owner_session = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.id == session_id,
