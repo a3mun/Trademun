@@ -321,11 +321,10 @@ def create_confirmed_paper_entry(
     if final_quantity <= 0:
         raise PaperEntryError("paper_position_size_too_small")
 
+    actual_notional = final_quantity * depth_fill.average_price
+    actual_margin = actual_notional / Decimal(leverage)
     delegation_limit = _decimal(leverage_check.get("delegation_limit"), "delegation_limit", positive=True)
-    delegation_usage = (
-        _decimal(final_preview["notional_usdt"], "notional_usdt", positive=True)
-        if side == "buy" else final_quantity
-    )
+    delegation_usage = actual_notional if side == "buy" else final_quantity
     if delegation_usage > delegation_limit:
         raise PaperEntryError("paper_account_delegation_capacity_exceeded")
 
@@ -338,7 +337,7 @@ def create_confirmed_paper_entry(
         current_equity=current_equity,
         daily_start_equity=daily_start,
         committed_margin=committed_margin,
-        requested_margin=final_preview["margin_required_usdt"],
+        requested_margin=actual_margin,
         requested_leverage=leverage,
         open_positions=open_positions,
         trades_today=trades_today,
@@ -360,7 +359,7 @@ def create_confirmed_paper_entry(
         take_profits=tp_ladder,
         fee_rate=fee_rate,
         entry_slippage_rate=adverse_entry_slippage,
-        margin_usdt=final_preview["margin_required_usdt"],
+        margin_usdt=actual_margin,
         leverage=leverage,
         risk_profile=policy["risk_profile"],
     )
