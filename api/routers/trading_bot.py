@@ -1065,7 +1065,7 @@ def get_paper_opportunities(
         raise HTTPException(status_code=409, detail="active_paper_session_required")
 
     # A completed scan is an immutable observation for this session/risk profile.
-    # Reuse it for 60 seconds so refreshes and repeated clicks do not consume the
+    # Reuse it for 65 seconds so refreshes and repeated clicks do not consume the
     # expensive-analysis quota or turn a successful result into a misleading 429.
     latest_scan = session.exec(
         _select(TradingBotPaperEvent)
@@ -1088,7 +1088,7 @@ def get_paper_opportunities(
                 if scan_created_at is not None else -1
             )
             if (
-                0 <= cache_age < 60
+                0 <= cache_age < 65
                 and cached_payload.get("risk_profile") == risk_profile
                 and isinstance(cached_payload.get("ranked_candidates"), list)
                 and isinstance(cached_payload.get("blocked_candidates"), list)
