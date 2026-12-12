@@ -36,7 +36,8 @@ def make_update():
     position, entry_fill = open_paper_position(
         side="long", entry_price="100", quantity="1", stop_loss="95",
         take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
-        fee_rate=".001",
+        fee_rate=".001", margin_usdt="25", leverage=3,
+        risk_profile="conservative",
     )
     update = update_paper_position(
         position, candle_high="106", candle_low="99", mark_price="104",
@@ -210,3 +211,21 @@ def test_existing_position_cannot_be_reassigned_to_another_symbol(paper_db):
             candle_timestamp=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
             position_id=created["position_id"],
         )
+
+
+def test_position_margin_and_leverage_metadata_survive_restart(paper_db):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, update = make_update()
+    created = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=update,
+        event_key="risk-metadata",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    restored = load_user_paper_position(
+        paper_db, user_id=101, session_id=paper_session.id,
+        position_id=created["position_id"],
+    )
+    assert restored.margin_usdt == Decimal("25")
+    assert restored.leverage == Decimal("3")
+    assert restored.risk_profile == "conservative"
