@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel
 
-from api.models import User
+from api.models import User, TradingBotPaperPosition
 from services.trading_bot_paper_persistence import create_paper_session
 from services.trading_bot_paper_auto_worker import process_paper_auto_entries
 
@@ -117,3 +117,58 @@ def test_auto_worker_respects_user_kill_switch_before_analysis(auto_db, monkeypa
     )
     assert stats["enabled"] == 0
     assert stats["blocked"] == 1
+
+def test_auto_worker_skips_existing_market_and_tries_next_ranked_candidate(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+    paper = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+    )
+    auto_db.add(TradingBotPaperPosition(
+        user_id=931,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        side="long",
+        status="open",
+        state_json="{}",
+    ))
+    auto_db.commit()
+    candidates = [
+        {"ticker": "BTC-USD", "market_symbol": "BTCUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "analysis_fingerprint": "btc"},
+        {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "analysis_fingerprint": "eth"},
+    ]
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles: {"conservative": candidates})
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
+    calls = []
+
+    def fake_create(db, **kwargs):
+        calls.append(kwargs["market_symbol"])
+        return {"created": True, "duplicate": False}
+
+    monkeypatch.setattr(worker, "create_confirmed_paper_entry", fake_create)
+    stats = process_paper_auto_entries(
+        auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    )
+    assert calls == ["ETHUSDT"]
+    assert stats["created"] == 1
+
+
+def test_auto_worker_ignores_inactive_user(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+    user = auto_db.get(User, 931)
+    user.is_active = False
+    auto_db.add(user)
+    auto_db.commit()
+    create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+    )
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles: pytest.fail("inactive users must not trigger market analysis"),
+    )
+    stats = process_paper_auto_entries(
+        auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    )
+    assert stats["enabled"] == 0
+    assert stats["created"] == 0
