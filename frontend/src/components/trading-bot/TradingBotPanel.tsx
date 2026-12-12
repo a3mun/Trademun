@@ -644,7 +644,7 @@ export function TradingBotPanel() {
       setNotice(payload.closed
         ? "موقعیت آزمایشی با عمق قابل‌مشاهده بسته شد؛ هیچ سفارش واقعی ارسال نشد."
         : `بخشی از موقعیت آزمایشی بسته شد؛ مقدار باقی‌مانده: ${payload.remaining_quantity}. برای ادامه دوباره اقدام کنید.`);
-      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperReport(), loadPaperDailyRisk()]);
+      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperEvents(), loadPaperReport(), loadPaperDailyRisk()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "بستن موقعیت آزمایشی انجام نشد.");
     } finally {
@@ -689,7 +689,7 @@ export function TradingBotPanel() {
       setNotice(payload.duplicate
         ? "این درخواست قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد."
         : "موقعیت آزمایشی پس از بررسی مجدد تحلیل، ریسک و عمق بازار ثبت شد؛ هیچ سفارش واقعی ارسال نشد.");
-      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperReport(), loadPaperDailyRisk()]);
+      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperEvents(), loadPaperReport(), loadPaperDailyRisk()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "ثبت موقعیت آزمایشی انجام نشد.");
     } finally {
@@ -1354,7 +1354,7 @@ export function TradingBotPanel() {
                       const title = event.event_type === "candle_update" ? "به‌روزرسانی کندل"
                         : event.event_type === "paper_entry" ? "ورود آزمایشی"
                         : event.event_type === "paper_manual_close" ? "بستن دستی آزمایشی"
-                        : event.event_type.replaceAll("_", " ");
+                        : event.event_type.replace(/_/g, " ");
                       return (
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                           <div className="min-w-0 flex-1">
