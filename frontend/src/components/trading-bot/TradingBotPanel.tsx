@@ -1356,10 +1356,15 @@ export function TradingBotPanel() {
                       const fills = typeof payload.fill_count === "number" ? payload.fill_count : null;
                       const scanned = typeof payload.candidate_count === "number" ? payload.candidate_count : null;
                       const screenable = typeof payload.screenable_count === "number" ? payload.screenable_count : null;
+                      const errorCode = typeof payload.error_code === "string" ? payload.error_code : "";
+                      const blockedReasons = Array.isArray(payload.blocked_reasons)
+                        ? payload.blocked_reasons.filter((item): item is string => typeof item === "string").slice(0, 5)
+                        : [];
                       const title = event.event_type === "candle_update" ? "به‌روزرسانی کندل"
                         : event.event_type === "paper_entry" ? "ورود آزمایشی"
                         : event.event_type === "paper_manual_close" ? "بستن دستی آزمایشی"
                         : event.event_type === "opportunity_scan" ? "اسکن فرصت‌های بازار"
+                        : event.event_type === "paper_entry_rejected" ? "ورود مسدودشده"
                         : event.event_type === "worker_error" ? "خطای پردازش پس‌زمینه"
                         : event.event_type === "worker_blocked" ? "توقف ایمن پردازش"
                         : event.event_type.replace(/_/g, " ");
@@ -1367,7 +1372,7 @@ export function TradingBotPanel() {
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-[10px] font-semibold text-slate-200">{title}{symbol ? <span className="mr-2 font-mono text-slate-400" dir="ltr">{symbol}</span> : null}</p>
-                            <p className="mt-0.5 text-[9px] text-slate-500">{timeframe}{fills !== null ? ` · ${fills} اجرای شبیه‌سازی` : ""}{scanned !== null ? ` · ${scanned} کاندیدا، ${screenable ?? 0} قابل بررسی` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
+                            <p className="mt-0.5 text-[9px] text-slate-500">{timeframe}{fills !== null ? ` · ${fills} اجرای شبیه‌سازی` : ""}{scanned !== null ? ` · ${scanned} کاندیدا، ${screenable ?? 0} قابل بررسی` : ""}{errorCode ? ` · ${errorCode}` : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
                           </div>
                           <time className="font-mono text-[9px] text-slate-500" dir="ltr">{event.created_at ? new Date(event.created_at).toLocaleString("fa-IR") : "—"}</time>
                         </div>
