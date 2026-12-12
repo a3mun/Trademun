@@ -209,6 +209,7 @@ def process_paper_auto_entries(
                         timeframe=str(candidate["timeframe"]),
                         leverage=int(config["risk_settings"]["max_leverage"]),
                         idempotency_key=idempotency_key,
+                        auto_entry=True,
                         now=current,
                     )
                     if result.get("duplicate"):
