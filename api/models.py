@@ -129,6 +129,32 @@ class TradingBotCredential(SQLModel, table=True):
     revoked_at: Optional[datetime] = None
 
 
+class TradingBotWalletTransfer(SQLModel, table=True):
+    """Idempotent audit ledger for user-confirmed spot/margin transfers only."""
+    __tablename__ = "trading_bot_wallet_transfers"
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_key", name="uq_bot_wallet_transfer_user_key"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    event_key: str = Field(max_length=128)
+    currency: str = Field(max_length=16)
+    amount: str = Field(max_length=48)
+    source_wallet: str = Field(max_length=16)
+    destination_wallet: str = Field(max_length=16)
+    status: str = Field(default="pending", max_length=32, index=True)
+    error_code: Optional[str] = Field(default=None, max_length=96)
+    exchange_transfer_id: Optional[str] = Field(default=None, max_length=96)
+    source_balance_before: Optional[str] = Field(default=None, max_length=48)
+    source_balance_after: Optional[str] = Field(default=None, max_length=48)
+    destination_balance_before: Optional[str] = Field(default=None, max_length=48)
+    destination_balance_after: Optional[str] = Field(default=None, max_length=48)
+    reconciled: bool = Field(default=False, index=True)
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
 class TradingBotEquitySnapshot(SQLModel, table=True):
     """Periodic read-only wallet equity snapshots for daily account-value tracking."""
     __tablename__ = "trading_bot_equity_snapshots"
