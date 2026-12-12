@@ -305,6 +305,7 @@ def test_wallet_list_falls_back_to_selectable_v2_when_primary_has_no_balances(ke
 )
 def test_ambiguous_transfer_dispatch_results_require_reconciliation(key_material, dispatch_result):
     session = FakeSession(response=[
+        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         dispatch_result,
     ])
@@ -314,4 +315,4 @@ def test_ambiguous_transfer_dispatch_results_require_reconciliation(key_material
             currency="usdt", amount="10", source="spot", destination="margin",
             confirmed=True,
         )
-    assert len(session.calls) == 2
+    assert len(session.calls) == 3
