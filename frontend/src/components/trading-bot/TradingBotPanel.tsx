@@ -81,6 +81,14 @@ type PaperPositionRow = {
   net_equity_pnl: string;
 };
 
+type PaperEventRow = {
+  id: number;
+  position_id: number | null;
+  event_type: string;
+  payload: Record<string, unknown>;
+  created_at: string | null;
+};
+
 type PaperDailyRiskStatus = {
   available: boolean;
   tehran_date: string;
@@ -347,6 +355,8 @@ export function TradingBotPanel() {
   const [positionsLoading, setPositionsLoading] = useState(false);
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
+  const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
+  const [paperEventsLoading, setPaperEventsLoading] = useState(false);
   const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
   const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
   const [paperOpportunityLoading, setPaperOpportunityLoading] = useState(false);
@@ -722,6 +732,24 @@ export function TradingBotPanel() {
     }
   }, [token, authHeaders, paperSession]);
 
+  const loadPaperEvents = useCallback(async () => {
+    if (!token || !paperSession) return;
+    setPaperEventsLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/events?session_id=${paperSession.id}&limit=30`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperEvents(Array.isArray(payload.events) ? payload.events as PaperEventRow[] : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت رویدادهای ربات انجام نشد.");
+    } finally {
+      setPaperEventsLoading(false);
+    }
+  }, [token, authHeaders, paperSession]);
+
   const loadPaperReport = useCallback(async () => {
     if (!token || !paperSession) return;
     setPaperReportLoading(true);
@@ -868,6 +896,7 @@ export function TradingBotPanel() {
   useEffect(() => {
     if (paperSession) {
       void loadPaperPositions();
+      void loadPaperEvents();
       void loadPaperReport();
       void loadPaperRiskSettings();
       void loadPaperExecutionCosts();
@@ -882,7 +911,16 @@ export function TradingBotPanel() {
       setPaperRiskSettingsPersisted(false);
       setPaperRiskPreview(null);
     }
-  }, [paperSession?.id, loadPaperPositions, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
+  }, [paperSession?.id, loadPaperPositions, loadPaperEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
+
+  useEffect(() => {
+    if (!paperSession) {
+      setPaperEvents([]);
+      return;
+    }
+    const timer = window.setInterval(() => { void loadPaperEvents(); }, 15000);
+    return () => window.clearInterval(timer);
+  }, [paperSession?.id, loadPaperEvents]);
 
   useEffect(() => {
     if (connection?.connected) void loadWallets();
@@ -1294,6 +1332,40 @@ export function TradingBotPanel() {
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between"><h4 className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
               {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span>{item.status === "open" && <Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[9px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن آزمایشی</Button>}</div>)}</div>}
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-[11px] font-bold text-slate-200">دفتر رویدادهای ربات</h4>
+                  <p className="mt-1 text-[9px] text-slate-500">ثبت زمان‌دار تصمیم‌ها و پردازش‌های شبیه‌سازی؛ به‌روزرسانی خودکار هر ۱۵ ثانیه</p>
+                </div>
+                <Button type="button" variant="ghost" onClick={() => void loadPaperEvents()} disabled={paperEventsLoading} className="h-7 px-2 text-[9px] text-slate-300">
+                  {paperEventsLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : "بروزرسانی"}
+                </Button>
+              </div>
+              {paperEvents.length === 0
+                ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-[10px] text-slate-500">هنوز رویدادی برای این نشست ثبت نشده است.</p>
+                : <div className="max-h-64 space-y-1.5 overflow-y-auto">
+                    {paperEvents.map((event) => {
+                      const payload = event.payload || {};
+                      const symbol = typeof payload.symbol === "string" ? payload.symbol : "";
+                      const timeframe = typeof payload.timeframe === "string" ? payload.timeframe : "";
+                      const fills = typeof payload.fill_count === "number" ? payload.fill_count : null;
+                      const title = event.event_type === "candle_update" ? "به‌روزرسانی کندل"
+                        : event.event_type === "paper_entry" ? "ورود آزمایشی"
+                        : event.event_type === "paper_manual_close" ? "بستن دستی آزمایشی"
+                        : event.event_type.replaceAll("_", " ");
+                      return (
+                        <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[10px] font-semibold text-slate-200">{title}{symbol ? <span className="mr-2 font-mono text-slate-400" dir="ltr">{symbol}</span> : null}</p>
+                            <p className="mt-0.5 text-[9px] text-slate-500">{timeframe}{fills !== null ? ` · ${fills} اجرای شبیه‌سازی` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
+                          </div>
+                          <time className="font-mono text-[9px] text-slate-500" dir="ltr">{event.created_at ? new Date(event.created_at).toLocaleString("fa-IR") : "—"}</time>
+                        </div>
+                      );
+                    })}
+                  </div>}
             </div>
             <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
