@@ -82,10 +82,17 @@ def close_paper_position_manually(
         )
     ).first()
     if duplicate is not None:
+        try:
+            state = json.loads(row.state_json or "{}")
+            remaining_quantity = str(state.get("remaining_quantity", "0"))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise PaperCloseError("paper_position_state_unavailable") from None
         return {
             "created": False,
             "duplicate": True,
             "position_id": duplicate.position_id,
+            "closed": row.status != "open",
+            "remaining_quantity": remaining_quantity,
             "execution_authorized": False,
             "live_order_submitted": False,
         }
@@ -103,7 +110,9 @@ def close_paper_position_manually(
 
     try:
         config = json.loads(owner.config_json or "{}")
-        costs = config.get("paper_execution_costs") if isinstance(config, dict) else None
+        if not isinstance(config, dict) or config.get("mode") != "paper" or config.get("execution_authorized") is not False:
+            raise PaperCloseError("paper_session_mode_not_safe")
+        costs = config.get("paper_execution_costs")
         if (
             not isinstance(costs, dict)
             or costs.get("cost_source") != "user_estimate"
@@ -111,7 +120,7 @@ def close_paper_position_manually(
         ):
             raise PaperCloseError("paper_execution_cost_profile_required")
         fee_rate = _decimal(costs.get("fee_rate"), "fee_rate")
-        if fee_rate >= Decimal("0.1"):
+        if fee_rate > Decimal("0.1"):
             raise PaperCloseError("paper_execution_cost_profile_invalid")
     except (ValueError, TypeError, json.JSONDecodeError) as exc:
         if isinstance(exc, PaperCloseError):
