@@ -36,6 +36,22 @@ def _decimal(value: Any, field: str, *, positive: bool = False) -> Decimal:
     return result
 
 
+def _strict_bool(payload: dict[str, Any], key: str, *, default: bool = False) -> bool:
+    value = payload.get(key, default)
+    if not isinstance(value, bool):
+        raise PaperPersistenceError(f"invalid_{key}")
+    return value
+
+
+def _strict_indices(payload: dict[str, Any]) -> tuple[int, ...]:
+    values = payload.get("executed_take_profits", [])
+    if not isinstance(values, list) or any(
+        isinstance(value, bool) or not isinstance(value, int) for value in values
+    ):
+        raise PaperPersistenceError("invalid_executed_take_profit_index")
+    return tuple(values)
+
+
 def _position_payload(position: PaperPosition) -> dict[str, Any]:
     return {
         "side": position.side,
@@ -361,6 +377,8 @@ def load_user_paper_position(
         raise PaperPersistenceError("paper_position_not_found")
     try:
         payload = json.loads(row.state_json)
+        if not isinstance(payload, dict):
+            raise PaperPersistenceError("paper_position_state_invalid")
         return PaperPosition(
             side=str(payload["side"]),
             entry_price=Decimal(payload["entry_price"]),
@@ -375,13 +393,13 @@ def load_user_paper_position(
             realized_gross_pnl=Decimal(payload["realized_gross_pnl"]),
             realized_fees=Decimal(payload["realized_fees"]),
             renewal_fees=Decimal(payload["renewal_fees"]),
-            closed=bool(payload["closed"]),
-            executed_take_profits=tuple(int(index) for index in payload.get("executed_take_profits", [])),
+            closed=_strict_bool(payload, "closed"),
+            executed_take_profits=_strict_indices(payload),
             margin_usdt=Decimal(payload.get("margin_usdt", "0")),
             leverage=Decimal(payload.get("leverage", "1")),
             risk_profile=str(payload.get("risk_profile", "conservative")),
-            move_stop_to_breakeven_after_tp1=bool(payload.get("move_stop_to_breakeven_after_tp1", False)),
-            breakeven_activated=bool(payload.get("breakeven_activated", False)),
+            move_stop_to_breakeven_after_tp1=_strict_bool(payload, "move_stop_to_breakeven_after_tp1"),
+            breakeven_activated=_strict_bool(payload, "breakeven_activated"),
         )
     except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
         raise PaperPersistenceError("paper_position_state_corrupt") from exc
