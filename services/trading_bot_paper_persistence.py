@@ -191,6 +191,7 @@ def persist_paper_update(
 
     now = datetime.now(timezone.utc)
     state = _position_payload(update.position)
+    state["last_candle_closed_at"] = candle_timestamp.isoformat()
     position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
     position_unrealized = _decimal(
         update.unrealized_gross_pnl
