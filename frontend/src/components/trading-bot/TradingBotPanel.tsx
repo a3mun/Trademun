@@ -349,6 +349,8 @@ export function TradingBotPanel() {
   const [paperDailyRisk, setPaperDailyRisk] = useState<PaperDailyRiskStatus | null>(null);
   const [paperKillSwitchSaving, setPaperKillSwitchSaving] = useState(false);
   const [paperCloseLoading, setPaperCloseLoading] = useState<number | null>(null);
+  const paperCloseRequests = useRef(new Set<number>());
+  const paperCloseIdempotencyKeys = useRef(new Map<number, string>());
   const paperEntryRequests = useRef(new Set<string>());
   const paperEntryIdempotencyKeys = useRef(new Map<string, string>());
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
@@ -567,7 +569,15 @@ export function TradingBotPanel() {
   };
 
   const closePaperPosition = async (item: PaperPositionRow) => {
-    if (!token || !paperSession || paperSession.status !== "active" || paperCloseLoading !== null) return;
+    if (!token || !paperSession || paperSession.status !== "active" || item.status !== "open" || paperCloseLoading !== null) return;
+    if (paperCloseRequests.current.has(item.id)) return;
+    const confirmed = window.confirm(
+      `بستن موقعیت آزمایشی ${item.symbol}؟\n\nاین عملیات فقط در دفتر شبیه‌سازی ثبت می‌شود و هیچ سفارش واقعی به نوبیتکس ارسال نمی‌کند. اگر عمق بازار کافی نباشد، فقط بخش قابل اجرا بسته می‌شود.`
+    );
+    if (!confirmed) return;
+    paperCloseRequests.current.add(item.id);
+    const idempotencyKey = paperCloseIdempotencyKeys.current.get(item.id) || crypto.randomUUID();
+    paperCloseIdempotencyKeys.current.set(item.id, idempotencyKey);
     setPaperCloseLoading(item.id);
     setError("");
     setNotice("");
@@ -575,11 +585,12 @@ export function TradingBotPanel() {
       const response = await fetch(`${API_URL}/trading-bot/paper/positions/${item.id}/close`, {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ idempotency_key: crypto.randomUUID() }),
+        body: JSON.stringify({ idempotency_key: idempotencyKey }),
         cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
+      paperCloseIdempotencyKeys.current.delete(item.id);
       setNotice(payload.closed
         ? "موقعیت آزمایشی با عمق قابل‌مشاهده بسته شد؛ هیچ سفارش واقعی ارسال نشد."
         : `بخشی از موقعیت آزمایشی بسته شد؛ مقدار باقی‌مانده: ${payload.remaining_quantity}. برای ادامه دوباره اقدام کنید.`);
@@ -587,6 +598,7 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "بستن موقعیت آزمایشی انجام نشد.");
     } finally {
+      paperCloseRequests.current.delete(item.id);
       setPaperCloseLoading(null);
     }
   };
