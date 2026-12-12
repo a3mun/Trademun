@@ -281,6 +281,20 @@ def run_paper_position_management():
         logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
 
 
+def run_paper_auto_entry_cycle():
+    """Create paper positions only for sessions that explicitly enabled auto-entry."""
+    from sqlmodel import Session
+    from api.database import engine
+    from services.trading_bot_paper_auto_worker import process_paper_auto_entries
+
+    try:
+        with Session(engine) as db:
+            stats = process_paper_auto_entries(db, max_sessions=20)
+        logger.info("[PaperAutoEntry] cycle complete: %s", stats)
+    except Exception as exc:
+        logger.error("[PaperAutoEntry] cycle failed: %s", type(exc).__name__, exc_info=True)
+
+
 def main():
     logger.info("🚀 Scheduler worker starting | PID=%s", os.getpid())
     global scheduler_instance
@@ -327,6 +341,27 @@ def main():
         coalesce=True,
         kwargs={"trigger": "scheduler"},
     )
+
+    # Automatic paper entries are a separate opt-in from position management.
+    # User-level paper_auto_entry_enabled must also be true; no live order API exists here.
+    paper_auto_entry_worker_enabled = os.getenv(
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    if paper_auto_entry_worker_enabled:
+        scheduler.add_job(
+            run_paper_auto_entry_cycle,
+            IntervalTrigger(minutes=5),
+            id="trading_bot_paper_auto_entry",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=60,
+        )
+        logger.warning(
+            "[PaperAutoEntry] ENABLED: automatic simulated entries only; "
+            "requires per-user opt-in and never submits live orders"
+        )
+    else:
+        logger.info("[PaperAutoEntry] disabled (TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false)")
 
     # Paper position manager is opt-in and only manages existing paper positions.
     # It never opens new positions or submits exchange orders.
