@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, func
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, select
 
-from api.models import TradingBotPaperFill, TradingBotPaperPosition, User
+from api.models import TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, User
 from services.trading_bot_paper_engine import open_paper_position, update_paper_position
 from services.trading_bot_paper_market_data import ClosedMarketCandle
 from services.trading_bot_paper_persistence import create_paper_session, persist_paper_update
@@ -60,6 +60,45 @@ def _candle(*, high="111", low="99", close="110"):
         opened_at=opened, closed_at=datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc),
         open="100", high=high, low=low, close=close, volume="10",
     )
+
+
+
+
+def test_worker_rotates_sessions_after_cost_profile_block(paper_worker_db):
+    """A blocked session must not monopolize the first slot of every cycle."""
+    second_user = User(id=802, phone="09120000802", is_active=True)
+    paper_worker_db.add(second_user)
+    paper_worker_db.commit()
+    first = create_paper_session(
+        paper_worker_db, user_id=801, initial_equity="1000",
+        config={}, started_at=datetime(2026, 12, 10, tzinfo=timezone.utc),
+    )
+    second = create_paper_session(
+        paper_worker_db, user_id=802, initial_equity="1000",
+        config={}, started_at=datetime(2026, 12, 10, 0, 1, tzinfo=timezone.utc),
+    )
+    first.updated_at = datetime(2026, 12, 10, tzinfo=timezone.utc)
+    second.updated_at = datetime(2026, 12, 10, 0, 1, tzinfo=timezone.utc)
+    paper_worker_db.add(first)
+    paper_worker_db.add(second)
+    paper_worker_db.commit()
+
+    now = datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc)
+    cycle_one = process_open_paper_positions(
+        paper_worker_db, now=now, max_sessions=1,
+    )
+    paper_worker_db.refresh(first)
+    paper_worker_db.refresh(second)
+    assert cycle_one["blocked_cost_profile"] == 1
+    assert first.updated_at == now
+    assert second.updated_at < first.updated_at
+
+    cycle_two = process_open_paper_positions(
+        paper_worker_db, now=now + timedelta(minutes=1), max_sessions=1,
+    )
+    paper_worker_db.refresh(second)
+    assert cycle_two["blocked_cost_profile"] == 1
+    assert second.updated_at == now + timedelta(minutes=1)
 
 
 def test_worker_applies_closed_candle_to_open_paper_position(paper_worker_db):
