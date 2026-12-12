@@ -14,7 +14,7 @@ from typing import Callable
 
 from sqlmodel import Session, select
 
-from api.models import TradingBotPaperPosition, TradingBotPaperSession
+from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingBotPaperEvent
 from services.trading_bot_paper_engine import update_paper_position
 from services.trading_bot_paper_market_data import (
     ClosedMarketCandle,
@@ -37,6 +37,45 @@ logger = logging.getLogger(__name__)
 
 class PaperWorkerError(ValueError):
     """Invalid worker configuration or paper state."""
+
+
+def _record_worker_event(
+    db: Session,
+    *,
+    user_id: int,
+    session_id: int,
+    position_id: int | None,
+    event_type: str,
+    event_key: str,
+    payload: dict,
+    occurred_at: datetime,
+) -> None:
+    """Persist a bounded, non-sensitive worker audit event without masking the original failure."""
+    try:
+        existing = db.exec(
+            select(TradingBotPaperEvent).where(
+                TradingBotPaperEvent.user_id == user_id,
+                TradingBotPaperEvent.event_key == event_key,
+            )
+        ).first()
+        if existing is not None:
+            return
+        db.add(TradingBotPaperEvent(
+            user_id=user_id,
+            session_id=session_id,
+            position_id=position_id,
+            event_key=event_key,
+            event_type=event_type,
+            payload_json=json.dumps(payload, separators=(",", ":"), sort_keys=True),
+            created_at=occurred_at,
+        ))
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.error(
+            "[PaperWorker] Audit event persistence failed (session_id=%s, event_type=%s, error=%s)",
+            session_id, event_type, type(exc).__name__,
+        )
 
 
 def _cost_profile(config_json: str) -> tuple[Decimal, Decimal, Decimal]:
@@ -106,12 +145,32 @@ def process_open_paper_positions(
             )
             db.refresh(paper_session)
             stats["daily_baselines_ready"] += 1
-        except PaperDailyRiskError:
+        except PaperDailyRiskError as exc:
             stats["daily_baseline_errors"] += 1
+            _record_worker_event(
+                db,
+                user_id=paper_session.user_id,
+                session_id=paper_session.id,
+                position_id=None,
+                event_type="worker_error",
+                event_key=f"paper-worker:baseline:{paper_session.id}:{int(current.timestamp() // 300)}",
+                payload={"stage": "daily_baseline", "error_code": str(exc)[:80]},
+                occurred_at=current,
+            )
         try:
             fee_rate, exit_slippage, renewal_fee = _cost_profile(paper_session.config_json)
-        except PaperWorkerError:
+        except PaperWorkerError as exc:
             stats["blocked_cost_profile"] += 1
+            _record_worker_event(
+                db,
+                user_id=paper_session.user_id,
+                session_id=paper_session.id,
+                position_id=None,
+                event_type="worker_blocked",
+                event_key=f"paper-worker:cost-profile:{paper_session.id}:{int(current.timestamp() // 300)}",
+                payload={"stage": "cost_profile", "error_code": str(exc)[:80]},
+                occurred_at=current,
+            )
             continue
 
         positions = db.exec(
@@ -185,14 +244,46 @@ def process_open_paper_positions(
                     stats["processed"] += 1
                 else:
                     stats["duplicates"] += 1
-            except (PaperPersistenceError, PaperWorkerError, ValueError):
+            except (PaperPersistenceError, PaperWorkerError, ValueError) as exc:
                 stats["errors"] += 1
+                db.rollback()
+                _record_worker_event(
+                    db,
+                    user_id=paper_session.user_id,
+                    session_id=paper_session.id,
+                    position_id=row.id,
+                    event_type="worker_error",
+                    event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    payload={
+                        "stage": "position_update",
+                        "symbol": row.symbol,
+                        "timeframe": row.timeframe,
+                        "error_code": str(exc)[:80],
+                    },
+                    occurred_at=current,
+                )
                 logger.warning(
-                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s)",
-                    paper_session.id, row.id,
+                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error=%s)",
+                    paper_session.id, row.id, type(exc).__name__,
                 )
             except Exception as exc:
                 stats["errors"] += 1
+                db.rollback()
+                _record_worker_event(
+                    db,
+                    user_id=paper_session.user_id,
+                    session_id=paper_session.id,
+                    position_id=row.id,
+                    event_type="worker_error",
+                    event_key=f"paper-worker:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    payload={
+                        "stage": "position_update",
+                        "symbol": row.symbol,
+                        "timeframe": row.timeframe,
+                        "error_code": type(exc).__name__,
+                    },
+                    occurred_at=current,
+                )
                 logger.error(
                     "[PaperWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
                     paper_session.id, row.id, type(exc).__name__,
