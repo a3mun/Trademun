@@ -97,6 +97,34 @@ type PaperReport = {
   execution_authorized: false;
 };
 
+type PaperOpportunity = {
+  ticker: string;
+  timeframe: string;
+  direction: "long" | "short";
+  confidence: number;
+  price: number;
+  stop_loss: number;
+  take_profit: number;
+  rr_net: number;
+  screening_score: number | null;
+  historical_evidence: {
+    signals: number;
+    decided: number;
+    win_rate_pct: number | null;
+    sample_sufficient: boolean;
+  };
+  execution_authorized: false;
+};
+type PaperOpportunityResult = {
+  ranked_candidates: PaperOpportunity[];
+  blocked_candidates: PaperOpportunity[];
+  candidate_count: number;
+  screenable_count: number;
+  blocked_count: number;
+  analysis_errors: { symbol: string; reason: string }[];
+  execution_authorized: false;
+};
+
 type MarginMarketRow = {
   symbol: string;
   market_supported: boolean;
@@ -230,6 +258,8 @@ export function TradingBotPanel() {
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
+  const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
+  const [paperOpportunityLoading, setPaperOpportunityLoading] = useState(false);
   const [paperReportLoading, setPaperReportLoading] = useState(false);
   const [paperEquity, setPaperEquity] = useState("100");
   const [paperLoading, setPaperLoading] = useState(false);
@@ -383,6 +413,31 @@ export function TradingBotPanel() {
       setError(err instanceof Error ? err.message : "توقف نشست آزمایشی انجام نشد.");
     } finally {
       setPaperLoading(false);
+    }
+  };
+
+  const loadPaperOpportunities = async () => {
+    if (!token || !paperSession || paperSession.status !== "active" || paperOpportunityLoading) return;
+    setPaperOpportunityLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/opportunities?risk_profile=conservative`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = payload.detail;
+        throw new Error(detail === "active_paper_session_required"
+          ? "ابتدا حساب آزمایشی فعال ایجاد کنید."
+          : errorText(detail));
+      }
+      setPaperOpportunities(payload as PaperOpportunityResult);
+      setNotice("بررسی فرصت‌ها تکمیل شد؛ این فهرست فقط غربال‌گری تحلیلی است و معامله‌ای ایجاد نکرده است.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "بررسی فرصت‌های آزمایشی انجام نشد.");
+    } finally {
+      setPaperOpportunityLoading(false);
     }
   };
 
@@ -808,6 +863,48 @@ export function TradingBotPanel() {
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between"><h4 className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
               {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span></div>)}</div>}
+            </div>
+            <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-[11px] font-bold text-slate-200">فرصت‌های تحلیلی بازار تعهدی</h4>
+                  <p className="mt-1 text-[9px] text-slate-500">بررسی ۶ نماد USDT در تایم‌فریم‌های ۱۵ دقیقه و ۱ ساعت؛ بدون ثبت معامله</p>
+                </div>
+                <Button type="button" onClick={() => void loadPaperOpportunities()} disabled={paperOpportunityLoading || paperSession.status !== "active"} variant="outline" className="h-8 border-white/10 text-[10px] text-white">
+                  {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  بررسی فرصت‌ها
+                </Button>
+              </div>
+              {paperOpportunities ? (
+                <>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[9px] text-slate-500">کل بررسی</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.candidate_count}</p></div>
+                    <div className="rounded-lg border border-emerald-500/10 p-2"><p className="text-[9px] text-slate-500">قابل بررسی</p><p className="mt-1 font-mono text-sm text-emerald-300">{paperOpportunities.screenable_count}</p></div>
+                    <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-[9px] text-slate-500">ردشده</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
+                  </div>
+                  {paperOpportunities.ranked_candidates.length ? (
+                    <div className="mt-3 space-y-2">
+                      {paperOpportunities.ranked_candidates.map((item, index) => (
+                        <div key={`${item.ticker}-${item.timeframe}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.03] p-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.ticker}</span>
+                            <span className="text-[9px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
+                            <span className="text-[9px] text-emerald-300">رتبه غربال‌گری {item.screening_score ?? "—"}</span>
+                          </div>
+                          <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-4">
+                            <span className="text-slate-400">اطمینان: <b className="text-white">{item.confidence}٪</b></span>
+                            <span className="text-slate-400">RR خالص: <b className="text-white">{displayAmount(String(item.rr_net), 2)}</b></span>
+                            <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
+                            <span className="text-slate-400">نمونه تاریخی: <b className="text-white">{item.historical_evidence.decided}</b></span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <p className="mt-3 text-[10px] text-slate-500">فعلاً فرصتی با حداقل شواهد تاریخی لازم پیدا نشد.</p>}
+                  <p className="mt-2 text-[9px] leading-5 text-amber-200/70">رتبه فقط شاخص غربال‌گری است، نه احتمال سود یا مجوز ورود. تا تکمیل کنترل ریسک و هزینه اجرا، هیچ موقعیت آزمایشی یا واقعی از این فهرست ساخته نمی‌شود.</p>
+                  {paperOpportunities.analysis_errors.length > 0 && <p className="mt-1 text-[9px] text-slate-500">تحلیل ناموفق: {paperOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
+                </>
+              ) : <p className="mt-3 text-[10px] text-slate-500">برای مشاهده فرصت‌های غربال‌شده، دکمه بررسی فرصت‌ها را بزنید.</p>}
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-3 flex items-center justify-between gap-2">
