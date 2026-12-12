@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, func
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, select
 
-from api.models import TradingBotPaperEvent, TradingBotPaperFill, User
+from api.models import TradingBotPaperEvent, TradingBotPaperFill, TradingBotPaperPosition, User
 from services.trading_bot_paper_engine import open_paper_position, update_paper_position
 from services.trading_bot_paper_persistence import (
     PaperPersistenceError,
@@ -429,7 +429,7 @@ def test_paper_position_restore_rejects_coerced_boolean_and_index_state(
         event_key=f"strict-restore:{field}:{error}",
         candle_timestamp=datetime(2026, 12, 12, 10, tzinfo=timezone.utc),
     )
-    row = paper_db.get(__import__("api.models", fromlist=["TradingBotPaperPosition"]).TradingBotPaperPosition, result["position_id"])
+    row = paper_db.get(TradingBotPaperPosition, result["position_id"])
     payload = json.loads(row.state_json)
     payload[field] = invalid_value
     row.state_json = json.dumps(payload)
