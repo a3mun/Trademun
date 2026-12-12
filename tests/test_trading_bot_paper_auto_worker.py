@@ -1,11 +1,11 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel
 
-from api.models import User, TradingBotPaperPosition
+from api.models import User, TradingBotPaperPosition, TradingBotPaperSession
 from services.trading_bot_paper_persistence import create_paper_session
 from services.trading_bot_paper_auto_worker import process_paper_auto_entries
 
@@ -217,3 +217,69 @@ def test_auto_worker_round_robins_sessions_when_first_has_no_candidate(auto_db, 
     assert first_stats["blocked"] == 1
     assert second_stats["created"] == 1
     assert calls == [932]
+
+
+def test_auto_worker_rotates_past_first_500_disabled_sessions(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+
+    now = datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    disabled_users = [
+        User(id=10000 + index, phone=f"09{index:09d}", is_active=True)
+        for index in range(500)
+    ]
+    auto_db.add_all(disabled_users)
+    auto_db.commit()
+    disabled_sessions = [
+        TradingBotPaperSession(
+            user_id=user.id,
+            provider="nobitex",
+            status="active",
+            initial_equity="1000",
+            current_equity="1000",
+            config_json=json.dumps(_config(False)),
+            started_at=now - timedelta(days=2),
+            updated_at=now - timedelta(days=2),
+        )
+        for user in disabled_users
+    ]
+    eligible_user = User(id=20000, phone="09200000000", is_active=True)
+    auto_db.add(eligible_user)
+    auto_db.commit()
+    eligible_session = TradingBotPaperSession(
+        user_id=eligible_user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        config_json=json.dumps(_config(True)),
+        started_at=now - timedelta(days=3),
+        updated_at=now - timedelta(days=3),
+    )
+    auto_db.add_all([*disabled_sessions, eligible_session])
+    auto_db.commit()
+
+    candidate = {
+        "ticker": "BTC-USD",
+        "market_symbol": "BTCUSDT",
+        "timeframe": "۱۵ دقیقه",
+        "direction": "long",
+        "analysis_fingerprint": "after-500-disabled",
+    }
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
+    calls = []
+    monkeypatch.setattr(
+        worker,
+        "create_confirmed_paper_entry",
+        lambda db, **kwargs: calls.append(kwargs["user_id"]) or {"created": True, "duplicate": False},
+    )
+
+    first = process_paper_auto_entries(auto_db, now=now)
+    second = process_paper_auto_entries(auto_db, now=now)
+
+    assert first["sessions_seen"] == 500
+    assert first["enabled"] == 0
+    assert second["enabled"] == 1
+    assert second["created"] == 1
+    assert calls == [eligible_user.id]
