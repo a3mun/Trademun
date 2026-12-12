@@ -127,7 +127,8 @@ def build_signal_report(
         for key in ("symbol", "timeframe", "confidence", "direction", "strategy",
                     "regime", "risk_profile", "symbol_timeframe", "symbol_confidence",
                     "timeframe_confidence", "symbol_timeframe_confidence",
-                    "symbol_timeframe_confidence_direction_regime")
+                    "symbol_timeframe_confidence_direction_regime",
+                    "symbol_timeframe_confidence_direction_regime_strategy_risk")
     }
     overall = _new_bucket()
 
@@ -155,6 +156,9 @@ def build_signal_report(
             "symbol_timeframe_confidence": f"{symbol}|{timeframe}|{confidence}",
             "symbol_timeframe_confidence_direction_regime": (
                 f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}"
+            ),
+            "symbol_timeframe_confidence_direction_regime_strategy_risk": (
+                f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|{strategy}|{risk_profile}"
             ),
         }
         for dimension, key in keys.items():
