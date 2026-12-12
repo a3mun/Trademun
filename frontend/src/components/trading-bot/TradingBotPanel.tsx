@@ -137,6 +137,7 @@ type PaperRiskSettings = {
   max_concurrent_positions: number;
   max_daily_trades: number;
   max_leverage: number;
+  move_stop_to_breakeven_after_tp1: boolean;
   enabled: false;
   execution_authorized: false;
 };
@@ -404,7 +405,7 @@ export function TradingBotPanel() {
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
     risk_profile: "conservative", allocation_usdt: "100", max_margin_per_trade_usdt: "25",
     risk_per_trade_pct: "1", max_daily_loss_pct: "3", max_concurrent_positions: 2,
-    max_daily_trades: 5, max_leverage: 3,
+    max_daily_trades: 5, max_leverage: 3, move_stop_to_breakeven_after_tp1: true,
   });
   const [paperRiskSaving, setPaperRiskSaving] = useState(false);
   const [paperRiskPreview, setPaperRiskPreview] = useState<{ key: string; data: PaperRiskPreview } | null>(null);
@@ -438,7 +439,8 @@ export function TradingBotPanel() {
     || paperRiskDraft.max_daily_loss_pct !== paperRiskSettings.max_daily_loss_pct
     || paperRiskDraft.max_concurrent_positions !== paperRiskSettings.max_concurrent_positions
     || paperRiskDraft.max_daily_trades !== paperRiskSettings.max_daily_trades
-    || paperRiskDraft.max_leverage !== paperRiskSettings.max_leverage;
+    || paperRiskDraft.max_leverage !== paperRiskSettings.max_leverage
+    || paperRiskDraft.move_stop_to_breakeven_after_tp1 !== paperRiskSettings.move_stop_to_breakeven_after_tp1;
 
   const token = getToken();
   // Stable identity prevents callback/effect churn and repeated API requests.
@@ -544,6 +546,7 @@ export function TradingBotPanel() {
         max_concurrent_positions: settings.max_concurrent_positions,
         max_daily_trades: settings.max_daily_trades,
         max_leverage: settings.max_leverage,
+        move_stop_to_breakeven_after_tp1: settings.move_stop_to_breakeven_after_tp1,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت تنظیمات ریسک انجام نشد.");
@@ -1570,7 +1573,19 @@ export function TradingBotPanel() {
                   <label className="text-[9px] text-slate-400">موقعیت هم‌زمان<Input type="number" min={1} max={10} value={paperRiskDraft.max_concurrent_positions} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_concurrent_positions: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[9px] text-slate-400">سقف معاملات روزانه<Input type="number" min={1} max={20} value={paperRiskDraft.max_daily_trades} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_trades: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[9px] text-slate-500">{paperRiskDraftDirty ? "پس از تغییر، تنظیمات را ذخیره کنید تا پیش‌نمایش فعال شود." : "ریسک هر معامله ۰٫۱ تا ۲٪ · زیان روزانه ۰٫۵ تا ۱۰٪ · حداکثر ۵ موقعیت"}</p><Button type="button" onClick={() => void savePaperRiskSettings()} disabled={paperRiskSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperRiskSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره محدودیت‌ها</Button></div>
+                <label className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 text-[10px] leading-5 text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={paperRiskDraft.move_stop_to_breakeven_after_tp1}
+                    onChange={(event) => setPaperRiskDraft((value) => ({ ...value, move_stop_to_breakeven_after_tp1: event.target.checked }))}
+                    className="mt-1 accent-[#d6ad60]"
+                  />
+                  <span>
+                    پس از برداشت TP1، حد ضرر با درنظرگرفتن کارمزد رفت‌وبرگشت به نقطه سر‌به‌سر منتقل شود.
+                    <span className="block text-[9px] text-slate-500">تغییر حد ضرر پس از بسته‌شدن کندل TP1 فعال می‌شود تا ترتیب درون‌کندلی حدس زده نشود.</span>
+                  </span>
+                </label>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[9px] text-slate-500">{paperRiskDraftDirty ? "پس از تغییر، تنظیمات را ذخیره کنید تا پیش‌نمایش فعال شود." : "ریسک هر معامله ۰٫۱ تا ۲٪ · زیان روزانه ۰٫۵ تا ۱۰٪ · حداکثر ۱۰ موقعیت"}</p><Button type="button" onClick={() => void savePaperRiskSettings()} disabled={paperRiskSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperRiskSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره محدودیت‌ها</Button></div>
                 {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-[10px]"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">حجم اسمی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">مارجین: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">ریسک برآوردی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
               </div>
             )}
