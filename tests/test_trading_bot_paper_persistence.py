@@ -348,3 +348,39 @@ def test_stale_position_update_is_rejected_after_newer_state_was_saved(paper_db)
             position_id=created["position_id"],
             expected_updated_at=stale_version,
         )
+
+
+
+def test_closed_paper_position_cannot_be_resurrected_by_later_update(paper_db):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, first_update = make_update()
+    created = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=first_update,
+        event_key="closed-position-initial",
+        candle_timestamp=datetime(2026, 12, 12, 10, tzinfo=timezone.utc),
+    )
+    restored = load_user_paper_position(
+        paper_db, user_id=101, session_id=paper_session.id,
+        position_id=created["position_id"],
+    )
+    close_update = update_paper_position(
+        restored, candle_high="104", candle_low="104", mark_price="104",
+        fee_rate=".001", force_close=True,
+    )
+    persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=restored, update=close_update,
+        event_key="closed-position-manual-close",
+        candle_timestamp=datetime(2026, 12, 12, 10, 5, tzinfo=timezone.utc),
+        position_id=created["position_id"],
+    )
+
+    with pytest.raises(PaperPersistenceError, match="paper_position_not_open"):
+        persist_paper_update(
+            paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+            position=first_update.position, update=first_update,
+            event_key="closed-position-stale-replay",
+            candle_timestamp=datetime(2026, 12, 12, 10, 10, tzinfo=timezone.utc),
+            position_id=created["position_id"],
+        )
