@@ -14,7 +14,7 @@ def position(side="long"):
         return open_paper_position(
             side=side, entry_price="100", quantity="1", stop_loss="95",
             take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
-            fee_rate=".001",
+            fee_rate=".001", margin_usdt="100",
         )[0]
     return open_paper_position(
         side=side, entry_price="100", quantity="1", stop_loss="105",
@@ -31,6 +31,7 @@ def test_long_partial_take_profit_uses_original_position_fractions():
     assert [fill.reason for fill in result.fills] == ["take_profit", "take_profit"]
     assert [fill.quantity for fill in result.fills] == [Decimal(".5"), Decimal(".3")]
     assert result.position.remaining_quantity == Decimal(".2")
+    assert result.position.margin_usdt == Decimal("20.0")
     assert result.position.closed is False
 
 
@@ -173,6 +174,7 @@ def test_manual_close_supports_partial_depth_fill_and_preserves_position():
     position, _ = open_paper_position(
         side="short", entry_price="100", quantity="2", stop_loss="110",
         take_profits=[("90", "0.5"), ("80", "0.3"), ("70", "0.2")],
+        margin_usdt="100",
     )
     result = update_paper_position(
         position,
@@ -181,6 +183,7 @@ def test_manual_close_supports_partial_depth_fill_and_preserves_position():
     )
     assert result.position.closed is False
     assert result.position.remaining_quantity == Decimal("1.25")
+    assert result.position.margin_usdt == Decimal("62.5")
     assert result.fills[-1].reason == "manual_close"
     assert result.fills[-1].quantity == Decimal("0.75")
 
