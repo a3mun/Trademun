@@ -69,12 +69,42 @@ class PaperUpdate:
     net_equity_pnl: Decimal
 
 
+def _finite_decimal(value: Any, field: str, *, non_negative: bool = False) -> Decimal:
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise PaperTradeError(f"invalid_{field}")
+    if non_negative and value < ZERO:
+        raise PaperTradeError(f"invalid_{field}")
+    return value
+
+
 def _validate_position(position: PaperPosition) -> None:
+    if not isinstance(position, PaperPosition):
+        raise PaperTradeError("invalid_position")
+    for field in (
+        "entry_price", "quantity", "remaining_quantity", "stop_loss",
+        "entry_fee_remaining", "realized_gross_pnl", "realized_fees",
+        "renewal_fees", "margin_usdt", "leverage",
+    ):
+        _finite_decimal(
+            getattr(position, field),
+            field,
+            non_negative=field in {
+                "entry_fee_remaining", "realized_fees", "renewal_fees", "margin_usdt"
+            },
+        )
+    if not isinstance(position.take_profits, tuple):
+        raise PaperTradeError("invalid_take_profit_ladder")
+    if not isinstance(position.executed_take_profits, tuple) or any(
+        isinstance(index, bool) or not isinstance(index, int)
+        for index in position.executed_take_profits
+    ):
+        raise PaperTradeError("invalid_executed_take_profit_index")
     if (
         not isinstance(position.move_stop_to_breakeven_after_tp1, bool)
         or not isinstance(position.breakeven_activated, bool)
+        or not isinstance(position.closed, bool)
     ):
-        raise PaperTradeError("invalid_breakeven_stop_state")
+        raise PaperTradeError("invalid_position_state")
     if position.side not in VALID_SIDES:
         raise PaperTradeError("invalid_side")
     if position.entry_price <= ZERO or position.quantity <= ZERO:
@@ -112,6 +142,8 @@ def _validate_position(position: PaperPosition) -> None:
     if len(set(position.executed_take_profits)) != len(position.executed_take_profits):
         raise PaperTradeError("duplicate_executed_take_profit_index")
     for target, fraction in position.take_profits:
+        _finite_decimal(target, "take_profit_price")
+        _finite_decimal(fraction, "take_profit_fraction")
         if target <= ZERO or fraction <= ZERO or fraction > ONE:
             raise PaperTradeError("invalid_take_profit")
         if position.side == "long" and target <= previous:
