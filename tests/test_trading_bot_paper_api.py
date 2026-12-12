@@ -443,3 +443,49 @@ def test_manual_paper_close_endpoint_is_authenticated_and_paper_only(monkeypatch
     assert invalid.status_code == 422
     db.close()
     engine.dispose()
+
+
+def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(
+        db, user_id=user.id, initial_equity="1000",
+        config={"mode": "paper", "execution_authorized": False},
+    )
+    blocked = client.put("/trading-bot/paper/auto-entry", json={"active": True})
+    assert blocked.status_code == 409
+
+    import json
+    from sqlmodel import select
+    from api.models import TradingBotPaperSession
+    row = db.exec(select(TradingBotPaperSession).where(TradingBotPaperSession.id == paper.id)).first()
+    row.config_json = json.dumps({
+        "mode": "paper",
+        "execution_authorized": False,
+        "risk_settings": {"risk_profile": "conservative", "max_leverage": 3},
+        "paper_execution_costs": {
+            "fee_rate": "0.001",
+            "exit_slippage_rate": "0.0005",
+            "renewal_fee_per_candle": "0",
+            "cost_source": "user_estimate",
+            "user_confirmed": True,
+        },
+    })
+    db.add(row)
+    db.commit()
+
+    enabled = client.put("/trading-bot/paper/auto-entry", json={"active": True})
+    assert enabled.status_code == 200
+    assert enabled.json()["paper_auto_entry_enabled"] is True
+    assert enabled.json()["scheduler_worker_must_be_enabled"] is True
+
+    status = client.get(
+        "/trading-bot/paper/risk-status", params={"session_id": paper.id}
+    )
+    assert status.json()["daily_risk"]["paper_auto_entry_enabled"] is True
+
+    disabled = client.put("/trading-bot/paper/auto-entry", json={"active": False})
+    assert disabled.status_code == 200
+    assert disabled.json()["paper_auto_entry_enabled"] is False
+    db.close()
+    engine.dispose()
