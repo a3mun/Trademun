@@ -244,9 +244,10 @@ def build_signal_report(
             "note": (
                 "Signal verification statistics only; not backtest results or live bot PnL. "
                 "Expired outcomes are excluded from win-rate and realized net-R metrics. "
-                "Realized net-R requires entry, stop, exit and recorded round-trip fee; "
+                "Realized net-R requires entry, stop, exit and recorded round-trip exchange fee; "
                 "rows missing any of these values are excluded from expectancy, profit factor "
-                "and drawdown."
+                "and drawdown. This metric does not include 8-hour margin renewal, pool share, "
+                "funding, or unrecorded spread/slippage and is not bot PnL."
             ),
         },
         "overall": _finish(overall, min_group_samples),
