@@ -353,7 +353,7 @@ def disconnect_nobitex(
 # ── Paper Trading session controls (simulation only; no exchange order path) ──
 
 from sqlmodel import select as _select
-from api.models import TradingBotPaperFill, TradingBotPaperSession, TradingBotPaperPosition
+from api.models import TradingBotPaperFill, TradingBotPaperSession, TradingBotPaperPosition, TradingBotPaperEvent
 from services.trading_bot_paper_persistence import (
     PaperPersistenceError,
     create_paper_session,
@@ -541,6 +541,70 @@ def get_paper_positions(
             "opened_at": row.opened_at.isoformat() if row.opened_at else None,
             "closed_at": row.closed_at.isoformat() if row.closed_at else None,
         } for row in rows],
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/events")
+def get_paper_event_history(
+    session_id: int,
+    limit: int = 50,
+    before_id: int | None = None,
+    request: Request = None,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return a bounded, tenant-scoped, newest-first audit timeline for a paper session."""
+    rate_limit(request, f"trading_bot_paper_events_user:{user.id}", limit=30, window_sec=60)
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="invalid_limit")
+    if before_id is not None and before_id <= 0:
+        raise HTTPException(status_code=422, detail="invalid_before_id")
+
+    owner_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user.id,
+        )
+    ).first()
+    if owner_session is None:
+        raise HTTPException(status_code=404, detail="paper_session_not_found")
+
+    query = _select(TradingBotPaperEvent).where(
+        TradingBotPaperEvent.user_id == user.id,
+        TradingBotPaperEvent.session_id == session_id,
+    )
+    if before_id is not None:
+        query = query.where(TradingBotPaperEvent.id < before_id)
+    rows = session.exec(
+        query.order_by(
+            TradingBotPaperEvent.created_at.desc(),
+            TradingBotPaperEvent.id.desc(),
+        ).limit(limit + 1)
+    ).all()
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    events = []
+    for row in rows:
+        try:
+            payload = json.loads(row.payload_json or "{}")
+            if not isinstance(payload, dict):
+                payload = {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            payload = {"payload_unavailable": True}
+        events.append({
+            "id": row.id,
+            "position_id": row.position_id,
+            "event_type": row.event_type,
+            "payload": payload,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+        })
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "events": events,
+        "has_more": has_more,
+        "next_before_id": rows[-1].id if has_more and rows else None,
         "execution_authorized": False,
     }
 
