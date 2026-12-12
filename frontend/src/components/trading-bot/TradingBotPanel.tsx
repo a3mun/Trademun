@@ -1130,6 +1130,16 @@ export function TradingBotPanel() {
     }
   };
 
+  useEffect(() => {
+    if (connection?.connected && connection.permissions?.includes("WALLET_TRANSFER")) {
+      void loadTransferHistory();
+    } else {
+      setTransferHistory([]);
+      setTransferPendingReconciliation(false);
+      setTransferIdempotencyKey(null);
+    }
+  }, [connection?.connected, connection?.permissions?.join(","), loadTransferHistory]);
+
   const groupedWallets = useMemo(() => ({
     spot: wallets.filter((wallet) => wallet.type === "spot"),
     margin: wallets.filter((wallet) => wallet.type === "margin"),
