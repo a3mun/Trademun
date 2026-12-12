@@ -513,7 +513,15 @@ def get_paper_opportunities(
 
     # Deliberately bounded: 6 USDT markets × 2 timeframes. Analysis is shared
     # through Trademun's existing data/analyzer cache; no user exchange socket.
-    symbols = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT")
+    # Analyzer/data-service tickers are internal Trademun symbols, not Nobitex API symbols.
+    symbols = {
+        "BTC-USD": "BTCUSDT",
+        "ETH-USD": "ETHUSDT",
+        "SOL-USD": "SOLUSDT",
+        "XRP-USD": "XRPUSDT",
+        "XAUT-USD": "XAUTUSDT",
+        "PAXG-USD": "PAXGUSDT",
+    }
     timeframes = ("۱۵ دقیقه", "۱ ساعت")
     from services.trading_bot_signal_provider import analyze_bot_symbol
     from services.trading_bot_signal_analytics import load_recent_verified_signal_report
@@ -521,29 +529,32 @@ def get_paper_opportunities(
 
     candidates: list[dict[str, Any]] = []
     analysis_errors: list[dict[str, str]] = []
-    for symbol in symbols:
+    for analyzer_ticker, market_symbol in symbols.items():
         try:
             result = analyze_bot_symbol(
-                symbol,
+                analyzer_ticker,
                 timeframes=timeframes,
                 risk_profile=risk_profile,
                 strategy="swing",
             )
             rows = result.get("candidates", [])
             if isinstance(rows, list):
-                candidates.extend(
-                    row for row in rows
-                    if isinstance(row, dict)
-                    and row.get("source") == "nobitex"
-                    and row.get("market_type") == "futures"
-                    and row.get("execution_authorized") is False
-                )
+                for row in rows:
+                    if (
+                        isinstance(row, dict)
+                        and row.get("ticker") == analyzer_ticker
+                        and row.get("source") == "nobitex"
+                        and row.get("market_type") == "futures"
+                        and row.get("execution_authorized") is False
+                    ):
+                        candidates.append({**row, "market_symbol": market_symbol})
+
         except Exception as exc:
             logger.warning(
                 "[TradingBot] Paper opportunity analysis failed (symbol=%s, error=%s)",
                 symbol, type(exc).__name__,
             )
-            analysis_errors.append({"symbol": symbol, "reason": "analysis_unavailable"})
+            analysis_errors.append({"symbol": market_symbol, "reason": "analysis_unavailable"})
 
     signal_report = load_recent_verified_signal_report(
         session, sample_size=500, min_group_samples=20
