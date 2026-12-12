@@ -116,8 +116,9 @@ def build_signal_report(
     dimensions: dict[str, dict[str, dict[str, Any]]] = {
         key: defaultdict(_new_bucket)
         for key in ("symbol", "timeframe", "confidence", "direction", "strategy",
-                    "symbol_timeframe", "symbol_confidence", "timeframe_confidence",
-                    "symbol_timeframe_confidence")
+                    "regime", "risk_profile", "symbol_timeframe", "symbol_confidence",
+                    "timeframe_confidence", "symbol_timeframe_confidence",
+                    "symbol_timeframe_confidence_direction_regime")
     }
     overall = _new_bucket()
 
@@ -128,6 +129,8 @@ def build_signal_report(
         confidence = _confidence_band(getattr(row, "confidence", 0))
         direction = str(getattr(row, "direction", None) or "unknown").lower()
         strategy = str(getattr(row, "strategy", None) or "unknown").lower()
+        regime = str(getattr(row, "regime", None) or "unknown").strip().lower()
+        risk_profile = str(getattr(row, "risk_profile", None) or "unknown").strip().lower()
 
         keys = {
             "symbol": symbol,
@@ -135,10 +138,15 @@ def build_signal_report(
             "confidence": confidence,
             "direction": direction,
             "strategy": strategy,
+            "regime": regime,
+            "risk_profile": risk_profile,
             "symbol_timeframe": f"{symbol}|{timeframe}",
             "symbol_confidence": f"{symbol}|{confidence}",
             "timeframe_confidence": f"{timeframe}|{confidence}",
             "symbol_timeframe_confidence": f"{symbol}|{timeframe}|{confidence}",
+            "symbol_timeframe_confidence_direction_regime": (
+                f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}"
+            ),
         }
         for dimension, key in keys.items():
             _add(dimensions[dimension][key], row)
