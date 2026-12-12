@@ -346,6 +346,7 @@ export function TradingBotPanel() {
   const [paperEntryLoading, setPaperEntryLoading] = useState<string | null>(null);
   const [paperDailyRisk, setPaperDailyRisk] = useState<PaperDailyRiskStatus | null>(null);
   const [paperKillSwitchSaving, setPaperKillSwitchSaving] = useState(false);
+  const [paperCloseLoading, setPaperCloseLoading] = useState<number | null>(null);
   const paperEntryRequests = useRef(new Set<string>());
   const paperEntryIdempotencyKeys = useRef(new Map<string, string>());
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
@@ -561,6 +562,31 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "ذخیره تنظیمات ریسک انجام نشد.");
     } finally { setPaperRiskSaving(false); }
+  };
+
+  const closePaperPosition = async (item: PaperPositionRow) => {
+    if (!token || !paperSession || paperSession.status !== "active" || paperCloseLoading !== null) return;
+    setPaperCloseLoading(item.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/positions/${item.id}/close`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ idempotency_key: crypto.randomUUID() }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setNotice(payload.closed
+        ? "موقعیت آزمایشی با عمق قابل‌مشاهده بسته شد؛ هیچ سفارش واقعی ارسال نشد."
+        : `بخشی از موقعیت آزمایشی بسته شد؛ مقدار باقی‌مانده: ${payload.remaining_quantity}. برای ادامه دوباره اقدام کنید.`);
+      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperReport(), loadPaperDailyRisk()]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "بستن موقعیت آزمایشی انجام نشد.");
+    } finally {
+      setPaperCloseLoading(null);
+    }
   };
 
   const openPaperOpportunity = async (item: PaperOpportunity) => {
@@ -1212,7 +1238,7 @@ export function TradingBotPanel() {
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between"><h4 className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
-              {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span></div>)}</div>}
+              {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span>{item.status === "open" && <Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[9px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن آزمایشی</Button>}</div>)}</div>}
             </div>
             <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
