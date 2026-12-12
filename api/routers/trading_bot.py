@@ -635,7 +635,8 @@ def get_paper_risk_settings(
     try:
         config = json.loads(row.config_json or "{}")
         saved = config.get("risk_settings")
-        if not isinstance(saved, dict):
+        persisted = isinstance(saved, dict)
+        if not persisted:
             equity = Decimal(row.initial_equity)
             saved = {
                 "risk_profile": "conservative",
@@ -654,6 +655,7 @@ def get_paper_risk_settings(
         "ok": True,
         "session_id": row.id,
         "risk_settings": normalized,
+        "persisted": persisted,
         "automation_enabled": False,
         "execution_authorized": False,
     }
