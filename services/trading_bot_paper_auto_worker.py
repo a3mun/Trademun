@@ -93,7 +93,10 @@ def process_paper_auto_entries(
             TradingBotPaperSession.status == "active",
             User.is_active.is_(True),
         )
-        .order_by(TradingBotPaperSession.id.asc())
+        .order_by(
+            TradingBotPaperSession.updated_at.asc(),
+            TradingBotPaperSession.id.asc(),
+        )
         .limit(500)
     ).all()
     enabled_sessions: list[tuple[TradingBotPaperSession, dict[str, Any], str, str]] = []
@@ -103,6 +106,11 @@ def process_paper_auto_entries(
         try:
             config = json.loads(row.config_json or "{}")
             if not isinstance(config, dict) or config.get("paper_auto_entry_enabled") is not True:
+                # Rotate disabled sessions too, otherwise the first 500 rows
+                # can permanently hide eligible sessions with higher IDs.
+                row.updated_at = current
+                db.add(row)
+                db.commit()
                 continue
             risk = config.get("risk_settings")
             costs = config.get("paper_execution_costs")
@@ -127,6 +135,9 @@ def process_paper_auto_entries(
             stats["enabled"] += 1
         except (TypeError, ValueError, json.JSONDecodeError):
             stats["blocked"] += 1
+            row.updated_at = current
+            db.add(row)
+            db.commit()
 
     # Persistent round-robin ordering prevents the oldest user IDs from
     # monopolizing the bounded worker batch.
