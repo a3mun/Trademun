@@ -38,8 +38,14 @@ def _strict_int(value: Any, field: str, *, minimum: int, maximum: int) -> int:
         parsed = int(value)
     except (TypeError, ValueError, OverflowError) as exc:
         raise PaperRiskError(f"invalid_{field}") from exc
-    if str(value).strip() not in {str(parsed), f"+{parsed}"} or not minimum <= parsed <= maximum:
+    if str(value).strip() not in {str(parsed), f"+{parsed}"}:
         raise PaperRiskError(f"invalid_{field}")
+    if not minimum <= parsed <= maximum:
+        reason = {
+            "max_concurrent_positions": "concurrent_position_limit_out_of_range",
+            "max_daily_trades": "daily_trade_limit_out_of_range",
+        }.get(field, f"invalid_{field}")
+        raise PaperRiskError(reason)
     return parsed
 
 
