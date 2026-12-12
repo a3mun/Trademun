@@ -172,3 +172,20 @@ def test_verified_charge_is_recorded_but_not_double_applied_to_session_pnl(cost_
     assert session.current_equity == "1000.00"
     assert session.realized_pnl == "0"
     assert session.unrealized_pnl == "0"
+
+
+
+def test_cost_ledger_rows_cannot_be_updated_or_deleted_through_orm(cost_db):
+    session = _session(cost_db)
+    row, _ = append_paper_cost_event(cost_db, **_snapshot_args(session.id))
+    row.source = "rewritten"
+    cost_db.add(row)
+    with pytest.raises(ValueError, match="paper_cost_events_are_immutable"):
+        cost_db.flush()
+    cost_db.rollback()
+
+    persisted = cost_db.get(TradingBotPaperCostEvent, row.id)
+    with pytest.raises(ValueError, match="paper_cost_events_are_immutable"):
+        cost_db.delete(persisted)
+        cost_db.flush()
+    cost_db.rollback()
