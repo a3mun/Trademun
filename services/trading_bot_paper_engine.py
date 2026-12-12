@@ -182,5 +182,7 @@ def update_paper_position(
     unrealized = _gross(updated, mark, remaining)
     exit_fee_estimate = mark * remaining * fee_rate_d
     net_realized = gross_realized - fees - updated.renewal_fees
-    net_equity = net_realized + unrealized - exit_fee_estimate
+    # The unallocated entry fee on the still-open quantity is already paid
+    # economically and must reduce equity PnL before that quantity is closed.
+    net_equity = net_realized + unrealized - exit_fee_estimate - updated.entry_fee_remaining
     return PaperUpdate(updated, tuple(fills), unrealized, exit_fee_estimate, net_realized, net_equity)
