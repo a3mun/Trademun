@@ -167,6 +167,7 @@ def close_paper_position_manually(
         event_key=event_key,
         candle_timestamp=current,
         position_id=position_id,
+        expected_updated_at=locked_row.updated_at,
     )
     return {
         "created": bool(saved["processed"]),
