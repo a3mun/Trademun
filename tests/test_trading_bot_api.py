@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session, SQLModel, select
 
 from api.auth import get_current_user
 from api.database import get_session
@@ -433,7 +433,7 @@ def test_internal_transfer_requires_explicit_confirmation_and_usdt_only(monkeypa
         json=_transfer_payload(destination_wallet="external"),
     )
     assert external.status_code == 422
-    assert session.query(TradingBotWalletTransfer).count() == 0
+    assert len(session.exec(select(TradingBotWalletTransfer)).all()) == 0
     session.close()
     engine.dispose()
 
@@ -534,7 +534,7 @@ def test_unknown_internal_transfer_outcome_cannot_be_retried_with_same_key(monke
     assert second.status_code == 409
     assert second.json()["detail"]["status"] == "unknown"
     assert fake.calls == 1
-    row = session.query(TradingBotWalletTransfer).one()
+    row = session.exec(select(TradingBotWalletTransfer)).one()
     assert row.status == "unknown"
     assert row.reconciled is False
     session.close()
