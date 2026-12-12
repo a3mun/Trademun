@@ -273,18 +273,37 @@ def persist_paper_update(
     )
     owner_session.updated_at = now
     db.add(owner_session)
+    event_type = (
+        "paper_entry" if key.startswith("paper-entry:")
+        else "paper_manual_close" if key.startswith("paper-manual-close:")
+        else "candle_update"
+    )
+    event_fills = list(update.fills)
+    if entry_fill is not None:
+        event_fills.insert(0, entry_fill)
     event = TradingBotPaperEvent(
         user_id=user_id,
         session_id=session_id,
         position_id=row.id,
         event_key=key,
-        event_type="candle_update",
+        event_type=event_type,
         payload_json=json.dumps({
             "symbol": market,
             "timeframe": tf,
             "candle_timestamp": candle_timestamp.isoformat(),
-            "fill_count": len(update.fills),
+            "fill_count": len(event_fills),
+            "fills": [{
+                "reason": fill.reason,
+                "price": str(fill.price),
+                "quantity": str(fill.quantity),
+                "fee": str(fill.fee),
+                "slippage": str(fill.slippage),
+            } for fill in event_fills],
             "closed": update.position.closed,
+            "remaining_quantity": str(update.position.remaining_quantity),
+            "net_realized_pnl": str(update.net_realized_pnl),
+            "net_equity_pnl": str(update.net_equity_pnl),
+            "renewal_fees_total": str(update.position.renewal_fees),
         }, separators=(",", ":"), sort_keys=True),
         created_at=candle_timestamp,
     )
