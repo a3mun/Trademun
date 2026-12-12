@@ -1,0 +1,106 @@
+"""Fail-closed pre-entry guard for the paper-trading engine.
+
+This is a policy evaluator only: it never creates positions or submits exchange orders.
+Market freshness and account delegation must be supplied by trusted server-side adapters.
+"""
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+ZERO = Decimal("0")
+
+
+class PaperEntryGuardError(ValueError):
+    """Invalid paper-entry guard input."""
+
+
+def _number(value: Any, field: str, *, positive: bool = False) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise PaperEntryGuardError(f"invalid_{field}") from exc
+    if not result.is_finite() or (positive and result <= ZERO):
+        raise PaperEntryGuardError(f"invalid_{field}")
+    return result
+
+
+def evaluate_paper_entry_guard(
+    settings: dict[str, Any],
+    *,
+    initial_equity: Any,
+    current_equity: Any,
+    daily_start_equity: Any | None,
+    committed_margin: Any,
+    requested_margin: Any,
+    requested_leverage: Any,
+    open_positions: int,
+    trades_today: int,
+    has_stop_loss: bool,
+    market_data_fresh: bool,
+    market_enabled: bool,
+    delegation_verified: bool,
+    kill_switch_active: bool = False,
+) -> dict[str, Any]:
+    """Evaluate every known pre-entry limit; missing daily baseline blocks safely."""
+    if not isinstance(settings, dict):
+        raise PaperEntryGuardError("invalid_risk_settings")
+    equity = _number(initial_equity, "initial_equity", positive=True)
+    current = _number(current_equity, "current_equity", positive=True)
+    allocation = _number(settings.get("allocation_usdt"), "allocation_usdt", positive=True)
+    margin_cap = _number(settings.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
+    daily_limit = _number(settings.get("max_daily_loss_pct"), "max_daily_loss_pct", positive=True)
+    requested = _number(requested_margin, "requested_margin", positive=True)
+    committed = _number(committed_margin, "committed_margin")
+    leverage = _number(requested_leverage, "requested_leverage", positive=True)
+    max_leverage = _number(settings.get("max_leverage"), "max_leverage", positive=True)
+
+    try:
+        max_positions = int(settings.get("max_concurrent_positions"))
+        max_trades = int(settings.get("max_daily_trades"))
+        positions = int(open_positions)
+        trades = int(trades_today)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise PaperEntryGuardError("invalid_count_limit") from exc
+    if min(max_positions, max_trades) < 1 or min(positions, trades) < 0:
+        raise PaperEntryGuardError("invalid_count_limit")
+    if committed < ZERO:
+        raise PaperEntryGuardError("invalid_committed_margin")
+
+    checks: list[dict[str, Any]] = []
+
+    def add(name: str, passed: bool, reason: str) -> None:
+        checks.append({"name": name, "passed": bool(passed), "reason": None if passed else reason})
+
+    add("session_equity", current > ZERO, "paper_equity_unavailable")
+    add("allocation", committed + requested <= allocation, "paper_allocation_exceeded")
+    add("per_trade_margin", requested <= margin_cap, "per_trade_margin_exceeded")
+    add("concurrent_positions", positions < max_positions, "concurrent_position_limit_reached")
+    add("daily_trade_limit", trades < max_trades, "daily_trade_limit_reached")
+    add("leverage", leverage <= max_leverage, "requested_leverage_exceeds_user_limit")
+    add("stop_loss", has_stop_loss is True, "mandatory_stop_loss_missing")
+    add("market_data", market_data_fresh is True, "market_data_not_fresh")
+    add("market_status", market_enabled is True, "market_not_enabled")
+    add("account_delegation", delegation_verified is True, "account_delegation_not_verified")
+    add("kill_switch", kill_switch_active is False, "paper_entry_kill_switch_active")
+
+    daily_loss_pct: Decimal | None = None
+    if daily_start_equity is None:
+        add("daily_loss_limit", False, "daily_loss_baseline_unavailable")
+    else:
+        daily_start = _number(daily_start_equity, "daily_start_equity", positive=True)
+        daily_loss_pct = max(ZERO, (daily_start - current) / daily_start * Decimal("100"))
+        add("daily_loss_limit", daily_loss_pct < daily_limit, "daily_loss_limit_reached")
+
+    blocked = [item["reason"] for item in checks if not item["passed"]]
+    return {
+        "paper_entry_gate_passed": not blocked,
+        "blocked_reasons": blocked,
+        "checks": checks,
+        "committed_margin_usdt": format(committed, "f"),
+        "remaining_allocation_usdt": format(max(ZERO, allocation - committed), "f"),
+        "daily_loss_pct": format(daily_loss_pct, "f") if daily_loss_pct is not None else None,
+        "initial_equity_usdt": format(equity, "f"),
+        "execution_authorized": False,
+        "position_created": False,
+    }
