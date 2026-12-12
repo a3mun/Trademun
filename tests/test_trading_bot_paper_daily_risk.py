@@ -117,3 +117,19 @@ def test_daily_baseline_rejects_naive_clock_and_nonpositive_equity(daily_risk_db
             session_id=paper.id,
             captured_at=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
         )
+
+
+def test_daily_risk_reports_zero_equity_as_full_loss(daily_risk_db):
+    paper = create_paper_session(daily_risk_db, user_id=901, initial_equity="1000")
+    now = datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc)
+    ensure_daily_paper_baseline(
+        daily_risk_db, user_id=901, session_id=paper.id, captured_at=now
+    )
+    paper.current_equity = "0"
+    daily_risk_db.add(paper)
+    daily_risk_db.commit()
+    status = read_daily_paper_baseline(
+        daily_risk_db, user_id=901, session_id=paper.id, captured_at=now
+    )
+    assert status["daily_loss_pct"] == "100"
+    assert status["daily_change_usdt"] == "-1000"
