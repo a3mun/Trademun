@@ -653,7 +653,7 @@ def _record_paper_api_event(
     payload: dict[str, Any],
     session_id: int | None = None,
 ) -> None:
-    """Best-effort audit for rejected API actions; never stores secrets or raw exception text."""
+    """Best-effort audit for paper lifecycle, configuration and rejected actions; never stores secrets."""
     try:
         db.rollback()
         if session_id is not None:
