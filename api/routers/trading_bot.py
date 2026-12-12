@@ -33,6 +33,10 @@ from services.trading_bot_credentials import (
     revoke_nobitex_credential,
 )
 from services.trading_bot_provider_registry import build_exchange_client_for_user
+from services.trading_bot_paper_daily_risk import (
+    PaperDailyRiskError,
+    read_daily_paper_baseline,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/trading-bot", tags=["Trading Bot"])
@@ -702,6 +706,32 @@ def update_paper_risk_settings(
         "session_id": row.id,
         "risk_settings": settings,
         "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/risk-status")
+def get_paper_daily_risk_status(
+    session_id: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Read the stored Tehran-day baseline used by the paper daily-loss guard."""
+    rate_limit(request, f"trading_bot_paper_risk_status_user:{user.id}", limit=30, window_sec=60)
+    try:
+        risk_status = read_daily_paper_baseline(
+            session, user_id=user.id, session_id=session_id
+        )
+    except PaperDailyRiskError as exc:
+        code = str(exc)
+        if code == "paper_session_not_found":
+            raise HTTPException(status_code=404, detail=code) from None
+        raise HTTPException(status_code=409, detail=code) from None
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "daily_risk": risk_status,
         "execution_authorized": False,
     }
 
