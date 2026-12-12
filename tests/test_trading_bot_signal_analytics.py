@@ -15,6 +15,8 @@ def signal(**overrides):
         "confidence": 75,
         "direction": "long",
         "strategy": "swing",
+        "regime": "range",
+        "risk_profile": "conservative",
         "result": "win",
         "expired": False,
         "expired_bias": None,
@@ -107,3 +109,6 @@ def test_report_groups_by_symbol_timeframe_and_confidence_together():
     assert groups["BTCUSDT|۱۵ دقیقه|80-100"]["signals"] == 1
     assert groups["BTCUSDT|۱۵ دقیقه|70-79"]["signals"] == 1
     assert groups["ETHUSDT|۱۵ دقیقه|80-100"]["signals"] == 1
+    exact = report["by"]["symbol_timeframe_confidence_direction_regime"]
+    assert exact["BTCUSDT|۱۵ دقیقه|80-100|long|range"]["signals"] == 1
+    assert report["by"]["regime"]["range"]["signals"] == 3
