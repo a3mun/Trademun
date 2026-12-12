@@ -1,0 +1,133 @@
+import json
+from datetime import datetime, timezone
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel
+
+from api.models import User
+from services.trading_bot_paper_engine import PaperUpdate, open_paper_position
+from services.trading_bot_paper_orderbook import build_paper_orderbook_snapshot
+from services.trading_bot_paper_persistence import create_paper_session, persist_paper_update
+from services.trading_bot_paper_close import (
+    PaperCloseError,
+    close_paper_position_manually,
+)
+
+
+@pytest.fixture
+def close_db():
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add(User(id=921, phone="09120000921", is_active=True))
+        db.commit()
+        yield db
+    engine.dispose()
+
+
+def _seed_open_position(db, *, side="long", quantity="2"):
+    config = {
+        "mode": "paper",
+        "execution_authorized": False,
+        "paper_execution_costs": {
+            "fee_rate": "0.001",
+            "exit_slippage_rate": "0.0005",
+            "renewal_fee_per_candle": "0",
+            "cost_source": "user_estimate",
+            "user_confirmed": True,
+        },
+    }
+    paper = create_paper_session(db, user_id=921, initial_equity="1000", config=config)
+    stop = "90" if side == "long" else "110"
+    targets = [("110", "0.5"), ("120", "0.3"), ("130", "0.2")] if side == "long" else [("90", "0.5"), ("80", "0.3"), ("70", "0.2")]
+    position, entry_fill = open_paper_position(
+        side=side, entry_price="100", quantity=quantity, stop_loss=stop,
+        take_profits=targets, fee_rate="0.001",
+        margin_usdt="50", leverage=2, risk_profile="conservative",
+    )
+    update = PaperUpdate(
+        position=position,
+        fills=(),
+        unrealized_gross_pnl=Decimal("0"),
+        unrealized_exit_fee=Decimal("0"),
+        net_realized_pnl=Decimal("0"),
+        net_equity_pnl=-entry_fill.fee,
+    )
+    saved = persist_paper_update(
+        db, user_id=921, session_id=paper.id, symbol="BTCUSDT",
+        timeframe="15m", position=position, update=update,
+        event_key="seed-open-position",
+        candle_timestamp=datetime(2026, 12, 12, 8, tzinfo=timezone.utc),
+        entry_fill=entry_fill,
+    )
+    return paper, saved["position_id"]
+
+
+def _snapshot(monkeypatch, *, bid_quantity="10", ask_quantity="10"):
+    import services.trading_bot_paper_close as close_service
+
+    payload = {
+        "ok": True,
+        "source": "nobitex",
+        "best_bid": 99,
+        "best_ask": 101,
+        "bids": [{"price": 99, "quantity": float(bid_quantity)}],
+        "asks": [{"price": 101, "quantity": float(ask_quantity)}],
+    }
+    snapshot = build_paper_orderbook_snapshot(
+        "BTC-USD", payload, observed_at=datetime.now(timezone.utc)
+    )
+    monkeypatch.setattr(close_service, "fetch_nobitex_paper_orderbook", lambda *args, **kwargs: snapshot)
+
+
+def test_manual_close_uses_depth_and_closes_paper_position(close_db, monkeypatch):
+    _snapshot(monkeypatch)
+    paper, position_id = _seed_open_position(close_db, side="long")
+    result = close_paper_position_manually(
+        close_db, user_id=921, position_id=position_id,
+        idempotency_key="manual-close-request-001",
+    )
+    assert result["closed"] is True
+    assert result["remaining_quantity"] == "0"
+    assert result["execution_authorized"] is False
+    assert result["live_order_submitted"] is False
+
+
+def test_manual_close_exposes_partial_depth_fill(close_db, monkeypatch):
+    _snapshot(monkeypatch, bid_quantity="0.5")
+    _, position_id = _seed_open_position(close_db, side="long", quantity="2")
+    result = close_paper_position_manually(
+        close_db, user_id=921, position_id=position_id,
+        idempotency_key="manual-close-request-002",
+    )
+    assert result["closed"] is False
+    assert result["filled_quantity"] == "0.5"
+    assert result["remaining_quantity"] == "1.5"
+
+
+def test_manual_close_is_idempotent(close_db, monkeypatch):
+    _snapshot(monkeypatch)
+    _, position_id = _seed_open_position(close_db)
+    args = dict(
+        user_id=921, position_id=position_id,
+        idempotency_key="manual-close-request-003",
+    )
+    first = close_paper_position_manually(close_db, **args)
+    second = close_paper_position_manually(close_db, **args)
+    assert first["created"] is True
+    assert second["created"] is False
+    assert second["duplicate"] is True
+
+
+def test_manual_close_rejects_foreign_or_missing_position(close_db, monkeypatch):
+    _snapshot(monkeypatch)
+    with pytest.raises(PaperCloseError, match="paper_position_not_found"):
+        close_paper_position_manually(
+            close_db, user_id=921, position_id=9999,
+            idempotency_key="manual-close-request-004",
+        )
