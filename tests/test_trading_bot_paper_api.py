@@ -299,3 +299,50 @@ def test_paper_execution_cost_profile_requires_active_session(monkeypatch):
     assert response.status_code == 409
     db.close()
     engine.dispose()
+
+
+def test_paper_entry_endpoint_requires_explicit_request_and_returns_paper_only(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    import api.routers.trading_bot as trading_bot_router
+    captured = {}
+
+    def fake_create(db_arg, **kwargs):
+        captured.update(kwargs)
+        return {
+            "created": True,
+            "duplicate": False,
+            "session_id": 77,
+            "position_id": 88,
+            "execution_authorized": False,
+            "live_order_submitted": False,
+        }
+
+    monkeypatch.setattr(trading_bot_router, "create_confirmed_paper_entry", fake_create)
+    response = client.post(
+        "/trading-bot/paper/positions/open",
+        json={
+            "market_symbol": "BTCUSDT",
+            "timeframe": "۱۵ دقیقه",
+            "leverage": 2,
+            "idempotency_key": "test-entry-request-0001",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["live_order_submitted"] is False
+    assert captured["user_id"] == user.id
+    assert captured["market_symbol"] == "BTCUSDT"
+
+    invalid = client.post(
+        "/trading-bot/paper/positions/open",
+        json={
+            "market_symbol": "BTCUSDT",
+            "timeframe": "۱۵ دقیقه",
+            "leverage": 2,
+            "idempotency_key": "test-entry-request-0002",
+            "quantity": "999",
+        },
+    )
+    assert invalid.status_code == 422
+    db.close()
+    engine.dispose()
