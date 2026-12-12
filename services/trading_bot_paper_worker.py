@@ -48,6 +48,8 @@ def _cost_profile(config_json: str) -> tuple[Decimal, Decimal, Decimal]:
         fee = Decimal(str(costs["fee_rate"]))
         slippage = Decimal(str(costs["exit_slippage_rate"]))
         renewal = Decimal(str(costs["renewal_fee_per_candle"]))
+        if costs.get("cost_source") != "user_estimate" or costs.get("user_confirmed") is not True:
+            raise PaperWorkerError("paper_execution_cost_profile_unconfirmed")
     except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
         raise PaperWorkerError("paper_execution_cost_profile_missing") from exc
     if (
