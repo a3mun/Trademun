@@ -52,13 +52,15 @@ cd "C:\Users\asemu\Desktop\TradeYar Asemun\frontend"
 npm run dev
 ```
 
-در صورت نیاز به worker زمان‌بندی‌شده، آن را در ترمینال سوم اجرا کنید:
+برای مدیریت خودکار خروج موقعیت‌ها، در ترمینال سوم فقط position worker سبک را اجرا کنید:
 
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 .\.venv\Scripts\Activate.ps1
-python -m api.scheduler_worker
+python -m api.paper_worker
 ```
+
+این worker مستقل، اسکن‌های عمومی Scheduler را اجرا نمی‌کند. برای ورود خودکار Paper نیز هر دو متغیر worker را `true` کنید؛ همین پردازش مستقل، ورود خودکار را هر ۵ دقیقه و مدیریت خروج را هر ۱ دقیقه اجرا می‌کند. در Local هم‌زمان `api.paper_worker` و `api.scheduler_worker` را اجرا نکنید تا دو worker روی یک حساب کار نکنند.
 
 ## ۴. آماده‌سازی حساب آزمایشی
 
