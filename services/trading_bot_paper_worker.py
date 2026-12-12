@@ -299,6 +299,9 @@ def process_open_paper_positions(
                         break
                     last_processed = _position_candle_watermark(row)
                     candle_closed_at = candle.closed_at.astimezone(timezone.utc)
+                    if candle_closed_at <= row.opened_at.astimezone(timezone.utc):
+                        stats["skipped"] += 1
+                        continue
                     if candle_closed_at <= last_processed:
                         stats["duplicates"] += 1
                         continue
