@@ -253,8 +253,8 @@ def test_auto_worker_rotates_past_first_500_disabled_sessions(auto_db, monkeypat
         initial_equity="1000",
         current_equity="1000",
         config_json=json.dumps(_config(True)),
-        started_at=now - timedelta(days=3),
-        updated_at=now - timedelta(days=3),
+        started_at=now - timedelta(days=1),
+        updated_at=now - timedelta(days=1),
     )
     auto_db.add_all([*disabled_sessions, eligible_session])
     auto_db.commit()
