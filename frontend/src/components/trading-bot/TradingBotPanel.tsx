@@ -228,7 +228,24 @@ type PaperOpportunityResult = {
   blocked_count: number;
   analysis_errors: { symbol: string; reason: string }[];
   analysis_attempt_count: number;
-  analysis_diagnostics: { symbol: string; timeframe: string; reason: string }[];
+  analysis_diagnostics: {
+    symbol: string;
+    timeframe: string;
+    reason: string;
+    engine?: {
+      direction?: string | null;
+      signal?: string | null;
+      score?: number;
+      adx?: number;
+      votes_long?: number;
+      votes_short?: number;
+      votes_neutral?: number;
+      required_votes?: number;
+      adx_ok?: boolean;
+      explanation?: string;
+      engine_reasons?: string[];
+    };
+  }[];
   execution_authorized: false;
 };
 
@@ -1936,6 +1953,17 @@ export function TradingBotPanel() {
                           <div key={`${item.symbol}-${item.timeframe}-${index}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/[0.04] py-1 last:border-0">
                             <span className="font-mono text-[9px] text-slate-300" dir="ltr">{item.symbol} · {item.timeframe}</span>
                             <span className="text-[9px] text-amber-200/80">{analysisReasonLabel(item.reason)}</span>
+                            {item.engine && (
+                              <div className="w-full text-[9px] leading-5 text-slate-400">
+                                <span dir="ltr">
+                                  {item.engine.direction || "—"} · {item.engine.signal || "—"} · score {item.engine.score ?? "—"} · ADX {item.engine.adx ?? "—"} · votes {item.engine.votes_long ?? 0}/{item.engine.votes_short ?? 0}/{item.engine.votes_neutral ?? 0}
+                                  {item.engine.required_votes !== undefined ? ` · required ${item.engine.required_votes}` : ""}
+                                </span>
+                                {item.engine.adx_ok === false && <span className="mr-2 text-amber-200">· ADX زیر حد لازم</span>}
+                                {item.engine.explanation && <p className="text-slate-500">{item.engine.explanation}</p>}
+                                {item.engine.engine_reasons?.length ? <p className="text-slate-500">{item.engine.engine_reasons.join("، ")}</p> : null}
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>
