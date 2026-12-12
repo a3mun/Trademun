@@ -1788,8 +1788,8 @@ export function TradingBotPanel() {
                       const riskPerTrade = typeof riskSettings.risk_per_trade_pct === "string"
                         ? riskSettings.risk_per_trade_pct
                         : "";
-                      const blockedReasons = Array.isArray(payload.blocked_reasons)
-                        ? payload.blocked_reasons.filter((item): item is string => typeof item === "string").slice(0, 5)
+                      const blockedReasons = Array.isArray(payload.screening_reasons ?? payload.blocked_reasons)
+                        ? (payload.screening_reasons ?? payload.blocked_reasons as unknown[]).filter((item): item is string => typeof item === "string").slice(0, 5)
                         : [];
                       const title = event.event_type === "candle_update" ? "به‌روزرسانی کندل"
                         : event.event_type === "paper_entry" ? "ورود آزمایشی"
