@@ -79,6 +79,21 @@ def _record_worker_event(
         )
 
 
+
+
+def _touch_session(db: Session, *, session_id: int, current: datetime) -> None:
+    """Advance the worker scheduling watermark even when positions were skipped."""
+    row = db.exec(
+        select(TradingBotPaperSession)
+        .where(TradingBotPaperSession.id == session_id)
+        .with_for_update()
+    ).first()
+    if row is None or row.status != "active":
+        return
+    row.updated_at = current
+    db.add(row)
+    db.commit()
+
 def _cost_profile(config_json: str) -> tuple[Decimal, Decimal, Decimal]:
     try:
         config = json.loads(config_json or "{}")
@@ -196,6 +211,7 @@ def process_open_paper_positions(
                 payload={"stage": "cost_profile", "error_code": str(exc)[:80]},
                 occurred_at=current,
             )
+            _touch_session(db, session_id=paper_session.id, current=current)
             continue
 
         positions = db.exec(
@@ -417,4 +433,13 @@ def process_open_paper_positions(
                     "[PaperWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
                     paper_session.id, row.id, type(exc).__name__,
                 )
+        try:
+            _touch_session(db, session_id=paper_session.id, current=current)
+        except Exception as exc:
+            stats["errors"] += 1
+            db.rollback()
+            logger.error(
+                "[PaperWorker] Session scheduling watermark update failed (session_id=%s, error=%s)",
+                paper_session.id, type(exc).__name__,
+            )
     return stats
