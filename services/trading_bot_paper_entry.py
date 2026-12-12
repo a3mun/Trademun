@@ -157,11 +157,25 @@ def create_confirmed_paper_entry(
     if not 16 <= len(key) <= 64 or not all(ch.isalnum() or ch in "._:-" for ch in key):
         raise PaperEntryError("invalid_idempotency_key")
 
-    paper_session = db.exec(
+    # Capture the day baseline before taking the long-lived entry lock; the
+    # subsequent locked read serializes concurrent entries against fresh totals.
+    active_session = db.exec(
         select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user_id,
             TradingBotPaperSession.status == "active",
-        ).with_for_update().limit(1)
+        ).limit(1)
+    ).first()
+    if active_session is None:
+        raise PaperEntryError("active_paper_session_required")
+    baseline = ensure_daily_paper_baseline(
+        db, user_id=user_id, session_id=active_session.id, captured_at=current
+    )
+    paper_session = db.exec(
+        select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == active_session.id,
+            TradingBotPaperSession.user_id == user_id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update()
     ).first()
     if paper_session is None:
         raise PaperEntryError("active_paper_session_required")
@@ -212,9 +226,6 @@ def create_confirmed_paper_entry(
             raise
         raise PaperEntryError("paper_session_config_invalid") from exc
 
-    baseline = ensure_daily_paper_baseline(
-        db, user_id=user_id, session_id=paper_session.id, captured_at=current
-    )
     db.refresh(paper_session)
     current_equity = _decimal(paper_session.current_equity, "current_equity", positive=True)
     daily_start = _decimal(baseline["daily_start_equity_usdt"], "daily_start_equity", positive=True)
