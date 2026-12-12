@@ -101,6 +101,54 @@ def test_worker_rotates_sessions_after_cost_profile_block(paper_worker_db):
     assert second.updated_at == now + timedelta(minutes=1)
 
 
+
+
+def test_worker_continues_to_later_positions_after_one_position_loader_fails(paper_worker_db):
+    paper, first_position_id = _seed_open_position(paper_worker_db)
+    eth_position, eth_entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="90",
+        take_profits=[("110", "0.5"), ("120", "0.5")], fee_rate="0.001",
+    )
+    eth_initial = update_paper_position(
+        eth_position, candle_high="101", candle_low="99", mark_price="100",
+        fee_rate="0.001",
+    )
+    second = persist_paper_update(
+        paper_worker_db, user_id=801, session_id=paper.id, symbol="ETHUSDT",
+        timeframe="5m", position=eth_position, update=eth_initial,
+        entry_fill=eth_entry_fill, event_key="seed-eth-position",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    first_row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == first_position_id)
+    ).one()
+    first_row.updated_at = datetime(2026, 12, 11, 9, 59, tzinfo=timezone.utc)
+    paper_worker_db.add(first_row)
+    paper_worker_db.commit()
+
+    def load_batch(symbol, timeframe, **kwargs):
+        if symbol == "BTCUSDT":
+            raise RuntimeError("temporary market-data failure")
+        return [ClosedMarketCandle(
+            symbol="ETHUSDT", timeframe="5m", source="nobitex",
+            opened_at=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
+            closed_at=datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc),
+            open="100", high="111", low="99", close="110", volume="10",
+        )]
+
+    stats = process_open_paper_positions(
+        paper_worker_db, candles_loader=load_batch,
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    eth_row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == second["position_id"])
+    ).one()
+    assert stats["errors"] == 1
+    assert stats["processed"] == 1
+    assert eth_row.status == "open"
+    assert Decimal(__import__("json").loads(eth_row.state_json)["remaining_quantity"]) == Decimal("0.5")
+
+
 def test_worker_applies_closed_candle_to_open_paper_position(paper_worker_db):
     paper, position_id = _seed_open_position(paper_worker_db)
     stats = process_open_paper_positions(
