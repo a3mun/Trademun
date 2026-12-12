@@ -30,6 +30,7 @@ _READ_ALLOWLIST = {
     ("POST", "/users/wallets/balance"),
     ("GET", "/margin/v2/delegation-limit"),
     ("GET", "/positions/list"),
+    ("GET", "/market/orders/open-count"),
 }
 _TRANSFER_PATH = "/wallets/transfer"
 _CURRENCY_RE = re.compile(r"^[a-z0-9]{2,16}$")
