@@ -28,6 +28,17 @@ def good_result(**overrides):
         "multi_tf_ok": True,
         "analyzer_version": "test",
         "fingerprint": "abc",
+        "score": 0.08,
+        "raw_score": 0.08,
+        "adx": 14.2,
+        "votes_long": 2,
+        "votes_short": 1,
+        "votes_neutral": 2,
+        "required_votes": 3,
+        "adx_ok": False,
+        "signal": "NEUTRAL",
+        "thresholds_used": {"min_confidence": 50, "min_adx": 18},
+        "neutral_explain": {"reasons": ["رأی هم‌جهت کافی نیست"]},
     }
     result.update(overrides)
     return result
@@ -81,6 +92,15 @@ def test_unsafe_or_low_quality_analyzer_output_is_rejected(overrides, reason):
 
     assert report["candidate_count"] == 0
     assert report["rejected"][0]["reason"] == reason
+    if reason == "no_directional_signal":
+        engine = report["rejected"][0]["engine"]
+        assert engine["direction"] == "neutral"
+        assert engine["signal"] == "NEUTRAL"
+        assert engine["score"] == 0.08
+        assert engine["adx"] == 14.2
+        assert engine["votes_long"] == 2
+        assert engine["required_votes"] == 3
+        assert engine["thresholds_used"]["min_adx"] == 18
 
 
 def test_short_geometry_is_validated():
