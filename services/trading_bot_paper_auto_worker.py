@@ -21,7 +21,6 @@ from services.trading_bot_paper_entry import (
 from services.trading_bot_opportunity_selector import rank_opportunity_candidates
 from services.trading_bot_signal_analytics import load_recent_verified_signal_report
 from services.trading_bot_signal_provider import analyze_bot_symbol
-from services.trading_bot_paper_market_data import normalize_paper_timeframe
 
 logger = logging.getLogger(__name__)
 
