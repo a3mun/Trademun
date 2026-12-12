@@ -105,3 +105,49 @@ def test_invalid_input_rejected_before_analyzer_call():
         analyze_bot_symbol("BTCUSDT", timeframes=[])
     with pytest.raises(ValueError):
         analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"], risk_profile="wild")
+
+
+
+def test_multi_timeframe_cache_isolated_by_requested_timeframes():
+    import services.analyzer_service as analyzer_service
+
+    analyzer_service._multi_cache.clear()
+    try:
+        with patch(
+            "services.analyzer_service._compute_multi_tf",
+            side_effect=[
+                {"۱۵ دقیقه": {"marker": "15m"}},
+                {"۱ ساعت": {"marker": "1h"}},
+            ],
+        ) as compute:
+            fifteen = analyzer_service.analyze_multi_tf(
+                ticker="BTCUSDT",
+                source="nobitex",
+                tf_list=["۱۵ دقیقه"],
+                market_type="futures",
+                risk_profile="conservative",
+                strategy="swing",
+            )
+            hourly = analyzer_service.analyze_multi_tf(
+                ticker="BTCUSDT",
+                source="nobitex",
+                tf_list=["۱ ساعت"],
+                market_type="futures",
+                risk_profile="conservative",
+                strategy="swing",
+            )
+            fifteen_cached = analyzer_service.analyze_multi_tf(
+                ticker="BTCUSDT",
+                source="nobitex",
+                tf_list=["۱۵ دقیقه"],
+                market_type="futures",
+                risk_profile="conservative",
+                strategy="swing",
+            )
+
+        assert fifteen == {"۱۵ دقیقه": {"marker": "15m"}}
+        assert hourly == {"۱ ساعت": {"marker": "1h"}}
+        assert fifteen_cached == fifteen
+        assert compute.call_count == 2
+    finally:
+        analyzer_service._multi_cache.clear()
