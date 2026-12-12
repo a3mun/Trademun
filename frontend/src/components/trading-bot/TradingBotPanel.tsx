@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -332,6 +332,8 @@ export function TradingBotPanel() {
   const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "", exit_slippage_pct: "" });
   const [paperExecutionCostSaving, setPaperExecutionCostSaving] = useState(false);
   const [paperEntryLoading, setPaperEntryLoading] = useState<string | null>(null);
+  const paperEntryRequests = useRef(new Set<string>());
+  const paperEntryIdempotencyKeys = useRef(new Map<string, string>());
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
   const [paperRiskSettingsPersisted, setPaperRiskSettingsPersisted] = useState(false);
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
@@ -519,6 +521,14 @@ export function TradingBotPanel() {
       return;
     }
     const key = `${item.market_symbol}-${item.timeframe}`;
+    if (paperEntryRequests.current.has(key)) return;
+    const confirmed = window.confirm(
+      `ثبت موقعیت آزمایشی ${item.market_symbol} در تایم‌فریم ${item.timeframe} با اهرم ${paperRiskSettings.max_leverage}x؟\n\nاین عملیات فقط در حساب شبیه‌سازی انجام می‌شود و هیچ سفارش یا انتقال وجه واقعی به نوبیتکس ارسال نمی‌کند.`
+    );
+    if (!confirmed) return;
+    paperEntryRequests.current.add(key);
+    const idempotencyKey = paperEntryIdempotencyKeys.current.get(key) || crypto.randomUUID();
+    paperEntryIdempotencyKeys.current.set(key, idempotencyKey);
     setPaperEntryLoading(key);
     setError("");
     setNotice("");
@@ -530,12 +540,13 @@ export function TradingBotPanel() {
           market_symbol: item.market_symbol,
           timeframe: item.timeframe,
           leverage: paperRiskSettings.max_leverage,
-          idempotency_key: crypto.randomUUID(),
+          idempotency_key: idempotencyKey,
         }),
         cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
+      paperEntryIdempotencyKeys.current.delete(key);
       setNotice(payload.duplicate
         ? "این درخواست قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد."
         : "موقعیت آزمایشی پس از بررسی مجدد تحلیل، ریسک و عمق بازار ثبت شد؛ هیچ سفارش واقعی ارسال نشد.");
@@ -543,6 +554,7 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "ثبت موقعیت آزمایشی انجام نشد.");
     } finally {
+      paperEntryRequests.current.delete(key);
       setPaperEntryLoading(null);
     }
   };
@@ -1154,7 +1166,7 @@ export function TradingBotPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-[11px] font-bold text-slate-200">فرصت‌های تحلیلی بازار تعهدی</h4>
-                  <p className="mt-1 text-[9px] text-slate-500">بررسی ۶ نماد USDT در تایم‌فریم‌های ۱۵ دقیقه و ۱ ساعت؛ بدون ثبت معامله</p>
+                  <p className="mt-1 text-[9px] text-slate-500">بررسی ۶ نماد USDT در تایم‌فریم‌های ۱۵ دقیقه و ۱ ساعت؛ ورود فقط با تأیید شما و صرفاً در شبیه‌سازی</p>
                 </div>
                 <Button type="button" onClick={() => void loadPaperOpportunities()} disabled={paperOpportunityLoading || paperSession.status !== "active"} variant="outline" className="h-8 border-white/10 text-[10px] text-white">
                   {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -1192,7 +1204,7 @@ export function TradingBotPanel() {
                       ))}
                     </div>
                   ) : <p className="mt-3 text-[10px] text-slate-500">فعلاً فرصتی با حداقل شواهد تاریخی لازم پیدا نشد.</p>}
-                  <p className="mt-2 text-[9px] leading-5 text-amber-200/70">رتبه فقط شاخص غربال‌گری است، نه احتمال سود یا مجوز ورود. تا تکمیل کنترل ریسک و هزینه اجرا، هیچ موقعیت آزمایشی یا واقعی از این فهرست ساخته نمی‌شود.</p>
+                  <p className="mt-2 text-[9px] leading-5 text-amber-200/70">رتبه فقط شاخص غربال‌گری است، نه احتمال سود یا تضمین بازدهی. با انتخاب «ثبت موقعیت آزمایشی»، تحلیل، محدودیت حساب، عمق بازار و ریسک دوباره بررسی می‌شود؛ هیچ سفارش واقعی ارسال نمی‌شود.</p>
                   {paperOpportunities.analysis_errors.length > 0 && <p className="mt-1 text-[9px] text-slate-500">تحلیل ناموفق: {paperOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
                 </>
               ) : <p className="mt-3 text-[10px] text-slate-500">برای مشاهده فرصت‌های غربال‌شده، دکمه بررسی فرصت‌ها را بزنید.</p>}
