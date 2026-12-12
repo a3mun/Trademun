@@ -344,7 +344,6 @@ def create_confirmed_paper_entry(
             TradingBotPaperPosition.user_id == user_id,
             TradingBotPaperPosition.session_id == paper_session.id,
             TradingBotPaperPosition.symbol == symbol,
-            TradingBotPaperPosition.timeframe == normalize_paper_timeframe(timeframe),
             TradingBotPaperPosition.status == "open",
         ).limit(1)
     ).first()
