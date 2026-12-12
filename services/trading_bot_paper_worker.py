@@ -27,6 +27,10 @@ from services.trading_bot_paper_persistence import (
     load_user_paper_position,
     persist_paper_update,
 )
+from services.trading_bot_paper_daily_risk import (
+    PaperDailyRiskError,
+    ensure_daily_paper_baseline,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +82,8 @@ def process_open_paper_positions(
 
     load_candle = candle_loader or get_latest_closed_nobitex_candle
     stats = {"sessions_seen": 0, "positions_seen": 0, "processed": 0,
-             "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0, "errors": 0}
+             "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
+             "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0}
     sessions = db.exec(
         select(TradingBotPaperSession)
         .where(TradingBotPaperSession.status == "active",
@@ -89,6 +94,17 @@ def process_open_paper_positions(
 
     for paper_session in sessions:
         stats["sessions_seen"] += 1
+        try:
+            ensure_daily_paper_baseline(
+                db,
+                user_id=paper_session.user_id,
+                session_id=paper_session.id,
+                captured_at=current,
+            )
+            db.refresh(paper_session)
+            stats["daily_baselines_ready"] += 1
+        except PaperDailyRiskError:
+            stats["daily_baseline_errors"] += 1
         try:
             fee_rate, exit_slippage, renewal_fee = _cost_profile(paper_session.config_json)
         except PaperWorkerError:
