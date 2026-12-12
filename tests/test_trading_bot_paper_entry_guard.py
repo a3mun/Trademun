@@ -122,3 +122,24 @@ def test_guard_rejects_allocation_above_initial_paper_equity():
             market_data_fresh=True, market_enabled=True,
             delegation_verified=True,
         )
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"max_leverage": "2.5"},
+        {"max_leverage": "6"},
+        {"max_daily_loss_pct": "0.1"},
+    ],
+)
+def test_guard_rejects_invalid_hard_risk_caps(overrides):
+    with pytest.raises(PaperEntryGuardError, match="invalid_risk_settings"):
+        evaluate_paper_entry_guard(
+            settings(**overrides),
+            initial_equity="1000", current_equity="1000",
+            daily_start_equity="1000", committed_margin="0",
+            requested_margin="100", requested_leverage=2,
+            open_positions=0, trades_today=0, has_stop_loss=True,
+            market_data_fresh=True, market_enabled=True,
+            delegation_verified=True,
+        )
