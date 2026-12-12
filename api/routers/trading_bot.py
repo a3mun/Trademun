@@ -1186,6 +1186,9 @@ def get_paper_opportunities(
     signal_report = load_recent_verified_signal_report(
         session, sample_size=500, min_group_samples=20
     )
+    report_meta = signal_report.get("meta", {}) if isinstance(signal_report, dict) else {}
+    historical_sample_size = int(report_meta.get("sample_size") or 0)
+    historical_requested_sample_size = int(report_meta.get("requested_sample_size") or 500)
     ranked = rank_opportunity_candidates(
         candidates,
         signal_report,
@@ -1203,6 +1206,8 @@ def get_paper_opportunities(
         "blocked_count": ranked["blocked_count"],
         "analysis_error_count": len(analysis_errors),
         "analysis_attempt_count": len(symbols) * len(timeframes),
+        "historical_sample_size": historical_sample_size,
+        "historical_requested_sample_size": historical_requested_sample_size,
         "analysis_diagnostics": analysis_diagnostics,
         # Keep the complete, already-screened result in the audit event so the
         # exact scan can be restored after a page refresh without re-analysis.
@@ -1236,6 +1241,8 @@ def get_paper_opportunities(
         "blocked_count": ranked["blocked_count"],
         "analysis_errors": analysis_errors,
         "analysis_attempt_count": len(symbols) * len(timeframes),
+        "historical_sample_size": historical_sample_size,
+        "historical_requested_sample_size": historical_requested_sample_size,
         "analysis_diagnostics": analysis_diagnostics,
         "cached": False,
         "scan_at": scan_time.isoformat(),
