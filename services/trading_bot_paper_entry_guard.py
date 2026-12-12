@@ -99,7 +99,7 @@ def evaluate_paper_entry_guard(
         "checks": checks,
         "committed_margin_usdt": format(committed, "f"),
         "remaining_allocation_usdt": format(max(ZERO, allocation - committed), "f"),
-        "daily_loss_pct": format(daily_loss_pct, "f") if daily_loss_pct is not None else None,
+        "daily_loss_pct": format(daily_loss_pct.normalize(), "f") if daily_loss_pct is not None else None,
         "initial_equity_usdt": format(equity, "f"),
         "execution_authorized": False,
         "position_created": False,
