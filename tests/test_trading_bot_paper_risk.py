@@ -25,6 +25,7 @@ def test_risk_settings_are_normalized_and_never_enable_execution():
     result = validate_paper_risk_settings(BASE, initial_equity="1000")
     assert result["allocation_usdt"] == "700"
     assert result["max_leverage"] == 3
+    assert result["move_stop_to_breakeven_after_tp1"] is True
     assert result["enabled"] is False
     assert result["execution_authorized"] is False
 
@@ -129,4 +130,22 @@ def test_position_preview_rejects_fractional_leverage():
         calculate_paper_position_size(
             BASE, initial_equity="1000", entry_price="100",
             stop_loss="95", side="long", leverage="2.5",
+        )
+
+
+def test_breakeven_after_tp1_is_configurable_and_strict_boolean():
+    enabled = validate_paper_risk_settings(
+        {**BASE, "move_stop_to_breakeven_after_tp1": True},
+        initial_equity="1000",
+    )
+    disabled = validate_paper_risk_settings(
+        {**BASE, "move_stop_to_breakeven_after_tp1": False},
+        initial_equity="1000",
+    )
+    assert enabled["move_stop_to_breakeven_after_tp1"] is True
+    assert disabled["move_stop_to_breakeven_after_tp1"] is False
+    with pytest.raises(PaperRiskError, match="invalid_breakeven_stop_setting"):
+        validate_paper_risk_settings(
+            {**BASE, "move_stop_to_breakeven_after_tp1": "false"},
+            initial_equity="1000",
         )
