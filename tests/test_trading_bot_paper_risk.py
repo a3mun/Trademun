@@ -108,3 +108,25 @@ def test_risk_settings_reject_non_finite_or_non_positive_capital(value):
         validate_paper_risk_settings(
             {**BASE, "allocation_usdt": value}, initial_equity="1000"
         )
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"max_concurrent_positions": 1.5},
+        {"max_concurrent_positions": True},
+        {"max_daily_trades": "5.5"},
+        {"max_leverage": "3.5"},
+    ],
+)
+def test_risk_policy_rejects_fractional_or_boolean_integer_limits(updates):
+    with pytest.raises(PaperRiskError):
+        validate_paper_risk_settings({**BASE, **updates}, initial_equity="1000")
+
+
+def test_position_preview_rejects_fractional_leverage():
+    with pytest.raises(PaperRiskError, match="invalid_leverage"):
+        calculate_paper_position_size(
+            BASE, initial_equity="1000", entry_price="100",
+            stop_loss="95", side="long", leverage="2.5",
+        )
