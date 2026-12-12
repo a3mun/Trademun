@@ -471,6 +471,13 @@ def test_internal_transfer_is_idempotent_and_user_scoped(monkeypatch):
     assert first.json()["transfer"]["exchange_transfer_id"] == "789"
     assert first.json()["transfer"]["reconciliation_required"] is True
 
+    mismatched_reuse = client.post(
+        "/trading-bot/account/transfers",
+        json={**payload, "amount": "20"},
+    )
+    assert mismatched_reuse.status_code == 409
+    assert mismatched_reuse.json()["detail"] == "idempotency_key_reused_with_different_request"
+
     second = client.post("/trading-bot/account/transfers", json=payload)
     assert second.status_code == 200
     assert second.json()["duplicate"] is True
