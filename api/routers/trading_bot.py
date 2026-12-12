@@ -548,9 +548,9 @@ def get_paper_positions(
 @router.get("/paper/events")
 def get_paper_event_history(
     session_id: int,
+    request: Request,
     limit: int = 50,
     before_id: int | None = None,
-    request: Request = None,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
