@@ -1891,9 +1891,9 @@ export function TradingBotPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-[11px] font-bold text-slate-200">فرصت‌های تحلیلی بازار تعهدی</h4>
-                  <p className="mt-1 text-[9px] text-slate-500">بررسی ۶ نماد USDT در تایم‌فریم‌های ۱۵ دقیقه و ۱ ساعت؛ ورود فقط با تأیید شما و صرفاً در شبیه‌سازی</p>
+                  <p className="mt-1 text-[10px] text-slate-500">بررسی ۶ نماد USDT در تایم‌فریم‌های ۱۵ دقیقه و ۱ ساعت؛ ورود فقط با تأیید شما و صرفاً در شبیه‌سازی</p>
                 </div>
-                <Button type="button" onClick={() => void loadPaperOpportunities()} disabled={paperOpportunityLoading || paperSession.status !== "active"} variant="outline" className="h-8 border-white/10 text-[10px] text-white">
+                <Button type="button" onClick={() => void loadPaperOpportunities()} disabled={paperOpportunityLoading || paperSession.status !== "active"} variant="outline" className="h-8 border-white/10 text-[11px] text-white">
                   {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                   بررسی فرصت‌ها
                 </Button>
@@ -1901,12 +1901,12 @@ export function TradingBotPanel() {
               {paperOpportunities ? (
                 <>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[9px] text-slate-500">تایم‌فریم بررسی‌شده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.analysis_attempt_count}</p></div>
-                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[9px] text-slate-500">سیگنال تولیدشده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.candidate_count}</p></div>
-                    <div className="rounded-lg border border-emerald-500/10 p-2"><p className="text-[9px] text-slate-500">عبور از فیلتر تاریخی</p><p className="mt-1 font-mono text-sm text-emerald-300">{paperOpportunities.screenable_count}</p></div>
-                    <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-[9px] text-slate-500">مسدودشده تاریخی</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
+                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[11px] text-slate-500">تایم‌فریم بررسی‌شده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.analysis_attempt_count}</p></div>
+                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[11px] text-slate-500">سیگنال تولیدشده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.candidate_count}</p></div>
+                    <div className="rounded-lg border border-emerald-500/10 p-2"><p className="text-[11px] text-slate-500">عبور از فیلتر تاریخی</p><p className="mt-1 font-mono text-sm text-emerald-300">{paperOpportunities.screenable_count}</p></div>
+                    <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-[11px] text-slate-500">مسدودشده تاریخی</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
                   </div>
-                  <p className="mt-2 text-[10px] leading-5 text-slate-400">
+                  <p className="mt-2 text-[11px] leading-5 text-slate-400">
                     پوشش داده تاریخی این محیط: <b className="font-mono text-white" dir="ltr">{paperOpportunities.historical_sample_size} / {paperOpportunities.historical_requested_sample_size}</b> سیگنال بسته نوبیتکس؛ این تعداد با آمار کلی ۵۰۰ سیگنال تریدمون یکسان فرض نمی‌شود.
                     {paperOpportunities.cached ? " · نتیجه بازیابی‌شده از اسکن اخیر" : ""}
                   </p>
@@ -1916,21 +1916,21 @@ export function TradingBotPanel() {
                         <div key={`${item.ticker}-${item.timeframe}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.03] p-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.market_symbol || item.ticker}</span>
-                            <span className="text-[9px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
-                            <span className="text-[9px] text-emerald-300">رتبه غربال‌گری {item.screening_score ?? "—"}</span>
+                            <span className="text-[11px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
+                            <span className="text-[11px] text-emerald-300">رتبه غربال‌گری {item.screening_score ?? "—"}</span>
                           </div>
                           <div className="mt-2 flex flex-wrap justify-end gap-2">
-                            <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[9px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه حجم با مدیریت ریسک</Button>
-                            <Button type="button" onClick={() => void openPaperOpportunity(item)} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading !== null} className="h-7 bg-[#c6a15b] px-2 text-[9px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت موقعیت آزمایشی</Button>
+                            <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[11px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه حجم با مدیریت ریسک</Button>
+                            <Button type="button" onClick={() => void openPaperOpportunity(item)} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading !== null} className="h-7 bg-[#c6a15b] px-2 text-[11px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت موقعیت آزمایشی</Button>
                           </div>
-                          {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && <p className="mt-1 text-right text-[9px] text-sky-200">پیش‌نمایش حجم در بخش مدیریت سرمایه نمایش داده شده است.</p>}
-                          <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-4">
+                          {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && <p className="mt-1 text-right text-[11px] text-sky-200">پیش‌نمایش حجم در بخش مدیریت سرمایه نمایش داده شده است.</p>}
+                          <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
                             <span className="text-slate-400">اطمینان: <b className="text-white">{item.confidence}٪</b></span>
                             <span className="text-slate-400">RR خالص: <b className="text-white">{displayAmount(String(item.rr_net), 2)}</b></span>
                             <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
                             <span className="text-slate-400">نتایج قطعی: <b className="text-white">{item.historical_evidence.decided}</b> · داده خالص معتبر: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b></span>
                           </div>
-                          <p className="mt-1 text-[9px] text-slate-500">
+                          <p className="mt-1 text-[11px] text-slate-500">
                             شواهد هم‌جهت/هم‌رژیم · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
                             {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
                             {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
@@ -1942,15 +1942,15 @@ export function TradingBotPanel() {
                         </div>
                       ))}
                     </div>
-                  ) : <p className="mt-3 text-[10px] text-slate-500">{paperOpportunities.candidate_count === 0 ? "در این اسکن هیچ سیگنال قابل‌قبولی از تحلیل‌گر دریافت نشد؛ علت هر بررسی در گزارش زیر آمده است." : "سیگنال‌های تولیدشده از فیلتر شواهد تاریخی و کیفیت عبور نکردند."}</p>}
+                  ) : <p className="mt-3 text-[11px] text-slate-500">{paperOpportunities.candidate_count === 0 ? "در این اسکن هیچ سیگنال قابل‌قبولی از تحلیل‌گر دریافت نشد؛ علت هر بررسی در گزارش زیر آمده است." : "سیگنال‌های تولیدشده از فیلتر شواهد تاریخی و کیفیت عبور نکردند."}</p>}
                   {paperOpportunities.blocked_candidates.length > 0 && (
                     <div className="mt-3 rounded-lg border border-amber-500/10 bg-amber-500/[0.025] p-2">
-                      <p className="mb-2 text-[9px] font-bold text-amber-100/80">دلایل عبور نکردن از شواهد تاریخی و فیلتر نهایی</p>
+                      <p className="mb-2 text-[11px] font-bold text-amber-100/80">دلایل عبور نکردن از شواهد تاریخی و فیلتر نهایی</p>
                       <div className="max-h-44 space-y-2 overflow-y-auto">
                         {paperOpportunities.blocked_candidates.map((item) => (
                           <div key={`${item.market_symbol}-${item.timeframe}`} className="border-b border-white/[0.05] pb-2 last:border-0 last:pb-0">
-                            <p className="font-mono text-[9px] text-slate-300" dir="ltr">{item.market_symbol || item.ticker} · {item.timeframe}</p>
-                            <p className="mt-1 text-[9px] leading-5 text-amber-100/70">{(item.screening_reasons || []).map(screeningReasonLabel).join("، ") || "از فیلتر نهایی عبور نکرد"}</p>
+                            <p className="font-mono text-[11px] text-slate-300" dir="ltr">{item.market_symbol || item.ticker} · {item.timeframe}</p>
+                            <p className="mt-1 text-[11px] leading-5 text-amber-100/70">{(item.screening_reasons || []).map(screeningReasonLabel).join("، ") || "از فیلتر نهایی عبور نکرد"}</p>
                           </div>
                         ))}
                       </div>
@@ -1959,16 +1959,16 @@ export function TradingBotPanel() {
                   {paperOpportunities.analysis_diagnostics.length > 0 && (
                     <div className="mt-3 rounded-lg border border-white/[0.07] bg-black/10 p-2">
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <p className="text-[9px] font-bold text-slate-300">گزارش تشخیصی تحلیل</p>
-                        <span className="text-[9px] text-slate-500">{paperOpportunities.analysis_diagnostics.length} مورد از {paperOpportunities.analysis_attempt_count} بررسی</span>
+                        <p className="text-[11px] font-bold text-slate-300">گزارش تشخیصی تحلیل</p>
+                        <span className="text-[11px] text-slate-500">{paperOpportunities.analysis_diagnostics.length} مورد از {paperOpportunities.analysis_attempt_count} بررسی</span>
                       </div>
                       <div className="max-h-52 space-y-1 overflow-y-auto">
                         {paperOpportunities.analysis_diagnostics.map((item, index) => (
                           <div key={`${item.symbol}-${item.timeframe}-${index}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/[0.04] py-1 last:border-0">
-                            <span className="font-mono text-[9px] text-slate-300" dir="ltr">{item.symbol} · {item.timeframe}</span>
-                            <span className="text-[9px] text-amber-200/80">{analysisReasonLabel(item.reason)}</span>
+                            <span className="font-mono text-[11px] text-slate-300" dir="ltr">{item.symbol} · {item.timeframe}</span>
+                            <span className="text-[11px] text-amber-200/80">{analysisReasonLabel(item.reason)}</span>
                             {item.engine && (
-                              <div className="w-full text-[9px] leading-5 text-slate-400">
+                              <div className="w-full text-[11px] leading-5 text-slate-400">
                                 <span dir="ltr">
                                   {item.engine.direction || "—"} · {item.engine.signal || "—"} · score {item.engine.score ?? "—"} · ADX {item.engine.adx ?? "—"} · votes {item.engine.votes_long ?? 0}/{item.engine.votes_short ?? 0}/{item.engine.votes_neutral ?? 0}
                                   {item.engine.required_votes !== undefined ? ` · required ${item.engine.required_votes}` : ""}
@@ -1983,10 +1983,10 @@ export function TradingBotPanel() {
                       </div>
                     </div>
                   )}
-                  <p className="mt-2 text-[9px] leading-5 text-amber-200/70">رتبه فقط شاخص غربال‌گری است، نه احتمال سود یا تضمین بازدهی. با انتخاب «ثبت موقعیت آزمایشی»، تحلیل، محدودیت حساب، عمق بازار و ریسک دوباره بررسی می‌شود؛ هیچ سفارش واقعی ارسال نمی‌شود.</p>
-                  {paperOpportunities.analysis_errors.length > 0 && <p className="mt-1 text-[9px] text-slate-500">خطای کلی تحلیل: {paperOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
+                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">رتبه فقط شاخص غربال‌گری است، نه احتمال سود یا تضمین بازدهی. با انتخاب «ثبت موقعیت آزمایشی»، تحلیل، محدودیت حساب، عمق بازار و ریسک دوباره بررسی می‌شود؛ هیچ سفارش واقعی ارسال نمی‌شود.</p>
+                  {paperOpportunities.analysis_errors.length > 0 && <p className="mt-1 text-[11px] text-slate-500">خطای کلی تحلیل: {paperOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
                 </>
-              ) : <p className="mt-3 text-[10px] text-slate-500">برای مشاهده فرصت‌های غربال‌شده، دکمه بررسی فرصت‌ها را بزنید.</p>}
+              ) : <p className="mt-3 text-[11px] text-slate-500">برای مشاهده فرصت‌های غربال‌شده، دکمه بررسی فرصت‌ها را بزنید.</p>}
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-3 flex items-center justify-between gap-2">
