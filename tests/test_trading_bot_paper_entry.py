@@ -229,3 +229,42 @@ def test_confirmed_paper_entry_fails_closed_when_daily_baseline_unavailable(entr
             timeframe="۱۵ دقیقه", leverage=2,
             idempotency_key="request-key-000006",
         )
+
+
+def test_confirmed_paper_short_entry_uses_sell_side_and_bid_depth(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+    candidate = {
+        "ticker": "BTC-USD",
+        "source": "nobitex",
+        "market_type": "futures",
+        "timeframe": "۱۵ دقیقه",
+        "direction": "short",
+        "confidence": 80,
+        "price": 100.0,
+        "stop_loss": 105.0,
+        "take_profit": 85.0,
+        "take_profit_levels": {"tp1": 95.0, "tp2": 90.0, "tp3": 85.0},
+        "rr_net": 2.5,
+        "execution_authorized": False,
+    }
+    monkeypatch.setattr(
+        entry, "analyze_bot_symbol",
+        lambda *args, **kwargs: {"candidates": [candidate]},
+    )
+    paper = create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="request-key-short-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert result["side"] == "short"
+    assert Decimal(result["entry_price"]) < Decimal("100")
+    assert result["stop_loss"] == "105"
