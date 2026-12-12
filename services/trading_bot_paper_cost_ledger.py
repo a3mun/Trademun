@@ -164,8 +164,19 @@ def append_paper_cost_event(
         return existing, False
 
     row = TradingBotPaperCostEvent(
-        **payload,
+        user_id=user_id,
+        session_id=session_id,
+        position_id=position_id,
         idempotency_key=key,
+        event_kind=kind,
+        cost_type=cost,
+        amount=normalized_amount,
+        currency=currency_code,
+        source=origin,
+        verification_reference=verification,
+        occurred_at=occurred,
+        observed_at=observed,
+        evidence_json=evidence_json,
         payload_sha256=digest,
         created_at=datetime.now(timezone.utc),
     )
