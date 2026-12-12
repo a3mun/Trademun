@@ -90,6 +90,7 @@ type PaperDailyRiskStatus = {
   daily_change_pct: string | null;
   daily_loss_pct: string | null;
   paper_kill_switch_active: boolean;
+  paper_auto_entry_enabled: boolean;
 };
 
 type PaperExecutionCosts = {
@@ -348,6 +349,7 @@ export function TradingBotPanel() {
   const [paperEntryLoading, setPaperEntryLoading] = useState<string | null>(null);
   const [paperDailyRisk, setPaperDailyRisk] = useState<PaperDailyRiskStatus | null>(null);
   const [paperKillSwitchSaving, setPaperKillSwitchSaving] = useState(false);
+  const [paperAutoEntrySaving, setPaperAutoEntrySaving] = useState(false);
   const [paperCloseLoading, setPaperCloseLoading] = useState<number | null>(null);
   const paperCloseRequests = useRef(new Set<number>());
   const paperCloseIdempotencyKeys = useRef(new Map<number, string>());
@@ -476,6 +478,33 @@ export function TradingBotPanel() {
       setError(err instanceof Error ? err.message : "دریافت وضعیت ریسک روزانه انجام نشد.");
     }
   }, [token, authHeaders, paperSession?.id]);
+
+  const setPaperAutoEntry = async (active: boolean) => {
+    if (!token || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving) return;
+    if (active && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active)) {
+      setError("برای فعال‌سازی ورود خودکار، اتصال READ، تنظیمات ریسک و فرض هزینه ذخیره‌شده لازم است و کلید توقف باید خاموش باشد.");
+      return;
+    }
+    setPaperAutoEntrySaving(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/auto-entry`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ active }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      await loadPaperDailyRisk();
+      setNotice(active
+        ? "ورود خودکار Paper فعال شد؛ اجرای آن به فعال بودن worker زمان‌بندی‌شده نیاز دارد و هیچ سفارش واقعی ثبت نمی‌کند."
+        : "ورود خودکار Paper غیرفعال شد؛ مدیریت موقعیت‌های باز ادامه دارد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تغییر وضعیت ورود خودکار انجام نشد.");
+    } finally {
+      setPaperAutoEntrySaving(false);
+    }
+  };
 
   const setPaperKillSwitch = async (active: boolean) => {
     if (!token || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving) return;
