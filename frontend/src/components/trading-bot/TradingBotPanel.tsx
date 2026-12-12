@@ -497,7 +497,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       await loadPaperDailyRisk();
       setNotice(active
-        ? "ورود خودکار Paper فعال شد؛ اجرای آن به فعال بودن worker زمان‌بندی‌شده نیاز دارد و هیچ سفارش واقعی ثبت نمی‌کند."
+        ? "ورود خودکار Paper فعال شد؛ اجرای آن به فعال بودن هر دو worker ورود خودکار و مدیریت موقعیت نیاز دارد؛ هیچ سفارش واقعی ثبت نمی‌شود."
         : "ورود خودکار Paper غیرفعال شد؛ مدیریت موقعیت‌های باز ادامه دارد.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تغییر وضعیت ورود خودکار انجام نشد.");
