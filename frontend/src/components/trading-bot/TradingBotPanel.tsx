@@ -228,6 +228,10 @@ type PaperOpportunityResult = {
   blocked_count: number;
   analysis_errors: { symbol: string; reason: string }[];
   analysis_attempt_count: number;
+  historical_sample_size: number;
+  historical_requested_sample_size: number;
+  cached?: boolean;
+  scan_at?: string;
   analysis_diagnostics: {
     symbol: string;
     timeframe: string;
@@ -1902,6 +1906,10 @@ export function TradingBotPanel() {
                     <div className="rounded-lg border border-emerald-500/10 p-2"><p className="text-[9px] text-slate-500">عبور از فیلتر تاریخی</p><p className="mt-1 font-mono text-sm text-emerald-300">{paperOpportunities.screenable_count}</p></div>
                     <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-[9px] text-slate-500">مسدودشده تاریخی</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
                   </div>
+                  <p className="mt-2 text-[10px] leading-5 text-slate-400">
+                    پوشش داده تاریخی این محیط: <b className="font-mono text-white" dir="ltr">{paperOpportunities.historical_sample_size} / {paperOpportunities.historical_requested_sample_size}</b> سیگنال بسته نوبیتکس؛ این تعداد با آمار کلی ۵۰۰ سیگنال تریدمون یکسان فرض نمی‌شود.
+                    {paperOpportunities.cached ? " · نتیجه بازیابی‌شده از اسکن اخیر" : ""}
+                  </p>
                   {paperOpportunities.ranked_candidates.length ? (
                     <div className="mt-3 space-y-2">
                       {paperOpportunities.ranked_candidates.map((item) => (
