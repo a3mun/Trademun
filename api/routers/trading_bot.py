@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -663,7 +664,7 @@ def _record_paper_api_event(
         if active is None:
             return
         now = datetime.now(timezone.utc)
-        event_key = f"api-audit:{event_type}:{active.id}:{int(now.timestamp() * 1000)}"
+        event_key = f"api-audit:{event_type}:{active.id}:{uuid4().hex}"
         db.add(TradingBotPaperEvent(
             user_id=user_id,
             session_id=active.id,
