@@ -826,7 +826,7 @@ def start_paper_session(
         event_type="paper_session_started",
         payload={
             "initial_equity": row.initial_equity,
-            "equity_currency": row.equity_currency,
+            "equity_currency": body.equity_currency,
             "mode": "paper",
             "execution_authorized": False,
         },
