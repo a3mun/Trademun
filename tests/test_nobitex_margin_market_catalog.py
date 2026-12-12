@@ -24,7 +24,7 @@ def market_payload():
                 "buyEnabled": True,
                 "sellEnabled": True,
             },
-            "ETHUSDT": {"srcCurrency": "eth", "dstCurrency": "usdt", "buyEnabled": True, "sellEnabled": True, "maxLeverage": "3"},
+            "ETHUSDT": {"srcCurrency": "eth", "dstCurrency": "usdt", "buyEnabled": True, "sellEnabled": True, "maxLeverage": "20"},
             "BTCIRT": {"srcCurrency": "btc", "dstCurrency": "rls", "buyEnabled": True, "sellEnabled": True, "maxLeverage": "5"},
             "SOLUSDT": {"srcCurrency": "sol", "dstCurrency": "usdt", "buyEnabled": False, "sellEnabled": False, "maxLeverage": "3"},
             "PAXGUSDT": {"srcCurrency": "paxg", "dstCurrency": "usdt", "maxLeverage": "2"},
@@ -50,6 +50,8 @@ def test_catalog_filters_quote_and_normalizes_market_metadata():
     by_symbol = {row["symbol"]: row for row in report["markets"]}
     assert "BTCIRT" not in by_symbol
     assert by_symbol["BTCUSDT"]["max_leverage"] == "5"
+    # Exchange metadata above the supported product cap must never leak to UI.
+    assert by_symbol["ETHUSDT"]["max_leverage"] == "10"
     assert by_symbol["BTCUSDT"]["daily_position_fee_rate"] == "0.001"
     assert by_symbol["BTCUSDT"]["buy_enabled"] is True
     assert by_symbol["BTCUSDT"]["sell_enabled"] is True
@@ -92,8 +94,8 @@ def test_user_delegation_is_separate_and_requires_both_sides():
     response = {
         "status": "ok",
         "limits": {
-            "buy": [{"leverage": "2", "limit": "1000"}],
-            "sell": [{"leverage": "2", "limit": "0"}],
+            "buy": [{"leverage": "2", "limit": "1000"}, {"leverage": "20", "limit": "5000"}],
+            "sell": [{"leverage": "2", "limit": "0"}, {"leverage": "20", "limit": "1"}],
         },
     }
     checked = evaluate_user_delegation(market, response)
@@ -102,6 +104,8 @@ def test_user_delegation_is_separate_and_requires_both_sides():
     assert checked["user_tradeable"] is True
     assert checked["user_tradeable_sides"] == ["buy"]
     assert checked["delegation_limits"]["buy"][0]["leverage"] == "2"
+    assert all(item["leverage"] != "20" for item in checked["delegation_limits"]["buy"])
+    assert checked["user_max_leverage_by_side"]["buy"] == "2"
     assert checked["execution_authorized"] is False
 
 
@@ -200,6 +204,11 @@ def test_leverage_must_fit_user_delegation_and_risk_profile():
         market, side="buy", leverage="4", risk_profile="conservative"
     )
     assert outside_profile["reason"] == "outside_risk_profile_leverage_range"
+
+    above_exchange_cap = validate_margin_leverage(
+        market, side="buy", leverage="11", risk_profile="aggressive"
+    )
+    assert above_exchange_cap["reason"] == "exceeds_nobitex_max_leverage"
 
     zero_capacity = validate_margin_leverage(
         market, side="sell", leverage="4", risk_profile="aggressive"
