@@ -129,6 +129,8 @@ class NobitexApiKeyClient:
         except requests.RequestException as exc:
             raise NobitexApiKeyError("nobitex_network_error") from exc
 
+        if response.status_code >= 500:
+            raise NobitexApiKeyError("nobitex_server_error")
         try:
             payload = response.json()
         except (ValueError, TypeError) as exc:
@@ -286,7 +288,13 @@ class NobitexApiKeyClient:
                 },
             )
         except NobitexApiKeyError as exc:
-            if str(exc) == "nobitex_request_timeout":
+            if str(exc) in {
+                "nobitex_request_timeout",
+                "nobitex_network_error",
+                "nobitex_invalid_json_response",
+                "nobitex_invalid_response_shape",
+                "nobitex_server_error",
+            }:
                 raise NobitexTransferOutcomeUnknown(
                     "transfer_outcome_unknown_reconcile_before_retry"
                 ) from None
