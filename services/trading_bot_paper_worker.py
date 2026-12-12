@@ -231,7 +231,25 @@ def process_open_paper_positions(
                 interval = _interval_seconds(row.timeframe)
                 previous_open: datetime | None = None
                 validated: list[ClosedMarketCandle] = []
+                pending_candles = []
                 for candle in candles:
+                    if isinstance(candle, ClosedMarketCandle):
+                        try:
+                            candle_close = candle.closed_at
+                            if (
+                                candle_close.tzinfo is not None
+                                and candle_close.utcoffset() is not None
+                                and candle_close.astimezone(timezone.utc) <= watermark
+                            ):
+                                stats["duplicates"] += 1
+                                continue
+                        except (AttributeError, TypeError, ValueError):
+                            pass
+                    pending_candles.append(candle)
+                if not pending_candles:
+                    continue
+
+                for candle in pending_candles:
                     if (
                         not isinstance(candle, ClosedMarketCandle)
                         or candle.source != "nobitex"
@@ -309,7 +327,36 @@ def process_open_paper_positions(
                         stats["duplicates"] += 1
                         if _position_candle_watermark(row) < candle_closed_at:
                             raise PaperWorkerError("duplicate_candle_without_watermark_advance")
-            except (PaperPersistenceError, PaperWorkerError, ValueError) as exc:
+            except PaperWorkerError as exc:
+                if str(exc) in {
+                    "invalid_or_stale_closed_candle",
+                    "paper_market_data_gap_detected",
+                    "latest_closed_candle_stale",
+                }:
+                    stats["skipped"] += 1
+                else:
+                    stats["errors"] += 1
+                db.rollback()
+                _record_worker_event(
+                    db,
+                    user_id=paper_session.user_id,
+                    session_id=paper_session.id,
+                    position_id=row.id,
+                    event_type="worker_error",
+                    event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    payload={
+                        "stage": "position_update",
+                        "symbol": row.symbol,
+                        "timeframe": row.timeframe,
+                        "error_code": str(exc)[:80],
+                    },
+                    occurred_at=current,
+                )
+                logger.warning(
+                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error=%s)",
+                    paper_session.id, row.id, type(exc).__name__,
+                )
+            except (PaperPersistenceError, ValueError) as exc:
                 stats["errors"] += 1
                 db.rollback()
                 _record_worker_event(
