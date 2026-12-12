@@ -87,6 +87,21 @@ def test_adverse_slippage_is_applied_to_entry_and_exit():
     assert result.fills[0].price == Decimal("108.90")
 
 
+def test_exit_fill_fee_does_not_duplicate_entry_fee_in_fill_ledger():
+    opened, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="95",
+        take_profits=[("110", "0.5"), ("120", "0.5")], fee_rate="0.01",
+    )
+    result = update_paper_position(
+        opened, candle_high="111", candle_low="99", mark_price="110",
+        fee_rate="0.01",
+    )
+    assert entry_fill.fee == Decimal("1.00")
+    assert result.fills[0].fee == Decimal("0.55")
+    assert entry_fill.fee + sum((fill.fee for fill in result.fills), Decimal("0")) == Decimal("1.55")
+    assert result.position.realized_fees == Decimal("1.05")
+
+
 def test_open_position_equity_includes_unallocated_entry_fee():
     opened, entry_fill = open_paper_position(
         side="long", entry_price="100", quantity="2", stop_loss="95",
