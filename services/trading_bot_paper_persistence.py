@@ -131,6 +131,7 @@ def persist_paper_update(
     position: PaperPosition, update: PaperUpdate, event_key: str,
     candle_timestamp: datetime, timeframe: str = "5m",
     position_id: int | None = None, entry_fill: PaperFill | None = None,
+    expected_updated_at: datetime | None = None,
 ) -> dict[str, Any]:
     """Atomically persist one candle result; duplicate user/event keys are no-ops."""
     key = str(event_key).strip()
@@ -169,6 +170,15 @@ def persist_paper_update(
         ).first()
         if row is None:
             raise PaperPersistenceError("paper_position_not_found")
+        if expected_updated_at is not None:
+            stored_at = row.updated_at
+            expected_at = expected_updated_at
+            if stored_at.tzinfo is None or stored_at.utcoffset() is None:
+                stored_at = stored_at.replace(tzinfo=timezone.utc)
+            if expected_at.tzinfo is None or expected_at.utcoffset() is None:
+                expected_at = expected_at.replace(tzinfo=timezone.utc)
+            if stored_at.astimezone(timezone.utc) != expected_at.astimezone(timezone.utc):
+                raise PaperPersistenceError("paper_position_changed_during_update")
 
     if row is not None and (
         row.symbol != market or row.timeframe != tf or row.side != position.side
