@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 
 from services.trading_bot_paper_costs import (
