@@ -571,3 +571,59 @@ def test_internal_transfer_execution_is_disabled_by_default(monkeypatch):
     assert history.json()["enabled"] is False
     session.close()
     engine.dispose()
+
+
+
+def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(monkeypatch):
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="0",
+        unrealized_pnl="0",
+    )
+    session.add(paper)
+    session.commit()
+
+    calls = []
+    def fake_analyze(ticker, *, timeframes, risk_profile, strategy):
+        calls.append((ticker, tuple(timeframes), risk_profile, strategy))
+        return {
+            "candidates": [],
+            "rejected": [
+                {"timeframe": timeframe, "reason": "no_directional_signal"}
+                for timeframe in timeframes
+            ],
+            "execution_authorized": False,
+        }
+
+    with patch("services.trading_bot_signal_provider.analyze_bot_symbol", side_effect=fake_analyze), patch(
+        "services.trading_bot_signal_analytics.load_recent_verified_signal_report",
+        return_value={},
+    ):
+        response = client.get("/trading-bot/paper/opportunities")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["candidate_count"] == 0
+    assert payload["analysis_attempt_count"] == 12
+    assert len(payload["analysis_diagnostics"]) == 12
+    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
+    assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
+    assert len(calls) == 6
+    event = session.exec(
+        select(trading_bot.TradingBotPaperEvent).where(
+            trading_bot.TradingBotPaperEvent.event_type == "opportunity_scan"
+        )
+    ).one()
+    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 12
+    assert payload["execution_authorized"] is False
+    session.close()
