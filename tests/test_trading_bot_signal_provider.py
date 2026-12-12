@@ -63,6 +63,13 @@ def test_adapter_calls_existing_analyzer_for_nobitex_futures():
         ({"rr_net": 0}, "non_positive_net_rr"),
         ({"direction": "neutral"}, "no_directional_signal"),
         ({"sl": 105}, "invalid_long_geometry"),
+        ({"price": float("inf")}, "invalid_trade_levels"),
+        ({"sl": float("nan")}, "invalid_trade_levels"),
+        ({"tp": True}, "invalid_trade_levels"),
+        ({"rr_net": float("inf")}, "non_positive_net_rr"),
+        ({"rr_net": True}, "non_positive_net_rr"),
+        ({"confidence": float("nan")}, "invalid_confidence"),
+        ({"confidence": True}, "invalid_confidence"),
     ],
 )
 def test_unsafe_or_low_quality_analyzer_output_is_rejected(overrides, reason):
