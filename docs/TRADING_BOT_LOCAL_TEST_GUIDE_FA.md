@@ -88,7 +88,7 @@ python -m api.paper_worker
 1. در `.env` محلی هر دو worker را فعال کنید:
    - `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true`
    - `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=true`
-2. scheduler محلی را اجرا/دوباره راه‌اندازی کنید.
+2. worker مستقل `python -m api.paper_worker` را اجرا یا دوباره راه‌اندازی کنید؛ در این حالت `api.scheduler_worker` را هم‌زمان اجرا نکنید.
 3. در پنل، پس از ذخیره تنظیمات ریسک و هزینه و اتصال READ، «فعال‌سازی ورود خودکار» را روشن کنید.
 4. برای توقف فوری ورودهای جدید از Kill Switch استفاده کنید. موقعیت‌های باز همچنان توسط position worker مدیریت می‌شوند.
 5. برای غیرفعال‌کردن ورود خودکار، کلید آن را در پنل خاموش کنید؛ برای توقف اضطراری ورودهای جدید، Kill Switch را روشن کنید.
