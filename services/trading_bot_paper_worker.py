@@ -237,8 +237,15 @@ def process_open_paper_positions(
                         try:
                             candle_close = candle.closed_at
                             if (
-                                candle_close.tzinfo is not None
+                                candle.source == "nobitex"
+                                and candle.symbol == row.symbol
+                                and normalize_paper_timeframe(candle.timeframe) == normalize_paper_timeframe(row.timeframe)
+                                and candle.opened_at.tzinfo is not None
+                                and candle.opened_at.utcoffset() is not None
+                                and candle_close.tzinfo is not None
                                 and candle_close.utcoffset() is not None
+                                and candle_close > candle.opened_at
+                                and candle_close - candle.opened_at == timedelta(seconds=_interval_seconds(row.timeframe))
                                 and candle_close.astimezone(timezone.utc) <= watermark
                             ):
                                 stats["duplicates"] += 1
