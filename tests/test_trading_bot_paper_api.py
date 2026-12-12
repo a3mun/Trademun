@@ -250,3 +250,52 @@ def test_daily_paper_risk_status_is_read_only_and_tenant_scoped(monkeypatch):
     assert foreign.status_code == 404
     db.close()
     engine.dispose()
+
+
+def test_paper_execution_cost_profile_is_tenant_scoped_and_explicit(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(
+        db, user_id=user.id, initial_equity="1000",
+        config={"mode": "paper", "risk_settings": {"max_leverage": 3}},
+    )
+
+    initial = client.get("/trading-bot/paper/execution-costs")
+    assert initial.status_code == 200
+    assert initial.json()["configured"] is False
+
+    saved = client.put(
+        "/trading-bot/paper/execution-costs",
+        json={"fee_rate": "0.001", "exit_slippage_rate": "0.0005"},
+    )
+    assert saved.status_code == 200
+    costs = saved.json()["execution_costs"]
+    assert costs["cost_source"] == "user_estimate"
+    assert costs["renewal_fee_per_candle"] == "0"
+    assert saved.json()["execution_authorized"] is False
+
+    db.refresh(paper)
+    import json
+    config = json.loads(paper.config_json)
+    assert config["risk_settings"]["max_leverage"] == 3
+    assert config["paper_execution_costs"]["fee_rate"] == "0.001"
+
+    invalid = client.put(
+        "/trading-bot/paper/execution-costs",
+        json={"fee_rate": "NaN", "exit_slippage_rate": "0"},
+    )
+    assert invalid.status_code == 422
+    db.close()
+    engine.dispose()
+
+
+def test_paper_execution_cost_profile_requires_active_session(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    response = client.put(
+        "/trading-bot/paper/execution-costs",
+        json={"fee_rate": "0.001", "exit_slippage_rate": "0"},
+    )
+    assert response.status_code == 409
+    db.close()
+    engine.dispose()
