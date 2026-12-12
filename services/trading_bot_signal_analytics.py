@@ -55,6 +55,42 @@ def _outcome(row: Any) -> str:
     return "unclassified"
 
 
+def _realized_net_result(row: Any) -> tuple[float, float, str] | None:
+    """Calculate realized net R from recorded entry/SL/exit and round-trip fee."""
+    if _outcome(row) not in {"win", "loss"}:
+        return None
+    try:
+        entry = float(getattr(row, "price", 0) or 0)
+        stop = float(getattr(row, "sl", 0) or 0)
+        exit_price = float(getattr(row, "exit_price", 0) or 0)
+        fee_pct = float(getattr(row, "fee_pct", None))
+    except (TypeError, ValueError):
+        return None
+    if not all(value == value and abs(value) != float("inf") for value in (entry, stop, exit_price, fee_pct)):
+        return None
+    if entry <= 0 or stop <= 0 or exit_price <= 0 or fee_pct < 0:
+        return None
+    direction = str(getattr(row, "direction", "") or "").strip().lower()
+    sign = 1.0 if direction in {"long", "buy", "bullish"} else -1.0 if direction in {"short", "sell", "bearish"} else 0.0
+    if sign == 0:
+        return None
+    if (sign > 0 and stop >= entry) or (sign < 0 and stop <= entry):
+        return None
+    gross_risk = abs(entry - stop)
+    fee_amount = entry * fee_pct / 100.0
+    net_risk = gross_risk + fee_amount
+    if net_risk <= 0:
+        return None
+    net_pnl = (exit_price - entry) * sign - fee_amount
+    net_r = net_pnl / net_risk
+    net_return_pct = net_pnl / entry * 100.0
+    if not all(value == value and abs(value) != float("inf") for value in (net_r, net_return_pct)):
+        return None
+    timestamp = getattr(row, "result_time", None) or getattr(row, "timestamp", None)
+    timestamp_key = timestamp.isoformat() if hasattr(timestamp, "isoformat") else str(timestamp or "")
+    return net_r, net_return_pct, timestamp_key
+
+
 def _new_bucket() -> dict[str, Any]:
     return {
         "signals": 0,
@@ -63,6 +99,9 @@ def _new_bucket() -> dict[str, Any]:
         "expired": 0,
         "unclassified": 0,
         "rr_net_values": [],
+        "realized_net_r_values": [],
+        "realized_net_return_pct_values": [],
+        "realized_curve": [],
     }
 
 
@@ -88,12 +127,33 @@ def _add(bucket: dict[str, Any], row: Any) -> None:
         except (TypeError, ValueError):
             pass
 
+    realized = _realized_net_result(row)
+    if realized is not None:
+        net_r, net_return_pct, timestamp_key = realized
+        bucket["realized_net_r_values"].append(net_r)
+        bucket["realized_net_return_pct_values"].append(net_return_pct)
+        bucket["realized_curve"].append((timestamp_key, net_r))
+
 
 def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
     wins = bucket["wins"]
     losses = bucket["losses"]
     decided = wins + losses
     rr_values = bucket["rr_net_values"]
+    realized_values = bucket["realized_net_r_values"]
+    return_values = bucket["realized_net_return_pct_values"]
+    curve = sorted(bucket["realized_curve"], key=lambda item: item[0])
+    equity_r = 0.0
+    peak_r = 0.0
+    max_drawdown_r = 0.0
+    for _, value in curve:
+        equity_r += value
+        peak_r = max(peak_r, equity_r)
+        max_drawdown_r = max(max_drawdown_r, peak_r - equity_r)
+    positive_r = sum(value for value in realized_values if value > 0)
+    negative_r = abs(sum(value for value in realized_values if value < 0))
+    profit_factor = positive_r / negative_r if negative_r > 0 else None
+    realized_sample = len(realized_values)
     return {
         "signals": bucket["signals"],
         "decided": decided,
@@ -103,7 +163,16 @@ def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
         "unclassified": bucket["unclassified"],
         "win_rate_pct": round(wins / decided * 100, 2) if decided else None,
         "avg_planned_rr_net": round(sum(rr_values) / len(rr_values), 4) if rr_values else None,
-        "sample_sufficient": bucket["signals"] >= min_samples and decided >= min_samples,
+        "realized_net_r_sample": realized_sample,
+        "net_expectancy_r": round(sum(realized_values) / realized_sample, 4) if realized_sample else None,
+        "avg_realized_net_return_pct": round(sum(return_values) / len(return_values), 4) if return_values else None,
+        "profit_factor": round(profit_factor, 4) if profit_factor is not None else None,
+        "max_drawdown_r": round(max_drawdown_r, 4) if realized_sample else None,
+        "sample_sufficient": (
+            bucket["signals"] >= min_samples
+            and decided >= min_samples
+            and realized_sample >= min_samples
+        ),
         # Historical signal statistics alone must never unlock live execution.
         "live_trading_eligible": False,
     }
