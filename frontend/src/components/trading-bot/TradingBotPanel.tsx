@@ -1007,7 +1007,7 @@ export function TradingBotPanel() {
         body: JSON.stringify({
           public_key: publicKey.trim(),
           private_key: privateKey,
-          permissions: ["READ"],
+          permissions: allowWalletTransfer ? ["READ", "WALLET_TRANSFER"] : ["READ"],
         }),
         cache: "no-store",
       });
@@ -1254,10 +1254,22 @@ export function TradingBotPanel() {
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
                   <ShieldCheck className="h-3.5 w-3.5" /> دسترسی موردنیاز
                 </div>
-                برای این مرحله فقط مجوز <bdi className="font-mono text-white">READ</bdi> را روی API Key فعال کنید. مجوز معامله، برداشت یا انتقال وجه لازم نیست.
+                مجوز <bdi className="font-mono text-white">READ</bdi> برای مشاهده موجودی و موقعیت‌ها لازم است. مجوز معامله و برداشت خارجی هرگز برای این اتصال درخواست نمی‌شود.
+                <span className="mt-1 block">انتقال داخلی بین کیف‌پول‌های اسپات و تعهدی اختیاری است و فقط با تأیید جداگانه شما انجام می‌شود.</span>
                 <span className="mt-1 block">اگر محدودیت IP روی کلید فعال است، IP خروجی سرور API تریدمون باید در فهرست مجاز باشد.</span>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">راهنمای رسمی ساخت API Key</a>
               </div>
+              <label className="flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-[10px] leading-5 text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={allowWalletTransfer}
+                  onChange={(event) => setAllowWalletTransfer(event.target.checked)}
+                  className="mt-1 accent-[#d6ad60]"
+                />
+                <span>
+                  مجوز اختیاری <bdi className="font-mono text-amber-200">WALLET_TRANSFER</bdi> را فعال می‌کنم؛ فقط انتقال USDT بین کیف‌پول‌های داخلی اسپات و تعهدی، با تأیید مجدد در هر انتقال. برداشت به آدرس خارجی و معامله خودکار مجاز نمی‌شود.
+                </span>
+              </label>
               <Button type="submit" disabled={connecting || loading || !publicKey.trim() || !privateKey} className="h-10 w-full bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
                 {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
                 اعتبارسنجی و اتصال امن
