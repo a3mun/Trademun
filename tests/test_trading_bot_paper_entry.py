@@ -249,6 +249,8 @@ def test_confirmed_paper_short_entry_uses_sell_side_and_bid_depth(entry_db, monk
         "timeframe": "۱۵ دقیقه",
         "direction": "short",
         "regime": "range",
+        "strategy": "swing",
+        "risk_profile": "conservative",
         "confidence": 80,
         "price": 100.0,
         "stop_loss": 105.0,
