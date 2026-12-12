@@ -96,3 +96,38 @@ def test_adapter_maps_nobitex_pair_to_internal_ohlcv_ticker(monkeypatch):
     )
     assert calls == ["BTC-USD"]
     assert candle.symbol == "BTCUSDT"
+
+
+def test_catchup_returns_all_consecutive_closed_candles_after_watermark(monkeypatch):
+    idx = pd.to_datetime(
+        [
+            "2026-12-11T10:00:00Z",
+            "2026-12-11T10:05:00Z",
+            "2026-12-11T10:10:00Z",
+        ],
+        utc=True,
+    )
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    candles = market_data.get_closed_nobitex_candles_since(
+        "BTCUSDT",
+        "5m",
+        since=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
+    )
+    assert [candle.opened_at.minute for candle in candles] == [5, 10]
+    assert [candle.closed_at.minute for candle in candles] == [10, 15]
+
+
+def test_catchup_fails_closed_when_first_missing_candle_is_outside_cache(monkeypatch):
+    idx = pd.to_datetime(
+        ["2026-12-11T10:05:00Z", "2026-12-11T10:10:00Z"],
+        utc=True,
+    )
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    with pytest.raises(market_data.PaperMarketDataError, match="paper_market_data_gap_detected"):
+        market_data.get_closed_nobitex_candles_since(
+            "BTCUSDT",
+            "5m",
+            since=datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
+        )
