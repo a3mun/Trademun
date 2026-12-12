@@ -217,3 +217,59 @@ def test_worker_accepts_cost_rates_at_configured_upper_bounds():
     assert fee == Decimal("0.1")
     assert slippage == Decimal("0.05")
     assert renewal == Decimal("0")
+
+
+def test_worker_persists_safe_error_event_when_market_data_loader_fails(paper_worker_db):
+    import json
+    from api.models import TradingBotPaperEvent
+
+    paper, position_id = _seed_open_position(paper_worker_db)
+
+    def fail_loader(*args, **kwargs):
+        raise RuntimeError("sensitive exception text must not be persisted")
+
+    now = datetime(2026, 12, 12, 12, 34, tzinfo=timezone.utc)
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=fail_loader,
+        now=now,
+    )
+    assert stats["errors"] == 1
+    event = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == paper.user_id,
+            TradingBotPaperEvent.position_id == position_id,
+            TradingBotPaperEvent.event_type == "worker_error",
+        )
+    ).one()
+    payload = json.loads(event.payload_json)
+    assert payload["stage"] == "position_update"
+    assert payload["error_code"] == "RuntimeError"
+    assert "sensitive exception text" not in event.payload_json
+
+
+def test_worker_persists_cost_profile_block_event(paper_worker_db):
+    import json
+    from api.models import TradingBotPaperEvent
+
+    paper, _ = _seed_open_position(paper_worker_db)
+    paper.config_json = "{}"
+    paper_worker_db.add(paper)
+    paper_worker_db.commit()
+    now = datetime(2026, 12, 12, 12, 40, tzinfo=timezone.utc)
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: pytest.fail("blocked profile must not read market data"),
+        now=now,
+    )
+    assert stats["blocked_cost_profile"] == 1
+    event = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == paper.user_id,
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "worker_blocked",
+        )
+    ).one()
+    payload = json.loads(event.payload_json)
+    assert payload["stage"] == "cost_profile"
+    assert payload["error_code"] == "paper_execution_cost_profile_missing"
