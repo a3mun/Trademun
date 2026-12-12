@@ -115,3 +115,23 @@ def test_historical_planned_rr_below_threshold_blocks_candidate():
     )
     assert result["screenable_count"] == 0
     assert "historical_planned_rr_below_threshold" in result["blocked_candidates"][0]["screening_reasons"]
+
+
+def test_different_strategy_history_cannot_be_reused():
+    key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|scalp|conservative"
+    result = rank_opportunity_candidates(
+        [candidate()],
+        report({key: evidence()}),
+    )
+    assert result["screenable_count"] == 0
+    assert "insufficient_historical_sample" in result["blocked_candidates"][0]["screening_reasons"]
+
+
+def test_different_risk_profile_history_cannot_be_reused():
+    key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|aggressive"
+    result = rank_opportunity_candidates(
+        [candidate()],
+        report({key: evidence()}),
+    )
+    assert result["screenable_count"] == 0
+    assert "insufficient_historical_sample" in result["blocked_candidates"][0]["screening_reasons"]
