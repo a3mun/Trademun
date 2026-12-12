@@ -40,7 +40,7 @@ def rank_opportunity_candidates(
         raise ValueError("min_planned_rr_net must be positive")
 
     groups = (
-        signal_report.get("by", {}).get("symbol_timeframe_confidence_direction_regime", {})
+        signal_report.get("by", {}).get("symbol_timeframe_confidence_direction_regime_strategy_risk", {})
         if isinstance(signal_report, dict)
         else {}
     )
@@ -55,7 +55,12 @@ def rank_opportunity_candidates(
         confidence = _confidence_band(candidate.get("confidence"))
         direction = str(candidate.get("direction") or "unknown").strip().lower()
         regime = str(candidate.get("regime") or "unknown").strip().lower()
-        key = f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}"
+        strategy = str(candidate.get("strategy") or "unknown").strip().lower()
+        risk_profile = str(candidate.get("risk_profile") or "unknown").strip().lower()
+        key = (
+            f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|"
+            f"{strategy}|{risk_profile}"
+        )
         evidence = groups.get(key) if isinstance(groups, dict) else None
         evidence = evidence if isinstance(evidence, dict) else {}
 
@@ -70,6 +75,10 @@ def rank_opportunity_candidates(
             reasons.append("candidate_direction_unavailable")
         if not regime or regime == "unknown":
             reasons.append("candidate_regime_unavailable")
+        if strategy == "unknown":
+            reasons.append("candidate_strategy_unavailable")
+        if risk_profile not in {"conservative", "aggressive"}:
+            reasons.append("candidate_risk_profile_unavailable")
         if signals < min_group_samples or decided < min_group_samples:
             reasons.append("insufficient_historical_sample")
         if win_rate is None:
@@ -103,6 +112,8 @@ def rank_opportunity_candidates(
                 "group_key": key,
                 "direction": direction,
                 "regime": regime,
+                "strategy": strategy,
+                "risk_profile": risk_profile,
                 "signals": signals,
                 "decided": decided,
                 "wins": int(evidence.get("wins") or 0),
