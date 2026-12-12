@@ -339,6 +339,18 @@ def create_confirmed_paper_entry(
     if delegation_usage > delegation_limit:
         raise PaperEntryError("paper_account_delegation_capacity_exceeded")
 
+    duplicate_open = db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.user_id == user_id,
+            TradingBotPaperPosition.session_id == paper_session.id,
+            TradingBotPaperPosition.symbol == symbol,
+            TradingBotPaperPosition.timeframe == normalize_paper_timeframe(timeframe),
+            TradingBotPaperPosition.status == "open",
+        ).limit(1)
+    ).first()
+    if duplicate_open is not None:
+        raise PaperEntryError("paper_position_already_open")
+
     open_positions, trades_today, committed_margin = _open_position_totals(
         db, user_id=user_id, session_id=paper_session.id, now=current
     )
