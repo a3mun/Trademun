@@ -319,6 +319,7 @@ export function TradingBotPanel() {
   const [paperExecutionCosts, setPaperExecutionCosts] = useState<PaperExecutionCosts | null>(null);
   const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "", exit_slippage_pct: "" });
   const [paperExecutionCostSaving, setPaperExecutionCostSaving] = useState(false);
+  const [paperEntryLoading, setPaperEntryLoading] = useState<string | null>(null);
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
   const [paperRiskSettingsPersisted, setPaperRiskSettingsPersisted] = useState(false);
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
@@ -497,6 +498,41 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "ذخیره تنظیمات ریسک انجام نشد.");
     } finally { setPaperRiskSaving(false); }
+  };
+
+  const openPaperOpportunity = async (item: PaperOpportunity) => {
+    if (!token || !paperSession || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading) return;
+    if (!connection?.connected) {
+      setError("برای کنترل محدودیت حساب، ابتدا اتصال READ نوبیتکس را برقرار کنید.");
+      return;
+    }
+    const key = `${item.market_symbol}-${item.timeframe}`;
+    setPaperEntryLoading(key);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/positions/open`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          market_symbol: item.market_symbol,
+          timeframe: item.timeframe,
+          leverage: paperRiskSettings.max_leverage,
+          idempotency_key: crypto.randomUUID(),
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setNotice(payload.duplicate
+        ? "این درخواست قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد."
+        : "موقعیت آزمایشی پس از بررسی مجدد تحلیل، ریسک و عمق بازار ثبت شد؛ هیچ سفارش واقعی ارسال نشد.");
+      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperReport()]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ثبت موقعیت آزمایشی انجام نشد.");
+    } finally {
+      setPaperEntryLoading(null);
+    }
   };
 
   const previewPaperOpportunity = async (item: PaperOpportunity) => {
@@ -1129,7 +1165,10 @@ export function TradingBotPanel() {
                             <span className="text-[9px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
                             <span className="text-[9px] text-emerald-300">رتبه غربال‌گری {item.screening_score ?? "—"}</span>
                           </div>
-                          <div className="mt-2 flex justify-end"><Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[9px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه حجم با مدیریت ریسک</Button></div>
+                          <div className="mt-2 flex flex-wrap justify-end gap-2">
+                            <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[9px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه حجم با مدیریت ریسک</Button>
+                            <Button type="button" onClick={() => void openPaperOpportunity(item)} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading !== null} className="h-7 bg-[#c6a15b] px-2 text-[9px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت موقعیت آزمایشی</Button>
+                          </div>
                           {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && <p className="mt-1 text-right text-[9px] text-sky-200">پیش‌نمایش حجم در بخش مدیریت سرمایه نمایش داده شده است.</p>}
                           <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-4">
                             <span className="text-slate-400">اطمینان: <b className="text-white">{item.confidence}٪</b></span>
