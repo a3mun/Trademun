@@ -70,7 +70,7 @@ class NobitexWalletTransferRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     currency: str = Field(default="usdt", min_length=2, max_length=16)
-    amount: str = Field(min_length=1, max_length=48)
+    amount: str = Field(min_length=1, max_length=48, pattern=r"^\d{1,16}(\.\d{1,8})?$")
     source_wallet: Literal["spot", "margin"]
     destination_wallet: Literal["spot", "margin"]
     idempotency_key: str = Field(min_length=16, max_length=128)
