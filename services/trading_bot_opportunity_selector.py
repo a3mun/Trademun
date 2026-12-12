@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
-from services.trading_bot_signal_analytics import _confidence_band
+from services.trading_bot_signal_analytics import _confidence_band, normalize_signal_symbol
 
 DEFAULT_MIN_GROUP_SAMPLES = 20
 PRIOR_STRENGTH = 20.0
@@ -50,7 +50,7 @@ def rank_opportunity_candidates(
     for candidate in candidates:
         if not isinstance(candidate, dict):
             continue
-        symbol = str(candidate.get("ticker") or "").strip().upper()
+        symbol = normalize_signal_symbol(candidate.get("ticker"))
         timeframe = str(candidate.get("timeframe") or "").strip()
         confidence = _confidence_band(candidate.get("confidence"))
         direction = str(candidate.get("direction") or "unknown").strip().lower()
