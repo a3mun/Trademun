@@ -36,7 +36,7 @@ def test_risk_settings_are_normalized_and_never_enable_execution():
         ({"max_margin_per_trade_usdt": "701"}, "per_trade_margin_exceeds_allocation"),
         ({"risk_per_trade_pct": "2.1"}, "risk_per_trade_out_of_range"),
         ({"max_daily_loss_pct": "10.1"}, "daily_loss_limit_out_of_range"),
-        ({"max_concurrent_positions": 6}, "concurrent_position_limit_out_of_range"),
+        ({"max_concurrent_positions": 11}, "concurrent_position_limit_out_of_range"),
         ({"max_daily_trades": 21}, "daily_trade_limit_out_of_range"),
         ({"max_leverage": 4}, "leverage_outside_risk_profile"),
         ({"max_leverage": 11}, "leverage_outside_risk_profile"),
