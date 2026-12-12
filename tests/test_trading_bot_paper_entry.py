@@ -81,12 +81,12 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
     evidence = {
         "by": {
             "symbol_timeframe_confidence_direction_regime": {
-                "BTC-USD|۱۵ دقیقه|80-100|long|range": {
+                "BTCUSDT|۱۵ دقیقه|80-100|long|range": {
                     "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                     "expired": 0, "win_rate_pct": 60.0,
                     "avg_planned_rr_net": 2.0,
                 },
-                "BTC-USD|۱۵ دقیقه|80-100|short|range": {
+                "BTCUSDT|۱۵ دقیقه|80-100|short|range": {
                     "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                     "expired": 0, "win_rate_pct": 60.0,
                     "avg_planned_rr_net": 2.0,
