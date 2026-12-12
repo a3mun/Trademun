@@ -20,6 +20,8 @@ MARKETS_PATH = "/margin/markets/list"
 POOLS_PATH = "/liquidity-pools/list"
 HTTP_TIMEOUT_SECONDS = 5
 CACHE_TTL_SECONDS = 60
+# Nobitex margin leverage must never be displayed or accepted above this cap.
+MAX_NOBITEX_MARGIN_LEVERAGE = Decimal("10")
 
 _cache_lock = threading.Lock()
 _cache: dict[str, Any] = {"expires_at": 0.0, "payload": None}
@@ -153,7 +155,12 @@ def build_margin_market_catalog(
                 active = False
             else:
                 active = None
-        max_leverage = _decimal(metadata.get("maxLeverage"))
+        exchange_max_leverage = _decimal(metadata.get("maxLeverage"))
+        max_leverage = (
+            min(exchange_max_leverage, MAX_NOBITEX_MARGIN_LEVERAGE)
+            if exchange_max_leverage is not None and exchange_max_leverage > 0
+            else None
+        )
         renewal_fee = _decimal(metadata.get("positionFeeRate"))
         buy_fee = _decimal(metadata.get("buyPositionFeeRate"))
         sell_fee = _decimal(metadata.get("sellPositionFeeRate"))
@@ -259,7 +266,13 @@ def evaluate_user_delegation(
                 continue
             leverage = _decimal(entry.get("leverage"))
             limit = _decimal(entry.get("limit"))
-            if leverage is None or limit is None or leverage <= 0 or limit < 0:
+            if (
+                leverage is None
+                or limit is None
+                or leverage <= 0
+                or leverage > MAX_NOBITEX_MARGIN_LEVERAGE
+                or limit < 0
+            ):
                 continue
             normalized[side].append({
                 "leverage": str(leverage),
@@ -333,6 +346,9 @@ def validate_margin_leverage(
         return result
     if requested is None or requested <= 0:
         result["reason"] = "invalid_leverage"
+        return result
+    if requested > MAX_NOBITEX_MARGIN_LEVERAGE:
+        result["reason"] = "exceeds_nobitex_max_leverage"
         return result
     if market.get("user_delegation_verified") is not True:
         result["reason"] = "user_delegation_not_verified"
