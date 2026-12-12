@@ -589,14 +589,24 @@ def fetch_nobitex_history(
 
     try:
         timestamps = data.get("t", [])
-        opens = data.get("o", [])
-        highs = data.get("h", [])
-        lows = data.get("l", [])
-        closes = data.get("c", [])
-        volumes = data.get("v", [])
-
-        if not timestamps or len(timestamps) < 2:
+        if not isinstance(timestamps, list) or len(timestamps) < 2:
             return None
+
+        def align_series(values):
+            # UDF arrays can be truncated independently. Align every OHLCV
+            # series to the timestamp axis instead of discarding the whole
+            # symbol/timeframe because one response array is shorter.
+            if not isinstance(values, list):
+                values = []
+            aligned = list(values[:len(timestamps)])
+            aligned.extend([None] * (len(timestamps) - len(aligned)))
+            return aligned
+
+        opens = align_series(data.get("o"))
+        highs = align_series(data.get("h"))
+        lows = align_series(data.get("l"))
+        closes = align_series(data.get("c"))
+        volumes = align_series(data.get("v"))
 
         df = pd.DataFrame(
             {
