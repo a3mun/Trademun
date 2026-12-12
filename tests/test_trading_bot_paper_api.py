@@ -30,6 +30,17 @@ def test_user_can_start_and_read_paper_session_without_live_execution(monkeypatc
     assert fetched.status_code == 200
     assert fetched.json()["session"]["id"] == payload["session"]["id"]
     assert "private_key" not in fetched.text
+
+    from sqlmodel import select
+    from api.models import TradingBotPaperEvent
+    started = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.session_id == payload["session"]["id"],
+            TradingBotPaperEvent.event_type == "paper_session_started",
+        )
+    ).one()
+    assert json.loads(started.payload_json)["execution_authorized"] is False
     db.close()
     engine.dispose()
 
@@ -90,6 +101,17 @@ def test_paper_session_stop_and_open_position_guard(monkeypatch):
     blocked = client.post(f"/trading-bot/paper/session/{paper.id}/stop")
     assert blocked.status_code == 200
     assert blocked.json()["session"]["status"] == "stopped"
+
+    from sqlmodel import select
+    from api.models import TradingBotPaperEvent
+    stopped_event = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "paper_session_stopped",
+        )
+    ).one()
+    assert json.loads(stopped_event.payload_json)["status"] == "stopped"
 
     another = create_paper_session(db, user_id=user.id, initial_equity="100")
     db.add(TradingBotPaperPosition(
