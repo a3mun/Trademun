@@ -126,7 +126,15 @@ def _open_position_totals(
 
     tehran_start = datetime.combine(now.astimezone(_TEHRAN).date(), time.min, tzinfo=_TEHRAN)
     utc_start = tehran_start.astimezone(timezone.utc)
-    trades_today = sum(1 for row in rows if row.opened_at and row.opened_at >= utc_start)
+    trades_today = 0
+    for row in rows:
+        opened_at = row.opened_at
+        if opened_at is None:
+            continue
+        if opened_at.tzinfo is None or opened_at.utcoffset() is None:
+            opened_at = opened_at.replace(tzinfo=timezone.utc)
+        if opened_at >= utc_start:
+            trades_today += 1
     return len(open_rows), trades_today, committed
 
 
