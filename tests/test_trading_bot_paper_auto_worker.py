@@ -18,6 +18,7 @@ def auto_db():
     SQLModel.metadata.create_all(engine)
     with Session(engine) as db:
         db.add(User(id=931, phone="09120000931", is_active=True))
+        db.add(User(id=932, phone="09120000932", is_active=True))
         db.commit()
         yield db
     engine.dispose()
@@ -172,3 +173,46 @@ def test_auto_worker_ignores_inactive_user(auto_db, monkeypatch):
     )
     assert stats["enabled"] == 0
     assert stats["created"] == 0
+
+
+def test_auto_worker_round_robins_sessions_when_first_has_no_candidate(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+    first = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+    )
+    create_paper_session(
+        auto_db, user_id=932, initial_equity="1000", config=_config(True)
+    )
+    auto_db.add(TradingBotPaperPosition(
+        user_id=931,
+        session_id=first.id,
+        symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        side="long",
+        status="open",
+        state_json="{}",
+    ))
+    auto_db.commit()
+    candidate = {
+        "ticker": "BTC-USD",
+        "market_symbol": "BTCUSDT",
+        "timeframe": "۱۵ دقیقه",
+        "direction": "long",
+        "analysis_fingerprint": "round-robin",
+    }
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
+    calls = []
+
+    def fake_create(db, **kwargs):
+        calls.append(kwargs["user_id"])
+        return {"created": True, "duplicate": False}
+
+    monkeypatch.setattr(worker, "create_confirmed_paper_entry", fake_create)
+    now = datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    first_stats = process_paper_auto_entries(auto_db, max_sessions=1, now=now)
+    second_stats = process_paper_auto_entries(auto_db, max_sessions=1, now=now)
+    assert first_stats["blocked"] == 1
+    assert second_stats["created"] == 1
+    assert calls == [932]
