@@ -373,6 +373,31 @@ def create_internal_wallet_transfer(
             },
         )
 
+    # Serialize transfer creation per user on databases supporting row locks.
+    session.exec(
+        _select(User).where(User.id == user.id).with_for_update()
+    ).first()
+    unresolved = session.exec(
+        _select(TradingBotWalletTransfer)
+        .where(
+            TradingBotWalletTransfer.user_id == user.id,
+            TradingBotWalletTransfer.status.in_(["pending", "unknown"]),
+        )
+        .order_by(TradingBotWalletTransfer.id.desc())
+        .limit(1)
+    ).first()
+    if unresolved is not None:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_requires_reconciliation",
+                "status": unresolved.status,
+                "transfer_id": unresolved.id,
+                "error_code": unresolved.error_code,
+                "retry_allowed": False,
+            },
+        )
+
     row = TradingBotWalletTransfer(
         user_id=user.id,
         event_key=body.idempotency_key,
