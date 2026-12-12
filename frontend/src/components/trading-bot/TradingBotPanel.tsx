@@ -1220,6 +1220,107 @@ export function TradingBotPanel() {
                   قطع اتصال
                 </Button>
               </div>
+              {connection.permissions?.includes("WALLET_TRANSFER") ? (
+                <div className="space-y-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.035] p-3">
+                  <div>
+                    <h4 className="text-[11px] font-bold text-amber-100">انتقال داخلی بین کیف‌پول‌ها</h4>
+                    <p className="mt-1 text-[9px] leading-5 text-slate-400">فقط USDT بین اسپات و تعهدی حساب خودتان؛ هیچ برداشت خارجی یا انتقال خودکار انجام نمی‌شود.</p>
+                  </div>
+                  {transferPendingReconciliation ? (
+                    <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.08] p-3 text-[10px] leading-6 text-amber-100">
+                      یک انتقال با نتیجه نامشخص یا در انتظار تطبیق ثبت شده است. درخواست جدید مسدود است؛ ابتدا موجودی و سابقه نوبیتکس را بررسی کنید. همان درخواست را دوباره ارسال نکنید.
+                    </div>
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[9px] text-slate-400">کیف‌پول مبدأ</label>
+                        <select
+                          value={transferSource}
+                          onChange={(event) => setTransferSource(event.target.value as "spot" | "margin")}
+                          className="h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-[10px] text-white"
+                        >
+                          <option value="spot">اسپات</option>
+                          <option value="margin">تعهدی</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[9px] text-slate-400">کیف‌پول مقصد</label>
+                        <div className="flex h-9 items-center rounded-lg border border-white/10 bg-[#09131d] px-2 text-[10px] text-slate-300">
+                          {transferSource === "spot" ? "تعهدی" : "اسپات"}
+                        </div>
+                      </div>
+                      <div>
+                        <label htmlFor="bot-transfer-amount" className="mb-1 block text-[9px] text-slate-400">مبلغ انتقال (USDT)</label>
+                        <Input
+                          id="bot-transfer-amount"
+                          value={transferAmount}
+                          onChange={(event) => setTransferAmount(event.target.value)}
+                          inputMode="decimal"
+                          dir="ltr"
+                          placeholder="10.00"
+                          className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="bot-transfer-confirmation" className="mb-1 block text-[9px] text-slate-400">برای تأیید بنویسید: انتقال داخلی</label>
+                        <Input
+                          id="bot-transfer-confirmation"
+                          value={transferConfirmationPhrase}
+                          onChange={(event) => setTransferConfirmationPhrase(event.target.value)}
+                          autoComplete="off"
+                          className="h-9 border-white/10 bg-[#09131d] text-xs text-white"
+                          placeholder="انتقال داخلی"
+                        />
+                      </div>
+                      <label className="sm:col-span-2 flex items-start gap-2 text-[9px] leading-5 text-slate-400">
+                        <input
+                          type="checkbox"
+                          checked={transferConfirmed}
+                          onChange={(event) => setTransferConfirmed(event.target.checked)}
+                          className="mt-1 accent-[#d6ad60]"
+                        />
+                        مبلغ و جهت انتقال را بررسی کرده‌ام و این انتقال داخلی را شخصاً تأیید می‌کنم.
+                      </label>
+                      {transferSource === "margin" && positions.length > 0 && (
+                        <p className="sm:col-span-2 text-[9px] text-amber-200">به دلیل وجود موقعیت تعهدی باز، انتقال از تعهدی به اسپات توسط سرور مسدود خواهد شد.</p>
+                      )}
+                      <Button
+                        type="button"
+                        onClick={() => void handleWalletTransfer()}
+                        disabled={transferLoading || !transferAmount.trim() || !transferConfirmed || transferConfirmationPhrase.trim() !== "انتقال داخلی"}
+                        className="sm:col-span-2 h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]"
+                      >
+                        {transferLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                        تأیید و انتقال داخلی USDT
+                      </Button>
+                    </div>
+                  )}
+                  <div className="border-t border-white/[0.07] pt-2">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[9px] font-semibold text-slate-300">تاریخچه انتقال‌ها</span>
+                      <button type="button" onClick={() => void loadTransferHistory()} disabled={transferHistoryLoading} className="text-[9px] text-slate-400 hover:text-white">بروزرسانی</button>
+                    </div>
+                    {transferHistory.length === 0
+                      ? <p className="text-[9px] text-slate-500">هنوز انتقالی ثبت نشده است.</p>
+                      : <div className="space-y-1.5">
+                          {transferHistory.slice(0, 5).map((item) => (
+                            <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.025] px-2.5 py-2 text-[9px]">
+                              <span className="font-mono text-slate-200" dir="ltr">{item.amount} USDT</span>
+                              <span className="text-slate-400">{item.source_wallet === "spot" ? "اسپات" : "تعهدی"} ← {item.destination_wallet === "spot" ? "اسپات" : "تعهدی"}</span>
+                              <span className={item.status === "completed" ? "text-emerald-300" : item.status === "failed" ? "text-rose-300" : "text-amber-200"}>
+                                {item.status === "completed" ? "پذیرفته‌شده" : item.status === "failed" ? "ناموفق" : item.status === "unknown" ? "نیازمند تطبیق" : "در انتظار"}
+                              </span>
+                              <time className="text-slate-500" dir="ltr">{item.created_at ? new Date(item.created_at).toLocaleString("fa-IR") : "—"}</time>
+                            </div>
+                          ))}
+                        </div>}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 text-[9px] leading-5 text-slate-500">
+                  اتصال فعلی فقط مجوز READ دارد. برای فعال‌کردن انتقال داخلی، اتصال را قطع و هنگام اتصال مجدد گزینه WALLET_TRANSFER را آگاهانه انتخاب کنید. این مجوز برداشت خارجی ایجاد نمی‌کند.
+                </div>
+              )}
             </div>
           ) : (
             <form onSubmit={handleConnect} className="space-y-3">
