@@ -176,7 +176,10 @@ def persist_paper_update(
     state = _position_payload(update.position)
     position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
     position_unrealized = _decimal(
-        update.unrealized_gross_pnl - update.unrealized_exit_fee, "unrealized_pnl"
+        update.unrealized_gross_pnl
+        - update.unrealized_exit_fee
+        - update.position.entry_fee_remaining,
+        "unrealized_pnl",
     )
     position_net_equity = _decimal(update.net_equity_pnl, "net_equity_pnl")
     if row is not None and entry_fill is not None:
