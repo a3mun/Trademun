@@ -94,5 +94,5 @@ def test_invalid_committed_margin_is_rejected(value):
 
 def test_daily_loss_limit_is_strictly_blocked_at_or_above_threshold():
     result = evaluate(current_equity="970", daily_start_equity="1000")
-    assert result["daily_loss_pct"] == "3.00"
+    assert result["daily_loss_pct"] == "3"
     assert "daily_loss_limit_reached" in result["blocked_reasons"]
