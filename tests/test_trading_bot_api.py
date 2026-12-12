@@ -579,7 +579,12 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     from unittest.mock import patch
 
     client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    rate_limit_calls = []
+    def guarded_rate_limit(*args, **kwargs):
+        rate_limit_calls.append(args[0] if args else "unknown")
+        if len(rate_limit_calls) > 1:
+            raise AssertionError("cached opportunity scans must not consume the fresh-scan rate limit")
+    monkeypatch.setattr(trading_bot, "rate_limit", guarded_rate_limit)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     paper = TradingBotPaperSession(
         user_id=user.id,
@@ -621,6 +626,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert cached_response.json()["cached"] is True
     assert cached_response.json()["analysis_diagnostics"] == payload["analysis_diagnostics"]
     assert len(calls) == 6  # the second request reuses the saved scan
+    assert len(rate_limit_calls) == 1
     assert len(payload["analysis_diagnostics"]) == 12
     assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
     assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
