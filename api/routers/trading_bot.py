@@ -266,6 +266,189 @@ def get_active_margin_positions(
     }
 
 
+@router.get("/account/transfers")
+def get_wallet_transfer_history(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return only this user's internal spot/margin transfer audit records."""
+    rate_limit_for(request, "trading_bot_transfer_history_ip", limit=12, window_sec=3600)
+    rate_limit(f"trading_bot_transfer_history_user:{user.id}", limit=6, window_sec=60)
+    rows = session.exec(
+        _select(TradingBotWalletTransfer)
+        .where(TradingBotWalletTransfer.user_id == user.id)
+        .order_by(TradingBotWalletTransfer.id.desc())
+        .limit(50)
+    ).all()
+    return {
+        "ok": True,
+        "transfers": [{
+            "id": row.id,
+            "currency": row.currency.upper(),
+            "amount": row.amount,
+            "source_wallet": row.source_wallet,
+            "destination_wallet": row.destination_wallet,
+            "status": row.status,
+            "error_code": row.error_code,
+            "exchange_transfer_id": row.exchange_transfer_id,
+            "reconciled": row.reconciled,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        } for row in rows],
+    }
+
+
+@router.post("/account/transfers")
+def create_internal_wallet_transfer(
+    body: NobitexWalletTransferRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Execute one explicitly confirmed, idempotent USDT transfer between own wallets."""
+    rate_limit_for(request, "trading_bot_transfer_ip", limit=3, window_sec=3600)
+    rate_limit(f"trading_bot_transfer_user:{user.id}", limit=2, window_sec=3600)
+
+    if body.confirmed is not True or body.confirmation_phrase != "انتقال داخلی":
+        raise HTTPException(status_code=422, detail="explicit_transfer_confirmation_required")
+    if body.currency.strip().lower() != "usdt":
+        raise HTTPException(status_code=422, detail="only_usdt_internal_transfer_supported")
+    if body.source_wallet == body.destination_wallet:
+        raise HTTPException(status_code=422, detail="same_wallet_transfer_not_allowed")
+    if not all(char.isalnum() or char in "-_." for char in body.idempotency_key):
+        raise HTTPException(status_code=422, detail="invalid_idempotency_key")
+    try:
+        amount = Decimal(body.amount)
+    except (InvalidOperation, TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="invalid_transfer_amount") from None
+    if not amount.is_finite() or amount <= 0:
+        raise HTTPException(status_code=422, detail="invalid_transfer_amount")
+    normalized_amount = format(amount.normalize(), "f")
+
+    existing = session.exec(
+        _select(TradingBotWalletTransfer).where(
+            TradingBotWalletTransfer.user_id == user.id,
+            TradingBotWalletTransfer.event_key == body.idempotency_key,
+        )
+    ).first()
+    if existing is not None:
+        if existing.status == "completed":
+            return {
+                "ok": True,
+                "duplicate": True,
+                "transfer": {
+                    "id": existing.id,
+                    "status": existing.status,
+                    "currency": existing.currency.upper(),
+                    "amount": existing.amount,
+                    "source_wallet": existing.source_wallet,
+                    "destination_wallet": existing.destination_wallet,
+                    "exchange_transfer_id": existing.exchange_transfer_id,
+                    "reconciled": existing.reconciled,
+                },
+            }
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_requires_reconciliation",
+                "status": existing.status,
+                "transfer_id": existing.id,
+                "error_code": existing.error_code,
+                "retry_allowed": False,
+            },
+        )
+
+    row = TradingBotWalletTransfer(
+        user_id=user.id,
+        event_key=body.idempotency_key,
+        currency="usdt",
+        amount=normalized_amount,
+        source_wallet=body.source_wallet,
+        destination_wallet=body.destination_wallet,
+        status="pending",
+        reconciled=False,
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+
+    try:
+        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
+        exchange_result = client.transfer_between_wallets(
+            currency="usdt",
+            amount=normalized_amount,
+            source=body.source_wallet,
+            destination=body.destination_wallet,
+            confirmed=True,
+        )
+    except NobitexTransferOutcomeUnknown as exc:
+        row.status = "unknown"
+        row.error_code = str(exc)[:96]
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_outcome_unknown_reconcile_before_retry",
+                "transfer_id": row.id,
+                "retry_allowed": False,
+            },
+        ) from None
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        row.status = "failed"
+        row.error_code = str(exc)[:96]
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        _raise_credential_error(exc)
+    except Exception:
+        row.status = "unknown"
+        row.error_code = "transfer_outcome_unknown_reconcile_before_retry"
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        logger.error(
+            "[TradingBot] Internal transfer outcome unknown (user_id=%s, transfer_id=%s)",
+            user.id, row.id,
+        )
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_outcome_unknown_reconcile_before_retry",
+                "transfer_id": row.id,
+                "retry_allowed": False,
+            },
+        ) from None
+
+    exchange_id = exchange_result.get("id", exchange_result.get("transferId"))
+    row.status = "completed"
+    row.error_code = None
+    row.exchange_transfer_id = (
+        str(exchange_id)[:96] if exchange_id is not None else None
+    )
+    row.updated_at = datetime.now(timezone.utc)
+    session.add(row)
+    session.commit()
+    mark_nobitex_verified(session, user_id=user.id)
+    return {
+        "ok": True,
+        "duplicate": False,
+        "transfer": {
+            "id": row.id,
+            "status": row.status,
+            "currency": row.currency.upper(),
+            "amount": row.amount,
+            "source_wallet": row.source_wallet,
+            "destination_wallet": row.destination_wallet,
+            "exchange_transfer_id": row.exchange_transfer_id,
+            "reconciled": row.reconciled,
+            "reconciliation_required": True,
+        },
+    }
+
+
 @router.get("/account/margin-markets")
 def get_margin_market_capabilities(
     request: Request,
