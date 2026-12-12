@@ -248,7 +248,18 @@ def process_open_paper_positions(
                                 and candle_close - candle.opened_at == timedelta(seconds=_interval_seconds(row.timeframe))
                                 and candle_close.astimezone(timezone.utc) <= watermark
                             ):
-                                stats["duplicates"] += 1
+                                try:
+                                    position_state = json.loads(row.state_json or "{}")
+                                except (TypeError, json.JSONDecodeError):
+                                    position_state = {}
+                                has_processed_candle = (
+                                    isinstance(position_state, dict)
+                                    and position_state.get("last_candle_closed_at") is not None
+                                )
+                                if candle_close.astimezone(timezone.utc) < watermark or has_processed_candle:
+                                    stats["duplicates"] += 1
+                                else:
+                                    stats["skipped"] += 1
                                 continue
                         except (AttributeError, TypeError, ValueError):
                             pass
@@ -335,11 +346,7 @@ def process_open_paper_positions(
                         if _position_candle_watermark(row) < candle_closed_at:
                             raise PaperWorkerError("duplicate_candle_without_watermark_advance")
             except PaperWorkerError as exc:
-                if str(exc) in {
-                    "invalid_or_stale_closed_candle",
-                    "paper_market_data_gap_detected",
-                    "latest_closed_candle_stale",
-                }:
+                if str(exc) == "invalid_or_stale_closed_candle":
                     stats["skipped"] += 1
                 else:
                     stats["errors"] += 1
