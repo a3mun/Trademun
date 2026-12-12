@@ -630,7 +630,8 @@ def disconnect_nobitex(
 # ── Paper Trading session controls (simulation only; no exchange order path) ──
 
 from sqlmodel import select as _select
-from api.models import TradingBotPaperFill, TradingBotPaperSession, TradingBotPaperPosition, TradingBotPaperEvent, TradingBotWalletTransfer
+from api.models import TradingBotPaperFill, TradingBotPaperSession, TradingBotPaperPosition, TradingBotPaperEvent, TradingBotWalletTransfer, TradingBotPaperCostEvent
+from services.trading_bot_paper_cost_ledger import list_user_paper_cost_events
 from services.trading_bot_paper_persistence import (
     PaperPersistenceError,
     create_paper_session,
@@ -941,6 +942,72 @@ def get_paper_event_history(
         "events": events,
         "has_more": has_more,
         "next_before_id": rows[-1].id if has_more and rows else None,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/cost-events")
+def get_paper_cost_ledger(
+    session_id: int,
+    request: Request,
+    limit: int = 50,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return tenant-scoped immutable cost evidence; no PnL posting occurs here."""
+    rate_limit(request, f"trading_bot_paper_cost_events_user:{user.id}", limit=30, window_sec=60)
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="invalid_limit")
+
+    owner_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user.id,
+        )
+    ).first()
+    if owner_session is None:
+        raise HTTPException(status_code=404, detail="paper_session_not_found")
+
+    rows = list_user_paper_cost_events(
+        session, user_id=user.id, session_id=session_id, limit=limit
+    )
+    events = []
+    for row in rows:
+        try:
+            evidence = json.loads(row.evidence_json or "{}")
+            if not isinstance(evidence, dict):
+                evidence = {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            evidence = {"evidence_unavailable": True}
+        events.append({
+            "id": row.id,
+            "position_id": row.position_id,
+            "event_kind": row.event_kind,
+            "cost_type": row.cost_type,
+            "amount": row.amount,
+            "currency": row.currency,
+            "source": row.source,
+            "verification_reference": row.verification_reference,
+            "occurred_at": row.occurred_at.isoformat() if row.occurred_at else None,
+            "observed_at": row.observed_at.isoformat() if row.observed_at else None,
+            "evidence": evidence,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+        })
+
+    snapshots = sum(1 for row in rows if row.event_kind == "evidence_snapshot")
+    charges = sum(1 for row in rows if row.event_kind == "verified_charge")
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "events": events,
+        "summary": {
+            "returned_count": len(events),
+            "snapshot_count": snapshots,
+            "charge_count": charges,
+            "has_verified_charge_records": charges > 0,
+            "reconciliation_required": charges > 0,
+        },
+        "pnl_posting_enabled": False,
         "execution_authorized": False,
     }
 
