@@ -168,7 +168,7 @@ def read_daily_paper_baseline(
             "paper_auto_entry_enabled": config.get("paper_auto_entry_enabled") is True,
         }
     baseline = _positive_amount(today.get("equity_usdt"), "daily_start_equity")
-    current = _positive_amount(row.current_equity, "current_equity")
+    current = _nonnegative_amount(row.current_equity, "current_equity")
     change = current - baseline
     loss_pct = max(Decimal("0"), -change / baseline * Decimal("100"))
     return {
