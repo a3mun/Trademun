@@ -170,4 +170,5 @@ def read_daily_paper_baseline(
         "daily_change_pct": format(change / baseline * Decimal("100"), "f"),
         "daily_loss_pct": format(loss_pct.normalize(), "f"),
         "baseline_captured_at": str(today.get("captured_at") or ""),
+        "paper_kill_switch_active": kill_switch_active,
     }
