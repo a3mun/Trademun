@@ -180,6 +180,26 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
     assert payload["ranked_candidates"][0]["market_symbol"] == "BTCUSDT"
     assert payload["execution_authorized"] is False
     assert payload["ranked_candidates"][0]["execution_authorized"] is False
+    from api.models import TradingBotPaperEvent
+    import json
+    event = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.session_id == payload["session_id"],
+            TradingBotPaperEvent.event_type == "opportunity_scan",
+        )
+    ).one()
+    audit = json.loads(event.payload_json)
+    assert audit["candidate_count"] == 1
+    assert audit["screenable_count"] == 1
+    assert audit["ranked_candidates"][0]["market_symbol"] == "BTCUSDT"
+    assert audit["execution_authorized"] is False
+    timeline = client.get(
+        "/trading-bot/paper/events",
+        params={"session_id": payload["session_id"], "limit": 10},
+    )
+    assert timeline.status_code == 200
+    assert timeline.json()["events"][0]["event_type"] == "opportunity_scan"
     db.close()
     engine.dispose()
 
