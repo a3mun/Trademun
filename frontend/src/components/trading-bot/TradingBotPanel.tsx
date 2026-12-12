@@ -1163,7 +1163,7 @@ export function TradingBotPanel() {
                 {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} className="h-9 text-xs">توقف نشست</Button>}
               </div>
             </div>
-            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">ورود خودکار هنوز غیرفعال است. این بخش فقط محدودیت‌های ریسک و حجم پیشنهادی را محاسبه می‌کند؛ هیچ موقعیتی ایجاد نمی‌شود.</p>}
+            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">ورود خودکار غیرفعال است؛ موقعیت آزمایشی فقط با تأیید شما و پس از بررسی دوباره تحلیل، ریسک و عمق بازار ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود.</p>}
             {paperSession.status === "active" && (
               <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
