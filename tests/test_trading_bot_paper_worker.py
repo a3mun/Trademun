@@ -275,7 +275,7 @@ def test_worker_persists_cost_profile_block_event(paper_worker_db):
     assert payload["error_code"] == "paper_execution_cost_profile_missing"
 
 
-def test_worker_closes_position_at_60_day_expiry(paper_worker_db):
+def test_worker_closes_position_at_30_day_expiry(paper_worker_db):
     from api.models import TradingBotPaperFill
 
     _, position_id = _seed_open_position(paper_worker_db)
@@ -283,7 +283,7 @@ def test_worker_closes_position_at_60_day_expiry(paper_worker_db):
     row = paper_worker_db.exec(
         select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
     ).one()
-    row.opened_at = candle.closed_at - timedelta(days=60)
+    row.opened_at = candle.closed_at - timedelta(days=30)
     paper_worker_db.add(row)
     paper_worker_db.commit()
 
@@ -304,13 +304,13 @@ def test_worker_closes_position_at_60_day_expiry(paper_worker_db):
     assert fills[-1].reason == "expired"
 
 
-def test_worker_does_not_expire_position_one_second_before_60_day_limit(paper_worker_db):
+def test_worker_does_not_expire_position_one_second_before_30_day_limit(paper_worker_db):
     _, position_id = _seed_open_position(paper_worker_db)
     candle = _candle(high="102", low="99", close="101")
     row = paper_worker_db.exec(
         select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
     ).one()
-    row.opened_at = candle.closed_at - timedelta(days=60) + timedelta(seconds=1)
+    row.opened_at = candle.closed_at - timedelta(days=30) + timedelta(seconds=1)
     paper_worker_db.add(row)
     paper_worker_db.commit()
 
