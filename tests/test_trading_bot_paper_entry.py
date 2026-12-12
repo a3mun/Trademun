@@ -267,7 +267,7 @@ def test_confirmed_paper_short_entry_uses_sell_side_and_bid_depth(entry_db, monk
     assert result["created"] is True
     assert result["side"] == "short"
     assert Decimal(result["entry_price"]) < Decimal("100")
-    assert result["stop_loss"] == "105"
+    assert Decimal(result["stop_loss"]) == Decimal("105")
 
 
 def test_entry_guard_counts_existing_sqlite_position_with_naive_db_timestamp(entry_db, monkeypatch):
