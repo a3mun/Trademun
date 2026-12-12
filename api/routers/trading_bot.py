@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlmodel import Session
 
 from api.auth import get_current_user
+from api.config import settings
 from api.database import get_session
 from api.deps import rate_limit, rate_limit_for
 from api.models import User
@@ -283,6 +284,7 @@ def get_wallet_transfer_history(
     ).all()
     return {
         "ok": True,
+        "enabled": settings.TRADING_BOT_INTERNAL_TRANSFERS_ENABLED is True,
         "transfers": [{
             "id": row.id,
             "currency": row.currency.upper(),
@@ -310,6 +312,8 @@ def create_internal_wallet_transfer(
     rate_limit_for(request, "trading_bot_transfer_ip", limit=3, window_sec=3600)
     rate_limit(f"trading_bot_transfer_user:{user.id}", limit=2, window_sec=3600)
 
+    if settings.TRADING_BOT_INTERNAL_TRANSFERS_ENABLED is not True:
+        raise HTTPException(status_code=503, detail="internal_wallet_transfers_not_enabled")
     if body.confirmed is not True or body.confirmation_phrase != "انتقال داخلی":
         raise HTTPException(status_code=422, detail="explicit_transfer_confirmation_required")
     if body.currency.strip().lower() != "usdt":
