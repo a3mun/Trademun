@@ -70,6 +70,11 @@ class PaperUpdate:
 
 
 def _validate_position(position: PaperPosition) -> None:
+    if (
+        not isinstance(position.move_stop_to_breakeven_after_tp1, bool)
+        or not isinstance(position.breakeven_activated, bool)
+    ):
+        raise PaperTradeError("invalid_breakeven_stop_state")
     if position.side not in VALID_SIDES:
         raise PaperTradeError("invalid_side")
     if position.entry_price <= ZERO or position.quantity <= ZERO:
