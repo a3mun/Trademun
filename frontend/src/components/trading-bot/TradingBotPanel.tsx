@@ -226,6 +226,8 @@ type PaperOpportunityResult = {
   screenable_count: number;
   blocked_count: number;
   analysis_errors: { symbol: string; reason: string }[];
+  analysis_attempt_count: number;
+  analysis_diagnostics: { symbol: string; timeframe: string; reason: string }[];
   execution_authorized: false;
 };
 
@@ -321,6 +323,24 @@ function errorText(detail: unknown): string {
     return "ورود آزمایشی به‌دلیل عبور نکردن از کنترل‌های ریسک مسدود شد: " + code.slice("paper_entry_blocked:".length);
   }
   return messages[code] || "عملیات انجام نشد. اطلاعات اتصال و دسترسی API را بررسی کنید.";
+}
+
+
+function analysisReasonLabel(reason: string): string {
+  const labels: Record<string, string> = {
+    analysis_unavailable: "تحلیل یا داده این بازه در دسترس نبود",
+    wrong_source: "داده از منبع درخواستی نوبیتکس نبود",
+    fallback_data: "داده جایگزین استفاده شده بود و پذیرفته نشد",
+    invalid_confidence: "مقدار اطمینان تحلیل معتبر نبود",
+    no_directional_signal: "سیگنال جهت‌دار خرید یا فروش وجود نداشت",
+    not_worthwhile_after_costs: "نسبت فرصت پس از هزینه‌ها مناسب نبود",
+    timeframe_not_viable: "تایم‌فریم از فیلتر اعتبار عبور نکرد",
+    invalid_trade_levels: "قیمت ورود، حدضرر یا هدف معتبر نبود",
+    non_positive_net_rr: "نسبت سود به زیان خالص مثبت نبود",
+    invalid_long_geometry: "چیدمان قیمت ورود، حدضرر و هدف برای خرید نامعتبر بود",
+    invalid_short_geometry: "چیدمان قیمت ورود، حدضرر و هدف برای فروش نامعتبر بود",
+  };
+  return labels[reason] || reason;
 }
 
 function displayAmount(value: string | null, maxFractionDigits = 3): string {
@@ -1866,9 +1886,25 @@ export function TradingBotPanel() {
                         </div>
                       ))}
                     </div>
-                  ) : <p className="mt-3 text-[10px] text-slate-500">فعلاً فرصتی با حداقل شواهد تاریخی لازم پیدا نشد.</p>}
+                  ) : <p className="mt-3 text-[10px] text-slate-500">{paperOpportunities.candidate_count === 0 ? "در این اسکن هیچ سیگنال قابل‌قبولی از تحلیل‌گر دریافت نشد؛ علت هر بررسی در گزارش زیر آمده است." : "سیگنال‌های تولیدشده از فیلتر شواهد تاریخی و کیفیت عبور نکردند."}</p>}
+                  {paperOpportunities.analysis_diagnostics.length > 0 && (
+                    <div className="mt-3 rounded-lg border border-white/[0.07] bg-black/10 p-2">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <p className="text-[9px] font-bold text-slate-300">گزارش تشخیصی تحلیل</p>
+                        <span className="text-[9px] text-slate-500">{paperOpportunities.analysis_diagnostics.length} مورد از {paperOpportunities.analysis_attempt_count} بررسی</span>
+                      </div>
+                      <div className="max-h-52 space-y-1 overflow-y-auto">
+                        {paperOpportunities.analysis_diagnostics.map((item, index) => (
+                          <div key={`${item.symbol}-${item.timeframe}-${index}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/[0.04] py-1 last:border-0">
+                            <span className="font-mono text-[9px] text-slate-300" dir="ltr">{item.symbol} · {item.timeframe}</span>
+                            <span className="text-[9px] text-amber-200/80">{analysisReasonLabel(item.reason)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <p className="mt-2 text-[9px] leading-5 text-amber-200/70">رتبه فقط شاخص غربال‌گری است، نه احتمال سود یا تضمین بازدهی. با انتخاب «ثبت موقعیت آزمایشی»، تحلیل، محدودیت حساب، عمق بازار و ریسک دوباره بررسی می‌شود؛ هیچ سفارش واقعی ارسال نمی‌شود.</p>
-                  {paperOpportunities.analysis_errors.length > 0 && <p className="mt-1 text-[9px] text-slate-500">تحلیل ناموفق: {paperOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
+                  {paperOpportunities.analysis_errors.length > 0 && <p className="mt-1 text-[9px] text-slate-500">خطای کلی تحلیل: {paperOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
                 </>
               ) : <p className="mt-3 text-[10px] text-slate-500">برای مشاهده فرصت‌های غربال‌شده، دکمه بررسی فرصت‌ها را بزنید.</p>}
             </div>
