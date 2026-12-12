@@ -344,6 +344,7 @@ export function TradingBotPanel() {
   const [paperExecutionCostSaving, setPaperExecutionCostSaving] = useState(false);
   const [paperEntryLoading, setPaperEntryLoading] = useState<string | null>(null);
   const [paperDailyRisk, setPaperDailyRisk] = useState<PaperDailyRiskStatus | null>(null);
+  const [paperKillSwitchSaving, setPaperKillSwitchSaving] = useState(false);
   const paperEntryRequests = useRef(new Set<string>());
   const paperEntryIdempotencyKeys = useRef(new Map<string, string>());
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
@@ -471,7 +472,8 @@ export function TradingBotPanel() {
   }, [token, authHeaders, paperSession?.id]);
 
   const setPaperKillSwitch = async (active: boolean) => {
-    if (!token || !paperSession || paperSession.status !== "active") return;
+    if (!token || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving) return;
+    setPaperKillSwitchSaving(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/kill-switch`, {
         method: "PUT",
@@ -487,6 +489,8 @@ export function TradingBotPanel() {
         : "توقف ورودهای آزمایشی برداشته شد؛ سایر کنترل‌های ریسک همچنان الزامی‌اند.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تغییر کلید توقف انجام نشد.");
+    } finally {
+      setPaperKillSwitchSaving(false);
     }
   };
 
@@ -1164,7 +1168,7 @@ export function TradingBotPanel() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div><h4 className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">سقف محصول: محافظه‌کار ۱ تا ۳x، تهاجمی ۳ تا ۵x</p><p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "مبنای زیان روزانه با اجرای worker ثبت می‌شود."}</p></div>
                   {paperRiskSettings && <span className="text-[9px] text-emerald-300">ذخیره‌شده · فقط Paper</span>}
-                  <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
+                  <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <label className="text-[9px] text-slate-400">پروفایل ریسک
