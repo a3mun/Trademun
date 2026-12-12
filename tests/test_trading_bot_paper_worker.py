@@ -273,3 +273,53 @@ def test_worker_persists_cost_profile_block_event(paper_worker_db):
     payload = json.loads(event.payload_json)
     assert payload["stage"] == "cost_profile"
     assert payload["error_code"] == "paper_execution_cost_profile_missing"
+
+
+def test_worker_closes_position_at_60_day_expiry(paper_worker_db):
+    from api.models import TradingBotPaperFill
+
+    _, position_id = _seed_open_position(paper_worker_db)
+    candle = _candle(high="102", low="99", close="101")
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    row.opened_at = candle.closed_at - timedelta(days=60)
+    paper_worker_db.add(row)
+    paper_worker_db.commit()
+
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: candle,
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    paper_worker_db.refresh(row)
+    fills = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id
+        ).order_by(TradingBotPaperFill.id)
+    ).all()
+    assert stats["processed"] == 1
+    assert stats["expired_positions"] == 1
+    assert row.status == "closed"
+    assert fills[-1].reason == "expired"
+
+
+def test_worker_does_not_expire_position_one_second_before_60_day_limit(paper_worker_db):
+    _, position_id = _seed_open_position(paper_worker_db)
+    candle = _candle(high="102", low="99", close="101")
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    row.opened_at = candle.closed_at - timedelta(days=60) + timedelta(seconds=1)
+    paper_worker_db.add(row)
+    paper_worker_db.commit()
+
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: candle,
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    paper_worker_db.refresh(row)
+    assert stats["processed"] == 1
+    assert stats["expired_positions"] == 0
+    assert row.status == "open"
