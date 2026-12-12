@@ -17,6 +17,7 @@ from api.models import (
     TradingBotPaperEvent,
     TradingBotPaperPosition,
     TradingBotPaperSession,
+    User,
 )
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
