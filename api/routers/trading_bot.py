@@ -968,6 +968,7 @@ def open_confirmed_paper_position(
             "paper_orderbook_snapshot_stale",
             "insufficient_orderbook_depth",
             "existing_position_margin_unknown",
+            "paper_position_already_open",
         }:
             raise HTTPException(status_code=409, detail=code) from None
         raise HTTPException(status_code=422, detail=code) from None
