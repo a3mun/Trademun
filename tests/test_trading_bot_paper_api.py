@@ -346,3 +346,43 @@ def test_paper_entry_endpoint_requires_explicit_request_and_returns_paper_only(m
     assert invalid.status_code == 422
     db.close()
     engine.dispose()
+
+
+def test_paper_kill_switch_stops_new_entries_only(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(
+        db, user_id=user.id, initial_equity="1000",
+        config={"mode": "paper", "execution_authorized": False},
+    )
+    stopped = client.put(
+        "/trading-bot/paper/kill-switch", json={"active": True}
+    )
+    assert stopped.status_code == 200
+    assert stopped.json()["new_entries_stopped"] is True
+    assert stopped.json()["existing_positions_managed"] is True
+
+    status = client.get(
+        "/trading-bot/paper/risk-status", params={"session_id": paper.id}
+    )
+    assert status.status_code == 200
+    assert status.json()["daily_risk"]["paper_kill_switch_active"] is True
+
+    resumed = client.put(
+        "/trading-bot/paper/kill-switch", json={"active": False}
+    )
+    assert resumed.status_code == 200
+    assert resumed.json()["new_entries_stopped"] is False
+    db.close()
+    engine.dispose()
+
+
+def test_paper_kill_switch_requires_active_owned_session(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    response = client.put(
+        "/trading-bot/paper/kill-switch", json={"active": True}
+    )
+    assert response.status_code == 409
+    db.close()
+    engine.dispose()
