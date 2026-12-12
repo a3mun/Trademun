@@ -25,6 +25,53 @@ def _is_finite_positive_number(value: Any) -> bool:
     return _is_finite_number(value) and value > 0
 
 
+def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
+    """Expose compact, JSON-safe evidence from the existing Trademun analyzer."""
+    diagnostic: dict[str, Any] = {}
+    for key in (
+        "direction", "signal", "consensus", "regime", "risk_profile",
+        "strategy_used", "multi_tf_ok", "is_worthwhile", "timeframe_viable",
+        "adx_ok", "override_reason",
+    ):
+        value = result.get(key)
+        if isinstance(value, (str, bool, int)) or value is None:
+            diagnostic[key] = value
+
+    for key in (
+        "confidence", "score", "raw_score", "adx", "votes_long",
+        "votes_short", "votes_neutral", "required_votes", "rr_net",
+    ):
+        value = result.get(key)
+        if _is_finite_number(value):
+            diagnostic[key] = float(value) if isinstance(value, float) else value
+
+    thresholds = result.get("thresholds_used")
+    if isinstance(thresholds, dict):
+        diagnostic["thresholds_used"] = {
+            str(key): value
+            for key, value in thresholds.items()
+            if isinstance(value, (str, bool, int, float))
+            and (not isinstance(value, float) or math.isfinite(value))
+        }
+
+    reasons = result.get("reasons")
+    if isinstance(reasons, list):
+        diagnostic["engine_reasons"] = [
+            str(item)[:160] for item in reasons[:8] if isinstance(item, str)
+        ]
+    explanation = result.get("explanation")
+    if isinstance(explanation, str) and explanation:
+        diagnostic["explanation"] = explanation[:240]
+    neutral_explain = result.get("neutral_explain")
+    if isinstance(neutral_explain, dict):
+        diagnostic["neutral_explain"] = {
+            str(key): value[:3] if isinstance(value, list) else value
+            for key, value in list(neutral_explain.items())[:8]
+            if isinstance(value, (str, bool, int, float, list))
+            and (not isinstance(value, float) or math.isfinite(value))
+        }
+    return diagnostic
+
 def analyze_bot_symbol(
     ticker: str,
     *,
@@ -58,7 +105,7 @@ def analyze_bot_symbol(
         analyses = {}
 
     candidates: list[dict[str, Any]] = []
-    rejected: list[dict[str, str]] = []
+    rejected: list[dict[str, Any]] = []
     for timeframe in tfs:
         result = analyses.get(timeframe)
         if not isinstance(result, dict):
@@ -67,10 +114,10 @@ def analyze_bot_symbol(
 
         # Never trade on fallback candles that are not from the requested venue.
         if result.get("source_requested", result.get("source")) != "nobitex":
-            rejected.append({"timeframe": timeframe, "reason": "wrong_source"})
+            rejected.append({"timeframe": timeframe, "reason": "wrong_source", "engine": _engine_diagnostic(result)})
             continue
         if result.get("is_fallback"):
-            rejected.append({"timeframe": timeframe, "reason": "fallback_data"})
+            rejected.append({"timeframe": timeframe, "reason": "fallback_data", "engine": _engine_diagnostic(result)})
             continue
 
         direction = str(result.get("direction") or "neutral").lower()
@@ -81,7 +128,7 @@ def analyze_bot_symbol(
             or not _is_finite_number(raw_confidence)
             or not 0 <= raw_confidence <= 100
         ):
-            rejected.append({"timeframe": timeframe, "reason": "invalid_confidence"})
+            rejected.append({"timeframe": timeframe, "reason": "invalid_confidence", "engine": _engine_diagnostic(result)})
             continue
         confidence = int(raw_confidence)
         price = result.get("price")
@@ -89,25 +136,25 @@ def analyze_bot_symbol(
         take_profit = result.get("tp")
         rr_net = result.get("rr_net")
         if direction not in SUPPORTED_DIRECTIONS:
-            rejected.append({"timeframe": timeframe, "reason": "no_directional_signal"})
+            rejected.append({"timeframe": timeframe, "reason": "no_directional_signal", "engine": _engine_diagnostic(result)})
             continue
         if not result.get("is_worthwhile"):
-            rejected.append({"timeframe": timeframe, "reason": "not_worthwhile_after_costs"})
+            rejected.append({"timeframe": timeframe, "reason": "not_worthwhile_after_costs", "engine": _engine_diagnostic(result)})
             continue
         if result.get("timeframe_viable") is False:
-            rejected.append({"timeframe": timeframe, "reason": "timeframe_not_viable"})
+            rejected.append({"timeframe": timeframe, "reason": "timeframe_not_viable", "engine": _engine_diagnostic(result)})
             continue
         if not all(_is_finite_positive_number(v) for v in (price, stop_loss, take_profit)):
-            rejected.append({"timeframe": timeframe, "reason": "invalid_trade_levels"})
+            rejected.append({"timeframe": timeframe, "reason": "invalid_trade_levels", "engine": _engine_diagnostic(result)})
             continue
         if not _is_finite_positive_number(rr_net):
-            rejected.append({"timeframe": timeframe, "reason": "non_positive_net_rr"})
+            rejected.append({"timeframe": timeframe, "reason": "non_positive_net_rr", "engine": _engine_diagnostic(result)})
             continue
         if direction == "long" and not (stop_loss < price < take_profit):
-            rejected.append({"timeframe": timeframe, "reason": "invalid_long_geometry"})
+            rejected.append({"timeframe": timeframe, "reason": "invalid_long_geometry", "engine": _engine_diagnostic(result)})
             continue
         if direction == "short" and not (take_profit < price < stop_loss):
-            rejected.append({"timeframe": timeframe, "reason": "invalid_short_geometry"})
+            rejected.append({"timeframe": timeframe, "reason": "invalid_short_geometry", "engine": _engine_diagnostic(result)})
             continue
 
         candidates.append({
