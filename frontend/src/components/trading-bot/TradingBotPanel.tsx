@@ -227,7 +227,19 @@ function errorText(detail: unknown): string {
     credential_encryption_unavailable: "سرویس رمزنگاری موقتاً در دسترس نیست.",
     nobitex_key_verification_failed: "اعتبارسنجی کلید نوبیتکس ناموفق بود.",
     nobitex_request_rejected: "نوبیتکس درخواست را نپذیرفت؛ کلید و دسترسی آن را بررسی کنید.",
+    paper_candidate_not_available: "تحلیل تازه برای این نماد و تایم‌فریم سیگنال معتبر ارائه نکرد.",
+    paper_candidate_failed_historical_screen: "شواهد تاریخی کافی یا شرایط غربال‌گری برای این فرصت فراهم نیست.",
+    paper_market_not_publicly_available: "بازار تعهدی یا ظرفیت استخر این نماد در حال حاضر در دسترس نیست.",
+    paper_orderbook_snapshot_stale: "عمق بازار به‌اندازه کافی تازه نیست؛ دوباره تلاش کنید.",
+    insufficient_orderbook_depth: "عمق سفارش‌های موجود برای حجم محاسبه‌شده کافی نیست.",
+    paper_execution_cost_profile_required: "ابتدا فرض کارمزد و لغزش را در بخش هزینه شبیه‌سازی ذخیره کنید.",
+    paper_risk_settings_required: "ابتدا محدودیت‌های مدیریت ریسک را ذخیره کنید.",
+    paper_entry_kill_switch_active: "کلید توقف ورودهای آزمایشی فعال است.",
+
   };
+  if (code.startsWith("paper_entry_blocked:")) {
+    return "ورود آزمایشی به‌دلیل عبور نکردن از کنترل‌های ریسک مسدود شد: " + code.slice("paper_entry_blocked:".length);
+  }
   return messages[code] || "عملیات انجام نشد. اطلاعات اتصال و دسترسی API را بررسی کنید.";
 }
 
