@@ -42,7 +42,7 @@ class NobitexApiKeyError(RuntimeError):
 
 
 class NobitexTransferOutcomeUnknown(NobitexApiKeyError):
-    """Transfer request timed out after dispatch; reconcile before any retry."""
+    """Transfer dispatch response is ambiguous; reconcile before any retry."""
 
 
 def _decode_private_key(value: str) -> bytes:
