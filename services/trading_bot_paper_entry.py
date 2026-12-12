@@ -395,6 +395,7 @@ def create_confirmed_paper_entry(
         margin_usdt=actual_margin,
         leverage=leverage,
         risk_profile=policy["risk_profile"],
+        move_stop_to_breakeven_after_tp1=policy["move_stop_to_breakeven_after_tp1"],
     )
     if abs(position.entry_price - depth_fill.average_price) > Decimal("0.00000001"):
         raise PaperEntryError("paper_depth_fill_reconciliation_failed")
