@@ -258,6 +258,9 @@ def test_paper_execution_events_capture_entry_fills_and_net_accounting(paper_db)
     payload = json.loads(event.payload_json)
     assert result["processed"] is True
     assert event.event_type == "paper_entry"
+    assert payload["candle_timestamp"] == created_at.isoformat()
+    assert payload["processed_at"]
+    assert event.created_at is not None
     assert payload["fill_count"] == 2
     assert {item["reason"] for item in payload["fills"]} == {"entry", "take_profit"}
     assert payload["remaining_quantity"] == str(update.position.remaining_quantity)
