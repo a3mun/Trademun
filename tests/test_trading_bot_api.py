@@ -552,7 +552,7 @@ def test_internal_transfer_execution_is_disabled_by_default(monkeypatch):
     )
     assert response.status_code == 503
     assert response.json()["detail"] == "internal_wallet_transfers_not_enabled"
-    assert session.query(TradingBotWalletTransfer).count() == 0
+    assert len(session.exec(select(TradingBotWalletTransfer)).all()) == 0
     history = client.get("/trading-bot/account/transfers")
     assert history.status_code == 200
     assert history.json()["enabled"] is False
