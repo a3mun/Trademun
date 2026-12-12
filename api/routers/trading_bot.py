@@ -1072,6 +1072,11 @@ def close_paper_position(
             raise HTTPException(status_code=409, detail=code) from None
         raise HTTPException(status_code=422, detail=code) from None
     except PaperPersistenceError as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "persistence"},
+        )
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except PaperOrderBookError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
@@ -1206,9 +1211,25 @@ def open_confirmed_paper_position(
         )
         return {"ok": True, **result}
     except PaperDailyRiskError as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "daily_risk"},
+        )
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except PaperEntryError as exc:
         code = str(exc)
+        reason = code.split(":", 1)[0][:80]
+        blocked_reasons = (
+            [item[:80] for item in code.split(":", 1)[1].split(",") if item][:20]
+            if code.startswith("paper_entry_blocked:") else []
+        )
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": reason, "blocked_reasons": blocked_reasons,
+                     "market_symbol": body.market_symbol, "timeframe": body.timeframe,
+                     "leverage": body.leverage, "stage": "entry_validation"},
+        )
         if code.startswith("paper_entry_blocked:"):
             raise HTTPException(status_code=409, detail=code) from None
         if code in {
@@ -1226,16 +1247,40 @@ def open_confirmed_paper_position(
             raise HTTPException(status_code=409, detail=code) from None
         raise HTTPException(status_code=422, detail=code) from None
     except NobitexApiKeyError as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "exchange_read"},
+        )
         _raise_credential_error(exc)
     except CredentialEncryptionError:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": "credential_encryption_error", "stage": "credential"},
+        )
         raise HTTPException(status_code=503, detail="credential_encryption_error") from None
     except (NobitexMarketDataError, PaperOrderBookError) as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "market_data"},
+        )
         raise HTTPException(status_code=503, detail=str(exc)) from None
     except (PaperEntryGuardError, PaperRiskError, PaperTradeError) as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "risk_validation"},
+        )
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except PaperPersistenceError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except TradingBotCredentialError as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "credential"},
+        )
         _raise_credential_error(exc)
 
 
