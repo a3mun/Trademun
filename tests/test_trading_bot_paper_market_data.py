@@ -131,3 +131,37 @@ def test_catchup_fails_closed_when_first_missing_candle_is_outside_cache(monkeyp
             since=datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc),
             now=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
         )
+
+
+def test_ohlcv_validation_reports_each_drop_reason(caplog):
+    import pandas as pd
+    import logging
+
+    from services.data_service import _validate_ohlcv
+
+    index = pd.to_datetime([
+        "2026-12-12T00:00:00Z",
+        "2026-12-12T00:00:00Z",
+        "2026-12-12T00:15:00Z",
+        "2026-12-12T00:30:00Z",
+    ])
+    frame = pd.DataFrame(
+        {
+            "open": [100, 100, 100, 100],
+            "high": [101, 101, 99, 101],
+            "low": [99, 99, 100, 99],
+            "close": [100, 100, 100, 100],
+            "volume": [1, 1, 1, 0],
+        },
+        index=index,
+    )
+
+    with caplog.at_level(logging.INFO, logger="services.data_service"):
+        result = _validate_ohlcv(frame, "۱۵ دقیقه", "nobitex")
+
+    assert result is not None
+    assert len(result) == 1
+    assert "duplicate=1" in caplog.text
+    assert "invalid_ohlc=1" in caplog.text
+    assert "nonpositive_or_missing_volume=1" in caplog.text
+    assert "remaining=1" in caplog.text
