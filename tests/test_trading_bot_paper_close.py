@@ -60,7 +60,7 @@ def _seed_open_position(db, *, side="long", quantity="2"):
     )
     saved = persist_paper_update(
         db, user_id=921, session_id=paper.id, symbol="BTCUSDT",
-        timeframe="15m", position=position, update=update,
+        timeframe="۱۵ دقیقه", position=position, update=update,
         event_key="seed-open-position",
         candle_timestamp=datetime(2026, 12, 12, 8, tzinfo=timezone.utc),
         entry_fill=entry_fill,
