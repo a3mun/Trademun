@@ -45,6 +45,10 @@ from services.trading_bot_paper_entry import (
     PaperEntryError,
     create_confirmed_paper_entry,
 )
+from services.trading_bot_paper_close import (
+    PaperCloseError,
+    close_paper_position_manually,
+)
 from services.trading_bot_paper_entry_guard import PaperEntryGuardError
 from services.trading_bot_paper_engine import PaperTradeError
 from services.trading_bot_paper_orderbook import PaperOrderBookError
@@ -369,6 +373,12 @@ class PaperSessionCreateRequest(BaseModel):
 
     initial_equity: str = Field(min_length=1, max_length=19, pattern=r"^\d{1,12}(\.\d{1,6})?$")
     equity_currency: str = Field(default="USDT", pattern="^USDT$")
+
+
+class PaperCloseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    idempotency_key: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
 class PaperKillSwitchRequest(BaseModel):
@@ -887,6 +897,45 @@ def preview_paper_position_size(
         "preview": preview,
         "execution_authorized": False,
     }
+
+
+@router.post("/paper/positions/{position_id}/close")
+def close_paper_position(
+    position_id: int,
+    body: PaperCloseRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Manually close all available paper depth; partial depth remains open explicitly."""
+    rate_limit_for(request, "trading_bot_paper_close_ip", limit=20, window_sec=3600)
+    rate_limit(f"trading_bot_paper_close_user:{user.id}", limit=10, window_sec=60)
+    try:
+        result = close_paper_position_manually(
+            session,
+            user_id=user.id,
+            position_id=position_id,
+            idempotency_key=body.idempotency_key,
+        )
+        return {"ok": True, **result}
+    except PaperCloseError as exc:
+        code = str(exc)
+        if code in {
+            "paper_position_not_found",
+            "paper_position_not_open",
+            "active_paper_session_required",
+            "paper_execution_cost_profile_required",
+            "paper_orderbook_snapshot_stale",
+            "paper_close_orderbook_depth_unavailable",
+        }:
+            raise HTTPException(status_code=409, detail=code) from None
+        raise HTTPException(status_code=422, detail=code) from None
+    except PaperPersistenceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except PaperOrderBookError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except PaperTradeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 @router.put("/paper/kill-switch")
