@@ -604,7 +604,7 @@ def fetch_nobitex_history(
                 "high": [safe_num(x) for x in highs],
                 "low": [safe_num(x) for x in lows],
                 "close": [safe_num(x) for x in closes],
-                "volume": [safe_num(x) for x in volumes],
+                "volume": [safe_num(x, default=float("nan")) for x in volumes],
             },
             index=pd.to_datetime(timestamps, unit="s", utc=True),
         )
