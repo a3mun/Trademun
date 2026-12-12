@@ -710,6 +710,40 @@ def get_paper_opportunities(
         min_win_rate_pct=50.0,
         min_planned_rr_net=1.0,
     )
+    scan_time = datetime.now(timezone.utc)
+    scan_event_key = f"opportunity-scan:{active_session.id}:{int(scan_time.timestamp() * 1000)}"
+    scan_payload = {
+        "risk_profile": risk_profile,
+        "timeframes": list(timeframes),
+        "candidate_count": ranked["candidate_count"],
+        "screenable_count": ranked["screenable_count"],
+        "blocked_count": ranked["blocked_count"],
+        "analysis_error_count": len(analysis_errors),
+        "ranked_candidates": [{
+            "market_symbol": item.get("market_symbol"),
+            "timeframe": item.get("timeframe"),
+            "direction": item.get("direction"),
+            "confidence": item.get("confidence"),
+            "rr_net": item.get("rr_net"),
+        } for item in ranked["ranked_candidates"]],
+        "blocked_candidates": [{
+            "market_symbol": item.get("market_symbol"),
+            "timeframe": item.get("timeframe"),
+            "blocked_reasons": item.get("blocked_reasons", []),
+        } for item in ranked["blocked_candidates"]],
+        "analysis_errors": analysis_errors,
+        "execution_authorized": False,
+    }
+    session.add(TradingBotPaperEvent(
+        user_id=user.id,
+        session_id=active_session.id,
+        position_id=None,
+        event_key=scan_event_key,
+        event_type="opportunity_scan",
+        payload_json=json.dumps(scan_payload, separators=(",", ":"), sort_keys=True),
+        created_at=scan_time,
+    ))
+    session.commit()
     return {
         "ok": True,
         "session_id": active_session.id,
