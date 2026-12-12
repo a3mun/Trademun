@@ -33,7 +33,7 @@ python -c "import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_b
 - `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false`
 - `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false`
 
-برای آزمون اولیه نیمه‌خودکار، هر دو را خاموش نگه دارید؛ ورود و بستن دستی Paper بدون scheduler انجام می‌شود. برای آزمون مدیریت خودکار خروج، فقط position worker را در محیط Local فعال کنید. برای آزمون ورود خودکار، هر دو باید true باشند و کلید ورود خودکار نیز داخل پنل روشن شود.
+برای آزمون اولیه نیمه‌خودکار، هر دو را خاموش نگه دارید؛ ورود و بستن دستی Paper بدون scheduler انجام می‌شود. برای آزمون مدیریت خودکار خروج، فقط position worker را در محیط Local فعال کنید. برای آزمون ورود خودکار، هر دو باید true باشند و کلید ورود خودکار نیز داخل پنل روشن شود. worker مستقل Paper فایل `.env` را هنگام شروع می‌خواند.
 
 ## ۳. اجرای API و Frontend
 
