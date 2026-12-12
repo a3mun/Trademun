@@ -1,3 +1,11 @@
+## تأیید نهایی batch انتقال داخلی و پنل — ۱۴۰۵/۰۹/۲۱
+
+- CI run شماره ۵۲۵ (`49001050173`) پس از تغییرات اعتبارسنجی دقت اعشار UI موفق شد: ۲۸۱ تست Backend و build فرانت‌اند هر دو سبز.
+- قفل `TRADING_BOT_INTERNAL_TRANSFERS_ENABLED=false` پابرجاست؛ هیچ testnet یا انتقال واقعی انجام نشده است.
+- آخرین HEAD شاخه توسعه در این گزارش: `1e2fdf7a86d771d432f3e2effd33f8ea65116688`.
+- نسخه محلی اعلام‌شده توسط کاربر `9d783d3` هنوز باید با شاخه توسعه fast-forward شود؛ تغییرات محلی `frontend/AGENTS.md` و پنج فایل untracked حفظ می‌شوند و هیچ‌یک stage/stash/delete نشده‌اند.
+- main و Production دست‌نخورده‌اند.
+
 ## تکمیل پیش‌شرط سفارش‌های باز برای انتقال داخلی — ۱۴۰۵/۰۹/۲۱
 
 - endpoint رسمی فقط‌خواندنی `GET /market/orders/open-count?tradeType=spot|margin` به READ allowlist افزوده شد.
