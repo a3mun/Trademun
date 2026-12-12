@@ -376,7 +376,7 @@ def load_user_paper_position(
             margin_usdt=Decimal(payload.get("margin_usdt", "0")),
             leverage=Decimal(payload.get("leverage", "1")),
             risk_profile=str(payload.get("risk_profile", "conservative")),
-            move_stop_to_breakeven_after_tp1=bool(payload.get("move_stop_to_breakeven_after_tp1", True)),
+            move_stop_to_breakeven_after_tp1=bool(payload.get("move_stop_to_breakeven_after_tp1", False)),
             breakeven_activated=bool(payload.get("breakeven_activated", False)),
         )
     except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
