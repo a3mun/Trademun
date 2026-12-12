@@ -340,6 +340,9 @@ function errorText(detail: unknown): string {
   if (code.startsWith("paper_entry_blocked:")) {
     return "ورود آزمایشی به‌دلیل عبور نکردن از کنترل‌های ریسک مسدود شد: " + code.slice("paper_entry_blocked:".length);
   }
+  if (code.startsWith("تعداد درخواست زیاد است")) {
+    return `${code}؛ برای اسکن بعدی تا پایان زمان اعلام‌شده صبر کنید.`;
+  }
   return messages[code] || "عملیات انجام نشد. اطلاعات اتصال و دسترسی API را بررسی کنید.";
 }
 
@@ -470,6 +473,7 @@ export function TradingBotPanel() {
   const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
   const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
   const [paperOpportunityLoading, setPaperOpportunityLoading] = useState(false);
+  const paperOpportunityRequest = useRef(false);
   const [paperReportLoading, setPaperReportLoading] = useState(false);
   const [paperEquity, setPaperEquity] = useState("100");
   const [paperLoading, setPaperLoading] = useState(false);
@@ -990,7 +994,8 @@ export function TradingBotPanel() {
   };
 
   const loadPaperOpportunities = async () => {
-    if (!token || !paperSession || paperSession.status !== "active" || paperOpportunityLoading) return;
+    if (!token || !paperSession || paperSession.status !== "active" || paperOpportunityRequest.current) return;
+    paperOpportunityRequest.current = true;
     setPaperOpportunityLoading(true);
     setError("");
     try {
@@ -1010,6 +1015,7 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "بررسی فرصت‌های آزمایشی انجام نشد.");
     } finally {
+      paperOpportunityRequest.current = false;
       setPaperOpportunityLoading(false);
     }
   };
