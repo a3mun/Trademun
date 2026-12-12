@@ -229,3 +229,48 @@ def test_expiry_close_reason_requires_explicit_force_close():
             position(), candle_high="101", candle_low="99", mark_price="100",
             force_close_reason="expired",
         )
+
+
+def test_long_stop_moves_to_fee_aware_breakeven_after_tp1_and_activates_next_candle():
+    opened = position()
+    first = update_paper_position(
+        opened, candle_high="106", candle_low="99", mark_price="104",
+        fee_rate=".001",
+    )
+    assert first.position.executed_take_profits == (0,)
+    assert first.position.breakeven_activated is True
+    assert first.position.stop_loss >= first.position.entry_price
+
+    second = update_paper_position(
+        first.position, candle_high="104", candle_low="99", mark_price="100",
+        fee_rate=".001",
+    )
+    assert second.fills[0].reason == "stop_loss"
+    assert second.fills[0].price == first.position.stop_loss
+    assert second.position.closed is True
+
+
+def test_short_stop_moves_to_breakeven_after_tp1():
+    opened = position("short")
+    result = update_paper_position(
+        opened, candle_high="101", candle_low="94", mark_price="96",
+        fee_rate=".001",
+    )
+    assert result.position.executed_take_profits == (0,)
+    assert result.position.breakeven_activated is True
+    assert result.position.stop_loss <= result.position.entry_price
+
+
+def test_breakeven_stop_can_be_disabled_per_position():
+    opened, _ = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="95",
+        take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
+        fee_rate=".001", move_stop_to_breakeven_after_tp1=False,
+    )
+    result = update_paper_position(
+        opened, candle_high="106", candle_low="99", mark_price="104",
+        fee_rate=".001",
+    )
+    assert result.position.executed_take_profits == (0,)
+    assert result.position.breakeven_activated is False
+    assert result.position.stop_loss == Decimal("95")
