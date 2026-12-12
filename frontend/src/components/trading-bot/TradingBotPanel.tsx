@@ -1562,6 +1562,30 @@ export function TradingBotPanel() {
           </div>
           <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">فقط شبیه‌سازی</span>
         </div>
+        <div className="mt-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.035] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold text-sky-100">شروع سریع؛ فقط ۳ قدم</p>
+              <p className="mt-1 text-[9px] leading-5 text-slate-400">برای شروع لازم نیست با تنظیمات پیچیده آشنا باشید. ابتدا اتصال امن، سپس حساب آزمایشی و در پایان تنظیم هزینه و ریسک.</p>
+            </div>
+            <span className="rounded-full border border-white/[0.08] px-2 py-1 text-[9px] text-slate-400">راهنمای مبتدی</span>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${connection?.connected ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{connection?.connected ? <CheckCircle2 className="h-3.5 w-3.5" /> : "۱"}</span>
+              <div className="min-w-0"><p className="text-[10px] font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[9px] leading-4 text-slate-500">{connection?.connected ? "اتصال فقط‌خواندنی برقرار است." : "کلید API با مجوز READ؛ بدون دسترسی معامله و برداشت."}</p></div>
+            </div>
+            <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${paperSession ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{paperSession ? <CheckCircle2 className="h-3.5 w-3.5" /> : "۲"}</span>
+              <div className="min-w-0"><p className="text-[10px] font-bold text-white">ساخت حساب تمرینی</p><p className="mt-1 text-[9px] leading-4 text-slate-500">{paperSession ? "حساب آزمایشی شما آماده است." : "سرمایه فرضی تعیین کنید؛ پول واقعی جابه‌جا نمی‌شود."}</p></div>
+            </div>
+            <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${paperExecutionCosts && paperRiskSettings ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{paperExecutionCosts && paperRiskSettings ? <CheckCircle2 className="h-3.5 w-3.5" /> : "۳"}</span>
+              <div className="min-w-0"><p className="text-[10px] font-bold text-white">هزینه و حد ریسک</p><p className="mt-1 text-[9px] leading-4 text-slate-500">{paperExecutionCosts && paperRiskSettings ? "فرض هزینه و محدودیت ریسک ذخیره شده است." : "کارمزد و لغزش را مشخص و سقف ریسک را ذخیره کنید."}</p></div>
+            </div>
+          </div>
+          <p className="mt-2 text-[9px] leading-5 text-slate-500">پیشنهاد شروع: پروفایل محافظه‌کار و اهرم حداکثر ۱ تا ۳ برابر. ورود خودکار به‌صورت پیش‌فرض خاموش می‌ماند.</p>
+        </div>
         {paperLoading && !paperSession ? (
           <div className="mt-4 flex min-h-16 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" /></div>
         ) : !paperSession ? (
