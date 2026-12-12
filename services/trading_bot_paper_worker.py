@@ -245,7 +245,6 @@ def process_open_paper_positions(
                     or candle.closed_at - candle.opened_at != timedelta(seconds=interval)
                     or candle.closed_at > current
                     or candle.closed_at <= watermark
-                    or current - candle.closed_at > timedelta(seconds=interval * 2)
                 ):
                     raise PaperWorkerError("invalid_or_stale_closed_candle")
                 opened_at = candle.opened_at.astimezone(timezone.utc)
@@ -256,6 +255,8 @@ def process_open_paper_positions(
             if not validated:
                 stats["skipped"] += 1
                 continue
+            if current - validated[-1].closed_at.astimezone(timezone.utc) > timedelta(seconds=interval * 2):
+                raise PaperWorkerError("latest_closed_candle_stale")
 
             for candle in validated:
                 if row.status != "open":
