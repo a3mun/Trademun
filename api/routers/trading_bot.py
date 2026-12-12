@@ -45,6 +45,9 @@ from services.trading_bot_paper_entry import (
     PaperEntryError,
     create_confirmed_paper_entry,
 )
+from services.trading_bot_paper_entry_guard import PaperEntryGuardError
+from services.trading_bot_paper_engine import PaperTradeError
+from services.trading_bot_paper_orderbook import PaperOrderBookError
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/trading-bot", tags=["Trading Bot"])
