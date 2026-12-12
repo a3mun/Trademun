@@ -53,7 +53,12 @@ def _cost_profile(config_json: str) -> tuple[Decimal, Decimal, Decimal]:
         or renewal < 0
     ):
         raise PaperWorkerError("paper_execution_cost_profile_invalid")
-    return fee, slippage, renewal
+    # Nobitex margin renewal is time-based, not candle-based. Until the
+    # position ledger stores a renewal watermark and the exact account/market
+    # rate, charging a positive amount on every candle would overstate costs.
+    if renewal != 0:
+        raise PaperWorkerError("paper_renewal_fee_model_not_supported")
+    return fee, slippage, Decimal("0")
 
 
 def process_open_paper_positions(
@@ -110,7 +115,12 @@ def process_open_paper_positions(
                     or candle.source != "nobitex"
                     or candle.symbol != row.symbol
                     or normalize_paper_timeframe(candle.timeframe) != normalize_paper_timeframe(row.timeframe)
+                    or candle.opened_at.tzinfo is None
+                    or candle.opened_at.utcoffset() is None
                     or candle.closed_at.tzinfo is None
+                    or candle.closed_at.utcoffset() is None
+                    or candle.closed_at <= candle.opened_at
+                    or candle.closed_at - candle.opened_at != timedelta(seconds=_interval_seconds(row.timeframe))
                     or candle.closed_at > current
                     or current - candle.closed_at > timedelta(seconds=_interval_seconds(row.timeframe) * 2)
                 ):
