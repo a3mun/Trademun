@@ -145,6 +145,8 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
                 "confidence": 85,
                 "direction": "long",
                 "regime": "range",
+                "strategy": "swing",
+                "risk_profile": "conservative",
                 "price": 100,
                 "stop_loss": 95,
                 "take_profit": 112,
@@ -160,8 +162,8 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
         "load_recent_verified_signal_report",
         lambda *args, **kwargs: {
             "by": {
-                "symbol_timeframe_confidence_direction_regime": {
-                    "BTCUSDT|۱۵ دقیقه|80-100|long|range": {
+                "symbol_timeframe_confidence_direction_regime_strategy_risk": {
+                    "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|conservative": {
                         "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                         "expired": 0, "win_rate_pct": 60.0,
                         "avg_planned_rr_net": 1.5,
