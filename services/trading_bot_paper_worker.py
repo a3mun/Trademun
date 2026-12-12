@@ -147,6 +147,7 @@ def process_open_paper_positions(
             stats["daily_baselines_ready"] += 1
         except PaperDailyRiskError as exc:
             stats["daily_baseline_errors"] += 1
+            db.rollback()
             _record_worker_event(
                 db,
                 user_id=paper_session.user_id,
