@@ -13,7 +13,7 @@ api/models.py
 from datetime import datetime, timezone, date
 from typing import Optional
 from sqlmodel import Field, SQLModel
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import UniqueConstraint, event
 from datetime import datetime, timezone
 
 
@@ -462,3 +462,13 @@ class TradingBotPaperCostEvent(SQLModel, table=True):
     evidence_json: str
     payload_sha256: str = Field(max_length=64)
     created_at: datetime = Field(default_factory=_utcnow, index=True)
+
+
+@event.listens_for(TradingBotPaperCostEvent, "before_update")
+def _reject_paper_cost_event_update(mapper, connection, target):
+    raise ValueError("paper_cost_events_are_immutable")
+
+
+@event.listens_for(TradingBotPaperCostEvent, "before_delete")
+def _reject_paper_cost_event_delete(mapper, connection, target):
+    raise ValueError("paper_cost_events_are_immutable")
