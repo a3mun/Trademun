@@ -1084,7 +1084,7 @@ def get_paper_opportunities(
 
     candidates: list[dict[str, Any]] = []
     analysis_errors: list[dict[str, str]] = []
-    analysis_diagnostics: list[dict[str, str]] = []
+    analysis_diagnostics: list[dict[str, Any]] = []
     for analyzer_ticker, market_symbol in symbols.items():
         try:
             result = analyze_bot_symbol(
@@ -1113,11 +1113,15 @@ def get_paper_opportunities(
                     timeframe = rejected.get("timeframe")
                     reason = rejected.get("reason")
                     if timeframe in timeframes and isinstance(reason, str) and reason:
-                        analysis_diagnostics.append({
+                        diagnostic: dict[str, Any] = {
                             "symbol": market_symbol,
                             "timeframe": timeframe,
                             "reason": reason[:80],
-                        })
+                        }
+                        engine = rejected.get("engine")
+                        if isinstance(engine, dict):
+                            diagnostic["engine"] = engine
+                        analysis_diagnostics.append(diagnostic)
 
         except Exception as exc:
             logger.warning(
