@@ -105,13 +105,15 @@ def _tp_ladder(candidate: dict[str, Any]) -> tuple[tuple[Decimal, Decimal], ...]
 def _open_position_totals(
     db: Session, *, user_id: int, session_id: int, now: datetime
 ) -> tuple[int, int, Decimal]:
-    rows = db.exec(
+    # Query open positions independently of historical closed trades. A bounded
+    # history page must never hide an older position from risk accounting.
+    open_rows = db.exec(
         select(TradingBotPaperPosition).where(
             TradingBotPaperPosition.user_id == user_id,
             TradingBotPaperPosition.session_id == session_id,
-        ).order_by(TradingBotPaperPosition.opened_at.desc()).limit(1000)
+            TradingBotPaperPosition.status == "open",
+        )
     ).all()
-    open_rows = [row for row in rows if row.status == "open"]
     committed = Decimal("0")
     for row in open_rows:
         try:
@@ -127,15 +129,14 @@ def _open_position_totals(
 
     tehran_start = datetime.combine(now.astimezone(_TEHRAN).date(), time.min, tzinfo=_TEHRAN)
     utc_start = tehran_start.astimezone(timezone.utc)
-    trades_today = 0
-    for row in rows:
-        opened_at = row.opened_at
-        if opened_at is None:
-            continue
-        if opened_at.tzinfo is None or opened_at.utcoffset() is None:
-            opened_at = opened_at.replace(tzinfo=timezone.utc)
-        if opened_at >= utc_start:
-            trades_today += 1
+    today_rows = db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.user_id == user_id,
+            TradingBotPaperPosition.session_id == session_id,
+            TradingBotPaperPosition.opened_at >= utc_start,
+        )
+    ).all()
+    trades_today = len(today_rows)
     return len(open_rows), trades_today, committed
 
 
