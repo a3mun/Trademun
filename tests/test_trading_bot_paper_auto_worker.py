@@ -135,7 +135,8 @@ def test_auto_worker_skips_existing_market_and_tries_next_ranked_candidate(auto_
     ))
     auto_db.commit()
     candidates = [
-        {"ticker": "BTC-USD", "market_symbol": "BTCUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "analysis_fingerprint": "btc"},
+        {"ticker": "BTC-USD", "market_symbol": "BTCUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "analysis_fingerprint": "btc-15m"},
+        {"ticker": "BTC-USD", "market_symbol": "BTCUSDT", "timeframe": "۱ ساعت", "direction": "long", "analysis_fingerprint": "btc-1h"},
         {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "analysis_fingerprint": "eth"},
     ]
     monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles: {"conservative": candidates})
