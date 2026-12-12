@@ -198,3 +198,22 @@ def test_worker_does_not_apply_entry_candle_to_new_position(paper_worker_db):
     assert stats["skipped"] == 1
     assert stats["processed"] == 0
     assert row.status == "open"
+
+def test_worker_accepts_cost_rates_at_configured_upper_bounds():
+    from services.trading_bot_paper_worker import _cost_profile
+    import json
+    config = {
+        "mode": "paper",
+        "execution_authorized": False,
+        "paper_execution_costs": {
+            "fee_rate": "0.1",
+            "exit_slippage_rate": "0.05",
+            "renewal_fee_per_candle": "0",
+            "cost_source": "user_estimate",
+            "user_confirmed": True,
+        },
+    }
+    fee, slippage, renewal = _cost_profile(json.dumps(config))
+    assert fee == Decimal("0.1")
+    assert slippage == Decimal("0.05")
+    assert renewal == Decimal("0")
