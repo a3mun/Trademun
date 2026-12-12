@@ -479,8 +479,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       const rows = Array.isArray(payload.transfers) ? payload.transfers as WalletTransferRow[] : [];
       setTransferHistory(rows);
-      const latest = rows[0];
-      const unresolved = latest?.status === "pending" || latest?.status === "unknown";
+      const unresolved = rows.some((item) => item.status === "pending" || item.status === "unknown");
       setTransferPendingReconciliation(unresolved);
       if (!unresolved) setTransferIdempotencyKey(null);
     } catch (err) {
@@ -1098,9 +1097,10 @@ export function TradingBotPanel() {
       if (!response.ok) {
         const detail = payload.detail;
         const code = typeof detail === "object" && detail !== null ? detail.code : detail;
+        const existingStatus = typeof detail === "object" && detail !== null ? detail.status : null;
         const ambiguous = response.status >= 500
           || code === "transfer_outcome_unknown_reconcile_before_retry"
-          || code === "transfer_requires_reconciliation";
+          || (code === "transfer_requires_reconciliation" && (existingStatus === "pending" || existingStatus === "unknown"));
         if (ambiguous) {
           setTransferPendingReconciliation(true);
           setNotice("نتیجه انتقال هنوز قطعی نیست. موجودی هر دو کیف‌پول را بررسی کنید و درخواست را تکرار نکنید.");
