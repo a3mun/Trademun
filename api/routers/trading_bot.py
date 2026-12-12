@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import json
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -341,6 +342,11 @@ from services.trading_bot_paper_persistence import (
     stop_paper_session,
 )
 from services.trading_bot_paper_analytics import build_paper_performance_report
+from services.trading_bot_paper_risk import (
+    PaperRiskError,
+    calculate_paper_position_size,
+    validate_paper_risk_settings,
+)
 
 
 class PaperSessionCreateRequest(BaseModel):
@@ -348,6 +354,28 @@ class PaperSessionCreateRequest(BaseModel):
 
     initial_equity: str = Field(min_length=1, max_length=19, pattern=r"^\d{1,12}(\.\d{1,6})?$")
     equity_currency: str = Field(default="USDT", pattern="^USDT$")
+
+
+class PaperRiskSettingsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    risk_profile: str = Field(pattern="^(conservative|aggressive)$")
+    allocation_usdt: str = Field(min_length=1, max_length=24, pattern=r"^\d{1,16}(\.\d{1,8})?$")
+    max_margin_per_trade_usdt: str = Field(min_length=1, max_length=24, pattern=r"^\d{1,16}(\.\d{1,8})?$")
+    risk_per_trade_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
+    max_daily_loss_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
+    max_concurrent_positions: int = Field(ge=1, le=5)
+    max_daily_trades: int = Field(ge=1, le=20)
+    max_leverage: int = Field(ge=1, le=5)
+
+
+class PaperRiskPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    side: str = Field(pattern="^(long|short)$")
+    entry_price: str = Field(min_length=1, max_length=32, pattern=r"^\d{1,24}(\.\d{1,12})?$")
+    stop_loss: str = Field(min_length=1, max_length=32, pattern=r"^\d{1,24}(\.\d{1,12})?$")
+    leverage: int = Field(ge=1, le=5)
 
 
 def _paper_session_payload(row: TradingBotPaperSession) -> dict[str, Any]:
@@ -588,6 +616,134 @@ def get_paper_opportunities(
         ),
     }
 
+
+
+@router.get("/paper/risk-settings")
+def get_paper_risk_settings(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return the user's persisted paper-only risk limits."""
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        saved = config.get("risk_settings")
+        if not isinstance(saved, dict):
+            equity = Decimal(row.initial_equity)
+            saved = {
+                "risk_profile": "conservative",
+                "allocation_usdt": format(equity, "f"),
+                "max_margin_per_trade_usdt": format(min(equity, Decimal("100")), "f"),
+                "risk_per_trade_pct": "1",
+                "max_daily_loss_pct": "3",
+                "max_concurrent_positions": 2,
+                "max_daily_trades": 5,
+                "max_leverage": 3,
+            }
+        normalized = validate_paper_risk_settings(saved, initial_equity=row.initial_equity)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=409, detail="paper_risk_settings_invalid") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "risk_settings": normalized,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/risk-settings")
+def update_paper_risk_settings(
+    body: PaperRiskSettingsRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Persist validated paper risk limits; this does not enable automation."""
+    rate_limit_for(request, "trading_bot_paper_risk_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_risk_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        settings = validate_paper_risk_settings(body.model_dump(), initial_equity=row.initial_equity)
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        config["risk_settings"] = {key: value for key, value in settings.items() if key not in {"enabled", "execution_authorized"}}
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except PaperRiskError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=422, detail="invalid_paper_risk_settings") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "risk_settings": settings,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.post("/paper/risk-preview")
+def preview_paper_position_size(
+    body: PaperRiskPreviewRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Calculate a risk-capped size preview without reserving funds or opening a position."""
+    rate_limit(request, f"trading_bot_paper_preview_user:{user.id}", limit=20, window_sec=60)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        settings = config.get("risk_settings") if isinstance(config, dict) else None
+        if not isinstance(settings, dict):
+            raise HTTPException(status_code=409, detail="paper_risk_settings_required")
+        preview = calculate_paper_position_size(
+            settings,
+            initial_equity=row.initial_equity,
+            entry_price=body.entry_price,
+            stop_loss=body.stop_loss,
+            side=body.side,
+            leverage=body.leverage,
+        )
+    except PaperRiskError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=409, detail="paper_risk_settings_invalid") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "preview": preview,
+        "execution_authorized": False,
+    }
 
 
 @router.get("/paper/report")
