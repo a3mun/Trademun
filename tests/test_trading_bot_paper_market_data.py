@@ -193,3 +193,32 @@ def test_ohlcv_validation_keeps_zero_volume_but_drops_missing_and_negative(caplo
     assert "negative_volume=1" in caplog.text
     assert "missing_volume=1" in caplog.text
     assert "remaining=2" in caplog.text
+
+
+def test_nobitex_history_aligns_short_volume_array_to_candles(monkeypatch):
+    import pandas as pd
+    from core import nobitex_fetcher
+
+    payload = {
+        "s": "ok",
+        "t": [1797033600, 1797034500, 1797035400],
+        "o": [100, 101, 102],
+        "h": [101, 102, 103],
+        "l": [99, 100, 101],
+        "c": [100, 101, 102],
+        "v": [10],
+    }
+    monkeypatch.setattr(nobitex_fetcher, "_get", lambda *args, **kwargs: payload)
+
+    result = nobitex_fetcher.fetch_nobitex_history(
+        "BTCUSDT",
+        resolution="15",
+        from_ts=1797033600,
+        to_ts=1797035400,
+    )
+
+    assert result is not None
+    assert len(result) == 3
+    assert result.iloc[0]["volume"] == 10
+    assert pd.isna(result.iloc[1]["volume"])
+    assert pd.isna(result.iloc[2]["volume"])
