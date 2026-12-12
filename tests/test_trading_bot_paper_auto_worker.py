@@ -284,3 +284,97 @@ def test_auto_worker_rotates_past_first_500_disabled_sessions(auto_db, monkeypat
     assert second["enabled"] == 1
     assert second["created"] == 1
     assert calls == [eligible_user.id]
+
+
+
+def test_auto_worker_rotates_past_first_500_blocked_enabled_sessions(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+
+    now = datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    blocked_users = [
+        User(id=30000 + index, phone=f"093{index:08d}", is_active=True)
+        for index in range(500)
+    ]
+    auto_db.add_all(blocked_users)
+    auto_db.commit()
+    blocked_sessions = []
+    for user in blocked_users:
+        config = _config(True)
+        config["paper_kill_switch_active"] = True
+        blocked_sessions.append(
+            TradingBotPaperSession(
+                user_id=user.id,
+                provider="nobitex",
+                status="active",
+                initial_equity="1000",
+                current_equity="1000",
+                config_json=json.dumps(config),
+                started_at=now - timedelta(days=2),
+                updated_at=now - timedelta(days=2),
+            )
+        )
+    eligible_user = User(id=40000, phone="09400000000", is_active=True)
+    auto_db.add(eligible_user)
+    auto_db.commit()
+    eligible_session = TradingBotPaperSession(
+        user_id=eligible_user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        config_json=json.dumps(_config(True)),
+        started_at=now - timedelta(days=1),
+        updated_at=now - timedelta(days=1),
+    )
+    auto_db.add_all([*blocked_sessions, eligible_session])
+    auto_db.commit()
+
+    candidate = {
+        "ticker": "BTC-USD",
+        "market_symbol": "BTCUSDT",
+        "timeframe": "۱۵ دقیقه",
+        "direction": "long",
+        "analysis_fingerprint": "after-500-blocked",
+    }
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
+    calls = []
+    monkeypatch.setattr(
+        worker,
+        "create_confirmed_paper_entry",
+        lambda db, **kwargs: calls.append(kwargs["user_id"]) or {"created": True, "duplicate": False},
+    )
+
+    first = process_paper_auto_entries(auto_db, now=now)
+    second = process_paper_auto_entries(auto_db, now=now)
+
+    assert first["sessions_seen"] == 500
+    assert first["enabled"] == 0
+    assert first["blocked"] == 500
+    assert second["enabled"] == 1
+    assert second["created"] == 1
+    assert calls == [eligible_user.id]
+
+
+def test_auto_worker_ignores_non_nobitex_paper_sessions(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+
+    paper = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+    )
+    paper.provider = "other"
+    auto_db.add(paper)
+    auto_db.commit()
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles: pytest.fail("non-Nobitex sessions must not trigger analysis"),
+    )
+
+    stats = process_paper_auto_entries(
+        auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["sessions_seen"] == 0
+    assert stats["enabled"] == 0
+    assert stats["created"] == 0
