@@ -226,7 +226,8 @@ def test_position_margin_and_leverage_metadata_survive_restart(paper_db):
         paper_db, user_id=101, session_id=paper_session.id,
         position_id=created["position_id"],
     )
-    assert restored.margin_usdt == Decimal("25")
+    # The fixture has already closed half the position at TP1; only half the margin remains committed.
+    assert restored.margin_usdt == Decimal("12.5")
     assert restored.leverage == Decimal("3")
     assert restored.risk_profile == "conservative"
 
