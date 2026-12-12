@@ -63,6 +63,15 @@ def test_paper_session_and_position_are_persisted_for_owner_only(paper_db):
     assert len(rows) == 1
     assert rows[0].symbol == "BTCUSDT"
     assert rows[0].status == "open"
+    restored = load_user_paper_position(
+        paper_db,
+        user_id=101,
+        session_id=paper_session.id,
+        position_id=result["position_id"],
+    )
+    assert restored.move_stop_to_breakeven_after_tp1 is True
+    assert restored.breakeven_activated is True
+    assert restored.stop_loss >= restored.entry_price
     assert list_user_paper_positions(
         paper_db, user_id=202, session_id=paper_session.id
     ) == []
