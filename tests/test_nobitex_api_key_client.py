@@ -300,6 +300,8 @@ def test_wallet_list_falls_back_to_selectable_v2_when_primary_has_no_balances(ke
     [
         requests.ConnectionError("connection dropped after dispatch"),
         Response({"status": "error", "code": "temporary"}, status_code=503),
+        Response({"status": "error", "code": "rate_limited"}, status_code=429),
+        Response({"status": "error", "code": "timeout"}, status_code=408),
         Response(None),
     ],
 )
