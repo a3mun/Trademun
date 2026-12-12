@@ -744,6 +744,7 @@ class PaperRiskSettingsRequest(BaseModel):
     max_concurrent_positions: int = Field(ge=1, le=10)
     max_daily_trades: int = Field(ge=1, le=20)
     max_leverage: int = Field(ge=1, le=5)
+    move_stop_to_breakeven_after_tp1: bool = True
 
 
 class PaperRiskPreviewRequest(BaseModel):
