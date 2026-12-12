@@ -208,6 +208,21 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("invalid_currency")
         return self.read("POST", "/users/wallets/balance", body={"currency": normalized})
 
+    def get_open_order_count(self, trade_type: str = "spot") -> int:
+        """Return open order count for the selected own wallet."""
+        normalized = str(trade_type or "").strip().lower()
+        if normalized not in {"spot", "margin"}:
+            raise NobitexApiKeyError("invalid_wallet_type")
+        payload = self.read(
+            "GET",
+            "/market/orders/open-count",
+            params={"tradeType": normalized},
+        )
+        count = payload.get("count")
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise NobitexApiKeyError("invalid_open_order_count")
+        return count
+
     def get_delegation_limit(self, market: str) -> dict[str, Any]:
         normalized = str(market or "").strip().upper()
         if not re.fullmatch(r"[A-Z0-9]{5,24}", normalized):
@@ -246,6 +261,10 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("invalid_transfer_amount") from exc
         if not normalized_amount.is_finite() or normalized_amount <= 0:
             raise NobitexApiKeyError("invalid_transfer_amount")
+
+        # Do not move funds while source-wallet orders may still need the balance.
+        if self.get_open_order_count(source) > 0:
+            raise NobitexApiKeyError("internal_transfer_blocked_open_orders")
 
         # Fresh free-balance preflight; never trust a browser-provided balance.
         wallet_payload = self.list_wallets(source)
