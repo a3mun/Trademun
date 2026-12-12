@@ -52,6 +52,20 @@ def test_user_can_save_and_read_paper_risk_settings(monkeypatch):
     assert fetched.status_code == 200
     assert fetched.json()["risk_settings"]["max_margin_per_trade_usdt"] == "100"
     assert fetched.json()["persisted"] is True
+
+    import json
+    from sqlmodel import select
+    from api.models import TradingBotPaperEvent
+
+    audit = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.event_type == "risk_settings_updated",
+        )
+    ).one()
+    audit_payload = json.loads(audit.payload_json)
+    assert audit_payload["risk_settings"]["max_concurrent_positions"] == 2
+    assert audit_payload["execution_authorized"] is False
     db.close()
     engine.dispose()
 
