@@ -27,6 +27,19 @@ type Connection = {
   last_verified_at?: string | null;
 };
 
+type WalletTransferRow = {
+  id: number;
+  currency: string;
+  amount: string;
+  source_wallet: "spot" | "margin";
+  destination_wallet: "spot" | "margin";
+  status: string;
+  error_code: string | null;
+  exchange_transfer_id: string | null;
+  reconciled: boolean;
+  created_at: string | null;
+};
+
 type WalletRow = {
   currency: string;
   type: "spot" | "margin";
@@ -394,6 +407,16 @@ export function TradingBotPanel() {
   const [paperRiskPreviewLoading, setPaperRiskPreviewLoading] = useState<string | null>(null);
   const [publicKey, setPublicKey] = useState("");
   const [privateKey, setPrivateKey] = useState("");
+  const [allowWalletTransfer, setAllowWalletTransfer] = useState(false);
+  const [transferAmount, setTransferAmount] = useState("");
+  const [transferSource, setTransferSource] = useState<"spot" | "margin">("spot");
+  const [transferConfirmed, setTransferConfirmed] = useState(false);
+  const [transferConfirmationPhrase, setTransferConfirmationPhrase] = useState("");
+  const [transferHistory, setTransferHistory] = useState<WalletTransferRow[]>([]);
+  const [transferLoading, setTransferLoading] = useState(false);
+  const [transferHistoryLoading, setTransferHistoryLoading] = useState(false);
+  const [transferPendingReconciliation, setTransferPendingReconciliation] = useState(false);
+  const [transferIdempotencyKey, setTransferIdempotencyKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -439,6 +462,33 @@ export function TradingBotPanel() {
       setWalletLoading(false);
     }
   }, [token, authHeaders]);
+
+  const loadTransferHistory = useCallback(async () => {
+    if (!token || !connection?.connected || !connection.permissions?.includes("WALLET_TRANSFER")) {
+      setTransferHistory([]);
+      setTransferPendingReconciliation(false);
+      return;
+    }
+    setTransferHistoryLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/transfers`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const rows = Array.isArray(payload.transfers) ? payload.transfers as WalletTransferRow[] : [];
+      setTransferHistory(rows);
+      const latest = rows[0];
+      const unresolved = latest?.status === "pending" || latest?.status === "unknown";
+      setTransferPendingReconciliation(unresolved);
+      if (!unresolved) setTransferIdempotencyKey(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت تاریخچه انتقال‌ها انجام نشد.");
+    } finally {
+      setTransferHistoryLoading(false);
+    }
+  }, [token, authHeaders, connection?.connected, connection?.permissions?.join(",")]);
 
   const loadPositions = useCallback(async () => {
     if (!token) return;
