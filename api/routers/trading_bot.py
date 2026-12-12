@@ -1084,6 +1084,7 @@ def get_paper_opportunities(
 
     candidates: list[dict[str, Any]] = []
     analysis_errors: list[dict[str, str]] = []
+    analysis_diagnostics: list[dict[str, str]] = []
     for analyzer_ticker, market_symbol in symbols.items():
         try:
             result = analyze_bot_symbol(
@@ -1104,12 +1105,31 @@ def get_paper_opportunities(
                     ):
                         candidates.append({**row, "market_symbol": market_symbol})
 
+            rejected_rows = result.get("rejected", [])
+            if isinstance(rejected_rows, list):
+                for rejected in rejected_rows:
+                    if not isinstance(rejected, dict):
+                        continue
+                    timeframe = rejected.get("timeframe")
+                    reason = rejected.get("reason")
+                    if timeframe in timeframes and isinstance(reason, str) and reason:
+                        analysis_diagnostics.append({
+                            "symbol": market_symbol,
+                            "timeframe": timeframe,
+                            "reason": reason[:80],
+                        })
+
         except Exception as exc:
             logger.warning(
                 "[TradingBot] Paper opportunity analysis failed (symbol=%s, error=%s)",
                 market_symbol, type(exc).__name__,
             )
             analysis_errors.append({"symbol": market_symbol, "reason": "analysis_unavailable"})
+            analysis_diagnostics.extend({
+                "symbol": market_symbol,
+                "timeframe": timeframe,
+                "reason": "analysis_unavailable",
+            } for timeframe in timeframes)
 
     signal_report = load_recent_verified_signal_report(
         session, sample_size=500, min_group_samples=20
@@ -1130,6 +1150,8 @@ def get_paper_opportunities(
         "screenable_count": ranked["screenable_count"],
         "blocked_count": ranked["blocked_count"],
         "analysis_error_count": len(analysis_errors),
+        "analysis_attempt_count": len(symbols) * len(timeframes),
+        "analysis_diagnostics": analysis_diagnostics,
         "ranked_candidates": [{
             "market_symbol": item.get("market_symbol"),
             "timeframe": item.get("timeframe"),
@@ -1169,6 +1191,8 @@ def get_paper_opportunities(
         "screenable_count": ranked["screenable_count"],
         "blocked_count": ranked["blocked_count"],
         "analysis_errors": analysis_errors,
+        "analysis_attempt_count": len(symbols) * len(timeframes),
+        "analysis_diagnostics": analysis_diagnostics,
         "execution_authorized": False,
         "note": (
             "Analysis and historical signal screening only. This endpoint does not "
