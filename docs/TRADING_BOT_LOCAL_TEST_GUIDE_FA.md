@@ -124,27 +124,27 @@ python -m api.paper_worker
 ```powershell
 git status --short
 git fetch origin
-git worktree add --detach ..\\TradeYar-TradingBot-Preview origin/feature/trading-bot-nobitex-v1
+git worktree add --detach ..\TradeYar-TradingBot-Preview origin/feature/trading-bot-nobitex-v1
 ```
 
 اگر فایل تنظیمات Local لازم دارید، آن را فقط به پوشه Preview کپی کنید؛ این فایل را commit یا ارسال نکنید:
 
 ```powershell
-if (Test-Path .env) { Copy-Item .env ..\\TradeYar-TradingBot-Preview\\.env }
+if (Test-Path .env) { Copy-Item .env ..\TradeYar-TradingBot-Preview\.env }
 ```
 
 ترمینال API:
 
 ```powershell
-cd ..\\TradeYar-TradingBot-Preview
-& "..\\TradeYar Asemun\\.venv\\Scripts\\Activate.ps1"
+cd ..\TradeYar-TradingBot-Preview
+& "..\TradeYar Asemun\.venv\Scripts\Activate.ps1"
 python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 ترمینال Frontend:
 
 ```powershell
-cd ..\\TradeYar-TradingBot-Preview\\frontend
+cd ..\TradeYar-TradingBot-Preview\frontend
 npm ci
 npm run dev
 ```
@@ -154,7 +154,7 @@ npm run dev
 برای حذف پوشه Preview پس از پایان بررسی، ابتدا ترمینال‌های API و Frontend را متوقف کنید و از پوشه اصلی اجرا کنید:
 
 ```powershell
-git worktree remove ..\\TradeYar-TradingBot-Preview
+git worktree remove ..\TradeYar-TradingBot-Preview
 ```
 
 این کار شاخه اصلی و تغییرات محلی پوشه اصلی را تغییر نمی‌دهد.
