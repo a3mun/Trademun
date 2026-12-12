@@ -212,3 +212,20 @@ def test_confirmed_paper_entry_blocks_insufficient_orderbook_depth(entry_db, mon
             idempotency_key="request-key-000005",
             now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
         )
+
+def test_confirmed_paper_entry_fails_closed_when_daily_baseline_unavailable(entry_db, monkeypatch):
+    import services.trading_bot_paper_entry as entry
+
+    create_paper_session(entry_db, user_id=911, initial_equity="1000", config=_config())
+
+    def unavailable(*args, **kwargs):
+        from services.trading_bot_paper_daily_risk import PaperDailyRiskError
+        raise PaperDailyRiskError("paper_session_config_invalid")
+
+    monkeypatch.setattr(entry, "ensure_daily_paper_baseline", unavailable)
+    with pytest.raises(PaperEntryError, match="paper_daily_risk_baseline_unavailable"):
+        create_confirmed_paper_entry(
+            entry_db, user_id=911, market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه", leverage=2,
+            idempotency_key="request-key-000006",
+        )
