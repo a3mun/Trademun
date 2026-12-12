@@ -96,3 +96,29 @@ def test_daily_loss_limit_is_strictly_blocked_at_or_above_threshold():
     result = evaluate(current_equity="970", daily_start_equity="1000")
     assert result["daily_loss_pct"] == "3"
     assert "daily_loss_limit_reached" in result["blocked_reasons"]
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"open_positions": 1.5},
+        {"trades_today": True},
+        {"current_equity": "1000", "daily_start_equity": "1000", "requested_leverage": "2.5"},
+    ],
+)
+def test_guard_rejects_fractional_or_boolean_counts_and_leverage(override):
+    with pytest.raises(PaperEntryGuardError):
+        evaluate(**override)
+
+
+def test_guard_rejects_allocation_above_initial_paper_equity():
+    with pytest.raises(PaperEntryGuardError, match="allocation_exceeds_paper_equity"):
+        evaluate_paper_entry_guard(
+            settings(allocation_usdt="1200"),
+            initial_equity="1000", current_equity="1000",
+            daily_start_equity="1000", committed_margin="0",
+            requested_margin="100", requested_leverage=2,
+            open_positions=0, trades_today=0, has_stop_loss=True,
+            market_data_fresh=True, market_enabled=True,
+            delegation_verified=True,
+        )
