@@ -30,6 +30,10 @@ def evidence(**overrides):
         "expired": 5,
         "win_rate_pct": 60.0,
         "avg_planned_rr_net": 1.4,
+        "realized_net_r_sample": 25,
+        "net_expectancy_r": 0.22,
+        "profit_factor": 1.35,
+        "max_drawdown_r": 2.4,
         "sample_sufficient": True,
     }
     row.update(overrides)
@@ -153,3 +157,37 @@ def test_missing_risk_profile_is_blocked():
     )
     assert result["screenable_count"] == 0
     assert "candidate_risk_profile_unavailable" in result["blocked_candidates"][0]["screening_reasons"]
+
+
+def test_non_positive_historical_net_expectancy_blocks_candidate():
+    key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|conservative"
+    result = rank_opportunity_candidates(
+        [candidate()],
+        report({key: evidence(net_expectancy_r=-0.05)}),
+    )
+    assert result["screenable_count"] == 0
+    assert "historical_net_expectancy_unavailable" in result["blocked_candidates"][0]["screening_reasons"]
+
+
+def test_profit_factor_below_one_blocks_candidate():
+    key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|conservative"
+    result = rank_opportunity_candidates(
+        [candidate()],
+        report({key: evidence(profit_factor=0.92)}),
+    )
+    assert result["screenable_count"] == 0
+    assert "historical_profit_factor_below_threshold" in result["blocked_candidates"][0]["screening_reasons"]
+
+
+def test_realized_sample_and_drawdown_are_mandatory():
+    key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|conservative"
+    insufficient = rank_opportunity_candidates(
+        [candidate()],
+        report({key: evidence(realized_net_r_sample=12)}),
+    )
+    assert "insufficient_realized_outcome_sample" in insufficient["blocked_candidates"][0]["screening_reasons"]
+    missing_drawdown = rank_opportunity_candidates(
+        [candidate()],
+        report({key: evidence(max_drawdown_r=None)}),
+    )
+    assert "historical_drawdown_unavailable" in missing_drawdown["blocked_candidates"][0]["screening_reasons"]
