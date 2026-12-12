@@ -1089,6 +1089,7 @@ def get_paper_opportunities(
             )
             if (
                 0 <= cache_age < 65
+                and cached_payload.get("scan_cache_version") == 1
                 and cached_payload.get("risk_profile") == risk_profile
                 and isinstance(cached_payload.get("ranked_candidates"), list)
                 and isinstance(cached_payload.get("blocked_candidates"), list)
@@ -1199,6 +1200,7 @@ def get_paper_opportunities(
     scan_time = datetime.now(timezone.utc)
     scan_event_key = f"opportunity-scan:{active_session.id}:{int(scan_time.timestamp() * 1000)}"
     scan_payload = {
+        "scan_cache_version": 1,
         "risk_profile": risk_profile,
         "timeframes": list(timeframes),
         "candidate_count": ranked["candidate_count"],
