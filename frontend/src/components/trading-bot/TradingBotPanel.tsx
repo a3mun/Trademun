@@ -187,6 +187,9 @@ type PaperOpportunity = {
     decided: number;
     win_rate_pct: number | null;
     avg_planned_rr_net: number | null;
+    net_expectancy_r: number | null;
+    profit_factor: number | null;
+    max_drawdown_r: number | null;
     shrunk_win_rate_pct: number | null;
     sample_sufficient: boolean;
   };
@@ -1681,7 +1684,10 @@ export function TradingBotPanel() {
                             شواهد هم‌جهت/هم‌رژیم · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
                             {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
                             {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
-                            {" · "}R:R تاریخی: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
+                            {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
+                            {" · "}امید ریاضی خالص: {item.historical_evidence.net_expectancy_r === null ? "—" : `${displayAmount(String(item.historical_evidence.net_expectancy_r), 2)}R`}
+                            {" · "}PF: {item.historical_evidence.profit_factor === null ? "—" : displayAmount(String(item.historical_evidence.profit_factor), 2)}
+                            {" · "}افت سرمایه تاریخی: {item.historical_evidence.max_drawdown_r === null ? "—" : `${displayAmount(String(item.historical_evidence.max_drawdown_r), 2)}R`}
                           </p>
                         </div>
                       ))}
