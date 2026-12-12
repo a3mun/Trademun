@@ -177,3 +177,24 @@ def test_worker_requires_user_confirmed_cost_assumptions(paper_worker_db):
     )
     assert stats["blocked_cost_profile"] == 1
     assert stats["processed"] == 0
+
+def test_worker_does_not_apply_entry_candle_to_new_position(paper_worker_db):
+    paper, position_id = _seed_open_position(paper_worker_db)
+    # The seeded position was opened at 10:00; this candle closes at 10:10.
+    # Re-seed a position whose entry timestamp equals this candle's close.
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    row.opened_at = _candle().closed_at
+    paper_worker_db.add(row)
+    paper_worker_db.commit()
+
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: _candle(high="120", low="80", close="110"),
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    paper_worker_db.refresh(row)
+    assert stats["skipped"] == 1
+    assert stats["processed"] == 0
+    assert row.status == "open"
