@@ -74,8 +74,14 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
 
     original_len = len(df)
 
+    # Keep rejection reasons separate: a large aggregate count must be diagnosable.
+    duplicate_count = 0
+    invalid_ohlc_count = 0
+    nonpositive_volume_count = 0
+
     # ─── ۱. حذف کندل‌های تکراری ───
     df = df[~df.index.duplicated(keep="last")]
+    duplicate_count = original_len - len(df)
 
     # ─── ۲. حذف OHLC اشتباه (فقط اگه ستون‌ها موجود باشن) ───
     required_cols = {"high", "low", "open", "close"}
@@ -87,10 +93,10 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
             | (df["low"] > df["open"])
             | (df["low"] > df["close"])
         )
-        invalid_count = int(invalid_mask.sum())
-        if invalid_count > 0:
+        invalid_ohlc_count = int(invalid_mask.sum())
+        if invalid_ohlc_count > 0:
             logger.warning(
-                f"[DataService] {source} {tf_name}: {invalid_count} کندل OHLC نامعتبر — حذف شد"
+                f"[DataService] {source} {tf_name}: {invalid_ohlc_count} کندل OHLC نامعتبر — حذف شد"
             )
             df = df[~invalid_mask]
     else:
@@ -105,13 +111,18 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
         )
         df = df.sort_index()
 
-    # ─── ۴. حذف کندل‌های با حجم صفر یا منفی (فقط اگه ستون volume موجود باشه) ───
+    # ─── ۴. حذف کندل‌های با حجم صفر، منفی یا ناموجود ───
     if "volume" in df.columns:
-        df = df[df["volume"] > 0]
+        valid_volume_mask = df["volume"] > 0
+        nonpositive_volume_count = int((~valid_volume_mask).sum())
+        df = df[valid_volume_mask]
 
-    if len(df) < original_len:
+    removed_count = original_len - len(df)
+    if removed_count > 0:
         logger.info(
-            f"[DataService] {source} {tf_name}: {original_len - len(df)} کندل نامعتبر حذف شد (باقیمانده: {len(df)})"
+            f"[DataService] {source} {tf_name}: {removed_count} کندل حذف شد "
+            f"(duplicate={duplicate_count}, invalid_ohlc={invalid_ohlc_count}, "
+            f"nonpositive_or_missing_volume={nonpositive_volume_count}, remaining={len(df)})"
         )
 
     # 🔴 فاز ۱۰.۸ — اگه دیتا خیلی کم بود، به تحلیل‌گر واگذار کن (نه اینکه None برگردونی)
