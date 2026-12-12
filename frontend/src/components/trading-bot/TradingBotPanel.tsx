@@ -160,6 +160,9 @@ type PaperOpportunity = {
   market_symbol: string;
   timeframe: string;
   direction: "long" | "short";
+  regime: string;
+  strategy: string;
+  risk_profile: string;
   confidence: number;
   price: number;
   stop_loss: number;
@@ -170,6 +173,8 @@ type PaperOpportunity = {
     signals: number;
     decided: number;
     win_rate_pct: number | null;
+    avg_planned_rr_net: number | null;
+    shrunk_win_rate_pct: number | null;
     sample_sufficient: boolean;
   };
   execution_authorized: false;
@@ -1418,6 +1423,12 @@ export function TradingBotPanel() {
                             <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
                             <span className="text-slate-400">نمونه تاریخی: <b className="text-white">{item.historical_evidence.decided}</b></span>
                           </div>
+                          <p className="mt-1 text-[9px] text-slate-500">
+                            شواهد هم‌جهت/هم‌رژیم · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
+                            {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
+                            {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
+                            {" · "}R:R تاریخی: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
+                          </p>
                         </div>
                       ))}
                     </div>
