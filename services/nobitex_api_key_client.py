@@ -132,6 +132,8 @@ class NobitexApiKeyClient:
 
         if response.status_code >= 500:
             raise NobitexApiKeyError("nobitex_server_error")
+        if response.status_code in {408, 429} or 300 <= response.status_code < 400:
+            raise NobitexApiKeyError("nobitex_ambiguous_http_response")
         try:
             payload = response.json()
         except (ValueError, TypeError) as exc:
@@ -314,6 +316,7 @@ class NobitexApiKeyClient:
                 "nobitex_invalid_json_response",
                 "nobitex_invalid_response_shape",
                 "nobitex_server_error",
+                "nobitex_ambiguous_http_response",
             }:
                 raise NobitexTransferOutcomeUnknown(
                     "transfer_outcome_unknown_reconcile_before_retry"
