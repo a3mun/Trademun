@@ -31,6 +31,18 @@ def _decimal(value: Any, field: str, *, positive: bool = False) -> Decimal:
     return number
 
 
+def _strict_int(value: Any, field: str, *, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool):
+        raise PaperRiskError(f"invalid_{field}")
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise PaperRiskError(f"invalid_{field}") from exc
+    if str(value).strip() not in {str(parsed), f"+{parsed}"} or not minimum <= parsed <= maximum:
+        raise PaperRiskError(f"invalid_{field}")
+    return parsed
+
+
 def validate_paper_risk_settings(
     settings: dict[str, Any], *, initial_equity: Any
 ) -> dict[str, Any]:
@@ -57,18 +69,11 @@ def validate_paper_risk_settings(
         raise PaperRiskError("risk_per_trade_out_of_range")
     if not Decimal("0.5") <= daily_loss_pct <= Decimal("10"):
         raise PaperRiskError("daily_loss_limit_out_of_range")
-    if not min_lev <= leverage <= max_lev or leverage > MAX_PRODUCT_LEVERAGE:
+    if leverage != leverage.to_integral_value() or not min_lev <= leverage <= max_lev or leverage > MAX_PRODUCT_LEVERAGE:
         raise PaperRiskError("leverage_outside_risk_profile")
 
-    try:
-        concurrent = int(settings.get("max_concurrent_positions", 1))
-        daily_trades = int(settings.get("max_daily_trades", 5))
-    except (TypeError, ValueError) as exc:
-        raise PaperRiskError("invalid_count_limit") from exc
-    if not 1 <= concurrent <= 5:
-        raise PaperRiskError("concurrent_position_limit_out_of_range")
-    if not 1 <= daily_trades <= 20:
-        raise PaperRiskError("daily_trade_limit_out_of_range")
+    concurrent = _strict_int(settings.get("max_concurrent_positions", 1), "max_concurrent_positions", minimum=1, maximum=5)
+    daily_trades = _strict_int(settings.get("max_daily_trades", 5), "max_daily_trades", minimum=1, maximum=20)
 
     return {
         "risk_profile": profile,
@@ -103,6 +108,8 @@ def calculate_paper_position_size(
         raise PaperRiskError("invalid_side")
     if (direction == "long" and not stop < entry) or (direction == "short" and not stop > entry):
         raise PaperRiskError("stop_loss_geometry_invalid")
+    if lev != lev.to_integral_value():
+        raise PaperRiskError("invalid_leverage")
     if lev > Decimal(policy["max_leverage"]):
         raise PaperRiskError("requested_leverage_exceeds_user_limit")
 
