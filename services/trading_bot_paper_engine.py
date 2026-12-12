@@ -205,7 +205,13 @@ def update_paper_position(
         realized_gross_pnl=gross_realized, realized_fees=fees,
         renewal_fees=position.renewal_fees + renewal, closed=remaining == ZERO,
         executed_take_profits=tuple(sorted(executed_targets)),
-        margin_usdt=position.margin_usdt,
+        # Release margin in proportion to the quantity actually closed.
+        # position.margin_usdt is the currently committed margin, so applying
+        # the remaining-quantity ratio also composes correctly across updates.
+        margin_usdt=(
+            position.margin_usdt * (remaining / position.remaining_quantity)
+            if position.remaining_quantity > ZERO else ZERO
+        ),
         leverage=position.leverage,
         risk_profile=position.risk_profile,
     )
