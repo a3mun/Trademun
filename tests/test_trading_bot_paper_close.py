@@ -165,3 +165,14 @@ def test_manual_close_accepts_maximum_configured_fee(close_db, monkeypatch):
         idempotency_key="manual-close-request-008",
     )
     assert result["closed"] is True
+
+
+def test_manual_close_short_uses_ask_depth(close_db, monkeypatch):
+    _snapshot(monkeypatch, ask_quantity="10")
+    _, position_id = _seed_open_position(close_db, side="short", quantity="1")
+    result = close_paper_position_manually(
+        close_db, user_id=921, position_id=position_id,
+        idempotency_key="manual-close-request-005",
+    )
+    assert result["closed"] is True
+    assert result["average_exit_price"] == "101"
