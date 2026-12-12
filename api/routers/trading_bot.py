@@ -996,6 +996,7 @@ def update_paper_auto_entry(
         "session_id": row.id,
         "paper_auto_entry_enabled": config["paper_auto_entry_enabled"],
         "scheduler_worker_must_be_enabled": True,
+        "position_worker_must_be_enabled": True,
         "execution_authorized": False,
         "live_order_submitted": False,
     }
