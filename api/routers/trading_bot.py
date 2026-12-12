@@ -651,16 +651,25 @@ def _record_paper_api_event(
     user_id: int,
     event_type: str,
     payload: dict[str, Any],
+    session_id: int | None = None,
 ) -> None:
     """Best-effort audit for rejected API actions; never stores secrets or raw exception text."""
     try:
         db.rollback()
-        active = db.exec(
-            _select(TradingBotPaperSession).where(
-                TradingBotPaperSession.user_id == user_id,
-                TradingBotPaperSession.status == "active",
-            ).limit(1)
-        ).first()
+        if session_id is not None:
+            active = db.exec(
+                _select(TradingBotPaperSession).where(
+                    TradingBotPaperSession.id == session_id,
+                    TradingBotPaperSession.user_id == user_id,
+                ).limit(1)
+            ).first()
+        else:
+            active = db.exec(
+                _select(TradingBotPaperSession).where(
+                    TradingBotPaperSession.user_id == user_id,
+                    TradingBotPaperSession.status == "active",
+                ).limit(1)
+            ).first()
         if active is None:
             return
         now = datetime.now(timezone.utc)
@@ -810,6 +819,18 @@ def start_paper_session(
     except Exception:
         logger.error("[TradingBot] Paper session creation failed (user_id=%s)", user.id)
         raise HTTPException(status_code=500, detail="paper_session_creation_failed") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        session_id=row.id,
+        event_type="paper_session_started",
+        payload={
+            "initial_equity": row.initial_equity,
+            "equity_currency": row.equity_currency,
+            "mode": "paper",
+            "execution_authorized": False,
+        },
+    )
     return {
         "ok": True,
         "session": _paper_session_payload(row),
@@ -941,6 +962,13 @@ def stop_user_paper_session(
         if code == "paper_session_has_open_positions":
             raise HTTPException(status_code=409, detail=code) from None
         raise HTTPException(status_code=422, detail=code) from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        session_id=row.id,
+        event_type="paper_session_stopped",
+        payload={"status": row.status, "execution_authorized": False},
+    )
     return {
         "ok": True,
         "session": _paper_session_payload(row),
