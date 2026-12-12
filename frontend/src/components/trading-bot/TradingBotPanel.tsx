@@ -182,6 +182,10 @@ type MarginMarketRow = {
   buy_enabled?: boolean | null;
   sell_enabled?: boolean | null;
   pool_status?: string;
+  pool_available_capacity?: string | null;
+  daily_position_fee_rate?: string | null;
+  buy_position_fee_rate?: string | null;
+  sell_position_fee_rate?: string | null;
   public_market_gate_passed?: boolean;
   user_delegation_verified?: boolean;
   user_tradeable?: boolean;
@@ -219,6 +223,13 @@ function normalizeRatePercent(raw: string, maximum: number): string | null {
 
 function percentToRate(percent: string): string {
   return (Number(percent) / 100).toFixed(10).replace(/\.?0+$/, "") || "0";
+}
+
+function displayDailyRate(rate: string | null | undefined): string {
+  if (rate === null || rate === undefined || rate.trim() === "") return "نامشخص";
+  const value = Number(rate);
+  if (!Number.isFinite(value) || value < 0) return "نامشخص";
+  return `${(value * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
 }
 
 function errorText(detail: unknown): string {
@@ -970,7 +981,7 @@ export function TradingBotPanel() {
               <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">مرحله اتصال امن</span>
             </div>
             <p className="mt-2 max-w-3xl text-[11px] leading-6 text-slate-300 sm:text-xs">
-              در این مرحله فقط اتصال READ و مشاهده موجودی کیف‌پول‌های اسپات و تعهدی فعال است. ثبت سفارش و انتقال وجه هنوز غیرفعال‌اند.
+              در این مرحله اتصال READ و مشاهده کیف‌پول‌های اسپات و تعهدی فعال است. انتقال داخلی بین همین دو کیف‌پول پس از تأیید testnet و کنترل‌های ایمنی فعال می‌شود؛ برداشت خارجی و ثبت سفارش فعلاً غیرفعال‌اند.
             </p>
           </div>
         </div>
@@ -1423,6 +1434,32 @@ export function TradingBotPanel() {
                       ))}
                     </div>
                   )}
+                  {(market.daily_position_fee_rate || market.buy_position_fee_rate || market.sell_position_fee_rate) && (
+                    <div className="mt-2 rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
+                      <p className="text-[9px] text-slate-400">نرخ روزانه اعلام‌شده تمدید</p>
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-slate-200" dir="ltr">
+                        {market.buy_position_fee_rate
+                          ? <span>BUY: {displayDailyRate(market.buy_position_fee_rate)}</span>
+                          : null}
+                        {market.sell_position_fee_rate
+                          ? <span>SELL: {displayDailyRate(market.sell_position_fee_rate)}</span>
+                          : null}
+                        {!market.buy_position_fee_rate && !market.sell_position_fee_rate
+                          ? <span>{displayDailyRate(market.daily_position_fee_rate)}</span>
+                          : null}
+                      </div>
+                      <p className="mt-1 text-[9px] leading-5 text-slate-500">
+                        مبلغ هر تمدید ۸ساعته از این درصد به‌تنهایی قابل محاسبه نیست و به ظرفیت استخر و نرخ زمان تمدید وابسته است.
+                      </p>
+                    </div>
+                  )}
+                  <p className="mt-2 text-[9px] text-slate-500">
+                    {market.pool_status === "exhausted"
+                      ? "ظرفیت استخر تمام شده؛ هزینه تمدید ممکن است اعمال شود."
+                      : market.pool_status === "active"
+                      ? "ظرفیت استخر باقی است؛ تمدید ممکن است رایگان باشد."
+                      : "وضعیت ظرفیت استخر برای محاسبه هزینه قطعی نیست."}
+                  </p>
                   <p className="mt-2 text-[9px] text-slate-600">مجوز اجرای ربات: غیرفعال</p>
                 </div>
               );
