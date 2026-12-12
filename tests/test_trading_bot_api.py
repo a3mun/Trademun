@@ -621,6 +621,8 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     payload = response.json()
     assert payload["candidate_count"] == 0
     assert payload["analysis_attempt_count"] == 12
+    assert payload["historical_sample_size"] == 0
+    assert payload["historical_requested_sample_size"] == 500
     assert payload["cached"] is False
     assert cached_response.status_code == 200
     assert cached_response.json()["cached"] is True
