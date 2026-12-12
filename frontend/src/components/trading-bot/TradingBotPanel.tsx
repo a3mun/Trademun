@@ -416,7 +416,7 @@ export function TradingBotPanel() {
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/risk-preview`, {
         method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ side: item.direction, entry_price: String(item.price), stop_loss: String(item.stop_loss), leverage: paperRiskDraft.max_leverage }),
+        body: JSON.stringify({ side: item.direction, entry_price: String(item.price), stop_loss: String(item.stop_loss), leverage: paperRiskSettings.max_leverage }),
         cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
