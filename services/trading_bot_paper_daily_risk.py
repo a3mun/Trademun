@@ -105,6 +105,7 @@ def ensure_daily_paper_baseline(
         "daily_change_pct": format(change / baseline * Decimal("100"), "f"),
         "daily_loss_pct": format(loss_pct.normalize(), "f"),
         "baseline_captured_at": str(today.get("captured_at") or ""),
+        "paper_kill_switch_active": kill_switch_active,
     }
 
 
@@ -143,6 +144,7 @@ def read_daily_paper_baseline(
         ),
         None,
     )
+    kill_switch_active = config.get("paper_kill_switch_active") is True
     if today is None:
         return {
             "available": False,
@@ -153,6 +155,7 @@ def read_daily_paper_baseline(
             "daily_change_pct": None,
             "daily_loss_pct": None,
             "baseline_captured_at": None,
+            "paper_kill_switch_active": kill_switch_active,
         }
     baseline = _positive_amount(today.get("equity_usdt"), "daily_start_equity")
     current = _positive_amount(row.current_equity, "current_equity")
