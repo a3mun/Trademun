@@ -81,6 +81,17 @@ type PaperPositionRow = {
   net_equity_pnl: string;
 };
 
+type PaperDailyRiskStatus = {
+  available: boolean;
+  tehran_date: string;
+  daily_start_equity_usdt: string | null;
+  current_equity_usdt: string;
+  daily_change_usdt: string | null;
+  daily_change_pct: string | null;
+  daily_loss_pct: string | null;
+  paper_kill_switch_active: boolean;
+};
+
 type PaperExecutionCosts = {
   fee_rate: string;
   exit_slippage_rate: string;
@@ -332,6 +343,7 @@ export function TradingBotPanel() {
   const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "", exit_slippage_pct: "" });
   const [paperExecutionCostSaving, setPaperExecutionCostSaving] = useState(false);
   const [paperEntryLoading, setPaperEntryLoading] = useState<string | null>(null);
+  const [paperDailyRisk, setPaperDailyRisk] = useState<PaperDailyRiskStatus | null>(null);
   const paperEntryRequests = useRef(new Set<string>());
   const paperEntryIdempotencyKeys = useRef(new Map<string, string>());
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
@@ -446,6 +458,38 @@ export function TradingBotPanel() {
     }
   }, [token, authHeaders, paperSession?.id, paperSession?.status]);
 
+  const loadPaperDailyRisk = useCallback(async () => {
+    if (!token || !paperSession) return;
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/risk-status?session_id=${paperSession.id}`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperDailyRisk(payload.daily_risk as PaperDailyRiskStatus);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت وضعیت ریسک روزانه انجام نشد.");
+    }
+  }, [token, authHeaders, paperSession?.id]);
+
+  const setPaperKillSwitch = async (active: boolean) => {
+    if (!token || !paperSession || paperSession.status !== "active") return;
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/kill-switch`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ active }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      await loadPaperDailyRisk();
+      setNotice(active
+        ? "ورودهای جدید آزمایشی متوقف شدند؛ مدیریت موقعیت‌های باز ادامه دارد."
+        : "توقف ورودهای آزمایشی برداشته شد؛ سایر کنترل‌های ریسک همچنان الزامی‌اند.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تغییر کلید توقف انجام نشد.");
+    }
+  };
+
   const loadPaperExecutionCosts = useCallback(async () => {
     if (!token || !paperSession || paperSession.status !== "active") return;
     try {
@@ -550,7 +594,7 @@ export function TradingBotPanel() {
       setNotice(payload.duplicate
         ? "این درخواست قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد."
         : "موقعیت آزمایشی پس از بررسی مجدد تحلیل، ریسک و عمق بازار ثبت شد؛ هیچ سفارش واقعی ارسال نشد.");
-      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperReport()]);
+      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperReport(), loadPaperDailyRisk()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "ثبت موقعیت آزمایشی انجام نشد.");
     } finally {
@@ -742,16 +786,18 @@ export function TradingBotPanel() {
       void loadPaperReport();
       void loadPaperRiskSettings();
       void loadPaperExecutionCosts();
+      void loadPaperDailyRisk();
     } else {
       setPaperPositions([]);
       setPaperReport(null);
       setPaperRiskSettings(null);
       setPaperExecutionCosts(null);
+      setPaperDailyRisk(null);
       setPaperExecutionCostDraft({ fee_pct: "", exit_slippage_pct: "" });
       setPaperRiskSettingsPersisted(false);
       setPaperRiskPreview(null);
     }
-  }, [paperSession?.id, loadPaperPositions, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts]);
+  }, [paperSession?.id, loadPaperPositions, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
 
   useEffect(() => {
     if (connection?.connected) void loadWallets();
@@ -1116,8 +1162,9 @@ export function TradingBotPanel() {
             {paperSession.status === "active" && (
               <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div><h4 className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">سقف محصول: محافظه‌کار ۱ تا ۳x، تهاجمی ۳ تا ۵x</p></div>
+                  <div><h4 className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">سقف محصول: محافظه‌کار ۱ تا ۳x، تهاجمی ۳ تا ۵x</p><p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "مبنای زیان روزانه با اجرای worker ثبت می‌شود."}</p></div>
                   {paperRiskSettings && <span className="text-[9px] text-emerald-300">ذخیره‌شده · فقط Paper</span>}
+                  <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <label className="text-[9px] text-slate-400">پروفایل ریسک
