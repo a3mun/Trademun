@@ -101,6 +101,7 @@ def process_paper_auto_entries(
     ).all()
     enabled_sessions: list[tuple[TradingBotPaperSession, dict[str, Any], str, str]] = []
     profiles: set[str] = set()
+    rotated_sessions = 0
     for row in sessions:
         stats["sessions_seen"] += 1
         try:
@@ -110,7 +111,7 @@ def process_paper_auto_entries(
                 # can permanently hide eligible sessions with higher IDs.
                 row.updated_at = current
                 db.add(row)
-                db.commit()
+                rotated_sessions += 1
                 continue
             risk = config.get("risk_settings")
             costs = config.get("paper_execution_costs")
@@ -137,7 +138,12 @@ def process_paper_auto_entries(
             stats["blocked"] += 1
             row.updated_at = current
             db.add(row)
-            db.commit()
+            rotated_sessions += 1
+
+    if rotated_sessions:
+        # Persist the scan rotation in one transaction, not one commit per
+        # disabled session (which could cause hundreds of writes per cycle).
+        db.commit()
 
     # Persistent round-robin ordering prevents the oldest user IDs from
     # monopolizing the bounded worker batch.
