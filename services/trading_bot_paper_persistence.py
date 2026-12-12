@@ -184,6 +184,8 @@ def persist_paper_update(
         row.symbol != market or row.timeframe != tf or row.side != position.side
     ):
         raise PaperPersistenceError("paper_position_identity_mismatch")
+    if row is not None and row.status != "open":
+        raise PaperPersistenceError("paper_position_not_open")
 
     now = datetime.now(timezone.utc)
     state = _position_payload(update.position)
