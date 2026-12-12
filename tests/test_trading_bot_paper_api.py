@@ -134,11 +134,11 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
 
     def fake_analyze(symbol, **kwargs):
         calls.append((symbol, kwargs))
-        if symbol != "BTCUSDT":
+        if symbol != "BTC-USD":
             return {"candidates": [], "execution_authorized": False}
         return {
             "candidates": [{
-                "ticker": "BTCUSDT",
+                "ticker": "BTC-USD",
                 "source": "nobitex",
                 "market_type": "futures",
                 "timeframe": "۱۵ دقیقه",
@@ -160,7 +160,7 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
         lambda *args, **kwargs: {
             "by": {
                 "symbol_timeframe_confidence": {
-                    "BTCUSDT|۱۵ دقیقه|80-100": {
+                    "BTC-USD|۱۵ دقیقه|80-100": {
                         "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                         "expired": 0, "win_rate_pct": 60.0,
                         "avg_planned_rr_net": 1.5,
@@ -176,7 +176,8 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
     assert len(calls) == 6
     assert payload["candidate_count"] == 1
     assert payload["screenable_count"] == 1
-    assert payload["ranked_candidates"][0]["ticker"] == "BTCUSDT"
+    assert payload["ranked_candidates"][0]["ticker"] == "BTC-USD"
+    assert payload["ranked_candidates"][0]["market_symbol"] == "BTCUSDT"
     assert payload["execution_authorized"] is False
     assert payload["ranked_candidates"][0]["execution_authorized"] is False
     db.close()
