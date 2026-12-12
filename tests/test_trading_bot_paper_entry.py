@@ -65,6 +65,7 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
         "market_type": "futures",
         "timeframe": "۱۵ دقیقه",
         "direction": "long",
+        "regime": "range",
         "confidence": 80,
         "price": 100.0,
         "stop_loss": 95.0,
@@ -79,8 +80,8 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
     )
     evidence = {
         "by": {
-            "symbol_timeframe_confidence": {
-                "BTC-USD|۱۵ دقیقه|80-100": {
+            "symbol_timeframe_confidence_direction_regime": {
+                "BTC-USD|۱۵ دقیقه|80-100|long|range": {
                     "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                     "expired": 0, "win_rate_pct": 60.0,
                     "avg_planned_rr_net": 2.0,
