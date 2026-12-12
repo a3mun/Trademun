@@ -172,13 +172,19 @@ def update_paper_position(
     renewal_fee: Any = "0",
     force_close: bool = False,
     force_close_quantity: Any | None = None,
+    force_close_reason: str = "manual_close",
 ) -> PaperUpdate:
-    """Apply one OHLC candle conservatively; optional manual close bypasses TP/SL."""
+    """Apply one OHLC candle; expiry closes after normal stop/target precedence."""
+
     _validate_position(position)
     high, low, mark = (dec(candle_high, "candle_high"), dec(candle_low, "candle_low"), dec(mark_price, "mark_price"))
     fee_rate_d, slip_rate, renewal = dec(fee_rate, "fee_rate"), dec(exit_slippage_rate, "slippage_rate"), dec(renewal_fee, "renewal_fee")
     if low <= ZERO or high < low or not low <= mark <= high or fee_rate_d < ZERO or fee_rate_d >= ONE or slip_rate < ZERO or slip_rate >= ONE or renewal < ZERO:
         raise PaperTradeError("invalid_market_update")
+    if force_close_reason not in {"manual_close", "expired"}:
+        raise PaperTradeError("invalid_force_close_reason")
+    if not force_close and force_close_reason != "manual_close":
+        raise PaperTradeError("force_close_reason_requires_force_close")
     if position.closed or position.remaining_quantity == ZERO:
         return PaperUpdate(position, (), ZERO, ZERO, position.realized_gross_pnl-position.realized_fees-position.renewal_fees, position.realized_gross_pnl-position.realized_fees-position.renewal_fees)
 
@@ -206,7 +212,7 @@ def update_paper_position(
         remaining -= qty
         fills.append(PaperFill(fill_price, qty, exit_fee, abs(fill_price-raw_price)*qty, reason))
 
-    if force_close:
+    if force_close and force_close_reason == "manual_close":
         close_quantity = remaining if force_close_quantity is None else dec(force_close_quantity, "force_close_quantity")
         if close_quantity <= ZERO or close_quantity > remaining:
             raise PaperTradeError("invalid_force_close_quantity")
@@ -221,6 +227,10 @@ def update_paper_position(
             if touched and remaining > ZERO:
                 close(min(position.quantity * fraction, remaining), target, "take_profit")
                 executed_targets.add(index)
+        # At the exchange's maximum position age, preserve normal stop/TP
+        # precedence, then close any residual quantity at the latest mark.
+        if force_close and force_close_reason == "expired" and remaining > ZERO:
+            close(remaining, mark, "expired")
     if (
         not force_close
         and not stop_hit
