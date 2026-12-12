@@ -140,12 +140,12 @@ def test_daily_baseline_reports_full_loss_when_equity_reaches_zero(daily_risk_db
     from sqlmodel import select
 
     paper = create_paper_session(
-        daily_risk_db, user_id=941, initial_equity="1000",
+        daily_risk_db, user_id=901, initial_equity="1000",
         config={"mode": "paper", "execution_authorized": False},
     )
     now = datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
     ensure_daily_paper_baseline(
-        daily_risk_db, user_id=941, session_id=paper.id, captured_at=now
+        daily_risk_db, user_id=901, session_id=paper.id, captured_at=now
     )
     row = daily_risk_db.exec(
         select(TradingBotPaperSession).where(TradingBotPaperSession.id == paper.id)
@@ -155,10 +155,10 @@ def test_daily_baseline_reports_full_loss_when_equity_reaches_zero(daily_risk_db
     daily_risk_db.commit()
 
     ensured = ensure_daily_paper_baseline(
-        daily_risk_db, user_id=941, session_id=paper.id, captured_at=now
+        daily_risk_db, user_id=901, session_id=paper.id, captured_at=now
     )
     read = read_daily_paper_baseline(
-        daily_risk_db, user_id=941, session_id=paper.id, captured_at=now
+        daily_risk_db, user_id=901, session_id=paper.id, captured_at=now
     )
     assert ensured["daily_loss_pct"] == "100"
     assert read["daily_loss_pct"] == "100"
