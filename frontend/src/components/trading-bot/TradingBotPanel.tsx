@@ -187,6 +187,7 @@ type PaperOpportunity = {
     decided: number;
     win_rate_pct: number | null;
     avg_planned_rr_net: number | null;
+    realized_net_r_sample: number;
     net_expectancy_r: number | null;
     profit_factor: number | null;
     max_drawdown_r: number | null;
@@ -1678,7 +1679,7 @@ export function TradingBotPanel() {
                             <span className="text-slate-400">اطمینان: <b className="text-white">{item.confidence}٪</b></span>
                             <span className="text-slate-400">RR خالص: <b className="text-white">{displayAmount(String(item.rr_net), 2)}</b></span>
                             <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
-                            <span className="text-slate-400">نمونه تاریخی: <b className="text-white">{item.historical_evidence.decided}</b></span>
+                            <span className="text-slate-400">نتایج قطعی: <b className="text-white">{item.historical_evidence.decided}</b> · داده خالص معتبر: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b></span>
                           </div>
                           <p className="mt-1 text-[9px] text-slate-500">
                             شواهد هم‌جهت/هم‌رژیم · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
