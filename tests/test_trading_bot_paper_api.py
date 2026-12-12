@@ -593,3 +593,42 @@ def test_paper_event_history_is_tenant_scoped_ordered_and_paginated(monkeypatch)
     assert invalid_cursor.status_code == 422
     db.close()
     engine.dispose()
+
+
+def test_rejected_paper_entry_is_recorded_without_raw_exception_text(monkeypatch):
+    import json
+    from api.models import TradingBotPaperEvent
+    from services.trading_bot_paper_entry import PaperEntryError
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+
+    def reject_entry(*args, **kwargs):
+        raise PaperEntryError("paper_entry_blocked:kill_switch_active,daily_loss_limit")
+
+    monkeypatch.setattr(trading_bot, "create_confirmed_paper_entry", reject_entry)
+    response = client.post(
+        "/trading-bot/paper/positions/open",
+        json={
+            "market_symbol": "BTCUSDT",
+            "timeframe": "۱۵ دقیقه",
+            "leverage": 2,
+            "idempotency_key": "audit-rejected-entry-0001",
+        },
+    )
+    assert response.status_code == 409
+    event = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "paper_entry_rejected",
+        )
+    ).one()
+    payload = json.loads(event.payload_json)
+    assert payload["error_code"] == "paper_entry_blocked"
+    assert payload["blocked_reasons"] == ["kill_switch_active", "daily_loss_limit"]
+    assert payload["market_symbol"] == "BTCUSDT"
+    assert response.json()["detail"].startswith("paper_entry_blocked:")
+    db.close()
+    engine.dispose()
