@@ -87,6 +87,20 @@ def test_adverse_slippage_is_applied_to_entry_and_exit():
     assert result.fills[0].price == Decimal("108.90")
 
 
+def test_open_position_equity_includes_unallocated_entry_fee():
+    opened, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="2", stop_loss="95",
+        take_profits=[("110", "1")], fee_rate="0.01",
+    )
+    assert entry_fill.fee == Decimal("2.00")
+    result = update_paper_position(
+        opened, candle_high="101", candle_low="99", mark_price="100",
+        fee_rate="0.01",
+    )
+    # Flat mark-to-market still has both the paid entry fee and estimated exit fee.
+    assert result.net_equity_pnl == Decimal("-4.0000")
+
+
 def test_renewal_fee_reduces_net_equity_not_gross_pnl():
     result = update_paper_position(
         position(), candle_high="101", candle_low="99", mark_price="100",
