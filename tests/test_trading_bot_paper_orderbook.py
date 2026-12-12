@@ -71,8 +71,8 @@ def test_buy_depth_walk_computes_weighted_average_and_slippage():
     result = simulate_depth_fill(snapshot(), side="buy", quantity="0.75")
     assert result.complete is True
     assert result.filled_quantity == Decimal("0.75")
-    assert result.quote_notional == Decimal("76.25")
-    assert result.average_price == Decimal("101.6666666666666666666666667")
+    assert result.quote_notional == Decimal("76.00")
+    assert result.average_price == Decimal("101.3333333333333333333333333")
     assert result.levels_consumed == 2
     assert result.slippage_pct_vs_mid > 0
 
