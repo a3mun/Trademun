@@ -324,3 +324,38 @@ def test_entry_guard_counts_existing_sqlite_position_with_naive_db_timestamp(ent
         now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
     )
     assert result["created"] is True
+
+
+
+def test_open_position_totals_do_not_hide_old_open_position_behind_history_limit(entry_db):
+    from datetime import timedelta
+    from api.models import TradingBotPaperPosition
+    from services.trading_bot_paper_entry import _open_position_totals
+
+    paper = create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    now = datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc)
+    old_open = TradingBotPaperPosition(
+        user_id=911, session_id=paper.id, symbol="BTCUSDT", timeframe="15m",
+        side="long", status="open", state_json='{"margin_usdt":"25"}',
+        opened_at=now - timedelta(days=2),
+    )
+    recent_closed = [
+        TradingBotPaperPosition(
+            user_id=911, session_id=paper.id, symbol=f"OLD{i}", timeframe="15m",
+            side="long", status="closed", state_json='{"margin_usdt":"0"}',
+            opened_at=now - timedelta(hours=1), closed_at=now - timedelta(minutes=30),
+        )
+        for i in range(1000)
+    ]
+    entry_db.add(old_open)
+    entry_db.add_all(recent_closed)
+    entry_db.commit()
+
+    open_count, trades_today, committed = _open_position_totals(
+        entry_db, user_id=911, session_id=paper.id, now=now
+    )
+    assert open_count == 1
+    assert trades_today == 1000
+    assert committed == Decimal("25")
