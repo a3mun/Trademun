@@ -113,3 +113,48 @@ python -m api.paper_worker
 - صف Limit، اولویت زمانی سفارش و تغییر دفتر سفارش در حین اجرا هنوز شبیه‌سازی نمی‌شوند؛ مدل فعلی depth-walk روی snapshot قابل‌مشاهده است.
 - renewal fee تعهدی با زمان‌بندی واقعی حساب هنوز مدل نشده و مقدار غیرصفر آن worker را متوقف می‌کند.
 - تا پایان آزمون محلی و بازبینی مستقل، هیچ workerای را روی Production فعال نکنید.
+
+
+## ۸. مشاهده نسخه توسعه بدون دست‌زدن به تغییرات فعلی Local
+
+برای اینکه تغییرات شاخه فعلی شما، از جمله فایل‌های محلی و تست‌های شخصی، دست‌نخورده بمانند، نسخه ربات را در یک Git Worktree جدا باز کنید. این روش نیازی به `git pull` یا تعویض شاخه در پوشه اصلی ندارد.
+
+در PowerShell، از پوشه اصلی پروژه:
+
+```powershell
+git status --short
+git fetch origin
+git worktree add --detach ..\\TradeYar-TradingBot-Preview origin/feature/trading-bot-nobitex-v1
+```
+
+اگر فایل تنظیمات Local لازم دارید، آن را فقط به پوشه Preview کپی کنید؛ این فایل را commit یا ارسال نکنید:
+
+```powershell
+if (Test-Path .env) { Copy-Item .env ..\\TradeYar-TradingBot-Preview\\.env }
+```
+
+ترمینال API:
+
+```powershell
+cd ..\\TradeYar-TradingBot-Preview
+& "..\\TradeYar Asemun\\.venv\\Scripts\\Activate.ps1"
+python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+ترمینال Frontend:
+
+```powershell
+cd ..\\TradeYar-TradingBot-Preview\\frontend
+npm ci
+npm run dev
+```
+
+سپس آدرس `http://localhost:3000` را باز کنید و از داشبورد وارد تب «ربات معامله‌گر» شوید. برای مشاهده پنل مالی باید نشست Paper داشته باشید؛ اگر دفتر هزینه هنوز خالی است، کارت شفافیت مالی وضعیت خالی را صریح نشان می‌دهد و عدد یا تراکنش ساختگی تولید نمی‌کند.
+
+برای حذف پوشه Preview پس از پایان بررسی، ابتدا ترمینال‌های API و Frontend را متوقف کنید و از پوشه اصلی اجرا کنید:
+
+```powershell
+git worktree remove ..\\TradeYar-TradingBot-Preview
+```
+
+این کار شاخه اصلی و تغییرات محلی پوشه اصلی را تغییر نمی‌دهد.
