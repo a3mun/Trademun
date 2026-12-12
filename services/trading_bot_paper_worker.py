@@ -54,8 +54,8 @@ def _cost_profile(config_json: str) -> tuple[Decimal, Decimal, Decimal]:
         raise PaperWorkerError("paper_execution_cost_profile_missing") from exc
     if (
         not all(value.is_finite() for value in (fee, slippage, renewal))
-        or fee < 0 or fee >= Decimal("0.1")
-        or slippage < 0 or slippage >= Decimal("0.05")
+        or fee < 0 or fee > Decimal("0.1")
+        or slippage < 0 or slippage > Decimal("0.05")
         or renewal < 0
     ):
         raise PaperWorkerError("paper_execution_cost_profile_invalid")
