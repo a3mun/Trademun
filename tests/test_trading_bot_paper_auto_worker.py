@@ -28,6 +28,13 @@ def _config(enabled):
         "mode": "paper",
         "execution_authorized": False,
         "paper_auto_entry_enabled": enabled,
+        "paper_execution_costs": {
+            "fee_rate": "0.001",
+            "exit_slippage_rate": "0.0005",
+            "renewal_fee_per_candle": "0",
+            "cost_source": "user_estimate",
+            "user_confirmed": True,
+        },
         "risk_settings": {
             "risk_profile": "conservative",
             "max_leverage": 3,
