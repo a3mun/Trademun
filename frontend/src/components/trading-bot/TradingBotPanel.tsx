@@ -1873,10 +1873,11 @@ export function TradingBotPanel() {
               </div>
               {paperOpportunities ? (
                 <>
-                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[9px] text-slate-500">کل بررسی</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.candidate_count}</p></div>
-                    <div className="rounded-lg border border-emerald-500/10 p-2"><p className="text-[9px] text-slate-500">قابل بررسی</p><p className="mt-1 font-mono text-sm text-emerald-300">{paperOpportunities.screenable_count}</p></div>
-                    <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-[9px] text-slate-500">ردشده</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[9px] text-slate-500">تایم‌فریم بررسی‌شده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.analysis_attempt_count}</p></div>
+                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[9px] text-slate-500">سیگنال تولیدشده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.candidate_count}</p></div>
+                    <div className="rounded-lg border border-emerald-500/10 p-2"><p className="text-[9px] text-slate-500">عبور از فیلتر تاریخی</p><p className="mt-1 font-mono text-sm text-emerald-300">{paperOpportunities.screenable_count}</p></div>
+                    <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-[9px] text-slate-500">مسدودشده تاریخی</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
                   </div>
                   {paperOpportunities.ranked_candidates.length ? (
                     <div className="mt-3 space-y-2">
