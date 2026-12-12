@@ -21,8 +21,22 @@ def signal(**overrides):
         "expired": False,
         "expired_bias": None,
         "rr_net": 1.25,
+        "price": 100.0,
+        "sl": 95.0,
+        "exit_price": 110.0,
+        "fee_pct": 0.1,
+        "timestamp": None,
+        "result_time": None,
     }
     values.update(overrides)
+    if "sl" not in overrides:
+        values["sl"] = 105.0 if values["direction"] == "short" else 95.0
+    if "exit_price" not in overrides:
+        is_short = values["direction"] == "short"
+        if values["result"] == "win":
+            values["exit_price"] = 90.0 if is_short else 110.0
+        else:
+            values["exit_price"] = 105.0 if is_short else 95.0
     return SimpleNamespace(**values)
 
 
@@ -39,6 +53,10 @@ def test_report_groups_by_symbol_timeframe_and_confidence():
     assert report["overall"]["wins"] == 2
     assert report["overall"]["losses"] == 1
     assert report["overall"]["win_rate_pct"] == pytest.approx(66.67)
+    assert report["overall"]["realized_net_r_sample"] == 3
+    assert report["overall"]["net_expectancy_r"] > 0
+    assert report["overall"]["profit_factor"] > 1
+    assert report["overall"]["max_drawdown_r"] > 0
     assert report["by"]["symbol"]["BTCUSDT"]["signals"] == 2
     assert report["by"]["symbol_timeframe"]["BTCUSDT|۱۵ دقیقه"]["signals"] == 2
     assert report["by"]["confidence"]["70-79"]["signals"] == 2
