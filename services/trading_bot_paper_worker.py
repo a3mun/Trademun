@@ -79,6 +79,7 @@ def process_open_paper_positions(
     current = now or datetime.now(timezone.utc)
     if current.tzinfo is None or current.utcoffset() is None:
         raise PaperWorkerError("timezone_aware_clock_required")
+    current = current.astimezone(timezone.utc)
     if not 1 <= max_sessions <= 200 or not 1 <= max_positions_per_session <= 200:
         raise PaperWorkerError("invalid_worker_batch_limit")
 
@@ -140,6 +141,12 @@ def process_open_paper_positions(
                     or candle.closed_at <= candle.opened_at
                     or candle.closed_at - candle.opened_at != timedelta(seconds=_interval_seconds(row.timeframe))
                     or candle.closed_at > current
+                    # A position is opened at the close of its signal candle.
+                    # Never replay that already-completed candle against the new position.
+                    or row.opened_at is None
+                    or row.opened_at.tzinfo is None
+                    or row.opened_at.utcoffset() is None
+                    or candle.closed_at <= row.opened_at.astimezone(timezone.utc)
                     or current - candle.closed_at > timedelta(seconds=_interval_seconds(row.timeframe) * 2)
                 ):
                     stats["skipped"] += 1
