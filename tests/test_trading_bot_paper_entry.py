@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, timezone
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import create_engine
@@ -143,6 +144,8 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert result["live_order_submitted"] is False
     assert result["leverage"] == "2"
     assert result["margin_usdt"] != "0"
+    expected_margin = Decimal(result["quantity"]) * Decimal(result["entry_price"]) / Decimal("2")
+    assert abs(Decimal(result["margin_usdt"]) - expected_margin) < Decimal("0.00000001")
     positions = entry_db.exec(
         select(TradingBotPaperPosition).where(
             TradingBotPaperPosition.user_id == 911,
