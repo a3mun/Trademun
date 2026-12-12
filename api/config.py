@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     # Generate 32 random bytes and URL-safe-base64 encode them out of band.
     # Never commit the value or print it in logs.
     TRADING_BOT_ENCRYPTION_KEY: str = ""
+    # Internal spot/margin transfers remain disabled until Nobitex testnet validation.
+    TRADING_BOT_INTERNAL_TRANSFERS_ENABLED: bool = False
 
     # ─── تلگرام ───
     TELEGRAM_BOT_TOKEN: str = ""
