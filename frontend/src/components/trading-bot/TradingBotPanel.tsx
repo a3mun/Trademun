@@ -1056,6 +1056,79 @@ export function TradingBotPanel() {
     }
   };
 
+  const handleWalletTransfer = async () => {
+    if (!token || !connection?.permissions?.includes("WALLET_TRANSFER")) {
+      setError("برای انتقال داخلی باید مجوز WALLET_TRANSFER روی کلید نوبیتکس فعال باشد.");
+      return;
+    }
+    if (transferPendingReconciliation) {
+      setError("یک انتقال با نتیجه نامشخص وجود دارد؛ تا تطبیق آن انتقال جدید انجام ندهید.");
+      return;
+    }
+    const normalizedAmount = normalizeUsdtAmount(transferAmount);
+    if (!normalizedAmount) {
+      setError("مبلغ USDT معتبر وارد کنید.");
+      return;
+    }
+    if (!transferConfirmed || transferConfirmationPhrase.trim() !== "انتقال داخلی") {
+      setError("تأیید انتقال و عبارت «انتقال داخلی» الزامی است.");
+      return;
+    }
+    const idempotencyKey = transferIdempotencyKey || crypto.randomUUID();
+    setTransferIdempotencyKey(idempotencyKey);
+    setTransferLoading(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/transfers`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          currency: "usdt",
+          amount: normalizedAmount,
+          source_wallet: transferSource,
+          destination_wallet: transferSource === "spot" ? "margin" : "spot",
+          idempotency_key: idempotencyKey,
+          confirmed: true,
+          confirmation_phrase: "انتقال داخلی",
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = payload.detail;
+        const code = typeof detail === "object" && detail !== null ? detail.code : detail;
+        const ambiguous = response.status >= 500
+          || code === "transfer_outcome_unknown_reconcile_before_retry"
+          || code === "transfer_requires_reconciliation";
+        if (ambiguous) {
+          setTransferPendingReconciliation(true);
+          setNotice("نتیجه انتقال هنوز قطعی نیست. موجودی هر دو کیف‌پول را بررسی کنید و درخواست را تکرار نکنید.");
+          void loadTransferHistory();
+          void loadWallets();
+          return;
+        }
+        setTransferIdempotencyKey(null);
+        throw new Error(errorText(detail));
+      }
+      setTransferIdempotencyKey(null);
+      setTransferPendingReconciliation(false);
+      setTransferAmount("");
+      setTransferConfirmed(false);
+      setTransferConfirmationPhrase("");
+      setNotice("نوبیتکس انتقال داخلی را پذیرفت. برای تطبیق نهایی، موجودی هر دو کیف‌پول را تازه‌سازی کنید.");
+      await Promise.all([loadTransferHistory(), loadWallets()]);
+    } catch (err) {
+      // A browser/network failure after dispatch is ambiguous: retain the same
+      // idempotency key and block new transfers until history is reconciled.
+      setTransferPendingReconciliation(true);
+      setNotice("ارتباط هنگام انتقال قطع شد؛ نتیجه نامشخص است. درخواست را دوباره ارسال نکنید و موجودی/تاریخچه را بررسی کنید.");
+      void loadTransferHistory();
+    } finally {
+      setTransferLoading(false);
+    }
+  };
+
   const groupedWallets = useMemo(() => ({
     spot: wallets.filter((wallet) => wallet.type === "spot"),
     margin: wallets.filter((wallet) => wallet.type === "margin"),
