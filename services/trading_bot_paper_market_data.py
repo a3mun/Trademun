@@ -13,6 +13,7 @@ from typing import Any
 
 from core.contracts import TIMEFRAME_SPECS, get_tf_spec
 from core.data_fetcher import get_data_source
+from core.nobitex_fetcher import map_nobitex_to_symbol
 from services.data_service import fetch_ohlcv
 
 
@@ -89,7 +90,10 @@ def get_latest_closed_nobitex_candle(
     current = current.astimezone(timezone.utc)
 
     canonical_timeframe = normalize_paper_timeframe(timeframe)
-    frame = fetch_ohlcv(market, canonical_timeframe, source="nobitex", use_cache=True)
+    # Persisted paper positions use exchange pair symbols (BTCUSDT), while
+    # Trademun OHLCV expects internal tickers (BTC-USD). Resolve explicitly.
+    data_ticker = map_nobitex_to_symbol(market) or market
+    frame = fetch_ohlcv(data_ticker, canonical_timeframe, source="nobitex", use_cache=True)
     if frame is None or getattr(frame, "empty", True):
         raise PaperMarketDataError("paper_market_data_unavailable")
     if get_data_source(frame, "") != "nobitex":
