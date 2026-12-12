@@ -66,6 +66,8 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
         "timeframe": "۱۵ دقیقه",
         "direction": "long",
         "regime": "range",
+        "strategy": "swing",
+        "risk_profile": "conservative",
         "confidence": 80,
         "price": 100.0,
         "stop_loss": 95.0,
@@ -80,13 +82,13 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
     )
     evidence = {
         "by": {
-            "symbol_timeframe_confidence_direction_regime": {
-                "BTCUSDT|۱۵ دقیقه|80-100|long|range": {
+            "symbol_timeframe_confidence_direction_regime_strategy_risk": {
+                "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|conservative": {
                     "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                     "expired": 0, "win_rate_pct": 60.0,
                     "avg_planned_rr_net": 2.0,
                 },
-                "BTCUSDT|۱۵ دقیقه|80-100|short|range": {
+                "BTCUSDT|۱۵ دقیقه|80-100|short|range|swing|conservative": {
                     "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                     "expired": 0, "win_rate_pct": 60.0,
                     "avg_planned_rr_net": 2.0,
