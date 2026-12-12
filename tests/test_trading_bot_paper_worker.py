@@ -31,6 +31,8 @@ def _seed_open_position(db):
             "fee_rate": "0.001",
             "exit_slippage_rate": "0.001",
             "renewal_fee_per_candle": "0",
+            "cost_source": "user_estimate",
+            "user_confirmed": True,
         }},
     )
     position, entry_fill = open_paper_position(
@@ -157,4 +159,21 @@ def test_worker_rejects_inconsistent_candle_timestamps(paper_worker_db, bad_time
         now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
     )
     assert stats["skipped"] == 1
+    assert stats["processed"] == 0
+
+
+def test_worker_requires_user_confirmed_cost_assumptions(paper_worker_db):
+    paper, _ = _seed_open_position(paper_worker_db)
+    import json
+    config = json.loads(paper.config_json)
+    config["paper_execution_costs"].pop("user_confirmed", None)
+    paper.config_json = json.dumps(config)
+    paper_worker_db.add(paper)
+    paper_worker_db.commit()
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: pytest.fail("unconfirmed assumptions must block market reads"),
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    assert stats["blocked_cost_profile"] == 1
     assert stats["processed"] == 0
