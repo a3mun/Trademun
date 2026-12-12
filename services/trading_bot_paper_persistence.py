@@ -401,6 +401,8 @@ def load_user_paper_position(
             move_stop_to_breakeven_after_tp1=_strict_bool(payload, "move_stop_to_breakeven_after_tp1"),
             breakeven_activated=_strict_bool(payload, "breakeven_activated"),
         )
+    except PaperPersistenceError:
+        raise
     except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
         raise PaperPersistenceError("paper_position_state_corrupt") from exc
 
