@@ -23,6 +23,16 @@ def _finite_positive(value: Any) -> float | None:
     return number
 
 
+def _finite_number(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number != number or abs(number) == float("inf"):
+        return None
+    return number
+
+
 def _finite_nonnegative(value: Any) -> float | None:
     try:
         number = float(value)
@@ -81,7 +91,7 @@ def rank_opportunity_candidates(
         planned_rr = _finite_positive(candidate.get("rr_net"))
         historical_rr = _finite_positive(evidence.get("avg_planned_rr_net"))
         realized_sample = int(evidence.get("realized_net_r_sample") or 0)
-        net_expectancy_r = _finite_positive(evidence.get("net_expectancy_r"))
+        net_expectancy_r = _finite_number(evidence.get("net_expectancy_r"))
         profit_factor = _finite_positive(evidence.get("profit_factor"))
         max_drawdown_r = _finite_nonnegative(evidence.get("max_drawdown_r"))
 
@@ -99,6 +109,8 @@ def rank_opportunity_candidates(
             reasons.append("insufficient_realized_outcome_sample")
         if net_expectancy_r is None:
             reasons.append("historical_net_expectancy_unavailable")
+        elif net_expectancy_r <= 0:
+            reasons.append("historical_net_expectancy_not_positive")
         if profit_factor is None:
             reasons.append("historical_profit_factor_unavailable")
         elif profit_factor < 1.0:
