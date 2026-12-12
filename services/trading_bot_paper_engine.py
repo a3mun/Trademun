@@ -149,8 +149,10 @@ def update_paper_position(
     position: PaperPosition, *, candle_high: Any, candle_low: Any,
     mark_price: Any, fee_rate: Any = "0", exit_slippage_rate: Any = "0",
     renewal_fee: Any = "0",
+    force_close: bool = False,
+    force_close_quantity: Any | None = None,
 ) -> PaperUpdate:
-    """Apply one OHLC candle conservatively; stop wins if stop and TP touch together."""
+    """Apply one OHLC candle conservatively; optional manual close bypasses TP/SL."""
     _validate_position(position)
     high, low, mark = (dec(candle_high, "candle_high"), dec(candle_low, "candle_low"), dec(mark_price, "mark_price"))
     fee_rate_d, slip_rate, renewal = dec(fee_rate, "fee_rate"), dec(exit_slippage_rate, "slippage_rate"), dec(renewal_fee, "renewal_fee")
@@ -181,7 +183,12 @@ def update_paper_position(
         remaining -= qty
         fills.append(PaperFill(fill_price, qty, exit_fee, abs(fill_price-raw_price)*qty, reason))
 
-    if stop_hit:
+    if force_close:
+        close_quantity = remaining if force_close_quantity is None else dec(force_close_quantity, "force_close_quantity")
+        if close_quantity <= ZERO or close_quantity > remaining:
+            raise PaperTradeError("invalid_force_close_quantity")
+        close(close_quantity, mark, "manual_close")
+    elif stop_hit:
         close(remaining, position.stop_loss, "stop_loss")
     else:
         for index, (target, fraction) in enumerate(position.take_profits):
