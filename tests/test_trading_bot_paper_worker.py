@@ -323,3 +323,50 @@ def test_worker_does_not_expire_position_one_second_before_60_day_limit(paper_wo
     assert stats["processed"] == 1
     assert stats["expired_positions"] == 0
     assert row.status == "open"
+
+
+def test_worker_replays_missed_candles_in_order_and_applies_tp1_breakeven_stop(paper_worker_db):
+    paper, position_id = _seed_open_position(paper_worker_db)
+    first = _candle(high="111", low="99", close="110")
+    second = ClosedMarketCandle(
+        symbol="BTCUSDT", timeframe="5m", source="nobitex",
+        opened_at=datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc),
+        closed_at=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
+        open="110", high="112", low="99", close="100", volume="12",
+    )
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candles_loader=lambda *args, **kwargs: [first, second],
+        now=datetime(2026, 12, 11, 10, 16, tzinfo=timezone.utc),
+    )
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    fills = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(TradingBotPaperFill.position_id == position_id)
+    ).all()
+    assert stats["processed"] == 2, stats
+    assert row.status == "closed"
+    assert [fill.reason for fill in fills] == ["entry", "take_profit", "stop_loss"]
+
+
+def test_worker_fails_closed_on_gap_in_catchup_batch(paper_worker_db):
+    paper, position_id = _seed_open_position(paper_worker_db)
+    first = _candle()
+    third = ClosedMarketCandle(
+        symbol="BTCUSDT", timeframe="5m", source="nobitex",
+        opened_at=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
+        closed_at=datetime(2026, 12, 11, 10, 20, tzinfo=timezone.utc),
+        open="107", high="111", low="106", close="110", volume="16",
+    )
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candles_loader=lambda *args, **kwargs: [first, third],
+        now=datetime(2026, 12, 11, 10, 21, tzinfo=timezone.utc),
+    )
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    assert stats["errors"] == 1
+    assert stats["processed"] == 0
+    assert row.status == "open"
