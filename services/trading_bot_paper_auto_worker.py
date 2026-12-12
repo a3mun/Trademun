@@ -183,28 +183,13 @@ def process_paper_auto_entries(
                     TradingBotPaperPosition.status == "open",
                 )
             ).all()
-            open_keys = set()
-            for position in open_rows:
-                try:
-                    open_keys.add((
-                        str(position.symbol).upper(),
-                        normalize_paper_timeframe(position.timeframe),
-                    ))
-                except Exception:
-                    open_keys.add((str(position.symbol).upper(), str(position.timeframe)))
+            open_markets = {str(position.symbol).upper() for position in open_rows}
 
             ranked = ranked_by_profile.get(profile, [])
-            candidates = []
-            for candidate in ranked:
-                try:
-                    key = (
-                        str(candidate.get("market_symbol") or "").upper(),
-                        normalize_paper_timeframe(str(candidate.get("timeframe") or "")),
-                    )
-                except Exception:
-                    continue
-                if key not in open_keys:
-                    candidates.append(candidate)
+            candidates = [
+                candidate for candidate in ranked
+                if str(candidate.get("market_symbol") or "").upper() not in open_markets
+            ]
             if not candidates:
                 stats["blocked"] += 1
 
