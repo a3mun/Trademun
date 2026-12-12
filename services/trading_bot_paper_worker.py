@@ -240,6 +240,7 @@ def process_open_paper_positions(
                     event_key=event_key,
                     candle_timestamp=candle.closed_at,
                     position_id=row.id,
+                    expected_updated_at=row.updated_at,
                 )
                 if saved["processed"]:
                     stats["processed"] += 1
