@@ -205,6 +205,7 @@ type PaperOpportunity = {
   take_profit: number;
   rr_net: number;
   screening_score: number | null;
+  screening_reasons?: string[];
   historical_evidence: {
     signals: number;
     decided: number;
@@ -339,6 +340,29 @@ function analysisReasonLabel(reason: string): string {
     non_positive_net_rr: "نسبت سود به زیان خالص مثبت نبود",
     invalid_long_geometry: "چیدمان قیمت ورود، حدضرر و هدف برای خرید نامعتبر بود",
     invalid_short_geometry: "چیدمان قیمت ورود، حدضرر و هدف برای فروش نامعتبر بود",
+  };
+  return labels[reason] || reason;
+}
+
+
+function screeningReasonLabel(reason: string): string {
+  const labels: Record<string, string> = {
+    insufficient_historical_sample: "کمتر از ۲۰ سیگنال تاریخی هم‌گروه",
+    insufficient_realized_outcome_sample: "کمتر از ۲۰ نتیجه تحقق‌یافته معتبر",
+    historical_net_expectancy_unavailable: "امید ریاضی خالص تاریخی موجود نیست",
+    historical_net_expectancy_not_positive: "امید ریاضی خالص تاریخی مثبت نیست",
+    historical_profit_factor_unavailable: "Profit Factor تاریخی موجود نیست",
+    historical_profit_factor_below_threshold: "Profit Factor تاریخی کمتر از ۱ است",
+    historical_drawdown_unavailable: "داده افت سرمایه تاریخی موجود نیست",
+    historical_win_rate_unavailable: "نرخ برد تاریخی موجود نیست",
+    historical_win_rate_below_threshold: "نرخ برد تاریخی کمتر از حداقل ۵۰٪ است",
+    candidate_net_rr_below_threshold: "نسبت سود به زیان خالص کمتر از ۱ است",
+    historical_planned_rr_unavailable: "نسبت سود به زیان تاریخی موجود نیست",
+    historical_planned_rr_below_threshold: "نسبت سود به زیان تاریخی کمتر از ۱ است",
+    candidate_direction_unavailable: "جهت معامله مشخص نیست",
+    candidate_regime_unavailable: "رژیم بازار مشخص نیست",
+    candidate_strategy_unavailable: "استراتژی تحلیل مشخص نیست",
+    candidate_risk_profile_unavailable: "پروفایل ریسک مشخص نیست",
   };
   return labels[reason] || reason;
 }
@@ -1887,6 +1911,19 @@ export function TradingBotPanel() {
                       ))}
                     </div>
                   ) : <p className="mt-3 text-[10px] text-slate-500">{paperOpportunities.candidate_count === 0 ? "در این اسکن هیچ سیگنال قابل‌قبولی از تحلیل‌گر دریافت نشد؛ علت هر بررسی در گزارش زیر آمده است." : "سیگنال‌های تولیدشده از فیلتر شواهد تاریخی و کیفیت عبور نکردند."}</p>}
+                  {paperOpportunities.blocked_candidates.length > 0 && (
+                    <div className="mt-3 rounded-lg border border-amber-500/10 bg-amber-500/[0.025] p-2">
+                      <p className="mb-2 text-[9px] font-bold text-amber-100/80">دلایل عبور نکردن از شواهد تاریخی و فیلتر نهایی</p>
+                      <div className="max-h-44 space-y-2 overflow-y-auto">
+                        {paperOpportunities.blocked_candidates.map((item) => (
+                          <div key={`${item.market_symbol}-${item.timeframe}`} className="border-b border-white/[0.05] pb-2 last:border-0 last:pb-0">
+                            <p className="font-mono text-[9px] text-slate-300" dir="ltr">{item.market_symbol || item.ticker} · {item.timeframe}</p>
+                            <p className="mt-1 text-[9px] leading-5 text-amber-100/70">{(item.screening_reasons || []).map(screeningReasonLabel).join("، ") || "از فیلتر نهایی عبور نکرد"}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {paperOpportunities.analysis_diagnostics.length > 0 && (
                     <div className="mt-3 rounded-lg border border-white/[0.07] bg-black/10 p-2">
                       <div className="mb-2 flex items-center justify-between gap-2">
