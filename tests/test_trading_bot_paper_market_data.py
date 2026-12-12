@@ -151,7 +151,7 @@ def test_ohlcv_validation_reports_each_drop_reason(caplog):
             "high": [101, 101, 99, 101],
             "low": [99, 99, 100, 99],
             "close": [100, 100, 100, 100],
-            "volume": [1, 1, 1, 0],
+            "volume": [1, 1, 1, -1],
         },
         index=index,
     )
@@ -163,7 +163,7 @@ def test_ohlcv_validation_reports_each_drop_reason(caplog):
     assert len(result) == 1
     assert "duplicate=1" in caplog.text
     assert "invalid_ohlc=1" in caplog.text
-    assert "nonpositive_or_missing_volume=1" in caplog.text
+    assert "negative_volume=1" in caplog.text
     assert "remaining=1" in caplog.text
 
 def test_ohlcv_validation_keeps_zero_volume_but_drops_missing_and_negative(caplog):
