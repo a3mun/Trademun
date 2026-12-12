@@ -33,3 +33,11 @@ def test_invalid_paper_execution_cost_assumptions_are_rejected(fee, slippage):
         validate_paper_execution_costs(
             fee_rate=fee, exit_slippage_rate=slippage
         )
+
+def test_paper_execution_costs_accept_documented_ui_upper_bounds():
+    costs = validate_paper_execution_costs(
+        fee_rate="0.1",
+        exit_slippage_rate="0.05",
+    )
+    assert costs["fee_rate"] == "0.1"
+    assert costs["exit_slippage_rate"] == "0.05"
