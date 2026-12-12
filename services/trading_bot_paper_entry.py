@@ -1,0 +1,399 @@
+"""Explicit, user-confirmed semi-automatic paper entry pipeline.
+
+This service re-analyzes and re-validates every candidate server-side. It only
+writes to the isolated paper ledger; no live order or transfer API is imported.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, time, timezone
+from decimal import Decimal, InvalidOperation
+from zoneinfo import ZoneInfo
+from typing import Any
+
+from sqlmodel import Session, select
+
+from api.models import (
+    TradingBotPaperEvent,
+    TradingBotPaperPosition,
+    TradingBotPaperSession,
+)
+from services.nobitex_api_key_client import NobitexApiKeyError
+from services.trading_bot_credential_crypto import CredentialEncryptionError
+from services.trading_bot_paper_daily_risk import (
+    PaperDailyRiskError,
+    ensure_daily_paper_baseline,
+)
+from services.trading_bot_paper_engine import (
+    PaperFill,
+    PaperPosition,
+    PaperUpdate,
+    open_paper_position,
+)
+from services.trading_bot_paper_entry_guard import (
+    PaperEntryGuardError,
+    evaluate_paper_entry_guard,
+)
+from services.trading_bot_paper_orderbook import (
+    PaperOrderBookError,
+    fetch_nobitex_paper_orderbook,
+    simulate_depth_fill,
+)
+from services.trading_bot_paper_persistence import (
+    PaperPersistenceError,
+    persist_paper_update,
+)
+from services.trading_bot_paper_risk import (
+    PaperRiskError,
+    calculate_paper_position_size,
+    validate_paper_risk_settings,
+)
+from services.trading_bot_provider_registry import build_exchange_client_for_user
+from services.nobitex_margin_market_catalog import (
+    NobitexMarketDataError,
+    evaluate_user_delegation,
+    fetch_public_margin_market_catalog,
+    validate_margin_leverage,
+)
+from services.trading_bot_opportunity_selector import rank_opportunity_candidates
+from services.trading_bot_signal_analytics import load_recent_verified_signal_report
+from services.trading_bot_signal_provider import analyze_bot_symbol
+from services.trading_bot_paper_market_data import normalize_paper_timeframe
+
+_TEHRAN = ZoneInfo("Asia/Tehran")
+_SYMBOLS = {
+    "BTCUSDT": "BTC-USD",
+    "ETHUSDT": "ETH-USD",
+    "SOLUSDT": "SOL-USD",
+    "XRPUSDT": "XRP-USD",
+    "XAUTUSDT": "XAUT-USD",
+    "PAXGUSDT": "PAXG-USD",
+}
+_TIMEFRAMES = {"۱۵ دقیقه", "۱ ساعت"}
+_TP_FRACTIONS = (Decimal("0.5"), Decimal("0.3"), Decimal("0.2"))
+
+
+class PaperEntryError(ValueError):
+    """A paper entry failed one or more required checks."""
+
+
+def _decimal(value: Any, field: str, *, positive: bool = False) -> Decimal:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise PaperEntryError(f"invalid_{field}") from exc
+    if not number.is_finite() or (positive and number <= 0):
+        raise PaperEntryError(f"invalid_{field}")
+    return number
+
+
+def _tp_ladder(candidate: dict[str, Any]) -> tuple[tuple[Decimal, Decimal], ...]:
+    levels = candidate.get("take_profit_levels")
+    if not isinstance(levels, dict):
+        raise PaperEntryError("paper_take_profit_ladder_unavailable")
+    try:
+        targets = tuple(
+            _decimal(levels[key], f"{key}_price", positive=True)
+            for key in ("tp1", "tp2", "tp3")
+        )
+    except (KeyError, PaperEntryError) as exc:
+        raise PaperEntryError("paper_take_profit_ladder_unavailable") from exc
+    return tuple(zip(targets, _TP_FRACTIONS))
+
+
+def _open_position_totals(
+    db: Session, *, user_id: int, session_id: int, now: datetime
+) -> tuple[int, int, Decimal]:
+    rows = db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.user_id == user_id,
+            TradingBotPaperPosition.session_id == session_id,
+        ).order_by(TradingBotPaperPosition.opened_at.desc()).limit(1000)
+    ).all()
+    open_rows = [row for row in rows if row.status == "open"]
+    committed = Decimal("0")
+    for row in open_rows:
+        try:
+            state = json.loads(row.state_json)
+            margin = _decimal(state["margin_usdt"], "committed_margin")
+            if margin <= 0:
+                raise PaperEntryError("existing_position_margin_unknown")
+            committed += margin
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            if isinstance(exc, PaperEntryError):
+                raise
+            raise PaperEntryError("existing_position_margin_unknown") from exc
+
+    tehran_start = datetime.combine(now.astimezone(_TEHRAN).date(), time.min, tzinfo=_TEHRAN)
+    utc_start = tehran_start.astimezone(timezone.utc)
+    trades_today = sum(1 for row in rows if row.opened_at and row.opened_at >= utc_start)
+    return len(open_rows), trades_today, committed
+
+
+def create_confirmed_paper_entry(
+    db: Session,
+    *,
+    user_id: int,
+    market_symbol: str,
+    timeframe: str,
+    leverage: int,
+    idempotency_key: str,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Create one paper position after fresh analysis, account and depth checks."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise PaperEntryError("timezone_aware_clock_required")
+    current = current.astimezone(timezone.utc)
+
+    symbol = str(market_symbol or "").strip().upper()
+    if symbol not in _SYMBOLS:
+        raise PaperEntryError("unsupported_paper_market")
+    if timeframe not in _TIMEFRAMES:
+        raise PaperEntryError("unsupported_paper_timeframe")
+    if isinstance(leverage, bool) or not isinstance(leverage, int) or not 1 <= leverage <= 5:
+        raise PaperEntryError("invalid_requested_leverage")
+    key = str(idempotency_key or "").strip()
+    if not 16 <= len(key) <= 64 or not all(ch.isalnum() or ch in "._:-" for ch in key):
+        raise PaperEntryError("invalid_idempotency_key")
+
+    paper_session = db.exec(
+        select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user_id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if paper_session is None:
+        raise PaperEntryError("active_paper_session_required")
+
+    event_key = f"paper-entry:{paper_session.id}:{key}"
+    duplicate = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user_id,
+            TradingBotPaperEvent.event_key == event_key,
+        )
+    ).first()
+    if duplicate is not None:
+        return {
+            "created": False,
+            "duplicate": True,
+            "position_id": duplicate.position_id,
+            "session_id": paper_session.id,
+            "execution_authorized": False,
+        }
+
+    try:
+        config = json.loads(paper_session.config_json or "{}")
+        if not isinstance(config, dict) or config.get("mode") != "paper" or config.get("execution_authorized") is not False:
+            raise PaperEntryError("paper_session_mode_not_safe")
+        risk_settings = config.get("risk_settings")
+        costs = config.get("paper_execution_costs")
+        if not isinstance(risk_settings, dict):
+            raise PaperEntryError("paper_risk_settings_required")
+        if (
+            not isinstance(costs, dict)
+            or costs.get("cost_source") != "user_estimate"
+            or costs.get("user_confirmed") is not True
+        ):
+            raise PaperEntryError("paper_execution_cost_profile_required")
+        if config.get("paper_kill_switch_active") is True:
+            raise PaperEntryError("paper_entry_kill_switch_active")
+        fee_rate = _decimal(costs.get("fee_rate"), "fee_rate")
+        exit_slippage_rate = _decimal(costs.get("exit_slippage_rate"), "exit_slippage_rate")
+        if not 0 <= fee_rate < Decimal("0.1") or not 0 <= exit_slippage_rate < Decimal("0.05"):
+            raise PaperEntryError("paper_execution_cost_profile_invalid")
+        policy = validate_paper_risk_settings(
+            risk_settings, initial_equity=paper_session.initial_equity
+        )
+    except PaperRiskError as exc:
+        raise PaperEntryError(str(exc)) from exc
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        if isinstance(exc, PaperEntryError):
+            raise
+        raise PaperEntryError("paper_session_config_invalid") from exc
+
+    baseline = ensure_daily_paper_baseline(
+        db, user_id=user_id, session_id=paper_session.id, captured_at=current
+    )
+    db.refresh(paper_session)
+    current_equity = _decimal(paper_session.current_equity, "current_equity", positive=True)
+    daily_start = _decimal(baseline["daily_start_equity_usdt"], "daily_start_equity", positive=True)
+
+    # Re-run the existing analyzer; never trust client-provided prices or levels.
+    analysis = analyze_bot_symbol(
+        _SYMBOLS[symbol],
+        timeframes=[timeframe],
+        risk_profile=policy["risk_profile"],
+        strategy="swing",
+    )
+    candidate = next(
+        (
+            item for item in analysis.get("candidates", [])
+            if isinstance(item, dict)
+            and item.get("timeframe") == timeframe
+            and item.get("source") == "nobitex"
+            and item.get("market_type") == "futures"
+            and item.get("execution_authorized") is False
+        ),
+        None,
+    )
+    if candidate is None:
+        raise PaperEntryError("paper_candidate_not_available")
+
+    evidence = load_recent_verified_signal_report(
+        db, sample_size=500, min_group_samples=20
+    )
+    ranked = rank_opportunity_candidates(
+        [candidate], evidence, min_group_samples=20,
+        min_win_rate_pct=50.0, min_planned_rr_net=1.0,
+    )
+    if not ranked["ranked_candidates"]:
+        raise PaperEntryError("paper_candidate_failed_historical_screen")
+
+    direction = str(candidate.get("direction") or "").lower()
+    side = "buy" if direction == "long" else "sell" if direction == "short" else ""
+    if not side:
+        raise PaperEntryError("paper_candidate_direction_invalid")
+
+    # Public market availability and the user's READ-scoped delegation are
+    # separate checks. No TRADE permission is requested or used.
+    catalog = fetch_public_margin_market_catalog()
+    markets = catalog.get("markets") if isinstance(catalog, dict) else None
+    market = next(
+        (item for item in markets or [] if isinstance(item, dict) and item.get("symbol") == symbol),
+        None,
+    )
+    if market is None or market.get("public_market_gate_passed") is not True:
+        raise PaperEntryError("paper_market_not_publicly_available")
+
+    client = build_exchange_client_for_user(db, user_id=user_id, provider="nobitex")
+    delegation_payload = client.get_delegation_limit(symbol)
+    market = evaluate_user_delegation(market, delegation_payload)
+    leverage_check = validate_margin_leverage(
+        market, side=side, leverage=leverage, risk_profile=policy["risk_profile"]
+    )
+    if leverage_check.get("valid") is not True:
+        raise PaperEntryError(str(leverage_check.get("reason") or "paper_account_delegation_failed"))
+
+    snapshot = fetch_nobitex_paper_orderbook(_SYMBOLS[symbol], depth=10)
+    observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
+    if observed_age < 0 or observed_age > 8:
+        raise PaperEntryError("paper_orderbook_snapshot_stale")
+
+    stop_loss = _decimal(candidate.get("stop_loss"), "stop_loss", positive=True)
+    tp_ladder = _tp_ladder(candidate)
+    mid = snapshot.mid
+    preview = calculate_paper_position_size(
+        policy,
+        initial_equity=current_equity,
+        entry_price=mid,
+        stop_loss=stop_loss,
+        side=direction,
+        leverage=leverage,
+    )
+    quantity = _decimal(preview["quantity"], "quantity", positive=True)
+    depth_fill = simulate_depth_fill(snapshot, side=side, quantity=quantity)
+    if not depth_fill.complete or depth_fill.average_price is None:
+        raise PaperEntryError("insufficient_orderbook_depth")
+
+    # Re-check size at the depth-weighted fill. If the risk-limited size shrinks,
+    # use the smaller quantity and keep the original (worse) fill estimate.
+    final_preview = calculate_paper_position_size(
+        policy,
+        initial_equity=current_equity,
+        entry_price=depth_fill.average_price,
+        stop_loss=stop_loss,
+        side=direction,
+        leverage=leverage,
+    )
+    final_quantity = min(quantity, _decimal(final_preview["quantity"], "quantity", positive=True))
+    if final_quantity <= 0:
+        raise PaperEntryError("paper_position_size_too_small")
+
+    delegation_limit = _decimal(leverage_check.get("delegation_limit"), "delegation_limit", positive=True)
+    delegation_usage = (
+        _decimal(final_preview["notional_usdt"], "notional_usdt", positive=True)
+        if side == "buy" else final_quantity
+    )
+    if delegation_usage > delegation_limit:
+        raise PaperEntryError("paper_account_delegation_capacity_exceeded")
+
+    open_positions, trades_today, committed_margin = _open_position_totals(
+        db, user_id=user_id, session_id=paper_session.id, now=current
+    )
+    guard = evaluate_paper_entry_guard(
+        policy,
+        initial_equity=paper_session.initial_equity,
+        current_equity=current_equity,
+        daily_start_equity=daily_start,
+        committed_margin=committed_margin,
+        requested_margin=final_preview["margin_required_usdt"],
+        requested_leverage=leverage,
+        open_positions=open_positions,
+        trades_today=trades_today,
+        has_stop_loss=True,
+        market_data_fresh=True,
+        market_enabled=market.get("public_market_gate_passed") is True and market.get(f"{side}_enabled") is True,
+        delegation_verified=market.get("user_delegation_verified") is True,
+        kill_switch_active=config.get("paper_kill_switch_active") is True,
+    )
+    if guard.get("paper_entry_gate_passed") is not True:
+        raise PaperEntryError("paper_entry_blocked:" + ",".join(guard["blocked_reasons"]))
+
+    adverse_entry_slippage = abs(depth_fill.average_price - mid) / mid
+    position, entry_fill = open_paper_position(
+        side=direction,
+        entry_price=mid,
+        quantity=final_quantity,
+        stop_loss=stop_loss,
+        take_profits=tp_ladder,
+        fee_rate=fee_rate,
+        entry_slippage_rate=adverse_entry_slippage,
+        margin_usdt=final_preview["margin_required_usdt"],
+        leverage=leverage,
+        risk_profile=policy["risk_profile"],
+    )
+    if abs(position.entry_price - depth_fill.average_price) > Decimal("0.00000001"):
+        raise PaperEntryError("paper_depth_fill_reconciliation_failed")
+
+    zero = Decimal("0")
+    update = PaperUpdate(
+        position=position,
+        fills=(),
+        unrealized_gross_pnl=zero,
+        unrealized_exit_fee=zero,
+        net_realized_pnl=zero,
+        net_equity_pnl=-entry_fill.fee,
+    )
+    saved = persist_paper_update(
+        db,
+        user_id=user_id,
+        session_id=paper_session.id,
+        symbol=symbol,
+        timeframe=normalize_paper_timeframe(timeframe),
+        position=position,
+        update=update,
+        event_key=event_key,
+        candle_timestamp=current,
+        entry_fill=entry_fill,
+    )
+    return {
+        "created": bool(saved["processed"]),
+        "duplicate": not bool(saved["processed"]),
+        "session_id": paper_session.id,
+        "position_id": saved["position_id"],
+        "symbol": symbol,
+        "timeframe": normalize_paper_timeframe(timeframe),
+        "side": direction,
+        "entry_price": str(position.entry_price),
+        "quantity": str(position.quantity),
+        "margin_usdt": str(position.margin_usdt),
+        "leverage": str(position.leverage),
+        "stop_loss": str(position.stop_loss),
+        "take_profits": [{"price": str(price), "fraction": str(fraction)} for price, fraction in position.take_profits],
+        "entry_fee_usdt": str(entry_fill.fee),
+        "entry_slippage_usdt": str(entry_fill.slippage),
+        "risk_checks": guard["checks"],
+        "execution_authorized": False,
+        "live_order_submitted": False,
+    }
