@@ -159,7 +159,7 @@ def update_paper_position(
         fees += exit_fee + allocated_entry_fee
         entry_fee_remaining -= allocated_entry_fee
         remaining -= qty
-        fills.append(PaperFill(fill_price, qty, exit_fee + allocated_entry_fee, abs(fill_price-raw_price)*qty, reason))
+        fills.append(PaperFill(fill_price, qty, exit_fee, abs(fill_price-raw_price)*qty, reason))
 
     if stop_hit:
         close(remaining, position.stop_loss, "stop_loss")
