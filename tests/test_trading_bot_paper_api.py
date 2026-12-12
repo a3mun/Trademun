@@ -167,6 +167,10 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
                         "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                         "expired": 0, "win_rate_pct": 60.0,
                         "avg_planned_rr_net": 1.5,
+                    "realized_net_r_sample": 25,
+                    "net_expectancy_r": 0.2,
+                    "profit_factor": 1.3,
+                    "max_drawdown_r": 2.5,
                     }
                 }
             }
