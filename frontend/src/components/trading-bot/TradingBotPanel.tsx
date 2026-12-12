@@ -103,6 +103,28 @@ type PaperEventRow = {
   created_at: string | null;
 };
 
+type PaperCostLedgerEvent = {
+  id: number;
+  position_id: number | null;
+  event_kind: "evidence_snapshot" | "verified_charge";
+  cost_type: string;
+  amount: string | null;
+  currency: string | null;
+  source: string;
+  verification_reference: string | null;
+  occurred_at: string | null;
+  observed_at: string | null;
+  evidence: Record<string, unknown>;
+  created_at: string | null;
+};
+type PaperCostLedgerSummary = {
+  returned_count: number;
+  snapshot_count: number;
+  charge_count: number;
+  has_verified_charge_records: boolean;
+  reconciliation_required: boolean;
+};
+
 type PaperDailyRiskStatus = {
   available: boolean;
   tehran_date: string;
@@ -380,6 +402,9 @@ export function TradingBotPanel() {
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
+  const [paperCostEvents, setPaperCostEvents] = useState<PaperCostLedgerEvent[]>([]);
+  const [paperCostSummary, setPaperCostSummary] = useState<PaperCostLedgerSummary | null>(null);
+  const [paperCostEventsLoading, setPaperCostEventsLoading] = useState(false);
   const [paperEventsLoading, setPaperEventsLoading] = useState(false);
   const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
   const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
@@ -815,6 +840,25 @@ export function TradingBotPanel() {
     }
   }, [token, authHeaders, paperSession]);
 
+  const loadPaperCostEvents = useCallback(async () => {
+    if (!token || !paperSession) return;
+    setPaperCostEventsLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSession.id}&limit=50`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperCostEvents(Array.isArray(payload.events) ? payload.events as PaperCostLedgerEvent[] : []);
+      setPaperCostSummary(payload.summary && typeof payload.summary === "object" ? payload.summary as PaperCostLedgerSummary : null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت دفتر مالی آزمایشی انجام نشد.");
+    } finally {
+      setPaperCostEventsLoading(false);
+    }
+  }, [token, authHeaders, paperSession]);
+
   const loadPaperReport = useCallback(async () => {
     if (!token || !paperSession) return;
     setPaperReportLoading(true);
@@ -962,6 +1006,7 @@ export function TradingBotPanel() {
     if (paperSession) {
       void loadPaperPositions();
       void loadPaperEvents();
+      void loadPaperCostEvents();
       void loadPaperReport();
       void loadPaperRiskSettings();
       void loadPaperExecutionCosts();
@@ -976,16 +1021,16 @@ export function TradingBotPanel() {
       setPaperRiskSettingsPersisted(false);
       setPaperRiskPreview(null);
     }
-  }, [paperSession?.id, loadPaperPositions, loadPaperEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
+  }, [paperSession?.id, loadPaperPositions, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
 
   useEffect(() => {
     if (!paperSession) {
       setPaperEvents([]);
       return;
     }
-    const timer = window.setInterval(() => { void loadPaperEvents(); }, 15000);
+    const timer = window.setInterval(() => { void loadPaperEvents(); void loadPaperCostEvents(); }, 15000);
     return () => window.clearInterval(timer);
-  }, [paperSession?.id, loadPaperEvents]);
+  }, [paperSession?.id, loadPaperEvents, loadPaperCostEvents]);
 
   useEffect(() => {
     if (connection?.connected) void loadWallets();
@@ -1613,6 +1658,66 @@ export function TradingBotPanel() {
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between"><h4 className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
               {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span>{item.status === "open" && <Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[9px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن آزمایشی</Button>}</div>)}</div>}
+            </div>
+            <div className="overflow-hidden rounded-xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#101d29] via-[#0b1620] to-[#0a121b] p-3 sm:p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-[#d6ad60]" />
+                    <h4 className="text-xs font-bold text-white">شفافیت مالی و دفتر هزینه‌ها</h4>
+                  </div>
+                  <p className="mt-1 text-[10px] leading-5 text-slate-400">شواهد ثبت‌شده و هزینه‌های دارای مرجع؛ مستقل از دفتر معاملات و بدون کسر خودکار از PnL</p>
+                </div>
+                <Button type="button" variant="ghost" onClick={() => void loadPaperCostEvents()} disabled={paperCostEventsLoading} className="h-7 px-2 text-[9px] text-slate-300">
+                  {paperCostEventsLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />} بروزرسانی
+                </Button>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
+                  <p className="text-[9px] text-slate-500">کل رویدادهای دریافتی</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-white" dir="ltr">{paperCostSummary?.returned_count ?? paperCostEvents.length}</p>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
+                  <p className="text-[9px] text-slate-500">Snapshot شواهد</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-sky-200" dir="ltr">{paperCostSummary?.snapshot_count ?? 0}</p>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
+                  <p className="text-[9px] text-slate-500">هزینه دارای مرجع</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-amber-200" dir="ltr">{paperCostSummary?.charge_count ?? 0}</p>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] px-3 py-2">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-amber-200" />
+                <p className="text-[9px] leading-5 text-amber-100/80">
+                  {paperCostSummary?.reconciliation_required
+                    ? "هزینه‌های دارای مرجع ثبت شده‌اند؛ تطبیق با گردش واقعی صرافی پیش از ورود به PnL الزامی است."
+                    : "هنوز هزینه‌ای با مرجع مستقل ثبت نشده؛ نرخ تمدید و سهم استخر به‌صورت تخمینی از سود کسر نمی‌شوند."}
+                </p>
+              </div>
+              <div className="mt-3 space-y-1.5">
+                {paperCostEventsLoading && paperCostEvents.length === 0
+                  ? <div className="flex items-center gap-2 py-3 text-[10px] text-slate-400"><Loader2 className="h-3.5 w-3.5 animate-spin" /> دریافت دفتر مالی...</div>
+                  : paperCostEvents.length === 0
+                    ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-[10px] text-slate-500">دفتر آماده ثبت است؛ هنوز snapshot هزینه یا رویداد مالی برای این نشست دریافت نشده است.</p>
+                    : paperCostEvents.map((event) => (
+                      <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[10px] font-semibold text-slate-200">
+                            {event.event_kind === "evidence_snapshot" ? "Snapshot شواهد" : "هزینه دارای مرجع"}
+                            <span className="mr-2 text-slate-400">{event.cost_type.replace(/_/g, " ")}</span>
+                          </p>
+                          <p className="mt-0.5 break-all text-[9px] text-slate-500">
+                            {event.amount && event.currency ? <span className="font-mono text-amber-100" dir="ltr">{displayAmount(event.amount, 8)} {event.currency} · </span> : null}
+                            منبع: {event.source}
+                            {event.verification_reference ? ` · مرجع: ${event.verification_reference}` : ""}
+                            {event.position_id ? ` · موقعیت #${event.position_id}` : ""}
+                          </p>
+                        </div>
+                        <time className="font-mono text-[9px] text-slate-500" dir="ltr">{event.observed_at ? new Date(event.observed_at).toLocaleString("fa-IR") : "—"}</time>
+                      </div>
+                    ))}
+              </div>
+              <p className="mt-2 text-[9px] text-slate-600">این دفتر فقط خواندنی است. ثبت رویداد به‌تنهایی به معنی برداشت وجه یا تأیید نهایی صرافی نیست.</p>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
