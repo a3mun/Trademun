@@ -663,3 +663,67 @@ def test_rejected_paper_entry_is_recorded_without_raw_exception_text(monkeypatch
     assert response.json()["detail"].startswith("paper_entry_blocked:")
     db.close()
     engine.dispose()
+
+
+def test_paper_cost_ledger_api_is_tenant_scoped_and_never_posts_pnl(monkeypatch):
+    from datetime import datetime, timezone
+
+    from api.models import TradingBotPaperCostEvent
+    from services.trading_bot_paper_cost_ledger import append_paper_cost_event
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="100")
+    observed = datetime(2026, 12, 12, 12, tzinfo=timezone.utc)
+    append_paper_cost_event(
+        db,
+        user_id=user.id,
+        session_id=paper.id,
+        idempotency_key="api-cost-snapshot-001",
+        event_kind="evidence_snapshot",
+        cost_type="renewal_fee",
+        source="nobitex_read_api",
+        evidence={"extensionFee": "0.12", "currency": "USDT"},
+        observed_at=observed,
+    )
+    db.add(User(id=606, phone="09120000606", is_active=True))
+    db.commit()
+    foreign = create_paper_session(db, user_id=606, initial_equity="50")
+    append_paper_cost_event(
+        db,
+        user_id=606,
+        session_id=foreign.id,
+        idempotency_key="api-cost-foreign-001",
+        event_kind="evidence_snapshot",
+        cost_type="pool_share",
+        source="nobitex_read_api",
+        evidence={"pool": "active"},
+        observed_at=observed,
+    )
+
+    response = client.get(
+        "/trading-bot/paper/cost-events", params={"session_id": paper.id}
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["summary"]["snapshot_count"] == 1
+    assert payload["summary"]["charge_count"] == 0
+    assert payload["pnl_posting_enabled"] is False
+    assert payload["events"][0]["evidence"]["extensionFee"] == "0.12"
+    assert "api-cost-foreign" not in response.text
+
+    db.refresh(paper)
+    assert paper.current_equity == "100"
+    assert paper.realized_pnl == "0"
+
+    forbidden = client.get(
+        "/trading-bot/paper/cost-events", params={"session_id": foreign.id}
+    )
+    assert forbidden.status_code == 404
+    invalid_limit = client.get(
+        "/trading-bot/paper/cost-events",
+        params={"session_id": paper.id, "limit": 101},
+    )
+    assert invalid_limit.status_code == 422
+    db.close()
+    engine.dispose()
