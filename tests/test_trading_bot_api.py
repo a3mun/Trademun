@@ -610,11 +610,17 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
         return_value={},
     ):
         response = client.get("/trading-bot/paper/opportunities")
+        cached_response = client.get("/trading-bot/paper/opportunities")
 
     assert response.status_code == 200
     payload = response.json()
     assert payload["candidate_count"] == 0
     assert payload["analysis_attempt_count"] == 12
+    assert payload["cached"] is False
+    assert cached_response.status_code == 200
+    assert cached_response.json()["cached"] is True
+    assert cached_response.json()["analysis_diagnostics"] == payload["analysis_diagnostics"]
+    assert len(calls) == 6  # the second request reuses the saved scan
     assert len(payload["analysis_diagnostics"]) == 12
     assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
     assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
