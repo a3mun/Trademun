@@ -32,6 +32,7 @@ def test_risk_settings_defaults_are_safe_and_tenant_scoped(monkeypatch):
     assert payload["session_id"] == paper.id
     assert payload["risk_settings"]["max_leverage"] == 3
     assert payload["risk_settings"]["enabled"] is False
+    assert payload["persisted"] is False
     assert payload["automation_enabled"] is False
     assert payload["execution_authorized"] is False
     db.close()
@@ -45,10 +46,12 @@ def test_user_can_save_and_read_paper_risk_settings(monkeypatch):
     saved = client.put("/trading-bot/paper/risk-settings", json=settings_payload())
     assert saved.status_code == 200, saved.text
     assert saved.json()["risk_settings"]["allocation_usdt"] == "700"
+    assert saved.json()["execution_authorized"] is False
     assert saved.json()["automation_enabled"] is False
     fetched = client.get("/trading-bot/paper/risk-settings")
     assert fetched.status_code == 200
     assert fetched.json()["risk_settings"]["max_margin_per_trade_usdt"] == "100"
+    assert fetched.json()["persisted"] is True
     db.close()
     engine.dispose()
 
