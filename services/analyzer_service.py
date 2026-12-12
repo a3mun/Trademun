@@ -814,9 +814,17 @@ _MULTI_CACHE_TTL = 60  # seconds
 
 
 def _make_multi_cache_key(
-    ticker: str, source: str, market_type: str, risk_profile: str, strategy: str
+    ticker: str,
+    source: str,
+    market_type: str,
+    risk_profile: str,
+    strategy: str,
+    tf_list: list[str] | None,
 ) -> str:
-    return f"{ticker}|{source}|{market_type}|{risk_profile}|{strategy}"
+    # Explicit timeframe requests must never share cached results with a
+    # different timeframe set (or with the analyzer's default timeframe set).
+    timeframe_key = "default" if tf_list is None else ",".join(str(tf) for tf in tf_list)
+    return f"{ticker}|{source}|{market_type}|{risk_profile}|{strategy}|tf={timeframe_key}"
 
 
 def analyze_multi_tf(
@@ -829,7 +837,7 @@ def analyze_multi_tf(
     strategy: str = "swing",
 ) -> dict:
     # 🔴 فاز ۱۴.۹.۵ — cache سراسری (TTL=60s)
-    _key = _make_multi_cache_key(ticker, source, market_type, risk_profile, strategy)
+    _key = _make_multi_cache_key(ticker, source, market_type, risk_profile, strategy, tf_list)
     _now = _time.time()
 
     # 🔴 فاز ۱۶.۵.۱ — single-flight: سریع cache HIT چک کن
