@@ -237,7 +237,7 @@ function normalizeUsdtAmount(raw: string): string | null {
     .replace(/[٬,]/g, "")
     .replace(/٫/g, ".")
     .replace(/\s/g, "");
-  if (!/^\d{1,12}(\.\d{1,6})?$/.test(normalized)) return null;
+  if (!/^\d{1,12}(\.\d{1,8})?$/.test(normalized)) return null;
   const numeric = Number(normalized);
   return Number.isFinite(numeric) && numeric > 0 ? normalized : null;
 }
