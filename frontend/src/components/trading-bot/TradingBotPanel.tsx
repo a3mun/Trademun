@@ -413,6 +413,7 @@ export function TradingBotPanel() {
   const [transferConfirmed, setTransferConfirmed] = useState(false);
   const [transferConfirmationPhrase, setTransferConfirmationPhrase] = useState("");
   const [transferHistory, setTransferHistory] = useState<WalletTransferRow[]>([]);
+  const [transferEnabled, setTransferEnabled] = useState(false);
   const [transferLoading, setTransferLoading] = useState(false);
   const [transferHistoryLoading, setTransferHistoryLoading] = useState(false);
   const [transferPendingReconciliation, setTransferPendingReconciliation] = useState(false);
@@ -466,6 +467,7 @@ export function TradingBotPanel() {
   const loadTransferHistory = useCallback(async () => {
     if (!token || !connection?.connected || !connection.permissions?.includes("WALLET_TRANSFER")) {
       setTransferHistory([]);
+      setTransferEnabled(false);
       setTransferPendingReconciliation(false);
       return;
     }
@@ -479,6 +481,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       const rows = Array.isArray(payload.transfers) ? payload.transfers as WalletTransferRow[] : [];
       setTransferHistory(rows);
+      setTransferEnabled(payload.enabled === true);
       const unresolved = rows.some((item) => item.status === "pending" || item.status === "unknown");
       setTransferPendingReconciliation(unresolved);
       if (!unresolved) setTransferIdempotencyKey(null);
