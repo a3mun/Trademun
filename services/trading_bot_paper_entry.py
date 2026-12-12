@@ -225,7 +225,7 @@ def create_confirmed_paper_entry(
             raise PaperEntryError("paper_entry_kill_switch_active")
         fee_rate = _decimal(costs.get("fee_rate"), "fee_rate")
         exit_slippage_rate = _decimal(costs.get("exit_slippage_rate"), "exit_slippage_rate")
-        if not 0 <= fee_rate < Decimal("0.1") or not 0 <= exit_slippage_rate < Decimal("0.05"):
+        if not 0 <= fee_rate <= Decimal("0.1") or not 0 <= exit_slippage_rate <= Decimal("0.05"):
             raise PaperEntryError("paper_execution_cost_profile_invalid")
         policy = validate_paper_risk_settings(
             risk_settings, initial_equity=paper_session.initial_equity
