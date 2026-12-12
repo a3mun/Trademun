@@ -368,6 +368,44 @@ from services.trading_bot_paper_risk import (
 )
 
 
+def _record_paper_api_event(
+    db: Session,
+    *,
+    user_id: int,
+    event_type: str,
+    payload: dict[str, Any],
+) -> None:
+    """Best-effort audit for rejected API actions; never stores secrets or raw exception text."""
+    try:
+        db.rollback()
+        active = db.exec(
+            _select(TradingBotPaperSession).where(
+                TradingBotPaperSession.user_id == user_id,
+                TradingBotPaperSession.status == "active",
+            ).limit(1)
+        ).first()
+        if active is None:
+            return
+        now = datetime.now(timezone.utc)
+        event_key = f"api-audit:{event_type}:{active.id}:{int(now.timestamp() * 1000)}"
+        db.add(TradingBotPaperEvent(
+            user_id=user_id,
+            session_id=active.id,
+            position_id=None,
+            event_key=event_key,
+            event_type=event_type,
+            payload_json=json.dumps(payload, separators=(",", ":"), sort_keys=True),
+            created_at=now,
+        ))
+        db.commit()
+    except Exception as audit_exc:
+        db.rollback()
+        logger.error(
+            "[TradingBot] Paper API audit write failed (user_id=%s, event_type=%s, error=%s)",
+            user_id, event_type, type(audit_exc).__name__,
+        )
+
+
 class PaperSessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
