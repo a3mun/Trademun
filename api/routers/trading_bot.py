@@ -578,7 +578,6 @@ def get_paper_event_history(
         query = query.where(TradingBotPaperEvent.id < before_id)
     rows = session.exec(
         query.order_by(
-            TradingBotPaperEvent.created_at.desc(),
             TradingBotPaperEvent.id.desc(),
         ).limit(limit + 1)
     ).all()
