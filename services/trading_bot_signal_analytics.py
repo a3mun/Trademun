@@ -17,6 +17,15 @@ from api.models import SignalLog
 DEFAULT_SAMPLE_SIZE = 500
 MAX_SAMPLE_SIZE = 500
 DEFAULT_MIN_GROUP_SAMPLES = 20
+_SUPPORTED_USDT_BASES = {"BTC", "ETH", "BNB", "SOL", "XRP", "DOGE", "LTC", "TRX", "XAUT", "PAXG"}
+
+
+def normalize_signal_symbol(value: Any) -> str:
+    """Normalize Trademun USD analyzer tickers and exchange USDT tickers to one key."""
+    symbol = str(value or "").strip().upper()
+    if symbol.endswith("-USD") and symbol[:-4] in _SUPPORTED_USDT_BASES:
+        return symbol[:-4] + "USDT"
+    return symbol
 
 
 def _confidence_band(value: Any) -> str:
@@ -124,7 +133,7 @@ def build_signal_report(
 
     for row in selected:
         _add(overall, row)
-        symbol = str(getattr(row, "ticker", None) or "unknown").upper()
+        symbol = normalize_signal_symbol(getattr(row, "ticker", None) or "unknown")
         timeframe = str(getattr(row, "tf", None) or "unknown")
         confidence = _confidence_band(getattr(row, "confidence", 0))
         direction = str(getattr(row, "direction", None) or "unknown").lower()
