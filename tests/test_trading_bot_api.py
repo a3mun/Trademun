@@ -539,6 +539,13 @@ def test_unknown_internal_transfer_outcome_cannot_be_retried_with_same_key(monke
     second = client.post("/trading-bot/account/transfers", json=payload)
     assert second.status_code == 409
     assert second.json()["detail"]["status"] == "unknown"
+
+    another_key = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload("transfer-unknown-second-key-0002"),
+    )
+    assert another_key.status_code == 409
+    assert another_key.json()["detail"]["status"] == "unknown"
     assert fake.calls == 1
     row = session.exec(select(TradingBotWalletTransfer)).one()
     assert row.status == "unknown"
