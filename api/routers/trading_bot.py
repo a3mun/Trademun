@@ -41,6 +41,10 @@ from services.trading_bot_paper_costs import (
     PaperExecutionCostError,
     validate_paper_execution_costs,
 )
+from services.trading_bot_paper_entry import (
+    PaperEntryError,
+    create_confirmed_paper_entry,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/trading-bot", tags=["Trading Bot"])
@@ -362,6 +366,15 @@ class PaperSessionCreateRequest(BaseModel):
 
     initial_equity: str = Field(min_length=1, max_length=19, pattern=r"^\d{1,12}(\.\d{1,6})?$")
     equity_currency: str = Field(default="USDT", pattern="^USDT$")
+
+
+class PaperEntryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_symbol: str = Field(pattern=r"^(BTCUSDT|ETHUSDT|SOLUSDT|XRPUSDT|XAUTUSDT|PAXGUSDT)$")
+    timeframe: str = Field(pattern=r"^(۱۵ دقیقه|۱ ساعت)$")
+    leverage: int = Field(ge=1, le=5)
+    idempotency_key: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
 class PaperExecutionCostRequest(BaseModel):
@@ -865,6 +878,57 @@ def preview_paper_position_size(
         "preview": preview,
         "execution_authorized": False,
     }
+
+
+@router.post("/paper/positions/open")
+def open_confirmed_paper_position(
+    body: PaperEntryRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Open one explicitly confirmed paper position after fresh server-side checks."""
+    rate_limit_for(request, "trading_bot_paper_entry_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_entry_user:{user.id}", limit=5, window_sec=60)
+    try:
+        result = create_confirmed_paper_entry(
+            session,
+            user_id=user.id,
+            market_symbol=body.market_symbol,
+            timeframe=body.timeframe,
+            leverage=body.leverage,
+            idempotency_key=body.idempotency_key,
+        )
+        return {"ok": True, **result}
+    except PaperEntryError as exc:
+        code = str(exc)
+        if code.startswith("paper_entry_blocked:"):
+            raise HTTPException(status_code=409, detail=code) from None
+        if code in {
+            "active_paper_session_required",
+            "paper_risk_settings_required",
+            "paper_execution_cost_profile_required",
+            "paper_candidate_not_available",
+            "paper_candidate_failed_historical_screen",
+            "paper_market_not_publicly_available",
+            "paper_orderbook_snapshot_stale",
+            "insufficient_orderbook_depth",
+            "existing_position_margin_unknown",
+        }:
+            raise HTTPException(status_code=409, detail=code) from None
+        raise HTTPException(status_code=422, detail=code) from None
+    except NobitexApiKeyError as exc:
+        _raise_credential_error(exc)
+    except CredentialEncryptionError:
+        raise HTTPException(status_code=503, detail="credential_encryption_error") from None
+    except (NobitexMarketDataError, PaperOrderBookError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except (PaperEntryGuardError, PaperRiskError, PaperTradeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except PaperPersistenceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except TradingBotCredentialError as exc:
+        _raise_credential_error(exc)
 
 
 @router.get("/paper/report")
