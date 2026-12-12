@@ -308,6 +308,9 @@ def persist_paper_update(
             "candle_timestamp": candle_timestamp.isoformat(),
             "processed_at": processed_at.isoformat(),
             "fill_count": len(event_fills),
+            "stop_loss": str(update.position.stop_loss),
+            "move_stop_to_breakeven_after_tp1": update.position.move_stop_to_breakeven_after_tp1,
+            "breakeven_activated": update.position.breakeven_activated,
             "fills": [{
                 "reason": fill.reason,
                 "price": str(fill.price),
