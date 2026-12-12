@@ -952,6 +952,8 @@ def open_confirmed_paper_position(
             idempotency_key=body.idempotency_key,
         )
         return {"ok": True, **result}
+    except PaperDailyRiskError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except PaperEntryError as exc:
         code = str(exc)
         if code.startswith("paper_entry_blocked:"):
