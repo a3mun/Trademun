@@ -77,7 +77,8 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
     # Keep rejection reasons separate: a large aggregate count must be diagnosable.
     duplicate_count = 0
     invalid_ohlc_count = 0
-    nonpositive_volume_count = 0
+    negative_volume_count = 0
+    missing_volume_count = 0
 
     # ─── ۱. حذف کندل‌های تکراری ───
     df = df[~df.index.duplicated(keep="last")]
@@ -111,10 +112,13 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
         )
         df = df.sort_index()
 
-    # ─── ۴. حذف کندل‌های با حجم صفر، منفی یا ناموجود ───
+    # ─── ۴. حجم صفر در بازه بدون معامله معتبر است؛ فقط حجم منفی/ناموجود را حذف کن ───
     if "volume" in df.columns:
-        valid_volume_mask = df["volume"] > 0
-        nonpositive_volume_count = int((~valid_volume_mask).sum())
+        missing_volume_mask = ~pd.to_numeric(df["volume"], errors="coerce").notna()
+        negative_volume_mask = pd.to_numeric(df["volume"], errors="coerce") < 0
+        missing_volume_count = int(missing_volume_mask.sum())
+        negative_volume_count = int(negative_volume_mask.sum())
+        valid_volume_mask = ~(missing_volume_mask | negative_volume_mask)
         df = df[valid_volume_mask]
 
     removed_count = original_len - len(df)
@@ -122,7 +126,8 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
         logger.info(
             f"[DataService] {source} {tf_name}: {removed_count} کندل حذف شد "
             f"(duplicate={duplicate_count}, invalid_ohlc={invalid_ohlc_count}, "
-            f"nonpositive_or_missing_volume={nonpositive_volume_count}, remaining={len(df)})"
+            f"negative_volume={negative_volume_count}, missing_volume={missing_volume_count}, "
+            f"remaining={len(df)})"
         )
 
     # 🔴 فاز ۱۰.۸ — اگه دیتا خیلی کم بود، به تحلیل‌گر واگذار کن (نه اینکه None برگردونی)
