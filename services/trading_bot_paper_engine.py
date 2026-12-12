@@ -52,6 +52,9 @@ class PaperPosition:
     renewal_fees: Decimal = ZERO
     closed: bool = False
     executed_take_profits: tuple[int, ...] = ()
+    margin_usdt: Decimal = ZERO
+    leverage: Decimal = Decimal("1")
+    risk_profile: str = "conservative"
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,10 @@ def _validate_position(position: PaperPosition) -> None:
         raise PaperTradeError("invalid_position_size")
     if position.remaining_quantity < ZERO or position.remaining_quantity > position.quantity:
         raise PaperTradeError("invalid_remaining_quantity")
+    if position.margin_usdt < ZERO or not Decimal("1") <= position.leverage <= Decimal("5"):
+        raise PaperTradeError("invalid_position_risk_metadata")
+    if position.risk_profile not in {"conservative", "aggressive"}:
+        raise PaperTradeError("invalid_position_risk_profile")
     if position.side == "long" and not ZERO < position.stop_loss < position.entry_price:
         raise PaperTradeError("invalid_long_stop")
     if position.side == "short" and not position.stop_loss > position.entry_price:
@@ -96,6 +103,9 @@ def open_paper_position(
     *, side: str, entry_price: Any, quantity: Any, stop_loss: Any,
     take_profits: Iterable[tuple[Any, Any]], fee_rate: Any = "0",
     entry_slippage_rate: Any = "0",
+    margin_usdt: Any = "0",
+    leverage: Any = "1",
+    risk_profile: str = "conservative",
 ) -> tuple[PaperPosition, PaperFill]:
     side = str(side).lower()
     entry = dec(entry_price, "entry_price")
@@ -103,18 +113,28 @@ def open_paper_position(
     stop = dec(stop_loss, "stop_loss")
     fee_rate_d = dec(fee_rate, "fee_rate")
     slip_rate = dec(entry_slippage_rate, "slippage_rate")
+    margin = dec(margin_usdt, "margin_usdt")
+    leverage_d = dec(leverage, "leverage")
+    profile = str(risk_profile).strip().lower()
     if entry <= ZERO or qty <= ZERO or fee_rate_d < ZERO or slip_rate < ZERO or slip_rate >= ONE:
         raise PaperTradeError("invalid_open_parameters")
     # Adverse entry slippage: pay more for a long, receive less for a short.
     fill_price = entry * (ONE + slip_rate if side == "long" else ONE - slip_rate)
     if fill_price <= ZERO:
         raise PaperTradeError("invalid_entry_fill")
+    if margin < ZERO or leverage_d != leverage_d.to_integral_value() or not Decimal("1") <= leverage_d <= Decimal("5"):
+        raise PaperTradeError("invalid_position_risk_metadata")
+    if profile not in {"conservative", "aggressive"}:
+        raise PaperTradeError("invalid_position_risk_profile")
     fee = fill_price * qty * fee_rate_d
     levels = tuple((dec(p, "take_profit_price"), dec(f, "take_profit_fraction")) for p, f in take_profits)
     position = PaperPosition(
         side=side, entry_price=fill_price, quantity=qty,
         remaining_quantity=qty, stop_loss=stop, take_profits=levels,
         entry_fee_remaining=fee,
+        margin_usdt=margin,
+        leverage=leverage_d,
+        risk_profile=profile,
     )
     _validate_position(position)
     return position, PaperFill(fill_price, qty, fee, abs(fill_price-entry)*qty, "entry")
@@ -178,6 +198,9 @@ def update_paper_position(
         realized_gross_pnl=gross_realized, realized_fees=fees,
         renewal_fees=position.renewal_fees + renewal, closed=remaining == ZERO,
         executed_take_profits=tuple(sorted(executed_targets)),
+        margin_usdt=position.margin_usdt,
+        leverage=position.leverage,
+        risk_profile=position.risk_profile,
     )
     unrealized = _gross(updated, mark, remaining)
     exit_fee_estimate = mark * remaining * fee_rate_d
