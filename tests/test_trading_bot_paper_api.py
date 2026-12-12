@@ -386,3 +386,23 @@ def test_paper_kill_switch_requires_active_owned_session(monkeypatch):
     assert response.status_code == 409
     db.close()
     engine.dispose()
+
+def test_paper_kill_switch_status_includes_flag_when_daily_baseline_exists(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(
+        db, user_id=user.id, initial_equity="1000",
+        config={"mode": "paper", "execution_authorized": False},
+    )
+    from services.trading_bot_paper_daily_risk import ensure_daily_paper_baseline
+    ensure_daily_paper_baseline(db, user_id=user.id, session_id=paper.id)
+    stopped = client.put("/trading-bot/paper/kill-switch", json={"active": True})
+    assert stopped.status_code == 200
+    status = client.get(
+        "/trading-bot/paper/risk-status", params={"session_id": paper.id}
+    )
+    assert status.status_code == 200
+    assert status.json()["daily_risk"]["available"] is True
+    assert status.json()["daily_risk"]["paper_kill_switch_active"] is True
+    db.close()
+    engine.dispose()
