@@ -1,0 +1,90 @@
+from datetime import datetime, timezone
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel
+
+from api.models import User
+from services.trading_bot_paper_persistence import create_paper_session
+from services.trading_bot_paper_auto_worker import process_paper_auto_entries
+
+
+@pytest.fixture
+def auto_db():
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add(User(id=931, phone="09120000931", is_active=True))
+        db.commit()
+        yield db
+    engine.dispose()
+
+
+def _config(enabled):
+    return {
+        "mode": "paper",
+        "execution_authorized": False,
+        "paper_auto_entry_enabled": enabled,
+        "risk_settings": {
+            "risk_profile": "conservative",
+            "max_leverage": 3,
+        },
+    }
+
+
+def test_auto_worker_does_nothing_without_explicit_user_opt_in(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+    paper = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(False)
+    )
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles: pytest.fail("analysis must not run when user has not opted in"),
+    )
+    stats = process_paper_auto_entries(
+        auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    )
+    assert stats["sessions_seen"] == 1
+    assert stats["enabled"] == 0
+    assert stats["created"] == 0
+
+
+def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+    create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+    )
+    candidate = {
+        "ticker": "BTC-USD",
+        "market_symbol": "BTCUSDT",
+        "timeframe": "۱۵ دقیقه",
+        "direction": "long",
+        "analysis_fingerprint": "fingerprint-abc",
+    }
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles: {"conservative": [candidate]},
+    )
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(
+        worker, "rank_opportunity_candidates",
+        lambda candidates, evidence, **kwargs: {"ranked_candidates": candidates},
+    )
+    calls = []
+
+    def fake_create(db, **kwargs):
+        calls.append(kwargs)
+        return {"created": True, "duplicate": False}
+
+    monkeypatch.setattr(worker, "create_confirmed_paper_entry", fake_create)
+    now = datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    first = process_paper_auto_entries(auto_db, now=now)
+    second = process_paper_auto_entries(auto_db, now=now)
+    assert first["created"] == 1
+    assert second["created"] == 1
+    assert calls[0]["idempotency_key"] == calls[1]["idempotency_key"]
+    assert calls[0]["market_symbol"] == "BTCUSDT"
+    assert calls[0]["leverage"] == 3
