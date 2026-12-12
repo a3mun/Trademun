@@ -1229,7 +1229,7 @@ export function TradingBotPanel() {
                     <h4 className="text-[11px] font-bold text-amber-100">انتقال داخلی بین کیف‌پول‌ها</h4>
                     <p className="mt-1 text-[9px] leading-5 text-slate-400">فقط USDT بین اسپات و تعهدی حساب خودتان؛ هیچ برداشت خارجی یا انتقال خودکار انجام نمی‌شود.</p>
                   </div>
-                  {transferPendingReconciliation ? (
+                  {transferEnabled ? (transferPendingReconciliation ? (
                     <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.08] p-3 text-[10px] leading-6 text-amber-100">
                       یک انتقال با نتیجه نامشخص یا در انتظار تطبیق ثبت شده است. درخواست جدید مسدود است؛ ابتدا موجودی و سابقه نوبیتکس را بررسی کنید. همان درخواست را دوباره ارسال نکنید.
                     </div>
@@ -1296,6 +1296,10 @@ export function TradingBotPanel() {
                         {transferLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                         تأیید و انتقال داخلی USDT
                       </Button>
+                    </div>
+                  )) : (
+                    <div className="rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-3 text-[10px] leading-6 text-sky-100">
+                      مجوز انتقال داخلی روی کلید ثبت شده است، اما اجرای انتقال تا پایان اعتبارسنجی testnet توسط تیم توسعه غیرفعال نگه داشته شده است. در این مرحله فقط مشاهده موجودی و موقعیت‌ها فعال است.
                     </div>
                   )}
                   <div className="border-t border-white/[0.07] pt-2">
