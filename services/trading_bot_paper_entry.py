@@ -167,9 +167,12 @@ def create_confirmed_paper_entry(
     ).first()
     if active_session is None:
         raise PaperEntryError("active_paper_session_required")
-    baseline = ensure_daily_paper_baseline(
-        db, user_id=user_id, session_id=active_session.id, captured_at=current
-    )
+    try:
+        baseline = ensure_daily_paper_baseline(
+            db, user_id=user_id, session_id=active_session.id, captured_at=current
+        )
+    except PaperDailyRiskError as exc:
+        raise PaperEntryError("paper_daily_risk_baseline_unavailable") from exc
     paper_session = db.exec(
         select(TradingBotPaperSession).where(
             TradingBotPaperSession.id == active_session.id,
