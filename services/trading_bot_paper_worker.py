@@ -124,7 +124,7 @@ def process_open_paper_positions(
 
     load_candle = candle_loader or get_latest_closed_nobitex_candle
     stats = {"sessions_seen": 0, "positions_seen": 0, "processed": 0,
-             "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
+             "expired_positions": 0, "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
              "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0}
     sessions = db.exec(
         select(TradingBotPaperSession)
@@ -220,6 +220,8 @@ def process_open_paper_positions(
                     db, user_id=paper_session.user_id,
                     session_id=paper_session.id, position_id=row.id,
                 )
+                expires_at = row.opened_at.astimezone(timezone.utc) + timedelta(days=60)
+                expired = candle.closed_at.astimezone(timezone.utc) >= expires_at
                 update = update_paper_position(
                     restored,
                     candle_high=candle.high,
@@ -228,6 +230,8 @@ def process_open_paper_positions(
                     fee_rate=fee_rate,
                     exit_slippage_rate=exit_slippage,
                     renewal_fee=renewal_fee,
+                    force_close=expired,
+                    force_close_reason="expired" if expired else "manual_close",
                 )
                 saved = persist_paper_update(
                     db,
@@ -244,6 +248,8 @@ def process_open_paper_positions(
                 )
                 if saved["processed"]:
                     stats["processed"] += 1
+                    if any(fill.reason == "expired" for fill in update.fills):
+                        stats["expired_positions"] += 1
                 else:
                     stats["duplicates"] += 1
             except (PaperPersistenceError, PaperWorkerError, ValueError) as exc:
