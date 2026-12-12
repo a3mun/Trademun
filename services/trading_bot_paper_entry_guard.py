@@ -25,6 +25,18 @@ def _number(value: Any, field: str, *, positive: bool = False) -> Decimal:
     return result
 
 
+def _strict_count(value: Any, field: str, *, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool):
+        raise PaperEntryGuardError("invalid_count_limit")
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise PaperEntryGuardError("invalid_count_limit") from exc
+    if str(value).strip() not in {str(parsed), f"+{parsed}"} or not minimum <= parsed <= maximum:
+        raise PaperEntryGuardError("invalid_count_limit")
+    return parsed
+
+
 def evaluate_paper_entry_guard(
     settings: dict[str, Any],
     *,
@@ -55,17 +67,18 @@ def evaluate_paper_entry_guard(
     leverage = _number(requested_leverage, "requested_leverage", positive=True)
     max_leverage = _number(settings.get("max_leverage"), "max_leverage", positive=True)
 
-    try:
-        max_positions = int(settings.get("max_concurrent_positions"))
-        max_trades = int(settings.get("max_daily_trades"))
-        positions = int(open_positions)
-        trades = int(trades_today)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise PaperEntryGuardError("invalid_count_limit") from exc
-    if min(max_positions, max_trades) < 1 or min(positions, trades) < 0:
-        raise PaperEntryGuardError("invalid_count_limit")
+    max_positions = _strict_count(settings.get("max_concurrent_positions"), "max_concurrent_positions", minimum=1, maximum=5)
+    max_trades = _strict_count(settings.get("max_daily_trades"), "max_daily_trades", minimum=1, maximum=20)
+    positions = _strict_count(open_positions, "open_positions", minimum=0, maximum=1000000)
+    trades = _strict_count(trades_today, "trades_today", minimum=0, maximum=1000000)
     if committed < ZERO:
         raise PaperEntryGuardError("invalid_committed_margin")
+    if allocation > equity:
+        raise PaperEntryGuardError("allocation_exceeds_paper_equity")
+    if margin_cap > allocation or daily_limit > Decimal("10") or max_leverage > Decimal("5"):
+        raise PaperEntryGuardError("invalid_risk_settings")
+    if leverage != leverage.to_integral_value() or leverage > Decimal("5"):
+        raise PaperEntryGuardError("invalid_requested_leverage")
 
     checks: list[dict[str, Any]] = []
 
