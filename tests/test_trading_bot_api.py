@@ -412,6 +412,7 @@ def _transfer_payload(key="transfer-idempotency-key-0001", **overrides):
 
 def test_internal_transfer_requires_explicit_confirmation_and_usdt_only(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
 
@@ -439,6 +440,7 @@ def test_internal_transfer_requires_explicit_confirmation_and_usdt_only(monkeypa
 
 def test_internal_transfer_is_idempotent_and_user_scoped(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda *args, **kwargs: None)
@@ -498,6 +500,7 @@ def test_unknown_internal_transfer_outcome_cannot_be_retried_with_same_key(monke
     from services.nobitex_api_key_client import NobitexTransferOutcomeUnknown
 
     client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
 
@@ -527,5 +530,24 @@ def test_unknown_internal_transfer_outcome_cannot_be_retried_with_same_key(monke
     row = session.query(TradingBotWalletTransfer).one()
     assert row.status == "unknown"
     assert row.reconciled is False
+    session.close()
+    engine.dispose()
+
+
+def test_internal_transfer_execution_is_disabled_by_default(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", False)
+    response = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload("transfer-feature-flag-test-0001"),
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "internal_wallet_transfers_not_enabled"
+    assert session.query(TradingBotWalletTransfer).count() == 0
+    history = client.get("/trading-bot/account/transfers")
+    assert history.status_code == 200
+    assert history.json()["enabled"] is False
     session.close()
     engine.dispose()
