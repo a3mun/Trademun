@@ -79,3 +79,20 @@ def test_adapter_rejects_invalid_ohlc(monkeypatch):
             "BTCUSDT", "۵ دقیقه",
             now=datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc),
         )
+
+
+def test_adapter_maps_nobitex_pair_to_internal_ohlcv_ticker(monkeypatch):
+    idx = pd.to_datetime(["2026-12-11T10:00:00Z"], utc=True)
+    calls = []
+
+    def fake_fetch(ticker, *args, **kwargs):
+        calls.append(ticker)
+        return frame(idx)
+
+    monkeypatch.setattr(market_data, "fetch_ohlcv", fake_fetch)
+    candle = market_data.get_latest_closed_nobitex_candle(
+        "BTCUSDT", "5m",
+        now=datetime(2026, 12, 11, 10, 10, tzinfo=timezone.utc),
+    )
+    assert calls == ["BTC-USD"]
+    assert candle.symbol == "BTCUSDT"
