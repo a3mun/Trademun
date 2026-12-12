@@ -55,6 +55,8 @@ class PaperPosition:
     margin_usdt: Decimal = ZERO
     leverage: Decimal = Decimal("1")
     risk_profile: str = "conservative"
+    move_stop_to_breakeven_after_tp1: bool = True
+    breakeven_activated: bool = False
 
 
 @dataclass(frozen=True)
@@ -78,10 +80,27 @@ def _validate_position(position: PaperPosition) -> None:
         raise PaperTradeError("invalid_position_risk_metadata")
     if position.risk_profile not in {"conservative", "aggressive"}:
         raise PaperTradeError("invalid_position_risk_profile")
-    if position.side == "long" and not ZERO < position.stop_loss < position.entry_price:
-        raise PaperTradeError("invalid_long_stop")
-    if position.side == "short" and not position.stop_loss > position.entry_price:
-        raise PaperTradeError("invalid_short_stop")
+    if position.breakeven_activated and (
+        not position.move_stop_to_breakeven_after_tp1
+        or 0 not in position.executed_take_profits
+    ):
+        raise PaperTradeError("invalid_breakeven_state")
+    if position.side == "long":
+        valid_stop = (
+            ZERO < position.stop_loss < position.entry_price
+            if not position.breakeven_activated
+            else position.stop_loss >= position.entry_price
+        )
+        if not valid_stop:
+            raise PaperTradeError("invalid_long_stop")
+    else:
+        valid_stop = (
+            position.stop_loss > position.entry_price
+            if not position.breakeven_activated
+            else ZERO < position.stop_loss <= position.entry_price
+        )
+        if not valid_stop:
+            raise PaperTradeError("invalid_short_stop")
     previous = position.entry_price
     if any(index < 0 or index >= len(position.take_profits) for index in position.executed_take_profits):
         raise PaperTradeError("invalid_executed_take_profit_index")
@@ -106,6 +125,7 @@ def open_paper_position(
     margin_usdt: Any = "0",
     leverage: Any = "1",
     risk_profile: str = "conservative",
+    move_stop_to_breakeven_after_tp1: bool = True,
 ) -> tuple[PaperPosition, PaperFill]:
     side = str(side).lower()
     entry = dec(entry_price, "entry_price")
@@ -135,6 +155,7 @@ def open_paper_position(
         margin_usdt=margin,
         leverage=leverage_d,
         risk_profile=profile,
+        move_stop_to_breakeven_after_tp1=bool(move_stop_to_breakeven_after_tp1),
     )
     _validate_position(position)
     return position, PaperFill(fill_price, qty, fee, abs(fill_price-entry)*qty, "entry")
@@ -168,6 +189,8 @@ def update_paper_position(
     fees = position.realized_fees
     fills: list[PaperFill] = []
     executed_targets = set(position.executed_take_profits)
+    stop_loss = position.stop_loss
+    breakeven_activated = position.breakeven_activated
 
     def close(qty: Decimal, raw_price: Decimal, reason: str) -> None:
         nonlocal remaining, entry_fee_remaining, gross_realized, fees
@@ -198,9 +221,42 @@ def update_paper_position(
             if touched and remaining > ZERO:
                 close(min(position.quantity * fraction, remaining), target, "take_profit")
                 executed_targets.add(index)
+    if (
+        not force_close
+        and not stop_hit
+        and position.move_stop_to_breakeven_after_tp1
+        and not breakeven_activated
+        and 0 in executed_targets
+        and remaining > ZERO
+    ):
+        realized_net = gross_realized - fees - position.renewal_fees - renewal
+        if position.side == "long":
+            denominator = remaining * (ONE - slip_rate) * (ONE - fee_rate_d)
+            numerator = position.entry_price * remaining + entry_fee_remaining - realized_net
+            candidate_stop = numerator / denominator if denominator > ZERO else position.entry_price
+            stop_loss = max(position.entry_price, candidate_stop)
+            remaining_targets = [
+                target for index, (target, _) in enumerate(position.take_profits)
+                if index not in executed_targets
+            ]
+            if remaining_targets and stop_loss >= min(remaining_targets):
+                stop_loss = position.entry_price
+        else:
+            denominator = remaining * (ONE + slip_rate) * (ONE + fee_rate_d)
+            numerator = position.entry_price * remaining - entry_fee_remaining + realized_net
+            candidate_stop = numerator / denominator if denominator > ZERO else position.entry_price
+            stop_loss = min(position.entry_price, candidate_stop)
+            remaining_targets = [
+                target for index, (target, _) in enumerate(position.take_profits)
+                if index not in executed_targets
+            ]
+            if remaining_targets and stop_loss <= max(remaining_targets):
+                stop_loss = position.entry_price
+        breakeven_activated = True
+
     updated = PaperPosition(
         side=position.side, entry_price=position.entry_price, quantity=position.quantity,
-        remaining_quantity=remaining, stop_loss=position.stop_loss,
+        remaining_quantity=remaining, stop_loss=stop_loss,
         take_profits=position.take_profits, entry_fee_remaining=entry_fee_remaining,
         realized_gross_pnl=gross_realized, realized_fees=fees,
         renewal_fees=position.renewal_fees + renewal, closed=remaining == ZERO,
@@ -214,6 +270,8 @@ def update_paper_position(
         ),
         leverage=position.leverage,
         risk_profile=position.risk_profile,
+        move_stop_to_breakeven_after_tp1=position.move_stop_to_breakeven_after_tp1,
+        breakeven_activated=breakeven_activated,
     )
     unrealized = _gross(updated, mark, remaining)
     exit_fee_estimate = mark * remaining * fee_rate_d
