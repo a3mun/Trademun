@@ -599,6 +599,7 @@ def test_paper_event_history_is_tenant_scoped_ordered_and_paginated(monkeypatch)
 def test_rejected_paper_entry_is_recorded_without_raw_exception_text(monkeypatch):
     import json
     from api.models import TradingBotPaperEvent
+    from api.routers import trading_bot
     from services.trading_bot_paper_entry import PaperEntryError
 
     client, db, engine, user = build_test_client(monkeypatch)
