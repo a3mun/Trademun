@@ -207,7 +207,6 @@ def process_paper_auto_entries(
                     candidates.append(candidate)
             if not candidates:
                 stats["blocked"] += 1
-                continue
 
             for candidate in candidates[:3]:
                 fingerprint = str(candidate.get("analysis_fingerprint") or "")
