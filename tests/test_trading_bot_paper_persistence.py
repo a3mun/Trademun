@@ -400,3 +400,46 @@ def test_closed_paper_position_cannot_be_resurrected_by_later_update(paper_db):
             candle_timestamp=datetime(2026, 12, 12, 10, 10, tzinfo=timezone.utc),
             position_id=created["position_id"],
         )
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value", "error"),
+    [
+        ("closed", "false", "invalid_closed"),
+        ("closed", 0, "invalid_closed"),
+        ("move_stop_to_breakeven_after_tp1", "false", "invalid_move_stop_to_breakeven_after_tp1"),
+        ("breakeven_activated", 1, "invalid_breakeven_activated"),
+        ("executed_take_profits", [True], "invalid_executed_take_profit_index"),
+        ("executed_take_profits", ["1"], "invalid_executed_take_profit_index"),
+    ],
+)
+def test_paper_position_restore_rejects_coerced_boolean_and_index_state(
+    paper_db, field, invalid_value, error
+):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, update = make_update()
+    result = persist_paper_update(
+        paper_db,
+        user_id=101,
+        session_id=paper_session.id,
+        symbol="BTCUSDT",
+        position=original,
+        entry_fill=entry_fill,
+        update=update,
+        event_key=f"strict-restore:{field}:{error}",
+        candle_timestamp=datetime(2026, 12, 12, 10, tzinfo=timezone.utc),
+    )
+    row = paper_db.get(__import__("api.models", fromlist=["TradingBotPaperPosition"]).TradingBotPaperPosition, result["position_id"])
+    payload = json.loads(row.state_json)
+    payload[field] = invalid_value
+    row.state_json = json.dumps(payload)
+    paper_db.add(row)
+    paper_db.commit()
+
+    with pytest.raises(PaperPersistenceError, match=error):
+        load_user_paper_position(
+            paper_db,
+            user_id=101,
+            session_id=paper_session.id,
+            position_id=result["position_id"],
+        )
