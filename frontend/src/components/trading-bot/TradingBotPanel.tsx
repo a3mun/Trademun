@@ -247,7 +247,7 @@ function errorText(detail: unknown): string {
     paper_execution_cost_profile_required: "ابتدا فرض کارمزد و لغزش را در بخش هزینه شبیه‌سازی ذخیره کنید.",
     paper_risk_settings_required: "ابتدا محدودیت‌های مدیریت ریسک را ذخیره کنید.",
     paper_entry_kill_switch_active: "کلید توقف ورودهای آزمایشی فعال است.",
-    paper_position_already_open: "برای این نماد و تایم‌فریم یک موقعیت آزمایشی باز دارید.",
+    paper_position_already_open: "برای این نماد یک موقعیت آزمایشی باز دارید؛ ابتدا همان موقعیت را ببندید.",
     paper_position_not_open: "این موقعیت قبلاً بسته شده یا دیگر باز نیست.",
     paper_close_orderbook_depth_unavailable: "برای بستن موقعیت، عمق سفارش کافی در دسترس نیست.",
 
