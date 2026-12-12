@@ -152,7 +152,7 @@ def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
         max_drawdown_r = max(max_drawdown_r, peak_r - equity_r)
     positive_r = sum(value for value in realized_values if value > 0)
     negative_r = abs(sum(value for value in realized_values if value < 0))
-    profit_factor = positive_r / negative_r if negative_r > 0 else None
+    profit_factor = positive_r / negative_r if negative_r > 0 else (10.0 if positive_r > 0 else None)
     realized_sample = len(realized_values)
     return {
         "signals": bucket["signals"],
