@@ -371,6 +371,12 @@ class PaperSessionCreateRequest(BaseModel):
     equity_currency: str = Field(default="USDT", pattern="^USDT$")
 
 
+class PaperKillSwitchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool
+
+
 class PaperEntryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -879,6 +885,49 @@ def preview_paper_position_size(
         "ok": True,
         "session_id": row.id,
         "preview": preview,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/kill-switch")
+def update_paper_kill_switch(
+    body: PaperKillSwitchRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Stop or resume new paper entries; existing paper positions remain managed."""
+    rate_limit_for(request, "trading_bot_paper_kill_switch_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_kill_switch_user:{user.id}", limit=10, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        config["paper_kill_switch_active"] = body.active is True
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "paper_kill_switch_active": config["paper_kill_switch_active"],
+        "new_entries_stopped": config["paper_kill_switch_active"],
+        "existing_positions_managed": True,
         "execution_authorized": False,
     }
 
