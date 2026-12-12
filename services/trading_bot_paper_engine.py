@@ -136,7 +136,7 @@ def open_paper_position(
     margin = dec(margin_usdt, "margin_usdt")
     leverage_d = dec(leverage, "leverage")
     profile = str(risk_profile).strip().lower()
-    if entry <= ZERO or qty <= ZERO or fee_rate_d < ZERO or slip_rate < ZERO or slip_rate >= ONE:
+    if entry <= ZERO or qty <= ZERO or fee_rate_d < ZERO or fee_rate_d >= ONE or slip_rate < ZERO or slip_rate >= ONE:
         raise PaperTradeError("invalid_open_parameters")
     # Adverse entry slippage: pay more for a long, receive less for a short.
     fill_price = entry * (ONE + slip_rate if side == "long" else ONE - slip_rate)
@@ -177,7 +177,7 @@ def update_paper_position(
     _validate_position(position)
     high, low, mark = (dec(candle_high, "candle_high"), dec(candle_low, "candle_low"), dec(mark_price, "mark_price"))
     fee_rate_d, slip_rate, renewal = dec(fee_rate, "fee_rate"), dec(exit_slippage_rate, "slippage_rate"), dec(renewal_fee, "renewal_fee")
-    if low <= ZERO or high < low or not low <= mark <= high or fee_rate_d < ZERO or slip_rate < ZERO or slip_rate >= ONE or renewal < ZERO:
+    if low <= ZERO or high < low or not low <= mark <= high or fee_rate_d < ZERO or fee_rate_d >= ONE or slip_rate < ZERO or slip_rate >= ONE or renewal < ZERO:
         raise PaperTradeError("invalid_market_update")
     if position.closed or position.remaining_quantity == ZERO:
         return PaperUpdate(position, (), ZERO, ZERO, position.realized_gross_pnl-position.realized_fees-position.renewal_fees, position.realized_gross_pnl-position.realized_fees-position.renewal_fees)
@@ -245,7 +245,11 @@ def update_paper_position(
             denominator = remaining * (ONE + slip_rate) * (ONE + fee_rate_d)
             numerator = position.entry_price * remaining - entry_fee_remaining + realized_net
             candidate_stop = numerator / denominator if denominator > ZERO else position.entry_price
-            stop_loss = min(position.entry_price, candidate_stop)
+            stop_loss = (
+                min(position.entry_price, candidate_stop)
+                if candidate_stop > ZERO
+                else position.entry_price
+            )
             remaining_targets = [
                 target for index, (target, _) in enumerate(position.take_profits)
                 if index not in executed_targets
