@@ -1109,7 +1109,8 @@ export function TradingBotPanel() {
           return;
         }
         setTransferIdempotencyKey(null);
-        throw new Error(errorText(detail));
+        setError(errorText(detail));
+        return;
       }
       setTransferIdempotencyKey(null);
       setTransferPendingReconciliation(false);
