@@ -87,11 +87,19 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
                     "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                     "expired": 0, "win_rate_pct": 60.0,
                     "avg_planned_rr_net": 2.0,
+                    "realized_net_r_sample": 25,
+                    "net_expectancy_r": 0.2,
+                    "profit_factor": 1.3,
+                    "max_drawdown_r": 2.5,
                 },
                 "BTCUSDT|۱۵ دقیقه|80-100|short|range|swing|conservative": {
                     "signals": 25, "decided": 25, "wins": 15, "losses": 10,
                     "expired": 0, "win_rate_pct": 60.0,
                     "avg_planned_rr_net": 2.0,
+                    "realized_net_r_sample": 25,
+                    "net_expectancy_r": 0.2,
+                    "profit_factor": 1.3,
+                    "max_drawdown_r": 2.5,
                 }
             }
         }
