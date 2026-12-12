@@ -165,3 +165,31 @@ def test_ohlcv_validation_reports_each_drop_reason(caplog):
     assert "invalid_ohlc=1" in caplog.text
     assert "nonpositive_or_missing_volume=1" in caplog.text
     assert "remaining=1" in caplog.text
+
+def test_ohlcv_validation_keeps_zero_volume_but_drops_missing_and_negative(caplog):
+    import logging
+    import pandas as pd
+
+    from services.data_service import _validate_ohlcv
+
+    index = pd.date_range("2026-12-12T00:00:00Z", periods=4, freq="15min")
+    frame = pd.DataFrame(
+        {
+            "open": [100, 100, 100, 100],
+            "high": [101, 101, 101, 101],
+            "low": [99, 99, 99, 99],
+            "close": [100, 100, 100, 100],
+            "volume": [0, 5, float("nan"), -1],
+        },
+        index=index,
+    )
+
+    with caplog.at_level(logging.INFO, logger="services.data_service"):
+        result = _validate_ohlcv(frame, "۱۵ دقیقه", "nobitex")
+
+    assert result is not None
+    assert len(result) == 2
+    assert (result["volume"] == 0).sum() == 1
+    assert "negative_volume=1" in caplog.text
+    assert "missing_volume=1" in caplog.text
+    assert "remaining=2" in caplog.text
