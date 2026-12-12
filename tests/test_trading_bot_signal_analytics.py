@@ -98,7 +98,7 @@ def test_loader_uses_select_only_and_caps_sample():
 
 def test_report_groups_by_symbol_timeframe_and_confidence_together():
     rows = [
-        signal(confidence=82, result="win"),
+        signal(ticker="BTC-USD", confidence=82, result="win"),
         signal(confidence=75, result="loss"),
         signal(ticker="ETHUSDT", confidence=82, result="win"),
     ]
@@ -112,3 +112,14 @@ def test_report_groups_by_symbol_timeframe_and_confidence_together():
     exact = report["by"]["symbol_timeframe_confidence_direction_regime"]
     assert exact["BTCUSDT|۱۵ دقیقه|80-100|long|range"]["signals"] == 1
     assert report["by"]["regime"]["range"]["signals"] == 3
+    assert report["by"]["symbol"]["BTCUSDT"]["signals"] == 2
+
+
+def test_symbol_aliases_normalize_internal_usd_and_exchange_usdt_tickers():
+    from services.trading_bot_signal_analytics import normalize_signal_symbol
+
+    assert normalize_signal_symbol("BTC-USD") == "BTCUSDT"
+    assert normalize_signal_symbol("BTCUSDT") == "BTCUSDT"
+    assert normalize_signal_symbol("XAUT-USD") == "XAUTUSDT"
+    assert normalize_signal_symbol("PAXGUSDT") == "PAXGUSDT"
+    assert normalize_signal_symbol("UNKNOWN-USD") == "UNKNOWN-USD"
