@@ -80,6 +80,9 @@ def validate_paper_risk_settings(
 
     concurrent = _strict_int(settings.get("max_concurrent_positions", 1), "max_concurrent_positions", minimum=1, maximum=10)
     daily_trades = _strict_int(settings.get("max_daily_trades", 5), "max_daily_trades", minimum=1, maximum=20)
+    move_stop_to_breakeven = settings.get("move_stop_to_breakeven_after_tp1", True)
+    if not isinstance(move_stop_to_breakeven, bool):
+        raise PaperRiskError("invalid_breakeven_stop_setting")
 
     return {
         "risk_profile": profile,
@@ -90,6 +93,7 @@ def validate_paper_risk_settings(
         "max_concurrent_positions": concurrent,
         "max_daily_trades": daily_trades,
         "max_leverage": int(leverage),
+        "move_stop_to_breakeven_after_tp1": move_stop_to_breakeven,
         "enabled": False,
         "execution_authorized": False,
     }
