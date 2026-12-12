@@ -135,3 +135,21 @@ def test_different_risk_profile_history_cannot_be_reused():
     )
     assert result["screenable_count"] == 0
     assert "insufficient_historical_sample" in result["blocked_candidates"][0]["screening_reasons"]
+
+
+def test_missing_strategy_is_blocked():
+    result = rank_opportunity_candidates(
+        [candidate(strategy=None)],
+        report({}),
+    )
+    assert result["screenable_count"] == 0
+    assert "candidate_strategy_unavailable" in result["blocked_candidates"][0]["screening_reasons"]
+
+
+def test_missing_risk_profile_is_blocked():
+    result = rank_opportunity_candidates(
+        [candidate(risk_profile=None)],
+        report({}),
+    )
+    assert result["screenable_count"] == 0
+    assert "candidate_risk_profile_unavailable" in result["blocked_candidates"][0]["screening_reasons"]
