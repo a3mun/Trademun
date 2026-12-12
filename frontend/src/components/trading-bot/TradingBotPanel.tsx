@@ -55,6 +55,7 @@ type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
   liquidationPrice?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null;
+  extensionFee?: string | null; openedAt?: string | null; expirationDate?: string | null;
 };
 
 type PaperSession = {
@@ -1235,6 +1236,8 @@ export function TradingBotPanel() {
               <div><span className="text-slate-500">قیمت لیکوئید</span><p className="mt-1 text-amber-200" dir="ltr">{displayAmount(position.liquidationPrice ?? null)}</p></div>
               <div><span className="text-slate-500">سود/زیان شناور</span><p className="mt-1 text-white" dir="ltr">{displayAmount(position.unrealizedPNL ?? null)} {position.dstCurrency}</p></div>
               <div><span className="text-slate-500">درصد سود/زیان</span><p className="mt-1 text-white" dir="ltr">{position.unrealizedPNLPercent ?? "نامشخص"}%</p></div>
+              <div><span className="text-slate-500">هزینه تمدید اعلام‌شده</span><p className="mt-1 text-amber-200" dir="ltr">{displayAmount(position.extensionFee ?? null)} {position.dstCurrency}</p></div>
+              <div><span className="text-slate-500">تاریخ انقضای موقعیت</span><p className="mt-1 text-white" dir="ltr">{position.expirationDate ?? "نامشخص"}</p></div>
             </div>
           </div>
         ))}</div>}
