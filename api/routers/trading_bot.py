@@ -381,6 +381,12 @@ class PaperCloseRequest(BaseModel):
     idempotency_key: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
+class PaperAutoEntryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool
+
+
 class PaperKillSwitchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -936,6 +942,63 @@ def close_paper_position(
         raise HTTPException(status_code=503, detail=str(exc)) from None
     except PaperTradeError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.put("/paper/auto-entry")
+def update_paper_auto_entry(
+    body: PaperAutoEntryRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Enable or disable scheduled paper entries; default is always disabled."""
+    rate_limit_for(request, "trading_bot_paper_auto_entry_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_auto_entry_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        if body.active is True:
+            risk = config.get("risk_settings")
+            costs = config.get("paper_execution_costs")
+            if not isinstance(risk, dict):
+                raise HTTPException(status_code=409, detail="paper_risk_settings_required")
+            if (
+                not isinstance(costs, dict)
+                or costs.get("cost_source") != "user_estimate"
+                or costs.get("user_confirmed") is not True
+            ):
+                raise HTTPException(status_code=409, detail="paper_execution_cost_profile_required")
+        config["paper_auto_entry_enabled"] = body.active is True
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except HTTPException:
+        session.rollback()
+        raise
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "paper_auto_entry_enabled": config["paper_auto_entry_enabled"],
+        "scheduler_worker_must_be_enabled": True,
+        "execution_authorized": False,
+        "live_order_submitted": False,
+    }
 
 
 @router.put("/paper/kill-switch")
