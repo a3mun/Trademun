@@ -5,10 +5,24 @@ exchange orders. Live execution must be implemented behind a separate risk gate.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Iterable
 
 SUPPORTED_RISK_PROFILES = {"conservative", "aggressive"}
 SUPPORTED_DIRECTIONS = {"long", "short"}
+
+
+def _is_finite_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
+def _is_finite_positive_number(value: Any) -> bool:
+    return _is_finite_number(value) and value > 0
 
 
 def analyze_bot_symbol(
@@ -60,7 +74,16 @@ def analyze_bot_symbol(
             continue
 
         direction = str(result.get("direction") or "neutral").lower()
-        confidence = int(result.get("confidence") or 0)
+        raw_confidence = result.get("confidence", 0)
+        if (
+            isinstance(raw_confidence, bool)
+            or not isinstance(raw_confidence, (int, float))
+            or not _is_finite_number(raw_confidence)
+            or not 0 <= raw_confidence <= 100
+        ):
+            rejected.append({"timeframe": timeframe, "reason": "invalid_confidence"})
+            continue
+        confidence = int(raw_confidence)
         price = result.get("price")
         stop_loss = result.get("sl")
         take_profit = result.get("tp")
@@ -74,10 +97,10 @@ def analyze_bot_symbol(
         if result.get("timeframe_viable") is False:
             rejected.append({"timeframe": timeframe, "reason": "timeframe_not_viable"})
             continue
-        if not all(isinstance(v, (int, float)) and v > 0 for v in (price, stop_loss, take_profit)):
+        if not all(_is_finite_positive_number(v) for v in (price, stop_loss, take_profit)):
             rejected.append({"timeframe": timeframe, "reason": "invalid_trade_levels"})
             continue
-        if not isinstance(rr_net, (int, float)) or rr_net <= 0:
+        if not _is_finite_positive_number(rr_net):
             rejected.append({"timeframe": timeframe, "reason": "non_positive_net_rr"})
             continue
         if direction == "long" and not (stop_loss < price < take_profit):
