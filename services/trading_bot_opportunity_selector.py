@@ -23,6 +23,16 @@ def _finite_positive(value: Any) -> float | None:
     return number
 
 
+def _finite_nonnegative(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number < 0 or number != number or number == float("inf"):
+        return None
+    return number
+
+
 def rank_opportunity_candidates(
     candidates: Iterable[dict[str, Any]],
     signal_report: dict[str, Any],
@@ -70,6 +80,10 @@ def rank_opportunity_candidates(
         win_rate = evidence.get("win_rate_pct")
         planned_rr = _finite_positive(candidate.get("rr_net"))
         historical_rr = _finite_positive(evidence.get("avg_planned_rr_net"))
+        realized_sample = int(evidence.get("realized_net_r_sample") or 0)
+        net_expectancy_r = _finite_positive(evidence.get("net_expectancy_r"))
+        profit_factor = _finite_positive(evidence.get("profit_factor"))
+        max_drawdown_r = _finite_nonnegative(evidence.get("max_drawdown_r"))
 
         if direction not in {"long", "short"}:
             reasons.append("candidate_direction_unavailable")
@@ -81,6 +95,16 @@ def rank_opportunity_candidates(
             reasons.append("candidate_risk_profile_unavailable")
         if signals < min_group_samples or decided < min_group_samples:
             reasons.append("insufficient_historical_sample")
+        if realized_sample < min_group_samples:
+            reasons.append("insufficient_realized_outcome_sample")
+        if net_expectancy_r is None:
+            reasons.append("historical_net_expectancy_unavailable")
+        if profit_factor is None:
+            reasons.append("historical_profit_factor_unavailable")
+        elif profit_factor < 1.0:
+            reasons.append("historical_profit_factor_below_threshold")
+        if max_drawdown_r is None:
+            reasons.append("historical_drawdown_unavailable")
         if win_rate is None:
             reasons.append("historical_win_rate_unavailable")
         elif float(win_rate) < min_win_rate_pct:
@@ -101,10 +125,28 @@ def rank_opportunity_candidates(
             ) / (decided + PRIOR_STRENGTH)
 
         score = None
-        if shrunk_win_rate is not None and planned_rr is not None:
-            # Penalize candidates whose comparable historical group had weak planned RR.
-            rr_component = min(min(planned_rr, historical_rr or 0.0) / 2.0, 1.0) * 100.0
-            score = round(0.7 * shrunk_win_rate + 0.3 * rr_component, 2)
+        if (
+            shrunk_win_rate is not None
+            and planned_rr is not None
+            and historical_rr is not None
+            and net_expectancy_r is not None
+            and profit_factor is not None
+            and max_drawdown_r is not None
+        ):
+            # A transparent screening index combines hit rate, planned RR,
+            # realized net expectancy, profit factor and historical drawdown.
+            rr_component = min(min(planned_rr, historical_rr) / 2.0, 1.0) * 100.0
+            expectancy_component = min(net_expectancy_r / 0.5, 1.0) * 100.0
+            profit_factor_component = min(profit_factor / 2.0, 1.0) * 100.0
+            drawdown_component = 100.0 / (1.0 + max_drawdown_r)
+            score = round(
+                0.40 * shrunk_win_rate
+                + 0.25 * rr_component
+                + 0.20 * expectancy_component
+                + 0.10 * profit_factor_component
+                + 0.05 * drawdown_component,
+                2,
+            )
 
         row = {
             **candidate,
@@ -124,8 +166,15 @@ def rank_opportunity_candidates(
                     round(shrunk_win_rate, 2) if shrunk_win_rate is not None else None
                 ),
                 "avg_planned_rr_net": evidence.get("avg_planned_rr_net"),
-                "sample_sufficient": signals >= min_group_samples
-                and decided >= min_group_samples,
+                "realized_net_r_sample": realized_sample,
+                "net_expectancy_r": evidence.get("net_expectancy_r"),
+                "profit_factor": evidence.get("profit_factor"),
+                "max_drawdown_r": evidence.get("max_drawdown_r"),
+                "sample_sufficient": (
+                    signals >= min_group_samples
+                    and decided >= min_group_samples
+                    and realized_sample >= min_group_samples
+                ),
             },
             "screening_score": score,
             "screening_reasons": reasons,
