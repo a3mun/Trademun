@@ -192,3 +192,28 @@ def test_paper_opportunities_requires_active_session(monkeypatch):
     assert response.json()["detail"] == "active_paper_session_required"
     db.close()
     engine.dispose()
+
+
+
+def test_paper_opportunities_isolates_per_symbol_analysis_errors(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+
+    from services import trading_bot_signal_provider
+
+    def fail_analysis(symbol, **kwargs):
+        raise RuntimeError("market data unavailable")
+
+    monkeypatch.setattr(trading_bot_signal_provider, "analyze_bot_symbol", fail_analysis)
+    response = client.get("/trading-bot/paper/opportunities")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["candidate_count"] == 0
+    assert len(payload["analysis_errors"]) == 6
+    assert {item["symbol"] for item in payload["analysis_errors"]} == {
+        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT"
+    }
+    assert payload["execution_authorized"] is False
+    db.close()
+    engine.dispose()
