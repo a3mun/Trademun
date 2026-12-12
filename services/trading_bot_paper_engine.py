@@ -146,6 +146,8 @@ def open_paper_position(
         raise PaperTradeError("invalid_position_risk_metadata")
     if profile not in {"conservative", "aggressive"}:
         raise PaperTradeError("invalid_position_risk_profile")
+    if not isinstance(move_stop_to_breakeven_after_tp1, bool):
+        raise PaperTradeError("invalid_breakeven_stop_setting")
     fee = fill_price * qty * fee_rate_d
     levels = tuple((dec(p, "take_profit_price"), dec(f, "take_profit_fraction")) for p, f in take_profits)
     position = PaperPosition(
@@ -155,7 +157,7 @@ def open_paper_position(
         margin_usdt=margin,
         leverage=leverage_d,
         risk_profile=profile,
-        move_stop_to_breakeven_after_tp1=bool(move_stop_to_breakeven_after_tp1),
+        move_stop_to_breakeven_after_tp1=move_stop_to_breakeven_after_tp1,
     )
     _validate_position(position)
     return position, PaperFill(fill_price, qty, fee, abs(fill_price-entry)*qty, "entry")
