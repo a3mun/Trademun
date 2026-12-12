@@ -198,3 +198,34 @@ def test_manual_close_rejects_quantity_above_remaining():
             position, candle_high="100", candle_low="100", mark_price="100",
             force_close=True, force_close_quantity="1.1",
         )
+
+
+def test_expired_position_closes_residual_after_stop_and_take_profit_processing():
+    opened = position()
+    result = update_paper_position(
+        opened, candle_high="111", candle_low="99", mark_price="108",
+        fee_rate=".001", force_close=True, force_close_reason="expired",
+    )
+    assert [fill.reason for fill in result.fills] == [
+        "take_profit", "take_profit", "expired"
+    ]
+    assert result.position.closed is True
+    assert result.position.remaining_quantity == Decimal("0")
+    assert result.position.margin_usdt == Decimal("0")
+
+
+def test_stop_loss_has_priority_over_expiry_on_same_candle():
+    result = update_paper_position(
+        position(), candle_high="106", candle_low="94", mark_price="100",
+        force_close=True, force_close_reason="expired",
+    )
+    assert [fill.reason for fill in result.fills] == ["stop_loss"]
+    assert result.position.closed is True
+
+
+def test_expiry_close_reason_requires_explicit_force_close():
+    with pytest.raises(PaperTradeError, match="force_close_reason_requires_force_close"):
+        update_paper_position(
+            position(), candle_high="101", candle_low="99", mark_price="100",
+            force_close_reason="expired",
+        )
