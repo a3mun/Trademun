@@ -91,6 +91,7 @@ def process_paper_auto_entries(
         .join(User, User.id == TradingBotPaperSession.user_id)
         .where(
             TradingBotPaperSession.status == "active",
+            TradingBotPaperSession.provider == "nobitex",
             User.is_active.is_(True),
         )
         .order_by(
@@ -125,10 +126,18 @@ def process_paper_auto_entries(
                 or config.get("paper_kill_switch_active") is True
             ):
                 stats["blocked"] += 1
+                # Rotate invalid/disabled configurations too; otherwise a
+                # bounded first-500 scan can starve valid sessions forever.
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
                 continue
             profile = str(risk.get("risk_profile") or "conservative").lower()
             if profile not in {"conservative", "aggressive"}:
                 stats["blocked"] += 1
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
                 continue
             last_scan = str(config.get("paper_auto_entry_last_scan_at") or "")
             enabled_sessions.append((row, config, profile, last_scan))
