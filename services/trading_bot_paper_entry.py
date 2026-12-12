@@ -146,6 +146,7 @@ def create_confirmed_paper_entry(
     timeframe: str,
     leverage: int,
     idempotency_key: str,
+    auto_entry: bool = False,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Create one paper position after fresh analysis, account and depth checks."""
@@ -167,6 +168,12 @@ def create_confirmed_paper_entry(
 
     # Capture the day baseline before taking the long-lived entry lock; the
     # subsequent locked read serializes concurrent entries against fresh totals.
+    active_user = db.exec(
+        select(User).where(User.id == user_id, User.is_active.is_(True))
+    ).first()
+    if active_user is None:
+        raise PaperEntryError("paper_user_not_active")
+
     active_session = db.exec(
         select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user_id,
@@ -211,6 +218,8 @@ def create_confirmed_paper_entry(
         config = json.loads(paper_session.config_json or "{}")
         if not isinstance(config, dict) or config.get("mode") != "paper" or config.get("execution_authorized") is not False:
             raise PaperEntryError("paper_session_mode_not_safe")
+        if auto_entry and config.get("paper_auto_entry_enabled") is not True:
+            raise PaperEntryError("paper_auto_entry_disabled")
         risk_settings = config.get("risk_settings")
         costs = config.get("paper_execution_costs")
         if not isinstance(risk_settings, dict):
