@@ -92,7 +92,7 @@ def rank_opportunity_candidates(
         historical_rr = _finite_positive(evidence.get("avg_planned_rr_net"))
         realized_sample = int(evidence.get("realized_net_r_sample") or 0)
         net_expectancy_r = _finite_number(evidence.get("net_expectancy_r"))
-        profit_factor = _finite_positive(evidence.get("profit_factor"))
+        profit_factor = _finite_nonnegative(evidence.get("profit_factor"))
         max_drawdown_r = _finite_nonnegative(evidence.get("max_drawdown_r"))
 
         if direction not in {"long", "short"}:
