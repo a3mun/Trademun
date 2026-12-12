@@ -40,7 +40,7 @@ def rank_opportunity_candidates(
         raise ValueError("min_planned_rr_net must be positive")
 
     groups = (
-        signal_report.get("by", {}).get("symbol_timeframe_confidence", {})
+        signal_report.get("by", {}).get("symbol_timeframe_confidence_direction_regime", {})
         if isinstance(signal_report, dict)
         else {}
     )
@@ -53,7 +53,9 @@ def rank_opportunity_candidates(
         symbol = str(candidate.get("ticker") or "").strip().upper()
         timeframe = str(candidate.get("timeframe") or "").strip()
         confidence = _confidence_band(candidate.get("confidence"))
-        key = f"{symbol}|{timeframe}|{confidence}"
+        direction = str(candidate.get("direction") or "unknown").strip().lower()
+        regime = str(candidate.get("regime") or "unknown").strip().lower()
+        key = f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}"
         evidence = groups.get(key) if isinstance(groups, dict) else None
         evidence = evidence if isinstance(evidence, dict) else {}
 
@@ -64,6 +66,10 @@ def rank_opportunity_candidates(
         planned_rr = _finite_positive(candidate.get("rr_net"))
         historical_rr = _finite_positive(evidence.get("avg_planned_rr_net"))
 
+        if direction not in {"long", "short"}:
+            reasons.append("candidate_direction_unavailable")
+        if not regime or regime == "unknown":
+            reasons.append("candidate_regime_unavailable")
         if signals < min_group_samples or decided < min_group_samples:
             reasons.append("insufficient_historical_sample")
         if win_rate is None:
@@ -74,6 +80,8 @@ def rank_opportunity_candidates(
             reasons.append("candidate_net_rr_below_threshold")
         if historical_rr is None:
             reasons.append("historical_planned_rr_unavailable")
+        elif historical_rr < min_planned_rr_net:
+            reasons.append("historical_planned_rr_below_threshold")
 
         # Bayesian-style shrinkage toward a neutral 50% prior prevents tiny
         # samples from dominating. This remains descriptive, not predictive.
@@ -85,13 +93,16 @@ def rank_opportunity_candidates(
 
         score = None
         if shrunk_win_rate is not None and planned_rr is not None:
-            rr_component = min(planned_rr / 2.0, 1.0) * 100.0
+            # Penalize candidates whose comparable historical group had weak planned RR.
+            rr_component = min(min(planned_rr, historical_rr or 0.0) / 2.0, 1.0) * 100.0
             score = round(0.7 * shrunk_win_rate + 0.3 * rr_component, 2)
 
         row = {
             **candidate,
             "historical_evidence": {
                 "group_key": key,
+                "direction": direction,
+                "regime": regime,
                 "signals": signals,
                 "decided": decided,
                 "wins": int(evidence.get("wins") or 0),
