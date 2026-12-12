@@ -290,6 +290,8 @@ def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
                     "unrealizedPNL": "-4.25",
                     "unrealizedPNLPercent": "-0.17",
                     "liquidationPrice": "1200",
+                    "extensionFee": "0.035",
+                    "expirationDate": "2027-01-15",
                     "privateField": "must-not-leak",
                 }],
             }
@@ -310,6 +312,8 @@ def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
     assert position["dstCurrency"] == "USDT"
     assert position["collateral"] == "125.50"
     assert position["unrealizedPNL"] == "-4.25"
+    assert position["extensionFee"] == "0.035"
+    assert position["expirationDate"] == "2027-01-15"
     assert "privateField" not in response.text
     assert payload["execution_authorized"] is False
     session.close()
