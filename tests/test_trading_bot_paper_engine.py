@@ -150,3 +150,48 @@ def test_closed_position_is_idempotent():
     )
     assert repeated.fills == ()
     assert repeated.position == closed
+
+
+def test_manual_close_closes_remaining_quantity_at_requested_mark():
+    position, _ = open_paper_position(
+        side="long", entry_price="100", quantity="2", stop_loss="90",
+        take_profits=[("110", "0.5"), ("120", "0.3"), ("130", "0.2")],
+        fee_rate="0.001",
+    )
+    result = update_paper_position(
+        position,
+        candle_high="105", candle_low="105", mark_price="105",
+        fee_rate="0.001", force_close=True,
+    )
+    assert result.position.closed is True
+    assert result.position.remaining_quantity == Decimal("0")
+    assert result.fills[-1].reason == "manual_close"
+    assert result.fills[-1].price == Decimal("105")
+
+
+def test_manual_close_supports_partial_depth_fill_and_preserves_position():
+    position, _ = open_paper_position(
+        side="short", entry_price="100", quantity="2", stop_loss="110",
+        take_profits=[("90", "0.5"), ("80", "0.3"), ("70", "0.2")],
+    )
+    result = update_paper_position(
+        position,
+        candle_high="98", candle_low="98", mark_price="98",
+        force_close=True, force_close_quantity="0.75",
+    )
+    assert result.position.closed is False
+    assert result.position.remaining_quantity == Decimal("1.25")
+    assert result.fills[-1].reason == "manual_close"
+    assert result.fills[-1].quantity == Decimal("0.75")
+
+
+def test_manual_close_rejects_quantity_above_remaining():
+    position, _ = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="90",
+        take_profits=[("110", "0.5"), ("120", "0.3"), ("130", "0.2")],
+    )
+    with pytest.raises(PaperTradeError, match="invalid_force_close_quantity"):
+        update_paper_position(
+            position, candle_high="100", candle_low="100", mark_price="100",
+            force_close=True, force_close_quantity="1.1",
+        )
