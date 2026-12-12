@@ -314,3 +314,37 @@ def test_paper_manual_close_event_is_classified_separately(paper_db):
         )
     ).one()
     assert event.event_type == "paper_manual_close"
+
+
+
+def test_stale_position_update_is_rejected_after_newer_state_was_saved(paper_db):
+    from api.models import TradingBotPaperPosition
+    from datetime import timedelta
+
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, update = make_update()
+    created = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=update,
+        event_key="stale-version-initial",
+        candle_timestamp=datetime(2026, 12, 12, 10, tzinfo=timezone.utc),
+    )
+    row = paper_db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.id == created["position_id"]
+        )
+    ).one()
+    stale_version = row.updated_at
+    row.updated_at = stale_version + timedelta(seconds=1)
+    paper_db.add(row)
+    paper_db.commit()
+
+    with pytest.raises(PaperPersistenceError, match="paper_position_changed_during_update"):
+        persist_paper_update(
+            paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+            position=update.position, update=update,
+            event_key="stale-version-replay",
+            candle_timestamp=datetime(2026, 12, 12, 10, 5, tzinfo=timezone.utc),
+            position_id=created["position_id"],
+            expected_updated_at=stale_version,
+        )
