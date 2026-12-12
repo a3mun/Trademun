@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -113,6 +113,47 @@ def test_worker_rejects_future_or_wrong_source_candle(paper_worker_db):
     )
     stats = process_open_paper_positions(
         paper_worker_db, candle_loader=lambda *args, **kwargs: bad,
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    assert stats["skipped"] == 1
+    assert stats["processed"] == 0
+
+
+def test_worker_rejects_nonzero_candle_based_renewal_fee(paper_worker_db):
+    paper, _ = _seed_open_position(paper_worker_db)
+    import json
+    config = json.loads(paper.config_json)
+    config["paper_execution_costs"]["renewal_fee_per_candle"] = "0.01"
+    paper.config_json = json.dumps(config)
+    paper_worker_db.add(paper)
+    paper_worker_db.commit()
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: pytest.fail("must not fetch candle for unsupported renewal model"),
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+    assert stats["blocked_cost_profile"] == 1
+    assert stats["processed"] == 0
+
+
+@pytest.mark.parametrize("bad_timestamp", ["naive_open", "naive_close", "wrong_interval"])
+def test_worker_rejects_inconsistent_candle_timestamps(paper_worker_db, bad_timestamp):
+    _seed_open_position(paper_worker_db)
+    candle = _candle()
+    opened, closed = candle.opened_at, candle.closed_at
+    if bad_timestamp == "naive_open":
+        opened = opened.replace(tzinfo=None)
+    elif bad_timestamp == "naive_close":
+        closed = closed.replace(tzinfo=None)
+    else:
+        closed = closed + timedelta(minutes=1)
+    invalid = ClosedMarketCandle(
+        symbol=candle.symbol, timeframe=candle.timeframe, source=candle.source,
+        opened_at=opened, closed_at=closed, open=candle.open,
+        high=candle.high, low=candle.low, close=candle.close, volume=candle.volume,
+    )
+    stats = process_open_paper_positions(
+        paper_worker_db, candle_loader=lambda *args, **kwargs: invalid,
         now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
     )
     assert stats["skipped"] == 1
