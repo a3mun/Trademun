@@ -99,6 +99,7 @@ type PaperReport = {
 
 type PaperOpportunity = {
   ticker: string;
+  market_symbol: string;
   timeframe: string;
   direction: "long" | "short";
   confidence: number;
@@ -884,10 +885,10 @@ export function TradingBotPanel() {
                   </div>
                   {paperOpportunities.ranked_candidates.length ? (
                     <div className="mt-3 space-y-2">
-                      {paperOpportunities.ranked_candidates.map((item, index) => (
+                      {paperOpportunities.ranked_candidates.map((item) => (
                         <div key={`${item.ticker}-${item.timeframe}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.03] p-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.ticker}</span>
+                            <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.market_symbol || item.ticker}</span>
                             <span className="text-[9px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
                             <span className="text-[9px] text-emerald-300">رتبه غربال‌گری {item.screening_score ?? "—"}</span>
                           </div>
