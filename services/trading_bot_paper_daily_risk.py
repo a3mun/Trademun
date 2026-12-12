@@ -33,6 +33,16 @@ def _positive_amount(value: Any, field: str) -> Decimal:
     return amount
 
 
+def _nonnegative_amount(value: Any, field: str) -> Decimal:
+    try:
+        amount = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise PaperDailyRiskError(f"invalid_{field}") from exc
+    if not amount.is_finite() or amount < 0:
+        raise PaperDailyRiskError(f"invalid_{field}")
+    return amount
+
+
 def ensure_daily_paper_baseline(
     db: Session,
     *,
@@ -93,7 +103,7 @@ def ensure_daily_paper_baseline(
         db.refresh(row)
 
     baseline = _positive_amount(today.get("equity_usdt"), "daily_start_equity")
-    current = _positive_amount(row.current_equity, "current_equity")
+    current = _nonnegative_amount(row.current_equity, "current_equity")
     change = current - baseline
     loss_pct = max(Decimal("0"), -change / baseline * Decimal("100"))
     return {
