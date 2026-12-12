@@ -1357,6 +1357,8 @@ export function TradingBotPanel() {
                         : event.event_type === "paper_entry" ? "ورود آزمایشی"
                         : event.event_type === "paper_manual_close" ? "بستن دستی آزمایشی"
                         : event.event_type === "opportunity_scan" ? "اسکن فرصت‌های بازار"
+                        : event.event_type === "worker_error" ? "خطای پردازش پس‌زمینه"
+                        : event.event_type === "worker_blocked" ? "توقف ایمن پردازش"
                         : event.event_type.replace(/_/g, " ");
                       return (
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
