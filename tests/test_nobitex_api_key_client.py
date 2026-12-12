@@ -128,6 +128,7 @@ def test_transfer_is_scoped_to_spot_margin_and_decimal_positive_amount(key_mater
 
 def test_transfer_sends_only_confirmed_spot_to_margin_request(key_material):
     session = FakeSession([
+        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
     ])
@@ -136,8 +137,8 @@ def test_transfer_sends_only_confirmed_spot_to_margin_request(key_material):
         currency="USDT", amount="10.5000", source="spot", destination="margin",
 confirmed=True,
     )
-    assert len(session.calls) == 2
-    args, kwargs = session.calls[1]
+    assert len(session.calls) == 3
+    args, kwargs = session.calls[2]
     assert args == ("POST", "https://apiv2.nobitex.ir/wallets/transfer")
     assert kwargs["allow_redirects"] is False
     assert json.loads(kwargs["data"]) == {
@@ -148,6 +149,7 @@ confirmed=True,
 
 def test_transfer_timeout_is_unknown_and_never_retried(key_material):
     session = FakeSession(response=[
+        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         requests.Timeout(),
     ])
@@ -157,11 +159,12 @@ def test_transfer_timeout_is_unknown_and_never_retried(key_material):
             currency="usdt", amount="10", source="spot", destination="margin",
 confirmed=True,
         )
-    assert len(session.calls) == 2
+    assert len(session.calls) == 3
 
 
 def test_http_200_business_failure_is_rejected(key_material):
     session = FakeSession([
+        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         Response({"status": "failed", "code": "InsufficientBalance"}),
     ])
@@ -179,17 +182,20 @@ def test_invalid_ed25519_private_key_is_rejected():
 
 
 def test_transfer_rejects_amount_above_fresh_active_balance(key_material):
-    session = FakeSession(Response({
-        "status": "ok",
-        "wallets": [{"currency": "usdt", "activeBalance": "9.99"}],
-    }))
+    session = FakeSession([
+        Response({"status": "ok", "count": 0}),
+        Response({
+            "status": "ok",
+            "wallets": [{"currency": "usdt", "activeBalance": "9.99"}],
+        }),
+    ])
     client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
     with pytest.raises(NobitexApiKeyError, match="insufficient_free_wallet_balance"):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
             confirmed=True,
         )
-    assert len(session.calls) == 1
+    assert len(session.calls) == 2
 
 
 def test_api_client_rejects_untrusted_hosts(key_material):
@@ -200,6 +206,7 @@ def test_api_client_rejects_untrusted_hosts(key_material):
 
 def test_margin_to_spot_transfer_is_blocked_while_positions_are_open(key_material):
     session = FakeSession(response=[
+        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         Response({"status": "ok", "positions": [{"id": 123, "status": "Active"}]}),
     ])
@@ -209,11 +216,12 @@ def test_margin_to_spot_transfer_is_blocked_while_positions_are_open(key_materia
             currency="usdt", amount="10", source="margin", destination="spot",
             confirmed=True,
         )
-    assert len(session.calls) == 2
+    assert len(session.calls) == 3
 
 
 def test_margin_to_spot_transfer_requires_verified_empty_positions(key_material):
     session = FakeSession(response=[
+        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         Response({"status": "ok", "positions": []}),
         Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
@@ -224,7 +232,7 @@ def test_margin_to_spot_transfer_requires_verified_empty_positions(key_material)
         confirmed=True,
     )
     assert result["status"] == "ok"
-    assert len(session.calls) == 3
+    assert len(session.calls) == 4
 
 
 
