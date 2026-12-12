@@ -155,6 +155,7 @@ def read_daily_paper_baseline(
             "daily_loss_pct": None,
             "baseline_captured_at": None,
             "paper_kill_switch_active": kill_switch_active,
+            "paper_auto_entry_enabled": config.get("paper_auto_entry_enabled") is True,
         }
     baseline = _positive_amount(today.get("equity_usdt"), "daily_start_equity")
     current = _positive_amount(row.current_equity, "current_equity")
@@ -170,4 +171,5 @@ def read_daily_paper_baseline(
         "daily_loss_pct": format(loss_pct.normalize(), "f"),
         "baseline_captured_at": str(today.get("captured_at") or ""),
         "paper_kill_switch_active": kill_switch_active,
+        "paper_auto_entry_enabled": config.get("paper_auto_entry_enabled") is True,
     }
