@@ -377,6 +377,48 @@ def create_internal_wallet_transfer(
     session.exec(
         _select(User).where(User.id == user.id).with_for_update()
     ).first()
+    raced_existing = session.exec(
+        _select(TradingBotWalletTransfer).where(
+            TradingBotWalletTransfer.user_id == user.id,
+            TradingBotWalletTransfer.event_key == body.idempotency_key,
+        )
+    ).first()
+    if raced_existing is not None:
+        if (
+            raced_existing.currency != "usdt"
+            or raced_existing.amount != normalized_amount
+            or raced_existing.source_wallet != body.source_wallet
+            or raced_existing.destination_wallet != body.destination_wallet
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="idempotency_key_reused_with_different_request",
+            )
+        if raced_existing.status == "completed":
+            return {
+                "ok": True,
+                "duplicate": True,
+                "transfer": {
+                    "id": raced_existing.id,
+                    "status": raced_existing.status,
+                    "currency": raced_existing.currency.upper(),
+                    "amount": raced_existing.amount,
+                    "source_wallet": raced_existing.source_wallet,
+                    "destination_wallet": raced_existing.destination_wallet,
+                    "exchange_transfer_id": raced_existing.exchange_transfer_id,
+                    "reconciled": raced_existing.reconciled,
+                },
+            }
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_requires_reconciliation",
+                "status": raced_existing.status,
+                "transfer_id": raced_existing.id,
+                "error_code": raced_existing.error_code,
+                "retry_allowed": False,
+            },
+        )
     unresolved = session.exec(
         _select(TradingBotWalletTransfer)
         .where(
