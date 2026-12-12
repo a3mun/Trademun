@@ -434,3 +434,31 @@ class TradingBotPaperEvent(SQLModel, table=True):
     payload_json: str
     created_at: datetime = Field(default_factory=_utcnow, index=True)
 
+
+
+
+class TradingBotPaperCostEvent(SQLModel, table=True):
+    """Append-only evidence/verified-charge ledger; never mutates paper PnL by itself."""
+    __tablename__ = "trading_bot_paper_cost_events"
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_paper_cost_user_key"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    session_id: int = Field(foreign_key="trading_bot_paper_sessions.id", index=True)
+    position_id: Optional[int] = Field(
+        default=None, foreign_key="trading_bot_paper_positions.id", index=True
+    )
+    idempotency_key: str = Field(max_length=180)
+    event_kind: str = Field(max_length=24, index=True)
+    cost_type: str = Field(max_length=32, index=True)
+    amount: Optional[str] = Field(default=None, max_length=48)
+    currency: Optional[str] = Field(default=None, max_length=16)
+    source: str = Field(max_length=64)
+    verification_reference: Optional[str] = Field(default=None, max_length=180)
+    occurred_at: Optional[datetime] = None
+    observed_at: datetime = Field(index=True)
+    evidence_json: str
+    payload_sha256: str = Field(max_length=64)
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
