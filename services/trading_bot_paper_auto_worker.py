@@ -101,7 +101,14 @@ def process_paper_auto_entries(
             if not isinstance(config, dict) or config.get("paper_auto_entry_enabled") is not True:
                 continue
             risk = config.get("risk_settings")
-            if not isinstance(risk, dict):
+            costs = config.get("paper_execution_costs")
+            if (
+                not isinstance(risk, dict)
+                or not isinstance(costs, dict)
+                or costs.get("cost_source") != "user_estimate"
+                or costs.get("user_confirmed") is not True
+                or config.get("paper_kill_switch_active") is True
+            ):
                 stats["blocked"] += 1
                 continue
             profile = str(risk.get("risk_profile") or "conservative").lower()
