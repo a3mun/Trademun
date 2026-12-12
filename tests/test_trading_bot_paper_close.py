@@ -30,12 +30,12 @@ def close_db():
     engine.dispose()
 
 
-def _seed_open_position(db, *, side="long", quantity="2"):
+def _seed_open_position(db, *, side="long", quantity="2", fee_rate="0.001", mode="paper"):
     config = {
-        "mode": "paper",
+        "mode": mode,
         "execution_authorized": False,
         "paper_execution_costs": {
-            "fee_rate": "0.001",
+            "fee_rate": fee_rate,
             "exit_slippage_rate": "0.0005",
             "renewal_fee_per_candle": "0",
             "cost_source": "user_estimate",
@@ -47,7 +47,7 @@ def _seed_open_position(db, *, side="long", quantity="2"):
     targets = [("110", "0.5"), ("120", "0.3"), ("130", "0.2")] if side == "long" else [("90", "0.5"), ("80", "0.3"), ("70", "0.2")]
     position, entry_fill = open_paper_position(
         side=side, entry_price="100", quantity=quantity, stop_loss=stop,
-        take_profits=targets, fee_rate="0.001",
+        take_profits=targets, fee_rate=fee_rate,
         margin_usdt="50", leverage=2, risk_profile="conservative",
     )
     update = PaperUpdate(
@@ -131,3 +131,37 @@ def test_manual_close_rejects_foreign_or_missing_position(close_db, monkeypatch)
             close_db, user_id=921, position_id=9999,
             idempotency_key="manual-close-request-004",
         )
+
+def test_manual_close_duplicate_returns_current_position_state(close_db, monkeypatch):
+    _snapshot(monkeypatch, bid_quantity="0.5")
+    _, position_id = _seed_open_position(close_db)
+    args = dict(
+        user_id=921, position_id=position_id,
+        idempotency_key="manual-close-request-006",
+    )
+    first = close_paper_position_manually(close_db, **args)
+    second = close_paper_position_manually(close_db, **args)
+    assert first["created"] is True
+    assert second["duplicate"] is True
+    assert second["closed"] is False
+    assert second["remaining_quantity"] == first["remaining_quantity"]
+
+
+def test_manual_close_rejects_non_paper_session(close_db, monkeypatch):
+    _snapshot(monkeypatch)
+    _, position_id = _seed_open_position(close_db, mode="live")
+    with pytest.raises(PaperCloseError, match="paper_session_mode_not_safe"):
+        close_paper_position_manually(
+            close_db, user_id=921, position_id=position_id,
+            idempotency_key="manual-close-request-007",
+        )
+
+
+def test_manual_close_accepts_maximum_configured_fee(close_db, monkeypatch):
+    _snapshot(monkeypatch)
+    _, position_id = _seed_open_position(close_db, fee_rate="0.1")
+    result = close_paper_position_manually(
+        close_db, user_id=921, position_id=position_id,
+        idempotency_key="manual-close-request-008",
+    )
+    assert result["closed"] is True
