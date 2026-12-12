@@ -1140,7 +1140,7 @@ def get_paper_opportunities(
         "blocked_candidates": [{
             "market_symbol": item.get("market_symbol"),
             "timeframe": item.get("timeframe"),
-            "blocked_reasons": item.get("blocked_reasons", []),
+            "screening_reasons": item.get("screening_reasons", []),
         } for item in ranked["blocked_candidates"]],
         "analysis_errors": analysis_errors,
         "execution_authorized": False,
