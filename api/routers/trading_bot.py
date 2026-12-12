@@ -552,7 +552,7 @@ def get_paper_opportunities(
         except Exception as exc:
             logger.warning(
                 "[TradingBot] Paper opportunity analysis failed (symbol=%s, error=%s)",
-                symbol, type(exc).__name__,
+                market_symbol, type(exc).__name__,
             )
             analysis_errors.append({"symbol": market_symbol, "reason": "analysis_unavailable"})
 
