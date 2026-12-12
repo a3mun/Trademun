@@ -316,3 +316,25 @@ def test_ambiguous_transfer_dispatch_results_require_reconciliation(key_material
             confirmed=True,
         )
     assert len(session.calls) == 3
+
+
+def test_internal_transfer_is_blocked_when_source_wallet_has_open_orders(key_material):
+    session = FakeSession(Response({"status": "ok", "count": 1}))
+    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
+    with pytest.raises(NobitexApiKeyError, match="internal_transfer_blocked_open_orders"):
+        client.transfer_between_wallets(
+            currency="usdt", amount="10", source="spot", destination="margin",
+            confirmed=True,
+        )
+    assert len(session.calls) == 1
+    assert urlparse(session.calls[0][0][1]).path == "/market/orders/open-count"
+
+
+def test_open_order_count_uses_documented_read_only_endpoint(key_material):
+    session = FakeSession(Response({"status": "ok", "count": 3}))
+    client = make_client(key_material, session)
+    assert client.get_open_order_count("margin") == 3
+    method, url = session.calls[0][0]
+    assert method == "GET"
+    assert urlparse(url).path == "/market/orders/open-count"
+    assert "tradeType=margin" in url
