@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session, SQLModel, select
 
 from api.models import User, TradingBotPaperPosition
 from services.trading_bot_paper_orderbook import build_paper_orderbook_snapshot
