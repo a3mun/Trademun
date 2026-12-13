@@ -524,7 +524,7 @@ export function TradingBotPanel() {
   const [paperOpportunityLoading, setPaperOpportunityLoading] = useState(false);
   const paperOpportunityRequest = useRef(false);
   const [paperReportLoading, setPaperReportLoading] = useState(false);
-  const [paperEquity, setPaperEquity] = useState("100");
+  const [paperEquity, setPaperEquity] = useState("1000");
   const [paperLoading, setPaperLoading] = useState(false);
   const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
   const [paperExecutionCosts, setPaperExecutionCosts] = useState<PaperExecutionCosts | null>(null);
@@ -540,9 +540,11 @@ export function TradingBotPanel() {
   const paperEntryRequests = useRef(new Set<string>());
   const paperEntryIdempotencyKeys = useRef(new Map<string, string>());
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
+  const [confirmation, setConfirmation] = useState<{ title: string; description: string; confirmLabel: string; onConfirm: () => Promise<void> } | null>(null);
+  const [confirmationLoading, setConfirmationLoading] = useState(false);
   const [paperRiskSettingsPersisted, setPaperRiskSettingsPersisted] = useState(false);
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
-    risk_profile: "aggressive", allocation_usdt: "100", max_margin_per_trade_usdt: "25",
+    risk_profile: "aggressive", allocation_usdt: "1000", max_margin_per_trade_usdt: "100",
     risk_per_trade_pct: "1", max_daily_loss_pct: "3", max_concurrent_positions: 2,
     max_daily_trades: 5, max_leverage: 3, move_stop_to_breakeven_after_tp1: true,
   });
@@ -1030,7 +1032,7 @@ export function TradingBotPanel() {
     }
   }, [token, authHeaders, paperSessionId]);
 
-  const startPaperSession = async () => {
+  const startPaperSession = async (confirmed = false) => {
     if (!token) return;
     const amount = normalizeUsdtAmount(paperEquity);
     if (!amount) {
@@ -2402,6 +2404,11 @@ export function TradingBotPanel() {
           </div>
         </div>
       )}
-      </div>\n    </section>\n  );\n}\n\nfunction BotIcon() {
+      </div>
+    </section>
+  );
+}
+
+function BotIcon() {
   return <Wallet className="h-5 w-5" />;
 }
