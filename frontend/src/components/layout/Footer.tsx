@@ -22,6 +22,8 @@ const DEFAULT_UPDATE_DATE = "۱۴۰۵/۰۹/۱۸";
 const DISCLAIMER_KEY = "trademun_disclaimer_seen";
 
 const quickLinks = [
+  { href: "/", label: "صفحه اصلی", icon: Info },
+  { href: "/trading-bot", label: "ربات معامله‌گر", icon: HelpCircle },
   { href: "/about", label: "درباره ما", icon: Info },
   { href: "/contact", label: "تماس با ما", icon: Phone },
   { href: "/faq", label: "سوالات متداول", icon: HelpCircle },
@@ -330,7 +332,7 @@ export function Footer() {
               <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                 دسترسی سریع
               </h4>
-              {quickLinks.slice(0, 3).map(({ href, label, icon: Icon }) => (
+              {quickLinks.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
                   href={href}
