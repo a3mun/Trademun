@@ -14,7 +14,7 @@ def allow_requests(monkeypatch):
 
 def mock_default_margin_universe(monkeypatch):
     from api.routers import trading_bot
-    symbols = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT")
+    symbols = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT")
     monkeypatch.setattr(
         trading_bot,
         "fetch_public_margin_market_catalog",
@@ -278,7 +278,7 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     assert initial.json()["background_scan_last_scan_at"] is None
     assert initial.json()["background_scan_last_scan_status"] is None
     assert initial.json()["preferences"]["symbols"] == [
-        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT"
+        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"
     ]
 
     saved = client.put(
