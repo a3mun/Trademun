@@ -183,6 +183,7 @@ export default function SubscriptionPage() {
   const [botSubscriptionEnd, setBotSubscriptionEnd] = useState<string | null>(null);
   const [freeActivated, setFreeActivated] = useState(false);
   const [includeBotAddon, setIncludeBotAddon] = useState(false);
+  const [freeActivatedBot, setFreeActivatedBot] = useState(false);
 
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -432,6 +433,7 @@ export default function SubscriptionPage() {
           localStorage.setItem(PENDING_KEY, "true");
         }
         setFreeActivated(isZeroPrice);
+        setFreeActivatedBot(isZeroPrice && (selectedPlanData?.requiresBaseSubscription || isBundledSelection));
         setSuccess(true);
         if (isZeroPrice && (selectedPlanData?.requiresBaseSubscription || isBundledSelection)) {
           setBotSubscriptionActive(true);
@@ -765,14 +767,14 @@ export default function SubscriptionPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  {plans.map((plan) => {
+                  {plans.filter((plan) => !plan.isAddon || baseSubscriptionActive).map((plan) => {
                     const isSelected = selectedPlan === plan.id;
                     const hasDiscount =
                       Number(plan.discount) > 0;
                     const hasOldPrice =
                       Number(plan.oldPrice) > Number(plan.price);
                     const isBotAddon = Boolean(plan.isAddon);
-                    const isBotLocked = isBotAddon && (!baseSubscriptionActive || botSubscriptionActive);
+                    const isBotLocked = isBotAddon && botSubscriptionActive;
 
                     return (
                       <button
@@ -850,6 +852,33 @@ export default function SubscriptionPage() {
                 </div>
               )}
 
+              {!baseSubscriptionActive && botAddonPlan && !plansLoading && !plansError && (
+                <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.035] p-4">
+                  <input
+                    type="checkbox"
+                    checked={includeBotAddon}
+                    onChange={(event) => setIncludeBotAddon(event.target.checked)}
+                    className="mt-1 h-4 w-4 accent-emerald-400"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2 text-xs font-bold text-white">
+                      افزودن اشتراک یک‌ماهه ربات معامله‌گر به پلن حرفه‌ای
+                      <span className="rounded-full bg-emerald-400/10 px-2 py-1 text-[9px] font-extrabold text-emerald-300">
+                        {Number(botAddonPlan.price) === 0 ? "رایگان · ۱۰۰٪ تخفیف" : formatPrice(botAddonPlan.discount) + "٪ تخفیف"}
+                      </span>
+                    </span>
+                    <span className="mt-1 block text-[10px] leading-6 text-gray-400">
+                      قیمت اصلی {formatPrice(botAddonPlan.oldPrice)} تومان؛ {Number(botAddonPlan.price) === 0 ? "در حال حاضر بدون هزینه" : "قیمت فعلی " + formatPrice(botAddonPlan.price) + " تومان"}. برای خرید این گزینه باید یکی از پلن‌های حرفه‌ای را هم انتخاب کنید.
+                    </span>
+                    {botSubscriptionActive && botSubscriptionEnd && (
+                      <span className="mt-1 block text-[10px] text-amber-200">
+                        دسترسی فعلی ربات تا {new Date(botSubscriptionEnd).toLocaleDateString("fa-IR")} فعال است؛ این انتخاب تمدید بعدی را ثبت می‌کند.
+                      </span>
+                    )}
+                  </span>
+                </label>
+              )}
+
               {selectedPlanData && !plansLoading && !plansError && (
                 <div className="mt-4 flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-black/20 p-3.5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-2 text-xs text-gray-400">
@@ -865,12 +894,15 @@ export default function SubscriptionPage() {
                       مبلغ قابل پرداخت
                     </span>
                     <span className="text-sm font-extrabold text-[#e5c786]">
-                      {formatPrice(selectedPlanData.price)}
+                      {formatPrice(checkoutTotalPrice)}
                       <span className="mr-1 text-[10px] font-normal text-gray-400">
                         تومان
                       </span>
                     </span>
                   </div>
+                  {isBundledSelection && (
+                    <p className="text-[10px] text-emerald-200">اشتراک یک‌ماهه ربات نیز به این سفارش افزوده شده است.</p>
+                  )}
                 </div>
               )}
             </div>
@@ -928,10 +960,10 @@ export default function SubscriptionPage() {
                   </div>}
 
                   <div className="mt-2 flex w-full max-w-md flex-col gap-2 sm:flex-row">
-                    <Link href={freeActivated && selectedPlanData?.isAddon ? "/trading-bot" : "/dashboard"} className="flex-1">
+                    <Link href={freeActivatedBot ? "/trading-bot" : "/dashboard"} className="flex-1">
                       <Button className="h-11 w-full gap-2 bg-[#d6ad60] text-sm font-bold text-[#07111f] hover:opacity-90">
                         <LayoutDashboard className="h-4 w-4" />
-                        {freeActivated && selectedPlanData?.isAddon ? "ورود به مرکز ربات" : "رفتن به داشبورد"}
+                        {freeActivatedBot ? "ورود به مرکز ربات" : "رفتن به داشبورد"}
                       </Button>
                     </Link>
 
