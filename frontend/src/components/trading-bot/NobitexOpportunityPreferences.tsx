@@ -65,6 +65,9 @@ export function NobitexOpportunityPreferences() {
     return () => { cancelled = true; };
   }, [headers]);
 
+  const scanWorkload = (preferences?.symbols.length || 0) * (preferences?.timeframes.length || 0);
+  const workloadExceeded = scanWorkload > 40;
+
   const toggleSymbol = (symbol: string) => {
     setPreferences((current) => {
       if (!current) return current;
@@ -162,6 +165,9 @@ export function NobitexOpportunityPreferences() {
                   aria-pressed={checked}>{tf.label}</button>;
               })}
             </div>
+            <p className={`mt-2 text-[9px] ${workloadExceeded ? "text-amber-300" : "text-slate-500"}`}>
+              بار هر اسکن: <b className="font-mono" dir="ltr">{scanWorkload} / 40</b> بررسی؛ سقف برای کنترل فشار سرور اعمال شده است.
+            </p>
           </div>
           <div className="mb-3">
             <p className="mb-2 text-[10px] font-bold text-slate-300">جهت مجاز فرصت‌ها</p>
@@ -175,7 +181,7 @@ export function NobitexOpportunityPreferences() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
             <p className="text-[9px] text-slate-500">حالت دمو · Aggressive + Swing · بدون سفارش واقعی</p>
-            <Button type="button" onClick={() => void save()} disabled={saving || preferences.symbols.length < 1 || preferences.symbols.length > 20 || preferences.timeframes.length < 1 || markets.length === 0}
+            <Button type="button" onClick={() => void save()} disabled={saving || preferences.symbols.length < 1 || preferences.symbols.length > 20 || preferences.timeframes.length < 1 || workloadExceeded || markets.length === 0}
               className="h-8 bg-[#d6ad60] text-[10px] font-bold text-[#17212b] hover:bg-[#e2c17e]">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               ذخیره تنظیمات
