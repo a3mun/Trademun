@@ -167,7 +167,7 @@ export function NobitexOpportunityPreferences() {
         </div>
       </div>
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="صرافی‌های پشتیبانی‌شده">
-        <span className="rounded-lg border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-3 py-2 text-xs font-bold text-[#e2c17e]" role="tab" aria-selected="true">نوبیتکس</span>
+        <span className="rounded-lg border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-3 py-2 text-xs font-bold text-[#e2c17e]" aria-current="true">نوبیتکس</span>
         <span className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-xs text-slate-500" aria-disabled="true">والکس · به‌زودی</span>
         <span className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-xs text-slate-500" aria-disabled="true">بیت‌پین · به‌زودی</span>
       </div>
