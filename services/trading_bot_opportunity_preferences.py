@@ -11,9 +11,13 @@ from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
 from core.strategies import get_strategy
 
-DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT")
+# Seven Trademun crypto favourites are pinned for every bot user.
+# PAXG and XAUT are excluded from this futures-only scanner.
+REQUIRED_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT")
+DEFAULT_SYMBOLS = REQUIRED_SYMBOLS
 DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
-MAX_SELECTED_SYMBOLS = 20
+MAX_CUSTOM_SYMBOLS = 3
+MAX_SELECTED_SYMBOLS = len(REQUIRED_SYMBOLS) + MAX_CUSTOM_SYMBOLS
 MAX_ANALYSIS_ATTEMPTS = 40
 VALID_DIRECTIONS = frozenset({"long", "short", "both"})
 
@@ -48,9 +52,9 @@ def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, 
 
 def default_opportunity_preferences(available_symbols: list[dict[str, str]]) -> dict[str, Any]:
     available = {row["symbol"] for row in available_symbols}
-    selected = [symbol for symbol in DEFAULT_SYMBOLS if symbol in available]
-    if not selected:
-        selected = [row["symbol"] for row in available_symbols[:6]]
+    if any(symbol not in available for symbol in REQUIRED_SYMBOLS):
+        raise OpportunityPreferencesError("required_favourite_margin_markets_unavailable")
+    selected = list(DEFAULT_SYMBOLS)
     return {
         "mode": "paper",
         "symbols": selected,
@@ -73,7 +77,7 @@ def validate_opportunity_preferences(
     symbols = payload.get("symbols")
     if (
         not isinstance(symbols, list)
-        or not 1 <= len(symbols) <= MAX_SELECTED_SYMBOLS
+        or not len(REQUIRED_SYMBOLS) <= len(symbols) <= MAX_SELECTED_SYMBOLS
         or any(not isinstance(item, str) for item in symbols)
         or len({item.upper() for item in symbols}) != len(symbols)
     ):
@@ -81,6 +85,11 @@ def validate_opportunity_preferences(
     normalized_symbols = [item.upper() for item in symbols]
     if any(item not in available for item in normalized_symbols):
         raise OpportunityPreferencesError("selected_symbol_not_available")
+    if not set(REQUIRED_SYMBOLS).issubset(normalized_symbols):
+        raise OpportunityPreferencesError("required_favourite_symbols_cannot_be_removed")
+    custom_symbols = [item for item in normalized_symbols if item not in REQUIRED_SYMBOLS]
+    if len(custom_symbols) > MAX_CUSTOM_SYMBOLS:
+        raise OpportunityPreferencesError("too_many_custom_symbols")
     timeframes = payload.get("timeframes")
     swing_tfs = set(get_strategy("swing").get("recommended_tfs", []))
     if (
