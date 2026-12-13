@@ -19,7 +19,7 @@ export function TradingBotPageExperience({ children }: { children: ReactNode }) 
           <div className="text-center">
             <p className="text-[10px] font-bold text-[#d6ad60]">ACCOUNT ACCESS</p>
             <h2 id="bot-access-title" className="mt-1 text-lg font-black text-white">دسترسی به مرکز کنترل ربات</h2>
-            <p className="mt-1 text-xs text-slate-500">دسترسی ربات همراه با اشتراک فعال پنل تریدمون ارائه می‌شود.</p>
+            <p className="mt-1 text-xs text-slate-500">برای استفاده از ربات، اشتراک حرفه‌ای فعال و اشتراک اختصاصی ربات لازم است.</p>
           </div>
         )}
         <TradingBotAccessGate onReadyChange={handleAccessChange} />
