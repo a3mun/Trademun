@@ -1065,7 +1065,7 @@ def get_historical_signal_benchmark(
         sample_size=500,
         min_group_samples=20,
     )
-    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=300"
+    response.headers["Cache-Control"] = "private, max-age=300"
     response.headers["X-Benchmark-Scope"] = "aggregate-only"
     return {
         "ok": True,
