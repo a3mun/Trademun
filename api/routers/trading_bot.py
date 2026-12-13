@@ -54,7 +54,7 @@ from services.trading_bot_paper_close import (
 from services.trading_bot_paper_entry_guard import PaperEntryGuardError
 from services.trading_bot_paper_engine import PaperTradeError
 from services.trading_bot_paper_orderbook import PaperOrderBookError
-from services.subscription_service import get_current_paid_subscription
+from services.subscription_service import get_current_bot_subscription
 from services.trading_bot_opportunity_preferences import (
     MAX_CUSTOM_SYMBOLS,
     MAX_SELECTED_SYMBOLS,
@@ -73,13 +73,13 @@ def require_bot_subscription(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> User:
-    """Require a current paid Trademun subscription before any bot API access."""
+    """Require the independent bot add-on entitlement; base-plan expiry does not revoke it."""
     if user.is_admin:
         return user
-    if get_current_paid_subscription(session, user.id) is None:
+    if get_current_bot_subscription(session, user.id) is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="trading_bot_subscription_required",
+            detail="trading_bot_addon_required",
         )
     return user
 
