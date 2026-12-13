@@ -129,6 +129,10 @@ def test_background_scanner_persists_scan_and_deduplicates_signal_events(scanner
     assert first["scanned"] == 1
     assert first["candidates"] == 1
     assert first["new_opportunities"] == 1
+    session_row = scanner_db.exec(select(TradingBotPaperSession).where(TradingBotPaperSession.user_id == 771)).one()
+    scan_config = json.loads(session_row.config_json)
+    assert scan_config["opportunity_background_last_scan_status"] == "completed"
+    assert scan_config["opportunity_background_last_scan_at"] == (first_time + timedelta(minutes=10)).isoformat()
     assert second["scanned"] == 1
     assert second["new_opportunities"] == 0
     events = scanner_db.exec(
