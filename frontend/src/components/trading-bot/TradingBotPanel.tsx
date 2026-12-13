@@ -1438,7 +1438,8 @@ export function TradingBotPanel() {
       </div>
       <style>{`
         [data-trading-bot="true"][data-bot-view="operations"] div:has(> div > #bot-connect),
-        [data-trading-bot="true"][data-bot-view="operations"] div:has(> div > div > #bot-risk) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="operations"] div:has(> div > div > #bot-risk),
+        [data-trading-bot="true"][data-bot-view="operations"] [data-bot-settings="true"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-wallets),
         [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-nobitex-positions),
         [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-paper-positions),
@@ -1799,6 +1800,10 @@ export function TradingBotPanel() {
           </div>
           <p className="mt-2 text-[9px] leading-5 text-slate-500">پیشنهاد شروع: پروفایل محافظه‌کار و اهرم حداکثر ۱ تا ۳ برابر. ورود خودکار به‌صورت پیش‌فرض خاموش می‌ماند.</p>
         </div>
+        <div data-bot-settings="true" className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+          <h4 className="mb-3 text-xs font-bold text-white">تنظیمات پایش و انتخاب نمادها</h4>
+          <NobitexOpportunityPreferences />
+        </div>
         {paperLoading && !paperSession ? (
           <div className="mt-4 flex min-h-16 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" /></div>
         ) : !paperSession ? (
@@ -2048,7 +2053,6 @@ export function TradingBotPanel() {
                   بررسی فرصت‌ها
                 </Button>
               </div>
-              <NobitexOpportunityPreferences />
               {paperOpportunities ? (
                 <>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
