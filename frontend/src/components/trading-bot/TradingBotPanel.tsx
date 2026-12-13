@@ -59,6 +59,7 @@ type WalletRow = {
 };
 
 type WalletTotals = { spot: string; margin: string; total: string; valuation_complete: string };
+type WalletTotalsUsdt = { spot_active_usdt: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; total_usdt: string | null; usdt_valuation_complete: string };
 type AccountValueChange = {
   available: boolean;
   reason?: string | null;
@@ -86,6 +87,7 @@ type PaperSession = {
   equity_currency: "USDT";
   started_at?: string | null;
   stopped_at?: string | null;
+  capital_source?: { mode?: string; wallet_percentage?: string; wallet_active_balance_usdt?: string; snapshot_at?: string };
   execution_authorized: false;
 };
 
@@ -516,6 +518,8 @@ export function TradingBotPanel() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
+  const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
+  const [walletSnapshotAt, setWalletSnapshotAt] = useState<string | null>(null);
   const [accountValueChange, setAccountValueChange] = useState<AccountValueChange | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
@@ -535,6 +539,8 @@ export function TradingBotPanel() {
   const paperOpportunityRequest = useRef(false);
   const [paperReportLoading, setPaperReportLoading] = useState(false);
   const [paperEquity, setPaperEquity] = useState("1000");
+  const [paperEquityMode, setPaperEquityMode] = useState<"fixed" | "wallet_pct">("fixed");
+  const [paperWalletPercentage, setPaperWalletPercentage] = useState("50");
   const [paperLoading, setPaperLoading] = useState(false);
   const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
   const [paperExecutionCosts, setPaperExecutionCosts] = useState<PaperExecutionCosts | null>(null);
@@ -617,6 +623,8 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       setWallets(Array.isArray(payload.wallets) ? payload.wallets : []);
       setWalletTotals(payload.wallet_totals_toman && typeof payload.wallet_totals_toman === "object" ? payload.wallet_totals_toman as WalletTotals : null);
+      setWalletTotalsUsdt(payload.wallet_totals_usdt && typeof payload.wallet_totals_usdt === "object" ? payload.wallet_totals_usdt as WalletTotalsUsdt : null);
+      setWalletSnapshotAt(typeof payload.fetched_at === "string" ? payload.fetched_at : null);
       setAccountValueChange(payload.account_value_change_today && typeof payload.account_value_change_today === "object" ? payload.account_value_change_today as AccountValueChange : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت موجودی کیف‌پول‌ها انجام نشد.");
@@ -1044,13 +1052,24 @@ export function TradingBotPanel() {
 
   const startPaperSession = async (confirmed = false) => {
     if (!token) return;
-    const amount = normalizeUsdtAmount(paperEquity);
-    if (!amount) {
+    const amount = paperEquityMode === "fixed" ? normalizeUsdtAmount(paperEquity) : null;
+    const percentage = Number(paperWalletPercentage);
+    if (paperEquityMode === "fixed" && !amount) {
       setError("سرمایه آزمایشی باید یک عدد مثبت به USDT باشد.");
       return;
     }
+    if (paperEquityMode === "wallet_pct" && (!Number.isFinite(percentage) || percentage < 0.1 || percentage > 100 || !walletTotalsUsdt?.total_active_usdt || walletTotalsUsdt.usdt_valuation_complete !== "true")) {
+      setError("برای تخصیص درصدی، موجودی فعال با ارزش‌گذاری کامل USDT و درصد معتبر لازم است؛ ابتدا کیف‌پول را به‌روزرسانی کنید.");
+      return;
+    }
+    const estimatedEquity = paperEquityMode === "wallet_pct"
+      ? (Number(walletTotalsUsdt?.total_active_usdt) * percentage / 100).toFixed(4)
+      : amount;
     if (!confirmed) {
-      setConfirmation({ title: "ایجاد حساب آزمایشی", description: `یک حساب Paper مستقل با سرمایه اولیه ${amount} USDT ایجاد می‌شود. این سرمایه مجازی است و از کیف‌پول نوبیتکس برداشت یا منتقل نمی‌شود. اجرای خودکار نیز فعال نخواهد شد.`, confirmLabel: "ایجاد حساب آزمایشی", onConfirm: async () => { setConfirmation(null); await startPaperSession(true); } });
+      const description = paperEquityMode === "wallet_pct"
+        ? `سرمایه مجازی حساب برابر ${paperWalletPercentage}٪ از موجودی فعال کیف‌پول نوبیتکس خواهد بود. برآورد بر اساس آخرین snapshot: ${estimatedEquity} USDT از ${walletTotalsUsdt?.total_active_usdt} USDT (زمان دریافت: ${walletSnapshotAt ? new Date(walletSnapshotAt).toLocaleString("fa-IR") : "نامشخص"}). سرور پیش از ایجاد حساب موجودی را دوباره می‌خواند؛ اگر ارزش‌گذاری کامل نباشد، درخواست رد می‌شود. هیچ وجهی منتقل نمی‌شود.`
+        : `یک حساب Paper مستقل با سرمایه اولیه ${amount} USDT ایجاد می‌شود. این سرمایه مجازی است و از کیف‌پول نوبیتکس برداشت یا منتقل نمی‌شود.`;
+      setConfirmation({ title: "ایجاد حساب آزمایشی", description: description + " اجرای خودکار نیز فعال نخواهد شد.", confirmLabel: "ایجاد حساب آزمایشی", onConfirm: async () => { setConfirmation(null); await startPaperSession(true); } });
       return;
     }
     setPaperLoading(true);
@@ -1060,7 +1079,7 @@ export function TradingBotPanel() {
       const response = await fetch(`${API_URL}/trading-bot/paper/session`, {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ initial_equity: amount, equity_currency: "USDT" }),
+        body: JSON.stringify(paperEquityMode === "wallet_pct" ? { initial_equity_mode: "wallet_pct", wallet_percentage: paperWalletPercentage, equity_currency: "USDT" } : { initial_equity_mode: "fixed", initial_equity: amount, equity_currency: "USDT" }),
         cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
@@ -1247,6 +1266,8 @@ export function TradingBotPanel() {
       setPublicKey("");
       setWallets([]);
       setWalletTotals(null);
+      setWalletTotalsUsdt(null);
+      setWalletSnapshotAt(null);
       setAccountValueChange(null);
       setMarginMarkets([]);
       setNotice("حساب نوبیتکس با موفقیت اعتبارسنجی و متصل شد.");
@@ -1890,16 +1911,28 @@ export function TradingBotPanel() {
         ) : !paperSession ? (
           <div data-bot-section="session-setup" className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
             <p className="text-[11px] leading-6 text-slate-300">برای ساخت حساب آزمایشی، سرمایه فرضی موردنظر را وارد کنید. این مبلغ از کیف‌پول واقعی کسر نمی‌شود.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant={paperEquityMode === "fixed" ? "default" : "outline"} onClick={() => setPaperEquityMode("fixed")} className={paperEquityMode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>سرمایه ثابت</Button>
+              <Button type="button" size="sm" variant={paperEquityMode === "wallet_pct" ? "default" : "outline"} onClick={() => setPaperEquityMode("wallet_pct")} className={paperEquityMode === "wallet_pct" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>درصد از کیف‌پول</Button>
+            </div>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <div className="flex-1">
-                <label htmlFor="paper-equity" className="mb-1 block text-[10px] text-slate-400">سرمایه اولیه (USDT)</label>
-                <Input id="paper-equity" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="1000" />
+                {paperEquityMode === "fixed" ? (
+                  <label htmlFor="paper-equity" className="mb-1 block text-[10px] text-slate-400">سرمایه اولیه مجازی (USDT)
+                    <Input id="paper-equity" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="1000" />
+                  </label>
+                ) : (
+                  <label htmlFor="paper-wallet-pct" className="mb-1 block text-[10px] text-slate-400">درصد موجودی فعال کیف‌پول
+                    <Input id="paper-wallet-pct" inputMode="decimal" value={paperWalletPercentage} onChange={(event) => setPaperWalletPercentage(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="50" />
+                  </label>
+                )}
               </div>
-              <Button type="button" onClick={() => void startPaperSession()} disabled={paperLoading || !paperEquity.trim()} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+              <Button type="button" onClick={() => void startPaperSession()} disabled={paperLoading || (paperEquityMode === "fixed" ? !paperEquity.trim() : !walletTotalsUsdt?.total_active_usdt)} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
                 {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد حساب آزمایشی
               </Button>
             </div>
-            <p className="mt-2 text-[10px] text-slate-500">سرمایه مجازی و مستقل از کیف‌پول واقعی است؛ مقدار پیشنهادی اولیه ۱۰۰۰ USDT است. داده‌های بازار از منبع عمومی نوبیتکس دریافت می‌شوند.</p>
+            {paperEquityMode === "wallet_pct" ? <p className="mt-2 text-[10px] leading-5 text-slate-400">موجودی فعال قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.total_active_usdt ? displayAmount(walletTotalsUsdt.total_active_usdt, 4) : "—"} USDT</b> · برآورد سرمایه مجازی: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.total_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.total_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور پیش از ساخت حساب موجودی را دوباره می‌خواند.</p> : <p className="mt-2 text-[10px] text-slate-500">پیش‌فرض سرمایه مجازی ۱۰۰۰ USDT است؛ این مبلغ از کیف‌پول واقعی برداشت یا منتقل نمی‌شود.</p>}
+            <p className="mt-1 text-[10px] text-slate-500">داده‌های بازار از منبع عمومی نوبیتکس دریافت می‌شوند؛ اجرای خودکار غیرفعال است.</p>
           </div>
         ) : (
           <div className="mt-4 space-y-3">
