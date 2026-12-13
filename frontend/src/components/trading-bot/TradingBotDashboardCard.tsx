@@ -58,11 +58,13 @@ export function TradingBotDashboardCard({
     ? "در حال بررسی وضعیت ربات"
     : status.connected === null
       ? "وضعیت اتصال در دسترس نیست"
-      : status.connected && status.paperActive
-        ? "نشست شبیه‌سازی فعال"
-        : status.connected
-          ? "حساب متصل؛ نشست آماده راه‌اندازی"
-          : "اتصال نوبیتکس انجام نشده";
+      : status.connected && status.paperActive === null
+        ? "وضعیت نشست شبیه‌سازی دریافت نشد"
+        : status.connected && status.paperActive
+          ? "نشست شبیه‌سازی فعال"
+          : status.connected
+            ? "حساب متصل؛ نشست آماده راه‌اندازی"
+            : "اتصال نوبیتکس انجام نشده";
   const subscriptionDate = subscriptionEndDate
     ? new Date(subscriptionEndDate).toLocaleDateString("fa-IR")
     : subscriptionActive ? "نامحدود" : "فعال نیست";
