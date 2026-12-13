@@ -156,7 +156,7 @@ def test_margin_percentage_is_calculated_from_bot_allocation():
     settings = {**BASE, "allocation_usdt": "1000", "max_margin_per_trade_pct": "10"}
     normalized = validate_paper_risk_settings(settings, initial_equity="1000")
     assert normalized["max_margin_per_trade_pct"] == "10"
-    assert normalized["max_margin_per_trade_usdt"] == "100.0"
+    assert Decimal(normalized["max_margin_per_trade_usdt"]) == Decimal("100")
 
 
 @pytest.mark.parametrize(
