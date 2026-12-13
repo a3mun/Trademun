@@ -5,11 +5,15 @@ import { TradingBotAccessGate } from "@/components/trading-bot/TradingBotAccessG
 
 export function TradingBotPageExperience({ children }: { children: ReactNode }) {
   const [accessReady, setAccessReady] = useState(false);
-  const handleAccessChange = useCallback((ready: boolean) => setAccessReady(ready), []);
+  const [accessResolved, setAccessResolved] = useState(false);
+  const handleAccessChange = useCallback((ready: boolean, resolved: boolean) => {
+    setAccessReady(ready);
+    setAccessResolved(resolved);
+  }, []);
 
   return (
     <>
-      {!accessReady && children}
+      {accessResolved && !accessReady && children}
       <section id="bot-access" aria-labelledby="bot-access-title" className="scroll-mt-24 space-y-3">
         {!accessReady && (
           <div className="text-center">
