@@ -7,7 +7,7 @@ import uuid
 import math
 import re
 
-from api.plans import BOT_ADDON_PLAN_ID, PLANS, calculate_new_end_date
+from api.plans import BOT_ADDON_PLAN_ID, BOT_BUNDLE_PLAN_MAP, PLANS, calculate_new_end_date
 from api.database import get_session
 from api.auth import get_current_user
 from api.models import (
@@ -38,6 +38,9 @@ def _get_server_price(session: Session, plan: str) -> int:
     اولویت: جدول PricingSettings (قابل ویرایش توسط ادمین) و سپس PLANS.
     مبلغ ارسالی از سمت کلاینت هرگز مورد اعتماد نیست.
     """
+    if plan in BOT_BUNDLE_PLAN_MAP:
+        base_plan_id = BOT_BUNDLE_PLAN_MAP[plan]
+        return _get_server_price(session, base_plan_id) + _get_server_price(session, BOT_ADDON_PLAN_ID)
     if plan not in PLANS or plan == "free":
         raise HTTPException(status_code=400, detail="پلن نامعتبر است")
     row = session.exec(
@@ -313,6 +316,7 @@ async def get_my_subscriptions_history(
         .where(PaymentRequest.payment_method != "refund")
     ).all()
     matched_payment_ids: set[int] = set()
+    matched_bundle_pairs: set[tuple[int, str]] = set()
 
     def as_utc(value):
         if value is None:
@@ -330,9 +334,14 @@ async def get_my_subscriptions_history(
         matching_payments = []
         if sub_created_at:
             for payment in approved_payments:
+                is_bundle_match = (
+                    payment.plan in BOT_BUNDLE_PLAN_MAP
+                    and sub.plan in {BOT_BUNDLE_PLAN_MAP[payment.plan], BOT_ADDON_PLAN_ID}
+                )
                 if (
-                    payment.id in matched_payment_ids
-                    or payment.plan != sub.plan
+                    (payment.id in matched_payment_ids and payment.plan not in BOT_BUNDLE_PLAN_MAP)
+                    or (payment.plan != sub.plan and not is_bundle_match)
+                    or (payment.plan in BOT_BUNDLE_PLAN_MAP and (payment.id, sub.plan) in matched_bundle_pairs)
                     or not payment.reviewed_at
                 ):
                     continue
@@ -345,7 +354,10 @@ async def get_my_subscriptions_history(
         is_paid = False
         if matching_payments:
             _, matched_payment = min(matching_payments, key=lambda item: item[0])
-            matched_payment_ids.add(matched_payment.id)
+            if matched_payment.plan in BOT_BUNDLE_PLAN_MAP:
+                matched_bundle_pairs.add((matched_payment.id, sub.plan))
+            else:
+                matched_payment_ids.add(matched_payment.id)
             is_paid = True
         start = sub.start_date
         end = sub.end_date
