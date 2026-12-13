@@ -17,6 +17,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 import { NobitexOpportunityPreferences } from "./NobitexOpportunityPreferences";
@@ -2390,20 +2391,18 @@ export function TradingBotPanel() {
         </ul>
       </div>
 
-      {confirmation && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !confirmationLoading) setConfirmation(null); }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="bot-confirm-title" aria-describedby="bot-confirm-description" className="w-full max-w-md rounded-2xl border border-[#d6ad60]/25 bg-[#101923] p-5 shadow-2xl">
-            <div className="flex items-start gap-3">
-              <div className="rounded-xl bg-amber-400/10 p-2 text-amber-200"><AlertTriangle className="h-5 w-5" /></div>
-              <div className="min-w-0 flex-1"><h2 id="bot-confirm-title" className="text-sm font-bold text-white">{confirmation.title}</h2><p id="bot-confirm-description" className="mt-2 text-xs leading-6 text-slate-300">{confirmation.description}</p></div>
-            </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button type="button" variant="outline" disabled={confirmationLoading} onClick={() => setConfirmation(null)} className="h-10 border-white/10 text-xs text-slate-200">انصراف</Button>
-              <Button type="button" disabled={confirmationLoading} onClick={async () => { setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation.confirmLabel}</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !confirmationLoading) setConfirmation(null); }}>
+        <DialogContent className="max-w-md border border-[#d6ad60]/25 bg-[#101923] text-white">
+          <DialogHeader className="pl-0">
+            <DialogTitle className="flex items-center gap-2 text-sm font-bold text-white"><AlertTriangle className="h-5 w-5 text-amber-200" />{confirmation?.title}</DialogTitle>
+            <DialogDescription className="pt-2 text-xs leading-6 text-slate-300">{confirmation?.description}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="border-white/10 bg-[#0b1620]">
+            <Button type="button" variant="outline" disabled={confirmationLoading} onClick={() => setConfirmation(null)} className="h-10 border-white/10 text-xs text-slate-200">انصراف</Button>
+            <Button type="button" disabled={confirmationLoading} onClick={async () => { if (!confirmation) return; setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation?.confirmLabel}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       </div>
     </section>
   );
