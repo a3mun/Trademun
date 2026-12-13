@@ -92,7 +92,7 @@ export function TradingBotDashboardCard({
       : status.connected && status.paperActive === null
         ? "وضعیت نشست شبیه‌سازی دریافت نشد"
         : status.connected && status.paperActive && status.scannerEnabled === true
-          ? "پایش خودکار ربات فعال"
+          ? "پایش خودکار فرصت‌ها فعال"
           : status.connected && status.paperActive && status.scannerEnabled === false
             ? "نشست Paper فعال · پایش خودکار خاموش"
             : status.connected && status.paperActive
