@@ -54,7 +54,7 @@ def mock_required_margin_markets(monkeypatch):
     )
 
 
-def test_bot_api_rejects_non_admin_without_current_paid_subscription(monkeypatch):
+def test_bot_api_rejects_non_admin_without_bot_addon(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
     user.is_admin = False
     session.add(user)
@@ -63,12 +63,12 @@ def test_bot_api_rejects_non_admin_without_current_paid_subscription(monkeypatch
     response = client.get("/trading-bot/connection")
 
     assert response.status_code == 403
-    assert response.json()["detail"] == "trading_bot_subscription_required"
+    assert response.json()["detail"] == "trading_bot_addon_required"
     session.close()
     engine.dispose()
 
 
-def test_bot_api_allows_non_admin_with_current_paid_subscription(monkeypatch):
+def test_bot_api_allows_non_admin_with_active_bot_addon(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
     user.is_admin = False
     now = datetime.now(timezone.utc)
@@ -80,10 +80,68 @@ def test_bot_api_allows_non_admin_with_current_paid_subscription(monkeypatch):
         end_date=now + timedelta(days=29),
         status="active",
     ))
+    session.add(Subscription(
+        user_id=user.id,
+        plan="trading_bot_1_month",
+        start_date=now - timedelta(days=1),
+        end_date=now + timedelta(days=29),
+        status="active",
+    ))
     session.commit()
 
     response = client.get("/trading-bot/connection")
 
+    assert response.status_code == 200
+    session.close()
+    engine.dispose()
+
+
+def test_bot_access_remains_active_after_base_subscription_expires(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    now = datetime.now(timezone.utc)
+    session.add(user)
+    session.add(Subscription(
+        user_id=user.id,
+        plan="1_month",
+        start_date=now - timedelta(days=40),
+        end_date=now - timedelta(days=10),
+        status="expired",
+    ))
+    session.add(Subscription(
+        user_id=user.id,
+        plan="trading_bot_1_month",
+        start_date=now - timedelta(days=5),
+        end_date=now + timedelta(days=25),
+        status="active",
+    ))
+    session.commit()
+
+    response = client.get("/trading-bot/connection")
+
+    assert response.status_code == 200
+    session.close()
+    engine.dispose()
+
+
+def test_bot_addon_alone_does_not_count_as_base_subscription(monkeypatch):
+    from services.subscription_service import get_current_paid_subscription
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    now = datetime.now(timezone.utc)
+    session.add(user)
+    session.add(Subscription(
+        user_id=user.id,
+        plan="trading_bot_1_month",
+        start_date=now - timedelta(days=1),
+        end_date=now + timedelta(days=29),
+        status="active",
+    ))
+    session.commit()
+
+    assert get_current_paid_subscription(session, user.id, now) is None
+    response = client.get("/trading-bot/connection")
     assert response.status_code == 200
     session.close()
     engine.dispose()
