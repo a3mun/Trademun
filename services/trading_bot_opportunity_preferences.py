@@ -53,9 +53,9 @@ def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, 
 
 def default_opportunity_preferences(available_symbols: list[dict[str, str]]) -> dict[str, Any]:
     available = {row["symbol"] for row in available_symbols}
-    if any(symbol not in available for symbol in REQUIRED_SYMBOLS):
-        raise OpportunityPreferencesError("required_favourite_margin_markets_unavailable")
-    selected = list(DEFAULT_SYMBOLS)
+    selected = [symbol for symbol in REQUIRED_SYMBOLS if symbol in available]
+    if not selected:
+        raise OpportunityPreferencesError("no_required_favourite_margin_markets_available")
     return {
         "mode": "paper",
         "symbols": selected,
@@ -76,6 +76,9 @@ def validate_opportunity_preferences(
     if not isinstance(payload, dict):
         raise OpportunityPreferencesError("invalid_opportunity_preferences")
     available = {row["symbol"] for row in available_symbols}
+    active_required = [symbol for symbol in REQUIRED_SYMBOLS if symbol in available]
+    if not active_required:
+        raise OpportunityPreferencesError("no_required_favourite_margin_markets_available")
     symbols = payload.get("symbols")
     if allow_legacy and isinstance(symbols, list):
         legacy_extras = [
@@ -83,11 +86,11 @@ def validate_opportunity_preferences(
             if isinstance(item, str) and str(item).upper() not in REQUIRED_SYMBOLS
             and str(item).upper() in available
         ][:MAX_CUSTOM_SYMBOLS]
-        payload = {**payload, "symbols": [*REQUIRED_SYMBOLS, *legacy_extras]}
+        payload = {**payload, "symbols": [*active_required, *legacy_extras]}
         symbols = payload["symbols"]
     if (
         not isinstance(symbols, list)
-        or not len(REQUIRED_SYMBOLS) <= len(symbols) <= MAX_SELECTED_SYMBOLS
+        or not len(active_required) <= len(symbols) <= MAX_SELECTED_SYMBOLS
         or any(not isinstance(item, str) for item in symbols)
         or len({item.upper() for item in symbols}) != len(symbols)
     ):
@@ -95,7 +98,7 @@ def validate_opportunity_preferences(
     normalized_symbols = [item.upper() for item in symbols]
     if any(item not in available for item in normalized_symbols):
         raise OpportunityPreferencesError("selected_symbol_not_available")
-    if not set(REQUIRED_SYMBOLS).issubset(normalized_symbols):
+    if not set(active_required).issubset(normalized_symbols):
         raise OpportunityPreferencesError("required_favourite_symbols_cannot_be_removed")
     custom_symbols = [item for item in normalized_symbols if item not in REQUIRED_SYMBOLS]
     if len(custom_symbols) > MAX_CUSTOM_SYMBOLS:
