@@ -12,6 +12,7 @@ from api.auth import get_current_user
 from api.database import get_session
 from api.models import User, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
 from api.routers import trading_bot
+from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
 
 
 def build_test_client(monkeypatch):
@@ -37,6 +38,19 @@ def build_test_client(monkeypatch):
     app.dependency_overrides[get_current_user] = lambda: user
     app.dependency_overrides[get_session] = override_session
     return TestClient(app), session, engine, user
+
+
+def mock_required_margin_markets(monkeypatch):
+    monkeypatch.setattr(
+        trading_bot,
+        "fetch_public_margin_market_catalog",
+        lambda: {
+            "markets": [
+                {"symbol": symbol, "market_active": True, "public_market_gate_passed": True}
+                for symbol in REQUIRED_SYMBOLS
+            ]
+        },
+    )
 
 
 def test_connection_status_never_exposes_secret_or_ciphertext(monkeypatch):
@@ -623,6 +637,7 @@ def test_paper_opportunities_uses_configured_production_aggregate_benchmark(monk
     from unittest.mock import patch
 
     client, session, engine, user = build_test_client(monkeypatch)
+    mock_required_margin_markets(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
@@ -672,6 +687,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     from unittest.mock import patch
 
     client, session, engine, user = build_test_client(monkeypatch)
+    mock_required_margin_markets(monkeypatch)
     rate_limit_calls = []
     def guarded_rate_limit(*args, **kwargs):
         rate_limit_calls.append(args[0] if args else "unknown")
