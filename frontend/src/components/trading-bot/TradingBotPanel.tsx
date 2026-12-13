@@ -1441,9 +1441,9 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="operations"] div:has(> div > div > #bot-risk),
         [data-trading-bot="true"][data-bot-view="operations"] [data-bot-settings="true"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-wallets),
-        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-nobitex-positions),
+        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > div > #bot-nobitex-positions),
         [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-paper-positions),
-        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-opportunities),
+        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > div > #bot-opportunities),
         [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-report) { display: none !important; }
       `}</style>
 
