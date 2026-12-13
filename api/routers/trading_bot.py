@@ -1096,7 +1096,6 @@ def get_paper_market_universe(
     rate_limit_for(request, "trading_bot_market_universe_ip", limit=20, window_sec=3600)
     rate_limit(f"trading_bot_market_universe_user:{user.id}", limit=10, window_sec=3600)
     try:
-        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         catalog = fetch_public_margin_market_catalog()
         markets = available_nobitex_margin_symbols(catalog)
     except (NobitexMarketDataError, OpportunityPreferencesError):
@@ -1130,7 +1129,6 @@ def get_paper_opportunity_preferences(
     if row is None:
         raise HTTPException(status_code=409, detail="active_paper_session_required")
     try:
-        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
         config = json.loads(row.config_json or "{}")
         saved = config.get("opportunity_preferences") if isinstance(config, dict) else None
@@ -1179,7 +1177,6 @@ def update_paper_opportunity_preferences(
     if row is None:
         raise HTTPException(status_code=409, detail="active_paper_session_required")
     try:
-        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
         preferences = validate_opportunity_preferences(body.model_dump(), available_symbols=markets)
         config = json.loads(row.config_json or "{}")
@@ -1338,7 +1335,6 @@ def get_paper_opportunities(
         raise HTTPException(status_code=409, detail="active_paper_session_required")
 
     try:
-        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         available_markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
         config = json.loads(active_session.config_json or "{}")
         saved_preferences = config.get("opportunity_preferences") if isinstance(config, dict) else None
