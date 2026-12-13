@@ -1226,8 +1226,6 @@ def get_paper_opportunities(
         candidates,
         signal_report,
         min_group_samples=20,
-        min_win_rate_pct=50.0,
-        min_planned_rr_net=1.0,
     )
     scan_time = datetime.now(timezone.utc)
     scan_event_key = f"opportunity-scan:{active_session.id}:{int(scan_time.timestamp() * 1000)}"
@@ -1296,7 +1294,7 @@ def get_paper_opportunities(
         "scan_at": scan_time.isoformat(),
         "execution_authorized": False,
         "note": (
-            "Analysis and historical signal screening only. This endpoint does not "
+            "Analysis and historical benchmark ranking only. This endpoint does not "
             "verify current account delegation, order-book execution costs, or margin "
             "capacity and cannot create a paper or live order."
         ),
