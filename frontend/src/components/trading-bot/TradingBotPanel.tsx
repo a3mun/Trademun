@@ -374,12 +374,23 @@ function errorText(detail: unknown): string {
     aggregate_open_risk_exceeds_daily_loss_limit: "مجموع ریسک موقعیت‌های هم‌زمان از سقف زیان روزانه بیشتر است؛ ریسک هر معامله یا تعداد موقعیت‌ها را کاهش دهید.",
     concurrent_position_limit_out_of_range: "حداکثر موقعیت هم‌زمان باید بین ۱ تا ۵ باشد.",
     daily_trade_limit_out_of_range: "حداکثر ورود روزانه باید بین ۱ تا ۲۰ باشد.",
-    trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک پولی فعال تریدمون لازم است.",
+    trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک اختصاصی ربات لازم است.",
+    trading_bot_addon_required: "اشتراک یک‌ماهه ربات برای حساب شما فعال نیست.",
+    invalid_wallet_percentage: "درصد واردشده معتبر نیست؛ عددی بین ۰٫۱ تا ۱۰۰ وارد کنید.",
+    wallet_percentage_out_of_range: "درصد سرمایه باید بین ۰٫۱ تا ۱۰۰ باشد.",
+    margin_wallet_usdt_valuation_incomplete: "ارزش موجودی کیف‌پول تعهدی به‌طور کامل مشخص نشد؛ موجودی را تازه‌سازی کنید یا مبلغ ثابت وارد کنید.",
+    wallet_available_equity_zero: "موجودی فعال کیف‌پول تعهدی برای ساخت حساب آزمایشی کافی نیست.",
+    wallet_equity_out_of_range: "مبلغ محاسبه‌شده خارج از محدوده مجاز است.",
+    wallet_available_equity_below_precision: "مبلغ محاسبه‌شده بسیار کم است؛ درصد بیشتری انتخاب کنید.",
+    paper_session_creation_failed: "ساخت حساب آزمایشی در سرور انجام نشد؛ کمی بعد دوباره تلاش کنید.",
+    active_paper_session_exists: "یک حساب آزمایشی فعال دارید؛ برای تغییر سرمایه ابتدا آن را متوقف کنید.",
+    active_paper_session_required: "ابتدا یک حساب آزمایشی فعال ایجاد کنید.",
+    paper_session_config_invalid: "تنظیمات حساب آزمایشی معتبر نیست؛ صفحه را تازه‌سازی کنید.",
     no_required_favourite_margin_markets_available: "در حال حاضر هیچ‌یک از نمادهای اصلی تریدمون در بازار تعهدی فعال نوبیتکس قابل بررسی نیست.",
     required_favourite_margin_markets_unavailable: "یک یا چند نماد اصلی فعلاً در دسترس نیستند؛ فهرست بازارها را تازه‌سازی کنید.",
     nobitex_market_universe_unavailable: "دریافت فهرست بازارهای تعهدی نوبیتکس موقتاً ممکن نیست؛ کمی بعد دوباره تلاش کنید.",
     nobitex_market_catalog_unavailable: "اطلاعات بازارهای تعهدی نوبیتکس کامل نیست؛ فرصت‌ها فعلاً قابل بررسی نیستند.",
-    wallet_snapshot_unavailable: "دریافت موجودی کیف‌پول از نوبیتکس ناموفق بود؛ اتصال و مجوز READ را بررسی کنید.",
+    wallet_snapshot_unavailable: "دریافت موجودی کیف‌پول ناموفق بود؛ اتصال نوبیتکس را تازه‌سازی کنید و دوباره تلاش کنید.",
     position_snapshot_unavailable: "دریافت موقعیت‌های تعهدی از نوبیتکس ناموفق بود؛ دوباره تلاش کنید.",
     nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
     paper_entry_kill_switch_active: "کلید توقف ورودهای آزمایشی فعال است.",
@@ -394,7 +405,7 @@ function errorText(detail: unknown): string {
   if (code.startsWith("تعداد درخواست زیاد است")) {
     return `${code}؛ برای اسکن بعدی تا پایان زمان اعلام‌شده صبر کنید.`;
   }
-  return messages[code] || "عملیات انجام نشد. اطلاعات اتصال و دسترسی API را بررسی کنید.";
+  return messages[code] || "ذخیره اطلاعات انجام نشد. اتصال نوبیتکس را تازه‌سازی کنید و دوباره تلاش کنید؛ اگر مشکل ادامه داشت، زمان خطا را برای پشتیبانی بفرستید.";
 }
 
 
@@ -776,8 +787,8 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       await loadPaperDailyRisk();
       setNotice(active
-        ? "ورود خودکار Paper فعال شد؛ اجرای آن به فعال بودن هر دو worker ورود خودکار و مدیریت موقعیت نیاز دارد؛ هیچ سفارش واقعی ثبت نمی‌شود."
-        : "ورود خودکار Paper غیرفعال شد؛ مدیریت موقعیت‌های باز ادامه دارد.");
+        ? "ورود خودکار آزمایشی فعال شد؛ اجرای آن به فعال بودن هر دو worker ورود خودکار و مدیریت موقعیت نیاز دارد؛ هیچ سفارش واقعی ثبت نمی‌شود."
+        : "ورود خودکار آزمایشی غیرفعال شد؛ مدیریت موقعیت‌های باز ادامه دارد.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تغییر وضعیت ورود خودکار انجام نشد.");
     } finally {
@@ -1455,7 +1466,7 @@ export function TradingBotPanel() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-black text-white sm:text-lg">مرکز معاملات آزمایشی تریدمون</h2>
-              <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">Paper · تعهدی نوبیتکس</span>
+              <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">حساب آزمایشی · نوبیتکس</span>
             </div>
             <p className="mt-2 max-w-3xl text-[11px] leading-6 text-slate-300 sm:text-xs">
               موجودی حساب را ببینید، فرصت‌های تعهدی را با موتور تحلیل تریدمون بررسی کنید و معاملات را فقط در حساب آزمایشی مدیریت کنید. سفارش واقعی و برداشت خارجی غیرفعال‌اند.
@@ -1531,6 +1542,37 @@ export function TradingBotPanel() {
           </Button>
         </div>
       </div>
+
+      {activeBotView === "dashboard" && (
+        <section className="rounded-2xl border border-white/[0.08] bg-[#0b1620] p-4" aria-labelledby="bot-recent-demo-title">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">آخرین معاملات آزمایشی</h3>
+              <p className="mt-1 text-[10px] text-slate-500">نتایج این بخش فقط در حساب آزمایشی ثبت می‌شوند و با معاملات واقعی صرافی تفاوت دارند.</p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => setActiveBotView("trading")} className="h-8 border-white/10 px-3 text-[10px] text-slate-200">مشاهده همه معاملات</Button>
+          </div>
+          {paperPositions.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-white/10 p-3 text-[10px] text-slate-500">
+              {paperSession ? "هنوز معامله آزمایشی ثبت نشده است؛ پس از ثبت اولین موقعیت، نتیجه آن در همین بخش نمایش داده می‌شود." : "پس از ایجاد حساب آزمایشی و ثبت اولین معامله، نتیجه آن در این بخش نمایش داده می‌شود."}
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {paperPositions.slice(0, 3).map((item) => (
+                <div key={item.id} className="rounded-xl border border-white/[0.06] bg-black/10 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span>
+                    <span className={item.status === "open" ? "rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300" : "rounded-full bg-white/[0.06] px-2 py-1 text-[9px] text-slate-400"}>{item.status === "open" ? "باز" : "بسته"}</span>
+                  </div>
+                  <p className="mt-1 text-[9px] text-slate-500">{item.timeframe} · {item.side === "long" ? "خرید" : "فروش"}</p>
+                  <p className="mt-2 text-[9px] text-slate-500">سود و زیان خالص</p>
+                  <p className="font-mono text-sm font-bold text-white" dir="ltr">{displayAmount(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5 sm:grid-cols-4">
         {([
@@ -1924,7 +1966,7 @@ export function TradingBotPanel() {
       <div data-bot-section="paper-engine" className="rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-4 sm:p-5">
         <div data-bot-section="paper-engine-heading" className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 id="bot-paper" className="text-sm font-bold text-white">حساب آزمایشی (Paper Trading)</h3>
+            <h3 id="bot-paper" className="text-sm font-bold text-white">حساب آزمایشی</h3>
             <p className="mt-1 text-[10px] leading-5 text-slate-400">سرمایه فرضی به USDT؛ بدون سفارش واقعی و بدون انتقال وجه.</p>
           </div>
           <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">فقط شبیه‌سازی</span>
@@ -2034,7 +2076,7 @@ export function TradingBotPanel() {
               <div data-bot-section="risk" className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div><h4 id="bot-risk" className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">سقف محصول: محافظه‌کار ۱ تا ۳x، تهاجمی ۳ تا ۵x</p><p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "مبنای زیان روزانه با اجرای worker ثبت می‌شود."}</p></div>
-                  {paperRiskSettings && <span className="text-[9px] text-emerald-300">ذخیره‌شده · فقط Paper</span>}
+                  {paperRiskSettings && <span className="text-[9px] text-emerald-300">ذخیره‌شده · فقط آزمایشی</span>}
                   <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                   <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(!paperDailyRisk?.paper_auto_entry_enabled)} disabled={paperAutoEntrySaving || (!paperDailyRisk?.paper_auto_entry_enabled && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active))} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار فعال · توقف" : "فعال‌سازی ورود خودکار"}</Button>
                 </div>
