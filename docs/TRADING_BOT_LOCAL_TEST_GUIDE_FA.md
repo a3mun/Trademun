@@ -106,7 +106,7 @@ $python = "C:\Users\asemu\Desktop\TradeYar Asemun\.venv\Scripts\python.exe"
 $jwtSecret = & $python -c "import secrets; print(secrets.token_hex(32))"
 $encryptionKey = & $python -c "import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('='))"
 
-@"
+$envContent = @"
 DEBUG=true
 DATABASE_URL=sqlite:///./data/trademun-preview.db
 ZIBAL_MERCHANT=local-preview-placeholder
@@ -120,7 +120,8 @@ TRADING_BOT_ENCRYPTION_KEY=$encryptionKey
 TRADING_BOT_INTERNAL_TRANSFERS_ENABLED=false
 TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false
 TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false
-"@ | ForEach-Object { [System.IO.File]::WriteAllText((Join-Path $PWD ".env"), $_, [System.Text.UTF8Encoding]::new($false)) }
+"@
+[System.IO.File]::WriteAllText((Join-Path $PWD ".env"), $envContent, [System.Text.UTF8Encoding]::new($false))
 
 & $python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
 ```
