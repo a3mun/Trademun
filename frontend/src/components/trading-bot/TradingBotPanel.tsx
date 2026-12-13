@@ -2222,9 +2222,7 @@ export function TradingBotPanel() {
 
 function BotIcon() {
   return <Wallet className="h-5 w-5" />;
-};
-  created_at: string | null;
-};
+}
 
 type PaperCostLedgerEvent = {
   id: number;
