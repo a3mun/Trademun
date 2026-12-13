@@ -170,6 +170,7 @@ type PaperRiskSettings = {
   risk_profile: "conservative" | "aggressive";
   allocation_usdt: string;
   max_margin_per_trade_usdt: string;
+  max_margin_per_trade_pct: string;
   risk_per_trade_pct: string;
   max_daily_loss_pct: string;
   max_concurrent_positions: number;
@@ -560,7 +561,7 @@ export function TradingBotPanel() {
   const [confirmationLoading, setConfirmationLoading] = useState(false);
   const [paperRiskSettingsPersisted, setPaperRiskSettingsPersisted] = useState(false);
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
-    risk_profile: "conservative", allocation_usdt: "1000", max_margin_per_trade_usdt: "100",
+    risk_profile: "conservative", allocation_usdt: "1000", max_margin_per_trade_usdt: "100", max_margin_per_trade_pct: "10",
     risk_per_trade_pct: "1", max_daily_loss_pct: "3", max_concurrent_positions: 2,
     max_daily_trades: 5, max_leverage: 3, move_stop_to_breakeven_after_tp1: true,
   });
@@ -592,6 +593,7 @@ export function TradingBotPanel() {
     || paperRiskDraft.risk_profile !== paperRiskSettings.risk_profile
     || paperRiskDraft.allocation_usdt !== paperRiskSettings.allocation_usdt
     || paperRiskDraft.max_margin_per_trade_usdt !== paperRiskSettings.max_margin_per_trade_usdt
+    || paperRiskDraft.max_margin_per_trade_pct !== paperRiskSettings.max_margin_per_trade_pct
     || paperRiskDraft.risk_per_trade_pct !== paperRiskSettings.risk_per_trade_pct
     || paperRiskDraft.max_daily_loss_pct !== paperRiskSettings.max_daily_loss_pct
     || paperRiskDraft.max_concurrent_positions !== paperRiskSettings.max_concurrent_positions
@@ -719,6 +721,7 @@ export function TradingBotPanel() {
         risk_profile: settings.risk_profile,
         allocation_usdt: settings.allocation_usdt,
         max_margin_per_trade_usdt: settings.max_margin_per_trade_usdt,
+        max_margin_per_trade_pct: settings.max_margin_per_trade_pct,
         risk_per_trade_pct: settings.risk_per_trade_pct,
         max_daily_loss_pct: settings.max_daily_loss_pct,
         max_concurrent_positions: settings.max_concurrent_positions,
@@ -1968,11 +1971,11 @@ export function TradingBotPanel() {
                     <select value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">{(paperRiskDraft.risk_profile === "conservative" ? [1,2,3] : [3,4,5]).map((v) => <option key={v} value={v}>{v}x</option>)}</select>
                   </label>
                   <label className="text-[9px] text-slate-400">سرمایه اختصاصی (USDT)<Input value={paperRiskDraft.allocation_usdt} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, allocation_usdt: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
-                  <label className="text-[9px] text-slate-400">مارجین هر معامله (USDT)<Input value={paperRiskDraft.max_margin_per_trade_usdt} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_usdt: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
+                  <label className="text-[9px] text-slate-400">مارجین هر معامله (% سرمایه اختصاصی)<Input value={paperRiskDraft.max_margin_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[9px] text-slate-500">معادل {Number.isFinite(Number(paperRiskDraft.allocation_usdt)) && Number.isFinite(Number(paperRiskDraft.max_margin_per_trade_pct)) ? displayAmount(String(Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100), 4) : "—"} USDT</span></label>
                   <label className="text-[9px] text-slate-400">ریسک هر معامله (%)<Input value={paperRiskDraft.risk_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[9px] text-slate-400">حد زیان روزانه (%)<Input value={paperRiskDraft.max_daily_loss_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_loss_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
-                  <label className="text-[9px] text-slate-400">موقعیت هم‌زمان<Input type="number" min={1} max={10} value={paperRiskDraft.max_concurrent_positions} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_concurrent_positions: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
-                  <label className="text-[9px] text-slate-400">سقف معاملات روزانه<Input type="number" min={1} max={20} value={paperRiskDraft.max_daily_trades} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_trades: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
+                  <label className="text-[9px] text-slate-400">موقعیت هم‌زمان<Input type="number" min={1} max={2} value={paperRiskDraft.max_concurrent_positions} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_concurrent_positions: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
+                  <label className="text-[9px] text-slate-400">سقف معاملات روزانه<Input type="number" min={1} max={5} value={paperRiskDraft.max_daily_trades} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_trades: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                 </div>
                 <label className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 text-[10px] leading-5 text-slate-300">
                   <input
@@ -1986,7 +1989,7 @@ export function TradingBotPanel() {
                     <span className="block text-[9px] text-slate-500">تغییر حد ضرر پس از بسته‌شدن کندل TP1 فعال می‌شود تا ترتیب درون‌کندلی حدس زده نشود.</span>
                   </span>
                 </label>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[9px] text-slate-500">{paperRiskDraftDirty ? "پس از تغییر، تنظیمات را ذخیره کنید تا پیش‌نمایش فعال شود." : "ریسک هر معامله ۰٫۱ تا ۲٪ · زیان روزانه ۰٫۵ تا ۱۰٪ · حداکثر ۱۰ موقعیت"}</p><Button type="button" onClick={() => void savePaperRiskSettings()} disabled={paperRiskSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperRiskSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره محدودیت‌ها</Button></div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[9px] text-slate-500">{paperRiskDraftDirty ? "پس از تغییر، تنظیمات را ذخیره کنید تا پیش‌نمایش فعال شود." : "ریسک هر معامله ۰٫۱ تا ۲٪ · زیان روزانه ۰٫۵ تا ۱۰٪ · حداکثر ۲ موقعیت · ۵ معامله روزانه"}</p><Button type="button" onClick={() => void savePaperRiskSettings()} disabled={paperRiskSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperRiskSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره محدودیت‌ها</Button></div>
                 {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-[10px]"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">حجم اسمی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">مارجین: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">ریسک برآوردی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
               </div>
             )}
