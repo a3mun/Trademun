@@ -773,7 +773,7 @@ export function TradingBotPanel() {
   const setPaperAutoEntry = async (active: boolean, confirmed = false) => {
     if (!token || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving) return;
     if (!confirmed) {
-      setConfirmation({ title: active ? "فعال‌سازی ورود خودکار آزمایشی" : "غیرفعال‌سازی ورود خودکار", description: active ? "در صورت فعال بودن workerهای لازم، ربات می‌تواند فرصت‌های معتبر را بدون تأیید جداگانه هر موقعیت در حساب Paper ثبت کند. این گزینه هیچ سفارش واقعی ارسال نمی‌کند و همچنان محدودیت‌های ریسک اعمال می‌شوند." : "ورودهای خودکار جدید غیرفعال می‌شوند؛ مدیریت موقعیت‌های آزمایشی باز ادامه دارد.", confirmLabel: active ? "فعال‌سازی ورود خودکار" : "غیرفعال‌سازی", onConfirm: async () => { setConfirmation(null); await setPaperAutoEntry(active, true); } });
+      setConfirmation({ title: active ? "فعال‌سازی ورود خودکار آزمایشی" : "غیرفعال‌سازی ورود خودکار", description: active ? "در صورت فعال بودن تنظیمات لازم در سرور، ربات می‌تواند فرصت‌های معتبر را بدون تأیید جداگانه هر موقعیت در حساب آزمایشی ثبت کند. این گزینه هیچ سفارش واقعی ارسال نمی‌کند و همچنان محدودیت‌های ریسک اعمال می‌شوند." : "ورودهای خودکار جدید غیرفعال می‌شوند؛ مدیریت موقعیت‌های آزمایشی باز ادامه دارد.", confirmLabel: active ? "فعال‌سازی ورود خودکار" : "غیرفعال‌سازی", onConfirm: async () => { setConfirmation(null); await setPaperAutoEntry(active, true); } });
       return;
     }
     if (active && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active)) {
@@ -902,7 +902,7 @@ export function TradingBotPanel() {
     if (!token || !paperSession || paperSession.status !== "active" || item.status !== "open" || paperCloseLoading !== null) return;
     if (paperCloseRequests.current.has(item.id)) return;
     if (!confirmed) {
-      setConfirmation({ title: "بستن موقعیت آزمایشی", description: `موقعیت ${item.symbol} در ${item.timeframe} بسته می‌شود. این اقدام فقط در دفتر Paper ثبت می‌شود و هیچ سفارش واقعی به نوبیتکس نمی‌فرستد. در صورت کمبود عمق بازار ممکن است بخشی از موقعیت باز بماند.`, confirmLabel: "بستن آزمایشی", onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); } });
+      setConfirmation({ title: "بستن موقعیت آزمایشی", description: `موقعیت ${item.symbol} در ${item.timeframe} بسته می‌شود. این اقدام فقط در دفتر حساب آزمایشی ثبت می‌شود و هیچ سفارش واقعی به نوبیتکس نمی‌فرستد. در صورت کمبود عمق بازار ممکن است بخشی از موقعیت باز بماند.`, confirmLabel: "بستن آزمایشی", onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); } });
       return;
     }
     paperCloseRequests.current.add(item.id);
@@ -1106,7 +1106,7 @@ export function TradingBotPanel() {
       : amount;
     if (!confirmed) {
       const description = paperEquityMode === "wallet_pct"
-        ? `سرمایه مجازی حساب برابر ${paperWalletPercentage}٪ از موجودی فعال کیف‌پول تعهدی نوبیتکس خواهد بود؛ کیف‌پول اسپات در محاسبه وارد نمی‌شود. برآورد بر اساس آخرین snapshot: ${estimatedEquity} USDT از ${walletTotalsUsdt?.margin_active_usdt} USDT (زمان دریافت: ${walletSnapshotAt ? new Date(walletSnapshotAt).toLocaleString("fa-IR") : "نامشخص"}). سرور پیش از ایجاد حساب موجودی را دوباره می‌خواند؛ اگر ارزش‌گذاری کامل نباشد، درخواست رد می‌شود. هیچ وجهی منتقل نمی‌شود.`
+        ? `سرمایه آزمایشی حساب برابر ${paperWalletPercentage}٪ از موجودی فعال کیف‌پول تعهدی نوبیتکس خواهد بود؛ کیف‌پول اسپات در محاسبه وارد نمی‌شود. برآورد بر اساس آخرین snapshot: ${estimatedEquity} USDT از ${walletTotalsUsdt?.margin_active_usdt} USDT (زمان دریافت: ${walletSnapshotAt ? new Date(walletSnapshotAt).toLocaleString("fa-IR") : "نامشخص"}). سرور پیش از ایجاد حساب موجودی را دوباره می‌خواند؛ اگر ارزش‌گذاری کامل نباشد، درخواست رد می‌شود. هیچ وجهی منتقل نمی‌شود.`
         : `یک حساب Paper مستقل با سرمایه اولیه ${amount} USDT ایجاد می‌شود. این سرمایه مجازی است و از کیف‌پول نوبیتکس برداشت یا منتقل نمی‌شود.`;
       setConfirmation({ title: "ایجاد حساب آزمایشی", description: description + " اجرای خودکار نیز فعال نخواهد شد.", confirmLabel: "ایجاد حساب آزمایشی", onConfirm: async () => { setConfirmation(null); await startPaperSession(true); } });
       return;
@@ -1122,7 +1122,7 @@ export function TradingBotPanel() {
         cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.detail === "active_paper_session_exists" ? "یک نشست آزمایشی فعال دارید." : errorText(payload.detail));
+      if (!response.ok) throw new Error(payload.detail === "active_paper_session_exists" ? "یک حساب آزمایشی فعال دارید." : errorText(payload.detail));
       setPaperSession(payload.session as PaperSession);
       setPaperPositions([]);
       setNotice("حساب آزمایشی ایجاد شد؛ هنوز پردازش خودکار معاملات فعال نشده است.");
@@ -1470,7 +1470,7 @@ export function TradingBotPanel() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-black text-white sm:text-lg">مرکز معاملات آزمایشی تریدمون</h2>
+              <h2 className="text-base font-black text-white sm:text-lg">ربات معامله‌گر تریدمون</h2>
               <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">حساب آزمایشی · نوبیتکس</span>
             </div>
             <p className="mt-2 max-w-3xl text-[11px] leading-6 text-slate-300 sm:text-xs">
@@ -2076,7 +2076,7 @@ export function TradingBotPanel() {
                 {paperEquityMode === "wallet_pct" && <p className="mt-2 text-[10px] leading-5 text-slate-400">موجودی فعال تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt, 4) : "—"} USDT</b> · سرمایه جدید: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور موجودی را پیش از ایجاد نشست دوباره می‌خواند.</p>}
               </div>
             )}
-            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار Paper با تنظیمات ذخیره‌شده فعال است؛ اجرای آن به فعال بودن worker زمان‌بندی‌شده در سرور وابسته است. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار Paper غیرفعال است؛ موقعیت آزمایشی فقط با تأیید شما و پس از بررسی دوباره تحلیل، ریسک و عمق بازار ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
+            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار Paper با تنظیمات ذخیره‌شده فعال است؛ اجرای آن به فعال بودن سرویس مدیریت خودکار در سرور وابسته است. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار Paper غیرفعال است؛ موقعیت آزمایشی فقط با تأیید شما و پس از بررسی دوباره تحلیل، ریسک و عمق بازار ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
             {paperSession.status === "active" && (
               <div data-bot-section="risk" className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2551,8 +2551,8 @@ export function TradingBotPanel() {
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-[11px] leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">محدودیت‌های این مرحله</p>
         <ul className="mt-1 list-inside list-disc space-y-0.5">
-          <li>این پنل وضعیت اتصال نوبیتکس، موجودی و موقعیت‌های تعهدی را در کنار دفتر آزمایشی Paper نمایش می‌دهد.</li>
-          <li>هیچ سفارش معاملاتی واقعی یا برداشت خارجی از این پنل انجام نمی‌شود؛ اجرای ربات در این مرحله فقط شبیه‌سازی Paper است.</li>
+          <li>این پنل وضعیت اتصال نوبیتکس، موجودی و موقعیت‌های تعهدی را در کنار دفتر معاملات آزمایشی نمایش می‌دهد.</li>
+          <li>هیچ سفارش معاملاتی واقعی یا برداشت خارجی از این پنل انجام نمی‌شود؛ در این مرحله فقط معاملات آزمایشی ثبت می‌شوند.</li>
           <li>انتقال داخلی USDT فقط با فعال‌سازی مستقل سمت سرور، مجوز WALLET_TRANSFER و تأیید جداگانه هر درخواست ممکن است و به‌صورت پیش‌فرض غیرفعال است.</li>
           <li>برای امنیت حساب، مجوزهای TRADE و WITHDRAW را روی کلید API فعال نکنید.</li>
         </ul>
