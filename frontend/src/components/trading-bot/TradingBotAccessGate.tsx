@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Clock3, LockKeyhole, RefreshCw, ShieldCheck } from "lucide-react";
 import { getToken, getUser } from "@/lib/auth";
@@ -13,7 +13,7 @@ export function TradingBotAccessGate() {
   const [state, setState] = useState<GateState>("loading");
   const [expiry, setExpiry] = useState<string | null>(null);
 
-  const checkAccess = async () => {
+  const checkAccess = useCallback(async () => {
     const token = getToken();
     if (!token) {
       setState("guest");
@@ -54,7 +54,7 @@ export function TradingBotAccessGate() {
     } catch {
       setState("error");
     }
-  };
+  }, []);
 
   useEffect(() => {
     void checkAccess();
@@ -65,7 +65,7 @@ export function TradingBotAccessGate() {
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("trademun-auth-changed", handleFocus);
     };
-  }, []);
+  }, [checkAccess]);
 
   if (state === "ready") {
     return (
