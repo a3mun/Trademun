@@ -74,8 +74,7 @@ def _candidate():
 
 def _mock_analysis(monkeypatch):
     import services.trading_bot_background_scanner as scanner
-    monkeypatch.setattr(scanner, "build_exchange_client_for_user", lambda *args, **kwargs: object())
-    monkeypatch.setattr(scanner, "fetch_margin_market_catalog", lambda client, **kwargs: {})
+    monkeypatch.setattr(scanner, "fetch_public_margin_market_catalog", lambda: {})
     monkeypatch.setattr(scanner, "available_nobitex_margin_symbols", lambda _: _market_universe())
     monkeypatch.setattr(scanner, "validate_opportunity_preferences", lambda prefs, **kwargs: prefs)
     monkeypatch.setattr(scanner, "default_opportunity_preferences", lambda markets: {
@@ -105,8 +104,8 @@ def test_background_scanner_requires_explicit_session_opt_in(scanner_db, monkeyp
     scanner_db.add(_session(771, enabled=False))
     scanner_db.commit()
     monkeypatch.setattr(
-        scanner, "fetch_margin_market_catalog",
-        lambda *args, **kwargs: pytest.fail("disabled scanner must not fetch markets"),
+        scanner, "fetch_public_margin_market_catalog",
+        lambda: pytest.fail("disabled scanner must not fetch markets"),
     )
     stats = process_background_opportunity_scans(
         scanner_db, now=datetime(2026, 12, 13, 8, tzinfo=timezone.utc)
@@ -182,8 +181,8 @@ def test_background_scanner_reports_market_metadata_failure_separately(scanner_d
     scanner_db.commit()
     monkeypatch.setattr(
         scanner,
-        "build_exchange_client_for_user",
-        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("credential unavailable")),
+        "fetch_public_margin_market_catalog",
+        lambda: (_ for _ in ()).throw(RuntimeError("market catalog unavailable")),
     )
 
     stats = process_background_opportunity_scans(
