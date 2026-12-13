@@ -1113,7 +1113,7 @@ export function TradingBotPanel() {
     if (!confirmed) {
       const description = paperEquityMode === "wallet_pct"
         ? `سرمایه آزمایشی حساب برابر ${paperWalletPercentage}٪ از موجودی فعال کیف‌پول تعهدی نوبیتکس خواهد بود؛ کیف‌پول اسپات در محاسبه وارد نمی‌شود. برآورد بر اساس آخرین snapshot: ${estimatedEquity} USDT از ${walletTotalsUsdt?.margin_active_usdt} USDT (زمان دریافت: ${walletSnapshotAt ? new Date(walletSnapshotAt).toLocaleString("fa-IR") : "نامشخص"}). سرور پیش از ایجاد حساب موجودی را دوباره می‌خواند؛ اگر ارزش‌گذاری کامل نباشد، درخواست رد می‌شود. هیچ وجهی منتقل نمی‌شود.`
-        : `یک حساب آزمایشی مستقل با سرمایه اولیه ${amount} USDT ایجاد می‌شود. این سرمایه مجازی است و از کیف‌پول نوبیتکس برداشت یا منتقل نمی‌شود.`;
+        : `یک حساب آزمایشی مستقل با سرمایه اولیه ${amount} USDT ایجاد می‌شود. این مبلغ فقط برای بررسی آزمایشی است و از کیف‌پول نوبیتکس برداشت یا منتقل نمی‌شود.`;
       setConfirmation({ title: "ایجاد حساب آزمایشی", description: description + " اجرای خودکار نیز فعال نخواهد شد.", confirmLabel: "ایجاد حساب آزمایشی", onConfirm: async () => { setConfirmation(null); await startPaperSession(true); } });
       return;
     }
@@ -1156,9 +1156,9 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail === "paper_session_has_open_positions" ? "تا وقتی موقعیت آزمایشی باز دارید، نشست متوقف نمی‌شود." : errorText(payload.detail));
       setPaperSession(payload.session as PaperSession);
-      setNotice("نشست آزمایشی متوقف شد.");
+      setNotice("حساب آزمایشی متوقف شد.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "توقف نشست آزمایشی انجام نشد.");
+      setError(err instanceof Error ? err.message : "توقف حساب آزمایشی انجام نشد.");
     } finally {
       setPaperLoading(false);
     }
@@ -1517,7 +1517,7 @@ export function TradingBotPanel() {
               {connection?.connected
                 ? paperSession?.status === "active"
                   ? "حساب متصل است و محیط شبیه‌سازی آماده بررسی فرصت‌هاست."
-                  : "حساب نوبیتکس متصل است؛ برای شروع، نشست آزمایشی را از بخش مدیریت ربات فعال کنید."
+                  : "حساب نوبیتکس متصل است؛ برای شروع، حساب آزمایشی را از بخش مدیریت ربات فعال کنید."
                 : "برای دیدن موجودی و بررسی شرایط حساب، ابتدا اتصال امن نوبیتکس را انجام دهید."}
             </p>
           </div>
@@ -2029,7 +2029,7 @@ export function TradingBotPanel() {
                     <Input id="paper-equity" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="1000" />
                   </label>
                 ) : (
-                  <label htmlFor="paper-wallet-pct" className="mb-1 block text-[10px] text-slate-400">درصد موجودی فعال کیف‌پول
+                  <label htmlFor="paper-wallet-pct" className="mb-1 block text-[10px] text-slate-400">درصد از موجودی فعال کیف‌پول تعهدی
                     <Input id="paper-wallet-pct" inputMode="decimal" value={paperWalletPercentage} onChange={(event) => setPaperWalletPercentage(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="50" />
                   </label>
                 )}
@@ -2290,7 +2290,7 @@ export function TradingBotPanel() {
                         : event.event_type === "risk_settings_updated" ? "تغییر تنظیمات ریسک"
                         : event.event_type === "paper_auto_entry_toggled" ? "تغییر ورود خودکار آزمایشی"
                         : event.event_type === "paper_kill_switch_toggled" ? "تغییر کلید توقف اضطراری"
-                        : event.event_type === "paper_session_started" ? "شروع نشست آزمایشی"
+                        : event.event_type === "paper_session_started" ? "شروع حساب آزمایشی"
                         : event.event_type === "paper_session_stopped" ? "توقف حساب آزمایشی"
                         : event.event_type.replace(/_/g, " ");
                       return (
