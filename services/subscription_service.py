@@ -156,6 +156,8 @@ def get_current_bot_subscription(
     session: Session,
     user_id: int,
     now: datetime | None = None,
+    *,
+    commit: bool = False,
 ) -> Subscription | None:
     """Return the active bot add-on entitlement, independent of base-plan expiry."""
     now = _utc(now or datetime.now(timezone.utc))
@@ -163,15 +165,47 @@ def get_current_bot_subscription(
         select(Subscription)
         .where(Subscription.user_id == user_id)
         .where(Subscription.plan == BOT_ADDON_PLAN_ID)
-        .where(Subscription.status == "active")
+        .where(Subscription.status.in_(["active", "reserved"]))
+        .order_by(Subscription.start_date.asc(), Subscription.created_at.asc())
     ).all()
-    candidates = [
+    changed = False
+    for sub in rows:
+        start = _utc(sub.start_date)
+        end = _utc(sub.end_date)
+        if sub.status == "active" and start is not None and start > now:
+            sub.status = "reserved"
+            changed = True
+        elif sub.status == "active" and (end is None or end <= now):
+            sub.status = "expired"
+            changed = True
+
+    active = [
         sub for sub in rows
-        if sub.end_date is not None
+        if sub.status == "active"
+        and sub.end_date is not None
         and (_utc(sub.start_date) is None or _utc(sub.start_date) <= now)
         and _utc(sub.end_date) > now
     ]
-    return max(candidates, key=lambda sub: _utc(sub.end_date)) if candidates else None
+    current = max(active, key=lambda sub: _utc(sub.end_date)) if active else None
+    if current is None:
+        due = [
+            sub for sub in rows
+            if sub.status == "reserved"
+            and sub.end_date is not None
+            and (_utc(sub.start_date) is None or _utc(sub.start_date) <= now)
+            and _utc(sub.end_date) > now
+        ]
+        if due:
+            due.sort(key=lambda sub: (_utc(sub.start_date) or now, sub.id or 0))
+            current = due[0]
+            current.status = "active"
+            changed = True
+
+    if changed:
+        session.flush()
+        if commit:
+            session.commit()
+    return current
 
 
 def activate_or_reserve_bot_subscription(
