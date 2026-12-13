@@ -1928,8 +1928,13 @@ export function TradingBotPanel() {
                 : <div className="max-h-64 space-y-1.5 overflow-y-auto">
                     {paperEvents.map((event) => {
                       const payload = event.payload || {};
-                      const symbol = typeof payload.symbol === "string" ? payload.symbol : "";
-                      const timeframe = typeof payload.timeframe === "string" ? payload.timeframe : "";
+                      const candidate = payload.candidate && typeof payload.candidate === "object"
+                        ? payload.candidate as Record<string, unknown>
+                        : {};
+                      const symbol = typeof payload.symbol === "string" ? payload.symbol
+                        : typeof candidate.market_symbol === "string" ? candidate.market_symbol : "";
+                      const timeframe = typeof payload.timeframe === "string" ? payload.timeframe
+                        : typeof candidate.timeframe === "string" ? candidate.timeframe : "";
                       const fills = typeof payload.fill_count === "number" ? payload.fill_count : null;
                       const scanned = typeof payload.candidate_count === "number" ? payload.candidate_count : null;
                       const screenable = typeof payload.screenable_count === "number" ? payload.screenable_count : null;
@@ -1965,6 +1970,9 @@ export function TradingBotPanel() {
                         : event.event_type === "paper_entry" ? "ورود آزمایشی"
                         : event.event_type === "paper_manual_close" ? "بستن دستی آزمایشی"
                         : event.event_type === "opportunity_scan" ? "اسکن فرصت‌های بازار"
+                        : event.event_type === "opportunity_detected" ? "فرصت جدید شناسایی شد"
+                        : event.event_type === "opportunity_scan_error" ? "خطای اسکن فرصت‌ها"
+                        : event.event_type === "opportunity_background_scan_toggled" ? "تغییر پایش پس‌زمینه"
                         : event.event_type === "paper_entry_rejected" ? "ورود مسدودشده"
                         : event.event_type === "worker_error" ? "خطای پردازش پس‌زمینه"
                         : event.event_type === "worker_blocked" ? "توقف ایمن پردازش"
@@ -1978,7 +1986,7 @@ export function TradingBotPanel() {
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-[10px] font-semibold text-slate-200">{title}{symbol ? <span className="mr-2 font-mono text-slate-400" dir="ltr">{symbol}</span> : null}</p>
-                            <p className="mt-0.5 text-[9px] text-slate-500">{timeframe}{fills !== null ? ` · ${fills} اجرای شبیه‌سازی` : ""}{scanned !== null ? ` · ${scanned} کاندیدا، ${screenable ?? 0} قابل بررسی` : ""}{errorCode ? ` · ${errorCode}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{maxPositions !== null ? ` · سقف موقعیت: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محافظه‌کار" : "تهاجمی"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · اهرم: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · سر‌به‌سر پس از TP1: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
+                            <p className="mt-0.5 text-[9px] text-slate-500">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "لانگ" : candidate.direction === "short" ? "شورت" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · اطمینان ${candidate.confidence}%` : ""}{fills !== null ? ` · ${fills} اجرای شبیه‌سازی` : ""}{scanned !== null ? ` · ${scanned} کاندیدا، ${screenable ?? 0} قابل بررسی` : ""}{errorCode ? ` · ${errorCode}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{maxPositions !== null ? ` · سقف موقعیت: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محافظه‌کار" : "تهاجمی"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · اهرم: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · سر‌به‌سر پس از TP1: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
                           </div>
                           <time className="font-mono text-[9px] text-slate-500" dir="ltr">{event.created_at ? new Date(event.created_at).toLocaleString("fa-IR") : "—"}</time>
                         </div>
