@@ -611,6 +611,55 @@ def test_historical_benchmark_endpoint_is_public_and_aggregate_only(monkeypatch)
 
 
 
+
+def test_paper_opportunities_uses_configured_production_aggregate_benchmark(monkeypatch):
+    from unittest.mock import patch
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot.settings,
+        "TRADING_BOT_BENCHMARK_URL",
+        "https://api.trademun.ir/trading-bot/paper/historical-benchmark",
+    )
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="0",
+        unrealized_pnl="0",
+    )
+    session.add(paper)
+    session.commit()
+
+    report = {
+        "meta": {"sample_size": 500, "requested_sample_size": 500},
+        "overall": {"signals": 500},
+        "by": {},
+    }
+    with patch(
+        "services.trading_bot_signal_provider.analyze_bot_symbol",
+        return_value={"candidates": [], "rejected": [], "execution_authorized": False},
+    ), patch(
+        "services.trading_bot_signal_benchmark.load_opportunity_signal_report",
+        return_value=(report, "production_server"),
+    ):
+        response = client.get("/trading-bot/paper/opportunities")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["historical_sample_size"] == 500
+    assert payload["historical_requested_sample_size"] == 500
+    assert payload["historical_benchmark_source"] == "production_server"
+    assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
+
 def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(monkeypatch):
     from datetime import datetime, timezone
     from unittest.mock import patch
