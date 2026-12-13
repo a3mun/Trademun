@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Loader2, Save, ShieldCheck } from "lucide-react";
+import { Check, Loader2, PauseCircle, PlayCircle, Save, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getToken } from "@/lib/auth";
 
@@ -33,6 +33,8 @@ export function NobitexOpportunityPreferences() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [backgroundScanEnabled, setBackgroundScanEnabled] = useState(false);
+  const [scanToggleBusy, setScanToggleBusy] = useState(false);
 
   const headers = useMemo(() => {
     const token = getToken();
@@ -54,6 +56,7 @@ export function NobitexOpportunityPreferences() {
         if (!cancelled) {
           setMarkets(Array.isArray(payload.available_markets) ? payload.available_markets : []);
           setPreferences(payload.preferences as Preferences);
+          setBackgroundScanEnabled(payload.background_scan_enabled === true);
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "دریافت تنظیمات ناموفق بود.");
@@ -87,6 +90,30 @@ export function NobitexOpportunityPreferences() {
         : [...current.timeframes, timeframe];
       return selected.length ? { ...current, timeframes: selected } : current;
     });
+  };
+
+  const toggleBackgroundScan = async () => {
+    if (!headers.Authorization) return;
+    setScanToggleBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/opportunity-background-scan`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ active: !backgroundScanEnabled }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "تغییر وضعیت اسکن خودکار انجام نشد.");
+      setBackgroundScanEnabled(payload.background_scan_enabled === true);
+      setNotice(payload.background_scan_enabled
+        ? "پایش پس‌زمینه فعال شد؛ فقط فرصت‌ها را ثبت می‌کند و هیچ معامله‌ای باز نمی‌کند."
+        : "پایش پس‌زمینه متوقف شد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تغییر وضعیت اسکن خودکار انجام نشد.");
+    } finally {
+      setScanToggleBusy(false);
+    }
   };
 
   const save = async () => {
@@ -188,6 +215,17 @@ export function NobitexOpportunityPreferences() {
                   aria-pressed={preferences.direction === item.value}>{item.label}</button>
               ))}
             </div>
+          </div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3">
+            <div>
+              <p className="text-[10px] font-bold text-slate-200">پایش خودکار فرصت‌ها در پس‌زمینه</p>
+              <p className="mt-1 text-[9px] text-slate-500">هر ۱۰ دقیقه؛ حداکثر ۵ نشست در هر چرخه. فقط تحلیل و ثبت رویداد، بدون ورود به معامله.</p>
+            </div>
+            <Button type="button" onClick={() => void toggleBackgroundScan()} disabled={scanToggleBusy || saving}
+              variant="outline" className={`h-8 border-white/10 text-[10px] ${backgroundScanEnabled ? "text-emerald-300" : "text-slate-300"}`}>
+              {scanToggleBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : backgroundScanEnabled ? <PauseCircle className="h-3.5 w-3.5" /> : <PlayCircle className="h-3.5 w-3.5" />}
+              {backgroundScanEnabled ? "توقف پایش" : "فعال‌سازی پایش"}
+            </Button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
             <p className="text-[9px] text-slate-500">حالت دمو · Aggressive + Swing · بدون سفارش واقعی</p>
