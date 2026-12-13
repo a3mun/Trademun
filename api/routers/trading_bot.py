@@ -239,7 +239,7 @@ def get_wallet_snapshot(
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "wallets": wallets,
         "wallet_totals_toman": wallet_totals_toman,
-        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("spot_usdt", "margin_usdt", "total_usdt", "spot_active_usdt", "margin_active_usdt", "total_active_usdt", "usdt_valuation_complete")},
+        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("spot_usdt", "margin_usdt", "total_usdt", "spot_active_usdt", "margin_active_usdt", "total_active_usdt", "margin_usdt_valuation_complete", "usdt_valuation_complete")},
         "account_value_change_today": account_value_change,
         "minimum_visible_value_toman": "1000",
     }
@@ -793,8 +793,8 @@ class PaperRiskSettingsRequest(BaseModel):
     max_margin_per_trade_pct: str | None = Field(default=None, min_length=1, max_length=8, pattern=r"^\d{1,3}(\.\d{1,4})?$")
     risk_per_trade_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
     max_daily_loss_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
-    max_concurrent_positions: int = Field(ge=1, le=2)
-    max_daily_trades: int = Field(ge=1, le=5)
+    max_concurrent_positions: int = Field(ge=1, le=5)
+    max_daily_trades: int = Field(ge=1, le=20)
     max_leverage: int = Field(ge=1, le=5)
     move_stop_to_breakeven_after_tp1: bool = True
 
@@ -869,18 +869,17 @@ def start_paper_session(
             raise HTTPException(status_code=422, detail="wallet_percentage_out_of_range")
         try:
             client = build_exchange_client_for_user(session, user_id=user.id)
-            spot_payload = client.list_wallets("spot")
             margin_payload = client.list_wallets("margin")
-            raw_wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
+            raw_wallets = _wallet_snapshot(margin_payload, "margin")
             _, wallet_totals = value_wallet_snapshot(raw_wallets)
         except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
             _raise_credential_error(exc)
         except Exception:
             logger.error("[TradingBot] Paper capital wallet snapshot failed (user_id=%s)", user.id)
             raise HTTPException(status_code=502, detail="wallet_snapshot_unavailable") from None
-        if wallet_totals.get("usdt_valuation_complete") != "true" or wallet_totals.get("total_active_usdt") is None:
-            raise HTTPException(status_code=409, detail="wallet_usdt_valuation_incomplete")
-        wallet_active_usdt = Decimal(str(wallet_totals["total_active_usdt"]))
+        if wallet_totals.get("margin_usdt_valuation_complete") != "true" or wallet_totals.get("margin_active_usdt") is None:
+            raise HTTPException(status_code=409, detail="margin_wallet_usdt_valuation_incomplete")
+        wallet_active_usdt = Decimal(str(wallet_totals["margin_active_usdt"]))
         calculated_equity = wallet_active_usdt * percentage / Decimal("100")
         if not calculated_equity.is_finite() or calculated_equity <= 0:
             raise HTTPException(status_code=409, detail="wallet_available_equity_zero")
@@ -894,6 +893,7 @@ def start_paper_session(
             "mode": "wallet_pct",
             "wallet_percentage": format(percentage, "f"),
             "wallet_active_balance_usdt": format(wallet_active_usdt, "f"),
+            "margin_wallet_active_balance_usdt": format(wallet_active_usdt, "f"),
             "snapshot_at": datetime.now(timezone.utc).isoformat(),
             "valuation_source": "nobitex_read_only_wallet_snapshot",
         }
@@ -966,6 +966,12 @@ def get_paper_positions(
         session, user_id=user.id, session_id=session_id,
         status=status_filter, limit=limit,
     )
+    try:
+        session_config = json.loads(owner_session.config_json or "{}")
+        if not isinstance(session_config, dict):
+            session_config = {}
+    except (TypeError, ValueError, json.JSONDecodeError):
+        session_config = {}
     positions = []
     for row in rows:
         try:
@@ -979,6 +985,47 @@ def get_paper_positions(
             [str(item[0]) for item in take_profits if isinstance(item, (list, tuple)) and len(item) >= 1]
             if isinstance(take_profits, list) else []
         )
+        live_mark_price = None
+        live_mark_at = None
+        live_unrealized_pnl_estimate = None
+        live_net_equity_pnl_estimate = None
+        if row.status == "open" and row.symbol.endswith("USDT"):
+            try:
+                from core.nobitex_ws import get_nobitex_price_snapshot
+
+                ticker = f"{row.symbol[:-4]}-USD"
+                mark_snapshot = get_nobitex_price_snapshot(ticker)
+                if isinstance(mark_snapshot, dict):
+                    mark = Decimal(str(mark_snapshot.get("price")))
+                    observed_at = datetime.fromisoformat(str(mark_snapshot.get("observed_at")).replace("Z", "+00:00"))
+                    age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+                    entry = Decimal(str(state["entry_price"]))
+                    remaining = Decimal(str(state["remaining_quantity"]))
+                    entry_fee_remaining = Decimal(str(state.get("entry_fee_remaining", "0")))
+                    costs = session_config.get("paper_execution_costs", {})
+                    fee_rate = Decimal(str(costs.get("fee_rate", "0")))
+                    slippage_rate = Decimal(str(costs.get("exit_slippage_rate", "0")))
+                    if (
+                        mark.is_finite() and mark > 0 and entry.is_finite() and entry > 0
+                        and remaining.is_finite() and remaining >= 0
+                        and entry_fee_remaining.is_finite() and entry_fee_remaining >= 0
+                        and fee_rate.is_finite() and fee_rate >= 0
+                        and slippage_rate.is_finite() and slippage_rate >= 0
+                        and observed_at.tzinfo is not None and observed_at.utcoffset() is not None
+                        and 0 <= age_seconds <= 15
+                    ):
+                        gross = (mark - entry) * remaining if row.side == "long" else (entry - mark) * remaining
+                        estimated_exit_fee = mark * remaining * fee_rate
+                        estimated_exit_slippage = mark * remaining * slippage_rate
+                        live_unrealized = gross - estimated_exit_fee - estimated_exit_slippage - entry_fee_remaining
+                        live_net = Decimal(str(row.realized_pnl or "0")) + live_unrealized
+                        live_mark_price = format(mark, "f")
+                        live_mark_at = observed_at.astimezone(timezone.utc).isoformat()
+                        live_unrealized_pnl_estimate = format(live_unrealized, "f")
+                        live_net_equity_pnl_estimate = format(live_net, "f")
+            except (ArithmeticError, KeyError, TypeError, ValueError, InvalidOperation):
+                # Live marks are supplemental; persisted candle accounting remains authoritative.
+                pass
         positions.append({
             "id": row.id,
             "symbol": row.symbol,
@@ -998,6 +1045,11 @@ def get_paper_positions(
             "leverage": str(state.get("leverage")) if state.get("leverage") is not None else None,
             "take_profits": target_prices,
             "breakeven_activated": state.get("breakeven_activated") is True,
+            "live_mark_price": live_mark_price,
+            "live_mark_at": live_mark_at,
+            "live_mark_source": "nobitex_websocket" if live_mark_price is not None else None,
+            "live_unrealized_pnl_estimate": live_unrealized_pnl_estimate,
+            "live_net_equity_pnl_estimate": live_net_equity_pnl_estimate,
             "execution_authorized": False,
         })
     return {
@@ -1743,7 +1795,7 @@ def get_paper_risk_settings(
                 "max_margin_per_trade_pct": "10",
                 "risk_per_trade_pct": "1",
                 "max_daily_loss_pct": "3",
-                "max_concurrent_positions": 2,
+                "max_concurrent_positions": 5,
                 "max_daily_trades": 5,
                 "max_leverage": 3,
             }
@@ -1752,9 +1804,9 @@ def get_paper_risk_settings(
             legacy_positions = saved.get("max_concurrent_positions")
             legacy_daily_trades = saved.get("max_daily_trades")
             if isinstance(legacy_positions, int) and not isinstance(legacy_positions, bool):
-                saved["max_concurrent_positions"] = min(legacy_positions, 2)
+                saved["max_concurrent_positions"] = min(legacy_positions, 5)
             if isinstance(legacy_daily_trades, int) and not isinstance(legacy_daily_trades, bool):
-                saved["max_daily_trades"] = min(legacy_daily_trades, 5)
+                saved["max_daily_trades"] = min(legacy_daily_trades, 20)
         normalized = validate_paper_risk_settings(saved, initial_equity=row.initial_equity)
         if persisted:
             normalized_config = {
