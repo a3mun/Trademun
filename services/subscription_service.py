@@ -71,7 +71,8 @@ def sync_subscription_status(
 
     active = [
         s for s in rows
-        if s.status == "active"
+        if s.plan != BOT_ADDON_PLAN_ID
+        and s.status == "active"
         and (_utc(s.start_date) is None or _utc(s.start_date) <= now)
         and (_utc(s.end_date) is None or _utc(s.end_date) > now)
     ]
@@ -79,7 +80,8 @@ def sync_subscription_status(
     if not active:
         recoverable_expired = [
             s for s in rows
-            if s.status == "expired"
+            if s.plan != BOT_ADDON_PLAN_ID
+            and s.status == "expired"
             and (_utc(s.start_date) is None or _utc(s.start_date) <= now)
             and _utc(s.end_date) is not None
             and _utc(s.end_date) > now
@@ -98,7 +100,8 @@ def sync_subscription_status(
         else:
             due_reserved = [
                 s for s in rows
-                if s.status == "reserved"
+                if s.plan != BOT_ADDON_PLAN_ID
+                and s.status == "reserved"
                 and (_utc(s.start_date) is None or _utc(s.start_date) <= now)
                 and (_utc(s.end_date) is None or _utc(s.end_date) > now)
             ]
@@ -273,7 +276,8 @@ def activate_or_reserve_subscription(
     existing_reserved = next(
         (
             s for s in rows
-            if s.status == "reserved"
+            if s.plan != BOT_ADDON_PLAN_ID
+            and s.status == "reserved"
             and (_utc(s.end_date) is None or _utc(s.end_date) > now)
         ),
         None,
