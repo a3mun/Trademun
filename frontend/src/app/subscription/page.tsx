@@ -182,6 +182,7 @@ export default function SubscriptionPage() {
   const [botSubscriptionActive, setBotSubscriptionActive] = useState(false);
   const [botSubscriptionEnd, setBotSubscriptionEnd] = useState<string | null>(null);
   const [freeActivated, setFreeActivated] = useState(false);
+  const [includeBotAddon, setIncludeBotAddon] = useState(false);
 
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -258,10 +259,13 @@ export default function SubscriptionPage() {
     }
 
     const requestedProduct = new URLSearchParams(window.location.search).get("product");
-    if (requestedProduct === "trading_bot_1_month") setSelectedPlan(requestedProduct);
     loadPlans();
 
     const isAdmin = getUser()?.is_admin === true;
+    if (requestedProduct === "trading_bot_1_month" && !token) {
+      setSelectedPlan("3_months");
+      setIncludeBotAddon(true);
+    }
     if (isAdmin) setBaseSubscriptionActive(true);
     if (token) {
       fetch(apiUrl + "/subscription/my", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
@@ -272,10 +276,21 @@ export default function SubscriptionPage() {
           const now = Date.now();
           const baseStart = base?.start_date ? new Date(base.start_date).getTime() : 0;
           const baseEnd = base?.end_date ? new Date(base.end_date).getTime() : 0;
-          setBaseSubscriptionActive(isAdmin || Boolean(base?.status === "active" && base?.plan !== "free" && (!baseStart || baseStart <= now) && baseEnd > now));
+          const baseActive = isAdmin || Boolean(base?.status === "active" && base?.plan !== "free" && (!baseStart || baseStart <= now) && baseEnd > now);
+          setBaseSubscriptionActive(baseActive);
           const bot = payload?.trading_bot_subscription;
-          setBotSubscriptionActive(bot?.active === true);
+          const botActive = bot?.active === true;
+          setBotSubscriptionActive(botActive);
           setBotSubscriptionEnd(typeof bot?.end_date === "string" ? bot.end_date : null);
+          if (requestedProduct === "trading_bot_1_month") {
+            if (baseActive && !botActive) {
+              setSelectedPlan("trading_bot_1_month");
+              setIncludeBotAddon(false);
+            } else if (!baseActive) {
+              setSelectedPlan("3_months");
+              setIncludeBotAddon(true);
+            }
+          }
         }).catch(() => undefined);
     }
 
