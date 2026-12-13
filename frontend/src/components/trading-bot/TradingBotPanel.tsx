@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   CheckCircle2,
   CircleHelp,
@@ -9,6 +10,7 @@ import {
   Loader2,
   LockKeyhole,
   RefreshCw,
+  Settings2,
   ShieldCheck,
   Unplug,
   Wallet,
@@ -1427,11 +1429,11 @@ export function TradingBotPanel() {
       <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5">
         <button type="button" role="tab" aria-selected={activeBotView === "operations"} onClick={() => setActiveBotView("operations")}
           className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${activeBotView === "operations" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
-          <ActivityIcon /> عملیات و پایش
+          <Activity className="h-3.5 w-3.5" /> عملیات و پایش
         </button>
         <button type="button" role="tab" aria-selected={activeBotView === "settings"} onClick={() => setActiveBotView("settings")}
           className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${activeBotView === "settings" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
-          <SettingsIcon /> تنظیمات و اتصال
+          <Settings2 className="h-3.5 w-3.5" /> تنظیمات و اتصال
         </button>
       </div>
       <style>{`
