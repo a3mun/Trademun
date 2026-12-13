@@ -44,13 +44,8 @@ def build_test_client(monkeypatch):
 def mock_required_margin_markets(monkeypatch):
     monkeypatch.setattr(
         trading_bot,
-        "build_exchange_client_for_user",
-        lambda db, user_id, provider="nobitex": object(),
-    )
-    monkeypatch.setattr(
-        trading_bot,
-        "fetch_margin_market_catalog",
-        lambda client, **kwargs: {
+        "fetch_public_margin_market_catalog",
+        lambda: {
             "markets": [
                 {"symbol": symbol, "market_active": True, "public_market_gate_passed": True}
                 for symbol in REQUIRED_SYMBOLS
@@ -218,8 +213,8 @@ def test_margin_market_capabilities_are_user_scoped_and_never_authorize_executio
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot,
-        "fetch_margin_market_catalog",
-        lambda client, **kwargs: {
+        "fetch_public_margin_market_catalog",
+        lambda: {
             "quote_currency": "USDT",
             "markets": [
                 {
@@ -292,8 +287,8 @@ def test_margin_market_capabilities_fail_closed_when_user_delegation_read_fails(
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot,
-        "fetch_margin_market_catalog",
-        lambda client, **kwargs: {
+        "fetch_public_margin_market_catalog",
+        lambda: {
             "quote_currency": "USDT",
             "markets": [{
                 "symbol": "BTCUSDT",
