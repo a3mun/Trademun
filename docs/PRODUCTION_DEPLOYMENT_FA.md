@@ -160,3 +160,14 @@ docker system df
 - هر خطا، استثنا یا اقدام باقی‌مانده
 
 **اصل نهایی:** هیچ انتشار بدون تطبیق Commit، بررسی تغییرات، تست متناسب، سلامت سرویس‌ها و ثبت نتیجه، کامل محسوب نمی‌شود.
+
+
+## ۱۱. راه‌اندازی مدیریت موقعیت‌های Paper
+
+- مقدار پیش‌فرض TRADING_BOT_PAPER_POSITION_WORKER_ENABLED در .env.example برابر false است. برای مدیریت خودکار حد ضرر، اهداف و بستن موقعیت‌های Paper، این متغیر را در محیط Production به true تغییر دهید.
+- این Worker باید فقط در سرویس Scheduler فعال شود؛ API و Scheduler از Image یکسان استفاده می‌کنند، اما فقط Scheduler باید job مربوط به مدیریت موقعیت را زمان‌بندی کند. api.paper_worker را هم‌زمان اجرا نکنید تا دو پردازش یک موقعیت را مدیریت نکنند.
+- چرخه مدیریت موقعیت در Scheduler هر ۱ دقیقه اجرا می‌شود. نمایش قیمت/PnL در UI از snapshot مشترک WebSocket و refresh پنج‌ثانیه‌ای استفاده می‌کند؛ این دو نرخ را با هم اشتباه نگیرید.
+- TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED باید false بماند. فعال‌کردن position worker به‌تنهایی فقط موقعیت‌های Paper موجود را مدیریت می‌کند و موقعیت جدید باز نمی‌کند.
+- TRADING_BOT_INTERNAL_TRANSFERS_ENABLED باید false بماند. مجوز TRADE و WITHDRAW نیز در این فاز فعال نمی‌شوند؛ دسترسی صرافی فقط READ است.
+- پس از تغییر env، فقط Scheduler را طبق runbook بازسازی/راه‌اندازی کنید، سپس لاگ آن را بررسی کنید و وجود پیام فعال‌شدن PaperWorker را تأیید کنید. اگر پیام disabled دیده شد، قبل از هر آزمون SL/TP وضعیت env و سرویس را بررسی کنید.
+- تا پایان CI، Merge به main، backup، تطبیق Image ID و smoke test، هیچ تغییری روی Production انجام ندهید.
