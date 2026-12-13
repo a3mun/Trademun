@@ -2289,23 +2289,28 @@ export function TradingBotPanel() {
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {marginMarkets.map((market) => {
               const sides = market.user_tradeable_sides || [];
+              const bothSidesDisabled = market.buy_enabled === false && market.sell_enabled === false;
               const status = !market.market_supported
-                ? "در فهرست بازارهای تعهدی نیست"
+                ? "این نماد در فهرست بازارهای تعهدی نوبیتکس نیست"
+                : bothSidesDisabled
+                ? "هر دو سمت خرید و فروش برای ورود جدید غیرفعال‌اند"
+                : market.pool_status === "exhausted" || market.pool_status === "inactive"
+                ? "ظرفیت استخر برای ورود جدید در دسترس نیست"
                 : !market.public_market_gate_passed
-                ? "بازار یا ظرفیت استخر در دسترس نیست"
+                ? "امکان ورود از اطلاعات عمومی بازار تأیید نشد"
                 : market.delegation_status === "read_failed"
                 ? "محدودیت حساب دریافت نشد"
                 : market.user_delegation_verified && market.user_tradeable
-                ? "در این حساب قابل‌دسترسی"
+                ? "محدودیت حساب و شرایط عمومی ورود تأیید شد"
                 : market.user_delegation_verified
-                ? "ظرفیت این حساب کافی نیست"
+                ? "ظرفیت مجاز این حساب کافی نیست"
                 : "محدودیت حساب تأیید نشده";
               return (
                 <div key={market.symbol} className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-white" dir="ltr">{market.symbol}</span>
                     <span className={`rounded-full px-2 py-1 text-[9px] font-bold ${market.user_tradeable ? "bg-emerald-500/10 text-emerald-300" : "bg-white/[0.05] text-slate-400"}`}>
-                      {market.user_tradeable ? "دسترسی حساب تأیید شد" : "غیرفعال"}
+                      {market.user_tradeable ? "شرایط اولیه تأیید شد" : "ورود تأیید نشد"}
                     </span>
                   </div>
                   <p className="mt-2 text-[10px] leading-5 text-slate-400">{status}</p>
