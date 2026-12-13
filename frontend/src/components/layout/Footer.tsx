@@ -15,7 +15,7 @@ import {
   Info,
   HelpCircle,
   Phone,
-  Ticket,
+  Instagram,
   X,
 } from "lucide-react";
 
@@ -29,12 +29,12 @@ const quickLinks = [
   { href: "/about", label: "درباره ما", icon: Info },
   { href: "/contact", label: "تماس با ما", icon: Phone },
   { href: "/faq", label: "سوالات متداول", icon: HelpCircle },
-  { href: "/dashboard/tickets", label: "ثبت تیکت", icon: Ticket },
 ];
 
 const socialLinks = [
   { href: "https://t.me/trademun", label: "تلگرام", icon: Send },
   { href: "https://ble.ir/trademun", label: "بله", icon: MessageCircle },
+  { href: "https://www.instagram.com/trademun.ir/", label: "اینستاگرام", handle: "@trademun.ir", icon: Instagram },
 ];
 
 // ═══════════════════════════════════════════════════════════
@@ -290,7 +290,7 @@ export function Footer() {
 
             {/* شبکه‌های اجتماعی */}
             <div className="flex w-full max-w-sm gap-2">
-              {socialLinks.map(({ href, label, icon: Icon }) => (
+              {socialLinks.map(({ href, label, handle, icon: Icon }) => (
                 <a
                   key={href}
                   href={href}
@@ -299,7 +299,7 @@ export function Footer() {
                   className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2 text-[11px] text-gray-300 transition-colors hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/5 hover:text-[#d6ad60]"
                 >
                   <Icon className="h-3.5 w-3.5 text-[#d6ad60]/80" />
-                  {label}
+                  {label}{handle ? ` · ${handle}` : ""}
                 </a>
               ))}
             </div>
@@ -346,12 +346,12 @@ export function Footer() {
               ))}
             </div>
 
-            {/* ستون ۳: کانال‌ها و پشتیبانی */}
+            {/* ستون ۳: شبکه‌های اجتماعی */}
             <div className="col-span-3 space-y-3 pt-3">
               <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                 کانال‌ها و پشتیبانی
               </h4>
-              {socialLinks.map(({ href, label, icon: Icon }) => (
+              {socialLinks.map(({ href, label, handle, icon: Icon }) => (
                 <a
                   key={href}
                   href={href}
@@ -360,16 +360,9 @@ export function Footer() {
                   className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
                 >
                   <Icon className="h-3.5 w-3.5 text-[#d6ad60]/70" />
-                  <span>کانال {label}</span>
+                  <span>کانال {label}{handle ? ` · ${handle}` : ""}</span>
                 </a>
               ))}
-              <Link
-                href="/dashboard/tickets"
-                className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
-              >
-                <Ticket className="h-3.5 w-3.5 text-[#d6ad60]/70" />
-                <span>پشتیبانی (تیکت)</span>
-              </Link>
             </div>
 
             {/* ستون ۴: نمادهای اعتماد */}
