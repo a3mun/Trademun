@@ -1,0 +1,99 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Bot, CheckCircle2, Clock3, ShieldAlert, ArrowLeft } from "lucide-react";
+import { getToken } from "@/lib/auth";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
+type BotSummary = {
+  connected: boolean | null;
+  paperActive: boolean | null;
+  loading: boolean;
+};
+
+export function TradingBotDashboardCard({
+  subscriptionStatus,
+  subscriptionEndDate,
+  subscriptionActive,
+}: {
+  subscriptionStatus: string;
+  subscriptionEndDate: string | null;
+  subscriptionActive: boolean;
+}) {
+  const [status, setStatus] = useState<BotSummary>({
+    connected: null,
+    paperActive: null,
+    loading: true,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    const token = getToken();
+    if (!token) {
+      setStatus({ connected: false, paperActive: false, loading: false });
+      return;
+    }
+    const headers = { Authorization: `Bearer ${token}` };
+    Promise.all([
+      fetch(`${API_URL}/trading-bot/connection`, { headers, cache: "no-store" })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null),
+      fetch(`${API_URL}/trading-bot/paper/session`, { headers, cache: "no-store" })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null),
+    ]).then(([connectionPayload, sessionPayload]) => {
+      if (cancelled) return;
+      setStatus({
+        connected: connectionPayload?.connection?.connected === true,
+        paperActive: sessionPayload?.session?.status === "active",
+        loading: false,
+      });
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const botLabel = status.loading
+    ? "در حال بررسی وضعیت ربات"
+    : status.connected && status.paperActive
+      ? "نشست شبیه‌سازی فعال"
+      : status.connected
+        ? "حساب متصل؛ نشست آماده راه‌اندازی"
+        : "اتصال نوبیتکس انجام نشده";
+  const subscriptionDate = subscriptionEndDate
+    ? new Date(subscriptionEndDate).toLocaleDateString("fa-IR")
+    : subscriptionActive ? "نامحدود" : "فعال نیست";
+
+  return (
+    <Link
+      href="/dashboard/trading-bot"
+      className="group flex min-h-[112px] items-center gap-3 rounded-2xl border border-[#d6ad60]/25 bg-[#111a24] p-4 transition-colors hover:border-[#d6ad60]/45 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
+      aria-label="ورود به صفحه مستقل ربات معامله‌گر"
+    >
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] text-[#e2c17e]">
+        <Bot className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-bold text-white">ربات معامله‌گر</span>
+          <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-semibold text-sky-200">فقط شبیه‌سازی</span>
+        </span>
+        <span className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-300">
+          {status.connected && status.paperActive
+            ? <CheckCircle2 className="h-3 w-3 text-emerald-300" />
+            : <ShieldAlert className="h-3 w-3 text-amber-300" />}
+          {botLabel}
+        </span>
+        <span className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-500">
+          <Clock3 className="h-3 w-3" />
+          اشتراک: {subscriptionStatus} · اعتبار تا {subscriptionDate}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-[#e2c17e]">
+        ورود
+        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+      </span>
+    </Link>
+  );
+}
