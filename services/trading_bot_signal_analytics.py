@@ -139,6 +139,7 @@ def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
     wins = bucket["wins"]
     losses = bucket["losses"]
     decided = wins + losses
+    signals = bucket["signals"]
     rr_values = bucket["rr_net_values"]
     realized_values = bucket["realized_net_r_values"]
     return_values = bucket["realized_net_return_pct_values"]
@@ -155,13 +156,16 @@ def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
     profit_factor = positive_r / negative_r if negative_r > 0 else (10.0 if positive_r > 0 else None)
     realized_sample = len(realized_values)
     return {
-        "signals": bucket["signals"],
+        "signals": signals,
         "decided": decided,
         "wins": wins,
         "losses": losses,
         "expired": bucket["expired"],
         "unclassified": bucket["unclassified"],
         "win_rate_pct": round(wins / decided * 100, 2) if decided else None,
+        # Includes neutral/expired signals in the denominator, matching the all-signals success rate used in Trademun performance review.
+        "signal_success_rate_pct": round(wins / signals * 100, 2) if signals else None,
+        "resolution_rate_pct": round(decided / signals * 100, 2) if signals else None,
         "avg_planned_rr_net": round(sum(rr_values) / len(rr_values), 4) if rr_values else None,
         "realized_net_r_sample": realized_sample,
         "net_expectancy_r": round(sum(realized_values) / realized_sample, 4) if realized_sample else None,
