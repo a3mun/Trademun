@@ -71,6 +71,7 @@ const getPlanNameFa = (plan: string) => {
     "3_months": "سه ماهه",
     "6_months": "شش ماهه",
     "12_months": "یک ساله",
+    "trading_bot_1_month": "اشتراک یک‌ماهه ربات معامله‌گر",
     free: "رایگان",
     monthly: "ماهانه",
     "بدون اشتراک": "بدون اشتراک",
@@ -535,12 +536,13 @@ const fetchPricing = async () => {
 
       const formatted = Object.entries(data).map(([id, v]: [string, any]) => ({
         id,
-        title: id === "1_month" ? "یک ماهه" : id === "3_months" ? "سه ماهه" : id === "6_months" ? "شش ماهه" : "یک ساله",
+        title: id === "1_month" ? "یک ماهه" : id === "3_months" ? "سه ماهه" : id === "6_months" ? "شش ماهه" : id === "12_months" ? "یک ساله" : "اشتراک یک‌ماهه ربات معامله‌گر",
         price: v.price,
         oldPrice: v.old_price,
         discount: v.discount,
-        days: id === "1_month" ? 30 : id === "3_months" ? 90 : id === "6_months" ? 180 : 365,
+        days: id === "1_month" || id === "trading_bot_1_month" ? 30 : id === "3_months" ? 90 : id === "6_months" ? 180 : 365,
         popular: v.popular,
+        isAddon: Boolean(v.is_addon),
       }));
       setPricingPlans(formatted);
     }
@@ -554,6 +556,7 @@ const fetchPricing = async () => {
 // 🔴 محاسبه خودکار قیمت‌ها بر اساس قیمت پایه
 const recalcPrices = (base: number, currentPlans: any[]) => {
   return currentPlans.map((plan) => {
+    if (plan.id === "trading_bot_1_month") return { ...plan, oldPrice: 550000, discount: plan.price === 0 ? 100 : Math.max(0, Math.round(((550000 - plan.price) / 550000) * 100)) };
     // محاسبه قیمت قبلی (بدون تخفیف) بر اساس ضریب
     let multiplier = 1;
     if (plan.id === "3_months") multiplier = 3;
@@ -2880,7 +2883,10 @@ const handleDeleteSub = async (subId: number) => {
                   dir="ltr"
                 />
                 <p className="text-[10px] text-gray-400 mt-2">
-                  با تغییر این عدد، قیمت قبلی سایر پلن‌ها (سه‌ماهه، شش‌ماهه، یک‌ساله) به صورت خودکار محاسبه می‌شود.
+                  با تغییر این عدد، قیمت قبلی پلن‌های اصلی به‌صورت خودکار محاسبه می‌شود. قیمت ربات مستقل است و از این عدد تأثیر نمی‌گیرد.
+                </p>
+                <p className="mt-2 text-[10px] leading-5 text-amber-200/80">
+                  قیمت صفر به معنی فعال‌سازی رایگان و بدون انتقال به درگاه پرداخت است.
                 </p>
               </div>
 
@@ -2889,6 +2895,7 @@ const handleDeleteSub = async (subId: number) => {
                   <div key={plan.id} className="rounded-xl border border-white/5 bg-black/20 p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-gray-200">{plan.title} ({plan.days} روز)</h3>
+                      {plan.isAddon && <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-bold text-emerald-300">افزونه ربات</span>}
                       {plan.popular && (
                         <span className="bg-[#d6ad60] text-[#030712] text-[9px] font-bold px-2 py-0.5 rounded-full">پرفروش</span>
                       )}
