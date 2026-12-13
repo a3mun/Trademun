@@ -1,76 +1,44 @@
 # راهنمای آزمون محلی ربات نوبیتکس — Paper Trading
 
-این راهنما فقط برای شاخه توسعه و محیط Local است. هیچ‌یک از مراحل زیر به سرور تولید یا شاخه main نیاز ندارد.
+این راهنما فقط برای شاخه توسعه و پوشه Preview است. اجرای آن نباید به دیتابیس Production، شاخه main یا workerهای معامله متصل شود.
 
-## ۱. دریافت آخرین نسخه شاخه
+## ۱. دریافت آخرین نسخه
 
-در PowerShell و مسیر پروژه:
+در PowerShell و پوشه Preview:
 
 ```powershell
+cd "C:\Users\asemu\Desktop\TradeYar-TradingBot-Preview"
 git status --short
 git fetch origin
-git switch feature/trading-bot-nobitex-v1
 git pull --ff-only origin feature/trading-bot-nobitex-v1
 git rev-parse --short HEAD
 ```
 
-اگر تغییرات محلی دارید، قبل از هر کاری آن‌ها را نگه دارید؛ فایل‌های تست یا تغییرات شخصی را reset نکنید.
+اگر `git status --short` تغییر محلی نشان داد، آن را بررسی کنید؛ `reset` یا پاک‌کردن تغییرات اجرا نکنید. این پوشه Worktree جداست؛ پوشه اصلی پروژه را برای این کار تغییر شاخه ندهید.
 
-## ۲. تنظیمات محلی
+## ۲. جداسازی تنظیمات Preview
 
-در فایل `.env` محلی، کلید رمزنگاری را فقط روی سیستم خودتان قرار دهید. اگر از قبل کلید دارید، آن را عوض نکنید؛ تغییر کلید ممکن است دسترسی به credentialهای رمز‌شده قبلی را از بین ببرد.
+**فایل `.env` پوشه اصلی را به Preview کپی نکنید.** ممکن است `DATABASE_URL` آن به PostgreSQL تولید متصل باشد. برای Preview یک `.env` مستقل بسازید که فقط دیتابیس SQLite محلی و کلیدهای آزمایشی داشته باشد.
 
-برای ساخت کلید جدید فقط در صورتی که قبلاً کلیدی ندارید:
-
-```powershell
-python -c "import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('='))"
-```
-
-خروجی را در `.env` محلی با نام `TRADING_BOT_ENCRYPTION_KEY` ذخیره کنید. این مقدار را در چت، GitHub، اسکرین‌شات یا فایل commit‌شده قرار ندهید.
-
-هر دو worker در نمونه تنظیمات خاموش هستند:
-
-- `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false`
-- `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false`
-
-برای آزمون اولیه نیمه‌خودکار، هر دو را خاموش نگه دارید؛ ورود و بستن دستی Paper بدون scheduler انجام می‌شود. برای آزمون مدیریت خودکار خروج، فقط position worker را در محیط Local فعال کنید. برای آزمون ورود خودکار، هر دو باید true باشند و کلید ورود خودکار نیز داخل پنل روشن شود. worker مستقل Paper فایل `.env` را هنگام شروع می‌خواند.
+- کلیدهای API نوبیتکس در شروع خالی می‌مانند؛ برای اسکن عمومی لازم نیستند.
+- انتقال داخلی وجه خاموش می‌ماند.
+- هر دو Paper worker خاموش می‌مانند.
+- کلید رمزنگاری Preview باید مستقل و ثابت بماند؛ آن را پس از ذخیره credential عوض نکنید و در GitHub یا چت نفرستید.
+- هیچ‌گاه فایل `.env` را commit یا ارسال نکنید.
 
 ## ۳. اجرای API و Frontend
 
-ترمینال اول:
-
-```powershell
-cd "C:\Users\asemu\Desktop\TradeYar Asemun"
-.\.venv\Scripts\Activate.ps1
-python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-ترمینال دوم:
-
-```powershell
-cd "C:\Users\asemu\Desktop\TradeYar Asemun\frontend"
-npm run dev
-```
-
-برای مدیریت خودکار خروج موقعیت‌ها، در ترمینال سوم فقط position worker سبک را اجرا کنید:
-
-```powershell
-cd "C:\Users\asemu\Desktop\TradeYar Asemun"
-.\.venv\Scripts\Activate.ps1
-python -m api.paper_worker
-```
-
-این worker مستقل، اسکن‌های عمومی Scheduler را اجرا نمی‌کند. برای ورود خودکار Paper نیز هر دو متغیر worker را `true` کنید؛ همین پردازش مستقل، ورود خودکار را هر ۵ دقیقه و مدیریت خروج را هر ۱ دقیقه اجرا می‌کند. در Local هم‌زمان `api.paper_worker` و `api.scheduler_worker` را اجرا نکنید تا دو worker روی یک حساب کار نکنند.
+دستورهای کامل و جداسازی پورت‌ها در بخش ۸ آمده است. API روی پورت 8001 و Frontend روی 3000 اجرا می‌شود تا با اجرای احتمالی پروژه اصلی روی 8000 تداخل نداشته باشند.
 
 ## ۴. آماده‌سازی حساب آزمایشی
 
-1. وارد داشبورد محلی شوید و تب «ربات معامله‌گر» را باز کنید.
-2. اتصال Nobitex را با کلید دارای مجوز READ انجام دهید. Secret فقط در فرم امن خود برنامه وارد شود؛ هرگز در چت یا ترمینال چاپ نکنید.
-3. مطمئن شوید فهرست بازارهای تعهدی و محدودیت اهرم سمت خرید/فروش به‌درستی خوانده می‌شود.
+1. در داشبورد محلی وارد تب «ربات معامله‌گر» شوید و با حساب آزمایشی محلی وارد شوید.
+2. برای اتصال نوبیتکس، فقط از کلیدی با مجوز **READ** استفاده کنید؛ Secret فقط در فرم امن خود برنامه وارد شود.
+3. فهرست بازارهای تعهدی و محدودیت اهرم سمت خرید/فروش را بررسی کنید.
 4. یک حساب Paper با سرمایه فرضی USDT ایجاد کنید.
-5. ابتدا پروفایل محافظه‌کار و اهرم ۱ تا ۳ را انتخاب کنید؛ سقف محصول ۵x است و ۱۰x/۲۰x فعال نیست.
+5. موتور تحلیل همیشه با مبنای Aggressive + Swing + Futures کار می‌کند. پروفایل ریسک انتخابی کاربر فقط کنترل‌های اجرای Paper مانند اهرم، مارجین، حجم و محدودیت زیان را تنظیم می‌کند.
 6. محدودیت سرمایه، مارجین هر معامله، زیان روزانه و تعداد موقعیت‌ها را ذخیره کنید.
-7. نرخ کارمزد هر سمت و لغزش خروج را به‌عنوان **برآورد شخصی** وارد کنید. این فیلدها نرخ رسمی یا تأییدشده Nobitex نیستند. تا زمان تکمیل مدل زمان‌محور، هزینه تمدید تعهدی مثبت پشتیبانی نمی‌شود.
+7. نرخ کارمزد هر سمت و لغزش خروج را به‌عنوان **برآورد شخصی** وارد کنید؛ این فیلدها نرخ رسمی یا تأییدشده Nobitex نیستند. تا زمان تکمیل مدل زمان‌محور، هزینه تمدید تعهدی مثبت پشتیبانی نمی‌شود.
 
 ## ۵. آزمون نیمه‌خودکار
 
@@ -85,17 +53,14 @@ python -m api.paper_worker
 
 ## ۶. آزمون ورود خودکار — فقط پس از موفقیت آزمون دستی
 
-1. در `.env` محلی هر دو worker را فعال کنید:
-   - `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true`
-   - `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=true`
-2. worker مستقل `python -m api.paper_worker` را اجرا یا دوباره راه‌اندازی کنید؛ در این حالت `api.scheduler_worker` را هم‌زمان اجرا نکنید.
-3. در پنل، پس از ذخیره تنظیمات ریسک و هزینه و اتصال READ، «فعال‌سازی ورود خودکار» را روشن کنید.
-4. برای توقف فوری ورودهای جدید از Kill Switch استفاده کنید. موقعیت‌های باز همچنان توسط position worker مدیریت می‌شوند.
-5. برای غیرفعال‌کردن ورود خودکار، کلید آن را در پنل خاموش کنید؛ برای توقف اضطراری ورودهای جدید، Kill Switch را روشن کنید.
+این مرحله فعلاً اجرا نشود. برای آزمون‌های فعلی هر دو متغیر زیر باید `false` بمانند:
 
-ورود خودکار در سطح worker هر ۵ دقیقه اجرا می‌شود و حداکثر یک فرصت برتر برای هر نشست در هر چرخه بررسی می‌کند. فعال‌کردن گزینه داخل UI به‌تنهایی کافی نیست؛ هر دو متغیر محیطی نیز باید در Local فعال باشند.
+- `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false`
+- `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false`
 
-## ۷. چه خروجی‌هایی برای بررسی بفرستید
+پس از تکمیل آزمون نیمه‌خودکار، فعال‌سازی workerها نیازمند بازبینی جداگانه است. در Local هم‌زمان `api.paper_worker` و `api.scheduler_worker` را اجرا نکنید.
+
+## ۷. خروجی‌های لازم برای بررسی
 
 پس از آزمون، فقط این موارد را ارسال کنید:
 
@@ -104,7 +69,7 @@ python -m api.paper_worker
 - تعداد موقعیت‌های Paper، مارجین ثبت‌شده، کارمزد فرضی، مقدار پرشده/باقی‌مانده
 - نتیجه `git rev-parse --short HEAD`
 
-هیچ‌وقت API Secret، رمزنگاری، token، فایل `.env` یا خروجی کامل credential را ارسال نکنید.
+هیچ‌وقت API Secret، کلید رمزنگاری، token، فایل `.env` یا خروجی کامل credential را ارسال نکنید.
 
 ## محدودیت‌های فعلی
 
@@ -114,46 +79,74 @@ python -m api.paper_worker
 - renewal fee تعهدی با زمان‌بندی واقعی حساب هنوز مدل نشده و مقدار غیرصفر آن worker را متوقف می‌کند.
 - تا پایان آزمون محلی و بازبینی مستقل، هیچ workerای را روی Production فعال نکنید.
 
+## ۸. راه‌اندازی پوشه Preview مستقل
 
-## ۸. مشاهده نسخه توسعه بدون دست‌زدن به تغییرات فعلی Local
-
-برای اینکه تغییرات شاخه فعلی شما، از جمله فایل‌های محلی و تست‌های شخصی، دست‌نخورده بمانند، نسخه ربات را در یک Git Worktree جدا باز کنید. این روش نیازی به `git pull` یا تعویض شاخه در پوشه اصلی ندارد.
-
-در PowerShell، از پوشه اصلی پروژه:
+اگر پوشه Preview قبلاً ساخته شده، فقط مراحل دریافت نسخه و اجرای سرویس‌ها را انجام دهید. اگر هنوز ساخته نشده، از پوشه اصلی پروژه یک بار اجرا کنید:
 
 ```powershell
+cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 git status --short
 git fetch origin
 git worktree add --detach ..\TradeYar-TradingBot-Preview origin/feature/trading-bot-nobitex-v1
 ```
 
-اگر فایل تنظیمات Local لازم دارید، آن را فقط به پوشه Preview کپی کنید؛ این فایل را commit یا ارسال نکنید:
+### ترمینال اول — API و دیتابیس محلی
+
+این دستورها را در ترمینال اول اجرا کنید. اگر در Preview فایل `.env` وجود دارد، آن را بیرون از پوشه پروژه نگه دارید تا تنظیمات احتمالی Production ناخواسته بارگذاری نشود؛ نسخه پشتیبان حذف نمی‌شود:
 
 ```powershell
-if (Test-Path .env) { Copy-Item .env ..\TradeYar-TradingBot-Preview\.env }
+cd "C:\Users\asemu\Desktop\TradeYar-TradingBot-Preview"
+
+if (Test-Path ".env") {
+    $backup = "..\TradeYar-TradingBot-Preview-env-backup-$(Get-Date -Format 'yyyyMMdd_HHmmss')"
+    Move-Item ".env" $backup
+}
+
+$python = "C:\Users\asemu\Desktop\TradeYar Asemun\.venv\Scripts\python.exe"
+$jwtSecret = & $python -c "import secrets; print(secrets.token_hex(32))"
+$encryptionKey = & $python -c "import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('='))"
+
+@"
+DEBUG=true
+DATABASE_URL=sqlite:///./data/trademun-preview.db
+ZIBAL_MERCHANT=local-preview-placeholder
+JWT_SECRET=$jwtSecret
+ENFORCE_AUTH=true
+DISABLE_NOTIFICATIONS=true
+SCHEDULER_ENABLED=false
+NOBITEX_API_KEY=
+NOBITEX_SECRET_KEY=
+TRADING_BOT_ENCRYPTION_KEY=$encryptionKey
+TRADING_BOT_INTERNAL_TRANSFERS_ENABLED=false
+TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false
+TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false
+"@ | Set-Content -Path ".env" -Encoding utf8
+
+& $python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
 ```
 
-ترمینال API:
+این فایل `.env` فقط برای Preview است و به‌واسطه `.gitignore` نباید وارد Git شود. دیتابیس در `data/trademun-preview.db` ساخته می‌شود؛ دیتابیس پوشه اصلی و PostgreSQL تولید استفاده نمی‌شوند.
+
+### ترمینال دوم — Frontend
 
 ```powershell
-cd ..\TradeYar-TradingBot-Preview
-& "..\TradeYar Asemun\.venv\Scripts\Activate.ps1"
-python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-ترمینال Frontend:
-
-```powershell
-cd ..\TradeYar-TradingBot-Preview\frontend
+cd "C:\Users\asemu\Desktop\TradeYar-TradingBot-Preview\frontend"
+$env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:8001"
 npm ci
+if (Test-Path ".next") { Remove-Item -Recurse -Force ".next" }
 npm run dev
 ```
 
-سپس آدرس `http://localhost:3000` را باز کنید و از داشبورد وارد تب «ربات معامله‌گر» شوید. برای مشاهده پنل مالی باید نشست Paper داشته باشید؛ اگر دفتر هزینه هنوز خالی است، کارت شفافیت مالی وضعیت خالی را صریح نشان می‌دهد و عدد یا تراکنش ساختگی تولید نمی‌کند.
+سپس `http://localhost:3000` را باز کنید. چون نسخه‌های قبلی Service Worker فایل‌های `/_next/static/` را cache می‌کردند، یک بار در Chrome به مسیر **DevTools → Application → Service Workers** بروید، Service Worker مربوط به `localhost` را **Unregister** کنید و از **Storage → Clear site data** داده‌های سایت را پاک کنید. پس از آن صفحه را دوباره بارگذاری کنید. کد جدید در محیط توسعه دیگر Service Worker را ثبت نمی‌کند و cache قدیمی `trademun-static-*` را پاک می‌کند.
 
-برای حذف پوشه Preview پس از پایان بررسی، ابتدا ترمینال‌های API و Frontend را متوقف کنید و از پوشه اصلی اجرا کنید:
+برای اجرای فعلی هیچ Paper worker جداگانه‌ای اجرا نکنید. برای اسکن فرصت‌ها فقط یک بار درخواست اسکن را بزنید و نتیجه را همراه با لاگ همان درخواست بررسی کنید.
+
+### حذف Preview پس از پایان کار
+
+فقط پس از توقف ترمینال‌های API و Frontend، از پوشه اصلی اجرا کنید:
 
 ```powershell
+cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 git worktree remove ..\TradeYar-TradingBot-Preview
 ```
 
