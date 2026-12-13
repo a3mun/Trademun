@@ -1257,6 +1257,18 @@ export function TradingBotPanel() {
       setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
       return;
     }
+    setConfirmation({
+      title: "تأیید اتصال نوبیتکس",
+      description: allowWalletTransfer
+        ? "کلید با مجوزهای READ و WALLET_TRANSFER ثبت می‌شود. READ فقط موجودی و موقعیت‌ها را می‌خواند؛ WALLET_TRANSFER فقط انتقال داخلی بین کیف‌پول‌های خود حساب را ممکن می‌کند و برداشت خارجی یا معامله را فعال نمی‌کند. این مجوز را فقط اگر واقعاً برای تست لازم دارید انتخاب کنید."
+        : "کلید فقط با مجوز READ ثبت می‌شود تا موجودی و موقعیت‌ها خوانده شوند. هیچ مجوز معامله، برداشت یا انتقال وجه درخواست نمی‌شود.",
+      confirmLabel: allowWalletTransfer ? "تأیید اتصال با انتقال داخلی" : "تأیید اتصال فقط‌خواندنی",
+      onConfirm: async () => { setConfirmation(null); await connectNobitex(); },
+    });
+  };
+
+  const connectNobitex = async () => {
+    if (!token) return;
     setConnecting(true);
     setError("");
     setNotice("");
