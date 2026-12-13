@@ -1,7 +1,7 @@
-"""Rank analyzer candidates using comparable historical signal verification data.
+"""Rank analyzer candidates using Trademun's verified signal history as a benchmark.
 
-The score is a screening index, not a win probability, expected return, or
-authorization to trade. Planned RR remains distinct from realized outcomes.
+Historical data enriches ranking and transparency; it is never a mandatory gate.
+The analyzer's own signal-quality and cost checks remain authoritative.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _finite_positive(value: Any) -> float | None:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    if number <= 0 or number != number or number == float("inf"):
+    if number <= 0 or number != number or abs(number) == float("inf"):
         return None
     return number
 
@@ -34,13 +34,62 @@ def _finite_number(value: Any) -> float | None:
 
 
 def _finite_nonnegative(value: Any) -> float | None:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    if number < 0 or number != number or number == float("inf"):
-        return None
-    return number
+    number = _finite_number(value)
+    return number if number is not None and number >= 0 else None
+
+
+def _historical_evidence(
+    candidate: dict[str, Any],
+    report: dict[str, Any],
+    min_group_samples: int,
+) -> tuple[str, str, dict[str, Any]]:
+    """Choose the most specific sufficiently populated comparable group."""
+    symbol = normalize_signal_symbol(candidate.get("ticker"))
+    timeframe = str(candidate.get("timeframe") or "").strip()
+    confidence = _confidence_band(candidate.get("confidence"))
+    direction = str(candidate.get("direction") or "unknown").strip().lower()
+    regime = str(candidate.get("regime") or "unknown").strip().lower()
+    strategy = str(candidate.get("strategy") or "unknown").strip().lower()
+    risk_profile = str(candidate.get("risk_profile") or "unknown").strip().lower()
+
+    by = report.get("by", {}) if isinstance(report, dict) else {}
+    strict_key = f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|{strategy}|{risk_profile}"
+    lookups = [
+        ("exact", "symbol_timeframe_confidence_direction_regime_strategy_risk", strict_key),
+        ("symbol_timeframe_confidence_direction_regime", "symbol_timeframe_confidence_direction_regime",
+         f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}"),
+        ("symbol_timeframe_confidence", "symbol_timeframe_confidence",
+         f"{symbol}|{timeframe}|{confidence}"),
+        ("symbol_timeframe", "symbol_timeframe", f"{symbol}|{timeframe}"),
+        ("timeframe_confidence", "timeframe_confidence", f"{timeframe}|{confidence}"),
+        ("timeframe", "timeframe", timeframe),
+        ("strategy", "strategy", strategy),
+    ]
+
+    available: list[tuple[str, str, dict[str, Any]]] = []
+    for level, dimension, key in lookups:
+        groups = by.get(dimension, {}) if isinstance(by, dict) else {}
+        item = groups.get(key) if isinstance(groups, dict) else None
+        if isinstance(item, dict) and int(item.get("signals") or 0) > 0:
+            available.append((level, key, item))
+
+    # Prefer the narrowest group with enough realized outcomes. Otherwise use
+    # the most specific available group without turning missing data into a veto.
+    for level, key, item in available:
+        if (
+            int(item.get("signals") or 0) >= min_group_samples
+            and int(item.get("decided") or 0) >= min_group_samples
+            and int(item.get("realized_net_r_sample") or 0) >= min_group_samples
+        ):
+            return level, key, item
+
+    if available:
+        return available[0]
+
+    overall = report.get("overall") if isinstance(report, dict) else None
+    if isinstance(overall, dict) and int(overall.get("signals") or 0) > 0:
+        return "overall", "overall", overall
+    return "unavailable", "", {}
 
 
 def rank_opportunity_candidates(
@@ -51,7 +100,11 @@ def rank_opportunity_candidates(
     min_win_rate_pct: float = 50.0,
     min_planned_rr_net: float = 1.0,
 ) -> dict[str, Any]:
-    """Attach exact symbol/timeframe/confidence evidence and rank screenable rows."""
+    """Rank valid analyzer candidates; historical evidence never blocks them.
+
+    min_win_rate_pct and min_planned_rr_net remain accepted for call compatibility;
+    the analyzer's own worthwhile/cost checks are the candidate quality gate.
+    """
     if min_group_samples < 1:
         raise ValueError("min_group_samples must be positive")
     if not 0 <= min_win_rate_pct <= 100:
@@ -59,42 +112,20 @@ def rank_opportunity_candidates(
     if min_planned_rr_net <= 0:
         raise ValueError("min_planned_rr_net must be positive")
 
-    groups = (
-        signal_report.get("by", {}).get("symbol_timeframe_confidence_direction_regime_strategy_risk", {})
-        if isinstance(signal_report, dict)
-        else {}
-    )
     ranked: list[dict[str, Any]] = []
     blocked: list[dict[str, Any]] = []
 
     for candidate in candidates:
         if not isinstance(candidate, dict):
             continue
-        symbol = normalize_signal_symbol(candidate.get("ticker"))
-        timeframe = str(candidate.get("timeframe") or "").strip()
-        confidence = _confidence_band(candidate.get("confidence"))
+
         direction = str(candidate.get("direction") or "unknown").strip().lower()
         regime = str(candidate.get("regime") or "unknown").strip().lower()
         strategy = str(candidate.get("strategy") or "unknown").strip().lower()
         risk_profile = str(candidate.get("risk_profile") or "unknown").strip().lower()
-        key = (
-            f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|"
-            f"{strategy}|{risk_profile}"
-        )
-        evidence = groups.get(key) if isinstance(groups, dict) else None
-        evidence = evidence if isinstance(evidence, dict) else {}
+        planned_rr = _finite_positive(candidate.get("rr_net"))
 
         reasons: list[str] = []
-        signals = int(evidence.get("signals") or 0)
-        decided = int(evidence.get("decided") or 0)
-        win_rate = evidence.get("win_rate_pct")
-        planned_rr = _finite_positive(candidate.get("rr_net"))
-        historical_rr = _finite_positive(evidence.get("avg_planned_rr_net"))
-        realized_sample = int(evidence.get("realized_net_r_sample") or 0)
-        net_expectancy_r = _finite_number(evidence.get("net_expectancy_r"))
-        profit_factor = _finite_nonnegative(evidence.get("profit_factor"))
-        max_drawdown_r = _finite_nonnegative(evidence.get("max_drawdown_r"))
-
         if direction not in {"long", "short"}:
             reasons.append("candidate_direction_unavailable")
         if not regime or regime == "unknown":
@@ -103,67 +134,61 @@ def rank_opportunity_candidates(
             reasons.append("candidate_strategy_unavailable")
         if risk_profile not in {"conservative", "aggressive"}:
             reasons.append("candidate_risk_profile_unavailable")
-        if signals < min_group_samples or decided < min_group_samples:
-            reasons.append("insufficient_historical_sample")
-        if realized_sample < min_group_samples:
-            reasons.append("insufficient_realized_outcome_sample")
-        if net_expectancy_r is None:
-            reasons.append("historical_net_expectancy_unavailable")
-        elif net_expectancy_r <= 0:
-            reasons.append("historical_net_expectancy_not_positive")
-        if profit_factor is None:
-            reasons.append("historical_profit_factor_unavailable")
-        elif profit_factor < 1.0:
-            reasons.append("historical_profit_factor_below_threshold")
-        if max_drawdown_r is None:
-            reasons.append("historical_drawdown_unavailable")
-        if win_rate is None:
-            reasons.append("historical_win_rate_unavailable")
-        elif float(win_rate) < min_win_rate_pct:
-            reasons.append("historical_win_rate_below_threshold")
-        if planned_rr is None or planned_rr < min_planned_rr_net:
-            reasons.append("candidate_net_rr_below_threshold")
-        if historical_rr is None:
-            reasons.append("historical_planned_rr_unavailable")
-        elif historical_rr < min_planned_rr_net:
-            reasons.append("historical_planned_rr_below_threshold")
+        if planned_rr is None:
+            reasons.append("candidate_net_rr_unavailable")
 
-        # Bayesian-style shrinkage toward a neutral 50% prior prevents tiny
-        # samples from dominating. This remains descriptive, not predictive.
-        shrunk_win_rate = None
-        if win_rate is not None and decided >= 0:
-            shrunk_win_rate = (
-                float(win_rate) * decided + 50.0 * PRIOR_STRENGTH
-            ) / (decided + PRIOR_STRENGTH)
+        match_level, group_key, evidence = _historical_evidence(
+            candidate, signal_report if isinstance(signal_report, dict) else {},
+            min_group_samples,
+        )
+        signals = int(evidence.get("signals") or 0)
+        decided = int(evidence.get("decided") or 0)
+        win_rate = _finite_number(evidence.get("win_rate_pct"))
+        historical_rr = _finite_positive(evidence.get("avg_planned_rr_net"))
+        realized_sample = int(evidence.get("realized_net_r_sample") or 0)
+        net_expectancy_r = _finite_number(evidence.get("net_expectancy_r"))
+        profit_factor = _finite_nonnegative(evidence.get("profit_factor"))
+        max_drawdown_r = _finite_nonnegative(evidence.get("max_drawdown_r"))
 
-        score = None
-        if (
-            shrunk_win_rate is not None
-            and planned_rr is not None
-            and historical_rr is not None
-            and net_expectancy_r is not None
-            and profit_factor is not None
-            and max_drawdown_r is not None
-        ):
-            # A transparent screening index combines hit rate, planned RR,
-            # realized net expectancy, profit factor and historical drawdown.
-            rr_component = min(min(planned_rr, historical_rr) / 2.0, 1.0) * 100.0
-            expectancy_component = min(net_expectancy_r / 0.5, 1.0) * 100.0
-            profit_factor_component = min(profit_factor / 2.0, 1.0) * 100.0
-            drawdown_component = 100.0 / (1.0 + max_drawdown_r)
-            score = round(
-                0.40 * shrunk_win_rate
-                + 0.25 * rr_component
-                + 0.20 * expectancy_component
-                + 0.10 * profit_factor_component
-                + 0.05 * drawdown_component,
-                2,
-            )
+        # Bayesian shrinkage is a ranking feature only, never a pass/fail gate.
+        shrunk_win_rate = (
+            (max(0.0, min(100.0, win_rate)) * decided + 50.0 * PRIOR_STRENGTH)
+            / (decided + PRIOR_STRENGTH)
+            if win_rate is not None else 50.0
+        )
+        rr_reference = min(planned_rr, historical_rr) if planned_rr and historical_rr else planned_rr
+        rr_component = min((rr_reference or 0.0) / 2.0, 1.0) * 100.0
+        expectancy_component = (
+            max(0.0, min(100.0, 50.0 + net_expectancy_r * 50.0))
+            if net_expectancy_r is not None else 50.0
+        )
+        profit_factor_component = (
+            min(profit_factor / 2.0, 1.0) * 100.0
+            if profit_factor is not None else 50.0
+        )
+        drawdown_component = (
+            100.0 / (1.0 + max_drawdown_r)
+            if max_drawdown_r is not None else 50.0
+        )
+        score = round(
+            0.40 * shrunk_win_rate
+            + 0.25 * rr_component
+            + 0.20 * expectancy_component
+            + 0.10 * profit_factor_component
+            + 0.05 * drawdown_component,
+            2,
+        )
 
+        sample_sufficient = (
+            signals >= min_group_samples
+            and decided >= min_group_samples
+            and realized_sample >= min_group_samples
+        )
         row = {
             **candidate,
             "historical_evidence": {
-                "group_key": key,
+                "group_key": group_key,
+                "match_level": match_level,
                 "direction": direction,
                 "regime": regime,
                 "strategy": strategy,
@@ -174,19 +199,14 @@ def rank_opportunity_candidates(
                 "losses": int(evidence.get("losses") or 0),
                 "expired": int(evidence.get("expired") or 0),
                 "win_rate_pct": win_rate,
-                "shrunk_win_rate_pct": (
-                    round(shrunk_win_rate, 2) if shrunk_win_rate is not None else None
-                ),
+                "shrunk_win_rate_pct": round(shrunk_win_rate, 2),
                 "avg_planned_rr_net": evidence.get("avg_planned_rr_net"),
                 "realized_net_r_sample": realized_sample,
-                "net_expectancy_r": evidence.get("net_expectancy_r"),
-                "profit_factor": evidence.get("profit_factor"),
-                "max_drawdown_r": evidence.get("max_drawdown_r"),
-                "sample_sufficient": (
-                    signals >= min_group_samples
-                    and decided >= min_group_samples
-                    and realized_sample >= min_group_samples
-                ),
+                "net_expectancy_r": net_expectancy_r,
+                "profit_factor": profit_factor,
+                "max_drawdown_r": max_drawdown_r,
+                "sample_sufficient": sample_sufficient,
+                "used_for_blocking": False,
             },
             "screening_score": score,
             "screening_reasons": reasons,
@@ -200,7 +220,7 @@ def rank_opportunity_candidates(
 
     ranked.sort(
         key=lambda row: (
-            row["screening_score"] if row["screening_score"] is not None else -1,
+            row["screening_score"],
             row["historical_evidence"]["decided"],
         ),
         reverse=True,
@@ -214,6 +234,7 @@ def rank_opportunity_candidates(
         "execution_authorized": False,
         "score_disclaimer": (
             "Screening index only; not a probability, expected profit, or live-trading "
-            "permission. Historical signal verification is not bot backtest or live PnL."
+            "permission. Historical signal verification is a ranking benchmark, not a "
+            "mandatory local-data gate or bot backtest."
         ),
     }
