@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Clock3, LockKeyhole, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Clock3, LockKeyhole, RefreshCw, ShieldCheck } from "lucide-react";
 import { getToken, getUser } from "@/lib/auth";
 import { TradingBotPanel } from "@/components/trading-bot/TradingBotPanel";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 type GateState = "loading" | "guest" | "subscription_required" | "ready" | "error";
 
-export function TradingBotAccessGate() {
+export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready: boolean) => void }) {
   const [state, setState] = useState<GateState>("loading");
   const [expiry, setExpiry] = useState<string | null>(null);
 
@@ -55,6 +55,10 @@ export function TradingBotAccessGate() {
       setState("error");
     }
   }, []);
+
+  useEffect(() => {
+    onReadyChange?.(state === "ready");
+  }, [state, onReadyChange]);
 
   useEffect(() => {
     void checkAccess();
