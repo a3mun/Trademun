@@ -194,6 +194,10 @@ export default function SubscriptionPage() {
   const selectedPlanData = plans.find(
     (plan) => plan.id === selectedPlan
   );
+  const botAddonPlan = plans.find((plan) => plan.isAddon);
+  const isBundledSelection = Boolean(includeBotAddon && !baseSubscriptionActive && selectedPlanData && !selectedPlanData.isAddon);
+  const checkoutTotalPrice = Number(selectedPlanData?.price ?? 0) +
+    (isBundledSelection ? Number(botAddonPlan?.price ?? 0) : 0);
 
   const loadPlans = useCallback(async () => {
     setPlansLoading(true);
