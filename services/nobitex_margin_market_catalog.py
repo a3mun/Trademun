@@ -25,6 +25,7 @@ MAX_NOBITEX_MARGIN_LEVERAGE = Decimal("10")
 
 _cache_lock = threading.Lock()
 _cache: dict[str, Any] = {"expires_at": 0.0, "payload": None}
+_user_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
 class NobitexMarketDataError(RuntimeError):
@@ -431,13 +432,23 @@ def fetch_public_margin_market_catalog(
 
 
 
-def fetch_margin_market_catalog(client: Any) -> dict[str, Any]:
+def fetch_margin_market_catalog(
+    client: Any, *, cache_key: str | int | None = None
+) -> dict[str, Any]:
     """Fetch official margin markets and active pools through the user's READ-scoped client.
 
     Nobitex documents both endpoints as authenticated. Do not silently downgrade
     to unauthenticated requests: missing/invalid credentials must remain an API
     error, not be interpreted as an empty or inactive market universe.
     """
+    normalized_cache_key = str(cache_key) if cache_key is not None else None
+    now = time.monotonic()
+    if normalized_cache_key is not None:
+        with _cache_lock:
+            cached = _user_cache.get(normalized_cache_key)
+            if cached and cached[0] > now:
+                return cached[1]
+
     try:
         markets_payload = client.read("GET", MARKETS_PATH)
         pools_payload = client.read("GET", POOLS_PATH)
