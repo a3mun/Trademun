@@ -854,3 +854,65 @@ def test_user_can_enable_and_disable_observation_only_background_scans(monkeypat
     ).all() == []
     db.close()
     engine.dispose()
+
+
+
+def test_wallet_percentage_paper_session_uses_fresh_active_usdt_valuation(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    from api.routers import trading_bot
+
+    class FakeWalletClient:
+        def list_wallets(self, wallet_type):
+            return {"wallets": []}
+
+    monkeypatch.setattr(trading_bot, "build_exchange_client_for_user", lambda *_args, **_kwargs: FakeWalletClient())
+    monkeypatch.setattr(
+        trading_bot,
+        "value_wallet_snapshot",
+        lambda _rows: ([], {
+            "usdt_valuation_complete": "true",
+            "total_active_usdt": "2000",
+        }),
+    )
+    response = client.post(
+        "/trading-bot/paper/session",
+        json={"initial_equity_mode": "wallet_pct", "wallet_percentage": "50"},
+    )
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["session"]["initial_equity"] == "1000"
+    assert payload["session"]["capital_source"]["mode"] == "wallet_pct"
+    assert payload["session"]["capital_source"]["wallet_percentage"] == "50"
+    assert payload["session"]["capital_source"]["wallet_active_balance_usdt"] == "2000"
+    assert payload["execution_authorized"] is False
+    db.close()
+    engine.dispose()
+
+
+def test_wallet_percentage_paper_session_rejects_incomplete_valuation(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    from api.routers import trading_bot
+
+    class FakeWalletClient:
+        def list_wallets(self, wallet_type):
+            return {"wallets": []}
+
+    monkeypatch.setattr(trading_bot, "build_exchange_client_for_user", lambda *_args, **_kwargs: FakeWalletClient())
+    monkeypatch.setattr(
+        trading_bot,
+        "value_wallet_snapshot",
+        lambda _rows: ([], {
+            "usdt_valuation_complete": "false",
+            "total_active_usdt": "2000",
+        }),
+    )
+    response = client.post(
+        "/trading-bot/paper/session",
+        json={"initial_equity_mode": "wallet_pct", "wallet_percentage": "50"},
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "wallet_usdt_valuation_incomplete"
+    db.close()
+    engine.dispose()
