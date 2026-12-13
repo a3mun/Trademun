@@ -172,3 +172,28 @@ def test_background_scanner_is_tenant_scoped_and_batch_bounded(scanner_db, monke
     assert len(events) == 2
     assert {event.user_id for event in events} == {771}
     assert all(event.position_id is None for event in events)
+
+
+
+def test_background_scanner_reports_market_metadata_failure_separately(scanner_db, monkeypatch):
+    import services.trading_bot_background_scanner as scanner
+
+    scanner_db.add(_session(771))
+    scanner_db.commit()
+    monkeypatch.setattr(
+        scanner,
+        "build_exchange_client_for_user",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("credential unavailable")),
+    )
+
+    stats = process_background_opportunity_scans(
+        scanner_db, now=datetime(2026, 12, 13, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["errors"] == 1
+    row = scanner_db.exec(
+        select(TradingBotPaperSession).where(TradingBotPaperSession.user_id == 771)
+    ).one()
+    config = json.loads(row.config_json)
+    assert config["opportunity_background_last_scan_status"] == "market_unavailable"
+    assert config["opportunity_background_last_error"] == "market_universe_unavailable"
