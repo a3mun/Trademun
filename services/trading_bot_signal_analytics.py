@@ -247,7 +247,8 @@ def build_signal_report(
             "scope": "latest_closed_signals",
             "note": (
                 "Signal verification statistics only; not backtest results or live bot PnL. "
-                "Expired outcomes are excluded from win-rate and realized net-R metrics. "
+                "Expired outcomes are excluded from resolved-only win-rate and realized net-R metrics, "
+                "but remain in signal_success_rate_pct denominator as neutral/non-winning outcomes. "
                 "Realized net-R requires entry, stop, exit and recorded round-trip exchange fee; "
                 "rows missing any of these values are excluded from expectancy, profit factor "
                 "and drawdown. This metric does not include 8-hour margin renewal, pool share, "
