@@ -57,6 +57,8 @@ def _market_universe():
 def _candidate():
     return {
         "ticker": "BTC-USD",
+        "source": "nobitex",
+        "market_type": "futures",
         "market_symbol": "BTCUSDT",
         "timeframe": "۱۵ دقیقه",
         "direction": "long",
