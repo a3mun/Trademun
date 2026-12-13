@@ -179,6 +179,8 @@ export default function SubscriptionPage() {
   const [plansLoading, setPlansLoading] = useState(true);
   const [plansError, setPlansError] = useState(false);
   const [baseSubscriptionActive, setBaseSubscriptionActive] = useState(false);
+  const [subscriptionStatusLoading, setSubscriptionStatusLoading] = useState(true);
+  const [subscriptionStatusError, setSubscriptionStatusError] = useState(false);
   const [botSubscriptionActive, setBotSubscriptionActive] = useState(false);
   const [botSubscriptionEnd, setBotSubscriptionEnd] = useState<string | null>(null);
   const [freeActivated, setFreeActivated] = useState(false);
@@ -280,7 +282,10 @@ export default function SubscriptionPage() {
     if (token) {
       fetch(apiUrl + "/subscription/my", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
         .then(async (response) => {
-          if (!response.ok) return;
+          if (!response.ok) {
+            setSubscriptionStatusError(true);
+            return;
+          }
           const payload = await response.json();
           const base = payload?.subscription;
           const now = Date.now();
@@ -301,7 +306,10 @@ export default function SubscriptionPage() {
               setIncludeBotAddon(true);
             }
           }
-        }).catch(() => undefined);
+        }).catch(() => setSubscriptionStatusError(true))
+        .finally(() => setSubscriptionStatusLoading(false));
+    } else {
+      setSubscriptionStatusLoading(false);
     }
 
     return () => {
@@ -745,6 +753,14 @@ export default function SubscriptionPage() {
                 </span>
               </div>
 
+              {subscriptionStatusError && (
+                <div className="mb-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-3 text-xs text-amber-200">
+                  وضعیت اشتراک دریافت نشد؛ برای جلوگیری از ثبت سفارش اشتباه، خرید موقتاً غیرفعال است. صفحه را تازه‌سازی کنید.
+                </div>
+              )}
+              {subscriptionStatusLoading && (
+                <p className="mb-4 text-[10px] text-gray-500">در حال بررسی وضعیت اشتراک حساب...</p>
+              )}
               {plansLoading ? (
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                   {[1, 2, 3, 4].map((item) => (
@@ -869,6 +885,7 @@ export default function SubscriptionPage() {
                     type="checkbox"
                     checked={includeBotAddon}
                     onChange={(event) => setIncludeBotAddon(event.target.checked)}
+                    disabled={subscriptionStatusLoading || subscriptionStatusError}
                     className="mt-1 h-4 w-4 accent-emerald-400"
                   />
                   <span className="min-w-0 flex-1">
@@ -1138,6 +1155,8 @@ export default function SubscriptionPage() {
                       loading ||
                       plansLoading ||
                       plansError ||
+                      subscriptionStatusLoading ||
+                      subscriptionStatusError ||
                       !selectedPlanData
                     }
                     className="mt-4 h-12 w-full bg-[#d6ad60] text-sm font-extrabold text-[#07111f]  transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
