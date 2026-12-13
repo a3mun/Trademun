@@ -102,9 +102,9 @@ export default function TradingBotPage() {
           <ol className="mt-3 grid gap-3 text-xs leading-7 text-slate-300 sm:grid-cols-3">
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">اگر اشتراک حرفه‌ای ندارید، یکی از پلن‌ها را انتخاب کنید و ربات را به همان سفارش اضافه کنید؛ اگر دارید، ربات را جداگانه انتخاب کنید. اشتراک ربات در حال حاضر با تخفیف ۱۰۰٪ رایگان است.</p></li>
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">حساب نوبیتکس را با دسترسی محدود به مشاهده موجودی و موقعیت‌ها متصل کنید؛ ربات اجازه برداشت وجه ندارد.</p></li>
-            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۳. پایش و ارزیابی</b><p className="mt-1 text-slate-400">نمادها و ریسک را تنظیم کنید و نتایج را در حساب آزمایشی و دفتر رویداد بررسی کنید.</p></li>
+            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۳. پایش و ارزیابی</b><p className="mt-1 text-slate-400">نمادها و میزان ریسک را انتخاب کنید و نتیجه معاملات آزمایشی را ببینید.</p></li>
           </ol>
-          <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-6 text-amber-100/70">هشدار ریسک: این ابزار توصیه مالی یا تضمین سود نیست. بازار تعهدی می‌تواند به زیان سریع و لیکوئیدشدن منجر شود. در این نسخه فقط حساب آزمایشی فعال است و هیچ سفارش واقعی از ربات ارسال نمی‌شود.</p>
+          <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-6 text-amber-100/70">هشدار ریسک: این ابزار توصیه مالی یا تضمین سود نیست. معاملات تعهدی پرریسک‌اند و ممکن است باعث از دست رفتن بخشی یا تمام سرمایه شوند. در این نسخه فقط حساب آزمایشی فعال است و هیچ سفارش واقعی از ربات ارسال نمی‌شود.</p>
         </section>
 
         </TradingBotPageExperience>
