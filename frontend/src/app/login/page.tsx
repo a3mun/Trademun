@@ -196,6 +196,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [timer, setTimer] = useState(0);
+  const [nextPath, setNextPath] = useState("/");
 
   const [loginMode, setLoginMode] = useState<"otp" | "password">("otp");
 
@@ -211,12 +212,15 @@ export default function LoginPage() {
   ]);
 
   useEffect(() => {
+    const requestedNext = new URLSearchParams(window.location.search).get("next");
+    const safeNext = requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//") && !requestedNext.includes("\\")
+      ? requestedNext
+      : "/";
+    setNextPath(safeNext);
+
     const token = getToken();
     const user = getUser();
-
-    if (token && user) {
-      router.replace("/");
-    }
+    if (token && user) router.replace(safeNext);
   }, [router]);
 
   // شمارش معکوس ارسال مجدد کد
@@ -319,9 +323,11 @@ export default function LoginPage() {
       setUser(data.user);
 
       router.push(
-        data.user?.is_new
-          ? "/dashboard?welcome=true"
-          : "/"
+        nextPath !== "/"
+          ? nextPath
+          : data.user?.is_new
+            ? "/dashboard?welcome=true"
+            : "/"
       );
     } catch (err: any) {
       setError(err.message || "خطا در تایید کد ورود.");
@@ -368,9 +374,11 @@ export default function LoginPage() {
       setUser(data.user);
 
       router.push(
-        data.user?.is_new
-          ? "/dashboard?welcome=true"
-          : "/"
+        nextPath !== "/"
+          ? nextPath
+          : data.user?.is_new
+            ? "/dashboard?welcome=true"
+            : "/"
       );
     } catch (err: any) {
       setError(err.message || "خطا در ورود به حساب.");
