@@ -44,6 +44,11 @@ def build_test_client(monkeypatch):
 def mock_required_margin_markets(monkeypatch):
     monkeypatch.setattr(
         trading_bot,
+        "build_exchange_client_for_user",
+        lambda db, user_id, provider="nobitex": object(),
+    )
+    monkeypatch.setattr(
+        trading_bot,
         "fetch_margin_market_catalog",
         lambda client: {
             "markets": [
