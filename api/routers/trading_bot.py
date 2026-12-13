@@ -1682,9 +1682,9 @@ def get_paper_risk_settings(
         if not persisted:
             equity = Decimal(row.initial_equity)
             saved = {
-                "risk_profile": "aggressive",
+                "risk_profile": "conservative",
                 "allocation_usdt": format(equity, "f"),
-                "max_margin_per_trade_usdt": format(min(equity, Decimal("100")), "f"),
+                "max_margin_per_trade_usdt": format(equity * Decimal("0.10"), "f"),
                 "risk_per_trade_pct": "1",
                 "max_daily_loss_pct": "3",
                 "max_concurrent_positions": 2,
