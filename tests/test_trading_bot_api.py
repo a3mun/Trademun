@@ -574,6 +574,43 @@ def test_internal_transfer_execution_is_disabled_by_default(monkeypatch):
 
 
 
+
+def test_historical_benchmark_endpoint_is_public_and_aggregate_only(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    client.app.dependency_overrides.pop(get_current_user, None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    aggregate = {
+        "meta": {
+            "sample_size": 500,
+            "requested_sample_size": 500,
+            "source": "signals_log",
+            "scope": "latest_closed_signals",
+        },
+        "overall": {"signals": 500, "decided": 300, "win_rate_pct": 52.0},
+        "by": {"timeframe": {"۱ ساعت": {"signals": 120, "decided": 80}}},
+    }
+    monkeypatch.setattr(
+        "services.trading_bot_signal_analytics.load_recent_verified_signal_report",
+        lambda *args, **kwargs: aggregate,
+    )
+
+    response = client.get("/trading-bot/paper/historical-benchmark")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["aggregate_only"] is True
+    assert payload["report"]["overall"]["signals"] == 500
+    assert "raw_signals" not in response.text
+    assert "private_key" not in response.text
+    assert response.headers["x-benchmark-scope"] == "aggregate-only"
+    assert "max-age=300" in response.headers["cache-control"]
+    assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
+
 def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(monkeypatch):
     from datetime import datetime, timezone
     from unittest.mock import patch
