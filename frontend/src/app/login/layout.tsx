@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description,
   keywords: ["ورود تریدمون", "ثبت‌نام تریدمون", "تحلیل بازار", "ربات معامله‌گر نوبیتکس"],
   alternates: { canonical: "/login" },
-  robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
+  robots: { index: false, follow: true, googleBot: { index: false, follow: true } },
   openGraph: { title, description, url: "/login", type: "website", locale: "fa_IR", siteName: "تریدمون" },
 };
 
