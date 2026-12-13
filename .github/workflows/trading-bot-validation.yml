@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feature/trading-bot-nobitex-v1
+      - feature/nobitex-user-configurable-bot
   pull_request:
     branches:
       - main
+      - feature/trading-bot-nobitex-v1
 
 permissions:
   contents: read
@@ -80,7 +82,7 @@ jobs:
         run: npm ci
       - name: Lint trading bot panel
         working-directory: frontend
-        run: npx eslint src/components/trading-bot/TradingBotPanel.tsx
+        run: npx eslint src/components/trading-bot/TradingBotPanel.tsx src/components/trading-bot/NobitexOpportunityPreferences.tsx
       - name: Build frontend
         working-directory: frontend
         env:
