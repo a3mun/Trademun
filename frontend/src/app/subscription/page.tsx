@@ -451,7 +451,7 @@ export default function SubscriptionPage() {
     }
   };
 
-  const isCardPayment = paymentMethod === "card";
+  const isCardPayment = paymentMethod === "card" && checkoutTotalPrice > 0;
 
   return (
     <div
@@ -1013,14 +1013,14 @@ export default function SubscriptionPage() {
                 <>
                   <div className="mb-4">
                     <h3 className="mb-1 text-xs font-bold text-gray-200">
-                      {Number(selectedPlanData?.price) === 0 ? "فعال‌سازی بدون پرداخت" : "روش پرداخت را انتخاب کنید"}
+                      {checkoutTotalPrice === 0 ? "فعال‌سازی بدون پرداخت" : "روش پرداخت را انتخاب کنید"}
                     </h3>
                     <p className="text-[10px] text-gray-500">
-                      {Number(selectedPlanData?.price) === 0 ? "برای این گزینه مبلغی دریافت نمی‌شود و به درگاه پرداخت منتقل نخواهید شد." : "پس از انتخاب روش پرداخت، جزئیات سفارش را تأیید کنید."}
+                      {checkoutTotalPrice === 0 ? "برای این گزینه مبلغی دریافت نمی‌شود و به درگاه پرداخت منتقل نخواهید شد." : "پس از انتخاب روش پرداخت، جزئیات سفارش را تأیید کنید."}
                     </p>
                   </div>
 
-                  {Number(selectedPlanData?.price) > 0 && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {checkoutTotalPrice > 0 && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button
                       type="button"
                       aria-pressed={paymentMethod === "zibal"}
@@ -1044,7 +1044,7 @@ export default function SubscriptionPage() {
                         </p>
                       </div>
 
-                      {paymentMethod === "zibal" && (
+                      {checkoutTotalPrice > 0 && paymentMethod === "zibal" && (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d6ad60]" />
                       )}
                     </button>
@@ -1072,7 +1072,7 @@ export default function SubscriptionPage() {
                         </p>
                       </div>
 
-                      {paymentMethod === "card" && (
+                      {checkoutTotalPrice > 0 && paymentMethod === "card" && (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d6ad60]" />
                       )}
                     </button>
@@ -1084,7 +1084,7 @@ export default function SubscriptionPage() {
                         خلاصه سفارش
                       </span>
                       <span className="rounded-full bg-[#d6ad60]/10 px-2.5 py-1 text-[9px] font-bold text-[#d6ad60]">
-                        {selectedPlanData?.isAddon ? "اشتراک ربات معامله‌گر" : "اشتراک حرفه‌ای"}
+                        {isBundledSelection ? "اشتراک حرفه‌ای + ربات" : selectedPlanData?.isAddon ? "اشتراک ربات معامله‌گر" : "اشتراک حرفه‌ای"}
                       </span>
                     </div>
 
@@ -1094,7 +1094,7 @@ export default function SubscriptionPage() {
                       </span>
                       <span className="font-bold text-white">
                         {selectedPlanData
-                          ? formatPrice(selectedPlanData.price)
+                          ? formatPrice(checkoutTotalPrice)
                           : "—"}{" "}
                         تومان
                       </span>
@@ -1108,7 +1108,7 @@ export default function SubscriptionPage() {
                       </span>
                       <span className="text-lg font-black text-[#e5c786]">
                         {selectedPlanData
-                          ? formatPrice(selectedPlanData.price)
+                          ? formatPrice(checkoutTotalPrice)
                           : "—"}
                         <span className="mr-1 text-[10px] font-normal text-gray-400">
                           تومان
@@ -1129,13 +1129,13 @@ export default function SubscriptionPage() {
                   >
                     {loading
                       ? "در حال پردازش..."
-                      : `ادامه و تأیید خرید ${selectedPlanData?.title || ""}`}
+                      : checkoutTotalPrice === 0 ? "فعال‌سازی رایگان اشتراک" : `ادامه و تأیید خرید ${selectedPlanData?.title || ""}`}
                     <ChevronLeft className="mr-2 h-4 w-4" />
                   </Button>
 
                   <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[10px] text-gray-500">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                    {Number(selectedPlanData?.price) === 0 ? "فعال‌سازی بدون پرداخت و بدون ورود به درگاه انجام می‌شود." : "اطلاعات پرداخت شما از طریق مسیر امن پرداخت پردازش می‌شود."}
+                    {checkoutTotalPrice === 0 ? "فعال‌سازی بدون پرداخت و بدون ورود به درگاه انجام می‌شود." : "اطلاعات پرداخت شما از طریق مسیر امن پرداخت پردازش می‌شود."}
                   </p>
                 </>
               )}
@@ -1187,7 +1187,7 @@ export default function SubscriptionPage() {
                 </p>
 
                 <p className="mt-2 text-2xl font-black text-[#e5c786]">
-                  {formatPrice(selectedPlanData.price)}
+                  {formatPrice(checkoutTotalPrice)}
                   <span className="mr-1.5 text-xs font-normal text-gray-400">
                     تومان
                   </span>
