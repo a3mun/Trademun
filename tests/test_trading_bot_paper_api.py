@@ -14,7 +14,7 @@ def allow_requests(monkeypatch):
 
 def mock_default_margin_universe(monkeypatch):
     from api.routers import trading_bot
-    symbols = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT")
+    symbols = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT", "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT")
     monkeypatch.setattr(
         trading_bot,
         "fetch_public_margin_market_catalog",
@@ -284,7 +284,7 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     saved = client.put(
         "/trading-bot/paper/opportunity-preferences",
         json={
-            "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"],
+            "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT", "XAUTUSDT", "ADAUSDT", "AVAXUSDT"],
             "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
             "direction": "short",
         },
@@ -296,7 +296,7 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     assert saved.json()["background_scan_last_scan_status"] is None
     db.refresh(paper)
     config = json.loads(paper.config_json)
-    assert config["opportunity_preferences"]["symbols"] == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"]
+    assert config["opportunity_preferences"]["symbols"] == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT", "XAUTUSDT", "ADAUSDT", "AVAXUSDT"]
     assert config["mode"] == "paper"
     assert config["execution_authorized"] is False
 
