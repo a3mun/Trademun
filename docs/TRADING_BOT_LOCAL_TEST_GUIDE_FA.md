@@ -1,149 +1,112 @@
 # راهنمای آزمون محلی ربات نوبیتکس — Paper Trading
 
-این راهنما فقط برای شاخه توسعه و پوشه Preview است. اجرای آن نباید به دیتابیس Production، شاخه main یا workerهای معامله متصل شود.
+این راهنما برای اجرای آزمون روی **پوشه اصلی پروژه** و شاخه توسعه `feature/trading-bot-nobitex-v1` است. اجرای آن فقط باید از دیتابیس مستقل `data/trading_bot_merged_preview.db` استفاده کند؛ دیتابیس اصلی `data/trademun.db` و Production نباید تغییر کنند.
 
-## ۱. دریافت آخرین نسخه
+## ۱. کنترل شاخه و وضعیت مخزن
 
-در PowerShell و پوشه Preview:
+در PowerShell:
 
 ```powershell
-cd "C:\Users\asemu\Desktop\TradeYar-TradingBot-Preview"
-git status --short
+cd "C:\Users\asemu\Desktop\TradeYar Asemun"
+git status --short --branch
 git fetch origin
 git pull --ff-only origin feature/trading-bot-nobitex-v1
 git rev-parse --short HEAD
 ```
 
-اگر `git status --short` تغییر محلی نشان داد، آن را بررسی کنید؛ `reset` یا پاک‌کردن تغییرات اجرا نکنید. این پوشه Worktree جداست؛ پوشه اصلی پروژه را برای این کار تغییر شاخه ندهید.
+اگر تغییر محلی مشاهده شد، پیش از هر اقدامی آن را بررسی و حفظ کنید؛ از `reset --hard` یا پاک‌کردن فایل‌ها استفاده نکنید. این گردش‌کار به Worktree یا پوشه Preview جداگانه نیاز ندارد.
 
-## ۲. جداسازی تنظیمات Preview
+## ۲. حفاظت از دیتابیس و تنظیمات
 
-**فایل `.env` پوشه اصلی را به Preview کپی نکنید.** ممکن است `DATABASE_URL` آن به PostgreSQL تولید متصل باشد. برای Preview یک `.env` مستقل بسازید که فقط دیتابیس SQLite محلی و کلیدهای آزمایشی داشته باشد.
+- دیتابیس آزمون: `data/trading_bot_merged_preview.db`
+- دیتابیس اصلی: `data/trademun.db` — فقط نگهداری شود و در این آزمون استفاده نشود.
+- دیتابیس Production: مطلقاً به آن متصل نشوید.
+- فایل `.env` پوشه اصلی را کپی، چاپ یا ارسال نکنید. کلید رمزنگاری محلی موجود برای خواندن credential ذخیره‌شده لازم است.
+- متغیر `DATABASE_URL` را در **هر ترمینال API** صریحاً روی دیتابیس آزمون تنظیم کنید؛ متغیر محیطی بر مقدار احتمالی فایل `.env` اولویت دارد.
+- هرگز API Key، Secret، JWT secret یا `TRADING_BOT_ENCRYPTION_KEY` را در Git، چت یا لاگ قابل اشتراک قرار ندهید.
+- انتقال داخلی وجه، اعلان‌ها، Scheduler و هر دو Paper Worker باید خاموش بمانند.
+- فقط مجوز READ نوبیتکس مجاز است. این آزمون سفارش واقعی یا انتقال وجه انجام نمی‌دهد.
 
-- کلیدهای API نوبیتکس در شروع خالی می‌مانند؛ برای اسکن عمومی لازم نیستند.
-- انتقال داخلی وجه خاموش می‌ماند.
-- هر دو Paper worker خاموش می‌مانند.
-- کلید رمزنگاری Preview باید مستقل و ثابت بماند؛ آن را پس از ذخیره credential عوض نکنید و در GitHub یا چت نفرستید.
-- هیچ‌گاه فایل `.env` را commit یا ارسال نکنید.
+پیش از شروع، وجود دیتابیس آزمون را کنترل کنید:
 
-## ۳. اجرای API و Frontend
+```powershell
+$repo = "C:\Users\asemu\Desktop\TradeYar Asemun"
+Test-Path "$repo\data\trading_bot_merged_preview.db"
+Get-Item "$repo\data\trading_bot_merged_preview.db" | Select-Object FullName, Length
+```
 
-دستورهای کامل و جداسازی پورت‌ها در بخش ۸ آمده است. API روی پورت 8001 و Frontend روی 3000 اجرا می‌شود تا با اجرای احتمالی پروژه اصلی روی 8000 تداخل نداشته باشند.
-
-## ۴. آماده‌سازی حساب آزمایشی
-
-1. در داشبورد محلی وارد تب «ربات معامله‌گر» شوید و با حساب آزمایشی محلی وارد شوید.
-2. برای اتصال نوبیتکس، فقط از کلیدی با مجوز **READ** استفاده کنید؛ Secret فقط در فرم امن خود برنامه وارد شود.
-3. فهرست بازارهای تعهدی و محدودیت اهرم سمت خرید/فروش را بررسی کنید.
-4. یک حساب Paper با سرمایه فرضی USDT ایجاد کنید.
-5. موتور تحلیل همیشه با مبنای Aggressive + Swing + Futures کار می‌کند. پروفایل ریسک انتخابی کاربر فقط کنترل‌های اجرای Paper مانند اهرم، مارجین، حجم و محدودیت زیان را تنظیم می‌کند.
-6. محدودیت سرمایه، مارجین هر معامله، زیان روزانه و تعداد موقعیت‌ها را ذخیره کنید.
-7. نرخ کارمزد هر سمت و لغزش خروج را به‌عنوان **برآورد شخصی** وارد کنید؛ این فیلدها نرخ رسمی یا تأییدشده Nobitex نیستند. تا زمان تکمیل مدل زمان‌محور، هزینه تمدید تعهدی مثبت پشتیبانی نمی‌شود.
-
-## ۵. آزمون نیمه‌خودکار
-
-1. از فرصت‌های واجد شرایط یک نماد را انتخاب کنید.
-2. ابتدا «محاسبه حجم با مدیریت ریسک» را بررسی کنید.
-3. سپس «ثبت موقعیت آزمایشی» را بزنید.
-4. سرور تحلیل را دوباره اجرا می‌کند و وضعیت بازار، delegation حساب، دفتر سفارش، عمق، کارمزد فرضی، مارجین و سقف‌های ریسک را بررسی می‌کند.
-5. اگر عمق کافی نباشد یا هر کنترل رد شود، موقعیت ساخته نمی‌شود.
-6. در فهرست موقعیت‌های آزمایشی، «بستن آزمایشی» را بزنید. اگر عمق دفتر برای بستن کامل کافی نباشد، مقدار پرشده بسته و باقیمانده باز می‌ماند.
-
-این مسیر هیچ سفارش واقعی ارسال نمی‌کند و هیچ انتقال وجهی انجام نمی‌دهد.
-
-## ۶. آزمون ورود خودکار — فقط پس از موفقیت آزمون دستی
-
-این مرحله فعلاً اجرا نشود. برای آزمون‌های فعلی هر دو متغیر زیر باید `false` بمانند:
-
-- `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false`
-- `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false`
-
-پس از تکمیل آزمون نیمه‌خودکار، فعال‌سازی workerها نیازمند بازبینی جداگانه است. در Local هم‌زمان `api.paper_worker` و `api.scheduler_worker` را اجرا نکنید.
-
-## ۷. خروجی‌های لازم برای بررسی
-
-پس از آزمون، فقط این موارد را ارسال کنید:
-
-- نتیجه و پیام‌های UI (بدون هیچ کلید یا Secret)
-- لاگ‌های API مربوط به خطا با حذف تلفن، شناسه کاربر و اطلاعات حساس
-- تعداد موقعیت‌های Paper، مارجین ثبت‌شده، کارمزد فرضی، مقدار پرشده/باقی‌مانده
-- نتیجه `git rev-parse --short HEAD`
-
-هیچ‌وقت API Secret، کلید رمزنگاری، token، فایل `.env` یا خروجی کامل credential را ارسال نکنید.
-
-## محدودیت‌های فعلی
-
-- این نسخه فقط Paper Trading است؛ سفارش واقعی، لغو سفارش واقعی و انتقال وجه وجود ندارد.
-- ورود نیمه‌خودکار و ورود خودکار فقط در دفتر آزمایشی ثبت می‌شوند.
-- صف Limit، اولویت زمانی سفارش و تغییر دفتر سفارش در حین اجرا هنوز شبیه‌سازی نمی‌شوند؛ مدل فعلی depth-walk روی snapshot قابل‌مشاهده است.
-- renewal fee تعهدی با زمان‌بندی واقعی حساب هنوز مدل نشده و مقدار غیرصفر آن worker را متوقف می‌کند.
-- تا پایان آزمون محلی و بازبینی مستقل، هیچ workerای را روی Production فعال نکنید.
-
-## ۸. راه‌اندازی پوشه Preview مستقل
-
-اگر پوشه Preview قبلاً ساخته شده، فقط مراحل دریافت نسخه و اجرای سرویس‌ها را انجام دهید. اگر هنوز ساخته نشده، از پوشه اصلی پروژه یک بار اجرا کنید:
+## ۳. اجرای API — ترمینال اول
 
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
-git status --short
-git fetch origin
-git worktree add --detach ..\TradeYar-TradingBot-Preview origin/feature/trading-bot-nobitex-v1
-```
 
-### ترمینال اول — API و دیتابیس محلی
-
-این دستورها را در ترمینال اول اجرا کنید. فایل `.env` موجود در Preview را حذف یا جایگزین نکنید؛ ممکن است کلید رمزنگاری credentialهای آزمایشی قبلی داخل آن باشد. همچنین فایل `.env` پوشه اصلی را کپی نکنید.
-
-متغیرهای محیطی زیر، حتی اگر در `.env` مقدار دیگری باشند، دیتابیس را به SQLite همین Preview محدود می‌کنند و ارسال پیامک/اعلان، انتقال وجه و workerهای Paper را خاموش نگه می‌دارند:
-
-```powershell
-cd "C:\Users\asemu\Desktop\TradeYar-TradingBot-Preview"
-
-$python = "C:\Users\asemu\Desktop\TradeYar Asemun\.venv\Scripts\python.exe"
-$env:DATABASE_URL = "sqlite:///./data/trademun.db"
-$env:DEBUG = "true"
-$env:ZIBAL_MERCHANT = "local-preview-placeholder"
-$env:ENFORCE_AUTH = "true"
-$env:DISABLE_NOTIFICATIONS = "true"
+$python = ".\.venv\Scripts\python.exe"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
 $env:SCHEDULER_ENABLED = "false"
-$env:NOBITEX_API_KEY = ""
-$env:NOBITEX_SECRET_KEY = ""
-$env:FARAZ_API_KEY = ""
-$env:FARAZ_PATTERN_CODE = ""
-$env:TELEGRAM_BOT_TOKEN = ""
-$env:BALE_BOT_TOKEN = ""
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
+$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
+$env:DISABLE_NOTIFICATIONS = "true"
 
-# JWT_SECRET و TRADING_BOT_ENCRYPTION_KEY را override نکنید؛
-# مقادیر محلی موجود در .env برای حفظ نشست و credentialهای قبلی باقی می‌مانند.
 & $python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
 ```
 
-دیتابیس روی `data/trademun.db` داخل پوشه Preview باقی می‌ماند. مقدار `DATABASE_URL` در همین پردازش صریحاً SQLite است؛ بنابراین حتی اگر فایل `.env` قدیمی مقدار دیگری داشته باشد، این اجرا به PostgreSQL تولید وصل نمی‌شود. در حالت `DEBUG=true` اگر پیامک تنظیم نشده باشد، کد ورود آزمایشی در لاگ محلی API نمایش داده می‌شود.
+این متغیرها فقط برای همین پردازش PowerShell هستند. پنجره API را باز نگه دارید. هیچ Worker جداگانه‌ای اجرا نکنید.
 
-### ترمینال دوم — Frontend
+## ۴. اجرای Frontend — ترمینال دوم
 
 ```powershell
-cd "C:\Users\asemu\Desktop\TradeYar-TradingBot-Preview\frontend"
+cd "C:\Users\asemu\Desktop\TradeYar Asemun\frontend"
 $env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:8001"
-npm ci
-if (Test-Path ".next") { Remove-Item -Recurse -Force ".next" }
-npm run dev
+npm run dev -- --port 3000
 ```
 
-سپس `http://localhost:3000` را باز کنید. چون نسخه‌های قبلی Service Worker فایل‌های `/_next/static/` را cache می‌کردند، یک بار در Chrome به مسیر **DevTools → Application → Service Workers** بروید، Service Worker مربوط به `localhost` را **Unregister** کنید و از **Storage → Clear site data** داده‌های سایت را پاک کنید. پس از آن صفحه را دوباره بارگذاری کنید. کد جدید در محیط توسعه دیگر Service Worker را ثبت نمی‌کند و cache قدیمی `trademun-static-*` را پاک می‌کند.
+سپس `http://localhost:3000` را باز کنید. اگر خطای فایل‌های JavaScript قدیمی یا آیکون‌های Lucide مشاهده شد، در Chrome وارد **DevTools → Application → Service Workers** شوید، Service Worker مربوط به localhost را Unregister کنید و از **Storage → Clear site data** داده‌های سایت را پاک کنید؛ سپس صفحه را دوباره بارگذاری کنید.
 
-برای اجرای فعلی هیچ Paper worker جداگانه‌ای اجرا نکنید. برای اسکن فرصت‌ها فقط یک بار درخواست اسکن را بزنید و نتیجه را همراه با لاگ همان درخواست بررسی کنید.
+## ۵. قواعد آزمون ربات
 
-### حذف Preview پس از پایان کار
+1. موتور تحلیل با مبنای ثابت **Aggressive + Swing + Futures** فرصت‌ها را ارزیابی می‌کند.
+2. پروفایل ریسک کاربر فقط کنترل‌های اجرای Paper مانند اهرم، مارجین، حجم، حد زیان و سقف موقعیت‌ها را تعیین می‌کند؛ این پروفایل نباید آستانه‌های تحلیل موتور را تغییر دهد.
+3. ابتدا اسکن فرصت‌ها را اجرا و خروجی تشخیصی نمادها و تایم‌فریم‌ها را بررسی کنید.
+4. پیش از ثبت هر موقعیت Paper، محاسبه حجم، مارجین، کارمزد فرضی، لغزش و محدودیت‌های ریسک را بررسی کنید.
+5. ورود دستی Paper فقط در دفتر آزمایشی ثبت می‌شود. هیچ سفارش واقعی نباید ارسال شود.
+6. ورود خودکار و مدیریت خودکار موقعیت‌ها در این مرحله غیرفعال می‌مانند. فعال‌سازی آن‌ها نیازمند بازبینی مستقل و مجوز صریح است.
+7. تنظیمات ریسک ذخیره‌شده حساب را بدون تصمیم آگاهانه تغییر ندهید.
 
-فقط پس از توقف ترمینال‌های API و Frontend، از پوشه اصلی اجرا کنید:
+## ۶. اجرای تست‌ها
+
+از پوشه اصلی و با همان دیتابیس آزمون استفاده کنید. برای مثال:
 
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
-git worktree remove ..\TradeYar-TradingBot-Preview
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:SCHEDULER_ENABLED = "false"
+$env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
+$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
+$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
+$env:DISABLE_NOTIFICATIONS = "true"
+
+& ".\.venv\Scripts\python.exe" -m pytest -q tests/test_trading_bot_api.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_trading_bot_paper_auto_worker.py tests/test_trading_bot_paper_market_data.py tests/test_trading_bot_paper_cost_ledger.py
 ```
 
-این کار شاخه اصلی و تغییرات محلی پوشه اصلی را تغییر نمی‌دهد.
+برای اجرای مجموعه کامل تست‌های ربات، فایل‌های رسمی `tests/test_trading_bot_*.py` و تست‌های مرتبط نوبیتکس را به‌صورت صریح انتخاب کنید. از اجرای تست‌های ناشناخته یا فایل‌های محلی خارج از Git بدون بررسی قبلی خودداری کنید.
+
+## ۷. اطلاعات قابل ارسال برای بررسی
+
+فقط موارد غیرحساس زیر را ارسال کنید:
+
+- نتیجه تست‌ها و خطاهای UI
+- لاگ محدود به خطای مربوط، پس از حذف تلفن، شناسه کاربر، token و هر داده محرمانه
+- تعداد موقعیت‌های Paper و مقادیر تجمیعی مارجین، کارمزد فرضی و مقدار پرشده/باقی‌مانده
+- خروجی `git rev-parse --short HEAD`
+
+هرگز فایل `.env`، کلید API، Secret، کلید رمزنگاری یا خروجی کامل credential را ارسال نکنید.
+
+## محدودیت‌ها و ممنوعیت‌های فعلی
+
+- حالت اجرا فقط Paper است و `execution_authorized` باید `false` بماند.
+- سفارش واقعی، لغو سفارش واقعی و انتقال وجه در این آزمون مجاز نیست.
+- هر دو Paper Worker و Scheduler خاموش می‌مانند.
+- مدل فعلی دفتر سفارش مبتنی بر عمق قابل مشاهده است؛ صف Limit، اولویت زمانی سفارش و تغییرات لحظه‌ای دفتر در حین اجرا به‌طور کامل شبیه‌سازی نمی‌شوند.
+- هزینه تمدید تعهدی زمان‌محور هنوز پشتیبانی کامل ندارد؛ هزینه غیرصفر نباید با حدس یا مقدار ساختگی ثبت شود.
+- هیچ تغییری در `main`، Production یا دیتابیس اصلی بدون بازبینی، نسخه پشتیبان مستقل و تأیید صریح انجام نشود.
