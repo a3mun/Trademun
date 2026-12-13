@@ -223,7 +223,7 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
     response = client.get("/trading-bot/paper/opportunities")
     assert response.status_code == 200
     payload = response.json()
-    assert len(calls) == 14
+    assert len(calls) == 7
     assert payload["candidate_count"] == 1
     assert payload["screenable_count"] == 1
     assert payload["ranked_candidates"][0]["ticker"] == "BTC-USD"
@@ -329,7 +329,7 @@ def test_paper_opportunities_isolates_per_symbol_analysis_errors(monkeypatch):
     assert response.status_code == 200
     payload = response.json()
     assert payload["candidate_count"] == 0
-    assert len(payload["analysis_errors"]) == 14
+    assert len(payload["analysis_errors"]) == 7
     assert {item["symbol"] for item in payload["analysis_errors"]} == {
         "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"
     }
