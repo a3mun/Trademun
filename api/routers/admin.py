@@ -17,7 +17,7 @@ import json
 from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily
 from fastapi import Body
 from datetime import datetime, timezone
-from api.plans import PLANS, calculate_new_end_date
+from api.plans import BOT_BUNDLE_PLAN_MAP, PLANS, calculate_new_end_date
 from sqlalchemy import func
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
@@ -2344,7 +2344,7 @@ async def get_pricing_settings(session: Session = Depends(get_session)):
     saved = {row.plan_id: row for row in settings_rows}
     result = {}
     for plan_id, plan in PLANS.items():
-        if plan_id == "free":
+        if plan_id == "free" or plan.get("is_bundle"):
             continue
         row = saved.get(plan_id)
         price = int(row.price) if row is not None else int(plan.get("price", 0))
@@ -2381,7 +2381,7 @@ async def update_pricing_settings(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    allowed_plan_ids = set(PLANS) - {"free"}
+    allowed_plan_ids = set(PLANS) - {"free"} - set(BOT_BUNDLE_PLAN_MAP)
     seen_plan_ids = set()
     for item in items:
         if item.plan_id not in allowed_plan_ids:
