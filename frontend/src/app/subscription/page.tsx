@@ -49,7 +49,7 @@ import {
 
 import { Header } from "@/components/layout/Header";
 import { PublicFooter } from "@/components/layout/PublicFooter";
-import { getToken } from "@/lib/auth";
+import { getToken, getUser } from "@/lib/auth";
 
 const CARD_NUMBER = "5859-4710-1084-0910";
 const CARD_HOLDER = "";
@@ -261,6 +261,7 @@ export default function SubscriptionPage() {
     if (requestedProduct === "trading_bot_1_month") setSelectedPlan(requestedProduct);
     loadPlans();
 
+    if (getUser()?.is_admin) setBaseSubscriptionActive(true);
     if (token) {
       fetch(apiUrl + "/subscription/my", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
         .then(async (response) => {
@@ -282,7 +283,7 @@ export default function SubscriptionPage() {
         clearTimeout(copyTimeoutRef.current);
       }
     };
-  }, [loadPlans]);
+  }, [loadPlans, token, apiUrl]);
 
   const showError = (message: string) => {
     setErrorMessage(message);
@@ -332,7 +333,7 @@ export default function SubscriptionPage() {
 
     if (
       !Number.isFinite(Number(selectedPlanData.price)) ||
-      Number(selectedPlanData.price) <= 0
+      Number(selectedPlanData.price) < 0
     ) {
       showError(
         "قیمت این اشتراک در حال حاضر معتبر نیست. لطفاً کمی بعد دوباره تلاش کنید."
@@ -690,7 +691,7 @@ export default function SubscriptionPage() {
 
                 <span className="flex w-fit items-center gap-1.5 rounded-full border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-1.5 text-[10px] font-bold text-[#e5c786]">
                   <Sparkles className="h-3 w-3" />
-                  همه امکانات در یک پلن
+                  پلن اصلی و افزونه ربات
                 </span>
               </div>
 
@@ -890,10 +891,10 @@ export default function SubscriptionPage() {
                   </div>}
 
                   <div className="mt-2 flex w-full max-w-md flex-col gap-2 sm:flex-row">
-                    <Link href="/dashboard" className="flex-1">
+                    <Link href={freeActivated ? "/trading-bot" : "/dashboard"} className="flex-1">
                       <Button className="h-11 w-full gap-2 bg-[#d6ad60] text-sm font-bold text-[#07111f] hover:opacity-90">
                         <LayoutDashboard className="h-4 w-4" />
-                        رفتن به داشبورد
+                        {freeActivated ? "ورود به مرکز ربات" : "رفتن به داشبورد"}
                       </Button>
                     </Link>
 
