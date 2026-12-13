@@ -46,8 +46,8 @@ export function TradingBotDashboardCard({
     ]).then(([connectionPayload, sessionPayload]) => {
       if (cancelled) return;
       setStatus({
-        connected: connectionPayload?.connection?.connected === true,
-        paperActive: sessionPayload?.session?.status === "active",
+        connected: connectionPayload ? connectionPayload?.connection?.connected === true : null,
+        paperActive: sessionPayload ? sessionPayload?.session?.status === "active" : null,
         loading: false,
       });
     });
@@ -56,11 +56,13 @@ export function TradingBotDashboardCard({
 
   const botLabel = status.loading
     ? "در حال بررسی وضعیت ربات"
-    : status.connected && status.paperActive
-      ? "نشست شبیه‌سازی فعال"
-      : status.connected
-        ? "حساب متصل؛ نشست آماده راه‌اندازی"
-        : "اتصال نوبیتکس انجام نشده";
+    : status.connected === null
+      ? "وضعیت اتصال در دسترس نیست"
+      : status.connected && status.paperActive
+        ? "نشست شبیه‌سازی فعال"
+        : status.connected
+          ? "حساب متصل؛ نشست آماده راه‌اندازی"
+          : "اتصال نوبیتکس انجام نشده";
   const subscriptionDate = subscriptionEndDate
     ? new Date(subscriptionEndDate).toLocaleDateString("fa-IR")
     : subscriptionActive ? "نامحدود" : "فعال نیست";
