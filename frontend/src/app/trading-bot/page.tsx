@@ -80,7 +80,7 @@ export default function TradingBotPage() {
               <div className="mt-4 space-y-2 text-[11px] leading-6 text-slate-300">
                 <p className="flex items-start gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-emerald-300" /> در نسخه فعلی، معاملات فقط به‌صورت آزمایشی ثبت می‌شوند.</p>
                 <p className="flex items-start gap-2"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#e2c17e]" /> سفارش واقعی و برداشت خارجی غیرفعال‌اند.</p>
-                <p className="flex items-start gap-2"><Activity className="mt-1 h-4 w-4 shrink-0 text-sky-300" /> برای استفاده، ورود به حساب و اشتراک حرفه‌ای فعال به‌همراه اشتراک ربات لازم است.</p>
+                <p className="flex items-start gap-2"><Activity className="mt-1 h-4 w-4 shrink-0 text-sky-300" /> برای استفاده، اشتراک حرفه‌ای و اشتراک ربات لازم است؛ در صفحه اشتراک می‌توانید هر دو را با هم انتخاب کنید.</p>
               </div>
             </div>
           </div>
@@ -100,11 +100,11 @@ export default function TradingBotPage() {
         <section className="rounded-2xl border border-white/[0.08] bg-[#0b141e] p-4 sm:p-6">
           <h2 className="text-base font-black text-white">فرایند استفاده از ربات</h2>
           <ol className="mt-3 grid gap-3 text-xs leading-7 text-slate-300 sm:grid-cols-3">
-            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">با حساب کاربری وارد شوید و اشتراک حرفه‌ای را فعال کنید؛ سپس اشتراک یک‌ماهه ربات را جداگانه فعال کنید. این اشتراک در حال حاضر با تخفیف ۱۰۰٪ رایگان است.</p></li>
-            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">کلید API را با حداقل مجوز READ متصل کنید؛ کلید معامله و برداشت خارجی لازم نیست.</p></li>
+            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">اگر اشتراک حرفه‌ای ندارید، یکی از پلن‌ها را انتخاب کنید و ربات را به همان سفارش اضافه کنید؛ اگر دارید، ربات را جداگانه انتخاب کنید. اشتراک ربات در حال حاضر با تخفیف ۱۰۰٪ رایگان است.</p></li>
+            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">حساب نوبیتکس را با دسترسی محدود به مشاهده موجودی و موقعیت‌ها متصل کنید؛ ربات اجازه برداشت وجه ندارد.</p></li>
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۳. پایش و ارزیابی</b><p className="mt-1 text-slate-400">نمادها و ریسک را تنظیم کنید و نتایج را در حساب آزمایشی و دفتر رویداد بررسی کنید.</p></li>
           </ol>
-          <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-6 text-amber-100/70">هشدار ریسک: این ابزار توصیه مالی یا تضمین سود نیست. بازار تعهدی می‌تواند به زیان سریع و لیکوئیدشدن منجر شود. در این نسخه فقط محیط شبیه‌سازی فعال است و هیچ سفارش واقعی از ربات ارسال نمی‌شود.</p>
+          <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-6 text-amber-100/70">هشدار ریسک: این ابزار توصیه مالی یا تضمین سود نیست. بازار تعهدی می‌تواند به زیان سریع و لیکوئیدشدن منجر شود. در این نسخه فقط حساب آزمایشی فعال است و هیچ سفارش واقعی از ربات ارسال نمی‌شود.</p>
         </section>
 
         </TradingBotPageExperience>
