@@ -571,6 +571,10 @@ export function TradingBotPanel() {
       token ? { Authorization: `Bearer ${token}` } : {},
     [token]
   );
+  const paperSessionId = paperSession?.id ?? null;
+  const paperSessionActive = paperSession?.status === "active";
+  const hasWalletTransferPermission =
+    connection?.connected === true && connection.permissions?.includes("WALLET_TRANSFER") === true;
 
   const loadWallets = useCallback(async () => {
     if (!token) return;
@@ -592,8 +596,8 @@ export function TradingBotPanel() {
     }
   }, [token, authHeaders]);
 
-  const loadTransferHistory = useCallback(async () => {
-    if (!token || !connection?.connected || !connection.permissions?.includes("WALLET_TRANSFER")) {
+  const loadTransferHistory = useCallback(async (hasPermission: boolean) => {
+    if (!token || !hasPermission) {
       setTransferHistory([]);
       setTransferEnabled(false);
       setTransferPendingReconciliation(false);
@@ -618,7 +622,7 @@ export function TradingBotPanel() {
     } finally {
       setTransferHistoryLoading(false);
     }
-  }, [token, authHeaders, connection?.connected, connection?.permissions?.join(",")]);
+  }, [token, authHeaders]);
 
   const loadPositions = useCallback(async () => {
     if (!token) return;
@@ -642,7 +646,22 @@ export function TradingBotPanel() {
       const response = await fetch(`${API_URL}/trading-bot/paper/session`, { headers: authHeaders, cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setPaperSession(payload.session && typeof payload.session === "object" ? payload.session as PaperSession : null);
+      const nextSession = payload.session && typeof payload.session === "object" ? payload.session as PaperSession : null;
+      setPaperSession(nextSession);
+      if (!nextSession) {
+        setPaperPositions([]);
+        setPaperEvents([]);
+        setPaperCostEvents([]);
+        setPaperCostSummary(null);
+        setPaperReport(null);
+        setPaperOpportunities(null);
+        setPaperRiskSettings(null);
+        setPaperExecutionCosts(null);
+        setPaperDailyRisk(null);
+        setPaperExecutionCostDraft({ fee_pct: "", exit_slippage_pct: "" });
+        setPaperRiskSettingsPersisted(false);
+        setPaperRiskPreview(null);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت وضعیت حساب آزمایشی انجام نشد.");
     } finally {
@@ -651,7 +670,7 @@ export function TradingBotPanel() {
   }, [token, authHeaders]);
 
   const loadPaperRiskSettings = useCallback(async () => {
-    if (!token || !paperSession || paperSession.status !== "active") return;
+    if (!token || !paperSessionId || !paperSessionActive) return;
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/risk-settings`, { headers: authHeaders, cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
@@ -673,19 +692,19 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت تنظیمات ریسک انجام نشد.");
     }
-  }, [token, authHeaders, paperSession?.id, paperSession?.status]);
+  }, [token, authHeaders, paperSessionId, paperSessionActive]);
 
   const loadPaperDailyRisk = useCallback(async () => {
-    if (!token || !paperSession) return;
+    if (!token || !paperSessionId) return;
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/risk-status?session_id=${paperSession.id}`, { headers: authHeaders, cache: "no-store" });
+      const response = await fetch(`${API_URL}/trading-bot/paper/risk-status?session_id=${paperSessionId}`, { headers: authHeaders, cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setPaperDailyRisk(payload.daily_risk as PaperDailyRiskStatus);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت وضعیت ریسک روزانه انجام نشد.");
     }
-  }, [token, authHeaders, paperSession?.id]);
+  }, [token, authHeaders, paperSessionId]);
 
   const setPaperAutoEntry = async (active: boolean) => {
     if (!token || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving) return;
@@ -752,7 +771,7 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت فرض هزینه اجرا انجام نشد.");
     }
-  }, [token, authHeaders, paperSession?.id, paperSession?.status]);
+  }, [token, authHeaders, paperSessionId, paperSessionActive]);
 
   const savePaperExecutionCosts = async () => {
     if (!token || !paperSession || paperSession.status !== "active" || paperExecutionCostSaving) return;
@@ -905,10 +924,10 @@ export function TradingBotPanel() {
   };
 
   const loadPaperPositions = useCallback(async () => {
-    if (!token || !paperSession) return;
+    if (!token || !paperSessionId) return;
     setPaperPositionsLoading(true);
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${paperSession.id}&limit=50`, { headers: authHeaders, cache: "no-store" });
+      const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=50`, { headers: authHeaders, cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setPaperPositions(Array.isArray(payload.positions) ? payload.positions : []);
@@ -917,13 +936,13 @@ export function TradingBotPanel() {
     } finally {
       setPaperPositionsLoading(false);
     }
-  }, [token, authHeaders, paperSession]);
+  }, [token, authHeaders, paperSessionId]);
 
   const loadPaperEvents = useCallback(async () => {
-    if (!token || !paperSession) return;
+    if (!token || !paperSessionId) return;
     setPaperEventsLoading(true);
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/events?session_id=${paperSession.id}&limit=30`, {
+      const response = await fetch(`${API_URL}/trading-bot/paper/events?session_id=${paperSessionId}&limit=30`, {
         headers: authHeaders,
         cache: "no-store",
       });
@@ -935,13 +954,13 @@ export function TradingBotPanel() {
     } finally {
       setPaperEventsLoading(false);
     }
-  }, [token, authHeaders, paperSession]);
+  }, [token, authHeaders, paperSessionId]);
 
   const loadPaperCostEvents = useCallback(async () => {
-    if (!token || !paperSession) return;
+    if (!token || !paperSessionId) return;
     setPaperCostEventsLoading(true);
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSession.id}&limit=50`, {
+      const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSessionId}&limit=50`, {
         headers: authHeaders,
         cache: "no-store",
       });
@@ -954,13 +973,13 @@ export function TradingBotPanel() {
     } finally {
       setPaperCostEventsLoading(false);
     }
-  }, [token, authHeaders, paperSession]);
+  }, [token, authHeaders, paperSessionId]);
 
   const loadPaperReport = useCallback(async () => {
-    if (!token || !paperSession) return;
+    if (!token || !paperSessionId) return;
     setPaperReportLoading(true);
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/report?session_id=${paperSession.id}`, {
+      const response = await fetch(`${API_URL}/trading-bot/paper/report?session_id=${paperSessionId}`, {
         headers: authHeaders,
         cache: "no-store",
       });
@@ -972,7 +991,7 @@ export function TradingBotPanel() {
     } finally {
       setPaperReportLoading(false);
     }
-  }, [token, authHeaders, paperSession]);
+  }, [token, authHeaders, paperSessionId]);
 
   const startPaperSession = async () => {
     if (!token) return;
@@ -1088,21 +1107,39 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       const current = payload.connection as Connection;
       setConnection(current);
-      if (!current?.connected) { setWallets([]); setWalletTotals(null); setAccountValueChange(null); }
+      if (current?.connected) {
+        void loadWallets();
+        void loadPositions();
+        void loadTransferHistory(current.permissions?.includes("WALLET_TRANSFER") === true);
+      } else {
+        setWallets([]);
+        setWalletTotals(null);
+        setAccountValueChange(null);
+        setPositions([]);
+        void loadTransferHistory(false);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت وضعیت اتصال انجام نشد.");
     } finally {
       setLoading(false);
     }
-  }, [token, authHeaders]);
+  }, [token, authHeaders, loadWallets, loadPositions, loadTransferHistory]);
 
   useEffect(() => {
-    void loadConnection();
-    void loadPaperSession();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      void loadConnection();
+      void loadPaperSession();
+    });
+    return () => { cancelled = true; };
   }, [loadConnection, loadPaperSession]);
 
   useEffect(() => {
-    if (paperSession) {
+    if (!paperSessionId) return;
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
       void loadPaperPositions();
       void loadPaperEvents();
       void loadPaperCostEvents();
@@ -1110,35 +1147,15 @@ export function TradingBotPanel() {
       void loadPaperRiskSettings();
       void loadPaperExecutionCosts();
       void loadPaperDailyRisk();
-    } else {
-      setPaperPositions([]);
-      setPaperReport(null);
-      setPaperRiskSettings(null);
-      setPaperExecutionCosts(null);
-      setPaperDailyRisk(null);
-      setPaperExecutionCostDraft({ fee_pct: "", exit_slippage_pct: "" });
-      setPaperRiskSettingsPersisted(false);
-      setPaperRiskPreview(null);
-    }
-  }, [paperSession?.id, loadPaperPositions, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
+    });
+    return () => { cancelled = true; };
+  }, [paperSessionId, loadPaperPositions, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
 
   useEffect(() => {
-    if (!paperSession) {
-      setPaperEvents([]);
-      return;
-    }
+    if (!paperSessionId) return;
     const timer = window.setInterval(() => { void loadPaperEvents(); void loadPaperCostEvents(); }, 15000);
     return () => window.clearInterval(timer);
-  }, [paperSession?.id, loadPaperEvents, loadPaperCostEvents]);
-
-  useEffect(() => {
-    if (connection?.connected) void loadWallets();
-  }, [connection?.connected, loadWallets]);
-
-  useEffect(() => {
-    if (!connection?.connected) return;
-    void loadPositions();
-  }, [connection?.connected, loadPositions]);
+  }, [paperSessionId, loadPaperEvents, loadPaperCostEvents]);
 
   const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1166,7 +1183,11 @@ export function TradingBotPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setConnection(payload.connection as Connection);
+      const connected = payload.connection as Connection;
+      setConnection(connected);
+      void loadWallets();
+      void loadPositions();
+      void loadTransferHistory(connected.permissions?.includes("WALLET_TRANSFER") === true);
       setPublicKey("");
       setWallets([]);
       setWalletTotals(null);
@@ -1198,7 +1219,9 @@ export function TradingBotPanel() {
       setConnection(payload.connection as Connection);
       setWallets([]);
       setWalletTotals(null);
+      setPositions([]);
       setMarginMarkets([]);
+      void loadTransferHistory(false);
       setPrivateKey("");
       setPublicKey("");
       setNotice("اتصال قطع شد و اطلاعات کلید از رکورد فعال پاک شد.");
@@ -1258,7 +1281,7 @@ export function TradingBotPanel() {
         if (ambiguous) {
           setTransferPendingReconciliation(true);
           setNotice("نتیجه انتقال هنوز قطعی نیست. موجودی هر دو کیف‌پول را بررسی کنید و درخواست را تکرار نکنید.");
-          void loadTransferHistory();
+          void loadTransferHistory(hasWalletTransferPermission);
           void loadWallets();
           return;
         }
@@ -1272,27 +1295,17 @@ export function TradingBotPanel() {
       setTransferConfirmed(false);
       setTransferConfirmationPhrase("");
       setNotice("نوبیتکس انتقال داخلی را پذیرفت. برای تطبیق نهایی، موجودی هر دو کیف‌پول را تازه‌سازی کنید.");
-      await Promise.all([loadTransferHistory(), loadWallets()]);
-    } catch (err) {
+      await Promise.all([loadTransferHistory(hasWalletTransferPermission), loadWallets()]);
+    } catch {
       // A browser/network failure after dispatch is ambiguous: retain the same
       // idempotency key and block new transfers until history is reconciled.
       setTransferPendingReconciliation(true);
       setNotice("ارتباط هنگام انتقال قطع شد؛ نتیجه نامشخص است. درخواست را دوباره ارسال نکنید و موجودی/تاریخچه را بررسی کنید.");
-      void loadTransferHistory();
+      void loadTransferHistory(hasWalletTransferPermission);
     } finally {
       setTransferLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (connection?.connected && connection.permissions?.includes("WALLET_TRANSFER")) {
-      void loadTransferHistory();
-    } else {
-      setTransferHistory([]);
-      setTransferPendingReconciliation(false);
-      setTransferIdempotencyKey(null);
-    }
-  }, [connection?.connected, connection?.permissions?.join(","), loadTransferHistory]);
 
   const groupedWallets = useMemo(() => ({
     spot: wallets.filter((wallet) => wallet.type === "spot"),
@@ -1513,7 +1526,7 @@ export function TradingBotPanel() {
                   <div className="border-t border-white/[0.07] pt-2">
                     <div className="mb-2 flex items-center justify-between">
                       <span className="text-[9px] font-semibold text-slate-300">تاریخچه انتقال‌ها</span>
-                      <button type="button" onClick={() => void loadTransferHistory()} disabled={transferHistoryLoading} className="text-[9px] text-slate-400 hover:text-white">بروزرسانی</button>
+                      <button type="button" onClick={() => void loadTransferHistory(hasWalletTransferPermission)} disabled={transferHistoryLoading} className="text-[9px] text-slate-400 hover:text-white">بروزرسانی</button>
                     </div>
                     {transferHistory.length === 0
                       ? <p className="text-[9px] text-slate-500">هنوز انتقالی ثبت نشده است.</p>
