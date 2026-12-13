@@ -1300,7 +1300,7 @@ export function TradingBotPanel() {
   }), [wallets]);
 
   return (
-    <section className="space-y-4 sm:space-y-5" dir="rtl">
+    <section data-trading-bot="true" className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
       <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-[#101d28] p-4 sm:p-6">
         <div className="pointer-events-none absolute -left-12 -top-16 h-44 w-44 rounded-full border border-[#d6ad60]/10" />
         <div className="relative flex items-start gap-3">
@@ -1331,6 +1331,52 @@ export function TradingBotPanel() {
           <span>{notice}</span>
         </div>
       )}
+
+      <div className="tm-bot-overview">
+        <div className="tm-bot-overview-head">
+          <div>
+            <p className="tm-bot-eyebrow">مرکز کنترل تریدمون</p>
+            <h3 className="tm-bot-overview-title">وضعیت ربات در یک نگاه</h3>
+            <p className="tm-bot-overview-copy">
+              {connection?.connected
+                ? paperSession?.status === "active"
+                  ? "حساب متصل است و محیط شبیه‌سازی آماده بررسی فرصت‌هاست."
+                  : "حساب نوبیتکس متصل است؛ برای شروع، نشست آزمایشی را از بخش مدیریت ربات فعال کنید."
+                : "برای دیدن موجودی و بررسی شرایط حساب، ابتدا اتصال امن نوبیتکس را انجام دهید."}
+            </p>
+          </div>
+          <span className={`tm-bot-status ${connection?.connected ? "is-connected" : "is-disconnected"}`}>
+            <span className="tm-bot-status-dot" />
+            {connection?.connected ? "نوبیتکس متصل" : "حساب متصل نیست"}
+          </span>
+        </div>
+        <div className="tm-bot-overview-grid">
+          <div className="tm-bot-metric">
+            <span className="tm-bot-metric-label">ارزش تقریبی کل دارایی</span>
+            <strong className="tm-bot-metric-value" dir="ltr">
+              {walletTotals ? `${displayAmount(walletTotals.total, 0)} تومان` : "—"}
+            </strong>
+            <span className="tm-bot-metric-hint">{wallets.length ? `${wallets.length} ردیف موجودی از نوبیتکس` : "پس از دریافت موجودی نمایش داده می‌شود"}</span>
+          </div>
+          <div className="tm-bot-metric">
+            <span className="tm-bot-metric-label">وضعیت محیط ربات</span>
+            <strong className="tm-bot-metric-value">{paperSession?.status === "active" ? "شبیه‌سازی فعال" : paperSession?.status === "stopped" ? "نشست متوقف" : "هنوز شروع نشده"}</strong>
+            <span className="tm-bot-metric-hint">معامله واقعی و برداشت غیرفعال است</span>
+          </div>
+          <div className="tm-bot-metric">
+            <span className="tm-bot-metric-label">موقعیت‌های تعهدی نوبیتکس</span>
+            <strong className="tm-bot-metric-value">{positions.length.toLocaleString("fa-IR")}</strong>
+            <span className="tm-bot-metric-hint">اطلاعات فقط‌خواندنی حساب</span>
+          </div>
+        </div>
+        <div className="tm-bot-overview-actions">
+          <p>{connection?.connected ? "اطلاعات حساب فقط هنگام درخواست شما تازه‌سازی می‌شود." : "اتصال فقط‌خواندنی برای مشاهده امن اطلاعات کافی است."}</p>
+          <Button type="button" onClick={() => void loadWallets()} disabled={!connection?.connected || walletLoading} variant="outline" className="tm-bot-refresh">
+            {walletLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            به‌روزرسانی موجودی
+          </Button>
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
