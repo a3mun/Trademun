@@ -15,8 +15,7 @@ from sqlmodel import Session, select
 
 from api.config import settings
 from api.models import TradingBotPaperEvent, TradingBotPaperSession, User
-from services.nobitex_margin_market_catalog import fetch_margin_market_catalog
-from services.trading_bot_provider_registry import build_exchange_client_for_user
+from services.nobitex_margin_market_catalog import fetch_public_margin_market_catalog
 from services.trading_bot_opportunity_preferences import (
     OpportunityPreferencesError,
     available_nobitex_margin_symbols,
@@ -118,11 +117,8 @@ def process_background_opportunity_scans(
 
     for row, config, _last_scan in batch:
         try:
-            market_client = build_exchange_client_for_user(
-                db, user_id=row.user_id, provider="nobitex"
-            )
             markets = available_nobitex_margin_symbols(
-                fetch_margin_market_catalog(market_client, cache_key=row.user_id)
+                fetch_public_margin_market_catalog()
             )
             market_by_symbol = {
                 item["symbol"]: item for item in markets if isinstance(item, dict)
