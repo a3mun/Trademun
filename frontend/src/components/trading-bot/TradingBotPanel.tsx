@@ -746,8 +746,12 @@ export function TradingBotPanel() {
     }
   }, [token, authHeaders, paperSessionId]);
 
-  const setPaperAutoEntry = async (active: boolean) => {
+  const setPaperAutoEntry = async (active: boolean, confirmed = false) => {
     if (!token || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving) return;
+    if (!confirmed) {
+      setConfirmation({ title: active ? "فعال‌سازی ورود خودکار آزمایشی" : "غیرفعال‌سازی ورود خودکار", description: active ? "در صورت فعال بودن workerهای لازم، ربات می‌تواند فرصت‌های معتبر را بدون تأیید جداگانه هر موقعیت در حساب Paper ثبت کند. این گزینه هیچ سفارش واقعی ارسال نمی‌کند و همچنان محدودیت‌های ریسک اعمال می‌شوند." : "ورودهای خودکار جدید غیرفعال می‌شوند؛ مدیریت موقعیت‌های آزمایشی باز ادامه دارد.", confirmLabel: active ? "فعال‌سازی ورود خودکار" : "غیرفعال‌سازی", onConfirm: async () => { setConfirmation(null); await setPaperAutoEntry(active, true); } });
+      return;
+    }
     if (active && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active)) {
       setError("برای فعال‌سازی ورود خودکار، اتصال READ، تنظیمات ریسک و فرض هزینه ذخیره‌شده لازم است و کلید توقف باید خاموش باشد.");
       return;
@@ -773,8 +777,12 @@ export function TradingBotPanel() {
     }
   };
 
-  const setPaperKillSwitch = async (active: boolean) => {
+  const setPaperKillSwitch = async (active: boolean, confirmed = false) => {
     if (!token || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving) return;
+    if (!confirmed) {
+      setConfirmation({ title: active ? "توقف ورودهای جدید" : "ادامه ورودهای جدید", description: active ? "ثبت موقعیت‌های جدید در حساب آزمایشی متوقف می‌شود؛ موقعیت‌های باز همچنان طبق قواعد مدیریت می‌شوند." : "کلید توقف برداشته می‌شود و ورودهای دستی دوباره امکان‌پذیر خواهند بود؛ محدودیت‌های ریسک پابرجا هستند.", confirmLabel: active ? "توقف ورودهای جدید" : "ادامه ورودها", onConfirm: async () => { setConfirmation(null); await setPaperKillSwitch(active, true); } });
+      return;
+    }
     setPaperKillSwitchSaving(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/kill-switch`, {
@@ -1316,7 +1324,7 @@ export function TradingBotPanel() {
     }
   };
 
-  const handleWalletTransfer = async () => {
+  const handleWalletTransfer = async (confirmed = false) => {
     if (!token || !connection?.permissions?.includes("WALLET_TRANSFER")) {
       setError("برای انتقال داخلی باید مجوز WALLET_TRANSFER روی کلید نوبیتکس فعال باشد.");
       return;
@@ -1332,6 +1340,10 @@ export function TradingBotPanel() {
     }
     if (!transferConfirmed || transferConfirmationPhrase.trim() !== "انتقال داخلی") {
       setError("تأیید انتقال و عبارت «انتقال داخلی» الزامی است.");
+      return;
+    }
+    if (!confirmed) {
+      setConfirmation({ title: "تأیید نهایی انتقال داخلی", description: `انتقال ${normalizedAmount} USDT از کیف‌پول ${transferSource === "spot" ? "اسپات" : "تعهدی"} به کیف‌پول ${transferSource === "spot" ? "تعهدی" : "اسپات"} انجام می‌شود. انتقال فقط بین کیف‌پول‌های خود حساب نوبیتکس است، برداشت خارجی نیست؛ با این حال موجودی قابل‌استفاده را تغییر می‌دهد. در صورت نامشخص بودن نتیجه، انتقال مجدد انجام ندهید تا تطبیق شود.`, confirmLabel: "تأیید انتقال", onConfirm: async () => { setConfirmation(null); await handleWalletTransfer(true); } });
       return;
     }
     const idempotencyKey = transferIdempotencyKey || crypto.randomUUID();
