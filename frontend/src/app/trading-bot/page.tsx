@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Activity, ArrowLeft, Bot, LockKeyhole, ShieldCheck, Wallet } from "lucide-react";
 import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
 import { TradingBotAccessGate } from "@/components/trading-bot/TradingBotAccessGate";
 
 const SITE_URL = "https://trademun.ir";
@@ -114,6 +115,7 @@ export default function TradingBotPage() {
           <TradingBotAccessGate />
         </section>
       </main>
+      <Footer />
     </div>
   );
 }
