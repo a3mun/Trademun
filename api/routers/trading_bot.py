@@ -55,6 +55,9 @@ from services.trading_bot_paper_entry_guard import PaperEntryGuardError
 from services.trading_bot_paper_engine import PaperTradeError
 from services.trading_bot_paper_orderbook import PaperOrderBookError
 from services.trading_bot_opportunity_preferences import (
+    MAX_CUSTOM_SYMBOLS,
+    MAX_SELECTED_SYMBOLS,
+    REQUIRED_SYMBOLS,
     OpportunityPreferencesError,
     available_nobitex_margin_symbols,
     default_opportunity_preferences,
@@ -1083,7 +1086,9 @@ def get_paper_market_universe(
         "provider": "nobitex",
         "quote_currency": "USDT",
         "markets": markets,
-        "maximum_selected_symbols": 10,
+        "required_symbols": list(REQUIRED_SYMBOLS),
+        "maximum_custom_symbols": MAX_CUSTOM_SYMBOLS,
+        "maximum_selected_symbols": MAX_SELECTED_SYMBOLS,
         "execution_authorized": False,
     }
 
@@ -1120,6 +1125,9 @@ def get_paper_opportunity_preferences(
         "ok": True,
         "session_id": row.id,
         "available_markets": markets,
+        "required_symbols": list(REQUIRED_SYMBOLS),
+        "maximum_custom_symbols": MAX_CUSTOM_SYMBOLS,
+        "maximum_selected_symbols": MAX_SELECTED_SYMBOLS,
         "preferences": preferences,
         "background_scan_enabled": config.get("opportunity_background_scan_enabled") is True,
         "background_scan_worker_enabled": settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED,
