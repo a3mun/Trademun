@@ -261,7 +261,8 @@ export default function SubscriptionPage() {
     if (requestedProduct === "trading_bot_1_month") setSelectedPlan(requestedProduct);
     loadPlans();
 
-    if (getUser()?.is_admin) setBaseSubscriptionActive(true);
+    const isAdmin = getUser()?.is_admin === true;
+    if (isAdmin) setBaseSubscriptionActive(true);
     if (token) {
       fetch(apiUrl + "/subscription/my", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
         .then(async (response) => {
@@ -271,7 +272,7 @@ export default function SubscriptionPage() {
           const now = Date.now();
           const baseStart = base?.start_date ? new Date(base.start_date).getTime() : 0;
           const baseEnd = base?.end_date ? new Date(base.end_date).getTime() : 0;
-          setBaseSubscriptionActive(Boolean(base?.status === "active" && base?.plan !== "free" && (!baseStart || baseStart <= now) && baseEnd > now));
+          setBaseSubscriptionActive(isAdmin || Boolean(base?.status === "active" && base?.plan !== "free" && (!baseStart || baseStart <= now) && baseEnd > now));
           const bot = payload?.trading_bot_subscription;
           setBotSubscriptionActive(bot?.active === true);
           setBotSubscriptionEnd(typeof bot?.end_date === "string" ? bot.end_date : null);
@@ -385,9 +386,16 @@ export default function SubscriptionPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(
-          data?.detail || "پرداخت یا ثبت درخواست با خطا مواجه شد."
-        );
+        const code = typeof data?.detail === "string" ? data.detail : "";
+        const paymentMessages: Record<string, string> = {
+          base_subscription_required: "برای فعال‌سازی ربات، ابتدا اشتراک حرفه‌ای تریدمون را تهیه کنید.",
+          bot_subscription_already_active: "اشتراک ربات شما در حال حاضر فعال است.",
+          bot_subscription_already_reserved: "تمدید اشتراک ربات از قبل ثبت شده است.",
+          pending_payment_request_exists: "یک درخواست پرداخت در حال بررسی دارید؛ ابتدا وضعیت همان درخواست را پیگیری کنید.",
+          plan_requires_payment: "قیمت این اشتراک تغییر کرده است؛ صفحه را تازه‌سازی کنید و روش پرداخت را انتخاب کنید.",
+          free_plan_use_activation_endpoint: "این اشتراک رایگان است و باید بدون ورود به درگاه فعال شود؛ صفحه را تازه‌سازی کنید.",
+        };
+        throw new Error(paymentMessages[code] || code || "پرداخت یا ثبت درخواست با خطا مواجه شد.");
       }
 
       if (!isZeroPrice && paymentMethod === "zibal" && data.payment_url) {
