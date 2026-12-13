@@ -92,6 +92,7 @@ def value_wallet_snapshot(
     active_totals_usdt = {"spot": Decimal("0"), "margin": Decimal("0")}
     usdt_toman = _market_price_toman("usdt")
     unknown_value_exists = False
+    unknown_value_by_wallet = {"spot": False, "margin": False}
 
     for original in wallets:
         currency = str(original.get("currency") or "").strip().lower()
@@ -108,6 +109,7 @@ def value_wallet_snapshot(
         rate = Decimal("0.1") if currency == "rls" else _market_price_toman(currency)
         if rate is None or rate <= 0:
             unknown_value_exists = True
+            unknown_value_by_wallet[wallet_type] = True
             continue
 
         total_value = total * rate
@@ -149,6 +151,8 @@ def value_wallet_snapshot(
         "spot_active_usdt": format(active_totals_usdt["spot"], "f") if usdt_toman else None,
         "margin_active_usdt": format(active_totals_usdt["margin"], "f") if usdt_toman else None,
         "total_active_usdt": format(active_totals_usdt["spot"] + active_totals_usdt["margin"], "f") if usdt_toman else None,
+        "margin_usdt_valuation_complete": "false" if usdt_toman is None or unknown_value_by_wallet["margin"] else "true",
+        "spot_usdt_valuation_complete": "false" if usdt_toman is None or unknown_value_by_wallet["spot"] else "true",
         "usdt_valuation_complete": "false" if usdt_toman is None or unknown_value_exists else "true",
         "valuation_complete": "false" if unknown_value_exists else "true",
     }
