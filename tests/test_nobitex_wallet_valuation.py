@@ -54,3 +54,26 @@ def test_unknown_market_price_is_not_guessed_or_added_to_totals(monkeypatch):
     assert visible == []
     assert totals["total"] == "0"
     assert totals["valuation_complete"] == "false"
+
+
+
+def test_wallet_valuation_exposes_active_usdt_total_without_guessing(monkeypatch):
+    valuation.clear_wallet_price_cache()
+    payloads = {
+        "rls": {"status": "ok", "stats": {"usdt-rls": {"latest": "1000000"}}},
+        "usdt": {"status": "ok", "stats": {"btc-usdt": {"latest": "60000"}}},
+    }
+    monkeypatch.setattr(
+        "core.nobitex_fetcher._get",
+        lambda url, params=None: payloads.get(params["dstCurrency"], {"status": "ok", "stats": {}}),
+    )
+    rows = [
+        {"currency": "usdt", "type": "spot", "active_balance": "100", "blocked_balance": "20", "total_balance": "120"},
+        {"currency": "btc", "type": "margin", "active_balance": "0.01", "blocked_balance": "0.005", "total_balance": "0.015"},
+    ]
+    visible, totals = valuation.value_wallet_snapshot(rows)
+    assert totals["spot_active_usdt"] == "100"
+    assert totals["margin_active_usdt"] == "600"
+    assert totals["total_active_usdt"] == "700"
+    assert totals["total_usdt"] == "1020"
+    assert visible[0]["active_value_usdt"] == "100"
