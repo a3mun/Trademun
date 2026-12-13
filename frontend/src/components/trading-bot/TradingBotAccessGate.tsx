@@ -9,7 +9,7 @@ import { TradingBotPanel } from "@/components/trading-bot/TradingBotPanel";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 type GateState = "loading" | "guest" | "subscription_required" | "ready" | "error";
 
-export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready: boolean) => void }) {
+export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready: boolean, resolved: boolean) => void }) {
   const [state, setState] = useState<GateState>("loading");
   const [expiry, setExpiry] = useState<string | null>(null);
 
@@ -30,8 +30,12 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         setState("guest");
+        return;
+      }
+      if (response.status === 403) {
+        setState("subscription_required");
         return;
       }
       if (!response.ok) throw new Error("subscription_status_unavailable");
@@ -57,7 +61,7 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
   }, []);
 
   useEffect(() => {
-    onReadyChange?.(state === "ready");
+    onReadyChange?.(state === "ready", state !== "loading");
   }, [state, onReadyChange]);
 
   useEffect(() => {
