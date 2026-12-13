@@ -99,7 +99,6 @@ export function TradingBotAccessGate() {
         {state === "error" && <button type="button" onClick={() => void checkAccess()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">تلاش دوباره <RefreshCw className="h-4 w-4" /></button>}
         <Link href="/dashboard" className="inline-flex h-10 items-center rounded-xl border border-white/10 px-5 text-xs font-bold text-slate-200 hover:bg-white/[0.05]">حساب کاربری</Link>
       </div>
-      {state === "ready" && <p className="mt-3 text-[10px] text-emerald-300"><CheckCircle2 className="ml-1 inline h-3 w-3" /> دسترسی تأیید شد</p>}
     </section>
   );
 }
