@@ -15,7 +15,7 @@ from sqlmodel import Session
 from api.auth import get_current_user
 from api.config import settings
 from api.database import get_session
-from api.deps import rate_limit, rate_limit_for
+from api.deps import rate_limit, rate_limit_for, require_admin
 from api.models import User
 from services.nobitex_api_key_client import NobitexApiKeyError, NobitexTransferOutcomeUnknown
 from services.trading_bot_credential_crypto import CredentialEncryptionError
@@ -1048,9 +1048,10 @@ def stop_user_paper_session(
 def get_historical_signal_benchmark(
     request: Request,
     response: Response,
+    _admin=Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    """Expose aggregate-only verified signal statistics; no individual rows or PII."""
+    """Expose aggregate-only verified signal statistics to authenticated admins only."""
     rate_limit_for(
         request,
         "trading_bot_historical_benchmark_ip",
@@ -1216,6 +1217,7 @@ def get_paper_opportunities(
     signal_report, historical_benchmark_source = load_opportunity_signal_report(
         session,
         remote_url=settings.TRADING_BOT_BENCHMARK_URL,
+        api_key=settings.TRADING_BOT_BENCHMARK_API_KEY or settings.ADMIN_API_KEY,
     )
     report_meta = signal_report.get("meta", {}) if isinstance(signal_report, dict) else {}
     historical_sample_size = int(report_meta.get("sample_size") or 0)
