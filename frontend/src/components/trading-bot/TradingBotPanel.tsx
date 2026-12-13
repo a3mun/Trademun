@@ -219,7 +219,6 @@ type PaperOpportunity = {
     profit_factor: number | null;
     max_drawdown_r: number | null;
     shrunk_win_rate_pct: number | null;
-    sample_sufficient: boolean;
   };
   execution_authorized: false;
 };
