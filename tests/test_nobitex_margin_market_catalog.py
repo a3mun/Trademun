@@ -248,7 +248,7 @@ def test_authenticated_fetch_uses_read_scoped_client_for_both_margin_endpoints()
             raise AssertionError(f"unexpected endpoint: {path}")
 
     client = ReadClient()
-    catalog = fetch_margin_market_catalog(client)
+    catalog = fetch_margin_market_catalog(client, cache_key="user-7")
 
     assert client.calls == [
         ("GET", "/margin/markets/list"),
@@ -256,3 +256,28 @@ def test_authenticated_fetch_uses_read_scoped_client_for_both_margin_endpoints()
     ]
     assert catalog["source"] == "nobitex_margin_public_api"
     assert catalog["markets_count"] == 4
+
+
+
+def test_authenticated_fetch_caches_market_metadata_per_account():
+    class ReadClient:
+        def __init__(self):
+            self.calls = []
+
+        def read(self, method, path):
+            self.calls.append((method, path))
+            return market_payload() if path == "/margin/markets/list" else pool_payload()
+
+    clear_market_catalog_cache()
+    first_client = ReadClient()
+    second_client = ReadClient()
+
+    first = fetch_margin_market_catalog(first_client, cache_key=707)
+    cached = fetch_margin_market_catalog(second_client, cache_key=707)
+    other_user = fetch_margin_market_catalog(second_client, cache_key=808)
+
+    assert first is cached
+    assert len(first_client.calls) == 2
+    assert len(second_client.calls) == 2
+    assert other_user is not first
+    clear_market_catalog_cache()
