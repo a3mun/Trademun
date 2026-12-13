@@ -1012,7 +1012,7 @@ export function TradingBotPanel() {
     setPaperOpportunityLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/opportunities?risk_profile=aggressive`, {
+      const response = await fetch(`${API_URL}/trading-bot/paper/opportunities`, {
         headers: authHeaders,
         cache: "no-store",
       });
@@ -1709,7 +1709,7 @@ export function TradingBotPanel() {
                   <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(!paperDailyRisk?.paper_auto_entry_enabled)} disabled={paperAutoEntrySaving || (!paperDailyRisk?.paper_auto_entry_enabled && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active))} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار فعال · توقف" : "فعال‌سازی ورود خودکار"}</Button>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <label className="text-[9px] text-slate-400">پروفایل ریسک
+                  <label className="text-[9px] text-slate-400">پروفایل ریسک اجرایی
                     <select value={paperRiskDraft.risk_profile} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_profile: e.target.value as PaperRiskDraft["risk_profile"], max_leverage: e.target.value === "aggressive" ? 5 : 3 }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white"><option value="conservative">محافظه‌کار</option><option value="aggressive">تهاجمی</option></select>
                   </label>
                   <label className="text-[9px] text-slate-400">اهرم مجاز
