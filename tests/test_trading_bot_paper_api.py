@@ -797,7 +797,10 @@ def test_paper_cost_ledger_api_is_tenant_scoped_and_never_posts_pnl(monkeypatch)
 def test_user_can_enable_and_disable_observation_only_background_scans(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
-    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    paper = create_paper_session(
+        db, user_id=user.id, initial_equity="1000",
+        config={"mode": "paper", "execution_authorized": False},
+    )
 
     enabled = client.put(
         "/trading-bot/paper/opportunity-background-scan",
