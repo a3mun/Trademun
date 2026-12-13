@@ -26,6 +26,7 @@ def test_market_universe_requires_active_public_margin_market_and_analyzer_mappi
             market("TONUSDT", active=False),
             market("BTCIRT"),
             market("XRPUSDT", active=False),
+            market("PAXGUSDT"),
         ]
     })
     assert rows == [{"symbol": "BTCUSDT", "ticker": "BTC-USD"}]
