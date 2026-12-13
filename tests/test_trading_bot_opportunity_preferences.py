@@ -48,16 +48,17 @@ def test_default_preferences_keep_existing_nobitex_watchlist_and_paper_mode():
     assert prefs["execution_authorized"] is False
 
 
-def test_default_preferences_fail_closed_if_a_required_favourite_is_not_margin_tradeable():
+def test_default_preferences_skip_only_the_core_market_that_is_unavailable():
     available = [
         {"symbol": item, "ticker": item.replace("USDT", "-USD")}
         for item in REQUIRED_SYMBOLS[:-1]
     ]
-    with pytest.raises(OpportunityPreferencesError, match="required_favourite_margin_markets_unavailable"):
-        default_opportunity_preferences(available)
+    prefs = default_opportunity_preferences(available)
+    assert prefs["symbols"] == list(REQUIRED_SYMBOLS[:-1])
+    assert prefs["execution_authorized"] is False
 
 
-def test_preferences_validate_required_symbols_three_customs_and_workload():
+def test_preferences_validate_available_core_symbols_three_customs_and_workload():
     available_symbols = [*REQUIRED_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]
     available = [{"symbol": item, "ticker": item.replace("USDT", "-USD")} for item in available_symbols]
     base = {
@@ -71,6 +72,16 @@ def test_preferences_validate_required_symbols_three_customs_and_workload():
     assert result["strategy"] == "swing"
     assert result["analysis_risk_profile"] == "aggressive"
     assert result["execution_authorized"] is False
+
+    partial = validate_opportunity_preferences(
+        {
+            "symbols": [*REQUIRED_SYMBOLS[:-1], "XAUTUSDT"],
+            "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+            "direction": "both",
+        },
+        available_symbols=[row for row in available if row["symbol"] != REQUIRED_SYMBOLS[-1]],
+    )
+    assert partial["symbols"] == [*REQUIRED_SYMBOLS[:-1], "XAUTUSDT"]
 
     for bad in (
         {**base, "symbols": [*REQUIRED_SYMBOLS[:-1], "XAUTUSDT"]},
