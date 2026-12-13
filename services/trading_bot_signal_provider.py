@@ -78,7 +78,7 @@ def analyze_bot_symbol(
     ticker: str,
     *,
     timeframes: Iterable[str],
-    risk_profile: str = "conservative",
+    risk_profile: str = "aggressive",
     strategy: str = "swing",
 ) -> dict[str, Any]:
     """Run the existing multi-timeframe analyzer for a futures-market candidate."""
