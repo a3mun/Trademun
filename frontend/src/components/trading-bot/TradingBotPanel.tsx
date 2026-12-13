@@ -506,7 +506,7 @@ export function TradingBotPanel() {
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
   const [paperRiskSettingsPersisted, setPaperRiskSettingsPersisted] = useState(false);
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
-    risk_profile: "conservative", allocation_usdt: "100", max_margin_per_trade_usdt: "25",
+    risk_profile: "aggressive", allocation_usdt: "100", max_margin_per_trade_usdt: "25",
     risk_per_trade_pct: "1", max_daily_loss_pct: "3", max_concurrent_positions: 2,
     max_daily_trades: 5, max_leverage: 3, move_stop_to_breakeven_after_tp1: true,
   });
@@ -1012,7 +1012,7 @@ export function TradingBotPanel() {
     setPaperOpportunityLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/opportunities?risk_profile=conservative`, {
+      const response = await fetch(`${API_URL}/trading-bot/paper/opportunities?risk_profile=aggressive`, {
         headers: authHeaders,
         cache: "no-store",
       });
@@ -1982,7 +1982,7 @@ export function TradingBotPanel() {
                             {item.engine && (
                               <div className="w-full text-[10px] leading-5 text-slate-400">
                                 <span dir="ltr">
-                                  {item.engine.source_requested || "nobitex"}{item.engine.source_used && item.engine.source_used !== item.engine.source_requested ? " → " + item.engine.source_used : ""} · {item.engine.market_type || "futures"} · {item.engine.risk_profile || "conservative"} · {item.engine.strategy_used || item.engine.strategy || "swing"}
+                                  {item.engine.source_requested || "nobitex"}{item.engine.source_used && item.engine.source_used !== item.engine.source_requested ? " → " + item.engine.source_used : ""} · {item.engine.market_type || "futures"} · {item.engine.risk_profile || "aggressive"} · {item.engine.strategy_used || item.engine.strategy || "swing"}
                                 </span>
                                 <span className="mr-2" dir="ltr">
                                   {item.engine.direction || "—"} · {item.engine.signal || "—"} · score {item.engine.score ?? "—"} · ADX {item.engine.adx ?? "—"} · votes {item.engine.votes_long ?? 0}/{item.engine.votes_short ?? 0}/{item.engine.votes_neutral ?? 0}
