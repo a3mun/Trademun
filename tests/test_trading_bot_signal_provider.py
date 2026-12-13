@@ -56,7 +56,7 @@ def test_adapter_calls_existing_analyzer_for_nobitex_futures():
         source="nobitex",
         tf_list=["۱۵ دقیقه"],
         market_type="futures",
-        risk_profile="conservative",
+        risk_profile="aggressive",
         strategy="swing",
     )
     assert report["candidate_count"] == 1
