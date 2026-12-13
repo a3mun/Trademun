@@ -2191,7 +2191,7 @@ export function TradingBotPanel() {
                         : event.event_type === "paper_auto_entry_toggled" ? "تغییر ورود خودکار آزمایشی"
                         : event.event_type === "paper_kill_switch_toggled" ? "تغییر کلید توقف اضطراری"
                         : event.event_type === "paper_session_started" ? "شروع نشست آزمایشی"
-                        : event.event_type === "paper_session_stopped" ? "توقف نشست آزمایشی"
+                        : event.event_type === "paper_session_stopped" ? "توقف حساب آزمایشی"
                         : event.event_type.replace(/_/g, " ");
                       return (
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
