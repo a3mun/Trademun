@@ -10,6 +10,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 type BotSummary = {
   connected: boolean | null;
   paperActive: boolean | null;
+  scannerEnabled: boolean | null;
   loading: boolean;
 };
 
@@ -25,6 +26,7 @@ export function TradingBotDashboardCard({
   const [status, setStatus] = useState<BotSummary>({
     connected: null,
     paperActive: null,
+    scannerEnabled: null,
     loading: true,
   });
 
@@ -32,7 +34,7 @@ export function TradingBotDashboardCard({
     let cancelled = false;
     const token = getToken();
     if (!token) {
-      setStatus({ connected: false, paperActive: false, loading: false });
+      setStatus({ connected: false, paperActive: false, scannerEnabled: false, loading: false });
       return;
     }
     const headers = { Authorization: `Bearer ${token}` };
@@ -43,11 +45,17 @@ export function TradingBotDashboardCard({
       fetch(`${API_URL}/trading-bot/paper/session`, { headers, cache: "no-store" })
         .then((response) => response.ok ? response.json() : null)
         .catch(() => null),
-    ]).then(([connectionPayload, sessionPayload]) => {
+      fetch(`${API_URL}/trading-bot/paper/opportunity-preferences`, { headers, cache: "no-store" })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null),
+    ]).then(([connectionPayload, sessionPayload, preferencesPayload]) => {
       if (cancelled) return;
       setStatus({
         connected: connectionPayload ? connectionPayload?.connection?.connected === true : null,
         paperActive: sessionPayload ? sessionPayload?.session?.status === "active" : null,
+        scannerEnabled: preferencesPayload
+          ? preferencesPayload.background_scan_enabled === true && preferencesPayload.background_scan_worker_enabled === true
+          : null,
         loading: false,
       });
     });
@@ -60,11 +68,15 @@ export function TradingBotDashboardCard({
       ? "وضعیت اتصال در دسترس نیست"
       : status.connected && status.paperActive === null
         ? "وضعیت نشست شبیه‌سازی دریافت نشد"
-        : status.connected && status.paperActive
-          ? "نشست شبیه‌سازی فعال"
-          : status.connected
-            ? "حساب متصل؛ نشست آماده راه‌اندازی"
-            : "اتصال نوبیتکس انجام نشده";
+        : status.connected && status.paperActive && status.scannerEnabled === true
+          ? "پایش خودکار ربات فعال"
+          : status.connected && status.paperActive && status.scannerEnabled === false
+            ? "نشست Paper فعال · پایش خودکار خاموش"
+            : status.connected && status.paperActive
+              ? "نشست Paper فعال · وضعیت پایش نامشخص"
+              : status.connected
+                ? "حساب متصل؛ نشست آماده راه‌اندازی"
+                : "اتصال نوبیتکس انجام نشده";
   const subscriptionDate = subscriptionEndDate
     ? `تا ${new Date(subscriptionEndDate).toLocaleDateString("fa-IR")}`
     : subscriptionActive ? "اعتبار نامحدود" : "";
@@ -84,7 +96,7 @@ export function TradingBotDashboardCard({
           <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-semibold text-sky-200">فقط شبیه‌سازی</span>
         </span>
         <span className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-300">
-          {status.connected && status.paperActive
+          {status.connected && status.paperActive && status.scannerEnabled === true
             ? <CheckCircle2 className="h-3 w-3 text-emerald-300" />
             : <ShieldAlert className="h-3 w-3 text-amber-300" />}
           {botLabel}
