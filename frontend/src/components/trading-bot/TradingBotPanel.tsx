@@ -361,7 +361,6 @@ function errorText(detail: unknown): string {
     wallet_snapshot_unavailable: "دریافت موجودی کیف‌پول از نوبیتکس ناموفق بود؛ اتصال و مجوز READ را بررسی کنید.",
     position_snapshot_unavailable: "دریافت موقعیت‌های تعهدی از نوبیتکس ناموفق بود؛ دوباره تلاش کنید.",
     nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
-    paper_risk_settings_required: "ابتدا محدودیت‌های مدیریت ریسک را ذخیره کنید.",
     paper_entry_kill_switch_active: "کلید توقف ورودهای آزمایشی فعال است.",
     paper_position_already_open: "برای این نماد یک موقعیت آزمایشی باز دارید؛ ابتدا همان موقعیت را ببندید.",
     paper_position_not_open: "این موقعیت قبلاً بسته شده یا دیگر باز نیست.",
@@ -1943,7 +1942,7 @@ export function TradingBotPanel() {
                 </label>
               </div>
               <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
-                <p className="text-[10px] font-bold text-[#e2c17e]">هزینه تقریبی یک معامله کامل (باز کردن + بستن)</p>
+                <p className="text-[10px] font-bold text-[#e2c17e]">برآورد هزینه رفت‌وبرگشت (بدون لغزش ورود)</p>
                 <p className="mt-1 text-sm font-black text-white" dir="ltr">
                   {Number.isFinite(Number(paperExecutionCostDraft.fee_pct)) && Number.isFinite(Number(paperExecutionCostDraft.exit_slippage_pct))
                     ? `${(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
