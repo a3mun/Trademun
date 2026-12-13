@@ -7,7 +7,7 @@ import { TradingBotPageExperience } from "@/components/trading-bot/TradingBotPag
 
 const SITE_URL = "https://trademun.ir";
 const PAGE_URL = `${SITE_URL}/trading-bot`;
-const PAGE_DESCRIPTION = "با مرکز ربات معامله‌گر تریدمون، فرصت‌های بازار تعهدی نوبیتکس را با موتور تحلیل تریدمون پایش کنید؛ مدیریت ریسک، حساب شبیه‌سازی Paper و گزارش قابل بررسی، بدون ارسال سفارش واقعی.";
+const PAGE_DESCRIPTION = "با ربات معامله‌گر تریدمون، فرصت‌های بازار تعهدی نوبیتکس را با موتور تحلیل تریدمون بررسی کنید؛ مدیریت ریسک، معاملات آزمایشی و گزارش شفاف، بدون ارسال سفارش واقعی در نسخه فعلی.";
 
 export const metadata: Metadata = {
   title: "ربات معامله‌گر نوبیتکس | پایش هوشمند و مدیریت ریسک",
@@ -41,7 +41,7 @@ const structuredData = {
     "انتخاب ۷ نماد محبوب ثابت و افزودن حداکثر ۳ نماد دلخواه",
     "پایش تایم‌فریم‌های تحلیلی و رتبه‌بندی فرصت‌ها",
     "مدیریت سرمایه و محدودیت ریسک",
-    "حساب شبیه‌سازی Paper و دفتر رویداد قابل بررسی",
+    "حساب آزمایشی و گزارش معاملات قابل بررسی",
     "اتصال امن کلید API با مجوز خواندن",
   ],
   provider: { "@type": "Organization", name: "تریدمون", url: SITE_URL },
@@ -49,7 +49,7 @@ const structuredData = {
 
 const features = [
   { icon: Activity, title: "تحلیل بر پایه موتور تریدمون", copy: "فرصت‌ها با همان موتور تحلیل و قواعد تأیید سیگنال تریدمون بررسی می‌شوند؛ ربات سیگنال مستقل و موازی تولید نمی‌کند." },
-  { icon: Wallet, title: "مدیریت ریسک و حساب آزمایشی", copy: "سرمایه فرضی، اندازه موقعیت، اهرم، هزینه‌ها و محدودیت زیان در محیط Paper قابل ارزیابی هستند." },
+  { icon: Wallet, title: "مدیریت ریسک و حساب آزمایشی", copy: "پیش از هر تصمیم، سرمایه، اندازه موقعیت، هزینه‌ها و محدودیت زیان را در حساب آزمایشی بررسی کنید." },
   { icon: ShieldCheck, title: "کنترل و ثبت رویدادها", copy: "اتصال نوبیتکس با حداقل مجوز لازم انجام می‌شود و رویدادهای اسکن و معاملات آزمایشی برای بررسی بعدی ثبت می‌شوند." },
 ];
 
@@ -65,7 +65,7 @@ export default function TradingBotPage() {
           <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,0.7fr)] lg:items-center">
             <div>
               <p className="text-[10px] font-bold tracking-[0.18em] text-[#d6ad60]">TRADEMUN · NOBITEX</p>
-              <h1 className="mt-3 max-w-3xl text-2xl font-black leading-[1.7] text-white sm:text-4xl">مرکز پایش و شبیه‌سازی معاملات تریدمون</h1>
+              <h1 className="mt-3 max-w-3xl text-2xl font-black leading-[1.7] text-white sm:text-4xl">ربات معامله‌گر تریدمون؛ پایش فرصت‌های بازار</h1>
               <p className="mt-3 max-w-2xl text-sm leading-8 text-slate-300">{PAGE_DESCRIPTION}</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <a href="#bot-access" className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-black text-[#101827] transition-colors hover:bg-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">ورود به مرکز ربات <ArrowLeft className="h-4 w-4" /></a>
@@ -78,9 +78,9 @@ export default function TradingBotPage() {
                 <div><p className="text-sm font-bold text-white">مرکز کنترل مستقل</p><p className="mt-1 text-[10px] text-slate-400">ویژه پایش بازار تعهدی نوبیتکس</p></div>
               </div>
               <div className="mt-4 space-y-2 text-[11px] leading-6 text-slate-300">
-                <p className="flex items-start gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-emerald-300" /> حالت فعلی فقط شبیه‌سازی Paper است.</p>
+                <p className="flex items-start gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-emerald-300" /> در نسخه فعلی، معاملات فقط به‌صورت آزمایشی ثبت می‌شوند.</p>
                 <p className="flex items-start gap-2"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#e2c17e]" /> سفارش واقعی و برداشت خارجی غیرفعال‌اند.</p>
-                <p className="flex items-start gap-2"><Activity className="mt-1 h-4 w-4 shrink-0 text-sky-300" /> دسترسی عملیاتی پس از ورود و تأیید اشتراک فعال نمایش داده می‌شود.</p>
+                <p className="flex items-start gap-2"><Activity className="mt-1 h-4 w-4 shrink-0 text-sky-300" /> برای استفاده، ورود به حساب و اشتراک حرفه‌ای فعال به‌همراه اشتراک ربات لازم است.</p>
               </div>
             </div>
           </div>
@@ -100,7 +100,7 @@ export default function TradingBotPage() {
         <section className="rounded-2xl border border-white/[0.08] bg-[#0b141e] p-4 sm:p-6">
           <h2 className="text-base font-black text-white">فرایند استفاده از ربات</h2>
           <ol className="mt-3 grid gap-3 text-xs leading-7 text-slate-300 sm:grid-cols-3">
-            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">با حساب کاربری وارد شوید؛ دسترسی ربات بدون هزینه جداگانه و همراه با اشتراک فعال پنل تریدمون ارائه می‌شود.</p></li>
+            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">با حساب کاربری وارد شوید و اشتراک حرفه‌ای را فعال کنید؛ سپس اشتراک یک‌ماهه ربات را جداگانه فعال کنید. این اشتراک در حال حاضر با تخفیف ۱۰۰٪ رایگان است.</p></li>
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">کلید API را با حداقل مجوز READ متصل کنید؛ کلید معامله و برداشت خارجی لازم نیست.</p></li>
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۳. پایش و ارزیابی</b><p className="mt-1 text-slate-400">نمادها و ریسک را تنظیم کنید و نتایج را در حساب آزمایشی و دفتر رویداد بررسی کنید.</p></li>
           </ol>
