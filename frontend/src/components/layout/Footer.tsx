@@ -14,7 +14,6 @@ import {
   Info,
   HelpCircle,
   Phone,
-  Camera,
   X,
 } from "lucide-react";
 
@@ -33,7 +32,6 @@ const quickLinks = [
 const socialLinks = [
   { href: "https://t.me/trademun", label: "تلگرام", icon: Send },
   { href: "https://ble.ir/trademun", label: "بله", icon: MessageCircle },
-  { href: "https://www.instagram.com/trademun.ir/", label: "اینستاگرام", handle: "@trademun.ir", icon: Camera },
 ];
 
 // ═══════════════════════════════════════════════════════════
