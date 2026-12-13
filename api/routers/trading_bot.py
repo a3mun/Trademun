@@ -1223,7 +1223,7 @@ def set_paper_opportunity_background_scan(
         session,
         user_id=user.id,
         session_id=row.id,
-        event_type="opportunity_background_scan_toggled",
+        event_type="opportunity_scan_toggled",
         payload={
             "active": body.active,
             "scan_only": True,
