@@ -499,6 +499,8 @@ export function TradingBotPanel() {
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
+  const [newOpportunityAlert, setNewOpportunityAlert] = useState<string | null>(null);
+  const paperEventSeen = useRef<{ sessionId: number | null; ids: Set<number> }>({ sessionId: null, ids: new Set() });
   const [paperCostEvents, setPaperCostEvents] = useState<PaperCostLedgerEvent[]>([]);
   const [paperCostSummary, setPaperCostSummary] = useState<PaperCostLedgerSummary | null>(null);
   const [paperCostEventsLoading, setPaperCostEventsLoading] = useState(false);
@@ -949,7 +951,27 @@ export function TradingBotPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setPaperEvents(Array.isArray(payload.events) ? payload.events as PaperEventRow[] : []);
+      const events = Array.isArray(payload.events) ? payload.events as PaperEventRow[] : [];
+      if (paperEventSeen.current.sessionId !== paperSessionId) {
+        paperEventSeen.current = { sessionId: paperSessionId, ids: new Set(events.map((event) => event.id)) };
+      } else {
+        const unseen = events.filter((event) => event.event_type === "opportunity_detected" && !paperEventSeen.current.ids.has(event.id));
+        if (unseen.length > 0) {
+          const firstCandidate = unseen[0].payload?.candidate;
+          const candidate = firstCandidate && typeof firstCandidate === "object"
+            ? firstCandidate as Record<string, unknown>
+            : {};
+          const symbol = typeof candidate.market_symbol === "string" ? candidate.market_symbol : "بازار";
+          const timeframe = typeof candidate.timeframe === "string" ? candidate.timeframe : "";
+          setNewOpportunityAlert(
+            unseen.length === 1
+              ? "فرصت تازه شناسایی شد: " + symbol + (timeframe ? " · " + timeframe : "") + ". جزئیات را بررسی کنید."
+              : unseen.length + " فرصت تازه شناسایی شد؛ جزئیات را در بخش فرصت‌ها بررسی کنید."
+          );
+        }
+        for (const event of events) paperEventSeen.current.ids.add(event.id);
+      }
+      setPaperEvents(events);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت رویدادهای ربات انجام نشد.");
     } finally {
@@ -1343,6 +1365,15 @@ export function TradingBotPanel() {
         <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.07] p-3 text-xs leading-6 text-emerald-200">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
           <span>{notice}</span>
+        </div>
+      )}
+      {newOpportunityAlert && (
+        <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-emerald-100">
+          <span className="flex min-w-0 items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />{newOpportunityAlert}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button type="button" onClick={() => document.getElementById("bot-opportunities")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="h-8 bg-emerald-500/15 px-3 text-[11px] text-emerald-100 hover:bg-emerald-500/25">مشاهده فرصت‌ها</Button>
+            <Button type="button" variant="ghost" onClick={() => setNewOpportunityAlert(null)} className="h-8 px-2 text-[11px] text-slate-400">بستن</Button>
+          </div>
         </div>
       )}
 
