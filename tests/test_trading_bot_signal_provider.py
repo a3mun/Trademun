@@ -171,3 +171,28 @@ def test_multi_timeframe_cache_isolated_by_requested_timeframes():
         assert compute.call_count == 2
     finally:
         analyzer_service._multi_cache.clear()
+
+
+
+def test_missing_analyzer_result_keeps_requested_market_context():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={},
+    ):
+        report = analyze_bot_symbol(
+            "BTC-USD",
+            timeframes=["۱۵ دقیقه", "۱ ساعت"],
+            risk_profile="conservative",
+            strategy="swing",
+        )
+
+    assert report["candidate_count"] == 0
+    assert len(report["rejected"]) == 2
+    for row in report["rejected"]:
+        assert row["reason"] == "analysis_unavailable"
+        assert row["engine"]["ticker"] == "BTC-USD"
+        assert row["engine"]["source_requested"] == "nobitex"
+        assert row["engine"]["market_type"] == "futures"
+        assert row["engine"]["risk_profile"] == "conservative"
+        assert row["engine"]["strategy"] == "swing"
+        assert row["engine"]["analysis_result_missing"] is True
