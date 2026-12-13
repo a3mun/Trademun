@@ -37,7 +37,7 @@ def test_risk_settings_are_normalized_and_never_enable_execution():
         ({"max_margin_per_trade_usdt": "701"}, "per_trade_margin_exceeds_allocation"),
         ({"risk_per_trade_pct": "2.1"}, "risk_per_trade_out_of_range"),
         ({"max_daily_loss_pct": "10.1"}, "daily_loss_limit_out_of_range"),
-        ({"max_concurrent_positions": 11}, "concurrent_position_limit_out_of_range"),
+        ({"max_concurrent_positions": 6}, "concurrent_position_limit_out_of_range"),
         ({"max_daily_trades": 21}, "daily_trade_limit_out_of_range"),
         ({"max_leverage": 4}, "leverage_outside_risk_profile"),
         ({"max_leverage": 11}, "leverage_outside_risk_profile"),
@@ -152,6 +152,21 @@ def test_breakeven_after_tp1_is_configurable_and_strict_boolean():
 
 
 
+def test_five_concurrent_positions_require_aggregate_risk_within_daily_loss():
+    settings = {**BASE, "max_concurrent_positions": 5, "risk_per_trade_pct": "0.5"}
+    result = validate_paper_risk_settings(settings, initial_equity="1000")
+    assert result["max_concurrent_positions"] == 5
+    with pytest.raises(PaperRiskError, match="aggregate_open_risk_exceeds_daily_loss_limit"):
+        validate_paper_risk_settings(
+            {**settings, "risk_per_trade_pct": "1"}, initial_equity="1000"
+        )
+
+
+def test_daily_trade_limit_can_be_configured_up_to_twenty():
+    result = validate_paper_risk_settings({**BASE, "max_daily_trades": 20}, initial_equity="1000")
+    assert result["max_daily_trades"] == 20
+
+
 def test_margin_percentage_is_calculated_from_bot_allocation():
     settings = {**BASE, "allocation_usdt": "1000", "max_margin_per_trade_pct": "10"}
     normalized = validate_paper_risk_settings(settings, initial_equity="1000")
@@ -164,8 +179,8 @@ def test_margin_percentage_is_calculated_from_bot_allocation():
     [
         ({"max_margin_per_trade_pct": "0"}, "invalid_max_margin_per_trade_pct"),
         ({"max_margin_per_trade_pct": "100.1"}, "per_trade_margin_pct_out_of_range"),
-        ({"max_concurrent_positions": 3}, "concurrent_position_limit_out_of_range"),
-        ({"max_daily_trades": 6}, "daily_trade_limit_out_of_range"),
+        ({"max_concurrent_positions": 6}, "concurrent_position_limit_out_of_range"),
+        ({"max_daily_trades": 21}, "daily_trade_limit_out_of_range"),
     ],
 )
 def test_percentage_margin_and_product_caps_fail_closed(updates, expected):
