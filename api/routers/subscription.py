@@ -202,6 +202,12 @@ async def activate_zero_price_plan(
         "end_date": activation["new_sub_end"].isoformat()
         if activation.get("new_sub_end") else None,
         "subscription_id": activation.get("subscription_id"),
+        "bot_subscription_id": activation.get("bot_subscription_id")
+            or (activation.get("subscription_id") if req.plan == BOT_ADDON_PLAN_ID else None),
+        "bot_subscription_end": activation.get("bot_subscription_end")
+            or (activation.get("new_sub_end") if req.plan == BOT_ADDON_PLAN_ID else None),
+        "bot_is_reserved": bool(activation.get("bot_is_reserved", activation.get("is_reserved", False)))
+            if req.plan in BOT_BUNDLE_PLAN_MAP or req.plan == BOT_ADDON_PLAN_ID else False,
     }
 
 
