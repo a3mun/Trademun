@@ -579,6 +579,7 @@ def test_historical_benchmark_endpoint_is_public_and_aggregate_only(monkeypatch)
     client, session, engine, user = build_test_client(monkeypatch)
     client.app.dependency_overrides.pop(get_current_user, None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot.settings, "ADMIN_API_KEY", "test-admin-key")
 
     aggregate = {
         "meta": {
@@ -595,7 +596,13 @@ def test_historical_benchmark_endpoint_is_public_and_aggregate_only(monkeypatch)
         lambda *args, **kwargs: aggregate,
     )
 
-    response = client.get("/trading-bot/paper/historical-benchmark")
+    unauthorized = client.get("/trading-bot/paper/historical-benchmark")
+    assert unauthorized.status_code == 401
+
+    response = client.get(
+        "/trading-bot/paper/historical-benchmark",
+        headers={"X-API-Key": "test-admin-key"},
+    )
 
     assert response.status_code == 200
     payload = response.json()
