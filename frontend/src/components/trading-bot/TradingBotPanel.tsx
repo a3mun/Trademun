@@ -2288,7 +2288,6 @@ export function TradingBotPanel() {
           <li>برای امنیت حساب، مجوزهای TRADE و WITHDRAW را روی کلید API فعال نکنید.</li>
         </ul>
       </div>
-      </div>
     </section>
   );
 }
