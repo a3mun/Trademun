@@ -12,6 +12,7 @@ type BotSummary = {
   paperActive: boolean | null;
   scannerEnabled: boolean | null;
   activeExchangePositions: number | null;
+  activePaperPositions: number | null;
   loading: boolean;
 };
 
@@ -29,14 +30,15 @@ export function TradingBotDashboardCard({
     paperActive: null,
     scannerEnabled: null,
     activeExchangePositions: null,
+    activePaperPositions: null,
     loading: true,
   });
 
   useEffect(() => {
     let cancelled = false;
     const token = getToken();
-    if (!token) {
-      setStatus({ connected: false, paperActive: false, scannerEnabled: false, activeExchangePositions: null, loading: false });
+    if (!token || !subscriptionActive) {
+      setStatus({ connected: false, paperActive: false, scannerEnabled: false, activeExchangePositions: null, activePaperPositions: 0, loading: false });
       return;
     }
     const headers = { Authorization: `Bearer ${token}` };
@@ -53,7 +55,17 @@ export function TradingBotDashboardCard({
       fetch(`${API_URL}/trading-bot/account/positions`, { headers, cache: "no-store" })
         .then((response) => response.ok ? response.json() : null)
         .catch(() => null),
-    ]).then(([connectionPayload, sessionPayload, preferencesPayload, positionsPayload]) => {
+    ]).then(async ([connectionPayload, sessionPayload, preferencesPayload, positionsPayload]) => {
+      if (cancelled) return;
+      const paperSessionId = sessionPayload?.session?.id;
+      let activePaperPositions: number | null = paperSessionId ? null : 0;
+      if (paperSessionId) {
+        try {
+          const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${encodeURIComponent(String(paperSessionId))}&status_filter=open&limit=100`, { headers, cache: "no-store" });
+          const payload = response.ok ? await response.json() : null;
+          activePaperPositions = Array.isArray(payload?.positions) ? payload.positions.filter((position: any) => position?.status === "open").length : null;
+        } catch { activePaperPositions = null; }
+      }
       if (cancelled) return;
       setStatus({
         connected: connectionPayload ? connectionPayload?.connection?.connected === true : null,
@@ -64,13 +76,16 @@ export function TradingBotDashboardCard({
         activeExchangePositions: Array.isArray(positionsPayload?.positions)
           ? positionsPayload.positions.filter((position: any) => position?.status === "Open").length
           : null,
+        activePaperPositions,
         loading: false,
       });
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [subscriptionActive]);
 
-  const botLabel = status.loading
+  const botLabel = !subscriptionActive
+    ? "برای فعال شدن، اشتراک پنل لازم است"
+    : status.loading
     ? "در حال بررسی وضعیت ربات"
     : status.connected === null
       ? "وضعیت اتصال در دسترس نیست"
@@ -111,7 +126,8 @@ export function TradingBotDashboardCard({
         </span>
         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500">
           <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />اشتراک پنل: {subscriptionStatus}{subscriptionDate ? ` · ${subscriptionDate}` : ""}</span>
-          <span>موقعیت باز نوبیتکس: {status.activeExchangePositions === null ? "نامشخص" : status.activeExchangePositions.toLocaleString("fa-IR")}</span>
+          <span>موقعیت باز ربات: {status.activePaperPositions === null ? "نامشخص" : status.activePaperPositions.toLocaleString("fa-IR")}</span>
+          <span>موقعیت تعهدی نوبیتکس: {status.activeExchangePositions === null ? "نامشخص" : status.activeExchangePositions.toLocaleString("fa-IR")}</span>
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-[#e2c17e]">
