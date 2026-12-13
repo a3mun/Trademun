@@ -101,6 +101,7 @@ export default function DashboardPage() {
 
   const [user, setUserData] = useState<any>(null);
   const [sub, setSub] = useState<any>(null);
+  const [botSub, setBotSub] = useState<any>(null);
   const [allSubs, setAllSubs] = useState<any[]>([]);
   const [ticketStats, setTicketStats] = useState<any>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -190,6 +191,7 @@ export default function DashboardPage() {
       .then((res) => res.json())
       .then((data) => {
         setSub(data.subscription);
+        setBotSub(data.trading_bot_subscription || null);
 
         if (
           data.subscription?.status === "active" &&
@@ -260,6 +262,7 @@ export default function DashboardPage() {
         if (currentRes.ok) {
           const currentData = await currentRes.json();
           setSub(currentData.subscription || null);
+          setBotSub(currentData.trading_bot_subscription || null);
         }
 
         if (historyRes.ok) {
@@ -787,7 +790,7 @@ export default function DashboardPage() {
                 className="space-y-4 sm:space-y-5"
               >
                 {/* خلاصه وضعیت و دسترسی‌های پرتکرار */}
-                <section aria-label="خلاصه حساب کاربری" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <section aria-label="خلاصه حساب کاربری" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <Link href="/subscription" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-[#d6ad60]/15 bg-[#111a24] p-4 transition-colors hover:border-[#d6ad60]/35 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.07] text-[#d6ad60]"><Crown className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
@@ -799,6 +802,24 @@ export default function DashboardPage() {
                           : subStatus.text === "در انتظار شروع"
                           ? "اشتراک رزروشده شما هنوز شروع نشده است"
                           : "مشاهده پلن‌ها و جزئیات دسترسی"}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
+                  </Link>
+
+                  <Link href="/trading-bot" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-[#d6ad60]/20 bg-[#111a24] p-4 transition-colors hover:border-[#d6ad60]/40 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.07] text-[#d6ad60]"><Bot className="h-5 w-5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] text-slate-400">اشتراک ربات معامله‌گر</span>
+                      <span className="mt-1 block text-sm font-bold text-white">
+                        {user?.is_admin ? "دسترسی مدیر" : botSub?.active ? "فعال" : sub?.status === "active" && sub?.plan !== "free" ? "آماده فعال‌سازی" : "نیازمند اشتراک حرفه‌ای"}
+                      </span>
+                      <span className="mt-1 block text-[10px] text-slate-500">
+                        {botSub?.active && botSub?.end_date
+                          ? "فعال تا " + new Date(botSub.end_date).toLocaleDateString("fa-IR-u-nu-latn") + (sub?.status === "active" && sub?.plan !== "free" ? "" : " · تمدید با اشتراک حرفه‌ای")
+                          : sub?.status === "active" && sub?.plan !== "free"
+                            ? "فعال‌سازی یک‌ماهه با تخفیف ۱۰۰٪"
+                            : "انتخاب پلن حرفه‌ای و افزودن ربات"}
                       </span>
                     </span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
