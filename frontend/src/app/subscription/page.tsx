@@ -451,7 +451,7 @@ export default function SubscriptionPage() {
           if (typeof data.bot_subscription_end === "string") setBotSubscriptionEnd(data.bot_subscription_end);
           else if (typeof data.end_date === "string" && selectedPlanData?.requiresBaseSubscription) setBotSubscriptionEnd(data.end_date);
         }
-        if (isZeroPrice && isBundledSelection) setBaseSubscriptionActive(true);
+        if (isZeroPrice && !selectedPlanData?.isAddon) setBaseSubscriptionActive(true);
       }
     } catch (err: any) {
       showError(
