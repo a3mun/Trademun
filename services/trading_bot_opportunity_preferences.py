@@ -70,11 +70,20 @@ def validate_opportunity_preferences(
     payload: Any,
     *,
     available_symbols: list[dict[str, str]],
+    allow_legacy: bool = False,
 ) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise OpportunityPreferencesError("invalid_opportunity_preferences")
     available = {row["symbol"] for row in available_symbols}
     symbols = payload.get("symbols")
+    if allow_legacy and isinstance(symbols, list):
+        legacy_extras = [
+            str(item).upper() for item in symbols
+            if isinstance(item, str) and str(item).upper() not in REQUIRED_SYMBOLS
+            and str(item).upper() in available
+        ][:MAX_CUSTOM_SYMBOLS]
+        payload = {**payload, "symbols": [*REQUIRED_SYMBOLS, *legacy_extras]}
+        symbols = payload["symbols"]
     if (
         not isinstance(symbols, list)
         or not len(REQUIRED_SYMBOLS) <= len(symbols) <= MAX_SELECTED_SYMBOLS
