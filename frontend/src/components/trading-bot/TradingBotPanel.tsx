@@ -665,7 +665,7 @@ export function TradingBotPanel() {
         setPaperRiskSettings(null);
         setPaperExecutionCosts(null);
         setPaperDailyRisk(null);
-        setPaperExecutionCostDraft({ fee_pct: "", exit_slippage_pct: "" });
+        setPaperExecutionCostDraft({ fee_pct: "0.13", exit_slippage_pct: "0.05" });
         setPaperRiskSettingsPersisted(false);
         setPaperRiskPreview(null);
       }
@@ -1476,7 +1476,9 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="opportunities"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="market-check"] { display: none !important; }
 
-        [data-trading-bot="true"][data-bot-view="trading"]::after { content: "بازار اسپات · به‌زودی"; display: block; border: 1px solid rgba(214,173,96,.18); border-radius: 12px; background: rgba(214,173,96,.04); color: #e2c17e; padding: 12px 14px; font-size: 11px; text-align: center; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="spot-coming-soon"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="spot-coming-soon"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="spot-coming-soon"] { display: none !important; }
       `}</style>
 
       <div id="bot-view-content" role="tabpanel" tabIndex={0} aria-labelledby={`bot-tab-${activeBotView}`}>
@@ -2315,6 +2317,16 @@ export function TradingBotPanel() {
           </div>
         )}
       </div>
+
+      <section data-bot-section="spot-coming-soon" aria-labelledby="bot-spot-coming-soon" className="rounded-2xl border border-white/[0.08] bg-[#101923] p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="bot-spot-coming-soon" className="text-sm font-bold text-white">معاملات اسپات</h3>
+            <p className="mt-1 text-[10px] leading-5 text-slate-400">پشتیبانی از خرید و فروش اسپات در نقشه راه ربات قرار دارد؛ در این نسخه فقط پایش بازار تعهدی و حساب شبیه‌سازی فعال است.</p>
+          </div>
+          <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-3 py-1.5 text-[10px] font-bold text-amber-200">در حال توسعه</span>
+        </div>
+      </section>
 
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-[11px] leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">محدودیت‌های این مرحله</p>
