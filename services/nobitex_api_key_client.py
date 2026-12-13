@@ -28,8 +28,6 @@ _READ_ALLOWLIST = {
     ("GET", "/users/wallets/list"),
     ("GET", "/v2/wallets"),
     ("POST", "/users/wallets/balance"),
-    ("GET", "/margin/markets/list"),
-    ("GET", "/liquidity-pools/list"),
     ("GET", "/margin/v2/delegation-limit"),
     ("GET", "/positions/list"),
     ("GET", "/market/orders/open-count"),
