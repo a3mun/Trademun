@@ -2240,7 +2240,7 @@ export function TradingBotPanel() {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.market_symbol || item.ticker}</span>
                             <span className="text-[10px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
-                            <span className="text-[10px] text-emerald-300">title="امتیاز رتبه‌بندی تاریخی از ۱۰۰ است؛ احتمال موفقیت یا درصد اطمینان سیگنال نیست." className="cursor-help text-[10px] text-emerald-300">رتبه تاریخی: {item.screening_score ?? "—"} از ۱۰۰</span>
+                            <span title="امتیاز رتبه‌بندی تاریخی از ۱۰۰ است؛ احتمال موفقیت یا درصد اطمینان سیگنال نیست." className="cursor-help text-[10px] text-emerald-300">رتبه تاریخی: {item.screening_score ?? "—"} از ۱۰۰</span>
                           </div>
                           <div className="mt-2 flex flex-wrap justify-end gap-2">
                             <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[10px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه حجم با مدیریت ریسک</Button>
