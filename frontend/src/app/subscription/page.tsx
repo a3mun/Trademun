@@ -350,10 +350,14 @@ export default function SubscriptionPage() {
       showError("اشتراک ربات شما در حال حاضر فعال است.");
       return;
     }
+    if (includeBotAddon && (!botAddonPlan || selectedPlanData.isAddon)) {
+      showError("برای افزودن ربات، ابتدا یکی از پلن‌های حرفه‌ای را انتخاب کنید.");
+      return;
+    }
 
     if (
-      !Number.isFinite(Number(selectedPlanData.price)) ||
-      Number(selectedPlanData.price) < 0
+      !Number.isFinite(checkoutTotalPrice) ||
+      checkoutTotalPrice < 0
     ) {
       showError(
         "قیمت این اشتراک در حال حاضر معتبر نیست. لطفاً کمی بعد دوباره تلاش کنید."
@@ -368,7 +372,11 @@ export default function SubscriptionPage() {
   const executePayment = async () => {
     setIsConfirmOpen(false);
 
-    const isZeroPrice = Number(selectedPlanData?.price) === 0;
+    const checkoutPlanId = isBundledSelection
+      ? `bundle_${selectedPlan}_bot`
+      : selectedPlan;
+    const checkoutPrice = checkoutTotalPrice;
+    const isZeroPrice = checkoutPrice === 0;
     if (!isZeroPrice && paymentMethod === "card" && !paymentTime.trim()) {
       showError(
         "لطفاً زمان واریز را وارد کنید (مثال: 1404/10/25 - 16:42)"
@@ -392,13 +400,13 @@ export default function SubscriptionPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          plan: selectedPlan,
+          plan: checkoutPlanId,
           receipt_note: note,
           payment_time:
             paymentMethod === "zibal" ? "online" : paymentTime,
           payment_method: paymentMethod,
-          amount: selectedPlanData?.price,
-          plan_price_at_purchase: selectedPlanData?.price,
+          amount: checkoutPrice,
+          plan_price_at_purchase: checkoutPrice,
         }),
       });
 
@@ -425,10 +433,12 @@ export default function SubscriptionPage() {
         }
         setFreeActivated(isZeroPrice);
         setSuccess(true);
-        if (isZeroPrice && selectedPlanData?.requiresBaseSubscription) {
+        if (isZeroPrice && (selectedPlanData?.requiresBaseSubscription || isBundledSelection)) {
           setBotSubscriptionActive(true);
-          if (typeof data.end_date === "string") setBotSubscriptionEnd(data.end_date);
+          if (typeof data.bot_subscription_end === "string") setBotSubscriptionEnd(data.bot_subscription_end);
+          else if (typeof data.end_date === "string" && selectedPlanData?.requiresBaseSubscription) setBotSubscriptionEnd(data.end_date);
         }
+        if (isZeroPrice && isBundledSelection) setBaseSubscriptionActive(true);
       }
     } catch (err: any) {
       showError(
