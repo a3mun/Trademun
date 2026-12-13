@@ -59,7 +59,13 @@ export function NobitexOpportunityPreferences() {
       try {
         const response = await fetch(`${API_URL}/trading-bot/paper/opportunity-preferences`, { headers, cache: "no-store" });
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.detail || "دریافت فهرست بازارهای تعهدی ناموفق بود.");
+        if (!response.ok) {
+          const detail = payload.detail;
+          if (detail === "required_favourite_margin_markets_unavailable") {
+            throw new Error("در حال حاضر یکی از ۷ نماد اصلی در فهرست بازارهای تعهدی فعال نوبیتکس قابل بررسی نیست؛ تا تأیید بازار از نمایش فرصت ناقص خودداری شده است.");
+          }
+          throw new Error(detail || "دریافت فهرست بازارهای تعهدی ناموفق بود.");
+        }
         if (!cancelled) {
           setMarkets(Array.isArray(payload.available_markets) ? payload.available_markets : []);
           setPreferences(payload.preferences as Preferences);
