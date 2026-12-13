@@ -793,8 +793,8 @@ class PaperRiskSettingsRequest(BaseModel):
     max_margin_per_trade_pct: str | None = Field(default=None, min_length=1, max_length=8, pattern=r"^\d{1,3}(\.\d{1,4})?$")
     risk_per_trade_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
     max_daily_loss_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
-    max_concurrent_positions: int = Field(ge=1, le=10)
-    max_daily_trades: int = Field(ge=1, le=20)
+    max_concurrent_positions: int = Field(ge=1, le=2)
+    max_daily_trades: int = Field(ge=1, le=5)
     max_leverage: int = Field(ge=1, le=5)
     move_stop_to_breakeven_after_tp1: bool = True
 
