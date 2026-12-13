@@ -120,7 +120,7 @@ TRADING_BOT_ENCRYPTION_KEY=$encryptionKey
 TRADING_BOT_INTERNAL_TRANSFERS_ENABLED=false
 TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false
 TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false
-"@ | Set-Content -Path ".env" -Encoding utf8
+"@ | ForEach-Object { [System.IO.File]::WriteAllText((Join-Path $PWD ".env"), $_, [System.Text.UTF8Encoding]::new($false)) }
 
 & $python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
 ```
