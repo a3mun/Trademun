@@ -47,3 +47,8 @@ Rules:
 - Keep the approved feature/release branch isolated while validating and deploying it; do not switch the production checkout or merge to `main` prematurely.
 - After successful production health checks and browser smoke tests, review and merge the approved release into `main` with explicit user authorization.
 - After the merge is verified, return the active working branch to `main` using a safe fast-forward workflow; preserve all local changes and server-side runtime files.
+
+
+## Trading bot code map
+
+Before changing the Nobitex paper-trading feature, read docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md as the entry point. It maps the UI, API routes, risk/entry/close/persistence services, workers, tests, safety invariants, and production deployment checks. Keep that map and the roadmap/spec in sync with every cross-layer change.
