@@ -1,3 +1,4 @@
+from decimal import Decimal
 from services.trading_bot_paper_persistence import create_paper_session
 from tests.test_trading_bot_api import build_test_client
 
@@ -50,7 +51,7 @@ def test_user_can_save_and_read_paper_risk_settings(monkeypatch):
     assert saved.json()["automation_enabled"] is False
     fetched = client.get("/trading-bot/paper/risk-settings")
     assert fetched.status_code == 200
-    assert fetched.json()["risk_settings"]["max_margin_per_trade_usdt"] == "100"
+    assert Decimal(fetched.json()["risk_settings"]["max_margin_per_trade_usdt"]) == Decimal("100")
     assert fetched.json()["persisted"] is True
 
     import json
@@ -186,7 +187,7 @@ def test_api_persists_margin_percentage_and_enforces_two_position_cap(monkeypatc
     assert saved.status_code == 200, saved.text
     settings = saved.json()["risk_settings"]
     assert settings["max_margin_per_trade_pct"] == "10"
-    assert settings["max_margin_per_trade_usdt"] == "70.0"
+    assert Decimal(settings["max_margin_per_trade_usdt"]) == Decimal("70")
 
     rejected = client.put(
         "/trading-bot/paper/risk-settings",
