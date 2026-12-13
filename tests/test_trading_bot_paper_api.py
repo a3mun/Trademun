@@ -12,6 +12,25 @@ def allow_requests(monkeypatch):
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
 
 
+def mock_default_margin_universe(monkeypatch):
+    from api.routers import trading_bot
+    symbols = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT")
+    monkeypatch.setattr(
+        trading_bot,
+        "fetch_public_margin_market_catalog",
+        lambda: {
+            "markets": [
+                {
+                    "symbol": symbol,
+                    "market_active": True,
+                    "public_market_gate_passed": True,
+                }
+                for symbol in symbols
+            ]
+        },
+    )
+
+
 def test_user_can_start_and_read_paper_session_without_live_execution(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
@@ -149,6 +168,7 @@ def test_paper_positions_endpoint_rejects_unbounded_limit(monkeypatch):
 def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
+    mock_default_margin_universe(monkeypatch)
     create_paper_session(db, user_id=user.id, initial_equity="1000")
 
     from services import trading_bot_signal_provider, trading_bot_signal_analytics
@@ -248,6 +268,7 @@ def test_paper_opportunities_requires_active_session(monkeypatch):
 def test_paper_opportunities_isolates_per_symbol_analysis_errors(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
+    mock_default_margin_universe(monkeypatch)
     create_paper_session(db, user_id=user.id, initial_equity="1000")
 
     from services import trading_bot_signal_provider
