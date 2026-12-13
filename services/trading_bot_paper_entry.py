@@ -159,7 +159,7 @@ def create_confirmed_paper_entry(
     current = current.astimezone(timezone.utc)
 
     symbol = str(market_symbol or "").strip().upper()
-    if symbol not in _SYMBOLS:
+    if symbol not in _SYMBOLS or symbol == "PAXGUSDT":
         raise PaperEntryError("unsupported_paper_market")
     if timeframe not in _TIMEFRAMES:
         raise PaperEntryError("unsupported_paper_timeframe")
