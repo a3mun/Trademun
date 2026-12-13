@@ -1457,6 +1457,8 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="paper-engine"],
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="market-check"] { display: none !important; }
 
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="account"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-engine-heading"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="wallets"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="exchange-positions"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-positions"],
@@ -1479,6 +1481,8 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="report"] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="account"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-engine-heading"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-session-summary"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="wallets"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="exchange-positions"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="preferences"],
@@ -1496,6 +1500,11 @@ export function TradingBotPanel() {
       `}</style>
 
       <div id="bot-view-content" role="tabpanel" tabIndex={0} aria-labelledby={`bot-tab-${activeBotView}`}>
+      {activeBotView === "settings" && !paperSession && (
+        <p className="mb-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3 text-[11px] leading-6 text-sky-100">
+          برای ذخیره تنظیمات ریسک و هزینه، ابتدا در تب «معاملات» یک حساب آزمایشی بسازید. پس از ساخت حساب، تنظیمات این بخش فعال می‌شوند.
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div data-bot-section="account" className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
@@ -1871,7 +1880,7 @@ export function TradingBotPanel() {
           </div>
         ) : (
           <div className="mt-4 space-y-3">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div data-bot-section="paper-session-summary" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
                 { label: "سرمایه اولیه", value: paperSession.initial_equity },
                 { label: "ارزش حساب", value: paperSession.current_equity },
@@ -1879,7 +1888,7 @@ export function TradingBotPanel() {
                 { label: "سود/زیان شناور", value: paperSession.unrealized_pnl },
               ].map((item) => <div key={item.label} className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3"><p className="text-[9px] text-slate-500">{item.label}</p><p className="mt-1 break-all font-mono text-xs font-bold text-white" dir="ltr">{displayAmount(item.value, 3)} USDT</p></div>)}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div data-bot-section="paper-session-summary" className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[10px] text-slate-500">وضعیت: {paperSession.status === "active" ? "فعال" : "متوقف"} · شناسه #{paperSession.id}</p>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); void loadPaperReport(); }} disabled={paperLoading || paperPositionsLoading || paperReportLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> به‌روزرسانی</Button>
