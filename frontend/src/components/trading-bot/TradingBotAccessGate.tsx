@@ -95,7 +95,7 @@ export function TradingBotAccessGate() {
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         {state === "guest" && <Link href="/login" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">ورود / ثبت‌نام <ArrowLeft className="h-4 w-4" /></Link>}
-        {state === "subscription_required" && <Link href="/subscription" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">مشاهده و خرید اشتراک <ArrowLeft className="h-4 w-4" /></Link>}
+        {state === "subscription_required" && <Link href="/subscription" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">مشاهده اشتراک پنل <ArrowLeft className="h-4 w-4" /></Link>}
         {state === "error" && <button type="button" onClick={() => void checkAccess()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">تلاش دوباره <RefreshCw className="h-4 w-4" /></button>}
         <Link href="/dashboard" className="inline-flex h-10 items-center rounded-xl border border-white/10 px-5 text-xs font-bold text-slate-200 hover:bg-white/[0.05]">حساب کاربری</Link>
       </div>
