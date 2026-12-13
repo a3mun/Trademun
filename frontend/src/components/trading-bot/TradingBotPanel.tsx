@@ -1454,7 +1454,9 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="events"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="opportunities"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="report"],
-        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="market-check"] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="market-check"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="setup-guide"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="session-setup"] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="wallets"],
@@ -1474,7 +1476,9 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="costs"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-positions"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="opportunities"],
-        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="market-check"] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="market-check"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="setup-guide"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="session-setup"] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="spot-coming-soon"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="spot-coming-soon"],
@@ -1811,7 +1815,7 @@ export function TradingBotPanel() {
           </div>
           <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">فقط شبیه‌سازی</span>
         </div>
-        <div className="mt-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.035] p-3">
+        <div data-bot-section="setup-guide" className="mt-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.035] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[11px] font-bold text-sky-100">شروع سریع؛ فقط ۳ قدم</p>
@@ -1842,7 +1846,7 @@ export function TradingBotPanel() {
         {paperLoading && !paperSession ? (
           <div className="mt-4 flex min-h-16 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" /></div>
         ) : !paperSession ? (
-          <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+          <div data-bot-section="session-setup" className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
             <p className="text-[11px] leading-6 text-slate-300">برای ساخت حساب آزمایشی، سرمایه فرضی موردنظر را وارد کنید. این مبلغ از کیف‌پول واقعی کسر نمی‌شود.</p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <div className="flex-1">
