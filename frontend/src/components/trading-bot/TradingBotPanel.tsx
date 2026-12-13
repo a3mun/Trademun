@@ -841,13 +841,13 @@ export function TradingBotPanel() {
     } finally { setPaperRiskSaving(false); }
   };
 
-  const closePaperPosition = async (item: PaperPositionRow) => {
+  const closePaperPosition = async (item: PaperPositionRow, confirmed = false) => {
     if (!token || !paperSession || paperSession.status !== "active" || item.status !== "open" || paperCloseLoading !== null) return;
     if (paperCloseRequests.current.has(item.id)) return;
-    const confirmed = window.confirm(
-      `بستن موقعیت آزمایشی ${item.symbol}؟\n\nاین عملیات فقط در دفتر شبیه‌سازی ثبت می‌شود و هیچ سفارش واقعی به نوبیتکس ارسال نمی‌کند. اگر عمق بازار کافی نباشد، فقط بخش قابل اجرا بسته می‌شود.`
-    );
-    if (!confirmed) return;
+    if (!confirmed) {
+      setConfirmation({ title: "بستن موقعیت آزمایشی", description: `موقعیت ${item.symbol} در ${item.timeframe} بسته می‌شود. این اقدام فقط در دفتر Paper ثبت می‌شود و هیچ سفارش واقعی به نوبیتکس نمی‌فرستد. در صورت کمبود عمق بازار ممکن است بخشی از موقعیت باز بماند.`, confirmLabel: "بستن آزمایشی", onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); } });
+      return;
+    }
     paperCloseRequests.current.add(item.id);
     const idempotencyKey = paperCloseIdempotencyKeys.current.get(item.id) || crypto.randomUUID();
     paperCloseIdempotencyKeys.current.set(item.id, idempotencyKey);
@@ -876,7 +876,7 @@ export function TradingBotPanel() {
     }
   };
 
-  const openPaperOpportunity = async (item: PaperOpportunity) => {
+  const openPaperOpportunity = async (item: PaperOpportunity, confirmed = false) => {
     if (!token || !paperSession || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading) return;
     if (!connection?.connected) {
       setError("برای کنترل محدودیت حساب، ابتدا اتصال READ نوبیتکس را برقرار کنید.");
@@ -884,10 +884,10 @@ export function TradingBotPanel() {
     }
     const key = `${item.market_symbol}-${item.timeframe}`;
     if (paperEntryRequests.current.has(key)) return;
-    const confirmed = window.confirm(
-      `ثبت موقعیت آزمایشی ${item.market_symbol} در تایم‌فریم ${item.timeframe} با اهرم ${paperRiskSettings.max_leverage}x؟\n\nاین عملیات فقط در حساب شبیه‌سازی انجام می‌شود و هیچ سفارش یا انتقال وجه واقعی به نوبیتکس ارسال نمی‌کند.`
-    );
-    if (!confirmed) return;
+    if (!confirmed) {
+      setConfirmation({ title: "تأیید ثبت موقعیت آزمایشی", description: `${item.market_symbol} · ${item.timeframe} · ${item.direction === "long" ? "خرید (Long)" : "فروش (Short)"} · اهرم ${paperRiskSettings.max_leverage}x. قیمت تحلیلی: ${displayAmount(String(item.price), 4)} · حد ضرر: ${displayAmount(String(item.stop_loss), 4)} · هدف: ${displayAmount(String(item.take_profit), 4)}. سرور پیش از ثبت، اعتبار سیگنال، ظرفیت، ریسک و عمق بازار را دوباره کنترل می‌کند. فقط شبیه‌سازی است؛ هیچ سفارش یا انتقال واقعی ارسال نمی‌شود.`, confirmLabel: "تأیید و ثبت آزمایشی", onConfirm: async () => { setConfirmation(null); await openPaperOpportunity(item, true); } });
+      return;
+    }
     paperEntryRequests.current.add(key);
     const idempotencyKey = paperEntryIdempotencyKeys.current.get(key) || crypto.randomUUID();
     paperEntryIdempotencyKeys.current.set(key, idempotencyKey);
@@ -1037,6 +1037,10 @@ export function TradingBotPanel() {
       setError("سرمایه آزمایشی باید یک عدد مثبت به USDT باشد.");
       return;
     }
+    if (!confirmed) {
+      setConfirmation({ title: "ایجاد حساب آزمایشی", description: `یک حساب Paper مستقل با سرمایه اولیه ${amount} USDT ایجاد می‌شود. این سرمایه مجازی است و از کیف‌پول نوبیتکس برداشت یا منتقل نمی‌شود. اجرای خودکار نیز فعال نخواهد شد.`, confirmLabel: "ایجاد حساب آزمایشی", onConfirm: async () => { setConfirmation(null); await startPaperSession(true); } });
+      return;
+    }
     setPaperLoading(true);
     setError("");
     setNotice("");
@@ -1059,9 +1063,12 @@ export function TradingBotPanel() {
     }
   };
 
-  const stopPaperSession = async () => {
+  const stopPaperSession = async (confirmed = false) => {
     if (!token || !paperSession || paperSession.status !== "active") return;
-    if (!window.confirm("نشست آزمایشی متوقف شود؟")) return;
+    if (!confirmed) {
+      setConfirmation({ title: "توقف حساب آزمایشی", description: "با توقف حساب، امکان ثبت موقعیت جدید غیرفعال می‌شود. موقعیت‌های باز باید ابتدا بسته شوند؛ این اقدام هیچ سفارش واقعی ارسال نمی‌کند.", confirmLabel: "توقف حساب آزمایشی", onConfirm: async () => { setConfirmation(null); await stopPaperSession(true); } });
+      return;
+    }
     setPaperLoading(true);
     setError("");
     try {
@@ -1240,8 +1247,12 @@ export function TradingBotPanel() {
     }
   };
 
-  const handleDisconnect = async () => {
-    if (!token || !window.confirm("اتصال نوبیتکس قطع شود؟ کلید ذخیره‌شده در تریدمون پاک خواهد شد.")) return;
+  const handleDisconnect = async (confirmed = false) => {
+    if (!token) return;
+    if (!confirmed) {
+      setConfirmation({ title: "قطع اتصال نوبیتکس", description: "اتصال حساب قطع و کلید ذخیره‌شده در تریدمون از رکورد فعال حذف می‌شود. حساب Paper و سوابق آزمایشی حذف نمی‌شوند.", confirmLabel: "قطع اتصال", onConfirm: async () => { setConfirmation(null); await handleDisconnect(true); } });
+      return;
+    }
     setDisconnecting(true);
     setError("");
     setNotice("");
@@ -1870,13 +1881,13 @@ export function TradingBotPanel() {
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <div className="flex-1">
                 <label htmlFor="paper-equity" className="mb-1 block text-[10px] text-slate-400">سرمایه اولیه (USDT)</label>
-                <Input id="paper-equity" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="100" />
+                <Input id="paper-equity" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="1000" />
               </div>
               <Button type="button" onClick={() => void startPaperSession()} disabled={paperLoading || !paperEquity.trim()} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
                 {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد حساب آزمایشی
               </Button>
             </div>
-            <p className="mt-2 text-[10px] text-slate-500">حساب آزمایشی مستقل از کلید API و موجودی واقعی است؛ داده‌های بازار از منبع عمومی نوبیتکس دریافت می‌شوند.</p>
+            <p className="mt-2 text-[10px] text-slate-500">سرمایه مجازی و مستقل از کیف‌پول واقعی است؛ مقدار پیشنهادی اولیه ۱۰۰۰ USDT است. داده‌های بازار از منبع عمومی نوبیتکس دریافت می‌شوند.</p>
           </div>
         ) : (
           <div className="mt-4 space-y-3">
@@ -1892,7 +1903,7 @@ export function TradingBotPanel() {
               <p className="text-[10px] text-slate-500">وضعیت: {paperSession.status === "active" ? "فعال" : "متوقف"} · شناسه #{paperSession.id}</p>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); void loadPaperReport(); }} disabled={paperLoading || paperPositionsLoading || paperReportLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> به‌روزرسانی</Button>
-                {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} className="h-9 text-xs">توقف نشست</Button>}
+                {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} className="h-9 text-xs">توقف حساب آزمایشی</Button>}
               </div>
             </div>
             {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار Paper با تنظیمات ذخیره‌شده فعال است؛ اجرای آن به فعال بودن worker زمان‌بندی‌شده در سرور وابسته است. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار Paper غیرفعال است؛ موقعیت آزمایشی فقط با تأیید شما و پس از بررسی دوباره تحلیل، ریسک و عمق بازار ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
@@ -2150,7 +2161,7 @@ export function TradingBotPanel() {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.market_symbol || item.ticker}</span>
                             <span className="text-[10px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
-                            <span className="text-[10px] text-emerald-300">امتیاز رتبه‌بندی {item.screening_score ?? "—"}</span>
+                            <span className="text-[10px] text-emerald-300">title="امتیاز رتبه‌بندی تاریخی از ۱۰۰ است؛ احتمال موفقیت یا درصد اطمینان سیگنال نیست." className="cursor-help text-[10px] text-emerald-300">رتبه تاریخی: {item.screening_score ?? "—"} از ۱۰۰</span>
                           </div>
                           <div className="mt-2 flex flex-wrap justify-end gap-2">
                             <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[10px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه حجم با مدیریت ریسک</Button>
@@ -2376,11 +2387,21 @@ export function TradingBotPanel() {
           <li>برای امنیت حساب، مجوزهای TRADE و WITHDRAW را روی کلید API فعال نکنید.</li>
         </ul>
       </div>
-      </div>
-    </section>
-  );
-}
 
-function BotIcon() {
+      {confirmation && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !confirmationLoading) setConfirmation(null); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="bot-confirm-title" aria-describedby="bot-confirm-description" className="w-full max-w-md rounded-2xl border border-[#d6ad60]/25 bg-[#101923] p-5 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-amber-400/10 p-2 text-amber-200"><AlertTriangle className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1"><h2 id="bot-confirm-title" className="text-sm font-bold text-white">{confirmation.title}</h2><p id="bot-confirm-description" className="mt-2 text-xs leading-6 text-slate-300">{confirmation.description}</p></div>
+            </div>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" disabled={confirmationLoading} onClick={() => setConfirmation(null)} className="h-10 border-white/10 text-xs text-slate-200">انصراف</Button>
+              <Button type="button" disabled={confirmationLoading} onClick={async () => { setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation.confirmLabel}</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      </div>\n    </section>\n  );\n}\n\nfunction BotIcon() {
   return <Wallet className="h-5 w-5" />;
 }
