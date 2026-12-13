@@ -168,3 +168,30 @@ def test_auto_entry_and_kill_switch_changes_are_audited(monkeypatch):
     assert payloads["paper_kill_switch_toggled"]["execution_authorized"] is False
     db.close()
     engine.dispose()
+
+
+
+def test_api_persists_margin_percentage_and_enforces_two_position_cap(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    saved = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(
+            allocation_usdt="700",
+            max_margin_per_trade_pct="10",
+            max_concurrent_positions=2,
+        ),
+    )
+    assert saved.status_code == 200, saved.text
+    settings = saved.json()["risk_settings"]
+    assert settings["max_margin_per_trade_pct"] == "10"
+    assert settings["max_margin_per_trade_usdt"] == "70.0"
+
+    rejected = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(max_concurrent_positions=3),
+    )
+    assert rejected.status_code == 422
+    db.close()
+    engine.dispose()
