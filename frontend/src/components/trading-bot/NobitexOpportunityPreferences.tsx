@@ -213,20 +213,20 @@ export function NobitexOpportunityPreferences() {
             </div>
             {markets.length ? (
               <>
-                <p className="mb-2 text-[10px] font-semibold text-slate-400">نمادهای اصلی تریدمون · فقط بازارهای فعال وارد اسکن می‌شوند</p>
+                <p className="mb-2 text-[10px] font-semibold text-slate-400">نمادهای اصلی تریدمون · بازارهای فهرست‌شده و قابل تحلیل</p>
                 <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {CORE_SYMBOLS.map((symbol) => {
                     const active = requiredSymbols.includes(symbol);
                     return (
                       <div key={symbol} className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 font-mono text-xs ${active ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-amber-500/20 bg-amber-500/[0.04] text-amber-200"}`} dir="ltr">
-                        <span>{symbol}</span>{active ? <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" /> : <span className="text-[9px]">غیرفعال</span>}
+                        <span>{symbol}</span>{active ? <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" /> : <span className="text-[9px]">تأییدنشده</span>}
                       </div>
                     );
                   })}
                 </div>
                 {unavailableRequiredSymbols.length > 0 && (
                   <p className="mb-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-200">
-                    فعلاً {unavailableRequiredSymbols.join("، ")} از بازار تعهدی فعال نوبیتکس قابل دریافت نیست؛ از اسکن کنار گذاشته شده و سایر نمادهای فعال بررسی می‌شوند.
+                    فعلاً {unavailableRequiredSymbols.join("، ")} در فهرست بازارهای تعهدی قابل تأیید نیستند؛ فعلاً از اسکن کنار گذاشته شده‌اند و سایر نمادهای فهرست‌شده بررسی می‌شوند.
                   </p>
                 )}
                 <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
@@ -263,8 +263,8 @@ export function NobitexOpportunityPreferences() {
                   }).length === 0 && marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">نمادی با این عبارت در بازارهای تعهدی قابل بررسی پیدا نشد.</p>}
                 </div>
               </>
-            ) : <p className="rounded-lg border border-amber-500/15 p-3 text-xs text-amber-200">در حال حاضر بازار تعهدی فعال و قابل تحلیل با داده تریدمون پیدا نشد.</p>}
-            <p className="mt-2 text-[11px] leading-5 text-slate-500">نمادهای اصلیِ فعال قابل حذف نیستند؛ حداکثر ۳ نماد دیگر از بازارهای تعهدی فعال نوبیتکس اضافه کنید. پکس‌گلد در این فهرست قرار نمی‌گیرد.</p>
+            ) : <p className="rounded-lg border border-amber-500/15 p-3 text-xs text-amber-200">در حال حاضر بازار تعهدی فهرست‌شده با نگاشت تحلیل تریدمون پیدا نشد.</p>}
+            <p className="mt-2 text-[11px] leading-5 text-slate-500">نمادهای اصلیِ فهرست‌شده قابل حذف نیستند؛ حداکثر ۳ نماد دیگر از بازارهای تعهدی فعال نوبیتکس اضافه کنید. پکس‌گلد در این فهرست قرار نمی‌گیرد.</p>
             <p className="mt-1 text-[10px] leading-5 text-slate-500">شناسایی فرصت به معنی امکان ورود نیست؛ ظرفیت استخر و محدودیت حساب پیش از هر موقعیت آزمایشی جداگانه بررسی می‌شود.</p>
           </div>
           <div className="mb-3">
