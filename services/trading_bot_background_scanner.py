@@ -127,6 +127,22 @@ def process_background_opportunity_scans(
             market_by_symbol = {
                 item["symbol"]: item for item in markets if isinstance(item, dict)
             }
+        except Exception as exc:
+            logger.warning(
+                "[OpportunityScanner] market universe unavailable user=%s error=%s",
+                row.user_id, type(exc).__name__,
+            )
+            stats["errors"] += 1
+            config["opportunity_background_last_scan_at"] = current.isoformat()
+            config["opportunity_background_last_scan_status"] = "market_unavailable"
+            config["opportunity_background_last_error"] = "market_universe_unavailable"
+            row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+            row.updated_at = current
+            db.add(row)
+            db.commit()
+            continue
+
+        try:
             saved = config.get("opportunity_preferences")
             preferences = (
                 validate_opportunity_preferences(saved, available_symbols=markets, allow_legacy=True)
