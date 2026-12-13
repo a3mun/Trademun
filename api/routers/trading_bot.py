@@ -1793,7 +1793,7 @@ def get_paper_risk_settings(
                 "allocation_usdt": format(equity, "f"),
                 "max_margin_per_trade_usdt": format(equity * Decimal("0.10"), "f"),
                 "max_margin_per_trade_pct": "10",
-                "risk_per_trade_pct": "1",
+                "risk_per_trade_pct": "0.5",
                 "max_daily_loss_pct": "3",
                 "max_concurrent_positions": 5,
                 "max_daily_trades": 5,
