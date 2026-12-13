@@ -1200,6 +1200,8 @@ export function TradingBotPanel() {
       } else {
         setWallets([]);
         setWalletTotals(null);
+        setWalletTotalsUsdt(null);
+        setWalletSnapshotAt(null);
         setAccountValueChange(null);
         setPositions([]);
         void loadTransferHistory(false);
@@ -1311,6 +1313,8 @@ export function TradingBotPanel() {
       setConnection(payload.connection as Connection);
       setWallets([]);
       setWalletTotals(null);
+      setWalletTotalsUsdt(null);
+      setWalletSnapshotAt(null);
       setPositions([]);
       setMarginMarkets([]);
       void loadTransferHistory(false);
@@ -1961,6 +1965,7 @@ export function TradingBotPanel() {
             </div>
             <div data-bot-section="paper-session-summary" className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[10px] text-slate-500">وضعیت: {paperSession.status === "active" ? "فعال" : "متوقف"} · شناسه #{paperSession.id}</p>
+              <p className="w-full text-[9px] text-slate-500">{paperSession.capital_source?.mode === "wallet_pct" ? `سرمایه بر مبنای ${paperSession.capital_source.wallet_percentage ?? "—"}٪ موجودی فعال کیف‌پول در زمان ${paperSession.capital_source.snapshot_at ? new Date(paperSession.capital_source.snapshot_at).toLocaleString("fa-IR") : "ثبت نامشخص"} محاسبه شده است؛ بدون انتقال وجه.` : "سرمایه اولیه با مبلغ ثابت و مجازی تعیین شده است."}</p>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); void loadPaperReport(); }} disabled={paperLoading || paperPositionsLoading || paperReportLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> به‌روزرسانی</Button>
                 {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} className="h-9 text-xs">توقف حساب آزمایشی</Button>}
