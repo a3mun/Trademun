@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Clock,
+  Bot,
   User,
   LogOut,
   LayoutDashboard,
@@ -234,7 +235,9 @@ export function Header() {
 
         {/* ابزارها */}
         <div className="flex items-center gap-2">
-
+          <Link href="/dashboard/trading-bot" className="hidden md:inline-flex h-9 items-center gap-2 rounded-xl border border-[#d6ad60]/35 bg-[#d6ad60]/[0.09] px-3 text-[11px] font-bold text-[#e2c17e] transition-colors hover:border-[#d6ad60]/60 hover:bg-[#d6ad60]/[0.15] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]" aria-label="ورود به مرکز ربات معامله‌گر تریدمون">
+            <Bot className="h-4 w-4" /> ربات معامله‌گر
+          </Link>
 
           {/* راهنما - فقط برای کاربران واردشده */}
           {isLoggedIn && (
