@@ -124,6 +124,16 @@ export function NobitexOpportunityPreferences() {
         </div>
         <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[9px] font-bold text-emerald-300">نوبیتکس فعال</span>
       </div>
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2">
+          <p className="text-[10px] font-bold text-emerald-300">دمو · فعال</p>
+          <p className="mt-1 text-[9px] text-slate-500">شبیه‌سازی بدون سفارش واقعی</p>
+        </div>
+        <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 opacity-60" aria-disabled="true">
+          <p className="text-[10px] font-bold text-slate-400">عملیاتی واقعی · قفل</p>
+          <p className="mt-1 text-[9px] text-slate-600">پس از تکمیل مجوز و آزمون ایمنی</p>
+        </div>
+      </div>
       <div className="mb-3 flex gap-2" role="tablist" aria-label="صرافی ربات">
         <span className="rounded-lg border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-3 py-2 text-[10px] font-bold text-[#e2c17e]" role="tab" aria-selected="true">نوبیتکس</span>
         <span className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[10px] text-slate-500" aria-disabled="true">والکس · به‌زودی</span>
