@@ -154,22 +154,22 @@ export function NobitexOpportunityPreferences() {
           <p className="text-sm font-bold text-white">تنظیمات اسکن</p>
           <p className="mt-1 text-xs text-slate-400">بازارها، بازه تحلیل و جهت‌های مجاز در حالت دمو</p>
         </div>
-        <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[9px] font-bold text-emerald-300">نوبیتکس فعال</span>
+        <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] font-bold text-emerald-300">نوبیتکس فعال</span>
       </div>
       <div className="mb-3 grid grid-cols-2 gap-2">
         <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2">
-          <p className="text-[10px] font-bold text-emerald-300">دمو · فعال</p>
-          <p className="mt-1 text-[9px] text-slate-500">شبیه‌سازی بدون سفارش واقعی</p>
+          <p className="text-xs font-bold text-emerald-300">دمو · فعال</p>
+          <p className="mt-1 text-[11px] text-slate-500">شبیه‌سازی بدون سفارش واقعی</p>
         </div>
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 opacity-60" aria-disabled="true">
-          <p className="text-[10px] font-bold text-slate-400">عملیاتی واقعی · قفل</p>
-          <p className="mt-1 text-[9px] text-slate-600">پس از تکمیل مجوز و آزمون ایمنی</p>
+          <p className="text-xs font-bold text-slate-400">عملیاتی واقعی · قفل</p>
+          <p className="mt-1 text-[11px] text-slate-600">پس از تکمیل مجوز و آزمون ایمنی</p>
         </div>
       </div>
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="صرافی‌های پشتیبانی‌شده">
-        <span className="rounded-lg border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-3 py-2 text-[10px] font-bold text-[#e2c17e]" role="tab" aria-selected="true">نوبیتکس</span>
-        <span className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[10px] text-slate-500" aria-disabled="true">والکس · به‌زودی</span>
-        <span className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[10px] text-slate-500" aria-disabled="true">بیت‌پین · به‌زودی</span>
+        <span className="rounded-lg border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-3 py-2 text-xs font-bold text-[#e2c17e]" role="tab" aria-selected="true">نوبیتکس</span>
+        <span className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-xs text-slate-500" aria-disabled="true">والکس · به‌زودی</span>
+        <span className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-xs text-slate-500" aria-disabled="true">بیت‌پین · به‌زودی</span>
       </div>
       {loading ? (
         <div className="flex items-center gap-2 py-4 text-[11px] text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> دریافت بازارهای تعهدی فعال نوبیتکس...</div>
@@ -181,7 +181,7 @@ export function NobitexOpportunityPreferences() {
           <div className="mb-3">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-bold text-slate-200">نمادهای منتخب</p>
-              <span className="font-mono text-[10px] text-slate-400" dir="ltr">{preferences.symbols.length} / 20</span>
+              <span className="font-mono text-xs text-slate-400" dir="ltr">{preferences.symbols.length} / 20</span>
             </div>
             {markets.length ? (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -189,7 +189,7 @@ export function NobitexOpportunityPreferences() {
                   const checked = preferences.symbols.includes(market.symbol);
                   return (
                     <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)}
-                      className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-[10px] transition ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"}`}
+                      className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"}`}
                       aria-pressed={checked} dir="ltr">
                       <span>{market.symbol}</span>
                       {checked && <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" />}
@@ -197,8 +197,8 @@ export function NobitexOpportunityPreferences() {
                   );
                 })}
               </div>
-            ) : <p className="rounded-lg border border-amber-500/15 p-3 text-[10px] text-amber-200">در حال حاضر بازار تعهدی فعال و قابل تحلیل با داده تریدمون پیدا نشد.</p>}
-            <p className="mt-2 text-[9px] text-slate-500">فقط بازارهای USDT دارای بازار تعهدی فعال، ظرفیت عمومی استخر و نگاشت داده تحلیلی نمایش داده می‌شوند.</p>
+            ) : <p className="rounded-lg border border-amber-500/15 p-3 text-xs text-amber-200">در حال حاضر بازار تعهدی فعال و قابل تحلیل با داده تریدمون پیدا نشد.</p>}
+            <p className="mt-2 text-[11px] text-slate-500">فقط بازارهای USDT دارای بازار تعهدی فعال، ظرفیت عمومی استخر و نگاشت داده تحلیلی نمایش داده می‌شوند.</p>
           </div>
           <div className="mb-3">
             <p className="mb-2 text-xs font-bold text-slate-200">تایم‌فریم‌های تحلیل Swing</p>
@@ -206,11 +206,11 @@ export function NobitexOpportunityPreferences() {
               {TIMEFRAMES.map((tf) => {
                 const checked = preferences.timeframes.includes(tf.value);
                 return <button key={tf.value} type="button" onClick={() => toggleTimeframe(tf.value)}
-                  className={`rounded-lg border px-3 py-2 text-[10px] ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
+                  className={`rounded-lg border px-3 py-2 text-xs ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
                   aria-pressed={checked}>{tf.label}</button>;
               })}
             </div>
-            <p className={`mt-2 text-[9px] ${workloadExceeded ? "text-amber-300" : "text-slate-500"}`}>
+            <p className={`mt-2 text-[11px] ${workloadExceeded ? "text-amber-300" : "text-slate-500"}`}>
               بار هر اسکن: <b className="font-mono" dir="ltr">{scanWorkload} / 40</b> بررسی؛ سقف برای کنترل فشار سرور اعمال شده است.
             </p>
           </div>
@@ -219,7 +219,7 @@ export function NobitexOpportunityPreferences() {
             <div className="grid grid-cols-3 gap-2">
               {([{ value: "both", label: "لانگ و شورت" }, { value: "long", label: "فقط لانگ" }, { value: "short", label: "فقط شورت" }] as const).map((item) => (
                 <button key={item.value} type="button" onClick={() => setPreferences((current) => current ? { ...current, direction: item.value } : current)}
-                  className={`rounded-lg border px-2 py-2 text-[10px] ${preferences.direction === item.value ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
+                  className={`rounded-lg border px-2 py-2 text-xs ${preferences.direction === item.value ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
                   aria-pressed={preferences.direction === item.value}>{item.label}</button>
               ))}
             </div>
@@ -231,7 +231,7 @@ export function NobitexOpportunityPreferences() {
               <p className={`mt-1 text-[11px] leading-5 ${backgroundScanWorkerEnabled ? "text-emerald-300" : "text-amber-300"}`}>{backgroundScanWorkerEnabled ? "سرویس زمان‌بندی سرور آماده است." : "سرویس زمان‌بندی سرور فعلاً غیرفعال است؛ فعال‌سازی این گزینه فقط درخواست شما را ذخیره می‌کند."}</p>
             </div>
             <Button type="button" onClick={() => void toggleBackgroundScan()} disabled={scanToggleBusy || saving}
-              variant="outline" className={`h-8 border-white/10 text-[10px] ${backgroundScanEnabled ? "text-emerald-300" : "text-slate-300"}`}>
+              variant="outline" className={`h-8 border-white/10 text-xs ${backgroundScanEnabled ? "text-emerald-300" : "text-slate-300"}`}>
               {scanToggleBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : backgroundScanEnabled ? <PauseCircle className="h-3.5 w-3.5" /> : <PlayCircle className="h-3.5 w-3.5" />}
               {backgroundScanEnabled ? "لغو درخواست" : "ثبت درخواست پایش"}
             </Button>
@@ -239,15 +239,15 @@ export function NobitexOpportunityPreferences() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
             <p className="text-[11px] text-slate-400">دمو · Aggressive + Swing · بدون سفارش واقعی</p>
             <Button type="button" onClick={() => void save()} disabled={saving || preferences.symbols.length < 1 || preferences.symbols.length > 20 || preferences.timeframes.length < 1 || workloadExceeded || markets.length === 0}
-              className="h-8 bg-[#d6ad60] text-[10px] font-bold text-[#17212b] hover:bg-[#e2c17e]">
+              className="h-8 bg-[#d6ad60] text-xs font-bold text-[#17212b] hover:bg-[#e2c17e]">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               ذخیره تنظیمات
             </Button>
           </div>
         </>
       ) : null}
-      {error && <p className="mt-2 text-[10px] text-rose-300">{error}</p>}
-      {notice && <p className="mt-2 flex items-center gap-1 text-[10px] text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />{notice}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
+      {notice && <p role="status" aria-live="polite" className="mt-2 flex items-center gap-1 text-xs text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />{notice}</p>}
     </div>
   );
 }
