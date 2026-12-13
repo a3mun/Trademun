@@ -39,6 +39,29 @@ jobs:
       - name: Run paper cost ledger tests
         run: pytest tests/test_trading_bot_paper_cost_ledger.py -q
 
+  full-backend-tests:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:///data/trademun.db
+      ZIBAL_MERCHANT: ci-placeholder
+      JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
+      DISABLE_NOTIFICATIONS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run complete tracked backend test suite
+        run: |
+          python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
+          pytest tests/ -q
+
   frontend-build:
     runs-on: ubuntu-latest
     steps:
@@ -51,6 +74,9 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Lint trading bot panel
+        working-directory: frontend
+        run: npx eslint src/components/trading-bot/TradingBotPanel.tsx
       - name: Build frontend
         working-directory: frontend
         env:
