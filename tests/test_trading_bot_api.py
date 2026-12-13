@@ -50,7 +50,7 @@ def mock_required_margin_markets(monkeypatch):
     monkeypatch.setattr(
         trading_bot,
         "fetch_margin_market_catalog",
-        lambda client: {
+        lambda client, **kwargs: {
             "markets": [
                 {"symbol": symbol, "market_active": True, "public_market_gate_passed": True}
                 for symbol in REQUIRED_SYMBOLS
@@ -219,7 +219,7 @@ def test_margin_market_capabilities_are_user_scoped_and_never_authorize_executio
     monkeypatch.setattr(
         trading_bot,
         "fetch_margin_market_catalog",
-        lambda client: {
+        lambda client, **kwargs: {
             "quote_currency": "USDT",
             "markets": [
                 {
@@ -289,7 +289,7 @@ def test_margin_market_capabilities_fail_closed_when_user_delegation_read_fails(
     monkeypatch.setattr(
         trading_bot,
         "fetch_margin_market_catalog",
-        lambda client: {
+        lambda client, **kwargs: {
             "quote_currency": "USDT",
             "markets": [{
                 "symbol": "BTCUSDT",
