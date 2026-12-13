@@ -360,9 +360,7 @@ def main():
 
     # Background discovery is separate from auto-entry and is observation-only.
     # Both the deployment-level switch and per-session user opt-in are required.
-    opportunity_scanner_enabled = os.getenv(
-        "TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED", "false"
-    ).strip().lower() in {"1", "true", "yes", "on"}
+    opportunity_scanner_enabled = settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED
     if opportunity_scanner_enabled:
         scheduler.add_job(
             run_paper_opportunity_scan_cycle,
