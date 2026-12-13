@@ -141,6 +141,67 @@ async def get_my_subscription(
     }
 
 
+
+@router.post("/activate-free")
+async def activate_zero_price_plan(
+    req: PaymentRequestCreate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Activate a genuinely zero-priced plan without creating a payment-gateway request."""
+    if sync_subscription_status(session, user.id):
+        session.commit()
+    server_price = _get_server_price(session, req.plan)
+    if server_price != 0:
+        raise HTTPException(status_code=409, detail="plan_requires_payment")
+    if req.plan == BOT_ADDON_PLAN_ID:
+        if get_current_paid_subscription(session, user.id) is None:
+            raise HTTPException(status_code=403, detail="base_subscription_required")
+        if get_current_bot_subscription(session, user.id) is not None:
+            raise HTTPException(status_code=409, detail="bot_subscription_already_active")
+
+    pending = session.exec(
+        select(PaymentRequest)
+        .where(PaymentRequest.user_id == user.id)
+        .where(PaymentRequest.status == "pending")
+    ).first()
+    if pending:
+        raise HTTPException(status_code=409, detail="pending_payment_request_exists")
+
+    payment = PaymentRequest(
+        user_id=user.id,
+        plan=req.plan,
+        amount=0,
+        plan_price_at_purchase=0,
+        payment_method="free",
+        status="approved",
+        receipt_note="فعال‌سازی خودکار پلن با قیمت صفر",
+        payment_time="free",
+        reviewed_by="system_free",
+        reviewed_at=datetime.now(timezone.utc),
+    )
+    session.add(payment)
+    session.flush()
+    activation = activate_or_reserve_subscription(session, user.id, req.plan)
+    if not activation.get("ok"):
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=activation.get("reason", "free_plan_activation_failed"),
+        )
+    session.add(payment)
+    session.commit()
+    return {
+        "ok": True,
+        "free": True,
+        "plan": req.plan,
+        "is_reserved": bool(activation.get("is_reserved")),
+        "end_date": activation["new_sub_end"].isoformat()
+        if activation.get("new_sub_end") else None,
+        "subscription_id": activation.get("subscription_id"),
+    }
+
+
 # ═══════════════════════════════════════════════════════════
 # ۲. تاریخچه تراکنش‌ها
 # ═══════════════════════════════════════════════════════════
