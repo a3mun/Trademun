@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
+import { NobitexOpportunityPreferences } from "./NobitexOpportunityPreferences";
 
 type Connection = {
   connected: boolean;
@@ -1989,13 +1990,14 @@ export function TradingBotPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 id="bot-opportunities" className="text-[11px] font-bold text-slate-200">فرصت‌های تحلیلی بازار تعهدی</h4>
-                  <p className="mt-1 text-[10px] text-slate-500">بررسی ۶ نماد USDT در تایم‌فریم‌های ۱۵ دقیقه و ۱ ساعت؛ ورود فقط با تأیید شما و صرفاً در شبیه‌سازی</p>
+                  <p className="mt-1 text-[10px] text-slate-500">بررسی نمادها و تایم‌فریم‌های منتخب شما؛ فرصت‌ها فقط در حالت دمو و پس از تأیید دستی ثبت می‌شوند</p>
                 </div>
                 <Button type="button" onClick={() => void loadPaperOpportunities()} disabled={paperOpportunityLoading || paperSession.status !== "active"} variant="outline" className="h-8 border-white/10 text-[11px] text-white">
                   {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                   بررسی فرصت‌ها
                 </Button>
               </div>
+              <NobitexOpportunityPreferences />
               {paperOpportunities ? (
                 <>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
