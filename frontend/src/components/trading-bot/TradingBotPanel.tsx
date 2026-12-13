@@ -1339,7 +1339,7 @@ export function TradingBotPanel() {
   }), [wallets]);
 
   return (
-    <section data-trading-bot="true" data-bot-view={activeBotView} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
+    <section id="bot-center-panel" data-trading-bot="true" data-bot-view={activeBotView} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
       <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-[#101d28] p-4 sm:p-6">
         <div className="pointer-events-none absolute -left-12 -top-16 h-44 w-44 rounded-full border border-[#d6ad60]/10" />
         <div className="relative flex items-start gap-3">
@@ -1427,11 +1427,11 @@ export function TradingBotPanel() {
       </div>
 
       <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5">
-        <button type="button" role="tab" aria-selected={activeBotView === "operations"} onClick={() => setActiveBotView("operations")}
+        <button type="button" role="tab" id="bot-tab-operations" aria-controls="bot-view-content" aria-selected={activeBotView === "operations"} onClick={() => setActiveBotView("operations")}
           className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${activeBotView === "operations" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
           <Activity className="h-3.5 w-3.5" /> عملیات و پایش
         </button>
-        <button type="button" role="tab" aria-selected={activeBotView === "settings"} onClick={() => setActiveBotView("settings")}
+        <button type="button" role="tab" id="bot-tab-settings" aria-controls="bot-view-content" aria-selected={activeBotView === "settings"} onClick={() => setActiveBotView("settings")}
           className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${activeBotView === "settings" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
           <Settings2 className="h-3.5 w-3.5" /> تنظیمات و اتصال
         </button>
@@ -2287,6 +2287,7 @@ export function TradingBotPanel() {
           <li>انتقال داخلی USDT فقط با فعال‌سازی مستقل سمت سرور، مجوز WALLET_TRANSFER و تأیید جداگانه هر درخواست ممکن است و به‌صورت پیش‌فرض غیرفعال است.</li>
           <li>برای امنیت حساب، مجوزهای TRADE و WITHDRAW را روی کلید API فعال نکنید.</li>
         </ul>
+      </div>
       </div>
     </section>
   );
