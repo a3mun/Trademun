@@ -264,7 +264,7 @@ export function NobitexOpportunityPreferences() {
                 </div>
               </>
             ) : <p className="rounded-lg border border-amber-500/15 p-3 text-xs text-amber-200">در حال حاضر بازار تعهدی فهرست‌شده با نگاشت تحلیل تریدمون پیدا نشد.</p>}
-            <p className="mt-2 text-[11px] leading-5 text-slate-500">نمادهای اصلیِ فهرست‌شده قابل حذف نیستند؛ حداکثر ۳ نماد دیگر از بازارهای تعهدی فعال نوبیتکس اضافه کنید. پکس‌گلد در این فهرست قرار نمی‌گیرد.</p>
+            <p className="mt-2 text-[11px] leading-5 text-slate-500">نمادهای اصلیِ فهرست‌شده قابل حذف نیستند؛ حداکثر ۳ نماد دیگر از فهرست بازارهای تعهدی نوبیتکس اضافه کنید. پکس‌گلد در این فهرست قرار نمی‌گیرد.</p>
             <p className="mt-1 text-[10px] leading-5 text-slate-500">شناسایی فرصت به معنی امکان ورود نیست؛ ظرفیت استخر و محدودیت حساب پیش از هر موقعیت آزمایشی جداگانه بررسی می‌شود.</p>
           </div>
           <div className="mb-3">
