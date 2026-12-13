@@ -430,6 +430,24 @@ def fetch_public_margin_market_catalog(
     return catalog
 
 
+
+def fetch_margin_market_catalog(client: Any) -> dict[str, Any]:
+    """Fetch official margin markets and active pools through the user's READ-scoped client.
+
+    Nobitex documents both endpoints as authenticated. Do not silently downgrade
+    to unauthenticated requests: missing/invalid credentials must remain an API
+    error, not be interpreted as an empty or inactive market universe.
+    """
+    try:
+        markets_payload = client.read("GET", MARKETS_PATH)
+        pools_payload = client.read("GET", POOLS_PATH)
+    except Exception as exc:
+        # Preserve the client's safe exchange error code without leaking response
+        # bodies or credential material into logs or API responses.
+        logger.warning("Nobitex authenticated margin metadata unavailable: %s", type(exc).__name__)
+        raise NobitexMarketDataError("nobitex_authenticated_market_metadata_unavailable") from exc
+    return build_margin_market_catalog(markets_payload, pools_payload)
+
 def clear_market_catalog_cache() -> None:
     with _cache_lock:
         _cache["payload"] = None
