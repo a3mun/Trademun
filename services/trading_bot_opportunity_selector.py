@@ -143,18 +143,27 @@ def rank_opportunity_candidates(
         )
         signals = int(evidence.get("signals") or 0)
         decided = int(evidence.get("decided") or 0)
+        wins = int(evidence.get("wins") or 0)
         win_rate = _finite_number(evidence.get("win_rate_pct"))
+        signal_success_rate = _finite_number(evidence.get("signal_success_rate_pct"))
+        if signal_success_rate is None and signals > 0:
+            # Backward compatibility with older aggregate reports.
+            signal_success_rate = wins / signals * 100.0
         historical_rr = _finite_positive(evidence.get("avg_planned_rr_net"))
         realized_sample = int(evidence.get("realized_net_r_sample") or 0)
         net_expectancy_r = _finite_number(evidence.get("net_expectancy_r"))
         profit_factor = _finite_nonnegative(evidence.get("profit_factor"))
         max_drawdown_r = _finite_nonnegative(evidence.get("max_drawdown_r"))
 
+        # Rank the chance of a win across all closed signals, including neutral/expired
+        # outcomes in the denominator. Resolved-only win rate remains a separate metric.
         # Bayesian shrinkage is a ranking feature only, never a pass/fail gate.
-        shrunk_win_rate = (
-            (max(0.0, min(100.0, win_rate)) * decided + 50.0 * PRIOR_STRENGTH)
-            / (decided + PRIOR_STRENGTH)
-            if win_rate is not None else 50.0
+        shrunk_signal_success_rate = (
+            (
+                max(0.0, min(100.0, signal_success_rate)) * signals
+                + 50.0 * PRIOR_STRENGTH
+            ) / (signals + PRIOR_STRENGTH)
+            if signal_success_rate is not None else 50.0
         )
         rr_reference = min(planned_rr, historical_rr) if planned_rr and historical_rr else planned_rr
         rr_component = min((rr_reference or 0.0) / 2.0, 1.0) * 100.0
@@ -171,7 +180,7 @@ def rank_opportunity_candidates(
             if max_drawdown_r is not None else 50.0
         )
         score = round(
-            0.40 * shrunk_win_rate
+            0.40 * shrunk_signal_success_rate
             + 0.25 * rr_component
             + 0.20 * expectancy_component
             + 0.10 * profit_factor_component
@@ -195,11 +204,12 @@ def rank_opportunity_candidates(
                 "risk_profile": risk_profile,
                 "signals": signals,
                 "decided": decided,
-                "wins": int(evidence.get("wins") or 0),
+                "wins": wins,
                 "losses": int(evidence.get("losses") or 0),
                 "expired": int(evidence.get("expired") or 0),
                 "win_rate_pct": win_rate,
-                "shrunk_win_rate_pct": round(shrunk_win_rate, 2),
+                "signal_success_rate_pct": signal_success_rate,
+                "shrunk_signal_success_rate_pct": round(shrunk_signal_success_rate, 2),
                 "avg_planned_rr_net": evidence.get("avg_planned_rr_net"),
                 "realized_net_r_sample": realized_sample,
                 "net_expectancy_r": net_expectancy_r,
