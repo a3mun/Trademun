@@ -257,6 +257,7 @@ export function NobitexOpportunityPreferences() {
               </>
             ) : <p className="rounded-lg border border-amber-500/15 p-3 text-xs text-amber-200">در حال حاضر بازار تعهدی فعال و قابل تحلیل با داده تریدمون پیدا نشد.</p>}
             <p className="mt-2 text-[11px] leading-5 text-slate-500">۷ نماد محبوب تریدمون ثابت هستند و قابل حذف نیستند؛ حداکثر ۳ نماد دیگر از بازارهای تعهدی فعال نوبیتکس اضافه کنید. پکس‌گلد در این فهرست قرار نمی‌گیرد.</p>
+            <p className="mt-1 text-[10px] leading-5 text-slate-500">شناسایی فرصت به معنی امکان ورود نیست؛ ظرفیت استخر و محدودیت حساب پیش از هر موقعیت آزمایشی جداگانه بررسی می‌شود.</p>
           </div>
           <div className="mb-3">
             <p className="mb-2 text-xs font-bold text-slate-200">تایم‌فریم‌های تحلیل Swing</p>
