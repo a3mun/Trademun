@@ -553,8 +553,9 @@ def get_margin_market_capabilities(
         "ETHUSDT",
         "SOLUSDT",
         "XRPUSDT",
-        "XAUTUSDT",
-        "PAXGUSDT",
+        "BNBUSDT",
+        "DOGEUSDT",
+        "TONUSDT",
     )
     try:
         client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
@@ -703,7 +704,7 @@ def _record_paper_api_event(
 class PaperOpportunityPreferencesRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    symbols: list[str] = Field(min_length=1, max_length=20)
+    symbols: list[str] = Field(min_length=7, max_length=10)
     timeframes: list[str] = Field(min_length=1, max_length=6)
     direction: Literal["long", "short", "both"] = "both"
 
@@ -1082,7 +1083,7 @@ def get_paper_market_universe(
         "provider": "nobitex",
         "quote_currency": "USDT",
         "markets": markets,
-        "maximum_selected_symbols": 20,
+        "maximum_selected_symbols": 10,
         "execution_authorized": False,
     }
 
@@ -1107,7 +1108,7 @@ def get_paper_opportunity_preferences(
         config = json.loads(row.config_json or "{}")
         saved = config.get("opportunity_preferences") if isinstance(config, dict) else None
         preferences = (
-            validate_opportunity_preferences(saved, available_symbols=markets)
+            validate_opportunity_preferences(saved, available_symbols=markets, allow_legacy=True)
             if isinstance(saved, dict)
             else default_opportunity_preferences(markets)
         )
@@ -1309,7 +1310,7 @@ def get_paper_opportunities(
         config = json.loads(active_session.config_json or "{}")
         saved_preferences = config.get("opportunity_preferences") if isinstance(config, dict) else None
         preferences = (
-            validate_opportunity_preferences(saved_preferences, available_symbols=available_markets)
+            validate_opportunity_preferences(saved_preferences, available_symbols=available_markets, allow_legacy=True)
             if isinstance(saved_preferences, dict)
             else default_opportunity_preferences(available_markets)
         )
