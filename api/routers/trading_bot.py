@@ -22,7 +22,7 @@ from services.trading_bot_credential_crypto import CredentialEncryptionError
 from services.nobitex_margin_market_catalog import (
     NobitexMarketDataError,
     evaluate_user_delegation,
-    fetch_margin_market_catalog,
+    fetch_public_margin_market_catalog,
 )
 from services.nobitex_wallet_valuation import value_wallet_snapshot
 from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
@@ -217,7 +217,6 @@ def get_wallet_snapshot(
     rate_limit_for(request, "trading_bot_wallets_ip", limit=12, window_sec=120)
     rate_limit(f"trading_bot_wallets_user:{user.id}", limit=8, window_sec=120)
     try:
-        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         spot_payload = client.list_wallets("spot")
         margin_payload = client.list_wallets("margin")
         raw_wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
@@ -254,7 +253,6 @@ def get_active_margin_positions(
     rate_limit_for(request, "trading_bot_positions_ip", limit=12, window_sec=3600)
     rate_limit(f"trading_bot_positions_user:{user.id}", limit=6, window_sec=60)
     try:
-        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         payload = client.list_positions()
         positions = payload.get("positions")
         if not isinstance(positions, list):
@@ -488,7 +486,6 @@ def create_internal_wallet_transfer(
     session.refresh(row)
 
     try:
-        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
         exchange_result = client.transfer_between_wallets(
             currency="usdt",
             amount=normalized_amount,
@@ -583,8 +580,7 @@ def get_margin_market_capabilities(
         "TONUSDT",
     )
     try:
-        client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
-        catalog = fetch_margin_market_catalog(client, cache_key=user.id)
+        catalog = fetch_public_margin_market_catalog()
         market_rows = catalog.get("markets")
         if not isinstance(market_rows, list):
             raise NobitexMarketDataError("nobitex_market_metadata_unavailable")
@@ -1095,14 +1091,13 @@ def stop_user_paper_session(
 def get_paper_market_universe(
     request: Request,
     user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
 ):
     """Return only active public Nobitex USDT margin markets supported by Trademun OHLCV."""
     rate_limit_for(request, "trading_bot_market_universe_ip", limit=20, window_sec=3600)
     rate_limit(f"trading_bot_market_universe_user:{user.id}", limit=10, window_sec=3600)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
-        catalog = fetch_margin_market_catalog(client, cache_key=user.id)
+        catalog = fetch_public_margin_market_catalog()
         markets = available_nobitex_margin_symbols(catalog)
     except (NobitexMarketDataError, OpportunityPreferencesError):
         raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
@@ -1136,7 +1131,7 @@ def get_paper_opportunity_preferences(
         raise HTTPException(status_code=409, detail="active_paper_session_required")
     try:
         client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
-        markets = available_nobitex_margin_symbols(fetch_margin_market_catalog(client, cache_key=user.id))
+        markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
         config = json.loads(row.config_json or "{}")
         saved = config.get("opportunity_preferences") if isinstance(config, dict) else None
         preferences = (
@@ -1185,7 +1180,7 @@ def update_paper_opportunity_preferences(
         raise HTTPException(status_code=409, detail="active_paper_session_required")
     try:
         client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
-        markets = available_nobitex_margin_symbols(fetch_margin_market_catalog(client, cache_key=user.id))
+        markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
         preferences = validate_opportunity_preferences(body.model_dump(), available_symbols=markets)
         config = json.loads(row.config_json or "{}")
         if not isinstance(config, dict):
@@ -1344,7 +1339,7 @@ def get_paper_opportunities(
 
     try:
         client = build_exchange_client_for_user(session, user_id=user.id, provider="nobitex")
-        available_markets = available_nobitex_margin_symbols(fetch_margin_market_catalog(client, cache_key=user.id))
+        available_markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
         config = json.loads(active_session.config_json or "{}")
         saved_preferences = config.get("opportunity_preferences") if isinstance(config, dict) else None
         preferences = (
