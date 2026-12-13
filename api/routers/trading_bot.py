@@ -54,6 +54,7 @@ from services.trading_bot_paper_close import (
 from services.trading_bot_paper_entry_guard import PaperEntryGuardError
 from services.trading_bot_paper_engine import PaperTradeError
 from services.trading_bot_paper_orderbook import PaperOrderBookError
+from services.subscription_service import get_current_paid_subscription
 from services.trading_bot_opportunity_preferences import (
     MAX_CUSTOM_SYMBOLS,
     MAX_SELECTED_SYMBOLS,
@@ -66,7 +67,28 @@ from services.trading_bot_opportunity_preferences import (
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/trading-bot", tags=["Trading Bot"])
+
+
+def require_bot_subscription(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> User:
+    """Require a current paid Trademun subscription before any bot API access."""
+    if user.is_admin:
+        return user
+    if get_current_paid_subscription(session, user.id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="trading_bot_subscription_required",
+        )
+    return user
+
+
+router = APIRouter(
+    prefix="/trading-bot",
+    tags=["Trading Bot"],
+    dependencies=[Depends(require_bot_subscription)],
+)
 
 
 class NobitexConnectionRequest(BaseModel):
