@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { getUser, getToken, removeToken, setUser } from "@/lib/auth";
 import { Header } from "@/components/layout/Header";
@@ -21,16 +20,8 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
-const TradingBotPanel = dynamic(
-  () => import("@/components/trading-bot/TradingBotPanel").then((mod) => mod.TradingBotPanel),
-  {
-    loading: () => (
-      <div className="flex min-h-40 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#101923] text-sm text-slate-400" role="status">
-        در حال بارگذاری پنل ربات معامله‌گر...
-      </div>
-    ),
-  }
-);
+import { TradingBotDashboardCard } from "@/components/trading-bot/TradingBotDashboardCard";
+
 
 const getPlanNameFa = (plan: string) => {
   const map: Record<string, string> = {
@@ -103,7 +94,7 @@ const PENDING_KEY = "trademun_pending_request";
 const EXTENSION_VERSION = "7.5.0";
 const EXTENSION_UPDATED_AT = "1405/09/12";
 
-type TabKey = "dashboard" | "financial" | "bot" | "account";
+type TabKey = "dashboard" | "financial" | "account";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -592,7 +583,7 @@ export default function DashboardPage() {
       Math.abs(deltaX) > deltaY * 1.5;
 
     if (isHorizontalSwipe) {
-      const tabs: TabKey[] = ["dashboard", "financial", "bot", "account"];
+      const tabs: TabKey[] = ["dashboard", "financial", "account"];
       const currentIndex = tabs.indexOf(activeTab);
 
       if (deltaX > 0 && currentIndex > 0) {
@@ -729,12 +720,11 @@ export default function DashboardPage() {
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
             { id: "financial", label: "مالی", icon: Receipt },
-            { id: "bot", label: "ربات معامله‌گر", icon: Bot },
             { id: "account", label: "حساب کاربری", icon: UserCircle },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            const tabsArr: TabKey[] = ["dashboard", "financial", "bot", "account"];
+            const tabsArr: TabKey[] = ["dashboard", "financial", "account"];
             const currentIndex = tabsArr.indexOf(activeTab);
             const tabIndex = tabsArr.indexOf(tab.id as TabKey);
 
@@ -761,6 +751,10 @@ export default function DashboardPage() {
               </button>
             );
           })}
+          <Link href="/dashboard/trading-bot" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/[0.07] px-2 py-3 text-[11px] font-bold text-[#e2c17e] transition-colors hover:bg-[#d6ad60]/[0.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-12 sm:px-3 sm:text-[13px]">
+            <Bot className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <span>ربات معامله‌گر</span>
+          </Link>
         </div>
 
         {/* محتوای تب‌ها */}
@@ -835,6 +829,12 @@ export default function DashboardPage() {
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
                   </button>
                 </section>
+
+                <TradingBotDashboardCard
+                  subscriptionStatus={sub ? subStatus.text : "بدون اشتراک"}
+                  subscriptionEndDate={sub?.end_date || null}
+                  subscriptionActive={subStatus.active === true}
+                />
 
                 {/* بنر اشتراک */}
                 {sub && (
@@ -1336,26 +1336,6 @@ export default function DashboardPage() {
               </motion.div>
             )}
 
-
-            {/* تب ربات معامله‌گر */}
-            {activeTab === "bot" && (
-              <motion.div
-                role="tabpanel"
-                id="dashboard-panel-bot"
-                aria-labelledby="dashboard-tab-bot"
-                tabIndex={0}
-                key="bot"
-                custom={swipeDirection}
-                variants={slideVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={slideTransition}
-                className="space-y-4 sm:space-y-5"
-              >
-                <TradingBotPanel />
-              </motion.div>
-            )}
 
             {/* تب حساب کاربری */}
             {activeTab === "account" && (
