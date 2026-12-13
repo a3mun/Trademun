@@ -58,15 +58,17 @@ def load_opportunity_signal_report(
                 )
                 response.raise_for_status()
                 payload = response.json()
-                report = payload.get("report") if isinstance(payload, dict) else None
-                if payload.get("ok") is not True or not _is_aggregate_report(report):
+                if not isinstance(payload, dict) or payload.get("ok") is not True:
+                    raise ValueError("invalid_aggregate_benchmark_envelope")
+                report = payload.get("report")
+                if not _is_aggregate_report(report):
                     raise ValueError("invalid_aggregate_benchmark_payload")
                 normalized = dict(report)
                 normalized_meta = dict(report["meta"])
                 normalized_meta["origin"] = "production_server"
                 normalized["meta"] = normalized_meta
                 return normalized, "production_server"
-            except (httpx.HTTPError, ValueError, TypeError):
+            except (httpx.HTTPError, ValueError, TypeError, KeyError):
                 logger.warning(
                     "[TradingBot] Remote aggregate benchmark unavailable; using local report"
                 )
