@@ -19,7 +19,7 @@ def build_test_client(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     SQLModel.metadata.create_all(engine)
     session = Session(engine)
-    user = User(id=303, phone="09120000003", is_active=True)
+    user = User(id=303, phone="09120000003", is_active=True, is_admin=True)
     session.add(user)
     session.commit()
 
@@ -51,6 +51,20 @@ def mock_required_margin_markets(monkeypatch):
             ]
         },
     )
+
+
+def test_bot_api_rejects_non_admin_without_current_paid_subscription(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    session.add(user)
+    session.commit()
+
+    response = client.get("/trading-bot/connection")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "trading_bot_subscription_required"
+    session.close()
+    engine.dispose()
 
 
 def test_connection_status_never_exposes_secret_or_ciphertext(monkeypatch):
