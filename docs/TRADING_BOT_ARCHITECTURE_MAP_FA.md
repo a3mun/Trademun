@@ -140,3 +140,8 @@ npm run build
 - پیش‌فرض ریسک هر معامله ۰٫۵٪ است؛ با ۵ موقعیت هم‌زمان و حد زیان روزانه ۳٪، aggregate risk برابر ۲٫۵٪ می‌شود. تنظیمات ذخیره‌شده قبلی (مثلاً ۱٪ ریسک و ۲ موقعیت) خودکار تغییر نمی‌کنند؛ اگر کاربر سقف موقعیت را به ۵ افزایش دهد، باید ریسک هر معامله را نیز با سقف زیان روزانه سازگار کند.
 - UI خطای aggregate risk را با پیام قابل‌فهم نمایش می‌دهد و fallback کنترل ظرفیت موقعیت روی ۵ است.
 - CI برای commit 7a6af4d: Ubuntu backend 765 passed / 15 skipped / 1 warning؛ frontend lint/build موفق؛ signal analytics و paper cost ledger موفق. Windows و CI commit جاری 745a66f در زمان آخرین بررسی هنوز pending/in progress بودند.
+
+
+## نتیجه CI کد P8.7
+
+GitHub Actions روی commit کد e1b05dc موفق شد: 765 تست Backend در Ubuntu، 15 تست skipped، 1 warning؛ تست کامل Backend در Windows موفق؛ frontend lint/build موفق؛ signal analytics و paper cost ledger موفق. بعد از این commit فقط فایل‌های مستندات تغییر کرده‌اند؛ CI آخرین commit مستندات جداگانه در صف است. تا انجام smoke test محلی و مسیر رسمی merge، Deploy انجام نشده است.
