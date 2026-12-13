@@ -707,6 +707,11 @@ class PaperOpportunityPreferencesRequest(BaseModel):
     timeframes: list[str] = Field(min_length=1, max_length=6)
     direction: Literal["long", "short", "both"] = "both"
 
+class PaperOpportunityScanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool
+
 
 class PaperSessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -1115,6 +1120,7 @@ def get_paper_opportunity_preferences(
         "session_id": row.id,
         "available_markets": markets,
         "preferences": preferences,
+        "background_scan_enabled": config.get("opportunity_background_scan_enabled") is True,
         "automation_enabled": False,
         "execution_authorized": False,
     }
@@ -1170,7 +1176,70 @@ def update_paper_opportunity_preferences(
         "ok": True,
         "session_id": row.id,
         "preferences": preferences,
+        "background_scan_enabled": config.get("opportunity_background_scan_enabled") is True,
         "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/opportunity-background-scan")
+def set_paper_opportunity_background_scan(
+    body: PaperOpportunityScanRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Enable or disable observation-only scheduled scans for the user's active paper session."""
+    rate_limit_for(request, "trading_bot_background_scan_write_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_background_scan_write_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        if config.get("mode") != "paper" or config.get("execution_authorized") is not False:
+            raise ValueError("paper_session_mode_not_safe")
+        config["opportunity_background_scan_enabled"] = body.active
+        if not body.active:
+            config["opportunity_background_scan_disabled_at"] = datetime.now(timezone.utc).isoformat()
+        else:
+            config.pop("opportunity_background_scan_disabled_at", None)
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        session_id=row.id,
+        event_type="opportunity_background_scan_toggled",
+        payload={
+            "active": body.active,
+            "scan_only": True,
+            "positions_created": 0,
+            "exchange_orders_submitted": 0,
+            "execution_authorized": False,
+        },
+    )
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "background_scan_enabled": body.active,
+        "scan_interval_minutes": 10,
+        "maximum_sessions_per_cycle": 5,
+        "maximum_analysis_attempts_per_session": 40,
+        "paper_auto_entry_enabled": False,
         "execution_authorized": False,
     }
 
