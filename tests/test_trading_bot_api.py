@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -10,7 +11,7 @@ from sqlmodel import Session, SQLModel, select
 
 from api.auth import get_current_user
 from api.database import get_session
-from api.models import User, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
+from api.models import User, Subscription, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
 from api.routers import trading_bot
 from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
 
@@ -63,6 +64,27 @@ def test_bot_api_rejects_non_admin_without_current_paid_subscription(monkeypatch
 
     assert response.status_code == 403
     assert response.json()["detail"] == "trading_bot_subscription_required"
+    session.close()
+    engine.dispose()
+
+
+def test_bot_api_allows_non_admin_with_current_paid_subscription(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    now = datetime.now(timezone.utc)
+    session.add(user)
+    session.add(Subscription(
+        user_id=user.id,
+        plan="1_month",
+        start_date=now - timedelta(days=1),
+        end_date=now + timedelta(days=29),
+        status="active",
+    ))
+    session.commit()
+
+    response = client.get("/trading-bot/connection")
+
+    assert response.status_code == 200
     session.close()
     engine.dispose()
 
