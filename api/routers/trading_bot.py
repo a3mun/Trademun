@@ -790,6 +790,7 @@ class PaperRiskSettingsRequest(BaseModel):
     risk_profile: str = Field(pattern="^(conservative|aggressive)$")
     allocation_usdt: str = Field(min_length=1, max_length=24, pattern=r"^\d{1,16}(\.\d{1,8})?$")
     max_margin_per_trade_usdt: str = Field(min_length=1, max_length=24, pattern=r"^\d{1,16}(\.\d{1,8})?$")
+    max_margin_per_trade_pct: str | None = Field(default=None, min_length=1, max_length=8, pattern=r"^\d{1,3}(\.\d{1,4})?$")
     risk_per_trade_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
     max_daily_loss_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
     max_concurrent_positions: int = Field(ge=1, le=10)
@@ -1734,6 +1735,7 @@ def get_paper_risk_settings(
                 "risk_profile": "conservative",
                 "allocation_usdt": format(equity, "f"),
                 "max_margin_per_trade_usdt": format(equity * Decimal("0.10"), "f"),
+                "max_margin_per_trade_pct": "10",
                 "risk_per_trade_pct": "1",
                 "max_daily_loss_pct": "3",
                 "max_concurrent_positions": 2,
