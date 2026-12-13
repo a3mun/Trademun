@@ -39,12 +39,17 @@ def _safe_config(raw: str) -> dict[str, Any] | None:
 
 
 def _candidate_fingerprint(candidate: dict[str, Any]) -> str:
-    value = candidate.get("analysis_fingerprint")
-    if isinstance(value, str) and value:
-        return value[:120]
+    # Include instrument and timeframe even if the analyzer fingerprint only
+    # represents candle/indicator state; symbols must never dedupe each other.
     stable = {
-        key: candidate.get(key)
-        for key in ("ticker", "timeframe", "direction", "price", "stop_loss", "take_profit")
+        "ticker": candidate.get("ticker"),
+        "market_symbol": candidate.get("market_symbol"),
+        "timeframe": candidate.get("timeframe"),
+        "direction": candidate.get("direction"),
+        "analysis_fingerprint": candidate.get("analysis_fingerprint"),
+        "price": candidate.get("price"),
+        "stop_loss": candidate.get("stop_loss"),
+        "take_profit": candidate.get("take_profit"),
     }
     raw = json.dumps(stable, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
