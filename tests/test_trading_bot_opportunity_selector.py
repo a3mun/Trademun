@@ -1,3 +1,5 @@
+import pytest
+
 from services.trading_bot_opportunity_selector import rank_opportunity_candidates
 
 
@@ -98,6 +100,28 @@ def test_low_win_rate_and_negative_historical_expectancy_are_ranking_only():
     assert result["screenable_count"] == 1
     assert result["ranked_candidates"][0]["historical_evidence"]["win_rate_pct"] == 20
     assert result["ranked_candidates"][0]["screening_reasons"] == []
+
+
+
+def test_ranking_uses_all_signal_hit_rate_not_resolved_only_win_rate():
+    key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|aggressive"
+    historical = evidence(
+        signals=184,
+        decided=90,
+        wins=80,
+        losses=10,
+        expired=94,
+        win_rate_pct=88.89,
+        signal_success_rate_pct=43.48,
+        realized_net_r_sample=90,
+    )
+    result = rank_opportunity_candidates([candidate()], report({key: historical}))
+    row = result["ranked_candidates"][0]["historical_evidence"]
+
+    assert row["win_rate_pct"] == 88.89
+    assert row["signal_success_rate_pct"] == 43.48
+    assert row["shrunk_signal_success_rate_pct"] == pytest.approx(44.12, abs=0.01)
+
 
 
 def test_positive_net_rr_below_one_is_not_blocked_by_duplicate_rr_gate():
