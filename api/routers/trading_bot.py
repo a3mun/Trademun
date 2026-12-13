@@ -736,8 +736,8 @@ class PaperKillSwitchRequest(BaseModel):
 class PaperEntryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    market_symbol: str = Field(pattern=r"^(BTCUSDT|ETHUSDT|SOLUSDT|XRPUSDT|XAUTUSDT|PAXGUSDT)$")
-    timeframe: str = Field(pattern=r"^(۱۵ دقیقه|۱ ساعت)$")
+    market_symbol: str = Field(pattern=r"^[A-Z0-9]{2,16}USDT$")
+    timeframe: str = Field(pattern=r"^(۱ دقیقه|۵ دقیقه|۱۵ دقیقه|۳۰ دقیقه|۱ ساعت|روزانه)$")
     leverage: int = Field(ge=1, le=5)
     idempotency_key: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
 
