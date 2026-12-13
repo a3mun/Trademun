@@ -5,6 +5,7 @@ from services import nobitex_wallet_valuation as valuation
 
 def test_rls_wallet_amount_is_converted_from_rial_to_toman_and_threshold_applied(monkeypatch):
     valuation.clear_wallet_price_cache()
+    monkeypatch.setattr("core.nobitex_fetcher._get", lambda *_args, **_kwargs: {"status": "ok", "stats": {}})
     rows = [
         {"currency": "rls", "type": "spot", "active_balance": "10000", "blocked_balance": "0", "total_balance": "10000"},
         {"currency": "rls", "type": "margin", "active_balance": "9990", "blocked_balance": "0", "total_balance": "9990"},
