@@ -56,8 +56,6 @@ from services.nobitex_margin_market_catalog import (
     fetch_public_margin_market_catalog,
     validate_margin_leverage,
 )
-from services.trading_bot_opportunity_selector import rank_opportunity_candidates
-from services.trading_bot_signal_analytics import load_recent_verified_signal_report
 from services.trading_bot_signal_provider import analyze_bot_symbol
 from services.trading_bot_paper_market_data import normalize_paper_timeframe
 
@@ -272,16 +270,6 @@ def create_confirmed_paper_entry(
     )
     if candidate is None:
         raise PaperEntryError("paper_candidate_not_available")
-
-    evidence = load_recent_verified_signal_report(
-        db, sample_size=500, min_group_samples=20
-    )
-    ranked = rank_opportunity_candidates(
-        [candidate], evidence, min_group_samples=20,
-        min_win_rate_pct=50.0, min_planned_rr_net=1.0,
-    )
-    if not ranked["ranked_candidates"]:
-        raise PaperEntryError("paper_candidate_failed_historical_screen")
 
     direction = str(candidate.get("direction") or "").lower()
     side = "buy" if direction == "long" else "sell" if direction == "short" else ""
