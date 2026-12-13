@@ -66,8 +66,8 @@ export function TradingBotDashboardCard({
             ? "حساب متصل؛ نشست آماده راه‌اندازی"
             : "اتصال نوبیتکس انجام نشده";
   const subscriptionDate = subscriptionEndDate
-    ? new Date(subscriptionEndDate).toLocaleDateString("fa-IR")
-    : subscriptionActive ? "نامحدود" : "فعال نیست";
+    ? `تا ${new Date(subscriptionEndDate).toLocaleDateString("fa-IR")}`
+    : subscriptionActive ? "اعتبار نامحدود" : "";
 
   return (
     <Link
@@ -91,7 +91,7 @@ export function TradingBotDashboardCard({
         </span>
         <span className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-500">
           <Clock3 className="h-3 w-3" />
-          اشتراک: {subscriptionStatus} · اعتبار تا {subscriptionDate}
+          اشتراک: {subscriptionStatus}{subscriptionDate ? ` · ${subscriptionDate}` : ""}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-[#e2c17e]">
