@@ -2037,7 +2037,7 @@ export function TradingBotPanel() {
                             <Button type="button" onClick={() => void openPaperOpportunity(item)} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading !== null} className="h-7 bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت موقعیت آزمایشی</Button>
                           </div>
                           {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && <p className="mt-1 text-right text-[10px] text-sky-200">پیش‌نمایش حجم در بخش مدیریت سرمایه نمایش داده شده است.</p>}
-                          <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+                          <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
                             <span className="text-slate-400">اطمینان: <b className="text-white">{item.confidence}٪</b></span>
                             <span className="text-slate-400">RR خالص: <b className="text-white">{displayAmount(String(item.rr_net), 2)}</b></span>
                             <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
@@ -2060,8 +2060,8 @@ export function TradingBotPanel() {
                     </div>
                   ) : <p className="mt-3 text-[11px] text-slate-500">{paperOpportunities.candidate_count === 0 ? "در این اسکن هیچ سیگنال قابل‌قبولی از تحلیل‌گر دریافت نشد؛ علت هر بررسی در گزارش زیر آمده است." : "سیگنال‌های تولیدشده اطلاعات پایه‌ی لازم برای ارزیابی نهایی را نداشتند؛ سابقه تاریخی به‌تنهایی مانع نیست."}</p>}
                   {paperOpportunities.blocked_candidates.length > 0 && (
-                    <div className="mt-3 rounded-lg border border-amber-500/10 bg-amber-500/[0.025] p-2">
-                      <p className="mb-2 text-[10px] font-bold text-amber-100/80">دلایل نیاز به تکمیل اطلاعات فرصت</p>
+                    <details className="mt-3 rounded-lg border border-amber-500/10 bg-amber-500/[0.025] p-3">
+                      <summary className="cursor-pointer text-xs font-semibold text-amber-100/90">موارد عبور نکرده از بررسی نهایی · {paperOpportunities.blocked_candidates.length}</summary>
                       <div className="max-h-44 space-y-2 overflow-y-auto">
                         {paperOpportunities.blocked_candidates.map((item) => (
                           <div key={`${item.market_symbol}-${item.timeframe}`} className="border-b border-white/[0.05] pb-2 last:border-0 last:pb-0">
@@ -2070,7 +2070,7 @@ export function TradingBotPanel() {
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </details>
                   )}
                   {paperOpportunities.analysis_diagnostics.length > 0 && (
                     <details className="mt-3 rounded-lg border border-white/[0.07] bg-black/10 p-3">
