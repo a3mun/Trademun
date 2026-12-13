@@ -61,7 +61,15 @@ def validate_paper_risk_settings(
         raise PaperRiskError("invalid_risk_profile")
 
     allocation = _decimal(settings.get("allocation_usdt"), "allocation_usdt", positive=True)
-    margin = _decimal(settings.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
+    margin_pct_value = settings.get("max_margin_per_trade_pct")
+    if margin_pct_value is not None:
+        margin_pct = _decimal(margin_pct_value, "max_margin_per_trade_pct", positive=True)
+        if not Decimal("0.1") <= margin_pct <= Decimal("100"):
+            raise PaperRiskError("per_trade_margin_pct_out_of_range")
+        margin = allocation * margin_pct / Decimal("100")
+    else:
+        margin = _decimal(settings.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
+        margin_pct = margin / allocation * Decimal("100")
     risk_pct = _decimal(settings.get("risk_per_trade_pct"), "risk_per_trade_pct", positive=True)
     daily_loss_pct = _decimal(settings.get("max_daily_loss_pct"), "max_daily_loss_pct", positive=True)
     leverage = _decimal(settings.get("max_leverage"), "max_leverage", positive=True)
@@ -88,6 +96,7 @@ def validate_paper_risk_settings(
         "risk_profile": profile,
         "allocation_usdt": format(allocation, "f"),
         "max_margin_per_trade_usdt": format(margin, "f"),
+        "max_margin_per_trade_pct": format(margin_pct, "f"),
         "risk_per_trade_pct": format(risk_pct, "f"),
         "max_daily_loss_pct": format(daily_loss_pct, "f"),
         "max_concurrent_positions": concurrent,
