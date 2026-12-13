@@ -1384,6 +1384,7 @@ export function TradingBotPanel() {
         <a href="#bot-nobitex-positions">موقعیت نوبیتکس</a>
         <a href="#bot-paper">کنترل ربات</a>
         <a href="#bot-risk">مدیریت ریسک</a>
+        <a href="#bot-paper-positions">موقعیت‌های آزمایشی</a>
         <a href="#bot-opportunities">فرصت‌ها</a>
         <a href="#bot-report">گزارش عملکرد</a>
       </nav>
@@ -2211,8 +2212,9 @@ export function TradingBotPanel() {
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-[10px] leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">محدودیت‌های این مرحله</p>
         <ul className="mt-1 list-inside list-disc space-y-0.5">
-          <li>این صفحه فقط وضعیت اتصال و موجودی را نمایش می‌دهد.</li>
-          <li>هیچ سفارش معاملاتی، انتقال داخلی یا برداشت وجه از این صفحه انجام نمی‌شود.</li>
+          <li>این پنل وضعیت اتصال نوبیتکس، موجودی و موقعیت‌های تعهدی را در کنار دفتر آزمایشی Paper نمایش می‌دهد.</li>
+          <li>هیچ سفارش معاملاتی واقعی یا برداشت خارجی از این پنل انجام نمی‌شود؛ اجرای ربات در این مرحله فقط شبیه‌سازی Paper است.</li>
+          <li>انتقال داخلی USDT فقط با فعال‌سازی مستقل سمت سرور، مجوز WALLET_TRANSFER و تأیید جداگانه هر درخواست ممکن است و به‌صورت پیش‌فرض غیرفعال است.</li>
           <li>برای امنیت حساب، مجوزهای TRADE و WITHDRAW را روی کلید API فعال نکنید.</li>
         </ul>
       </div>
