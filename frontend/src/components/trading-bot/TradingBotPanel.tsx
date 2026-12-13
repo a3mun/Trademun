@@ -349,7 +349,18 @@ function errorText(detail: unknown): string {
     paper_market_not_publicly_available: "بازار تعهدی یا ظرفیت استخر این نماد در حال حاضر در دسترس نیست.",
     paper_orderbook_snapshot_stale: "عمق بازار به‌اندازه کافی تازه نیست؛ دوباره تلاش کنید.",
     insufficient_orderbook_depth: "عمق سفارش‌های موجود برای حجم محاسبه‌شده کافی نیست.",
-    paper_execution_cost_profile_required: "ابتدا فرض کارمزد و لغزش را در بخش هزینه شبیه‌سازی ذخیره کنید.",
+    paper_execution_cost_profile_required: "ابتدا کارمزد و لغزش برآوردی را در تنظیمات ذخیره کنید.",
+    paper_execution_cost_profile_invalid: "مقادیر کارمزد یا لغزش معتبر نیستند؛ آن‌ها را بررسی کنید.",
+    paper_risk_settings_required: "ابتدا محدودیت‌های ریسک را در تنظیمات ذخیره کنید.",
+    paper_risk_settings_invalid: "تنظیمات مدیریت ریسک معتبر نیستند؛ مقادیر را بررسی کنید.",
+    trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک پولی فعال تریدمون لازم است.",
+    no_required_favourite_margin_markets_available: "در حال حاضر هیچ‌یک از نمادهای اصلی تریدمون در بازار تعهدی فعال نوبیتکس قابل بررسی نیست.",
+    required_favourite_margin_markets_unavailable: "یک یا چند نماد اصلی فعلاً در دسترس نیستند؛ فهرست بازارها را تازه‌سازی کنید.",
+    nobitex_market_universe_unavailable: "دریافت فهرست بازارهای تعهدی نوبیتکس موقتاً ممکن نیست؛ کمی بعد دوباره تلاش کنید.",
+    nobitex_market_catalog_unavailable: "اطلاعات بازارهای تعهدی نوبیتکس کامل نیست؛ فرصت‌ها فعلاً قابل بررسی نیستند.",
+    wallet_snapshot_unavailable: "دریافت موجودی کیف‌پول از نوبیتکس ناموفق بود؛ اتصال و مجوز READ را بررسی کنید.",
+    position_snapshot_unavailable: "دریافت موقعیت‌های تعهدی از نوبیتکس ناموفق بود؛ دوباره تلاش کنید.",
+    nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
     paper_risk_settings_required: "ابتدا محدودیت‌های مدیریت ریسک را ذخیره کنید.",
     paper_entry_kill_switch_active: "کلید توقف ورودهای آزمایشی فعال است.",
     paper_position_already_open: "برای این نماد یک موقعیت آزمایشی باز دارید؛ ابتدا همان موقعیت را ببندید.",
@@ -1349,11 +1360,11 @@ export function TradingBotPanel() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-black text-white sm:text-lg">ربات معامله‌گر تریدمون</h2>
-              <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">مرحله اتصال امن</span>
+              <h2 className="text-base font-black text-white sm:text-lg">مرکز معاملات آزمایشی تریدمون</h2>
+              <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[9px] font-bold text-sky-300">Paper · تعهدی نوبیتکس</span>
             </div>
             <p className="mt-2 max-w-3xl text-[11px] leading-6 text-slate-300 sm:text-xs">
-              در این مرحله اتصال READ و مشاهده کیف‌پول‌های اسپات و تعهدی فعال است. انتقال داخلی بین همین دو کیف‌پول پس از تأیید testnet و کنترل‌های ایمنی فعال می‌شود؛ برداشت خارجی و ثبت سفارش فعلاً غیرفعال‌اند.
+              موجودی حساب را ببینید، فرصت‌های تعهدی را با موتور تحلیل تریدمون بررسی کنید و معاملات را فقط در حساب آزمایشی مدیریت کنید. سفارش واقعی و برداشت خارجی غیرفعال‌اند.
             </p>
           </div>
         </div>
@@ -1919,20 +1930,31 @@ export function TradingBotPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-[11px] font-bold text-slate-200">فرض هزینه اجرای شبیه‌سازی</h4>
-                  <p className="mt-1 text-[9px] text-slate-500">پیش‌فرض تیکر بازار تتری: ۰٫۱۳٪ برای هر سمت؛ نرخ اختصاصی قابل ویرایش است.</p>
+                  <p className="mt-1 text-[9px] text-slate-500">پیش‌فرض Taker: هر بار خرید یا فروش ۰٫۱۳٪؛ نرخ اختصاصی قابل ویرایش است.</p>
                 </div>
                 {paperExecutionCosts && <span className="text-[9px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <label className="text-[9px] text-slate-400">کارمزد هر سمت تیکر (%)
+                <label className="text-[9px] text-slate-400">کارمزد هر سمت (ورود یا خروج) (%)
                   <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="0.13" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
                 </label>
-                <label className="text-[9px] text-slate-400">لغزش خروج (%)
+                <label className="text-[9px] text-slate-400">لغزش خروج؛ اختلاف قیمت برآوردی (%)
                   <Input value={paperExecutionCostDraft.exit_slippage_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, exit_slippage_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="مثلاً 0.05" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
                 </label>
               </div>
+              <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
+                <p className="text-[10px] font-bold text-[#e2c17e]">هزینه تقریبی یک معامله کامل (باز کردن + بستن)</p>
+                <p className="mt-1 text-sm font-black text-white" dir="ltr">
+                  {Number.isFinite(Number(paperExecutionCostDraft.fee_pct)) && Number.isFinite(Number(paperExecutionCostDraft.exit_slippage_pct))
+                    ? `${(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
+                    : "—"}
+                </p>
+                <p className="mt-1 text-[9px] leading-5 text-slate-400">
+                  فرمول: کارمزد ورود + کارمزد خروج + لغزش خروج. با پیش‌فرض ۰٫۱۳٪ برای هر سمت و لغزش خروج ۰٫۰۵٪، مجموع برآوردی ۰٫۳۱٪ است. لغزش ورود جداگانه با توجه به عمق واقعی دفتر سفارش شبیه‌سازی می‌شود.
+                </p>
+              </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="max-w-2xl text-[9px] leading-5 text-amber-200/70">نرخ پایه Maker بازار تتری ۰٫۱۰٪ و Taker برابر ۰٫۱۳٪ برای هر سمت است؛ پیش‌فرض ربات Taker است، یعنی حدود ۰٫۲۶٪ کارمزد رفت‌وبرگشت پیش از لغزش. کارمزد باز و بسته‌شدن در این مدل جداگانه محاسبه می‌شود. در صورت داشتن نرخ میکر، VIP یا تخفیف اختصاصی، مقدار را ویرایش کنید. هزینه تمدید تعهدی هر ۸ ساعت فقط در صورت اتمام ظرفیت استخر و بر اساس نرخ متغیر همان زمان اعمال می‌شود؛ سهم استخر نیز طبق اعلام نوبیتکس ۰٫۵٪ از سود به‌ازای هر روز تمدید پس از روز اول، فقط در موقعیت سودده و هنگام بستن موقعیت دریافت می‌شود. این دو هزینه تا زمان ثبت شواهد معتبر در PnL شبیه‌سازی کسر نمی‌شوند و صفر قطعی فرض نشده‌اند. این تنظیمات اجرای خودکار را فعال نمی‌کند.</p>
+                <p className="max-w-2xl text-[9px] leading-5 text-amber-200/70">نرخ پایه Maker بازار تتری ۰٫۱۰٪ و Taker برابر ۰٫۱۳٪ برای هر سمت است. اگر سفارش شما Maker، دارای سطح VIP یا تخفیف اختصاصی است، نرخ هر سمت را ویرایش کنید. لغزش یعنی اختلاف قیمت مورد انتظار با قیمت پرشدن سفارش؛ لغزش خروج در اینجا یک فرض قابل ویرایش است و لغزش ورود از عمق واقعی دفتر سفارش محاسبه می‌شود. هزینه تمدید تعهدی و سهم استخر، تا زمانی که شواهد معتبر و قابل تطبیق ثبت نشود، به‌صورت خودکار از سود و زیان کم نمی‌شوند. این تنظیمات اجرای خودکار را فعال نمی‌کند.</p>
                 <Button type="button" onClick={() => void savePaperExecutionCosts()} disabled={paperExecutionCostSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperExecutionCostSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره فرض هزینه‌ها</Button>
               </div>
               <div className="mt-2 flex flex-wrap gap-3 text-[9px] text-slate-500">
