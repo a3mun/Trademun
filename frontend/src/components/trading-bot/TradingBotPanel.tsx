@@ -1447,6 +1447,7 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-report) { display: none !important; }
       `}</style>
 
+      <div id="bot-view-content" role="tabpanel" tabIndex={0} aria-labelledby={activeBotView === "operations" ? "bot-tab-operations" : "bot-tab-settings"}>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
@@ -2287,6 +2288,7 @@ export function TradingBotPanel() {
           <li>انتقال داخلی USDT فقط با فعال‌سازی مستقل سمت سرور، مجوز WALLET_TRANSFER و تأیید جداگانه هر درخواست ممکن است و به‌صورت پیش‌فرض غیرفعال است.</li>
           <li>برای امنیت حساب، مجوزهای TRADE و WITHDRAW را روی کلید API فعال نکنید.</li>
         </ul>
+      </div>
       </div>
     </section>
   );
