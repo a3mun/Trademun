@@ -791,3 +791,54 @@ def test_paper_cost_ledger_api_is_tenant_scoped_and_never_posts_pnl(monkeypatch)
     assert invalid_limit.status_code == 422
     db.close()
     engine.dispose()
+
+
+
+def test_user_can_enable_and_disable_observation_only_background_scans(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+
+    enabled = client.put(
+        "/trading-bot/paper/opportunity-background-scan",
+        json={"active": True},
+    )
+    assert enabled.status_code == 200
+    assert enabled.json()["background_scan_enabled"] is True
+    assert enabled.json()["paper_auto_entry_enabled"] is False
+    assert enabled.json()["execution_authorized"] is False
+
+    db.refresh(paper)
+    config = json.loads(paper.config_json)
+    assert config["opportunity_background_scan_enabled"] is True
+    assert config["execution_authorized"] is False
+    assert config.get("paper_auto_entry_enabled") is not True
+
+    event = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "opportunity_background_scan_toggled",
+        )
+    ).one()
+    payload = json.loads(event.payload_json)
+    assert payload["scan_only"] is True
+    assert payload["positions_created"] == 0
+    assert payload["exchange_orders_submitted"] == 0
+
+    disabled = client.put(
+        "/trading-bot/paper/opportunity-background-scan",
+        json={"active": False},
+    )
+    assert disabled.status_code == 200
+    assert disabled.json()["background_scan_enabled"] is False
+    db.refresh(paper)
+    assert json.loads(paper.config_json)["opportunity_background_scan_enabled"] is False
+    assert db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.user_id == user.id,
+            TradingBotPaperPosition.session_id == paper.id,
+        )
+    ).all() == []
+    db.close()
+    engine.dispose()
