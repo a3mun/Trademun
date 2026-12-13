@@ -263,12 +263,17 @@ export default function SubscriptionPage() {
       setSuccess(true);
     }
 
-    const requestedProduct = new URLSearchParams(window.location.search).get("product");
+    const searchParams = new URLSearchParams(window.location.search);
+    const requestedProduct = searchParams.get("product");
+    const requestedPlan = searchParams.get("plan");
     loadPlans();
 
     const isAdmin = getUser()?.is_admin === true;
+    if (!token && requestedPlan && PLAN_DAYS[requestedPlan]) {
+      setSelectedPlan(requestedPlan);
+    }
     if (requestedProduct === "trading_bot_1_month" && !token) {
-      setSelectedPlan("3_months");
+      if (!requestedPlan || !PLAN_DAYS[requestedPlan]) setSelectedPlan("3_months");
       setIncludeBotAddon(true);
     }
     if (isAdmin) setBaseSubscriptionActive(true);
@@ -292,7 +297,7 @@ export default function SubscriptionPage() {
               setSelectedPlan("trading_bot_1_month");
               setIncludeBotAddon(false);
             } else if (!baseActive) {
-              setSelectedPlan("3_months");
+              setSelectedPlan(requestedPlan && PLAN_DAYS[requestedPlan] ? requestedPlan : "3_months");
               setIncludeBotAddon(true);
             }
           }
@@ -335,7 +340,13 @@ export default function SubscriptionPage() {
 
   const openConfirm = () => {
     if (!token) {
-      router.push("/login");
+      const returnParams = new URLSearchParams();
+      returnParams.set("plan", selectedPlan);
+      if (includeBotAddon || selectedPlanData?.isAddon) {
+        returnParams.set("product", "trading_bot_1_month");
+      }
+      const returnPath = "/subscription?" + returnParams.toString();
+      router.push("/login?next=" + encodeURIComponent(returnPath));
       return;
     }
 
