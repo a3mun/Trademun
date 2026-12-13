@@ -723,7 +723,16 @@ class TestScanBudget:
         اسکن نباید بیش از ~۴ ثانیه طول بکشد.
         """
         from api.routers import scan as scan_module
+        from core import market_lists
 
+        # Keep this timing test deterministic: symbol discovery must not wait
+        # on live exchange APIs, otherwise network timeouts dominate the budget.
+        monkeypatch.setattr(
+            market_lists,
+            "get_top_symbols_by_volume",
+            lambda source, limit=50: [(f"TEST-{index}", f"Test {index}") for index in range(10)],
+        )
+        monkeypatch.setattr(scan_module.data_cache, "get", lambda *args, **kwargs: None)
         monkeypatch.setattr(scan_module, "SCAN_BUDGET_SEC", 2.0)
 
         def very_slow(*args, **kwargs):
