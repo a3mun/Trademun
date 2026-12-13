@@ -489,6 +489,7 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
 }
 
 export function TradingBotPanel() {
+  const [activeBotView, setActiveBotView] = useState<"operations" | "settings">("operations");
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
@@ -1336,7 +1337,7 @@ export function TradingBotPanel() {
   }), [wallets]);
 
   return (
-    <section data-trading-bot="true" className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
+    <section data-trading-bot="true" data-bot-view={activeBotView} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
       <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-[#101d28] p-4 sm:p-6">
         <div className="pointer-events-none absolute -left-12 -top-16 h-44 w-44 rounded-full border border-[#d6ad60]/10" />
         <div className="relative flex items-start gap-3">
@@ -1423,22 +1424,25 @@ export function TradingBotPanel() {
         </div>
       </div>
 
-      <nav aria-label="بخش‌های مرکز کنترل ربات" className="tm-bot-nav flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="ml-1 text-[10px] font-black text-[#d6ad60]">عملیات</span>
-          <a href="#bot-wallets">موجودی</a>
-          <a href="#bot-nobitex-positions">موقعیت نوبیتکس</a>
-          <a href="#bot-paper-positions">موقعیت‌های آزمایشی</a>
-          <a href="#bot-opportunities">فرصت‌ها</a>
-          <a href="#bot-report">گزارش عملکرد</a>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="ml-1 text-[10px] font-black text-[#d6ad60]">تنظیمات</span>
-          <a href="#bot-connect">اتصال حساب</a>
-          <a href="#bot-paper">حساب آزمایشی</a>
-          <a href="#bot-risk">مدیریت ریسک</a>
-        </div>
-      </nav>
+      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5">
+        <button type="button" role="tab" aria-selected={activeBotView === "operations"} onClick={() => setActiveBotView("operations")}
+          className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${activeBotView === "operations" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
+          <ActivityIcon /> عملیات و پایش
+        </button>
+        <button type="button" role="tab" aria-selected={activeBotView === "settings"} onClick={() => setActiveBotView("settings")}
+          className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${activeBotView === "settings" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
+          <SettingsIcon /> تنظیمات و اتصال
+        </button>
+      </div>
+      <style>{`
+        [data-trading-bot="true"][data-bot-view="operations"] div:has(> div > #bot-connect),
+        [data-trading-bot="true"][data-bot-view="operations"] div:has(> div > div > #bot-risk) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-wallets),
+        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-nobitex-positions),
+        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-paper-positions),
+        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-opportunities),
+        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-report) { display: none !important; }
+      `}</style>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
