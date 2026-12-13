@@ -149,3 +149,25 @@ def test_breakeven_after_tp1_is_configurable_and_strict_boolean():
             {**BASE, "move_stop_to_breakeven_after_tp1": "false"},
             initial_equity="1000",
         )
+
+
+
+def test_margin_percentage_is_calculated_from_bot_allocation():
+    settings = {**BASE, "allocation_usdt": "1000", "max_margin_per_trade_pct": "10"}
+    normalized = validate_paper_risk_settings(settings, initial_equity="1000")
+    assert normalized["max_margin_per_trade_pct"] == "10"
+    assert normalized["max_margin_per_trade_usdt"] == "100.0"
+
+
+@pytest.mark.parametrize(
+    ("updates", "expected"),
+    [
+        ({"max_margin_per_trade_pct": "0"}, "invalid_max_margin_per_trade_pct"),
+        ({"max_margin_per_trade_pct": "100.1"}, "per_trade_margin_pct_out_of_range"),
+        ({"max_concurrent_positions": 3}, "concurrent_position_limit_out_of_range"),
+        ({"max_daily_trades": 6}, "daily_trade_limit_out_of_range"),
+    ],
+)
+def test_percentage_margin_and_product_caps_fail_closed(updates, expected):
+    with pytest.raises(PaperRiskError, match=expected):
+        validate_paper_risk_settings({**BASE, **updates}, initial_equity="1000")
