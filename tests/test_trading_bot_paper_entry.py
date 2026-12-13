@@ -116,6 +116,18 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
     monkeypatch.setattr(entry, "fetch_nobitex_paper_orderbook", lambda *args, **kwargs: snapshot)
 
 
+def test_paxg_is_never_accepted_as_a_nobitex_margin_paper_market(entry_db):
+    with pytest.raises(PaperEntryError, match="unsupported_paper_market"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="PAXGUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="paxg-market-rejected-01",
+        )
+
+
 def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monkeypatch):
     _mock_dependencies(monkeypatch)
     import services.trading_bot_paper_entry as entry
