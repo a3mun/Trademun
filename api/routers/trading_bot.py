@@ -1047,7 +1047,7 @@ def stop_user_paper_session(
 @router.get("/paper/opportunities")
 def get_paper_opportunities(
     request: Request,
-    risk_profile: str = "conservative",
+    risk_profile: str = "aggressive",
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
@@ -1368,7 +1368,7 @@ def get_paper_risk_settings(
         if not persisted:
             equity = Decimal(row.initial_equity)
             saved = {
-                "risk_profile": "conservative",
+                "risk_profile": "aggressive",
                 "allocation_usdt": format(equity, "f"),
                 "max_margin_per_trade_usdt": format(min(equity, Decimal("100")), "f"),
                 "risk_per_trade_pct": "1",
