@@ -145,14 +145,14 @@ def test_guard_rejects_invalid_hard_risk_caps(overrides):
         )
 
 
-def test_guard_supports_configured_position_limit_up_to_ten():
-    policy = settings(max_concurrent_positions=10)
+def test_guard_supports_configured_position_limit_up_to_five():
+    policy = settings(max_concurrent_positions=5)
     allowed = evaluate_paper_entry_guard(
         policy,
         initial_equity="1000", current_equity="1000",
         daily_start_equity="1000", committed_margin="600",
         requested_margin="50", requested_leverage=3,
-        open_positions=9, trades_today=2, has_stop_loss=True,
+        open_positions=4, trades_today=2, has_stop_loss=True,
         market_data_fresh=True, market_enabled=True,
         delegation_verified=True,
     )
@@ -163,8 +163,21 @@ def test_guard_supports_configured_position_limit_up_to_ten():
         initial_equity="1000", current_equity="1000",
         daily_start_equity="1000", committed_margin="600",
         requested_margin="50", requested_leverage=3,
-        open_positions=10, trades_today=2, has_stop_loss=True,
+        open_positions=5, trades_today=2, has_stop_loss=True,
         market_data_fresh=True, market_enabled=True,
         delegation_verified=True,
     )
     assert "concurrent_position_limit_reached" in blocked["blocked_reasons"]
+
+
+def test_guard_rejects_position_limit_above_five():
+    with pytest.raises(PaperEntryGuardError, match="invalid_count_limit"):
+        evaluate_paper_entry_guard(
+            settings(max_concurrent_positions=6),
+            initial_equity="1000", current_equity="1000",
+            daily_start_equity="1000", committed_margin="0",
+            requested_margin="50", requested_leverage=3,
+            open_positions=0, trades_today=0, has_stop_loss=True,
+            market_data_fresh=True, market_enabled=True,
+            delegation_verified=True,
+        )
