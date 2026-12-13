@@ -381,6 +381,22 @@ function analysisReasonLabel(reason: string): string {
 }
 
 
+function historicalMatchLabel(level: string): string {
+  const labels: Record<string, string> = {
+    exact: "تطبیق دقیق نماد، تایم‌فریم، اطمینان، جهت و رژیم",
+    symbol_timeframe_confidence_direction_regime: "نماد، تایم‌فریم، اطمینان، جهت و رژیم",
+    symbol_timeframe_confidence: "نماد، تایم‌فریم و اطمینان",
+    symbol_timeframe: "نماد و تایم‌فریم",
+    timeframe_confidence: "تایم‌فریم و اطمینان",
+    timeframe: "تایم‌فریم",
+    strategy: "استراتژی",
+    overall: "آمار کلی",
+    unavailable: "بدون سابقه هم‌گروه",
+  };
+  return labels[level] || "گروه عمومی";
+}
+
+
 function screeningReasonLabel(reason: string): string {
   const labels: Record<string, string> = {
     insufficient_historical_sample: "کمتر از ۲۰ سیگنال تاریخی هم‌گروه",
@@ -1948,7 +1964,7 @@ export function TradingBotPanel() {
                             <span className="text-slate-400">{item.historical_evidence.match_level === "unavailable" ? "شواهد تاریخی هم‌گروه: در دسترس نیست" : <>نتایج قطعی: <b className="text-white">{item.historical_evidence.decided}</b> · داده خالص معتبر: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b> · {item.historical_evidence.sample_sufficient ? "نمونه کافی" : "نمونه محدود"}</>}</span>
                           </div>
                           <p className="mt-1 text-[10px] text-slate-500">
-                            شواهد هم‌جهت/هم‌رژیم · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
+                            سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
                             {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
                             {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
                             {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
