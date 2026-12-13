@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     # Optional HTTPS URL for aggregate verified Trademun signals from the production API.
     # Keep empty on production; configure only on isolated local/dev instances.
     TRADING_BOT_BENCHMARK_URL: str = ""
+    # Optional dedicated key for the remote benchmark endpoint; falls back to ADMIN_API_KEY.
+    TRADING_BOT_BENCHMARK_API_KEY: str = ""
 
     # ─── تلگرام ───
     TELEGRAM_BOT_TOKEN: str = ""
