@@ -341,7 +341,7 @@ function errorText(detail: unknown): string {
     nobitex_key_verification_failed: "اعتبارسنجی کلید نوبیتکس ناموفق بود.",
     nobitex_request_rejected: "نوبیتکس درخواست را نپذیرفت؛ کلید و دسترسی آن را بررسی کنید.",
     paper_candidate_not_available: "تحلیل تازه برای این نماد و تایم‌فریم سیگنال معتبر ارائه نکرد.",
-    paper_candidate_failed_historical_screen: "شواهد تاریخی کافی یا شرایط غربال‌گری برای این فرصت فراهم نیست.",
+    paper_candidate_failed_historical_screen: "اطلاعات لازم برای ارزیابی نهایی این فرصت فراهم نیست.",
     paper_market_not_publicly_available: "بازار تعهدی یا ظرفیت استخر این نماد در حال حاضر در دسترس نیست.",
     paper_orderbook_snapshot_stale: "عمق بازار به‌اندازه کافی تازه نیست؛ دوباره تلاش کنید.",
     insufficient_orderbook_depth: "عمق سفارش‌های موجود برای حجم محاسبه‌شده کافی نیست.",
