@@ -213,12 +213,13 @@ type PaperOpportunity = {
     signals: number;
     decided: number;
     win_rate_pct: number | null;
+    signal_success_rate_pct: number | null;
     avg_planned_rr_net: number | null;
     realized_net_r_sample: number;
     net_expectancy_r: number | null;
     profit_factor: number | null;
     max_drawdown_r: number | null;
-    shrunk_win_rate_pct: number | null;
+    shrunk_signal_success_rate_pct: number | null;
   };
   execution_authorized: false;
 };
@@ -1964,7 +1965,7 @@ export function TradingBotPanel() {
                             <span className="text-slate-400">{item.historical_evidence.match_level === "unavailable" ? "شواهد تاریخی هم‌گروه: در دسترس نیست" : <>نتایج قطعی: <b className="text-white">{item.historical_evidence.decided}</b> · داده خالص معتبر: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b> · {item.historical_evidence.sample_sufficient ? "نمونه کافی" : "نمونه محدود"}</>}</span>
                           </div>
                           <p className="mt-1 text-[10px] text-slate-500">
-                            سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
+                            سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · برد از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · برد در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
                             {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
                             {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
                             {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
