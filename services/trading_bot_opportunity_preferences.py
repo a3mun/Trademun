@@ -27,7 +27,12 @@ class OpportunityPreferencesError(ValueError):
 
 
 def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, str]]:
-    """Expose active USDT margin markets with Trademun mappings; pool capacity is an entry-time gate."""
+    """Expose listed USDT margin markets with Trademun mappings for analysis.
+
+    buyEnabled/sellEnabled and liquidity-pool capacity are execution gates, not
+    reasons to suppress market analysis. A listed market remains analyzable
+    even when new entries are disabled or pool capacity is exhausted.
+    """
     markets = catalog.get("markets") if isinstance(catalog, dict) else None
     if not isinstance(markets, list):
         raise OpportunityPreferencesError("nobitex_market_catalog_unavailable")
@@ -42,7 +47,7 @@ def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, 
         internal = reverse.get(symbol)
         if (
             not symbol.endswith("USDT")
-            or market.get("market_active") is not True
+            or market.get("market_supported") is False
             or not internal
             or map_symbol_to_nobitex(internal) != symbol
         ):
