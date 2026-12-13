@@ -42,9 +42,10 @@ def load_opportunity_signal_report(
     session: Session,
     *,
     remote_url: str = "",
+    api_key: str = "",
 ) -> tuple[dict[str, Any], str]:
     """Return (aggregate report, source); never downloads individual signal records."""
-    if remote_url:
+    if remote_url and api_key:
         parsed = urlparse(remote_url)
         if parsed.scheme != "https" or not parsed.netloc:
             logger.warning("[TradingBot] Remote benchmark URL rejected; HTTPS is required")
@@ -52,7 +53,7 @@ def load_opportunity_signal_report(
             try:
                 response = httpx.get(
                     remote_url,
-                    headers={"Accept": "application/json"},
+                    headers={"Accept": "application/json", "X-API-Key": api_key},
                     timeout=httpx.Timeout(4.0, connect=2.0),
                     follow_redirects=False,
                 )
@@ -72,6 +73,9 @@ def load_opportunity_signal_report(
                 logger.warning(
                     "[TradingBot] Remote aggregate benchmark unavailable; using local report"
                 )
+
+    if remote_url and not api_key:
+        logger.warning("[TradingBot] Remote benchmark key is not configured; using local report")
 
     local_report = load_recent_verified_signal_report(
         session,
