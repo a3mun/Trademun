@@ -2034,7 +2034,7 @@ export function TradingBotPanel() {
                 {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد حساب آزمایشی
               </Button>
             </div>
-            {paperEquityMode === "wallet_pct" ? <p className="mt-2 text-[10px] leading-5 text-slate-400">موجودی فعال کیف‌پول تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt, 4) : "—"} USDT</b> · کیف‌پول اسپات محاسبه نمی‌شود. برآورد سرمایه آزمایشی: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور پیش از ساخت حساب موجودی تعهدی را دوباره می‌خواند.</p> : <p className="mt-2 text-[10px] text-slate-500">پیش‌فرض سرمایه اولیه پیشنهادی ۱۰۰۰ USDT است؛ این مبلغ از کیف‌پول واقعی برداشت یا منتقل نمی‌شود.</p>}
+            {paperEquityMode === "wallet_pct" ? <p className="mt-2 text-[10px] leading-5 text-slate-400">موجودی فعال کیف‌پول تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt, 4) : "—"} USDT</b> · کیف‌پول اسپات محاسبه نمی‌شود. برآورد سرمایه آزمایشی: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور پیش از ساخت حساب موجودی تعهدی را دوباره می‌خواند.</p> : <p className="mt-2 text-[10px] text-slate-500">سرمایه پیشنهادی اولیه ۱۰۰۰ USDT است؛ این مبلغ از کیف‌پول واقعی برداشت یا منتقل نمی‌شود.</p>}
             <p className="mt-1 text-[10px] text-slate-500">داده‌های بازار از منبع عمومی نوبیتکس دریافت می‌شوند؛ اجرای خودکار غیرفعال است.</p>
           </div>
         ) : (
@@ -2049,7 +2049,7 @@ export function TradingBotPanel() {
             </div>
             <div data-bot-section="paper-session-summary" className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[10px] text-slate-500">وضعیت: {paperSession.status === "active" ? "فعال" : "متوقف"} · شناسه #{paperSession.id}</p>
-              <p className="w-full text-[9px] text-slate-500">{paperSession.capital_source?.mode === "wallet_pct" ? `سرمایه بر مبنای ${paperSession.capital_source.wallet_percentage ?? "—"}٪ موجودی فعال کیف‌پول (${paperSession.capital_source.wallet_active_balance_usdt ? displayAmount(paperSession.capital_source.wallet_active_balance_usdt, 4) : "—"} USDT) در زمان ${paperSession.capital_source.snapshot_at ? new Date(paperSession.capital_source.snapshot_at).toLocaleString("fa-IR") : "ثبت نامشخص"} محاسبه شده است؛ بدون انتقال وجه.` : "سرمایه اولیه با مبلغ ثابت و مجازی تعیین شده است."}</p>
+              <p className="w-full text-[9px] text-slate-500">{paperSession.capital_source?.mode === "wallet_pct" ? `سرمایه بر مبنای ${paperSession.capital_source.wallet_percentage ?? "—"}٪ موجودی فعال کیف‌پول (${paperSession.capital_source.wallet_active_balance_usdt ? displayAmount(paperSession.capital_source.wallet_active_balance_usdt, 4) : "—"} USDT) در زمان ${paperSession.capital_source.snapshot_at ? new Date(paperSession.capital_source.snapshot_at).toLocaleString("fa-IR") : "ثبت نامشخص"} محاسبه شده است؛ بدون انتقال وجه.` : "سرمایه اولیه با مبلغ ثابت تعیین شده است."}</p>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); void loadPaperReport(); }} disabled={paperLoading || paperPositionsLoading || paperReportLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> به‌روزرسانی</Button>
                 {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} title={paperPositions.some((item) => item.status === "open") ? "برای توقف حساب، ابتدا همه موقعیت‌های باز آزمایشی را ببندید." : "ثبت موقعیت جدید متوقف می‌شود."} className="h-9 text-xs">توقف حساب آزمایشی</Button>}
@@ -2065,7 +2065,7 @@ export function TradingBotPanel() {
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <div className="flex-1">
                     {paperEquityMode === "fixed" ? (
-                      <label htmlFor="paper-equity-next" className="mb-1 block text-[10px] text-slate-400">سرمایه اولیه مجازی (USDT)
+                      <label htmlFor="paper-equity-next" className="mb-1 block text-[10px] text-slate-400">سرمایه اولیه آزمایشی (USDT)
                         <Input id="paper-equity-next" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="1000" />
                       </label>
                     ) : (
