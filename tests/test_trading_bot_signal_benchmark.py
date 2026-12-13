@@ -18,14 +18,11 @@ def valid_report():
 
 def test_remote_aggregate_benchmark_is_used_without_raw_signal_rows(monkeypatch):
     payload = {"ok": True, "report": valid_report(), "aggregate_only": True}
-    monkeypatch.setattr(
-        benchmark.httpx,
-        "get",
-        lambda *args, **kwargs: SimpleNamespace(
-            raise_for_status=lambda: None,
-            json=lambda: payload,
-        ),
-    )
+    requests = []
+    def fake_get(*args, **kwargs):
+        requests.append((args, kwargs))
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: payload)
+    monkeypatch.setattr(benchmark.httpx, "get", fake_get)
     monkeypatch.setattr(
         benchmark,
         "load_recent_verified_signal_report",
@@ -35,8 +32,10 @@ def test_remote_aggregate_benchmark_is_used_without_raw_signal_rows(monkeypatch)
     report, source = benchmark.load_opportunity_signal_report(
         object(),
         remote_url="https://api.trademun.ir/trading-bot/paper/historical-benchmark",
+        api_key="test-admin-key",
     )
 
+    assert requests[0][1]["headers"]["X-API-Key"] == "test-admin-key"
     assert source == "production_server"
     assert report["meta"]["origin"] == "production_server"
     assert report["overall"]["signals"] == 500
@@ -58,6 +57,7 @@ def test_remote_benchmark_rejects_non_https_and_falls_back_to_local(monkeypatch)
     report, source = benchmark.load_opportunity_signal_report(
         object(),
         remote_url="http://api.trademun.ir/trading-bot/paper/historical-benchmark",
+        api_key="test-admin-key",
     )
 
     assert report is local
@@ -83,6 +83,7 @@ def test_invalid_remote_aggregate_falls_back_to_local(monkeypatch):
     report, source = benchmark.load_opportunity_signal_report(
         object(),
         remote_url="https://api.trademun.ir/trading-bot/paper/historical-benchmark",
+        api_key="test-admin-key",
     )
 
     assert report is local
