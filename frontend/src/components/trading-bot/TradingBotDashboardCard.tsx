@@ -11,6 +11,7 @@ type BotSummary = {
   connected: boolean | null;
   paperActive: boolean | null;
   scannerEnabled: boolean | null;
+  activeExchangePositions: number | null;
   loading: boolean;
 };
 
@@ -27,6 +28,7 @@ export function TradingBotDashboardCard({
     connected: null,
     paperActive: null,
     scannerEnabled: null,
+    activeExchangePositions: null,
     loading: true,
   });
 
@@ -34,7 +36,7 @@ export function TradingBotDashboardCard({
     let cancelled = false;
     const token = getToken();
     if (!token) {
-      setStatus({ connected: false, paperActive: false, scannerEnabled: false, loading: false });
+      setStatus({ connected: false, paperActive: false, scannerEnabled: false, activeExchangePositions: null, loading: false });
       return;
     }
     const headers = { Authorization: `Bearer ${token}` };
@@ -48,13 +50,19 @@ export function TradingBotDashboardCard({
       fetch(`${API_URL}/trading-bot/paper/opportunity-preferences`, { headers, cache: "no-store" })
         .then((response) => response.ok ? response.json() : null)
         .catch(() => null),
-    ]).then(([connectionPayload, sessionPayload, preferencesPayload]) => {
+      fetch(`${API_URL}/trading-bot/account/positions`, { headers, cache: "no-store" })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null),
+    ]).then(([connectionPayload, sessionPayload, preferencesPayload, positionsPayload]) => {
       if (cancelled) return;
       setStatus({
         connected: connectionPayload ? connectionPayload?.connection?.connected === true : null,
         paperActive: sessionPayload ? sessionPayload?.session?.status === "active" : null,
         scannerEnabled: preferencesPayload
           ? preferencesPayload.background_scan_enabled === true && preferencesPayload.background_scan_worker_enabled === true
+          : null,
+        activeExchangePositions: Array.isArray(positionsPayload?.positions)
+          ? positionsPayload.positions.filter((position: any) => position?.status === "Open").length
           : null,
         loading: false,
       });
@@ -83,7 +91,7 @@ export function TradingBotDashboardCard({
 
   return (
     <Link
-      href="/dashboard/trading-bot"
+      href="/trading-bot"
       className="group flex min-h-[112px] items-center gap-3 rounded-2xl border border-[#d6ad60]/25 bg-[#111a24] p-4 transition-colors hover:border-[#d6ad60]/45 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
       aria-label="ورود به صفحه مستقل ربات معامله‌گر"
     >
@@ -101,9 +109,9 @@ export function TradingBotDashboardCard({
             : <ShieldAlert className="h-3 w-3 text-amber-300" />}
           {botLabel}
         </span>
-        <span className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-500">
-          <Clock3 className="h-3 w-3" />
-          اشتراک حساب: {subscriptionStatus}{subscriptionDate ? ` · ${subscriptionDate}` : ""}
+        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500">
+          <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />اشتراک پنل: {subscriptionStatus}{subscriptionDate ? ` · ${subscriptionDate}` : ""}</span>
+          <span>موقعیت باز نوبیتکس: {status.activeExchangePositions === null ? "نامشخص" : status.activeExchangePositions.toLocaleString("fa-IR")}</span>
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-[#e2c17e]">
