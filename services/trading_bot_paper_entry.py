@@ -53,7 +53,7 @@ from services.trading_bot_provider_registry import build_exchange_client_for_use
 from services.nobitex_margin_market_catalog import (
     NobitexMarketDataError,
     evaluate_user_delegation,
-    fetch_margin_market_catalog,
+    fetch_public_margin_market_catalog,
     validate_margin_leverage,
 )
 from services.trading_bot_signal_provider import analyze_bot_symbol
@@ -299,8 +299,7 @@ def create_confirmed_paper_entry(
 
     # Public market availability and the user's READ-scoped delegation are
     # separate checks. No TRADE permission is requested or used.
-    client = build_exchange_client_for_user(db, user_id=user_id, provider="nobitex")
-    catalog = fetch_margin_market_catalog(client, cache_key=user_id)
+    catalog = fetch_public_margin_market_catalog()
     markets = catalog.get("markets") if isinstance(catalog, dict) else None
     market = next(
         (item for item in markets or [] if isinstance(item, dict) and item.get("symbol") == symbol),
@@ -309,6 +308,7 @@ def create_confirmed_paper_entry(
     if market is None or market.get("public_market_gate_passed") is not True:
         raise PaperEntryError("paper_market_not_publicly_available")
 
+    client = build_exchange_client_for_user(db, user_id=user_id, provider="nobitex")
     delegation_payload = client.get_delegation_limit(symbol)
     market = evaluate_user_delegation(market, delegation_payload)
     leverage_check = validate_margin_leverage(
