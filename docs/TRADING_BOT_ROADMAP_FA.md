@@ -511,3 +511,10 @@
 - ترجمه خطای aggregate_open_risk_exceeds_daily_loss_limit به UI اضافه شد و fallback سقف موقعیت در دکمه ثبت فرصت از ۲ به ۵ هم‌تراز شد.
 - Commitهای تکمیلی: df1cdce (پیش‌فرض امن ریسک)، 7a6af4d (تست قرارداد پیش‌فرض)، e1b05dc (پیام خطای ریسک و fallback UI).
 - CI روی commit 7a6af4d: Ubuntu backend suite برابر 765 passed، 15 skipped، 1 warning؛ frontend lint و build موفق؛ signal analytics و paper cost ledger موفق. اجرای Windows در زمان آخرین بررسی هنوز در حال اجرا بود. CI commit جاری 745a66f نیز در حال اجراست؛ تا پایان آن Deploy انجام نشود.
+
+
+### نتیجه نهایی اعتبارسنجی کد P8.7 — 2026-12-14
+
+- اجرای GitHub Actions روی commit کد e1b05dc با نتیجه success پایان یافت: Ubuntu backend suite برابر 765 passed، 15 skipped، 1 warning؛ Windows backend suite موفق؛ frontend lint و build موفق؛ signal analytics و paper cost ledger موفق.
+- پس از e1b05dc فقط مستندات به‌روزرسانی شده‌اند (745a66f، 200632a، 4a679ae). اجرای CI برای آخرین commit مستندات در صف قرار گرفته است؛ هیچ تغییر کدی بعد از commit اعتبارسنجی‌شده e1b05dc ثبت نشده است.
+- نتیجه: کد این مرحله در CI لینوکس و ویندوز و build فرانت‌اند موفق است؛ با این حال هنوز Merge/Deploy نشده و نیازمند pull محلی، smoke test محیط کاربر، سپس PR/merge به main و اجرای runbook Production است.
