@@ -821,7 +821,7 @@ def test_user_can_enable_and_disable_observation_only_background_scans(monkeypat
         select(TradingBotPaperEvent).where(
             TradingBotPaperEvent.user_id == user.id,
             TradingBotPaperEvent.session_id == paper.id,
-            TradingBotPaperEvent.event_type == "opportunity_background_scan_toggled",
+            TradingBotPaperEvent.event_type == "opportunity_scan_toggled",
         )
     ).one()
     payload = json.loads(event.payload_json)
