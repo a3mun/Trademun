@@ -81,8 +81,8 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
         lambda *args, **kwargs: {"candidates": [candidate]},
     )
     monkeypatch.setattr(
-        entry, "fetch_public_margin_market_catalog",
-        lambda: {"markets": [{
+        entry, "fetch_margin_market_catalog",
+        lambda client, **kwargs: {"markets": [{
             "symbol": "BTCUSDT",
             "public_market_gate_passed": True,
             "buy_enabled": True,
