@@ -669,6 +669,9 @@ export default function SubscriptionPage() {
             </div>
 
             <div className="rounded-2xl border border-[#d6ad60]/30 bg-[#0d1b2d] p-4 sm:p-6">
+              <p className="mb-4 text-[11px] leading-6 text-gray-400">
+                اگر اشتراک حرفه‌ای فعال دارید، می‌توانید اشتراک ربات را جداگانه انتخاب کنید. در غیر این صورت، ابتدا یکی از پلن‌های حرفه‌ای را تهیه کنید.
+              </p>
               <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/10">
@@ -730,12 +733,15 @@ export default function SubscriptionPage() {
                       Number(plan.discount) > 0;
                     const hasOldPrice =
                       Number(plan.oldPrice) > Number(plan.price);
+                    const isBotAddon = Boolean(plan.isAddon);
+                    const isBotLocked = isBotAddon && (!baseSubscriptionActive || botSubscriptionActive);
 
                     return (
                       <button
                         key={plan.id}
                         type="button"
                         aria-pressed={isSelected}
+                        disabled={isBotLocked}
                         onClick={() => setSelectedPlan(plan.id)}
                         className={`relative flex min-h-[142px] flex-col rounded-xl p-3 text-right transition-all duration-200 sm:p-4 ${
                           isSelected
@@ -743,6 +749,11 @@ export default function SubscriptionPage() {
                             : "border border-white/[0.07] bg-black/20 hover:border-[#d6ad60]/30 hover:bg-white/[0.035]"
                         }`}
                       >
+                        {isBotAddon && (
+                          <span className="mb-2 flex w-fit items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-extrabold text-emerald-300">
+                            {botSubscriptionActive ? "فعال" : "۱۰۰٪ تخفیف · رایگان"}
+                          </span>
+                        )}
                         {plan.popular && (
                           <span className="absolute -top-2.5 right-3 flex items-center gap-1 rounded-full bg-[#d6ad60] px-2.5 py-1 text-[9px] font-extrabold text-[#07111f] shadow-lg">
                             <Sparkles className="h-2.5 w-2.5" />
@@ -782,10 +793,17 @@ export default function SubscriptionPage() {
                             </p>
                           )}
 
-                          {hasDiscount && (
+                          {hasDiscount && !isBotAddon && (
                             <span className="mt-2 inline-flex rounded-md border border-emerald-400/15 bg-emerald-400/[0.07] px-2 py-1 text-[9px] font-bold text-emerald-300">
                               {formatPrice(plan.discount)}٪ تخفیف
                             </span>
+                          )}
+                          {isBotAddon && (
+                            <p className="mt-2 text-[9px] leading-5 text-emerald-200">
+                              {botSubscriptionActive && botSubscriptionEnd
+                                ? "فعال تا " + new Date(botSubscriptionEnd).toLocaleDateString("fa-IR")
+                                : "نیازمند اشتراک حرفه‌ای فعال"}
+                            </p>
                           )}
                         </div>
                       </button>
@@ -854,22 +872,22 @@ export default function SubscriptionPage() {
 
                   <div className="max-w-md text-center">
                     <h3 className="text-base font-extrabold text-white">
-                      درخواست شما با موفقیت ثبت شد
+                      {freeActivated ? "اشتراک رایگان ربات فعال شد" : "درخواست شما با موفقیت ثبت شد"}
                     </h3>
 
                     <p className="mt-2 text-xs leading-7 text-gray-400">
-                      درخواست شما برای بررسی ثبت شده است. پس از تأیید،
-                      اشتراک فعال می‌شود و از طریق داشبورد و پیامک
-                      مطلع خواهید شد.
+                      {freeActivated
+                        ? "دسترسی یک‌ماهه ربات برای حساب شما فعال شد. می‌توانید وارد مرکز ربات شوید."
+                        : "درخواست شما برای بررسی ثبت شده است. پس از تأیید، اشتراک فعال می‌شود و از طریق داشبورد و پیامک مطلع خواهید شد."}
                     </p>
                   </div>
 
-                  <div className="w-full max-w-md rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.05] p-3 text-center">
+                  {!freeActivated && <div className="w-full max-w-md rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.05] p-3 text-center">
                     <p className="flex items-center justify-center gap-2 text-[10px] text-gray-400">
                       <Clock className="h-3.5 w-3.5 text-[#d6ad60]" />
                       زمان بررسی درخواست معمولاً کمتر از ۲۴ ساعت است.
                     </p>
-                  </div>
+                  </div>}
 
                   <div className="mt-2 flex w-full max-w-md flex-col gap-2 sm:flex-row">
                     <Link href="/dashboard" className="flex-1">
@@ -925,14 +943,14 @@ export default function SubscriptionPage() {
                 <>
                   <div className="mb-4">
                     <h3 className="mb-1 text-xs font-bold text-gray-200">
-                      روش پرداخت را انتخاب کنید
+                      {Number(selectedPlanData?.price) === 0 ? "فعال‌سازی بدون پرداخت" : "روش پرداخت را انتخاب کنید"}
                     </h3>
                     <p className="text-[10px] text-gray-500">
-                      پس از انتخاب روش پرداخت، جزئیات سفارش را تأیید کنید.
+                      {Number(selectedPlanData?.price) === 0 ? "برای این گزینه مبلغی دریافت نمی‌شود و به درگاه پرداخت منتقل نخواهید شد." : "پس از انتخاب روش پرداخت، جزئیات سفارش را تأیید کنید."}
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {Number(selectedPlanData?.price) > 0 && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button
                       type="button"
                       aria-pressed={paymentMethod === "zibal"}
@@ -988,7 +1006,7 @@ export default function SubscriptionPage() {
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d6ad60]" />
                       )}
                     </button>
-                  </div>
+                  </div>}
 
                   <div className="mt-5 rounded-xl border border-white/[0.06] bg-black/20 p-4">
                     <div className="mb-3 flex items-center justify-between gap-2">
@@ -996,7 +1014,7 @@ export default function SubscriptionPage() {
                         خلاصه سفارش
                       </span>
                       <span className="rounded-full bg-[#d6ad60]/10 px-2.5 py-1 text-[9px] font-bold text-[#d6ad60]">
-                        اشتراک حرفه‌ای
+                        {selectedPlanData?.isAddon ? "اشتراک ربات معامله‌گر" : "اشتراک حرفه‌ای"}
                       </span>
                     </div>
 
@@ -1047,7 +1065,7 @@ export default function SubscriptionPage() {
 
                   <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[10px] text-gray-500">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                    اطلاعات پرداخت شما از طریق مسیر امن پرداخت پردازش می‌شود.
+                    {Number(selectedPlanData?.price) === 0 ? "فعال‌سازی بدون پرداخت و بدون ورود به درگاه انجام می‌شود." : "اطلاعات پرداخت شما از طریق مسیر امن پرداخت پردازش می‌شود."}
                   </p>
                 </>
               )}
