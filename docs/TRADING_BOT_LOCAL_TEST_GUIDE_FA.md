@@ -92,41 +92,36 @@ git worktree add --detach ..\TradeYar-TradingBot-Preview origin/feature/trading-
 
 ### ترمینال اول — API و دیتابیس محلی
 
-این دستورها را در ترمینال اول اجرا کنید. اگر در Preview فایل `.env` وجود دارد، آن را بیرون از پوشه پروژه نگه دارید تا تنظیمات احتمالی Production ناخواسته بارگذاری نشود؛ نسخه پشتیبان حذف نمی‌شود:
+این دستورها را در ترمینال اول اجرا کنید. فایل `.env` موجود در Preview را حذف یا جایگزین نکنید؛ ممکن است کلید رمزنگاری credentialهای آزمایشی قبلی داخل آن باشد. همچنین فایل `.env` پوشه اصلی را کپی نکنید.
+
+متغیرهای محیطی زیر، حتی اگر در `.env` مقدار دیگری باشند، دیتابیس را به SQLite همین Preview محدود می‌کنند و ارسال پیامک/اعلان، انتقال وجه و workerهای Paper را خاموش نگه می‌دارند:
 
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar-TradingBot-Preview"
 
-if (Test-Path ".env") {
-    $backup = "..\TradeYar-TradingBot-Preview-env-backup-$(Get-Date -Format 'yyyyMMdd_HHmmss')"
-    Move-Item ".env" $backup
-}
-
 $python = "C:\Users\asemu\Desktop\TradeYar Asemun\.venv\Scripts\python.exe"
-$jwtSecret = & $python -c "import secrets; print(secrets.token_hex(32))"
-$encryptionKey = & $python -c "import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('='))"
+$env:DATABASE_URL = "sqlite:///./data/trademun.db"
+$env:DEBUG = "true"
+$env:ZIBAL_MERCHANT = "local-preview-placeholder"
+$env:ENFORCE_AUTH = "true"
+$env:DISABLE_NOTIFICATIONS = "true"
+$env:SCHEDULER_ENABLED = "false"
+$env:NOBITEX_API_KEY = ""
+$env:NOBITEX_SECRET_KEY = ""
+$env:FARAZ_API_KEY = ""
+$env:FARAZ_PATTERN_CODE = ""
+$env:TELEGRAM_BOT_TOKEN = ""
+$env:BALE_BOT_TOKEN = ""
+$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
+$env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
+$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
 
-$envContent = @"
-DEBUG=true
-DATABASE_URL=sqlite:///./data/trademun-preview.db
-ZIBAL_MERCHANT=local-preview-placeholder
-JWT_SECRET=$jwtSecret
-ENFORCE_AUTH=true
-DISABLE_NOTIFICATIONS=true
-SCHEDULER_ENABLED=false
-NOBITEX_API_KEY=
-NOBITEX_SECRET_KEY=
-TRADING_BOT_ENCRYPTION_KEY=$encryptionKey
-TRADING_BOT_INTERNAL_TRANSFERS_ENABLED=false
-TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false
-TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false
-"@
-[System.IO.File]::WriteAllText((Join-Path $PWD ".env"), $envContent, [System.Text.UTF8Encoding]::new($false))
-
+# JWT_SECRET و TRADING_BOT_ENCRYPTION_KEY را override نکنید؛
+# مقادیر محلی موجود در .env برای حفظ نشست و credentialهای قبلی باقی می‌مانند.
 & $python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
 ```
 
-این فایل `.env` فقط برای Preview است و به‌واسطه `.gitignore` نباید وارد Git شود. دیتابیس در `data/trademun-preview.db` ساخته می‌شود؛ دیتابیس پوشه اصلی و PostgreSQL تولید استفاده نمی‌شوند.
+دیتابیس روی `data/trademun.db` داخل پوشه Preview باقی می‌ماند. مقدار `DATABASE_URL` در همین پردازش صریحاً SQLite است؛ بنابراین حتی اگر فایل `.env` قدیمی مقدار دیگری داشته باشد، این اجرا به PostgreSQL تولید وصل نمی‌شود. در حالت `DEBUG=true` اگر پیامک تنظیم نشده باشد، کد ورود آزمایشی در لاگ محلی API نمایش داده می‌شود.
 
 ### ترمینال دوم — Frontend
 
