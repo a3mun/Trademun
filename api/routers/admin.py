@@ -2339,45 +2339,31 @@ async def toggle_site_stats_visibility(
 # ─── خواندن قیمت‌ها (برای صفحه اشتراک) ───
 @router.get("/pricing")
 async def get_pricing_settings(session: Session = Depends(get_session)):
-    # این API نباید نیاز به لاگین داشته باشه، چون صفحه اشتراک برای همه بازه
-    settings = session.exec(select(PricingSettings)).all()
-    # اگر خالی بود، مقادیر پیش‌فرض رو برگردون
-    if not settings:
-        return {
-            "1_month": {
-                "price": 390000,
-                "old_price": 590000,
-                "discount": 33,
-                "popular": False,
-            },
-            "3_months": {
-                "price": 1050000,
-                "old_price": 1770000,
-                "discount": 40,
-                "popular": True,
-            },
-            "6_months": {
-                "price": 1870000,
-                "old_price": 3540000,
-                "discount": 47,
-                "popular": False,
-            },
-            "12_months": {
-                "price": 3270000,
-                "old_price": 7080000,
-                "discount": 54,
-                "popular": False,
-            },
+    """Public catalog; product metadata comes from PLANS and prices from admin settings."""
+    settings_rows = session.exec(select(PricingSettings)).all()
+    saved = {row.plan_id: row for row in settings_rows}
+    result = {}
+    for plan_id, plan in PLANS.items():
+        if plan_id == "free":
+            continue
+        row = saved.get(plan_id)
+        price = int(row.price) if row is not None else int(plan.get("price", 0))
+        old_price = int(row.old_price) if row is not None else int(plan.get("old_price", 0))
+        discount = int(row.discount) if row is not None else int(plan.get("discount", 0))
+        if old_price > 0 and price == 0:
+            discount = 100
+        result[plan_id] = {
+            "id": plan_id,
+            "title": plan.get("title", plan_id),
+            "days": int(plan.get("days", 30)),
+            "price": price,
+            "old_price": old_price,
+            "discount": max(0, min(100, discount)),
+            "popular": bool(row.popular) if row is not None else False,
+            "requires_base_subscription": bool(plan.get("requires_base_subscription", False)),
+            "is_addon": bool(plan.get("is_addon", False)),
         }
-    return {
-        s.plan_id: {
-            "price": s.price,
-            "old_price": s.old_price,
-            "discount": s.discount,
-            "popular": s.popular,
-        }
-        for s in settings
-    }
+    return result
 
 
 # ─── ذخیره قیمت‌ها (فقط برای ادمین) ───
@@ -2395,14 +2381,26 @@ async def update_pricing_settings(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
+    allowed_plan_ids = set(PLANS) - {"free"}
+    seen_plan_ids = set()
     for item in items:
+        if item.plan_id not in allowed_plan_ids:
+            raise HTTPException(status_code=400, detail="پلن قیمت‌گذاری نامعتبر است")
+        if item.plan_id in seen_plan_ids:
+            raise HTTPException(status_code=400, detail="پلن تکراری در درخواست قیمت‌گذاری")
+        if item.price < 0 or item.old_price < 0 or not 0 <= item.discount <= 100:
+            raise HTTPException(status_code=400, detail="قیمت و تخفیف باید معتبر و غیرمنفی باشند")
+        seen_plan_ids.add(item.plan_id)
+
+    for item in items:
+        discount = 100 if item.price == 0 and item.old_price > 0 else item.discount
         existing = session.exec(
             select(PricingSettings).where(PricingSettings.plan_id == item.plan_id)
         ).first()
         if existing:
             existing.price = item.price
             existing.old_price = item.old_price
-            existing.discount = item.discount
+            existing.discount = discount
             existing.popular = item.popular
             existing.updated_at = datetime.now(timezone.utc)
             session.add(existing)
@@ -2412,7 +2410,7 @@ async def update_pricing_settings(
                     plan_id=item.plan_id,
                     price=item.price,
                     old_price=item.old_price,
-                    discount=item.discount,
+                    discount=discount,
                     popular=item.popular,
                 )
             )
