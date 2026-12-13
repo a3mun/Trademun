@@ -14,6 +14,7 @@ import {
   LogOut,
   Home,
   Clock,
+  Bot,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -538,6 +539,13 @@ export function BottomNav() {
                   className="absolute -bottom-1 h-1 w-5 rounded-full bg-[#d6ad60]"
                 />
               )}
+            </motion.button>
+
+            {/* ربات معامله‌گر */}
+            <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={() => { close(); router.push("/dashboard/trading-bot"); }} className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${pathname === "/dashboard/trading-bot" ? "text-[#e5c47f]" : "text-gray-400 hover:text-gray-200"}`} aria-label="ربات معامله‌گر" aria-current={pathname === "/dashboard/trading-bot" ? "page" : undefined}>
+              <Bot className="h-[21px] w-[21px]" />
+              <span className="text-[10px] font-medium">ربات</span>
+              {pathname === "/dashboard/trading-bot" && <span className="absolute -bottom-1 h-1 w-5 rounded-full bg-[#d6ad60]" />}
             </motion.button>
 
             {/* حساب کاربری */}
