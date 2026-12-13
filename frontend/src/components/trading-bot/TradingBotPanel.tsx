@@ -757,7 +757,7 @@ export function TradingBotPanel() {
   };
 
   const loadPaperExecutionCosts = useCallback(async () => {
-    if (!token || !paperSession || paperSession.status !== "active") return;
+    if (!token || !paperSessionId || !paperSessionActive) return;
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/execution-costs`, { headers: authHeaders, cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
