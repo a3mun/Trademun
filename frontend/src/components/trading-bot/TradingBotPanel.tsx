@@ -371,6 +371,9 @@ function errorText(detail: unknown): string {
     paper_execution_cost_profile_invalid: "مقادیر کارمزد یا لغزش معتبر نیستند؛ آن‌ها را بررسی کنید.",
     paper_risk_settings_required: "ابتدا محدودیت‌های ریسک را در تنظیمات ذخیره کنید.",
     paper_risk_settings_invalid: "تنظیمات مدیریت ریسک معتبر نیستند؛ مقادیر را بررسی کنید.",
+    aggregate_open_risk_exceeds_daily_loss_limit: "مجموع ریسک موقعیت‌های هم‌زمان از سقف زیان روزانه بیشتر است؛ ریسک هر معامله یا تعداد موقعیت‌ها را کاهش دهید.",
+    concurrent_position_limit_out_of_range: "حداکثر موقعیت هم‌زمان باید بین ۱ تا ۵ باشد.",
+    daily_trade_limit_out_of_range: "حداکثر ورود روزانه باید بین ۱ تا ۲۰ باشد.",
     trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک پولی فعال تریدمون لازم است.",
     no_required_favourite_margin_markets_available: "در حال حاضر هیچ‌یک از نمادهای اصلی تریدمون در بازار تعهدی فعال نوبیتکس قابل بررسی نیست.",
     required_favourite_margin_markets_unavailable: "یک یا چند نماد اصلی فعلاً در دسترس نیستند؛ فهرست بازارها را تازه‌سازی کنید.",
@@ -2285,7 +2288,7 @@ export function TradingBotPanel() {
                           </div>
                           <div className="mt-2 flex flex-wrap justify-end gap-2">
                             <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[10px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه حجم با مدیریت ریسک</Button>
-                            <Button type="button" onClick={() => void openPaperOpportunity(item)} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 2)} className="h-7 bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت موقعیت آزمایشی</Button>
+                            <Button type="button" onClick={() => void openPaperOpportunity(item)} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)} className="h-7 bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت موقعیت آزمایشی</Button>
                           </div>
                           {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && <p className="mt-1 text-right text-[10px] text-sky-200">پیش‌نمایش حجم در بخش مدیریت سرمایه نمایش داده شده است.</p>}
                           <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
