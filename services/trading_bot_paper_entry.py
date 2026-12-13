@@ -58,17 +58,20 @@ from services.nobitex_margin_market_catalog import (
 )
 from services.trading_bot_signal_provider import analyze_bot_symbol
 from services.trading_bot_paper_market_data import normalize_paper_timeframe
+from core.contracts import TIMEFRAME_SPECS
+from core.nobitex_fetcher import get_nobitex_symbols_map
 
 _TEHRAN = ZoneInfo("Asia/Tehran")
+# Reuse Trademun's canonical internal-symbol mapping. The live public margin
+# catalog and account delegation are still revalidated below for every entry.
 _SYMBOLS = {
-    "BTCUSDT": "BTC-USD",
-    "ETHUSDT": "ETH-USD",
-    "SOLUSDT": "SOL-USD",
-    "XRPUSDT": "XRP-USD",
-    "XAUTUSDT": "XAUT-USD",
-    "PAXGUSDT": "PAXG-USD",
+    market_symbol.upper(): ticker
+    for ticker, market_symbol in get_nobitex_symbols_map().items()
+    if isinstance(market_symbol, str) and market_symbol.upper().endswith("USDT")
 }
-_TIMEFRAMES = {"۱۵ دقیقه", "۱ ساعت"}
+_TIMEFRAMES = set(TIMEFRAME_SPECS)
+_LEGACY_SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT"}
+_LEGACY_TIMEFRAMES = {"۱۵ دقیقه", "۱ ساعت"}
 _TP_FRACTIONS = (Decimal("0.5"), Decimal("0.3"), Decimal("0.2"))
 
 
@@ -220,6 +223,16 @@ def create_confirmed_paper_entry(
             raise PaperEntryError("paper_session_mode_not_safe")
         if auto_entry and config.get("paper_auto_entry_enabled") is not True:
             raise PaperEntryError("paper_auto_entry_disabled")
+        opportunity_preferences = config.get("opportunity_preferences")
+        if isinstance(opportunity_preferences, dict):
+            selected_symbols = opportunity_preferences.get("symbols")
+            selected_timeframes = opportunity_preferences.get("timeframes")
+            if not isinstance(selected_symbols, list) or symbol not in selected_symbols:
+                raise PaperEntryError("paper_symbol_not_selected")
+            if not isinstance(selected_timeframes, list) or timeframe not in selected_timeframes:
+                raise PaperEntryError("paper_timeframe_not_selected")
+        elif symbol not in _LEGACY_SYMBOLS or timeframe not in _LEGACY_TIMEFRAMES:
+            raise PaperEntryError("paper_candidate_not_available")
         risk_settings = config.get("risk_settings")
         costs = config.get("paper_execution_costs")
         if not isinstance(risk_settings, dict):
@@ -277,6 +290,12 @@ def create_confirmed_paper_entry(
     side = "buy" if direction == "long" else "sell" if direction == "short" else ""
     if not side:
         raise PaperEntryError("paper_candidate_direction_invalid")
+    if isinstance(opportunity_preferences, dict):
+        selected_direction = opportunity_preferences.get("direction", "both")
+        if selected_direction not in {"long", "short", "both"}:
+            raise PaperEntryError("paper_direction_preference_invalid")
+        if selected_direction != "both" and direction != selected_direction:
+            raise PaperEntryError("paper_direction_not_selected")
 
     # Public market availability and the user's READ-scoped delegation are
     # separate checks. No TRADE permission is requested or used.
