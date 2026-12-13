@@ -933,7 +933,13 @@ def _compute_multi_tf(
                 include_extras=False,
             )
             return {tf: r} if r else {}
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "[AnalyzeMulti] analysis failed ticker=%s source=%s market_type=%s "
+                "risk_profile=%s strategy=%s timeframe=%s error=%s",
+                ticker, source, market_type, risk_profile, strategy, tf,
+                type(exc).__name__,
+            )
             return {}
 
     def _one(tf: str):
@@ -948,7 +954,13 @@ def _compute_multi_tf(
                 ticker_name=ticker_name,
                 include_extras=False,
             )
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "[AnalyzeMulti] analysis failed ticker=%s source=%s market_type=%s "
+                "risk_profile=%s strategy=%s timeframe=%s error=%s",
+                ticker, source, market_type, risk_profile, strategy, tf,
+                type(exc).__name__,
+            )
             return None
 
     raw: dict[str, Optional[dict]] = {}
