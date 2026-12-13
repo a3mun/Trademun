@@ -118,6 +118,16 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
 
 def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monkeypatch):
     _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+
+    analyzer_calls = []
+    original_analyzer = entry.analyze_bot_symbol
+
+    def capture_analyzer(*args, **kwargs):
+        analyzer_calls.append(kwargs.copy())
+        return original_analyzer(*args, **kwargs)
+
+    monkeypatch.setattr(entry, "analyze_bot_symbol", capture_analyzer)
     paper = create_paper_session(
         entry_db, user_id=911, initial_equity="1000", config=_config()
     )
@@ -131,6 +141,11 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
         now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
     )
     assert result["created"] is True
+    assert analyzer_calls == [{
+        "timeframes": ["۱۵ دقیقه"],
+        "risk_profile": "aggressive",
+        "strategy": "swing",
+    }]
     assert result["execution_authorized"] is False
     assert result["live_order_submitted"] is False
     assert result["leverage"] == "2"
