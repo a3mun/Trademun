@@ -82,15 +82,26 @@ def process_background_opportunity_scans(
         .limit(SESSION_LOOKBACK_LIMIT)
     ).all()
     eligible: list[tuple[TradingBotPaperSession, dict[str, Any], str]] = []
+    rotated_sessions = 0
     for row in rows:
         stats["sessions_seen"] += 1
         config = _safe_config(row.config_json)
-        if config is None or config.get("opportunity_background_scan_enabled") is not True:
-            continue
-        if config.get("mode") != "paper" or config.get("execution_authorized") is not False:
+        if (
+            config is None
+            or config.get("opportunity_background_scan_enabled") is not True
+            or config.get("mode") != "paper"
+            or config.get("execution_authorized") is not False
+        ):
+            # Rotate inactive or malformed sessions so the bounded 500-row
+            # lookback cannot permanently starve later opted-in users.
+            row.updated_at = current
+            db.add(row)
+            rotated_sessions += 1
             continue
         last_scan = str(config.get("opportunity_background_last_scan_at") or "")
         eligible.append((row, config, last_scan))
+    if rotated_sessions:
+        db.commit()
     eligible.sort(key=lambda item: (item[2], item[0].id or 0))
     batch = eligible[: max(1, min(int(max_sessions), MAX_SESSIONS_PER_CYCLE))]
     stats["enabled"] = len(eligible)
