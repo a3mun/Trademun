@@ -1,0 +1,114 @@
+"""Per-session Nobitex opportunity scan preferences.
+
+These preferences filter the canonical Trademun analyzer output; they never
+change analyzer strategy, confidence thresholds, risk profile, or signal rules.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from core.contracts import TIMEFRAME_SPECS
+from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
+from core.strategies import get_strategy
+
+DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT")
+DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
+MAX_SELECTED_SYMBOLS = 20
+VALID_DIRECTIONS = frozenset({"long", "short", "both"})
+
+
+class OpportunityPreferencesError(ValueError):
+    """Invalid or unavailable user scan preferences."""
+
+
+def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, str]]:
+    """Only expose public-active USDT margin markets with Trademun OHLCV mappings."""
+    markets = catalog.get("markets") if isinstance(catalog, dict) else None
+    if not isinstance(markets, list):
+        raise OpportunityPreferencesError("nobitex_market_catalog_unavailable")
+    reverse = {value.upper(): key for key, value in get_nobitex_symbols_map().items()}
+    result = []
+    for market in markets:
+        if not isinstance(market, dict):
+            continue
+        symbol = str(market.get("symbol") or "").upper()
+        internal = reverse.get(symbol)
+        if (
+            not symbol.endswith("USDT")
+            or market.get("market_active") is not True
+            or market.get("public_market_gate_passed") is not True
+            or not internal
+            or map_symbol_to_nobitex(internal) != symbol
+        ):
+            continue
+        result.append({"symbol": symbol, "ticker": internal})
+    return sorted(result, key=lambda row: row["symbol"])
+
+
+def default_opportunity_preferences(available_symbols: list[dict[str, str]]) -> dict[str, Any]:
+    available = {row["symbol"] for row in available_symbols}
+    selected = [symbol for symbol in DEFAULT_SYMBOLS if symbol in available]
+    if not selected:
+        selected = [row["symbol"] for row in available_symbols[:6]]
+    return {
+        "mode": "paper",
+        "symbols": selected,
+        "timeframes": list(DEFAULT_TIMEFRAMES),
+        "direction": "both",
+        "strategy": "swing",
+        "analysis_risk_profile": "aggressive",
+        "execution_authorized": False,
+    }
+
+
+def validate_opportunity_preferences(
+    payload: Any,
+    *,
+    available_symbols: list[dict[str, str]],
+) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise OpportunityPreferencesError("invalid_opportunity_preferences")
+    available = {row["symbol"] for row in available_symbols}
+    symbols = payload.get("symbols")
+    if (
+        not isinstance(symbols, list)
+        or not 1 <= len(symbols) <= MAX_SELECTED_SYMBOLS
+        or any(not isinstance(item, str) for item in symbols)
+        or len({item.upper() for item in symbols}) != len(symbols)
+    ):
+        raise OpportunityPreferencesError("invalid_selected_symbols")
+    normalized_symbols = [item.upper() for item in symbols]
+    if any(item not in available for item in normalized_symbols):
+        raise OpportunityPreferencesError("selected_symbol_not_available")
+    timeframes = payload.get("timeframes")
+    swing_tfs = set(get_strategy("swing").get("recommended_tfs", []))
+    if (
+        not isinstance(timeframes, list)
+        or not timeframes
+        or len(timeframes) > len(TIMEFRAME_SPECS)
+        or any(not isinstance(item, str) or item not in TIMEFRAME_SPECS for item in timeframes)
+        or len(set(timeframes)) != len(timeframes)
+        or any(item not in swing_tfs for item in timeframes)
+    ):
+        raise OpportunityPreferencesError("invalid_selected_timeframes")
+    direction = payload.get("direction")
+    if direction not in VALID_DIRECTIONS:
+        raise OpportunityPreferencesError("invalid_selected_direction")
+    return {
+        "mode": "paper",
+        "symbols": normalized_symbols,
+        "timeframes": timeframes,
+        "direction": direction,
+        # These are intentionally fixed: UI preferences cannot rewrite the analyzer.
+        "strategy": "swing",
+        "analysis_risk_profile": "aggressive",
+        "execution_authorized": False,
+    }
+
+
+def filter_candidate_directions(
+    candidates: list[dict[str, Any]], direction: str
+) -> list[dict[str, Any]]:
+    if direction == "both":
+        return candidates
+    return [row for row in candidates if row.get("direction") == direction]
