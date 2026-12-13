@@ -11,7 +11,7 @@ from datetime import datetime, timezone, timedelta
 from sqlmodel import Session, select
 
 from api.models import Subscription, User
-from api.plans import BOT_ADDON_PLAN_ID, PLANS
+from api.plans import BOT_ADDON_PLAN_ID, BOT_BUNDLE_PLAN_MAP, PLANS
 
 logger = logging.getLogger(__name__)
 
@@ -266,6 +266,25 @@ def activate_or_reserve_subscription(
     plan_info = PLANS.get(plan)
     if not plan_info:
         return {"ok": False, "error": "پلن نامعتبر است", "reason": "invalid_plan"}
+    if plan in BOT_BUNDLE_PLAN_MAP:
+        base_plan_id = BOT_BUNDLE_PLAN_MAP[plan]
+        base_activation = activate_or_reserve_subscription(session, user_id, base_plan_id)
+        if not base_activation.get("ok"):
+            return base_activation
+        bot_activation = activate_or_reserve_bot_subscription(session, user_id)
+        if not bot_activation.get("ok"):
+            session.rollback()
+            return bot_activation
+        return {
+            "ok": True,
+            "new_sub_end": base_activation.get("new_sub_end"),
+            "is_reserved": bool(base_activation.get("is_reserved")),
+            "plan_info": plan_info,
+            "subscription_id": base_activation.get("subscription_id"),
+            "bot_subscription_id": bot_activation.get("subscription_id"),
+            "bot_subscription_end": bot_activation.get("new_sub_end"),
+            "bot_is_reserved": bool(bot_activation.get("is_reserved")),
+        }
     if plan == BOT_ADDON_PLAN_ID:
         return activate_or_reserve_bot_subscription(session, user_id)
 
