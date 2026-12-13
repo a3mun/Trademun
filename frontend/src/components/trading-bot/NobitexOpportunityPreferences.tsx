@@ -35,6 +35,8 @@ export function NobitexOpportunityPreferences() {
   const [notice, setNotice] = useState("");
   const [backgroundScanEnabled, setBackgroundScanEnabled] = useState(false);
   const [backgroundScanWorkerEnabled, setBackgroundScanWorkerEnabled] = useState(false);
+  const [backgroundScanLastAt, setBackgroundScanLastAt] = useState<string | null>(null);
+  const [backgroundScanLastStatus, setBackgroundScanLastStatus] = useState<string | null>(null);
   const [scanToggleBusy, setScanToggleBusy] = useState(false);
 
   const headers = useMemo(() => {
@@ -59,6 +61,8 @@ export function NobitexOpportunityPreferences() {
           setPreferences(payload.preferences as Preferences);
           setBackgroundScanEnabled(payload.background_scan_enabled === true);
           setBackgroundScanWorkerEnabled(payload.background_scan_worker_enabled === true);
+          setBackgroundScanLastAt(typeof payload.background_scan_last_scan_at === "string" ? payload.background_scan_last_scan_at : null);
+          setBackgroundScanLastStatus(typeof payload.background_scan_last_scan_status === "string" ? payload.background_scan_last_scan_status : null);
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "دریافت تنظیمات ناموفق بود.");
@@ -109,6 +113,8 @@ export function NobitexOpportunityPreferences() {
       if (!response.ok) throw new Error(payload.detail || "تغییر وضعیت اسکن خودکار انجام نشد.");
       setBackgroundScanEnabled(payload.background_scan_enabled === true);
       setBackgroundScanWorkerEnabled(payload.background_scan_worker_enabled === true);
+      setBackgroundScanLastAt(typeof payload.background_scan_last_scan_at === "string" ? payload.background_scan_last_scan_at : null);
+      setBackgroundScanLastStatus(typeof payload.background_scan_last_scan_status === "string" ? payload.background_scan_last_scan_status : null);
       setNotice(payload.background_scan_enabled
         ? payload.background_scan_worker_enabled
           ? "درخواست پایش فعال شد؛ سرویس سرور آماده اجرای اسکن‌های دوره‌ای است."
@@ -139,6 +145,9 @@ export function NobitexOpportunityPreferences() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "ذخیره تنظیمات انجام نشد.");
       setPreferences(payload.preferences as Preferences);
+      setBackgroundScanWorkerEnabled(payload.background_scan_worker_enabled === true);
+      setBackgroundScanLastAt(typeof payload.background_scan_last_scan_at === "string" ? payload.background_scan_last_scan_at : null);
+      setBackgroundScanLastStatus(typeof payload.background_scan_last_scan_status === "string" ? payload.background_scan_last_scan_status : null);
       setNotice("تنظیمات اسکن ذخیره شد؛ موتور تحلیل تریدمون بدون تغییر باقی می‌ماند.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "ذخیره تنظیمات انجام نشد.");
@@ -229,6 +238,7 @@ export function NobitexOpportunityPreferences() {
               <p className="text-xs font-bold text-slate-100">پایش دوره‌ای فرصت‌ها</p>
               <p className="mt-1 text-[11px] leading-5 text-slate-400">هر ۱۰ دقیقه؛ حداکثر ۵ نشست و ۴۰ بررسی برای هر نشست. فقط تحلیل و ثبت رویداد؛ بدون بازکردن موقعیت.</p>
               <p className={`mt-1 text-[11px] leading-5 ${backgroundScanWorkerEnabled ? "text-emerald-300" : "text-amber-300"}`}>{backgroundScanWorkerEnabled ? "سرویس زمان‌بندی سرور آماده است." : "سرویس زمان‌بندی سرور فعلاً غیرفعال است؛ فعال‌سازی این گزینه فقط درخواست شما را ذخیره می‌کند."}</p>
+              <p className="mt-1 text-[11px] leading-5 text-slate-400">{backgroundScanLastStatus === "completed" ? "آخرین اسکن موفق" : backgroundScanLastStatus === "failed" ? "آخرین اسکن با خطا پایان یافت" : backgroundScanLastStatus === "market_unavailable" ? "فهرست بازارها در آخرین تلاش در دسترس نبود" : backgroundScanLastStatus === "configuration_error" ? "تنظیمات اسکن نیازمند بررسی است" : "هنوز اسکن پس‌زمینه‌ای ثبت نشده"}{backgroundScanLastAt ? " · " + new Date(backgroundScanLastAt).toLocaleString("fa-IR") : ""}</p>
             </div>
             <Button type="button" onClick={() => void toggleBackgroundScan()} disabled={scanToggleBusy || saving}
               variant="outline" className={`h-8 border-white/10 text-xs ${backgroundScanEnabled ? "text-emerald-300" : "text-slate-300"}`}>
