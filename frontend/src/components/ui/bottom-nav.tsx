@@ -14,7 +14,6 @@ import {
   LogOut,
   Home,
   Clock,
-  Bot,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -433,6 +432,15 @@ export function BottomNav() {
                   {/* دکمه‌های حساب */}
                   <div className="space-y-2.5">
                     <Button
+                      onClick={() => { close(); router.push("/trading-bot"); }}
+                      variant="outline"
+                      className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                    >
+                      <Bot className="h-5 w-5" />
+                      مرکز ربات معامله‌گر
+                    </Button>
+
+                    <Button
                       onClick={handleGoToDashboard}
                       className="h-12 w-full justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] shadow-[0_5px_20px_rgba(214,173,96,0.16)] transition-all hover:brightness-110 active:scale-[0.98]"
                     >
@@ -539,13 +547,6 @@ export function BottomNav() {
                   className="absolute -bottom-1 h-1 w-5 rounded-full bg-[#d6ad60]"
                 />
               )}
-            </motion.button>
-
-            {/* ربات معامله‌گر */}
-            <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={() => { close(); router.push("/dashboard/trading-bot"); }} className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors ${pathname === "/dashboard/trading-bot" ? "text-[#e5c47f]" : "text-gray-400 hover:text-gray-200"}`} aria-label="ربات معامله‌گر" aria-current={pathname === "/dashboard/trading-bot" ? "page" : undefined}>
-              <Bot className="h-[21px] w-[21px]" />
-              <span className="text-[10px] font-medium">ربات</span>
-              {pathname === "/dashboard/trading-bot" && <span className="absolute -bottom-1 h-1 w-5 rounded-full bg-[#d6ad60]" />}
             </motion.button>
 
             {/* حساب کاربری */}
