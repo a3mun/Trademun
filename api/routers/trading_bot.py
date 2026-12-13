@@ -1747,7 +1747,26 @@ def get_paper_risk_settings(
                 "max_daily_trades": 5,
                 "max_leverage": 3,
             }
+        else:
+            saved = dict(saved)
+            legacy_positions = saved.get("max_concurrent_positions")
+            legacy_daily_trades = saved.get("max_daily_trades")
+            if isinstance(legacy_positions, int) and not isinstance(legacy_positions, bool):
+                saved["max_concurrent_positions"] = min(legacy_positions, 2)
+            if isinstance(legacy_daily_trades, int) and not isinstance(legacy_daily_trades, bool):
+                saved["max_daily_trades"] = min(legacy_daily_trades, 5)
         normalized = validate_paper_risk_settings(saved, initial_equity=row.initial_equity)
+        if persisted:
+            normalized_config = {
+                key: value for key, value in normalized.items()
+                if key not in {"enabled", "execution_authorized"}
+            }
+            if any(saved.get(key) != value for key, value in normalized_config.items()):
+                config["risk_settings"] = normalized_config
+                row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+                row.updated_at = datetime.now(timezone.utc)
+                session.add(row)
+                session.commit()
     except (ValueError, TypeError, json.JSONDecodeError):
         raise HTTPException(status_code=409, detail="paper_risk_settings_invalid") from None
     return {
