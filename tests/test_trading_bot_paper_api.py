@@ -916,3 +916,42 @@ def test_wallet_percentage_paper_session_rejects_incomplete_valuation(monkeypatc
     assert response.json()["detail"] == "wallet_usdt_valuation_incomplete"
     db.close()
     engine.dispose()
+
+
+
+def test_paper_positions_endpoint_returns_risk_and_execution_details(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    db.add(TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        side="long",
+        status="open",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "stop_loss": "95",
+            "quantity": "3",
+            "remaining_quantity": "2",
+            "margin_usdt": "100",
+            "leverage": "3",
+            "take_profits": [["110", "1"], ["120", "2"]],
+            "breakeven_activated": True,
+        }),
+    ))
+    db.commit()
+    response = client.get("/trading-bot/paper/positions", params={"session_id": paper.id})
+    assert response.status_code == 200
+    position = response.json()["positions"][0]
+    assert position["entry_price"] == "100"
+    assert position["stop_loss"] == "95"
+    assert position["remaining_quantity"] == "2"
+    assert position["margin_usdt"] == "100"
+    assert position["leverage"] == "3"
+    assert position["take_profits"] == ["110", "120"]
+    assert position["breakeven_activated"] is True
+    assert position["execution_authorized"] is False
+    db.close()
+    engine.dispose()
