@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Script from "next/script";
 import { AnimatedLogo } from "@/components/ui/animated-logo";
 import { getToken, getUser } from "@/lib/auth";
 import { api } from "@/lib/api";
@@ -15,7 +14,7 @@ import {
   Info,
   HelpCircle,
   Phone,
-  Instagram,
+  Camera,
   X,
 } from "lucide-react";
 
@@ -34,7 +33,7 @@ const quickLinks = [
 const socialLinks = [
   { href: "https://t.me/trademun", label: "تلگرام", icon: Send },
   { href: "https://ble.ir/trademun", label: "بله", icon: MessageCircle },
-  { href: "https://www.instagram.com/trademun.ir/", label: "اینستاگرام", handle: "@trademun.ir", icon: Instagram },
+  { href: "https://www.instagram.com/trademun.ir/", label: "اینستاگرام", handle: "@trademun.ir", icon: Camera },
 ];
 
 // ═══════════════════════════════════════════════════════════
