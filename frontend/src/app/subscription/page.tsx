@@ -65,6 +65,8 @@ type Plan = {
   discount: number;
   days: number;
   popular: boolean;
+  requiresBaseSubscription?: boolean;
+  isAddon?: boolean;
 };
 
 const PLAN_TITLES: Record<string, string> = {
@@ -73,6 +75,7 @@ const PLAN_TITLES: Record<string, string> = {
   "6_months": "شش‌ماهه",
   "12_months": "یک‌ساله",
   "1_year": "یک‌ساله",
+  "trading_bot_1_month": "ربات معامله‌گر · یک‌ماهه",
 };
 
 const PLAN_DAYS: Record<string, number> = {
@@ -81,6 +84,7 @@ const PLAN_DAYS: Record<string, number> = {
   "6_months": 180,
   "12_months": 365,
   "1_year": 365,
+  "trading_bot_1_month": 30,
 };
 
 const numberFormat = new Intl.NumberFormat("fa-IR");
@@ -174,6 +178,10 @@ export default function SubscriptionPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [plansLoading, setPlansLoading] = useState(true);
   const [plansError, setPlansError] = useState(false);
+  const [baseSubscriptionActive, setBaseSubscriptionActive] = useState(false);
+  const [botSubscriptionActive, setBotSubscriptionActive] = useState(false);
+  const [botSubscriptionEnd, setBotSubscriptionEnd] = useState<string | null>(null);
+  const [freeActivated, setFreeActivated] = useState(false);
 
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -214,6 +222,8 @@ export default function SubscriptionPage() {
           discount: Number(value?.discount ?? 0) || 0,
           days: getPlanDays(id),
           popular: Boolean(value?.popular),
+          requiresBaseSubscription: Boolean(value?.requires_base_subscription),
+          isAddon: Boolean(value?.is_addon),
         })
       );
 
@@ -247,7 +257,25 @@ export default function SubscriptionPage() {
       setSuccess(true);
     }
 
+    const requestedProduct = new URLSearchParams(window.location.search).get("product");
+    if (requestedProduct === "trading_bot_1_month") setSelectedPlan(requestedProduct);
     loadPlans();
+
+    if (token) {
+      fetch(apiUrl + "/subscription/my", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const payload = await response.json();
+          const base = payload?.subscription;
+          const now = Date.now();
+          const baseStart = base?.start_date ? new Date(base.start_date).getTime() : 0;
+          const baseEnd = base?.end_date ? new Date(base.end_date).getTime() : 0;
+          setBaseSubscriptionActive(Boolean(base?.status === "active" && base?.plan !== "free" && (!baseStart || baseStart <= now) && baseEnd > now));
+          const bot = payload?.trading_bot_subscription;
+          setBotSubscriptionActive(bot?.active === true);
+          setBotSubscriptionEnd(typeof bot?.end_date === "string" ? bot.end_date : null);
+        }).catch(() => undefined);
+    }
 
     return () => {
       if (copyTimeoutRef.current) {
@@ -290,7 +318,15 @@ export default function SubscriptionPage() {
     }
 
     if (!selectedPlanData) {
-      showError("لطفاً ابتدا یک مدت اشتراک معتبر انتخاب کنید.");
+      showError("لطفاً ابتدا یک اشتراک معتبر انتخاب کنید.");
+      return;
+    }
+    if (selectedPlanData.requiresBaseSubscription && !baseSubscriptionActive) {
+      showError("برای فعال‌سازی ربات، ابتدا باید یکی از اشتراک‌های حرفه‌ای تریدمون را تهیه کنید.");
+      return;
+    }
+    if (selectedPlanData.requiresBaseSubscription && botSubscriptionActive) {
+      showError("اشتراک ربات شما در حال حاضر فعال است.");
       return;
     }
 
@@ -311,7 +347,8 @@ export default function SubscriptionPage() {
   const executePayment = async () => {
     setIsConfirmOpen(false);
 
-    if (paymentMethod === "card" && !paymentTime.trim()) {
+    const isZeroPrice = Number(selectedPlanData?.price) === 0;
+    if (!isZeroPrice && paymentMethod === "card" && !paymentTime.trim()) {
       showError(
         "لطفاً زمان واریز را وارد کنید (مثال: 1404/10/25 - 16:42)"
       );
@@ -321,8 +358,9 @@ export default function SubscriptionPage() {
     setLoading(true);
 
     try {
-      const endpoint =
-        paymentMethod === "zibal"
+      const endpoint = isZeroPrice
+        ? "/subscription/activate-free"
+        : paymentMethod === "zibal"
           ? "/subscription/pay/zibal"
           : "/subscription/request";
 
@@ -351,14 +389,18 @@ export default function SubscriptionPage() {
         );
       }
 
-      if (paymentMethod === "zibal" && data.payment_url) {
+      if (!isZeroPrice && paymentMethod === "zibal" && data.payment_url) {
         window.location.href = data.payment_url;
       } else {
-        if (typeof window !== "undefined") {
+        if (!isZeroPrice && typeof window !== "undefined") {
           localStorage.setItem(PENDING_KEY, "true");
         }
-
+        setFreeActivated(isZeroPrice);
         setSuccess(true);
+        if (isZeroPrice && selectedPlanData?.requiresBaseSubscription) {
+          setBotSubscriptionActive(true);
+          if (typeof data.end_date === "string") setBotSubscriptionEnd(data.end_date);
+        }
       }
     } catch (err: any) {
       showError(
