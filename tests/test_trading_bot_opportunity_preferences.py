@@ -32,6 +32,8 @@ def test_market_universe_requires_active_margin_market_and_analyzer_mapping():
     assert rows == [
         {"symbol": "BTCUSDT", "ticker": "BTC-USD"},
         {"symbol": "ETHUSDT", "ticker": "ETH-USD"},
+        {"symbol": "TONUSDT", "ticker": "TON-USD"},
+        {"symbol": "XRPUSDT", "ticker": "XRP-USD"},
     ]
 
 
