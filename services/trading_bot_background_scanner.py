@@ -118,7 +118,7 @@ def process_background_opportunity_scans(
         market_client = build_exchange_client_for_user(
             db, user_id=batch[0][0].user_id, provider="nobitex"
         )
-        markets = available_nobitex_margin_symbols(fetch_margin_market_catalog(market_client))
+        markets = available_nobitex_margin_symbols(fetch_margin_market_catalog(market_client, cache_key=batch[0][0].user_id))
     except Exception as exc:
         logger.warning("[OpportunityScanner] market universe unavailable error=%s", type(exc).__name__)
         for row, config, _last_scan in batch:
