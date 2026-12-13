@@ -729,7 +729,7 @@ def _record_paper_api_event(
 class PaperOpportunityPreferencesRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    symbols: list[str] = Field(min_length=7, max_length=10)
+    symbols: list[str] = Field(min_length=1, max_length=10)
     timeframes: list[str] = Field(min_length=1, max_length=6)
     direction: Literal["long", "short", "both"] = "both"
 
@@ -1108,7 +1108,8 @@ def get_paper_market_universe(
         "provider": "nobitex",
         "quote_currency": "USDT",
         "markets": markets,
-        "required_symbols": list(REQUIRED_SYMBOLS),
+        "required_symbols": [row["symbol"] for row in markets if row["symbol"] in REQUIRED_SYMBOLS],
+        "unavailable_required_symbols": [symbol for symbol in REQUIRED_SYMBOLS if symbol not in {row["symbol"] for row in markets}],
         "maximum_custom_symbols": MAX_CUSTOM_SYMBOLS,
         "maximum_selected_symbols": MAX_SELECTED_SYMBOLS,
         "execution_authorized": False,
