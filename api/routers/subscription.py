@@ -7,7 +7,7 @@ import uuid
 import math
 import re
 
-from api.plans import PLANS, calculate_new_end_date
+from api.plans import BOT_ADDON_PLAN_ID, PLANS, calculate_new_end_date
 from api.database import get_session
 from api.auth import get_current_user
 from api.models import (
@@ -24,7 +24,7 @@ from services.payment_zibal import (
     create_payment_request as zibal_create_request,
     verify_payment as zibal_verify_payment,
 )
-from services.subscription_service import activate_or_reserve_subscription, sync_subscription_status, get_current_paid_subscription
+from services.subscription_service import activate_or_reserve_subscription, sync_subscription_status, get_current_paid_subscription, get_current_bot_subscription
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/subscription", tags=["Subscription"])
@@ -43,8 +43,8 @@ def _get_server_price(session: Session, plan: str) -> int:
     row = session.exec(
         select(PricingSettings).where(PricingSettings.plan_id == plan)
     ).first()
-    price = int(row.price) if row and row.price else int(PLANS[plan]["price"])
-    if price <= 0:
+    price = int(row.price) if row is not None else int(PLANS[plan]["price"])
+    if price < 0:
         raise HTTPException(status_code=400, detail="قیمت پلن نامعتبر است")
     return price
 
@@ -72,14 +72,15 @@ async def get_my_subscription(
             return None
         return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
+    base_rows = [item for item in rows if item.plan != BOT_ADDON_PLAN_ID]
     active_rows = [
-        item for item in rows
+        item for item in base_rows
         if item.status == "active"
         and (as_utc(item.start_date) is None or as_utc(item.start_date) <= now)
         and (as_utc(item.end_date) is None or as_utc(item.end_date) > now)
     ]
     reserved_rows = [
-        item for item in rows
+        item for item in base_rows
         if item.status == "reserved"
         and (as_utc(item.start_date) is None or as_utc(item.start_date) > now)
         and (as_utc(item.end_date) is None or as_utc(item.end_date) > now)
@@ -93,8 +94,8 @@ async def get_my_subscription(
         sub = max(active_rows, key=lambda item: (as_utc(item.start_date) or now, item.id or 0))
     elif reserved_rows:
         sub = min(reserved_rows, key=lambda item: (as_utc(item.start_date) or now, item.id or 0))
-    elif rows:
-        sub = rows[0]
+    elif base_rows:
+        sub = base_rows[0]
     else:
         sub = Subscription(
             user_id=user.id,
