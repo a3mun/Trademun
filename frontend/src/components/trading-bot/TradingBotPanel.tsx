@@ -1827,7 +1827,7 @@ export function TradingBotPanel() {
       </div>
 
       <div data-bot-section="paper-engine" className="rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div data-bot-section="paper-engine-heading" className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 id="bot-paper" className="text-sm font-bold text-white">حساب آزمایشی (Paper Trading)</h3>
             <p className="mt-1 text-[10px] leading-5 text-slate-400">سرمایه فرضی به USDT؛ بدون سفارش واقعی و بدون انتقال وجه.</p>
