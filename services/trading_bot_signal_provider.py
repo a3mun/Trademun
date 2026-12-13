@@ -29,9 +29,11 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
     """Expose compact, JSON-safe evidence from the existing Trademun analyzer."""
     diagnostic: dict[str, Any] = {}
     for key in (
-        "direction", "signal", "consensus", "regime", "risk_profile",
-        "strategy_used", "multi_tf_ok", "is_worthwhile", "timeframe_viable",
-        "adx_ok", "override_reason",
+        "ticker", "timeframe", "source", "source_requested", "source_used",
+        "market_type", "direction", "signal", "consensus", "regime",
+        "risk_profile", "strategy", "strategy_used", "is_fallback",
+        "multi_tf_ok", "is_worthwhile", "timeframe_viable", "adx_ok",
+        "override_reason",
     ):
         value = result.get(key)
         if isinstance(value, (str, bool, int)) or value is None:
