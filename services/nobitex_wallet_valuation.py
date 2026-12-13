@@ -149,7 +149,7 @@ def value_wallet_snapshot(
         "spot_active_usdt": format(active_totals_usdt["spot"], "f") if usdt_toman else None,
         "margin_active_usdt": format(active_totals_usdt["margin"], "f") if usdt_toman else None,
         "total_active_usdt": format(active_totals_usdt["spot"] + active_totals_usdt["margin"], "f") if usdt_toman else None,
-        "usdt_valuation_complete": "false" if usdt_toman is None else "true",
+        "usdt_valuation_complete": "false" if usdt_toman is None or unknown_value_exists else "true",
         "valuation_complete": "false" if unknown_value_exists else "true",
     }
     return visible, summary
