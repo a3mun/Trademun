@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import json
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -884,6 +884,11 @@ def start_paper_session(
         calculated_equity = wallet_active_usdt * percentage / Decimal("100")
         if not calculated_equity.is_finite() or calculated_equity <= 0:
             raise HTTPException(status_code=409, detail="wallet_available_equity_zero")
+        if calculated_equity > Decimal("999999999999.999999"):
+            raise HTTPException(status_code=422, detail="wallet_equity_out_of_range")
+        calculated_equity = calculated_equity.quantize(Decimal("0.000001"), rounding=ROUND_DOWN)
+        if calculated_equity <= 0:
+            raise HTTPException(status_code=409, detail="wallet_available_equity_below_precision")
         initial_equity = format(calculated_equity, "f")
         capital_source = {
             "mode": "wallet_pct",
