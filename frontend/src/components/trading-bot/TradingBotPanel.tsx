@@ -1599,7 +1599,7 @@ export function TradingBotPanel() {
         <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
           <div className="mb-3 flex items-center gap-2">
             <Wallet className="h-4 w-4 text-[#d6ad60]" />
-            <h3 className="text-sm font-bold text-white">موجودی کیف‌پول‌ها</h3>
+            <h3 id="bot-wallets" className="text-sm font-bold text-white">موجودی کیف‌پول‌ها</h3>
           </div>
           {connection?.connected && walletTotals && (
             <div className="mb-4 grid grid-cols-3 gap-2">
@@ -1778,7 +1778,7 @@ export function TradingBotPanel() {
             {paperSession.status === "active" && (
               <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div><h4 className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">سقف محصول: محافظه‌کار ۱ تا ۳x، تهاجمی ۳ تا ۵x</p><p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "مبنای زیان روزانه با اجرای worker ثبت می‌شود."}</p></div>
+                  <div><h4 id="bot-risk" className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">سقف محصول: محافظه‌کار ۱ تا ۳x، تهاجمی ۳ تا ۵x</p><p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "مبنای زیان روزانه با اجرای worker ثبت می‌شود."}</p></div>
                   {paperRiskSettings && <span className="text-[9px] text-emerald-300">ذخیره‌شده · فقط Paper</span>}
                   <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                   <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(!paperDailyRisk?.paper_auto_entry_enabled)} disabled={paperAutoEntrySaving || (!paperDailyRisk?.paper_auto_entry_enabled && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active))} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار فعال · توقف" : "فعال‌سازی ورود خودکار"}</Button>
@@ -1835,7 +1835,7 @@ export function TradingBotPanel() {
               </div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
-              <div className="mb-2 flex items-center justify-between"><h4 className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
+              <div className="mb-2 flex items-center justify-between"><h4 id="bot-paper-positions" className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
               {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span>{item.status === "open" && <Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[9px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن آزمایشی</Button>}</div>)}</div>}
             </div>
             <div className="overflow-hidden rounded-xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#101d29] via-[#0b1620] to-[#0a121b] p-3 sm:p-4">
@@ -1974,7 +1974,7 @@ export function TradingBotPanel() {
             <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 className="text-[11px] font-bold text-slate-200">فرصت‌های تحلیلی بازار تعهدی</h4>
+                  <h4 id="bot-opportunities" className="text-[11px] font-bold text-slate-200">فرصت‌های تحلیلی بازار تعهدی</h4>
                   <p className="mt-1 text-[10px] text-slate-500">بررسی ۶ نماد USDT در تایم‌فریم‌های ۱۵ دقیقه و ۱ ساعت؛ ورود فقط با تأیید شما و صرفاً در شبیه‌سازی</p>
                 </div>
                 <Button type="button" onClick={() => void loadPaperOpportunities()} disabled={paperOpportunityLoading || paperSession.status !== "active"} variant="outline" className="h-8 border-white/10 text-[11px] text-white">
@@ -2084,7 +2084,7 @@ export function TradingBotPanel() {
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h4 className="text-[11px] font-bold text-slate-200">گزارش عملکرد شبیه‌سازی</h4>
+                <h4 id="bot-report" className="text-[11px] font-bold text-slate-200">گزارش عملکرد شبیه‌سازی</h4>
                 {paperReportLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" />}
               </div>
               {paperReport ? (
