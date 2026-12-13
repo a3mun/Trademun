@@ -101,11 +101,18 @@ def process_background_opportunity_scans(
         markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
     except Exception as exc:
         logger.warning("[OpportunityScanner] market universe unavailable error=%s", type(exc).__name__)
+        for row, config, _last_scan in batch:
+            config["opportunity_background_last_scan_at"] = current.isoformat()
+            config["opportunity_background_last_scan_status"] = "market_unavailable"
+            config["opportunity_background_last_error"] = "market_universe_unavailable"
+            row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+            row.updated_at = current
+            db.add(row)
+        db.commit()
         stats["errors"] += len(batch)
         return stats
     market_by_symbol = {item["symbol"]: item for item in markets if isinstance(item, dict)}
     selected_profiles: dict[int, tuple[list[dict[str, Any]], list[str], str]] = {}
-    profiles_needed: set[str] = set()
 
     for row, config, _last_scan in batch:
         try:
@@ -126,7 +133,6 @@ def process_background_opportunity_scans(
             if attempts > MAX_ANALYSIS_ATTEMPTS_PER_SESSION:
                 raise OpportunityPreferencesError("analysis_workload_limit_exceeded")
             selected_profiles[row.id] = (selected, list(preferences["timeframes"]), preferences["direction"])
-            profiles_needed.add("aggressive")
         except Exception as exc:
             stats["errors"] += 1
             _persist_scan_failure(db, row, config, current, str(exc)[:100])
@@ -224,7 +230,7 @@ def process_background_opportunity_scans(
                 "positions_created": 0,
                 "exchange_orders_submitted": 0,
             }
-            scan_key = f"opportunity-background-scan:{row.id}:{int(current.timestamp())}"
+            scan_key = f"opportunity-background-scan:{row.id}:{int(current.timestamp() * 1000000)}"
             db.add(TradingBotPaperEvent(
                 user_id=row.user_id,
                 session_id=row.id,
@@ -279,6 +285,18 @@ def process_background_opportunity_scans(
                 "[OpportunityScanner] session scan failed session=%s error=%s",
                 row.id, type(exc).__name__, exc_info=True,
             )
+            try:
+                db.refresh(row)
+                failed_config = _safe_config(row.config_json) or {}
+                failed_config["opportunity_background_last_scan_at"] = current.isoformat()
+                failed_config["opportunity_background_last_scan_status"] = "failed"
+                failed_config["opportunity_background_last_error"] = type(exc).__name__
+                row.config_json = json.dumps(failed_config, separators=(",", ":"), sort_keys=True)
+                row.updated_at = current
+                db.add(row)
+                db.commit()
+            except Exception:
+                db.rollback()
     return stats
 
 
@@ -301,7 +319,7 @@ def _persist_scan_failure(
             user_id=row.user_id,
             session_id=row.id,
             event_type="opportunity_scan_error",
-            event_key=f"opportunity-scan-error:{row.id}:{int(current.timestamp())}"[:180],
+            event_key=f"opportunity-scan-error:{row.id}:{int(current.timestamp() * 1000000)}"[:180],
             payload_json=json.dumps({
                 "reason": reason[:100],
                 "execution_authorized": False,
