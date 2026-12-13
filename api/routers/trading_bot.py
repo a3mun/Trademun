@@ -54,7 +54,7 @@ from services.trading_bot_paper_close import (
 from services.trading_bot_paper_entry_guard import PaperEntryGuardError
 from services.trading_bot_paper_engine import PaperTradeError
 from services.trading_bot_paper_orderbook import PaperOrderBookError
-from services.subscription_service import get_current_bot_subscription
+from services.subscription_service import get_current_bot_subscription, sync_subscription_status
 from services.trading_bot_opportunity_preferences import (
     MAX_CUSTOM_SYMBOLS,
     MAX_SELECTED_SYMBOLS,
@@ -76,6 +76,8 @@ def require_bot_subscription(
     """Require the independent bot add-on entitlement; base-plan expiry does not revoke it."""
     if user.is_admin:
         return user
+    if sync_subscription_status(session, user.id):
+        session.commit()
     if get_current_bot_subscription(session, user.id) is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
