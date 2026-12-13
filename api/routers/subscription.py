@@ -108,6 +108,19 @@ async def get_my_subscription(
         session.commit()
         session.refresh(sub)
 
+    bot_sub = get_current_bot_subscription(session, user.id, now)
+    bot_latest = session.exec(
+        select(Subscription)
+        .where(Subscription.user_id == user.id)
+        .where(Subscription.plan == BOT_ADDON_PLAN_ID)
+        .order_by(Subscription.created_at.desc())
+    ).first()
+    bot_sub = bot_sub or bot_latest
+    bot_active = bool(
+        bot_sub and bot_sub.status == "active"
+        and (as_utc(bot_sub.start_date) is None or as_utc(bot_sub.start_date) <= now)
+        and as_utc(bot_sub.end_date) is not None and as_utc(bot_sub.end_date) > now
+    )
     return {
         "ok": True,
         "subscription": {
@@ -116,6 +129,14 @@ async def get_my_subscription(
             "start_date": sub.start_date.isoformat() if sub.start_date else None,
             "end_date": sub.end_date.isoformat() if sub.end_date else None,
             "status": sub.status,
+        },
+        "trading_bot_subscription": {
+            "id": bot_sub.id if bot_sub else None,
+            "plan": BOT_ADDON_PLAN_ID,
+            "start_date": bot_sub.start_date.isoformat() if bot_sub and bot_sub.start_date else None,
+            "end_date": bot_sub.end_date.isoformat() if bot_sub and bot_sub.end_date else None,
+            "status": bot_sub.status if bot_sub else "not_purchased",
+            "active": bot_active,
         },
     }
 
