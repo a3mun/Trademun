@@ -52,3 +52,13 @@ Rules:
 ## Trading bot code map
 
 Before changing the Nobitex paper-trading feature, read docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md as the entry point. It maps the UI, API routes, risk/entry/close/persistence services, workers, tests, safety invariants, and production deployment checks. Keep that map and the roadmap/spec in sync with every cross-layer change.
+
+
+## Trading bot and subscription changes
+
+- Before modifying the bot, subscription entitlement, pricing, demo/live position views, or their UI copy, read `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`, `docs/TRADING_BOT_ROADMAP_FA.md`, `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md`, and `docs/UI_UX_DESIGN_SYSTEM.md`.
+- Treat `trading_bot_1_month` as a separate add-on entitlement, never as a base professional subscription. Keep the entitlement checks server-side.
+- Preserve zero prices: zero means direct audited activation without payment gateway; it must not fall back to a default non-zero price.
+- The bot add-on remains active until its own expiry if the base plan expires; renewing it requires an active base plan.
+- User-facing copy should say «حساب آزمایشی», not «Paper». Keep real Nobitex positions read-only and separate from internal demo positions.
+- No live order, withdrawal, automatic entry, or internal transfer is to be enabled by these UI/subscription changes.
