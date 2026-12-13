@@ -627,7 +627,6 @@ def test_internal_transfer_execution_is_disabled_by_default(monkeypatch):
 
 def test_historical_benchmark_endpoint_requires_admin_and_returns_aggregate_only(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
-    client.app.dependency_overrides.pop(get_current_user, None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot.settings, "ADMIN_API_KEY", "test-admin-key")
 
