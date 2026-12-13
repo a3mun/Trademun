@@ -12,7 +12,7 @@ from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
 from core.strategies import get_strategy
 
 # Seven Trademun crypto favourites are pinned for every bot user.
-# PAXG and XAUT are excluded from this futures-only scanner.
+# PAXG is excluded because Nobitex does not offer it in the target margin market.
 REQUIRED_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT")
 DEFAULT_SYMBOLS = REQUIRED_SYMBOLS
 DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
@@ -37,6 +37,8 @@ def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, 
         if not isinstance(market, dict):
             continue
         symbol = str(market.get("symbol") or "").upper()
+        if symbol == "PAXGUSDT":
+            continue
         internal = reverse.get(symbol)
         if (
             not symbol.endswith("USDT")
