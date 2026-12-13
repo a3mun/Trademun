@@ -40,7 +40,11 @@ jobs:
         run: pytest tests/test_trading_bot_paper_cost_ledger.py -q
 
   full-backend-tests:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     env:
       DATABASE_URL: sqlite:///data/trademun.db
       ZIBAL_MERCHANT: ci-placeholder
