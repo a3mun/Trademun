@@ -873,12 +873,12 @@ export default function SubscriptionPage() {
 
                   <div className="max-w-md text-center">
                     <h3 className="text-base font-extrabold text-white">
-                      {freeActivated ? "اشتراک رایگان ربات فعال شد" : "درخواست شما با موفقیت ثبت شد"}
+                      {freeActivated ? (selectedPlanData?.isAddon ? "اشتراک رایگان ربات فعال شد" : "اشتراک شما فعال شد") : "درخواست شما با موفقیت ثبت شد"}
                     </h3>
 
                     <p className="mt-2 text-xs leading-7 text-gray-400">
                       {freeActivated
-                        ? "دسترسی یک‌ماهه ربات برای حساب شما فعال شد. می‌توانید وارد مرکز ربات شوید."
+                        ? (selectedPlanData?.isAddon ? "دسترسی یک‌ماهه ربات برای حساب شما فعال شد. می‌توانید وارد مرکز ربات شوید." : "اشتراک انتخاب‌شده برای حساب شما فعال شد.")
                         : "درخواست شما برای بررسی ثبت شده است. پس از تأیید، اشتراک فعال می‌شود و از طریق داشبورد و پیامک مطلع خواهید شد."}
                     </p>
                   </div>
@@ -891,10 +891,10 @@ export default function SubscriptionPage() {
                   </div>}
 
                   <div className="mt-2 flex w-full max-w-md flex-col gap-2 sm:flex-row">
-                    <Link href={freeActivated ? "/trading-bot" : "/dashboard"} className="flex-1">
+                    <Link href={freeActivated && selectedPlanData?.isAddon ? "/trading-bot" : "/dashboard"} className="flex-1">
                       <Button className="h-11 w-full gap-2 bg-[#d6ad60] text-sm font-bold text-[#07111f] hover:opacity-90">
                         <LayoutDashboard className="h-4 w-4" />
-                        {freeActivated ? "ورود به مرکز ربات" : "رفتن به داشبورد"}
+                        {freeActivated && selectedPlanData?.isAddon ? "ورود به مرکز ربات" : "رفتن به داشبورد"}
                       </Button>
                     </Link>
 
