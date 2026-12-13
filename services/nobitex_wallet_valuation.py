@@ -87,6 +87,10 @@ def value_wallet_snapshot(
     """Return meaningful detail rows plus complete spot/margin totals in Toman."""
     visible: list[dict[str, Any]] = []
     totals = {"spot": Decimal("0"), "margin": Decimal("0")}
+    active_totals = {"spot": Decimal("0"), "margin": Decimal("0")}
+    totals_usdt = {"spot": Decimal("0"), "margin": Decimal("0")}
+    active_totals_usdt = {"spot": Decimal("0"), "margin": Decimal("0")}
+    usdt_toman = _market_price_toman("usdt")
     unknown_value_exists = False
 
     for original in wallets:
@@ -110,6 +114,10 @@ def value_wallet_snapshot(
         active_value = (active or Decimal("0")) * rate
         blocked_value = (blocked or Decimal("0")) * rate
         totals[wallet_type] += total_value
+        active_totals[wallet_type] += active_value
+        if usdt_toman is not None and usdt_toman > 0:
+            totals_usdt[wallet_type] += total_value / usdt_toman
+            active_totals_usdt[wallet_type] += active_value / usdt_toman
         if total_value < minimum_visible_value_toman:
             continue
 
@@ -117,6 +125,8 @@ def value_wallet_snapshot(
         row.update({
             "currency": currency.upper(),
             "value_toman": format(total_value, "f"),
+            "value_usdt": format(total_value / usdt_toman, "f") if usdt_toman else None,
+            "active_value_usdt": format(active_value / usdt_toman, "f") if usdt_toman else None,
             "active_value_toman": format(active_value, "f"),
             "blocked_value_toman": format(blocked_value, "f"),
             "unit_label": "تومان" if currency == "rls" else currency.upper(),
@@ -130,6 +140,16 @@ def value_wallet_snapshot(
         "spot": format(totals["spot"], "f"),
         "margin": format(totals["margin"], "f"),
         "total": format(totals["spot"] + totals["margin"], "f"),
+        "spot_active": format(active_totals["spot"], "f"),
+        "margin_active": format(active_totals["margin"], "f"),
+        "total_active": format(active_totals["spot"] + active_totals["margin"], "f"),
+        "spot_usdt": format(totals_usdt["spot"], "f") if usdt_toman else None,
+        "margin_usdt": format(totals_usdt["margin"], "f") if usdt_toman else None,
+        "total_usdt": format(totals_usdt["spot"] + totals_usdt["margin"], "f") if usdt_toman else None,
+        "spot_active_usdt": format(active_totals_usdt["spot"], "f") if usdt_toman else None,
+        "margin_active_usdt": format(active_totals_usdt["margin"], "f") if usdt_toman else None,
+        "total_active_usdt": format(active_totals_usdt["spot"] + active_totals_usdt["margin"], "f") if usdt_toman else None,
+        "usdt_valuation_complete": "false" if usdt_toman is None else "true",
         "valuation_complete": "false" if unknown_value_exists else "true",
     }
     return visible, summary
