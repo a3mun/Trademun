@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 
+const title = "ورود و ثبت‌نام در تریدمون";
+const description = "وارد حساب تریدمون شوید و به امکانات تحلیل بازار، سیگنال‌ها و ابزارهای مدیریت ریسک دسترسی پیدا کنید. معرفی ربات معامله‌گر نوبیتکس و شرایط اشتراک آن نیز در دسترس است.";
+
 export const metadata: Metadata = {
-  title: "ورود به حساب کاربری",
-  description: "ورود یا ثبت‌نام در تریدمون؛ دسترسی به پایش بازارهای مالی، قیمت‌های لحظه‌ای، تحلیل تکنیکال، ابزارهای مدیریت ریسک و امکانات حساب کاربری.",
+  title,
+  description,
+  keywords: ["ورود تریدمون", "ثبت‌نام تریدمون", "تحلیل بازار", "ربات معامله‌گر نوبیتکس"],
   alternates: { canonical: "/login" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
+  openGraph: { title, description, url: "/login", type: "website", locale: "fa_IR", siteName: "تریدمون" },
 };
 
 export default function LoginLayout({ children }: Readonly<{ children: React.ReactNode }>) {
