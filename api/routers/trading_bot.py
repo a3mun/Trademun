@@ -239,6 +239,7 @@ def get_wallet_snapshot(
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "wallets": wallets,
         "wallet_totals_toman": wallet_totals_toman,
+        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("spot_usdt", "margin_usdt", "total_usdt", "spot_active_usdt", "margin_active_usdt", "total_active_usdt", "usdt_valuation_complete")},
         "account_value_change_today": account_value_change,
         "minimum_visible_value_toman": "1000",
     }
@@ -743,7 +744,9 @@ class PaperOpportunityScanRequest(BaseModel):
 class PaperSessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    initial_equity: str = Field(min_length=1, max_length=19, pattern=r"^\d{1,12}(\.\d{1,6})?$")
+    initial_equity: str | None = Field(default=None, min_length=1, max_length=19, pattern=r"^\d{1,12}(\.\d{1,6})?$")
+    initial_equity_mode: Literal["fixed", "wallet_pct"] = "fixed"
+    wallet_percentage: str | None = Field(default=None, min_length=1, max_length=8, pattern=r"^\d{1,3}(\.\d{1,4})?$")
     equity_currency: str = Field(default="USDT", pattern="^USDT$")
 
 
@@ -805,8 +808,14 @@ class PaperRiskPreviewRequest(BaseModel):
 
 
 def _paper_session_payload(row: TradingBotPaperSession) -> dict[str, Any]:
+    try:
+        config = json.loads(row.config_json or "{}")
+        capital_source = config.get("capital_source") if isinstance(config, dict) else None
+    except (TypeError, ValueError, json.JSONDecodeError):
+        capital_source = None
     return {
         "id": row.id,
+        "capital_source": capital_source if isinstance(capital_source, dict) else {"mode": "fixed"},
         "provider": row.provider,
         "status": row.status,
         "initial_equity": row.initial_equity,
@@ -848,14 +857,53 @@ def start_paper_session(
 ):
     rate_limit_for(request, "trading_bot_paper_session_ip", limit=10, window_sec=3600)
     rate_limit(f"trading_bot_paper_session_user:{user.id}", limit=3, window_sec=3600)
+    capital_source: dict[str, Any] = {"mode": "fixed"}
+    initial_equity = body.initial_equity
+    if body.initial_equity_mode == "wallet_pct":
+        try:
+            percentage = Decimal(str(body.wallet_percentage))
+        except (InvalidOperation, TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="invalid_wallet_percentage") from None
+        if not percentage.is_finite() or not Decimal("0.1") <= percentage <= Decimal("100"):
+            raise HTTPException(status_code=422, detail="wallet_percentage_out_of_range")
+        try:
+            client = build_exchange_client_for_user(session, user_id=user.id)
+            spot_payload = client.list_wallets("spot")
+            margin_payload = client.list_wallets("margin")
+            raw_wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
+            _, wallet_totals = value_wallet_snapshot(raw_wallets)
+        except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+            _raise_credential_error(exc)
+        except Exception:
+            logger.error("[TradingBot] Paper capital wallet snapshot failed (user_id=%s)", user.id)
+            raise HTTPException(status_code=502, detail="wallet_snapshot_unavailable") from None
+        if wallet_totals.get("usdt_valuation_complete") != "true" or wallet_totals.get("total_active_usdt") is None:
+            raise HTTPException(status_code=409, detail="wallet_usdt_valuation_incomplete")
+        wallet_active_usdt = Decimal(str(wallet_totals["total_active_usdt"]))
+        calculated_equity = wallet_active_usdt * percentage / Decimal("100")
+        if not calculated_equity.is_finite() or calculated_equity <= 0:
+            raise HTTPException(status_code=409, detail="wallet_available_equity_zero")
+        initial_equity = format(calculated_equity, "f")
+        capital_source = {
+            "mode": "wallet_pct",
+            "wallet_percentage": format(percentage, "f"),
+            "wallet_active_balance_usdt": format(wallet_active_usdt, "f"),
+            "snapshot_at": datetime.now(timezone.utc).isoformat(),
+            "valuation_source": "nobitex_read_only_wallet_snapshot",
+        }
+    else:
+        if not body.initial_equity:
+            raise HTTPException(status_code=422, detail="initial_equity_required")
+        capital_source = {"mode": "fixed"}
     try:
         row = create_paper_session(
             session,
             user_id=user.id,
             provider="nobitex",
-            initial_equity=body.initial_equity,
+            initial_equity=initial_equity,
             config={
                 "equity_currency": body.equity_currency,
+                "capital_source": capital_source,
                 "mode": "paper",
                 "execution_authorized": False,
             },
@@ -875,6 +923,7 @@ def start_paper_session(
         event_type="paper_session_started",
         payload={
             "initial_equity": row.initial_equity,
+            "capital_source": capital_source,
             "equity_currency": body.equity_currency,
             "mode": "paper",
             "execution_authorized": False,
