@@ -1972,7 +1972,7 @@ export function TradingBotPanel() {
                         : event.event_type === "opportunity_scan" ? "اسکن فرصت‌های بازار"
                         : event.event_type === "opportunity_detected" ? "فرصت جدید شناسایی شد"
                         : event.event_type === "opportunity_scan_error" ? "خطای اسکن فرصت‌ها"
-                        : event.event_type === "opportunity_background_scan_toggled" ? "تغییر پایش پس‌زمینه"
+                        : event.event_type === "opportunity_scan_toggled" ? "تغییر پایش پس‌زمینه"
                         : event.event_type === "paper_entry_rejected" ? "ورود مسدودشده"
                         : event.event_type === "worker_error" ? "خطای پردازش پس‌زمینه"
                         : event.event_type === "worker_blocked" ? "توقف ایمن پردازش"
