@@ -54,6 +54,13 @@ from services.trading_bot_paper_close import (
 from services.trading_bot_paper_entry_guard import PaperEntryGuardError
 from services.trading_bot_paper_engine import PaperTradeError
 from services.trading_bot_paper_orderbook import PaperOrderBookError
+from services.trading_bot_opportunity_preferences import (
+    OpportunityPreferencesError,
+    available_nobitex_margin_symbols,
+    default_opportunity_preferences,
+    filter_candidate_directions,
+    validate_opportunity_preferences,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/trading-bot", tags=["Trading Bot"])
@@ -693,6 +700,14 @@ def _record_paper_api_event(
         )
 
 
+class PaperOpportunityPreferencesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbols: list[str] = Field(min_length=1, max_length=20)
+    timeframes: list[str] = Field(min_length=1, max_length=6)
+    direction: Literal["long", "short", "both"] = "both"
+
+
 class PaperSessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1044,6 +1059,122 @@ def stop_user_paper_session(
     }
 
 
+@router.get("/paper/market-universe")
+def get_paper_market_universe(
+    request: Request,
+    user: User = Depends(get_current_user),
+):
+    """Return only active public Nobitex USDT margin markets supported by Trademun OHLCV."""
+    rate_limit_for(request, "trading_bot_market_universe_ip", limit=20, window_sec=3600)
+    rate_limit(f"trading_bot_market_universe_user:{user.id}", limit=10, window_sec=3600)
+    try:
+        catalog = fetch_public_margin_market_catalog()
+        markets = available_nobitex_margin_symbols(catalog)
+    except (NobitexMarketDataError, OpportunityPreferencesError):
+        raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
+    return {
+        "ok": True,
+        "provider": "nobitex",
+        "quote_currency": "USDT",
+        "markets": markets,
+        "maximum_selected_symbols": 20,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/opportunity-preferences")
+def get_paper_opportunity_preferences(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit(f"trading_bot_opportunity_preferences_user:{user.id}", limit=20, window_sec=60)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
+        config = json.loads(row.config_json or "{}")
+        saved = config.get("opportunity_preferences") if isinstance(config, dict) else None
+        preferences = (
+            validate_opportunity_preferences(saved, available_symbols=markets)
+            if isinstance(saved, dict)
+            else default_opportunity_preferences(markets)
+        )
+    except OpportunityPreferencesError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (NobitexMarketDataError, ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "available_markets": markets,
+        "preferences": preferences,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/opportunity-preferences")
+def update_paper_opportunity_preferences(
+    body: PaperOpportunityPreferencesRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_opportunity_preferences_write_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_opportunity_preferences_write_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
+        preferences = validate_opportunity_preferences(body.model_dump(), available_symbols=markets)
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        config["opportunity_preferences"] = preferences
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except OpportunityPreferencesError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except NobitexMarketDataError:
+        session.rollback()
+        raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=422, detail="invalid_opportunity_preferences") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        session_id=row.id,
+        event_type="opportunity_preferences_updated",
+        payload={"preferences": preferences, "execution_authorized": False},
+    )
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "preferences": preferences,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
 @router.get("/paper/historical-benchmark")
 def get_historical_signal_benchmark(
     request: Request,
@@ -1095,6 +1226,20 @@ def get_paper_opportunities(
     if active_session is None:
         raise HTTPException(status_code=409, detail="active_paper_session_required")
 
+    try:
+        available_markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
+        config = json.loads(active_session.config_json or "{}")
+        saved_preferences = config.get("opportunity_preferences") if isinstance(config, dict) else None
+        preferences = (
+            validate_opportunity_preferences(saved_preferences, available_symbols=available_markets)
+            if isinstance(saved_preferences, dict)
+            else default_opportunity_preferences(available_markets)
+        )
+    except OpportunityPreferencesError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (NobitexMarketDataError, ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
+
     # A completed scan is an immutable observation for this session/risk profile.
     # Reuse it for 65 seconds so refreshes and repeated clicks do not consume the
     # expensive-analysis quota or turn a successful result into a misleading 429.
@@ -1120,7 +1265,7 @@ def get_paper_opportunities(
             )
             if (
                 0 <= cache_age < 65
-                and cached_payload.get("scan_cache_version") == 3
+                and cached_payload.get("scan_cache_version") == 4 and cached_payload.get("analysis_configuration", {}).get("symbols") == [row["symbol"] for row in available_markets if row["symbol"] in preferences["symbols"]] and cached_payload.get("analysis_configuration", {}).get("analyzer_timeframes") == preferences["timeframes"] and cached_payload.get("analysis_configuration", {}).get("direction_filter") == preferences["direction"]
                 and isinstance(cached_payload.get("ranked_candidates"), list)
                 and isinstance(cached_payload.get("blocked_candidates"), list)
             ):
@@ -1145,18 +1290,13 @@ def get_paper_opportunities(
     rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=6, window_sec=3600)
     rate_limit(f"trading_bot_paper_opportunities_user:{user.id}", limit=1, window_sec=60)
 
-    # Deliberately bounded: 6 USDT markets × 2 timeframes. Analysis is shared
-    # through Trademun's existing data/analyzer cache; no user exchange socket.
-    # Analyzer/data-service tickers are internal Trademun symbols, not Nobitex API symbols.
+    # Scan only the user's validated selection using Trademun's internal tickers.
     symbols = {
-        "BTC-USD": "BTCUSDT",
-        "ETH-USD": "ETHUSDT",
-        "SOL-USD": "SOLUSDT",
-        "XRP-USD": "XRPUSDT",
-        "XAUT-USD": "XAUTUSDT",
-        "PAXG-USD": "PAXGUSDT",
+        row["ticker"]: row["symbol"]
+        for row in available_markets
+        if row["symbol"] in preferences["symbols"]
     }
-    timeframes = ("۱۵ دقیقه", "۱ ساعت")
+    timeframes = tuple(preferences["timeframes"])
     from services.trading_bot_signal_provider import analyze_bot_symbol
     from services.trading_bot_signal_benchmark import load_opportunity_signal_report
     from services.trading_bot_opportunity_selector import rank_opportunity_candidates
@@ -1214,6 +1354,8 @@ def get_paper_opportunities(
                 "reason": "analysis_unavailable",
             } for timeframe in timeframes)
 
+    candidates = filter_candidate_directions(candidates, preferences["direction"])
+
     signal_report, historical_benchmark_source = load_opportunity_signal_report(
         session,
         remote_url=settings.TRADING_BOT_BENCHMARK_URL,
@@ -1230,7 +1372,7 @@ def get_paper_opportunities(
     scan_time = datetime.now(timezone.utc)
     scan_event_key = f"opportunity-scan:{active_session.id}:{int(scan_time.timestamp() * 1000)}"
     scan_payload = {
-        "scan_cache_version": 3,
+        "scan_cache_version": 4,
         "risk_profile": engine_risk_profile,
         "analysis_configuration": {
             "provider": "nobitex",
@@ -1241,6 +1383,9 @@ def get_paper_opportunities(
             "strategy": "swing",
             "symbols": list(symbols.values()),
             "analyzer_timeframes": list(timeframes),
+            "direction_filter": preferences["direction"],
+            "selected_symbol_count": len(symbols),
+            "selected_timeframe_count": len(timeframes),
             "execution_mode": "paper_only",
         },
         "timeframes": list(timeframes),
@@ -1249,6 +1394,7 @@ def get_paper_opportunities(
         "blocked_count": ranked["blocked_count"],
         "analysis_error_count": len(analysis_errors),
         "analysis_attempt_count": len(symbols) * len(timeframes),
+        "opportunity_preferences": preferences,
         "historical_sample_size": historical_sample_size,
         "historical_requested_sample_size": historical_requested_sample_size,
         "historical_benchmark_source": historical_benchmark_source,
