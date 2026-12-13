@@ -1,0 +1,154 @@
+from datetime import datetime, timedelta, timezone
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlmodel import Session, SQLModel, create_engine, select
+from sqlalchemy.pool import StaticPool
+
+from api.auth import get_current_user
+from api.database import get_session
+from api.models import PaymentRequest, PricingSettings, Subscription, User
+from api.routers import subscription
+from api.routers.subscription import _get_server_price
+
+
+def build_subscription_client(monkeypatch, *, base_active=True, bot_active=False, price=0):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    SQLModel.metadata.create_all(engine)
+    db = Session(engine)
+    user = User(id=771, phone="09120000771", is_active=True, is_admin=False)
+    db.add(user)
+    now = datetime.now(timezone.utc)
+    if base_active:
+        db.add(Subscription(
+            user_id=user.id,
+            plan="1_month",
+            start_date=now - timedelta(days=1),
+            end_date=now + timedelta(days=29),
+            status="active",
+        ))
+    if bot_active:
+        db.add(Subscription(
+            user_id=user.id,
+            plan="trading_bot_1_month",
+            start_date=now - timedelta(days=1),
+            end_date=now + timedelta(days=29),
+            status="active",
+        ))
+    db.add(PricingSettings(
+        plan_id="trading_bot_1_month",
+        price=price,
+        old_price=550000,
+        discount=100 if price == 0 else 0,
+    ))
+    db.commit()
+
+    def override_session():
+        yield db
+
+    app = FastAPI()
+    app.include_router(subscription.router)
+    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_session] = override_session
+    return TestClient(app), db, engine, user
+
+
+def test_server_price_preserves_zero_for_bot_addon(monkeypatch):
+    client, db, engine, user = build_subscription_client(monkeypatch, price=0)
+    assert _get_server_price(db, "trading_bot_1_month") == 0
+    db.close()
+    engine.dispose()
+
+
+def test_zero_price_bot_addon_activates_without_payment_gateway(monkeypatch):
+    client, db, engine, user = build_subscription_client(monkeypatch, base_active=True, price=0)
+
+    response = client.post(
+        "/subscription/activate-free",
+        json={"plan": "trading_bot_1_month"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["free"] is True
+    assert response.json()["plan"] == "trading_bot_1_month"
+    bot = db.exec(
+        select(Subscription).where(
+            Subscription.user_id == user.id,
+            Subscription.plan == "trading_bot_1_month",
+        )
+    ).one()
+    assert bot.status == "active"
+    payment = db.exec(
+        select(PaymentRequest).where(
+            PaymentRequest.user_id == user.id,
+            PaymentRequest.plan == "trading_bot_1_month",
+        )
+    ).one()
+    assert payment.amount == 0
+    assert payment.payment_method == "free"
+    assert payment.status == "approved"
+
+    duplicate = client.post(
+        "/subscription/activate-free",
+        json={"plan": "trading_bot_1_month"},
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == "bot_subscription_already_active"
+    db.close()
+    engine.dispose()
+
+
+def test_bot_addon_cannot_be_activated_without_active_base_subscription(monkeypatch):
+    client, db, engine, user = build_subscription_client(monkeypatch, base_active=False, price=0)
+
+    response = client.post(
+        "/subscription/activate-free",
+        json={"plan": "trading_bot_1_month"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "base_subscription_required"
+    assert db.exec(
+        select(Subscription).where(
+            Subscription.user_id == user.id,
+            Subscription.plan == "trading_bot_1_month",
+        )
+    ).first() is None
+    db.close()
+    engine.dispose()
+
+
+def test_zero_price_plan_never_redirects_to_zibal(monkeypatch):
+    client, db, engine, user = build_subscription_client(monkeypatch, base_active=True, price=0)
+
+    def unexpected_gateway_call(*args, **kwargs):
+        raise AssertionError("zero-price plans must not call the payment gateway")
+
+    monkeypatch.setattr(subscription, "zibal_create_request", unexpected_gateway_call)
+    response = client.post(
+        "/subscription/pay/zibal",
+        json={"plan": "trading_bot_1_month"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "free_plan_use_activation_endpoint"
+    db.close()
+    engine.dispose()
+
+
+def test_bot_addon_price_above_zero_requires_payment(monkeypatch):
+    client, db, engine, user = build_subscription_client(monkeypatch, base_active=True, price=550000)
+
+    response = client.post(
+        "/subscription/activate-free",
+        json={"plan": "trading_bot_1_month"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "plan_requires_payment"
+    db.close()
+    engine.dispose()
