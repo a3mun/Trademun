@@ -82,6 +82,7 @@ def test_zero_price_bot_addon_activates_without_payment_gateway(monkeypatch):
         )
     ).one()
     assert bot.status == "active"
+    assert response.json()["bot_subscription_end"]
     payment = db.exec(
         select(PaymentRequest).where(
             PaymentRequest.user_id == user.id,
@@ -145,6 +146,40 @@ def test_zero_price_bundle_activates_base_and_bot_together(monkeypatch):
     ).one()
     assert payment.amount == 0
     assert payment.status == "approved"
+    db.close()
+    engine.dispose()
+
+
+def test_queued_bot_renewal_activates_at_its_start_date(monkeypatch):
+    from services.subscription_service import sync_subscription_status
+
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=True, bot_active=True, price=0
+    )
+    now = datetime.now(timezone.utc)
+    current_bot = db.exec(
+        select(Subscription).where(
+            Subscription.user_id == user.id,
+            Subscription.plan == "trading_bot_1_month",
+        )
+    ).one()
+    current_bot.end_date = now - timedelta(minutes=2)
+    queued_bot = Subscription(
+        user_id=user.id,
+        plan="trading_bot_1_month",
+        start_date=now - timedelta(minutes=1),
+        end_date=now + timedelta(days=29),
+        status="reserved",
+    )
+    db.add(queued_bot)
+    db.commit()
+
+    assert sync_subscription_status(db, user.id, now=now) is True
+    db.commit()
+    db.refresh(current_bot)
+    db.refresh(queued_bot)
+    assert current_bot.status == "expired"
+    assert queued_bot.status == "active"
     db.close()
     engine.dispose()
 
