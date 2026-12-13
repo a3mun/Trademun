@@ -207,6 +207,9 @@ type PaperOpportunity = {
   screening_score: number | null;
   screening_reasons?: string[];
   historical_evidence: {
+    match_level: string;
+    sample_sufficient: boolean;
+    used_for_blocking: boolean;
     signals: number;
     decided: number;
     win_rate_pct: number | null;
@@ -230,6 +233,7 @@ type PaperOpportunityResult = {
   analysis_attempt_count: number;
   historical_sample_size: number;
   historical_requested_sample_size: number;
+  historical_benchmark_source: "production_server" | "local_database" | "local_fallback";
   cached?: boolean;
   scan_at?: string;
   analysis_configuration: {
@@ -1912,14 +1916,16 @@ export function TradingBotPanel() {
                   <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
                     <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-500">تایم‌فریم بررسی‌شده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.analysis_attempt_count}</p></div>
                     <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-500">سیگنال تولیدشده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.candidate_count}</p></div>
-                    <div className="rounded-lg border border-emerald-500/10 p-2"><p className="text-[10px] text-slate-500">عبور از فیلتر تاریخی</p><p className="mt-1 font-mono text-sm text-emerald-300">{paperOpportunities.screenable_count}</p></div>
-                    <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-[10px] text-slate-500">مسدودشده تاریخی</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
+                    <div className="rounded-lg border border-emerald-500/10 p-2"><p className="text-[10px] text-slate-500">قابل بررسی</p><p className="mt-1 font-mono text-sm text-emerald-300">{paperOpportunities.screenable_count}</p></div>
+                    <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-[10px] text-slate-500">نیازمند اصلاح داده</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
                   </div>
                   <p className="mt-2 text-[11px] leading-5 text-slate-400">
                     تنظیمات واقعی اسکن: <b className="font-mono text-white" dir="ltr">{paperOpportunities.analysis_configuration.requested_source} · {paperOpportunities.analysis_configuration.market_type} · {paperOpportunities.analysis_configuration.risk_profile} · {paperOpportunities.analysis_configuration.strategy}</b>
                   </p>
                   <p className="mt-1 text-[11px] leading-5 text-slate-400">
-                    پوشش داده تاریخی این محیط: <b className="font-mono text-white" dir="ltr">{paperOpportunities.historical_sample_size} / {paperOpportunities.historical_requested_sample_size}</b> سیگنال بسته نوبیتکس؛ این تعداد با آمار کلی ۵۰۰ سیگنال تریدمون یکسان فرض نمی‌شود.
+                    مرجع آماری: <b className="text-white">{paperOpportunities.historical_benchmark_source === "production_server" ? "گزارش تجمیعی سرور تریدمون" : paperOpportunities.historical_benchmark_source === "local_fallback" ? "سرور در دسترس نبود؛ داده محلی" : "داده محلی"}</b>
+                    {" · "}نمونه: <b className="font-mono text-white" dir="ltr">{paperOpportunities.historical_sample_size} / {paperOpportunities.historical_requested_sample_size}</b>
+                    {" · "}این آمار فقط برای رتبه‌بندی است و شرط اجباری تولید فرصت یا تضمین سود نیست.
                     {paperOpportunities.cached ? " · نتیجه بازیابی‌شده از اسکن اخیر" : ""}
                   </p>
                   {paperOpportunities.ranked_candidates.length ? (
@@ -1929,7 +1935,7 @@ export function TradingBotPanel() {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.market_symbol || item.ticker}</span>
                             <span className="text-[10px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
-                            <span className="text-[10px] text-emerald-300">رتبه غربال‌گری {item.screening_score ?? "—"}</span>
+                            <span className="text-[10px] text-emerald-300">امتیاز رتبه‌بندی {item.screening_score ?? "—"}</span>
                           </div>
                           <div className="mt-2 flex flex-wrap justify-end gap-2">
                             <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[10px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه حجم با مدیریت ریسک</Button>
@@ -1940,7 +1946,7 @@ export function TradingBotPanel() {
                             <span className="text-slate-400">اطمینان: <b className="text-white">{item.confidence}٪</b></span>
                             <span className="text-slate-400">RR خالص: <b className="text-white">{displayAmount(String(item.rr_net), 2)}</b></span>
                             <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
-                            <span className="text-slate-400">نتایج قطعی: <b className="text-white">{item.historical_evidence.decided}</b> · داده خالص معتبر: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b></span>
+                            <span className="text-slate-400">{item.historical_evidence.match_level === "unavailable" ? "شواهد تاریخی هم‌گروه: در دسترس نیست" : <>نتایج قطعی: <b className="text-white">{item.historical_evidence.decided}</b> · داده خالص معتبر: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b> · {item.historical_evidence.sample_sufficient ? "نمونه کافی" : "نمونه محدود"}</>}</span>
                           </div>
                           <p className="mt-1 text-[10px] text-slate-500">
                             شواهد هم‌جهت/هم‌رژیم · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
@@ -1954,10 +1960,10 @@ export function TradingBotPanel() {
                         </div>
                       ))}
                     </div>
-                  ) : <p className="mt-3 text-[11px] text-slate-500">{paperOpportunities.candidate_count === 0 ? "در این اسکن هیچ سیگنال قابل‌قبولی از تحلیل‌گر دریافت نشد؛ علت هر بررسی در گزارش زیر آمده است." : "سیگنال‌های تولیدشده از فیلتر شواهد تاریخی و کیفیت عبور نکردند."}</p>}
+                  ) : <p className="mt-3 text-[11px] text-slate-500">{paperOpportunities.candidate_count === 0 ? "در این اسکن هیچ سیگنال قابل‌قبولی از تحلیل‌گر دریافت نشد؛ علت هر بررسی در گزارش زیر آمده است." : "سیگنال‌های تولیدشده اطلاعات پایه‌ی لازم برای ارزیابی نهایی را نداشتند؛ سابقه تاریخی به‌تنهایی مانع نیست."}</p>}
                   {paperOpportunities.blocked_candidates.length > 0 && (
                     <div className="mt-3 rounded-lg border border-amber-500/10 bg-amber-500/[0.025] p-2">
-                      <p className="mb-2 text-[10px] font-bold text-amber-100/80">دلایل عبور نکردن از شواهد تاریخی و فیلتر نهایی</p>
+                      <p className="mb-2 text-[10px] font-bold text-amber-100/80">دلایل نیاز به تکمیل اطلاعات فرصت</p>
                       <div className="max-h-44 space-y-2 overflow-y-auto">
                         {paperOpportunities.blocked_candidates.map((item) => (
                           <div key={`${item.market_symbol}-${item.timeframe}`} className="border-b border-white/[0.05] pb-2 last:border-0 last:pb-0">
