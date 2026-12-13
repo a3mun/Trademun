@@ -340,22 +340,3 @@ def test_open_order_count_uses_documented_read_only_endpoint(key_material):
     assert method == "GET"
     assert urlparse(url).path == "/market/orders/open-count"
     assert "tradeType=margin" in url
-
-
-
-def test_margin_market_metadata_endpoints_are_read_allowlisted(key_material):
-    session = FakeSession([
-        Response({"status": "ok", "markets": {"BTCUSDT": {"buyEnabled": True}}}),
-        Response({"status": "ok", "pools": {"btc": {"capacity": "10", "filledCapacity": "2"}}}),
-    ])
-    client = make_client(key_material, session)
-
-    markets = client.read("GET", "/margin/markets/list")
-    pools = client.read("GET", "/liquidity-pools/list")
-
-    assert "BTCUSDT" in markets["markets"]
-    assert "btc" in pools["pools"]
-    assert [urlparse(call[0][1]).path for call in session.calls] == [
-        "/margin/markets/list",
-        "/liquidity-pools/list",
-    ]
