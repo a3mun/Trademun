@@ -114,28 +114,19 @@ def process_background_opportunity_scans(
     if not batch:
         return stats
 
-    try:
-        market_client = build_exchange_client_for_user(
-            db, user_id=batch[0][0].user_id, provider="nobitex"
-        )
-        markets = available_nobitex_margin_symbols(fetch_margin_market_catalog(market_client, cache_key=batch[0][0].user_id))
-    except Exception as exc:
-        logger.warning("[OpportunityScanner] market universe unavailable error=%s", type(exc).__name__)
-        for row, config, _last_scan in batch:
-            config["opportunity_background_last_scan_at"] = current.isoformat()
-            config["opportunity_background_last_scan_status"] = "market_unavailable"
-            config["opportunity_background_last_error"] = "market_universe_unavailable"
-            row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
-            row.updated_at = current
-            db.add(row)
-        db.commit()
-        stats["errors"] += len(batch)
-        return stats
-    market_by_symbol = {item["symbol"]: item for item in markets if isinstance(item, dict)}
     selected_profiles: dict[int, tuple[list[dict[str, Any]], list[str], str]] = {}
 
     for row, config, _last_scan in batch:
         try:
+            market_client = build_exchange_client_for_user(
+                db, user_id=row.user_id, provider="nobitex"
+            )
+            markets = available_nobitex_margin_symbols(
+                fetch_margin_market_catalog(market_client, cache_key=row.user_id)
+            )
+            market_by_symbol = {
+                item["symbol"]: item for item in markets if isinstance(item, dict)
+            }
             saved = config.get("opportunity_preferences")
             preferences = (
                 validate_opportunity_preferences(saved, available_symbols=markets, allow_legacy=True)
