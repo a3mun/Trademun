@@ -2043,15 +2043,18 @@ export function TradingBotPanel() {
                             <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
                             <span className="text-slate-400">{item.historical_evidence.match_level === "unavailable" ? "شواهد تاریخی هم‌گروه: در دسترس نیست" : <>نتایج قطعی: <b className="text-white">{item.historical_evidence.decided} از {item.historical_evidence.signals}</b> · داده خالص معتبر: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b> · {item.historical_evidence.sample_sufficient ? "نمونه کافی" : "نمونه محدود"}</>}</span>
                           </div>
-                          <p className="mt-1 text-[10px] text-slate-500">
-                            سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · برد از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · برد در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
-                            {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
-                            {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
-                            {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
-                            {" · "}امید R پس از کارمزد رفت‌وبرگشت: {item.historical_evidence.net_expectancy_r === null ? "—" : `${displayAmount(String(item.historical_evidence.net_expectancy_r), 2)}R`}
-                            {" · "}PF: {item.historical_evidence.profit_factor === null ? "—" : displayAmount(String(item.historical_evidence.profit_factor), 2)}
-                            {" · "}افت سرمایه تاریخی: {item.historical_evidence.max_drawdown_r === null ? "—" : `${displayAmount(String(item.historical_evidence.max_drawdown_r), 2)}R`}
-                          </p>
+                          <details className="mt-2 rounded-lg border border-white/[0.06] bg-black/10 px-3 py-2">
+                            <summary className="cursor-pointer text-[11px] font-medium text-slate-300">جزئیات سابقه و کیفیت آماری</summary>
+                            <p className="mt-2 text-[11px] leading-6 text-slate-400">
+                              سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · برد از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · برد در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
+                              {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
+                              {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
+                              {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
+                              {" · "}امید R پس از کارمزد رفت‌وبرگشت: {item.historical_evidence.net_expectancy_r === null ? "—" : `${displayAmount(String(item.historical_evidence.net_expectancy_r), 2)}R`}
+                              {" · "}PF: {item.historical_evidence.profit_factor === null ? "—" : displayAmount(String(item.historical_evidence.profit_factor), 2)}
+                              {" · "}افت سرمایه تاریخی: {item.historical_evidence.max_drawdown_r === null ? "—" : `${displayAmount(String(item.historical_evidence.max_drawdown_r), 2)}R`}
+                            </p>
+                          </details>
                         </div>
                       ))}
                     </div>
@@ -2070,11 +2073,8 @@ export function TradingBotPanel() {
                     </div>
                   )}
                   {paperOpportunities.analysis_diagnostics.length > 0 && (
-                    <div className="mt-3 rounded-lg border border-white/[0.07] bg-black/10 p-2">
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <p className="text-[10px] font-bold text-slate-300">گزارش تشخیصی تحلیل</p>
-                        <span className="text-[10px] text-slate-500">{paperOpportunities.analysis_diagnostics.length} مورد از {paperOpportunities.analysis_attempt_count} بررسی</span>
-                      </div>
+                    <details className="mt-3 rounded-lg border border-white/[0.07] bg-black/10 p-3">
+                      <summary className="cursor-pointer text-xs font-semibold text-slate-300">گزارش تشخیصی تحلیل · {paperOpportunities.analysis_diagnostics.length} مورد از {paperOpportunities.analysis_attempt_count} بررسی</summary>
                       <div className="max-h-52 space-y-1 overflow-y-auto">
                         {paperOpportunities.analysis_diagnostics.map((item, index) => (
                           <div key={`${item.symbol}-${item.timeframe}-${index}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/[0.04] py-1 last:border-0">
@@ -2099,9 +2099,9 @@ export function TradingBotPanel() {
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </details>
                   )}
-                  <p className="mt-2 text-[10px] leading-5 text-amber-200/70">رتبه فقط شاخص غربال‌گری است، نه احتمال سود یا تضمین بازدهی. با انتخاب «ثبت موقعیت آزمایشی»، تحلیل، محدودیت حساب، عمق بازار و ریسک دوباره بررسی می‌شود؛ هیچ سفارش واقعی ارسال نمی‌شود.</p>
+                  <p className="mt-2 text-[11px] leading-5 text-amber-200/80">رتبه فقط شاخص غربال‌گری است، نه احتمال سود یا تضمین بازدهی. با انتخاب «ثبت موقعیت آزمایشی»، تحلیل، محدودیت حساب، عمق بازار و ریسک دوباره بررسی می‌شود؛ هیچ سفارش واقعی ارسال نمی‌شود.</p>
                   {paperOpportunities.analysis_errors.length > 0 && <p className="mt-1 text-[10px] text-slate-500">خطای کلی تحلیل: {paperOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
                 </>
               ) : <p className="mt-3 text-[11px] text-slate-500">برای مشاهده فرصت‌های غربال‌شده، دکمه بررسی فرصت‌ها را بزنید.</p>}
