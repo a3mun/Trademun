@@ -102,6 +102,53 @@ def test_zero_price_bot_addon_activates_without_payment_gateway(monkeypatch):
     engine.dispose()
 
 
+def test_bundle_price_uses_current_server_prices(monkeypatch):
+    client, db, engine, user = build_subscription_client(monkeypatch, base_active=False, price=0)
+    db.add(PricingSettings(plan_id="1_month", price=125000, old_price=590000, discount=79))
+    db.commit()
+
+    assert _get_server_price(db, "bundle_1_month_bot") == 125000
+    db.close()
+    engine.dispose()
+
+
+def test_zero_price_bundle_activates_base_and_bot_together(monkeypatch):
+    client, db, engine, user = build_subscription_client(monkeypatch, base_active=False, price=0)
+    db.add(PricingSettings(plan_id="1_month", price=0, old_price=590000, discount=100))
+    db.commit()
+
+    response = client.post(
+        "/subscription/activate-free",
+        json={"plan": "bundle_1_month_bot"},
+    )
+
+    assert response.status_code == 200, response.text
+    base = db.exec(
+        select(Subscription).where(
+            Subscription.user_id == user.id,
+            Subscription.plan == "1_month",
+        )
+    ).one()
+    bot = db.exec(
+        select(Subscription).where(
+            Subscription.user_id == user.id,
+            Subscription.plan == "trading_bot_1_month",
+        )
+    ).one()
+    assert base.status == "active"
+    assert bot.status == "active"
+    payment = db.exec(
+        select(PaymentRequest).where(
+            PaymentRequest.user_id == user.id,
+            PaymentRequest.plan == "bundle_1_month_bot",
+        )
+    ).one()
+    assert payment.amount == 0
+    assert payment.status == "approved"
+    db.close()
+    engine.dispose()
+
+
 def test_bot_addon_cannot_be_activated_without_active_base_subscription(monkeypatch):
     client, db, engine, user = build_subscription_client(monkeypatch, base_active=False, price=0)
 
