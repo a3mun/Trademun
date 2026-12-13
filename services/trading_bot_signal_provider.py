@@ -111,7 +111,19 @@ def analyze_bot_symbol(
     for timeframe in tfs:
         result = analyses.get(timeframe)
         if not isinstance(result, dict):
-            rejected.append({"timeframe": timeframe, "reason": "analysis_unavailable"})
+            rejected.append({
+                "timeframe": timeframe,
+                "reason": "analysis_unavailable",
+                "engine": {
+                    "ticker": symbol,
+                    "timeframe": timeframe,
+                    "source_requested": "nobitex",
+                    "market_type": "futures",
+                    "risk_profile": risk_profile,
+                    "strategy": strategy,
+                    "analysis_result_missing": True,
+                },
+            })
             continue
 
         # Never trade on fallback candles that are not from the requested venue.
