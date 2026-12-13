@@ -13,7 +13,7 @@ export function TradingBotPageExperience({ children }: { children: ReactNode }) 
 
   return (
     <>
-      {accessResolved && !accessReady && children}
+      {children}
       <section id="bot-access" aria-labelledby="bot-access-title" className="scroll-mt-24 space-y-3">
         {!accessReady && (
           <div className="text-center">
