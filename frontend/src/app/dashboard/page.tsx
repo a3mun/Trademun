@@ -833,7 +833,7 @@ export default function DashboardPage() {
                 <TradingBotDashboardCard
                   subscriptionStatus={sub ? subStatus.text : "بدون اشتراک"}
                   subscriptionEndDate={sub?.end_date || null}
-                  subscriptionActive={subStatus.active === true}
+                  subscriptionActive={subStatus.active === true || user?.is_admin === true}
                 />
 
                 {/* بنر اشتراک */}
