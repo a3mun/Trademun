@@ -911,10 +911,20 @@ def get_paper_positions(
         session, user_id=user.id, session_id=session_id,
         status=status_filter, limit=limit,
     )
-    return {
-        "ok": True,
-        "session_id": session_id,
-        "positions": [{
+    positions = []
+    for row in rows:
+        try:
+            state = json.loads(row.state_json or "{}")
+            if not isinstance(state, dict):
+                state = {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            state = {}
+        take_profits = state.get("take_profits")
+        target_prices = (
+            [str(item[0]) for item in take_profits if isinstance(item, (list, tuple)) and len(item) >= 1]
+            if isinstance(take_profits, list) else []
+        )
+        positions.append({
             "id": row.id,
             "symbol": row.symbol,
             "timeframe": row.timeframe,
@@ -925,7 +935,20 @@ def get_paper_positions(
             "net_equity_pnl": row.net_equity_pnl,
             "opened_at": row.opened_at.isoformat() if row.opened_at else None,
             "closed_at": row.closed_at.isoformat() if row.closed_at else None,
-        } for row in rows],
+            "entry_price": str(state.get("entry_price")) if state.get("entry_price") is not None else None,
+            "stop_loss": str(state.get("stop_loss")) if state.get("stop_loss") is not None else None,
+            "quantity": str(state.get("quantity")) if state.get("quantity") is not None else None,
+            "remaining_quantity": str(state.get("remaining_quantity")) if state.get("remaining_quantity") is not None else None,
+            "margin_usdt": str(state.get("margin_usdt")) if state.get("margin_usdt") is not None else None,
+            "leverage": str(state.get("leverage")) if state.get("leverage") is not None else None,
+            "take_profits": target_prices,
+            "breakeven_activated": state.get("breakeven_activated") is True,
+            "execution_authorized": False,
+        })
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "positions": positions,
         "execution_authorized": False,
     }
 
