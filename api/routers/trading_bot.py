@@ -1047,13 +1047,13 @@ def stop_user_paper_session(
 @router.get("/paper/opportunities")
 def get_paper_opportunities(
     request: Request,
-    risk_profile: str = "aggressive",
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
     """Analyze a bounded Nobitex USDT shortlist for paper-only opportunity review."""
-    if risk_profile not in {"conservative", "aggressive"}:
-        raise HTTPException(status_code=422, detail="invalid_paper_risk_profile")
+    # Analysis always uses the canonical aggressive + swing engine.
+    # Paper risk settings are execution controls only and must not alter signal generation.
+    engine_risk_profile = "aggressive"
 
     active_session = session.exec(
         _select(TradingBotPaperSession).where(
@@ -1089,8 +1089,7 @@ def get_paper_opportunities(
             )
             if (
                 0 <= cache_age < 65
-                and cached_payload.get("scan_cache_version") == 1
-                and cached_payload.get("risk_profile") == risk_profile
+                and cached_payload.get("scan_cache_version") == 2
                 and isinstance(cached_payload.get("ranked_candidates"), list)
                 and isinstance(cached_payload.get("blocked_candidates"), list)
             ):
@@ -1139,7 +1138,7 @@ def get_paper_opportunities(
             result = analyze_bot_symbol(
                 analyzer_ticker,
                 timeframes=timeframes,
-                risk_profile=risk_profile,
+                risk_profile=engine_risk_profile,
                 strategy="swing",
             )
             rows = result.get("candidates", [])
@@ -1200,13 +1199,14 @@ def get_paper_opportunities(
     scan_time = datetime.now(timezone.utc)
     scan_event_key = f"opportunity-scan:{active_session.id}:{int(scan_time.timestamp() * 1000)}"
     scan_payload = {
-        "scan_cache_version": 1,
-        "risk_profile": risk_profile,
+        "scan_cache_version": 2,
+        "risk_profile": engine_risk_profile,
         "analysis_configuration": {
             "provider": "nobitex",
             "requested_source": "nobitex",
             "market_type": "futures",
-            "risk_profile": risk_profile,
+            "risk_profile": engine_risk_profile,
+            "risk_profile_scope": "analysis_engine",
             "strategy": "swing",
             "symbols": list(symbols.values()),
             "analyzer_timeframes": list(timeframes),
@@ -1244,7 +1244,7 @@ def get_paper_opportunities(
         "provider": "nobitex",
         "market_type": "futures",
         "quote_currency": "USDT",
-        "risk_profile": risk_profile,
+        "risk_profile": engine_risk_profile,
         "analysis_configuration": scan_payload["analysis_configuration"],
         "timeframes": list(timeframes),
         "ranked_candidates": ranked["ranked_candidates"],
