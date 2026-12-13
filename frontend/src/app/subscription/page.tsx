@@ -948,7 +948,11 @@ export default function SubscriptionPage() {
                     <p className="mt-2 text-xs leading-7 text-gray-400">
                       {freeActivated
                         ? (selectedPlanData?.isAddon ? "دسترسی یک‌ماهه ربات برای حساب شما فعال شد. می‌توانید وارد مرکز ربات شوید." : "اشتراک انتخاب‌شده برای حساب شما فعال شد.")
-                        : "درخواست شما برای بررسی ثبت شده است. پس از تأیید، اشتراک فعال می‌شود و از طریق داشبورد و پیامک مطلع خواهید شد."}
+                        : isBundledSelection
+                          ? "درخواست پرداخت برای پلن حرفه‌ای و اشتراک ربات ثبت شد؛ پس از تأیید، هر دو دسترسی فعال می‌شوند."
+                          : selectedPlanData?.isAddon
+                            ? "درخواست اشتراک ربات ثبت شد؛ پس از تأیید پرداخت، دسترسی فعال می‌شود."
+                            : "درخواست شما برای بررسی ثبت شده است. پس از تأیید، اشتراک فعال می‌شود و از طریق داشبورد و پیامک مطلع خواهید شد."}
                     </p>
                   </div>
 
@@ -1183,7 +1187,7 @@ export default function SubscriptionPage() {
                 </p>
 
                 <p className="mt-1 text-lg font-extrabold text-white">
-                  {selectedPlanData.title}
+                  {isBundledSelection ? selectedPlanData.title + " + ربات معامله‌گر" : selectedPlanData.title}
                 </p>
 
                 <p className="mt-2 text-2xl font-black text-[#e5c786]">
@@ -1194,7 +1198,7 @@ export default function SubscriptionPage() {
                 </p>
               </div>
 
-              {paymentMethod === "zibal" && (
+              {checkoutTotalPrice > 0 && paymentMethod === "zibal" && (
                 <div className="space-y-2">
                   <div className="rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-3 text-[11px] leading-6 text-amber-200">
                     <div className="flex items-start gap-2">
