@@ -14,6 +14,7 @@ from core.strategies import get_strategy
 DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT")
 DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
 MAX_SELECTED_SYMBOLS = 20
+MAX_ANALYSIS_ATTEMPTS = 40
 VALID_DIRECTIONS = frozenset({"long", "short", "both"})
 
 
@@ -91,6 +92,8 @@ def validate_opportunity_preferences(
         or any(item not in swing_tfs for item in timeframes)
     ):
         raise OpportunityPreferencesError("invalid_selected_timeframes")
+    if len(normalized_symbols) * len(timeframes) > MAX_ANALYSIS_ATTEMPTS:
+        raise OpportunityPreferencesError("scan_workload_limit_exceeded")
     direction = payload.get("direction")
     if direction not in VALID_DIRECTIONS:
         raise OpportunityPreferencesError("invalid_selected_direction")
