@@ -18,7 +18,7 @@ def market(symbol, *, active=True, gate=True):
     }
 
 
-def test_market_universe_requires_active_public_margin_market_and_analyzer_mapping():
+def test_market_universe_requires_active_margin_market_and_analyzer_mapping():
     rows = available_nobitex_margin_symbols({
         "markets": [
             market("BTCUSDT"),
@@ -29,7 +29,10 @@ def test_market_universe_requires_active_public_margin_market_and_analyzer_mappi
             market("PAXGUSDT"),
         ]
     })
-    assert rows == [{"symbol": "BTCUSDT", "ticker": "BTC-USD"}]
+    assert rows == [
+        {"symbol": "BTCUSDT", "ticker": "BTC-USD"},
+        {"symbol": "ETHUSDT", "ticker": "ETH-USD"},
+    ]
 
 
 def test_default_preferences_keep_existing_nobitex_watchlist_and_paper_mode():
