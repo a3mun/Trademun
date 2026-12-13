@@ -600,9 +600,10 @@ def get_margin_market_capabilities(
                 result.append({
                     "symbol": symbol,
                     "market_supported": False,
-                    "market_active": False,
-                    "buy_enabled": False,
-                    "sell_enabled": False,
+                    "market_active": None,
+                    "buy_enabled": None,
+                    "sell_enabled": None,
+                    "market_status": "not_listed",
                     "pool_status": "not_listed",
                     "public_market_gate_passed": False,
                     "user_delegation_verified": False,
