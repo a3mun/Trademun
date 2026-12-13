@@ -8,6 +8,8 @@ import { getToken, getUser } from "@/lib/auth";
 import { api } from "@/lib/api";
 import {
   AlertTriangle,
+  Bot,
+  House,
   Send,
   MessageCircle,
   Info,
@@ -22,8 +24,8 @@ const DEFAULT_UPDATE_DATE = "۱۴۰۵/۰۹/۱۸";
 const DISCLAIMER_KEY = "trademun_disclaimer_seen";
 
 const quickLinks = [
-  { href: "/", label: "صفحه اصلی", icon: Info },
-  { href: "/trading-bot", label: "ربات معامله‌گر", icon: HelpCircle },
+  { href: "/", label: "صفحه اصلی", icon: House },
+  { href: "/trading-bot", label: "ربات معامله‌گر", icon: Bot },
   { href: "/about", label: "درباره ما", icon: Info },
   { href: "/contact", label: "تماس با ما", icon: Phone },
   { href: "/faq", label: "سوالات متداول", icon: HelpCircle },
@@ -272,7 +274,7 @@ export function Footer() {
               <span className="text-[#d6ad60]">تریدمون نشه؟</span>
             </p>
 
-            {/* دسترسی سریع */}
+            {/* لینک‌های مفید */}
             <div className="grid w-full max-w-sm grid-cols-2 gap-2">
               {quickLinks.map(({ href, label, icon: Icon }) => (
                 <Link
