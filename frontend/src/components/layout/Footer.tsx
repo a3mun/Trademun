@@ -349,7 +349,7 @@ export function Footer() {
             {/* ستون ۳: شبکه‌های اجتماعی */}
             <div className="col-span-3 space-y-3 pt-3">
               <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
-                کانال‌ها و پشتیبانی
+                شبکه‌های اجتماعی
               </h4>
               {socialLinks.map(({ href, label, handle, icon: Icon }) => (
                 <a
