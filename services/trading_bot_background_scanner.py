@@ -134,7 +134,7 @@ def process_background_opportunity_scans(
         try:
             saved = config.get("opportunity_preferences")
             preferences = (
-                validate_opportunity_preferences(saved, available_symbols=markets)
+                validate_opportunity_preferences(saved, available_symbols=markets, allow_legacy=True)
                 if isinstance(saved, dict)
                 else default_opportunity_preferences(markets)
             )
