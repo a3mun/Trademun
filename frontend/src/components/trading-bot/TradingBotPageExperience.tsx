@@ -17,9 +17,9 @@ export function TradingBotPageExperience({ children }: { children: ReactNode }) 
       <section id="bot-access" aria-labelledby="bot-access-title" className="scroll-mt-24 space-y-3">
         {!accessReady && (
           <div className="text-center">
-            <p className="text-[10px] font-bold text-[#d6ad60]">ACCOUNT ACCESS</p>
-            <h2 id="bot-access-title" className="mt-1 text-lg font-black text-white">دسترسی به مرکز کنترل ربات</h2>
-            <p className="mt-1 text-xs text-slate-500">برای استفاده از ربات، اشتراک حرفه‌ای فعال و اشتراک اختصاصی ربات لازم است.</p>
+            <p className="text-[10px] font-bold text-[#d6ad60]">ورود و دسترسی</p>
+            <h2 id="bot-access-title" className="mt-1 text-lg font-black text-white">دسترسی به مرکز ربات معامله‌گر</h2>
+            <p className="mt-1 text-xs text-slate-500">اگر اشتراک حرفه‌ای ندارید، یک پلن را انتخاب کنید و ربات را به همان سفارش اضافه کنید؛ در غیر این صورت، ربات را جداگانه فعال کنید.</p>
           </div>
         )}
         <TradingBotAccessGate onReadyChange={handleAccessChange} />
