@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     TRADING_BOT_ENCRYPTION_KEY: str = ""
     # Internal spot/margin transfers remain disabled until Nobitex testnet validation.
     TRADING_BOT_INTERNAL_TRANSFERS_ENABLED: bool = False
+    # Deployment-level gate for user-opted-in, analysis-only opportunity scans.
+    TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED: bool = False
     # Optional HTTPS URL for aggregate verified Trademun signals from the production API.
     # Keep empty on production; configure only on isolated local/dev instances.
     TRADING_BOT_BENCHMARK_URL: str = ""
