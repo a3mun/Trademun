@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Bot, Settings2, Activity, ShieldCheck } from "lucide-react";
+import { ArrowRight, Bot, ShieldCheck } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { TradingBotPanel } from "@/components/trading-bot/TradingBotPanel";
 
@@ -32,11 +32,7 @@ export default function TradingBotPage() {
               <ShieldCheck className="h-3.5 w-3.5" /> حالت Paper · بدون سفارش واقعی
             </span>
           </div>
-          <nav aria-label="دسترسی سریع ربات" className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            <a href="#bot-opportunities" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-3 text-xs font-bold text-[#e2c17e] hover:bg-[#d6ad60]/[0.14]"><Activity className="h-3.5 w-3.5" /> عملیات و فرصت‌ها</a>
-            <a href="#bot-connect" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.025] px-3 text-xs text-slate-300 hover:bg-white/[0.06]"><Settings2 className="h-3.5 w-3.5" /> اتصال و تنظیمات</a>
-            <a href="#bot-risk" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.025] px-3 text-xs text-slate-300 hover:bg-white/[0.06]"><ShieldCheck className="h-3.5 w-3.5" /> مدیریت ریسک</a>
-          </nav>
+
         </header>
         <TradingBotPanel />
       </main>
