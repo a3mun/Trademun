@@ -457,9 +457,18 @@ def fetch_margin_market_catalog(
         # bodies or credential material into logs or API responses.
         logger.warning("Nobitex authenticated margin metadata unavailable: %s", type(exc).__name__)
         raise NobitexMarketDataError("nobitex_authenticated_market_metadata_unavailable") from exc
-    return build_margin_market_catalog(markets_payload, pools_payload)
+    catalog = build_margin_market_catalog(markets_payload, pools_payload)
+    if normalized_cache_key is not None:
+        with _cache_lock:
+            _user_cache[normalized_cache_key] = (
+                time.monotonic() + CACHE_TTL_SECONDS,
+                catalog,
+            )
+    return catalog
+
 
 def clear_market_catalog_cache() -> None:
     with _cache_lock:
         _cache["payload"] = None
         _cache["expires_at"] = 0.0
+        _user_cache.clear()
