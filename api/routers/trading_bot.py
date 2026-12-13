@@ -8,7 +8,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlmodel import Session
 
@@ -1044,6 +1044,36 @@ def stop_user_paper_session(
     }
 
 
+@router.get("/paper/historical-benchmark")
+def get_historical_signal_benchmark(
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+):
+    """Expose aggregate-only verified signal statistics; no individual rows or PII."""
+    rate_limit_for(
+        request,
+        "trading_bot_historical_benchmark_ip",
+        limit=30,
+        window_sec=3600,
+    )
+    from services.trading_bot_signal_analytics import load_recent_verified_signal_report
+
+    report = load_recent_verified_signal_report(
+        session,
+        sample_size=500,
+        min_group_samples=20,
+    )
+    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=300"
+    response.headers["X-Benchmark-Scope"] = "aggregate-only"
+    return {
+        "ok": True,
+        "report": report,
+        "aggregate_only": True,
+        "execution_authorized": False,
+    }
+
+
 @router.get("/paper/opportunities")
 def get_paper_opportunities(
     request: Request,
@@ -1127,7 +1157,7 @@ def get_paper_opportunities(
     }
     timeframes = ("۱۵ دقیقه", "۱ ساعت")
     from services.trading_bot_signal_provider import analyze_bot_symbol
-    from services.trading_bot_signal_analytics import load_recent_verified_signal_report
+    from services.trading_bot_signal_benchmark import load_opportunity_signal_report
     from services.trading_bot_opportunity_selector import rank_opportunity_candidates
 
     candidates: list[dict[str, Any]] = []
@@ -1183,8 +1213,9 @@ def get_paper_opportunities(
                 "reason": "analysis_unavailable",
             } for timeframe in timeframes)
 
-    signal_report = load_recent_verified_signal_report(
-        session, sample_size=500, min_group_samples=20
+    signal_report, historical_benchmark_source = load_opportunity_signal_report(
+        session,
+        remote_url=settings.TRADING_BOT_BENCHMARK_URL,
     )
     report_meta = signal_report.get("meta", {}) if isinstance(signal_report, dict) else {}
     historical_sample_size = int(report_meta.get("sample_size") or 0)
@@ -1220,6 +1251,7 @@ def get_paper_opportunities(
         "analysis_attempt_count": len(symbols) * len(timeframes),
         "historical_sample_size": historical_sample_size,
         "historical_requested_sample_size": historical_requested_sample_size,
+        "historical_benchmark_source": historical_benchmark_source,
         "analysis_diagnostics": analysis_diagnostics,
         # Keep the complete, already-screened result in the audit event so the
         # exact scan can be restored after a page refresh without re-analysis.
@@ -1256,6 +1288,7 @@ def get_paper_opportunities(
         "analysis_attempt_count": len(symbols) * len(timeframes),
         "historical_sample_size": historical_sample_size,
         "historical_requested_sample_size": historical_requested_sample_size,
+        "historical_benchmark_source": historical_benchmark_source,
         "analysis_diagnostics": analysis_diagnostics,
         "cached": False,
         "scan_at": scan_time.isoformat(),
