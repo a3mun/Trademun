@@ -18,7 +18,7 @@ def market(symbol, *, active=True, gate=True):
     }
 
 
-def test_market_universe_requires_active_margin_market_and_analyzer_mapping():
+def test_market_universe_requires_listed_margin_market_and_analyzer_mapping():
     rows = available_nobitex_margin_symbols({
         "markets": [
             market("BTCUSDT"),
