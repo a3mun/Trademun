@@ -11,6 +11,9 @@ type BotSummary = {
   connected: boolean | null;
   paperActive: boolean | null;
   scannerEnabled: boolean | null;
+  workerEnabled: boolean | null;
+  lastScanStatus: string | null;
+  lastScanAt: string | null;
   activeExchangePositions: number | null;
   activePaperPositions: number | null;
   loading: boolean;
@@ -29,6 +32,9 @@ export function TradingBotDashboardCard({
     connected: null,
     paperActive: null,
     scannerEnabled: null,
+    workerEnabled: null,
+    lastScanStatus: null,
+    lastScanAt: null,
     activeExchangePositions: null,
     activePaperPositions: null,
     loading: true,
@@ -38,7 +44,7 @@ export function TradingBotDashboardCard({
     let cancelled = false;
     const token = getToken();
     if (!token || !subscriptionActive) {
-      setStatus({ connected: false, paperActive: false, scannerEnabled: false, activeExchangePositions: null, activePaperPositions: 0, loading: false });
+      setStatus({ connected: false, paperActive: false, scannerEnabled: false, workerEnabled: false, lastScanStatus: null, lastScanAt: null, activeExchangePositions: null, activePaperPositions: 0, loading: false });
       return;
     }
     const headers = { Authorization: `Bearer ${token}` };
@@ -70,9 +76,10 @@ export function TradingBotDashboardCard({
       setStatus({
         connected: connectionPayload ? connectionPayload?.connection?.connected === true : null,
         paperActive: sessionPayload ? sessionPayload?.session?.status === "active" : null,
-        scannerEnabled: preferencesPayload
-          ? preferencesPayload.background_scan_enabled === true && preferencesPayload.background_scan_worker_enabled === true
-          : null,
+        scannerEnabled: preferencesPayload ? preferencesPayload.background_scan_enabled === true : null,
+        workerEnabled: preferencesPayload ? preferencesPayload.background_scan_worker_enabled === true : null,
+        lastScanStatus: typeof preferencesPayload?.background_scan_last_scan_status === "string" ? preferencesPayload.background_scan_last_scan_status : null,
+        lastScanAt: typeof preferencesPayload?.background_scan_last_scan_at === "string" ? preferencesPayload.background_scan_last_scan_at : null,
         activeExchangePositions: Array.isArray(positionsPayload?.positions)
           ? positionsPayload.positions.filter((position: any) => position?.status === "Open").length
           : null,
@@ -83,23 +90,32 @@ export function TradingBotDashboardCard({
     return () => { cancelled = true; };
   }, [subscriptionActive]);
 
+  const lastScanTimestamp = status.lastScanAt ? Date.parse(status.lastScanAt) : Number.NaN;
+  const lastScanIsFresh = Number.isFinite(lastScanTimestamp) && Date.now() >= lastScanTimestamp && Date.now() - lastScanTimestamp <= 20 * 60 * 1000;
   const botLabel = !subscriptionActive
     ? "برای فعال شدن، اشتراک پنل لازم است"
     : status.loading
-    ? "در حال بررسی وضعیت ربات"
-    : status.connected === null
-      ? "وضعیت اتصال در دسترس نیست"
-      : status.connected && status.paperActive === null
-        ? "وضعیت نشست شبیه‌سازی دریافت نشد"
-        : status.connected && status.paperActive && status.scannerEnabled === true
-          ? "پایش خودکار فرصت‌ها فعال"
-          : status.connected && status.paperActive && status.scannerEnabled === false
-            ? "نشست Paper فعال · پایش خودکار خاموش"
-            : status.connected && status.paperActive
-              ? "نشست Paper فعال · وضعیت پایش نامشخص"
-              : status.connected
-                ? "حساب متصل؛ نشست آماده راه‌اندازی"
-                : "اتصال نوبیتکس انجام نشده";
+      ? "در حال بررسی وضعیت ربات"
+      : status.connected === null
+        ? "وضعیت اتصال در دسترس نیست"
+        : !status.connected
+          ? "اتصال نوبیتکس انجام نشده"
+          : status.paperActive === null
+            ? "وضعیت نشست شبیه‌سازی دریافت نشد"
+            : !status.paperActive
+              ? "حساب متصل؛ نشست Paper آماده راه‌اندازی"
+              : status.scannerEnabled !== true
+                ? "نشست Paper فعال · درخواست پایش خاموش"
+                : status.workerEnabled !== true
+                  ? "درخواست پایش ثبت شده · worker سرور غیرفعال"
+                  : status.lastScanStatus === "failed"
+                    ? "آخرین اسکن ناموفق · بررسی لازم"
+                    : lastScanIsFresh && status.lastScanStatus === "completed"
+                      ? "پایش فعال · آخرین اسکن موفق"
+                      : "پایش درخواست شده · اسکن اخیر تأیید نشده";
+  const lastScanDate = Number.isFinite(lastScanTimestamp)
+    ? new Date(lastScanTimestamp).toLocaleString("fa-IR")
+    : null;
   const subscriptionDate = subscriptionEndDate
     ? `تا ${new Date(subscriptionEndDate).toLocaleDateString("fa-IR")}`
     : subscriptionActive ? "اعتبار نامحدود" : "";
@@ -128,6 +144,7 @@ export function TradingBotDashboardCard({
           <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />اشتراک پنل: {subscriptionStatus}{subscriptionDate ? ` · ${subscriptionDate}` : ""}</span>
           <span>موقعیت باز ربات: {status.activePaperPositions === null ? "نامشخص" : status.activePaperPositions.toLocaleString("fa-IR")}</span>
           <span>موقعیت تعهدی نوبیتکس: {status.activeExchangePositions === null ? "نامشخص" : status.activeExchangePositions.toLocaleString("fa-IR")}</span>
+          {lastScanDate && <span>آخرین اسکن: {lastScanDate}</span>}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-[#e2c17e]">
