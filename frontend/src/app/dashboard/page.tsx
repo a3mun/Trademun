@@ -714,9 +714,8 @@ export default function DashboardPage() {
         </AnimatePresence>
 
         {/* تب‌ها */}
-        <div role="tablist"
-          aria-label="بخش‌های داشبورد"
-          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-4 sm:gap-2.5 sm:p-2.5">
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-4 sm:gap-2.5 sm:p-2.5">
+          <div role="tablist" aria-label="بخش‌های داشبورد" className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-3 sm:grid-cols-3 sm:gap-2.5">
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
             { id: "financial", label: "مالی", icon: Receipt },
@@ -751,6 +750,7 @@ export default function DashboardPage() {
               </button>
             );
           })}
+          </div>
           <Link href="/dashboard/trading-bot" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/[0.07] px-2 py-3 text-[11px] font-bold text-[#e2c17e] transition-colors hover:bg-[#d6ad60]/[0.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-12 sm:px-3 sm:text-[13px]">
             <Bot className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span>ربات معامله‌گر</span>
