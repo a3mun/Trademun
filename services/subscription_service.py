@@ -112,6 +112,18 @@ def sync_subscription_status(
                 due_reserved[0].status = "active"
                 changed = True
 
+    due_bot_reserved = [
+        sub for sub in rows
+        if sub.plan == BOT_ADDON_PLAN_ID
+        and sub.status == "reserved"
+        and (_utc(sub.start_date) is None or _utc(sub.start_date) <= now)
+        and (_utc(sub.end_date) is None or _utc(sub.end_date) > now)
+    ]
+    if due_bot_reserved:
+        due_bot_reserved.sort(key=lambda sub: (_utc(sub.start_date) or now, sub.id or 0))
+        due_bot_reserved[0].status = "active"
+        changed = True
+
     if changed:
         session.add_all(rows)
         session.flush()
