@@ -223,7 +223,7 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
     response = client.get("/trading-bot/paper/opportunities")
     assert response.status_code == 200
     payload = response.json()
-    assert len(calls) == 6
+    assert len(calls) == 14
     assert payload["candidate_count"] == 1
     assert payload["screenable_count"] == 1
     assert payload["ranked_candidates"][0]["ticker"] == "BTC-USD"
@@ -284,7 +284,7 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     saved = client.put(
         "/trading-bot/paper/opportunity-preferences",
         json={
-            "symbols": ["BTCUSDT", "ETHUSDT"],
+            "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"],
             "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
             "direction": "short",
         },
@@ -296,7 +296,7 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     assert saved.json()["background_scan_last_scan_status"] is None
     db.refresh(paper)
     config = json.loads(paper.config_json)
-    assert config["opportunity_preferences"]["symbols"] == ["BTCUSDT", "ETHUSDT"]
+    assert config["opportunity_preferences"]["symbols"] == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"]
     assert config["mode"] == "paper"
     assert config["execution_authorized"] is False
 
@@ -329,9 +329,9 @@ def test_paper_opportunities_isolates_per_symbol_analysis_errors(monkeypatch):
     assert response.status_code == 200
     payload = response.json()
     assert payload["candidate_count"] == 0
-    assert len(payload["analysis_errors"]) == 6
+    assert len(payload["analysis_errors"]) == 14
     assert {item["symbol"] for item in payload["analysis_errors"]} == {
-        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT"
+        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"
     }
     assert payload["execution_authorized"] is False
     db.close()
