@@ -710,7 +710,7 @@ export default function SubscriptionPage() {
 
             <div className="rounded-2xl border border-[#d6ad60]/30 bg-[#0d1b2d] p-4 sm:p-6">
               <p className="mb-4 text-[11px] leading-6 text-gray-400">
-                اگر اشتراک حرفه‌ای فعال دارید، می‌توانید اشتراک ربات را جداگانه انتخاب کنید. در غیر این صورت، ابتدا یکی از پلن‌های حرفه‌ای را تهیه کنید.
+                اگر اشتراک حرفه‌ای فعال دارید، ربات را به‌تنهایی انتخاب کنید؛ اگر ندارید، ربات را به یکی از پلن‌های حرفه‌ای در همان سفارش اضافه کنید.
               </p>
               <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
