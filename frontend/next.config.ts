@@ -20,18 +20,11 @@ const nextConfig: NextConfig = {
     removeConsole: process.env.NODE_ENV === "production",
   },
 
-  // ParsHost CDN: cache public page shells and static assets only.
+  // Next.js serves immutable, content-hashed /_next/static assets with its
+  // own production cache policy. Do not override that path here: doing so
+  // interferes with the development server's module/chunk lifecycle.
   async headers() {
     return [
-      {
-        source: "/_next/static/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, s-maxage=31536000, immutable",
-          },
-        ],
-      },
       {
         source: "/sw.js",
         headers: [
