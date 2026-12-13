@@ -1960,7 +1960,7 @@ export function TradingBotPanel() {
                   </label>
                 )}
               </div>
-              <Button type="button" onClick={() => void startPaperSession()} disabled={paperLoading || (paperEquityMode === "fixed" ? !paperEquity.trim() : !walletTotalsUsdt?.total_active_usdt)} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+              <Button type="button" onClick={() => void startPaperSession()} disabled={paperLoading || (paperEquityMode === "fixed" ? !paperEquity.trim() : (!walletTotalsUsdt?.total_active_usdt || walletTotalsUsdt.usdt_valuation_complete !== "true"))} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
                 {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد حساب آزمایشی
               </Button>
             </div>
