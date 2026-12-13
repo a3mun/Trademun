@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { getToken } from "@/lib/auth";
 
 type Market = { symbol: string; ticker: string };
+const CORE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"] as const;
+const MAX_SYMBOLS = 10;
+const MAX_CUSTOM_SYMBOLS = 3;
+
 type Preferences = {
   mode: "paper";
   symbols: string[];
@@ -74,16 +78,19 @@ export function NobitexOpportunityPreferences() {
     return () => { cancelled = true; };
   }, [headers]);
 
+  const customSymbolCount = preferences?.symbols.filter((symbol) => !(CORE_SYMBOLS as readonly string[]).includes(symbol)).length || 0;
   const scanWorkload = (preferences?.symbols.length || 0) * (preferences?.timeframes.length || 0);
   const workloadExceeded = scanWorkload > 40;
 
   const toggleSymbol = (symbol: string) => {
     setPreferences((current) => {
       if (!current) return current;
+      if ((CORE_SYMBOLS as readonly string[]).includes(symbol)) return current;
       const selected = current.symbols.includes(symbol)
         ? current.symbols.filter((item) => item !== symbol)
         : [...current.symbols, symbol];
-      if (selected.length > 20) return current;
+      const customCount = selected.filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item)).length;
+      if (selected.length > MAX_SYMBOLS || customCount > MAX_CUSTOM_SYMBOLS) return current;
       return { ...current, symbols: selected };
     });
   };
@@ -190,16 +197,23 @@ export function NobitexOpportunityPreferences() {
           <div className="mb-3">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-bold text-slate-200">نمادهای منتخب</p>
-              <span className="font-mono text-xs text-slate-400" dir="ltr">{preferences.symbols.length} / 20</span>
+              <span className="font-mono text-xs text-slate-400" dir="ltr">{preferences.symbols.length} / {MAX_SYMBOLS}</span>
             </div>
             {markets.length ? (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {markets.map((market) => {
-                  const checked = preferences.symbols.includes(market.symbol);
+                {[...markets].sort((a, b) => {
+                  const ai = (CORE_SYMBOLS as readonly string[]).indexOf(a.symbol);
+                  const bi = (CORE_SYMBOLS as readonly string[]).indexOf(b.symbol);
+                  if (ai >= 0 || bi >= 0) return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+                  return a.symbol.localeCompare(b.symbol);
+                }).map((market) => {
+                  const isCore = (CORE_SYMBOLS as readonly string[]).includes(market.symbol);
+                  const checked = isCore || preferences.symbols.includes(market.symbol);
+                  const customLimitReached = !checked && customSymbolCount >= MAX_CUSTOM_SYMBOLS;
                   return (
-                    <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)}
-                      className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"}`}
-                      aria-pressed={checked} dir="ltr">
+                    <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)} disabled={isCore || customLimitReached}
+                      className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition disabled:cursor-not-allowed ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"} ${customLimitReached ? "opacity-40" : ""}`}
+                      aria-pressed={checked} aria-label={isCore ? `${market.symbol} نماد اصلی و ثابت` : market.symbol} dir="ltr">
                       <span>{market.symbol}</span>
                       {checked && <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" />}
                     </button>
@@ -207,7 +221,8 @@ export function NobitexOpportunityPreferences() {
                 })}
               </div>
             ) : <p className="rounded-lg border border-amber-500/15 p-3 text-xs text-amber-200">در حال حاضر بازار تعهدی فعال و قابل تحلیل با داده تریدمون پیدا نشد.</p>}
-            <p className="mt-2 text-[11px] text-slate-500">فقط بازارهای USDT دارای بازار تعهدی فعال، ظرفیت عمومی استخر و نگاشت داده تحلیلی نمایش داده می‌شوند.</p>
+            <p className="mt-2 text-[11px] leading-5 text-slate-500">۷ نماد محبوب تریدمون ثابت هستند و قابل حذف نیستند؛ حداکثر ۳ نماد دیگر از بازارهای تعهدی فعال نوبیتکس اضافه کنید. پکس‌گلد در این فهرست قرار نمی‌گیرد.</p>
+            <p className="mt-1 text-[10px] text-slate-500">نمادهای افزوده‌شده: <b className="font-mono text-slate-300" dir="ltr">{customSymbolCount} / 3</b></p>
           </div>
           <div className="mb-3">
             <p className="mb-2 text-xs font-bold text-slate-200">تایم‌فریم‌های تحلیل Swing</p>
@@ -248,7 +263,7 @@ export function NobitexOpportunityPreferences() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
             <p className="text-[11px] text-slate-400">دمو · Aggressive + Swing · بدون سفارش واقعی</p>
-            <Button type="button" onClick={() => void save()} disabled={saving || preferences.symbols.length < 1 || preferences.symbols.length > 20 || preferences.timeframes.length < 1 || workloadExceeded || markets.length === 0}
+            <Button type="button" onClick={() => void save()} disabled={saving || preferences.symbols.length < CORE_SYMBOLS.length || preferences.symbols.length > MAX_SYMBOLS || customSymbolCount > MAX_CUSTOM_SYMBOLS || CORE_SYMBOLS.some((symbol) => !preferences.symbols.includes(symbol)) || preferences.timeframes.length < 1 || workloadExceeded || markets.length === 0}
               className="h-8 bg-[#d6ad60] text-xs font-bold text-[#17212b] hover:bg-[#e2c17e]">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               ذخیره تنظیمات
