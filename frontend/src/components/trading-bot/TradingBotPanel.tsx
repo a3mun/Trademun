@@ -232,6 +232,11 @@ type PaperOpportunityResult = {
   historical_requested_sample_size: number;
   cached?: boolean;
   scan_at?: string;
+  analysis_configuration: {
+    provider: string; requested_source: string; market_type: string;
+    risk_profile: string; strategy: string; symbols: string[];
+    analyzer_timeframes: string[]; execution_mode: string;
+  };
   analysis_diagnostics: {
     symbol: string;
     timeframe: string;
@@ -246,6 +251,10 @@ type PaperOpportunityResult = {
       votes_neutral?: number;
       required_votes?: number;
       adx_ok?: boolean;
+      ticker?: string; timeframe?: string; source?: string;
+      source_requested?: string; source_used?: string; market_type?: string;
+      risk_profile?: string; strategy?: string; strategy_used?: string;
+      is_fallback?: boolean; analysis_result_missing?: boolean;
       explanation?: string;
       engine_reasons?: string[];
     };
@@ -1907,6 +1916,9 @@ export function TradingBotPanel() {
                     <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-[10px] text-slate-500">مسدودشده تاریخی</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
                   </div>
                   <p className="mt-2 text-[11px] leading-5 text-slate-400">
+                    تنظیمات واقعی اسکن: <b className="font-mono text-white" dir="ltr">{paperOpportunities.analysis_configuration.requested_source} · {paperOpportunities.analysis_configuration.market_type} · {paperOpportunities.analysis_configuration.risk_profile} · {paperOpportunities.analysis_configuration.strategy}</b>
+                  </p>
+                  <p className="mt-1 text-[11px] leading-5 text-slate-400">
                     پوشش داده تاریخی این محیط: <b className="font-mono text-white" dir="ltr">{paperOpportunities.historical_sample_size} / {paperOpportunities.historical_requested_sample_size}</b> سیگنال بسته نوبیتکس؛ این تعداد با آمار کلی ۵۰۰ سیگنال تریدمون یکسان فرض نمی‌شود.
                     {paperOpportunities.cached ? " · نتیجه بازیابی‌شده از اسکن اخیر" : ""}
                   </p>
@@ -1970,9 +1982,14 @@ export function TradingBotPanel() {
                             {item.engine && (
                               <div className="w-full text-[10px] leading-5 text-slate-400">
                                 <span dir="ltr">
+                                  {item.engine.source_requested || "nobitex"}{item.engine.source_used && item.engine.source_used !== item.engine.source_requested ? " → " + item.engine.source_used : ""} · {item.engine.market_type || "futures"} · {item.engine.risk_profile || "conservative"} · {item.engine.strategy_used || item.engine.strategy || "swing"}
+                                </span>
+                                <span className="mr-2" dir="ltr">
                                   {item.engine.direction || "—"} · {item.engine.signal || "—"} · score {item.engine.score ?? "—"} · ADX {item.engine.adx ?? "—"} · votes {item.engine.votes_long ?? 0}/{item.engine.votes_short ?? 0}/{item.engine.votes_neutral ?? 0}
                                   {item.engine.required_votes !== undefined ? ` · required ${item.engine.required_votes}` : ""}
                                 </span>
+                                {item.engine.is_fallback === true && <span className="mr-2 text-amber-200">· داده از منبع جایگزین است؛ برای ربات تعهدی پذیرفته نمی‌شود</span>}
+                                {item.engine.analysis_result_missing === true && <span className="mr-2 text-amber-200">· خروجی تحلیل تولید نشده؛ لاگ API علت را ثبت می‌کند</span>}
                                 {item.engine.adx_ok === false && <span className="mr-2 text-amber-200">· ADX زیر حد لازم</span>}
                                 {item.engine.explanation && <p className="text-slate-500">{item.engine.explanation}</p>}
                                 {item.engine.engine_reasons?.length ? <p className="text-slate-500">{item.engine.engine_reasons.join("، ")}</p> : null}
