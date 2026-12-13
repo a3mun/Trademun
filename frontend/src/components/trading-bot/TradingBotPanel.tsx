@@ -941,8 +941,8 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       paperEntryIdempotencyKeys.current.delete(key);
       setNotice(payload.duplicate
-        ? "این درخواست قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد."
-        : "موقعیت آزمایشی پس از بررسی مجدد تحلیل، ریسک و عمق بازار ثبت شد؛ هیچ سفارش واقعی ارسال نشد.");
+        ? `درخواست ${item.market_symbol} قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد. شناسه موقعیت: #${payload.position_id ?? "—"}.`
+        : `موقعیت آزمایشی ${item.market_symbol} · ${item.timeframe} با شناسه #${payload.position_id ?? "—"} ثبت شد. برای پیگیری، تب «معاملات» و بخش «موقعیت‌های آزمایشی» را بررسی کنید؛ هیچ سفارش واقعی ارسال نشد.`);
       await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperEvents(), loadPaperReport(), loadPaperDailyRisk()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "ثبت موقعیت آزمایشی انجام نشد.");
