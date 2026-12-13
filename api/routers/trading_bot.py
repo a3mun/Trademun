@@ -1751,7 +1751,6 @@ def open_confirmed_paper_position(
             "paper_risk_settings_required",
             "paper_execution_cost_profile_required",
             "paper_candidate_not_available",
-            "paper_candidate_failed_historical_screen",
             "paper_market_not_publicly_available",
             "paper_orderbook_snapshot_stale",
             "insufficient_orderbook_depth",
