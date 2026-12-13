@@ -274,6 +274,7 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     initial = client.get("/trading-bot/paper/opportunity-preferences")
     assert initial.status_code == 200
     assert initial.json()["preferences"]["mode"] == "paper"
+    assert initial.json()["background_scan_worker_enabled"] is False
     assert initial.json()["preferences"]["symbols"] == [
         "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT"
     ]
@@ -808,6 +809,7 @@ def test_user_can_enable_and_disable_observation_only_background_scans(monkeypat
     )
     assert enabled.status_code == 200
     assert enabled.json()["background_scan_enabled"] is True
+    assert enabled.json()["background_scan_worker_enabled"] is False
     assert enabled.json()["paper_auto_entry_enabled"] is False
     assert enabled.json()["execution_authorized"] is False
 
