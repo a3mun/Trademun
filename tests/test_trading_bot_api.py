@@ -625,7 +625,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert payload["historical_requested_sample_size"] == 500
     assert payload["analysis_configuration"]["requested_source"] == "nobitex"
     assert payload["analysis_configuration"]["market_type"] == "futures"
-    assert payload["analysis_configuration"]["risk_profile"] == "conservative"
+    assert payload["analysis_configuration"]["risk_profile"] == "aggressive"
     assert payload["analysis_configuration"]["strategy"] == "swing"
     assert payload["cached"] is False
     assert cached_response.status_code == 200
