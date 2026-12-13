@@ -287,7 +287,7 @@ export function Footer() {
 
             {/* شبکه‌های اجتماعی */}
             <div className="flex w-full max-w-sm gap-2">
-              {socialLinks.map(({ href, label, handle, icon: Icon }) => (
+              {socialLinks.map(({ href, label, icon: Icon }) => (
                 <a
                   key={href}
                   href={href}
@@ -296,7 +296,7 @@ export function Footer() {
                   className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2 text-[11px] text-gray-300 transition-colors hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/5 hover:text-[#d6ad60]"
                 >
                   <Icon className="h-3.5 w-3.5 text-[#d6ad60]/80" />
-                  {label}{handle ? ` · ${handle}` : ""}
+                  {label}
                 </a>
               ))}
             </div>
@@ -357,7 +357,7 @@ export function Footer() {
                   className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
                 >
                   <Icon className="h-3.5 w-3.5 text-[#d6ad60]/70" />
-                  <span>کانال {label}{handle ? ` · ${handle}` : ""}</span>
+                  <span>کانال {label}</span>
                 </a>
               ))}
             </div>
