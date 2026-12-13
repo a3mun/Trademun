@@ -61,6 +61,7 @@ def test_preferences_validate_symbol_count_timeframes_and_direction():
         {**base, "symbols": [f"S{i}USDT" for i in range(1, 22)]},
         {**base, "symbols": ["NOTREALUSDT"]},
         {**base, "timeframes": ["۲ ساعت"]},
+        {**base, "symbols": [f"S{i}USDT" for i in range(1, 8)], "timeframes": ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"]},
         {**base, "direction": "buy"},
     ):
         with pytest.raises(OpportunityPreferencesError):
