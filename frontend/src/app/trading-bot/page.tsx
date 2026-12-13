@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Activity, ArrowLeft, Bot, LockKeyhole, ShieldCheck, Wallet } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { TradingBotAccessGate } from "@/components/trading-bot/TradingBotAccessGate";
+import { TradingBotPageExperience } from "@/components/trading-bot/TradingBotPageExperience";
 
 const SITE_URL = "https://trademun.ir";
 const PAGE_URL = `${SITE_URL}/trading-bot`;
@@ -59,12 +59,13 @@ export default function TradingBotPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <Header />
       <main className="container mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
-        <section className="relative overflow-hidden rounded-3xl border border-[#d6ad60]/20 bg-[linear-gradient(135deg,#14202a_0%,#0b141e_55%,#101923_100%)] p-5 sm:p-9">
+        <TradingBotPageExperience>
+        <section className="relative overflow-hidden rounded-3xl border border-[#d6ad60]/20 bg-[#101923] p-5 sm:p-9">
           <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full border border-[#d6ad60]/10" />
           <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,0.7fr)] lg:items-center">
             <div>
               <p className="text-[10px] font-bold tracking-[0.18em] text-[#d6ad60]">TRADEMUN · NOBITEX</p>
-              <h1 className="mt-3 max-w-3xl text-2xl font-black leading-[1.7] text-white sm:text-4xl">ربات معامله‌گر تریدمون؛ پایش فرصت‌ها با مدیریت ریسک</h1>
+              <h1 className="mt-3 max-w-3xl text-2xl font-black leading-[1.7] text-white sm:text-4xl">مرکز پایش و شبیه‌سازی معاملات تریدمون</h1>
               <p className="mt-3 max-w-2xl text-sm leading-8 text-slate-300">{PAGE_DESCRIPTION}</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <a href="#bot-access" className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-black text-[#101827] transition-colors hover:bg-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">ورود به مرکز ربات <ArrowLeft className="h-4 w-4" /></a>
@@ -106,14 +107,7 @@ export default function TradingBotPage() {
           <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-6 text-amber-100/70">هشدار ریسک: این ابزار توصیه مالی یا تضمین سود نیست. بازار تعهدی می‌تواند به زیان سریع و لیکوئیدشدن منجر شود. در این نسخه فقط محیط شبیه‌سازی فعال است و هیچ سفارش واقعی از ربات ارسال نمی‌شود.</p>
         </section>
 
-        <section id="bot-access" aria-labelledby="bot-access-title" className="scroll-mt-24 space-y-3">
-          <div className="text-center">
-            <p className="text-[10px] font-bold text-[#d6ad60]">ACCOUNT ACCESS</p>
-            <h2 id="bot-access-title" className="mt-1 text-lg font-black text-white">دسترسی به مرکز کنترل ربات</h2>
-            <p className="mt-1 text-xs text-slate-500">دسترسی عملیاتی ربات همراه با اشتراک فعال پنل ارائه می‌شود و هزینه اشتراک جداگانه‌ای برای ربات ندارد.</p>
-          </div>
-          <TradingBotAccessGate />
-        </section>
+        </TradingBotPageExperience>
       </main>
       <Footer />
     </div>
