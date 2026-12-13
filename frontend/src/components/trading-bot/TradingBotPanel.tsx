@@ -544,7 +544,7 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
 }
 
 export function TradingBotPanel() {
-  const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports">("dashboard");
+  const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "live">("dashboard");
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
@@ -1554,7 +1554,7 @@ export function TradingBotPanel() {
       </div>
 
       {activeBotView === "dashboard" && (
-        <section className="rounded-2xl border border-white/[0.08] bg-[#0b1620] p-4" aria-labelledby="bot-recent-demo-title">
+        <section data-bot-section="demo-summary" className="rounded-2xl border border-white/[0.08] bg-[#0b1620] p-4" aria-labelledby="bot-recent-demo-title">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">آخرین معاملات آزمایشی</h3>
@@ -1584,11 +1584,12 @@ export function TradingBotPanel() {
         </section>
       )}
 
-      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5 sm:grid-cols-4">
+      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5 sm:grid-cols-5">
         {([
           { id: "dashboard", label: "داشبورد", icon: Wallet },
           { id: "settings", label: "تنظیمات", icon: Settings2 },
-          { id: "trading", label: "معاملات", icon: Activity },
+          { id: "trading", label: "معاملات آزمایشی", icon: Activity },
+          { id: "live", label: "معاملات واقعی", icon: CandlestickChart },
           { id: "reports", label: "گزارش‌ها", icon: FileText },
         ] as const).map((tab) => {
           const Icon = tab.icon;
@@ -1603,6 +1604,8 @@ export function TradingBotPanel() {
       <style>{`
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="paper-engine"],
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="market-check"] { display: none !important; }
+
+        [data-trading-bot="true"][data-bot-view="live"] [data-bot-section]:not([data-bot-section="exchange-positions"]) { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-engine-heading"],
@@ -1948,7 +1951,7 @@ export function TradingBotPanel() {
 
       <div data-bot-section="exchange-positions" className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <div><h3 id="bot-nobitex-positions" className="text-sm font-bold text-white">موقعیت‌های باز تعهدی</h3><p className="mt-1 text-[10px] text-slate-500">اطلاعات مستقیم از نوبیتکس؛ فقط خواندنی</p></div>
+          <div><h3 id="bot-nobitex-positions" className="text-sm font-bold text-white">معاملات واقعی نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-500">موقعیت‌های ثبت‌شده در صرافی؛ فقط مشاهده و بدون ارسال سفارش از این بخش</p></div>
           <Button type="button" onClick={() => void loadPositions()} disabled={!connection?.connected || positionsLoading} variant="outline" className="h-9 border-white/10 text-xs text-white">
             {positionsLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} به‌روزرسانی
           </Button>
