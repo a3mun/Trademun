@@ -275,6 +275,8 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     assert initial.status_code == 200
     assert initial.json()["preferences"]["mode"] == "paper"
     assert initial.json()["background_scan_worker_enabled"] is False
+    assert initial.json()["background_scan_last_scan_at"] is None
+    assert initial.json()["background_scan_last_scan_status"] is None
     assert initial.json()["preferences"]["symbols"] == [
         "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT"
     ]
@@ -290,6 +292,8 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     assert saved.status_code == 200
     assert saved.json()["preferences"]["direction"] == "short"
     assert saved.json()["execution_authorized"] is False
+    assert saved.json()["background_scan_worker_enabled"] is False
+    assert saved.json()["background_scan_last_scan_status"] is None
     db.refresh(paper)
     config = json.loads(paper.config_json)
     assert config["opportunity_preferences"]["symbols"] == ["BTCUSDT", "ETHUSDT"]
