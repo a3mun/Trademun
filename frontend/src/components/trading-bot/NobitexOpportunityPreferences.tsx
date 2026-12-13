@@ -226,7 +226,7 @@ export function NobitexOpportunityPreferences() {
                     <p className="text-[11px] font-bold text-slate-200">افزودن نماد دلخواه</p>
                     <span className="font-mono text-[10px] text-slate-400" dir="ltr">{customSymbolCount} / {MAX_CUSTOM_SYMBOLS}</span>
                   </div>
-                  <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل ADAUSDT" dir="ltr" className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
+                  <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل ADAUSDT" aria-label="جست‌وجوی نمادهای قابل افزودن" dir="ltr" className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
                   <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {markets
                       .filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT")
