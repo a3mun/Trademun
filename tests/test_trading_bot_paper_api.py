@@ -274,6 +274,9 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     initial = client.get("/trading-bot/paper/opportunity-preferences")
     assert initial.status_code == 200
     assert initial.json()["preferences"]["mode"] == "paper"
+    assert initial.json()["required_symbols"] == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"]
+    assert initial.json()["maximum_custom_symbols"] == 3
+    assert initial.json()["maximum_selected_symbols"] == 10
     assert initial.json()["background_scan_worker_enabled"] is False
     assert initial.json()["background_scan_last_scan_at"] is None
     assert initial.json()["background_scan_last_scan_status"] is None
