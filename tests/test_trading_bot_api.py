@@ -713,7 +713,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert response.status_code == 200
     payload = response.json()
     assert payload["candidate_count"] == 0
-    assert payload["analysis_attempt_count"] == 12
+    assert payload["analysis_attempt_count"] == 14
     assert payload["historical_sample_size"] == 0
     assert payload["historical_requested_sample_size"] == 500
     assert payload["analysis_configuration"]["requested_source"] == "nobitex"
@@ -736,6 +736,6 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
             trading_bot.TradingBotPaperEvent.event_type == "opportunity_scan"
         )
     ).one()
-    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 12
+    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 14
     assert payload["execution_authorized"] is False
     session.close()
