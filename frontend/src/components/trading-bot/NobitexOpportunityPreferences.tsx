@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Loader2, PauseCircle, PlayCircle, Save, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 
 type Market = { symbol: string; ticker: string };
@@ -33,6 +34,7 @@ const TIMEFRAMES = [
 export function NobitexOpportunityPreferences() {
   const [markets, setMarkets] = useState<Market[]>([]);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
+  const [marketSearch, setMarketSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -206,29 +208,55 @@ export function NobitexOpportunityPreferences() {
               <span className="font-mono text-xs text-slate-400" dir="ltr">{preferences.symbols.length} / {MAX_SYMBOLS}</span>
             </div>
             {markets.length ? (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {[...markets].sort((a, b) => {
-                  const ai = (CORE_SYMBOLS as readonly string[]).indexOf(a.symbol);
-                  const bi = (CORE_SYMBOLS as readonly string[]).indexOf(b.symbol);
-                  if (ai >= 0 || bi >= 0) return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
-                  return a.symbol.localeCompare(b.symbol);
-                }).map((market) => {
-                  const isCore = (CORE_SYMBOLS as readonly string[]).includes(market.symbol);
-                  const checked = isCore || preferences.symbols.includes(market.symbol);
-                  const customLimitReached = !checked && customSymbolCount >= MAX_CUSTOM_SYMBOLS;
-                  return (
-                    <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)} disabled={isCore || customLimitReached}
-                      className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition disabled:cursor-not-allowed ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"} ${customLimitReached ? "opacity-40" : ""}`}
-                      aria-pressed={checked} aria-label={isCore ? `${market.symbol} نماد اصلی و ثابت` : market.symbol} dir="ltr">
-                      <span>{market.symbol}</span>
-                      {checked && <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" />}
-                    </button>
-                  );
-                })}
-              </div>
+              <>
+                <p className="mb-2 text-[10px] font-semibold text-slate-400">۷ نماد اصلی تریدمون · ثابت و همیشه فعال</p>
+                <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {CORE_SYMBOLS.map((symbol) => {
+                    const market = markets.find((item) => item.symbol === symbol);
+                    if (!market) return null;
+                    return (
+                      <div key={symbol} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] px-2 py-2 font-mono text-xs text-white" dir="ltr">
+                        <span>{symbol}</span><Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold text-slate-200">افزودن نماد دلخواه</p>
+                    <span className="font-mono text-[10px] text-slate-400" dir="ltr">{customSymbolCount} / {MAX_CUSTOM_SYMBOLS}</span>
+                  </div>
+                  <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل ADAUSDT" dir="ltr" className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {markets
+                      .filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT")
+                      .filter((item) => {
+                        const query = marketSearch.trim().toUpperCase();
+                        return !query || item.symbol.includes(query) || item.ticker.toUpperCase().includes(query);
+                      })
+                      .sort((a, b) => Number(preferences.symbols.includes(b.symbol)) - Number(preferences.symbols.includes(a.symbol)) || a.symbol.localeCompare(b.symbol))
+                      .slice(0, marketSearch.trim() ? 32 : 12)
+                      .map((market) => {
+                        const checked = preferences.symbols.includes(market.symbol);
+                        const customLimitReached = !checked && customSymbolCount >= MAX_CUSTOM_SYMBOLS;
+                        return (
+                          <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)} disabled={customLimitReached}
+                            className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition disabled:cursor-not-allowed ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"} ${customLimitReached ? "opacity-40" : ""}`}
+                            aria-pressed={checked} dir="ltr">
+                            <span>{market.symbol}</span>
+                            {checked && <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" />}
+                          </button>
+                        );
+                      })}
+                  </div>
+                  {markets.filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT").filter((item) => {
+                    const query = marketSearch.trim().toUpperCase();
+                    return query && (item.symbol.includes(query) || item.ticker.toUpperCase().includes(query));
+                  }).length === 0 && marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">نمادی با این عبارت در بازارهای تعهدی قابل بررسی پیدا نشد.</p>}
+                </div>
+              </>
             ) : <p className="rounded-lg border border-amber-500/15 p-3 text-xs text-amber-200">در حال حاضر بازار تعهدی فعال و قابل تحلیل با داده تریدمون پیدا نشد.</p>}
             <p className="mt-2 text-[11px] leading-5 text-slate-500">۷ نماد محبوب تریدمون ثابت هستند و قابل حذف نیستند؛ حداکثر ۳ نماد دیگر از بازارهای تعهدی فعال نوبیتکس اضافه کنید. پکس‌گلد در این فهرست قرار نمی‌گیرد.</p>
-            <p className="mt-1 text-[10px] text-slate-500">نمادهای افزوده‌شده: <b className="font-mono text-slate-300" dir="ltr">{customSymbolCount} / 3</b></p>
           </div>
           <div className="mb-3">
             <p className="mb-2 text-xs font-bold text-slate-200">تایم‌فریم‌های تحلیل Swing</p>
