@@ -461,26 +461,26 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="min-w-0">
-          <p className="text-[9px] text-slate-500 sm:text-[10px]">موجودی آزاد</p>
+          <p className="text-[10px] text-slate-500 sm:text-[11px]">موجودی آزاد</p>
           <p className="mt-1 break-all text-[11px] font-semibold text-white sm:text-xs" dir="ltr">
             {displayAmount(wallet.display_active_balance ?? wallet.active_balance, wallet.currency === "RLS" ? 0 : 3)}
           </p>
         </div>
         <div className="min-w-0 border-x border-white/[0.07] px-1">
-          <p className="text-[9px] text-slate-500 sm:text-[10px]">مسدود</p>
+          <p className="text-[10px] text-slate-500 sm:text-[11px]">مسدود</p>
           <p className="mt-1 break-all text-[11px] font-semibold text-slate-300 sm:text-xs" dir="ltr">
             {displayAmount(wallet.display_blocked_balance ?? wallet.blocked_balance, wallet.currency === "RLS" ? 0 : 3)}
           </p>
         </div>
         <div className="min-w-0">
-          <p className="text-[9px] text-slate-500 sm:text-[10px]">کل موجودی</p>
+          <p className="text-[10px] text-slate-500 sm:text-[11px]">کل موجودی</p>
           <p className="mt-1 break-all text-[11px] font-semibold text-[#e2c17e] sm:text-xs" dir="ltr">
             {displayAmount(wallet.display_total_balance ?? wallet.total_balance, wallet.currency === "RLS" ? 0 : 3)}
           </p>
         </div>
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2">
-        <span className="text-[10px] text-slate-500">ارزش تقریبی به تومان</span>
+        <span className="text-[11px] text-slate-500">ارزش تقریبی به تومان</span>
         <span className="text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(wallet.value_toman, 0)} تومان</span>
       </div>
     </div>
@@ -2222,7 +2222,7 @@ export function TradingBotPanel() {
         )}
       </div>
 
-      <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-[10px] leading-6 text-amber-100/80">
+      <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-[11px] leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">محدودیت‌های این مرحله</p>
         <ul className="mt-1 list-inside list-disc space-y-0.5">
           <li>این پنل وضعیت اتصال نوبیتکس، موجودی و موقعیت‌های تعهدی را در کنار دفتر آزمایشی Paper نمایش می‌دهد.</li>
