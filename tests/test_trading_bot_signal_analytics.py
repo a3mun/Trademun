@@ -75,6 +75,29 @@ def test_expired_rows_are_not_counted_as_wins_or_losses():
     assert report["overall"]["expired"] == 1
     assert report["overall"]["decided"] == 1
     assert report["overall"]["win_rate_pct"] == 100.0
+    assert report["overall"]["signal_success_rate_pct"] == 50.0
+    assert report["overall"]["resolution_rate_pct"] == 50.0
+
+
+
+def test_all_signal_success_rate_counts_neutral_expirations_in_denominator():
+    rows = (
+        [signal(result="win") for _ in range(80)]
+        + [signal(result="loss") for _ in range(10)]
+        + [signal(result=None, expired=True, expired_bias="flat") for _ in range(94)]
+    )
+
+    report = build_signal_report(rows, min_group_samples=20)
+    overall = report["overall"]
+
+    assert overall["signals"] == 184
+    assert overall["wins"] == 80
+    assert overall["losses"] == 10
+    assert overall["expired"] == 94
+    assert overall["win_rate_pct"] == pytest.approx(88.89)
+    assert overall["signal_success_rate_pct"] == pytest.approx(43.48)
+    assert overall["resolution_rate_pct"] == pytest.approx(48.91)
+
 
 
 def test_planned_rr_is_not_reported_as_realized_pnl():
