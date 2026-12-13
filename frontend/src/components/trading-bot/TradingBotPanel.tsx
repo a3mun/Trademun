@@ -863,7 +863,9 @@ export function TradingBotPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setPaperRiskSettings(payload.risk_settings as PaperRiskSettings);
+      const normalizedSettings = payload.risk_settings as PaperRiskSettings;
+      setPaperRiskSettings(normalizedSettings);
+      setPaperRiskDraft((current) => ({ ...current, max_margin_per_trade_usdt: normalizedSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: normalizedSettings.max_margin_per_trade_pct }));
       setPaperRiskSettingsPersisted(true);
       setNotice("محدودیت‌های مدیریت ریسک حساب آزمایشی ذخیره شد؛ اجرای خودکار همچنان غیرفعال است.");
       setPaperRiskPreview(null);
