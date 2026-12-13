@@ -392,11 +392,18 @@ async def pay_with_zibal(
     if sync_subscription_status(session, user.id):
         session.commit()
 
+    server_price = _get_server_price(session, req.plan)
+    if server_price == 0:
+        raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
+    if req.plan == BOT_ADDON_PLAN_ID and get_current_paid_subscription(session, user.id) is None:
+        raise HTTPException(status_code=403, detail="base_subscription_required")
+
     # 🔴 ۱. چک رزرو قبلی (قبل از رفتن به درگاه)
     existing_reserved = session.exec(
         select(Subscription)
         .where(Subscription.user_id == user.id)
         .where(Subscription.status == "reserved")
+        .where(Subscription.plan != BOT_ADDON_PLAN_ID)
     ).first()
 
     if existing_reserved:
@@ -408,7 +415,7 @@ async def pay_with_zibal(
     # 🔴 ۲. چک سقف ۳۶۵ روز
     current_sub = get_current_paid_subscription(session, user.id)
 
-    if current_sub and current_sub.end_date and current_sub.plan != "free":
+    if req.plan != BOT_ADDON_PLAN_ID and current_sub and current_sub.end_date and current_sub.plan != "free":
         now = datetime.now(timezone.utc)
         end = current_sub.end_date
         if end.tzinfo is None:
@@ -436,7 +443,6 @@ async def pay_with_zibal(
         )
 
     # 🔴 ۴. ثبت درخواست و هدایت به درگاه (مبلغ فقط از سرور)
-    server_price = _get_server_price(session, req.plan)
     pr = PaymentRequest(
         user_id=user.id,
         plan=req.plan,
@@ -637,11 +643,18 @@ async def create_manual_payment_request(
     if sync_subscription_status(session, user.id):
         session.commit()
 
+    server_price = _get_server_price(session, req.plan)
+    if server_price == 0:
+        raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
+    if req.plan == BOT_ADDON_PLAN_ID and get_current_paid_subscription(session, user.id) is None:
+        raise HTTPException(status_code=403, detail="base_subscription_required")
+
     # 🔴 چک: کاربر از قبل رزرو داره؟
     existing_reserved = session.exec(
         select(Subscription)
         .where(Subscription.user_id == user.id)
         .where(Subscription.status == "reserved")
+        .where(Subscription.plan != BOT_ADDON_PLAN_ID)
     ).first()
 
     if existing_reserved:
@@ -653,7 +666,7 @@ async def create_manual_payment_request(
     # 🔴 چک سقف ۳۶۵ روز
     current_sub = get_current_paid_subscription(session, user.id)
 
-    if current_sub and current_sub.end_date and current_sub.plan != "free":
+    if req.plan != BOT_ADDON_PLAN_ID and current_sub and current_sub.end_date and current_sub.plan != "free":
         now = datetime.now(timezone.utc)
         end = current_sub.end_date
         if end.tzinfo is None:
@@ -680,7 +693,6 @@ async def create_manual_payment_request(
     ip = request.client.host if request.client else "نامشخص"
     user_agent = request.headers.get("user-agent", "نامشخص")
 
-    server_price = _get_server_price(session, req.plan)
     pr = PaymentRequest(
         user_id=user.id,
         plan=req.plan,
