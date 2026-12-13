@@ -98,7 +98,7 @@ export default function TradingBotPage() {
         <section className="rounded-2xl border border-white/[0.08] bg-[#0b141e] p-4 sm:p-6">
           <h2 className="text-base font-black text-white">فرایند استفاده از ربات</h2>
           <ol className="mt-3 grid gap-3 text-xs leading-7 text-slate-300 sm:grid-cols-3">
-            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">با حساب کاربری وارد شوید و اشتراک پولی فعال تریدمون داشته باشید.</p></li>
+            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">با حساب کاربری وارد شوید؛ دسترسی ربات بدون هزینه جداگانه و همراه با اشتراک فعال پنل تریدمون ارائه می‌شود.</p></li>
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">کلید API را با حداقل مجوز READ متصل کنید؛ کلید معامله و برداشت خارجی لازم نیست.</p></li>
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۳. پایش و ارزیابی</b><p className="mt-1 text-slate-400">نمادها و ریسک را تنظیم کنید و نتایج را در حساب آزمایشی و دفتر رویداد بررسی کنید.</p></li>
           </ol>
@@ -109,7 +109,7 @@ export default function TradingBotPage() {
           <div className="text-center">
             <p className="text-[10px] font-bold text-[#d6ad60]">ACCOUNT ACCESS</p>
             <h2 id="bot-access-title" className="mt-1 text-lg font-black text-white">دسترسی به مرکز کنترل ربات</h2>
-            <p className="mt-1 text-xs text-slate-500">اطلاعات حساب، موجودی و تنظیمات عملیاتی فقط برای کاربر واردشده با اشتراک پولی فعال نمایش داده می‌شوند.</p>
+            <p className="mt-1 text-xs text-slate-500">دسترسی عملیاتی ربات همراه با اشتراک فعال پنل ارائه می‌شود و هزینه اشتراک جداگانه‌ای برای ربات ندارد.</p>
           </div>
           <TradingBotAccessGate />
         </section>
