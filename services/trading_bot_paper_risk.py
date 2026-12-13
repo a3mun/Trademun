@@ -83,13 +83,13 @@ def validate_paper_risk_settings(
         raise PaperRiskError("risk_per_trade_out_of_range")
     if not Decimal("0.5") <= daily_loss_pct <= Decimal("10"):
         raise PaperRiskError("daily_loss_limit_out_of_range")
+
+    concurrent = _strict_int(settings.get("max_concurrent_positions", 1), "max_concurrent_positions", minimum=1, maximum=5)
+    daily_trades = _strict_int(settings.get("max_daily_trades", 5), "max_daily_trades", minimum=1, maximum=20)
     if risk_pct * Decimal(concurrent) > daily_loss_pct:
         raise PaperRiskError("aggregate_open_risk_exceeds_daily_loss_limit")
     if leverage != leverage.to_integral_value() or not min_lev <= leverage <= max_lev or leverage > MAX_PRODUCT_LEVERAGE:
         raise PaperRiskError("leverage_outside_risk_profile")
-
-    concurrent = _strict_int(settings.get("max_concurrent_positions", 1), "max_concurrent_positions", minimum=1, maximum=5)
-    daily_trades = _strict_int(settings.get("max_daily_trades", 5), "max_daily_trades", minimum=1, maximum=20)
     move_stop_to_breakeven = settings.get("move_stop_to_breakeven_after_tp1", True)
     if not isinstance(move_stop_to_breakeven, bool):
         raise PaperRiskError("invalid_breakeven_stop_setting")
