@@ -22,7 +22,7 @@ def test_market_universe_requires_active_public_margin_market_and_analyzer_mappi
         "markets": [
             market("BTCUSDT"),
             market("ETHUSDT", gate=False),
-            market("TONUSDT"),
+            market("TONUSDT", active=False),
             market("BTCIRT"),
             market("XRPUSDT", active=False),
         ]
