@@ -65,11 +65,12 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
   }, [state, onReadyChange]);
 
   useEffect(() => {
-    void checkAccess();
+    const initialCheck = window.setTimeout(() => { void checkAccess(); }, 0);
     const handleFocus = () => { void checkAccess(); };
     window.addEventListener("focus", handleFocus);
     window.addEventListener("trademun-auth-changed", handleFocus);
     return () => {
+      window.clearTimeout(initialCheck);
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("trademun-auth-changed", handleFocus);
     };
