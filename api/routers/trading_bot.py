@@ -1122,7 +1122,8 @@ def get_paper_opportunity_preferences(
         "preferences": preferences,
         "background_scan_enabled": config.get("opportunity_background_scan_enabled") is True,
         "background_scan_worker_enabled": settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED,
-        "background_scan_worker_enabled": settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED,
+        "background_scan_last_scan_at": config.get("opportunity_background_last_scan_at"),
+        "background_scan_last_scan_status": config.get("opportunity_background_last_scan_status"),
         "automation_enabled": False,
         "execution_authorized": False,
     }
@@ -1179,6 +1180,9 @@ def update_paper_opportunity_preferences(
         "session_id": row.id,
         "preferences": preferences,
         "background_scan_enabled": config.get("opportunity_background_scan_enabled") is True,
+        "background_scan_worker_enabled": settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED,
+        "background_scan_last_scan_at": config.get("opportunity_background_last_scan_at"),
+        "background_scan_last_scan_status": config.get("opportunity_background_last_scan_status"),
         "automation_enabled": False,
         "execution_authorized": False,
     }
@@ -1239,6 +1243,8 @@ def set_paper_opportunity_background_scan(
         "session_id": row.id,
         "background_scan_enabled": body.active,
         "background_scan_worker_enabled": settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED,
+        "background_scan_last_scan_at": config.get("opportunity_background_last_scan_at"),
+        "background_scan_last_scan_status": config.get("opportunity_background_last_scan_status"),
         "scan_interval_minutes": 10,
         "maximum_sessions_per_cycle": 5,
         "maximum_analysis_attempts_per_session": 40,
