@@ -947,10 +947,12 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       paperEntryIdempotencyKeys.current.delete(key);
+      setActiveBotView("trading");
       setNotice(payload.duplicate
         ? `درخواست ${item.market_symbol} قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد. شناسه موقعیت: #${payload.position_id ?? "—"}.`
-        : `موقعیت آزمایشی ${item.market_symbol} · ${item.timeframe} با شناسه #${payload.position_id ?? "—"} ثبت شد. برای پیگیری، تب «معاملات» و بخش «موقعیت‌های آزمایشی» را بررسی کنید؛ هیچ سفارش واقعی ارسال نشد.`);
+        : `موقعیت آزمایشی ${item.market_symbol} · ${item.timeframe} با شناسه #${payload.position_id ?? "—"} ثبت شد. فهرست موقعیت‌ها باز می‌شود؛ هیچ سفارش واقعی ارسال نشد.`);
       await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperEvents(), loadPaperReport(), loadPaperDailyRisk()]);
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => document.getElementById("bot-paper-positions")?.scrollIntoView({ behavior: "smooth", block: "start" })));
     } catch (err) {
       setError(err instanceof Error ? err.message : "ثبت موقعیت آزمایشی انجام نشد.");
     } finally {
@@ -1319,12 +1321,8 @@ export function TradingBotPanel() {
     }
   };
 
-  const handleDisconnect = async (confirmed = false) => {
+  const performDisconnect = async () => {
     if (!token) return;
-    if (!confirmed) {
-      setConfirmation({ title: "قطع اتصال نوبیتکس", description: "اتصال حساب قطع و کلید ذخیره‌شده در تریدمون از رکورد فعال حذف می‌شود. حساب Paper و سوابق آزمایشی حذف نمی‌شوند.", confirmLabel: "قطع اتصال", onConfirm: async () => { setConfirmation(null); await handleDisconnect(true); } });
-      return;
-    }
     setDisconnecting(true);
     setError("");
     setNotice("");
@@ -1352,6 +1350,11 @@ export function TradingBotPanel() {
     } finally {
       setDisconnecting(false);
     }
+  };
+
+  const handleDisconnect = async () => {
+    if (!token) return;
+    setConfirmation({ title: "قطع اتصال نوبیتکس", description: "اتصال حساب قطع و کلید ذخیره‌شده در تریدمون از رکورد فعال حذف می‌شود. حساب Paper و سوابق آزمایشی حذف نمی‌شوند.", confirmLabel: "قطع اتصال", onConfirm: async () => { setConfirmation(null); await performDisconnect(); } });
   };
 
   const handleWalletTransfer = async (confirmed = false) => {
@@ -1997,6 +2000,32 @@ export function TradingBotPanel() {
                 {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} title={paperPositions.some((item) => item.status === "open") ? "برای توقف حساب، ابتدا همه موقعیت‌های باز آزمایشی را ببندید." : "ثبت موقعیت جدید متوقف می‌شود."} className="h-9 text-xs">توقف حساب آزمایشی</Button>}
               </div>
             </div>
+            {paperSession.status === "stopped" && (
+              <div data-bot-section="session-setup" className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+                <p className="text-[10px] leading-5 text-slate-300">سرمایه اولیه هر نشست پس از شروع ثابت می‌ماند تا سابقه سود و زیان تغییر نکند. برای تغییر سرمایه، نشست جدید بسازید؛ موقعیت‌ها و رویدادهای نشست قبلی در پایگاه داده حفظ می‌شوند.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant={paperEquityMode === "fixed" ? "default" : "outline"} onClick={() => setPaperEquityMode("fixed")} className={paperEquityMode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>سرمایه ثابت</Button>
+                  <Button type="button" size="sm" variant={paperEquityMode === "wallet_pct" ? "default" : "outline"} onClick={() => setPaperEquityMode("wallet_pct")} className={paperEquityMode === "wallet_pct" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>درصد از کیف‌پول تعهدی</Button>
+                </div>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <div className="flex-1">
+                    {paperEquityMode === "fixed" ? (
+                      <label htmlFor="paper-equity-next" className="mb-1 block text-[10px] text-slate-400">سرمایه اولیه مجازی (USDT)
+                        <Input id="paper-equity-next" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="1000" />
+                      </label>
+                    ) : (
+                      <label htmlFor="paper-wallet-pct-next" className="mb-1 block text-[10px] text-slate-400">درصد موجودی فعال کیف‌پول تعهدی
+                        <Input id="paper-wallet-pct-next" inputMode="decimal" value={paperWalletPercentage} onChange={(event) => setPaperWalletPercentage(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="50" />
+                      </label>
+                    )}
+                  </div>
+                  <Button type="button" onClick={() => void startPaperSession()} disabled={paperLoading || (paperEquityMode === "fixed" ? !paperEquity.trim() : (!walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true"))} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+                    {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد نشست آزمایشی جدید
+                  </Button>
+                </div>
+                {paperEquityMode === "wallet_pct" && <p className="mt-2 text-[10px] leading-5 text-slate-400">موجودی فعال تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt, 4) : "—"} USDT</b> · سرمایه جدید: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور موجودی را پیش از ایجاد نشست دوباره می‌خواند.</p>}
+              </div>
+            )}
             {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار Paper با تنظیمات ذخیره‌شده فعال است؛ اجرای آن به فعال بودن worker زمان‌بندی‌شده در سرور وابسته است. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار Paper غیرفعال است؛ موقعیت آزمایشی فقط با تأیید شما و پس از بررسی دوباره تحلیل، ریسک و عمق بازار ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
             {paperSession.status === "active" && (
               <div data-bot-section="risk" className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
