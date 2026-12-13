@@ -45,6 +45,15 @@ def test_default_preferences_keep_existing_nobitex_watchlist_and_paper_mode():
     assert prefs["execution_authorized"] is False
 
 
+def test_default_preferences_fail_closed_if_a_required_favourite_is_not_margin_tradeable():
+    available = [
+        {"symbol": item, "ticker": item.replace("USDT", "-USD")}
+        for item in REQUIRED_SYMBOLS[:-1]
+    ]
+    with pytest.raises(OpportunityPreferencesError, match="required_favourite_margin_markets_unavailable"):
+        default_opportunity_preferences(available)
+
+
 def test_preferences_validate_required_symbols_three_customs_and_workload():
     available_symbols = [*REQUIRED_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]
     available = [{"symbol": item, "ticker": item.replace("USDT", "-USD")} for item in available_symbols]
