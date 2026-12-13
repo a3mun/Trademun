@@ -53,7 +53,7 @@ from services.trading_bot_provider_registry import build_exchange_client_for_use
 from services.nobitex_margin_market_catalog import (
     NobitexMarketDataError,
     evaluate_user_delegation,
-    fetch_public_margin_market_catalog,
+    fetch_margin_market_catalog,
     validate_margin_leverage,
 )
 from services.trading_bot_signal_provider import analyze_bot_symbol
