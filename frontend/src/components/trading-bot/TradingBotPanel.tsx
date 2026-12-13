@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  FileText,
   AlertTriangle,
   CheckCircle2,
   CircleHelp,
@@ -491,7 +492,7 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
 }
 
 export function TradingBotPanel() {
-  const [activeBotView, setActiveBotView] = useState<"operations" | "settings">("operations");
+  const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports">("dashboard");
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
@@ -517,7 +518,7 @@ export function TradingBotPanel() {
   const [paperLoading, setPaperLoading] = useState(false);
   const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
   const [paperExecutionCosts, setPaperExecutionCosts] = useState<PaperExecutionCosts | null>(null);
-  const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "", exit_slippage_pct: "" });
+  const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "0.13", exit_slippage_pct: "0.05" });
   const [paperExecutionCostSaving, setPaperExecutionCostSaving] = useState(false);
   const [paperEntryLoading, setPaperEntryLoading] = useState<string | null>(null);
   const [paperDailyRisk, setPaperDailyRisk] = useState<PaperDailyRiskStatus | null>(null);
@@ -773,7 +774,7 @@ export function TradingBotPanel() {
       setPaperExecutionCostDraft(costs ? {
         fee_pct: (Number(costs.fee_rate) * 100).toString(),
         exit_slippage_pct: (Number(costs.exit_slippage_rate) * 100).toString(),
-      } : { fee_pct: "", exit_slippage_pct: "" });
+      } : { fee_pct: "0.13", exit_slippage_pct: "0.05" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت فرض هزینه اجرا انجام نشد.");
     }
@@ -1426,30 +1427,61 @@ export function TradingBotPanel() {
         </div>
       </div>
 
-      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5">
-        <button type="button" role="tab" id="bot-tab-operations" aria-controls="bot-view-content" aria-selected={activeBotView === "operations"} onClick={() => setActiveBotView("operations")}
-          className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${activeBotView === "operations" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
-          <Activity className="h-3.5 w-3.5" /> عملیات و پایش
-        </button>
-        <button type="button" role="tab" id="bot-tab-settings" aria-controls="bot-view-content" aria-selected={activeBotView === "settings"} onClick={() => setActiveBotView("settings")}
-          className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${activeBotView === "settings" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
-          <Settings2 className="h-3.5 w-3.5" /> تنظیمات و اتصال
-        </button>
+      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5 sm:grid-cols-4">
+        {([
+          { id: "dashboard", label: "داشبورد", icon: Wallet },
+          { id: "settings", label: "تنظیمات", icon: Settings2 },
+          { id: "trading", label: "معاملات", icon: Activity },
+          { id: "reports", label: "گزارش‌ها", icon: FileText },
+        ] as const).map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => setActiveBotView(tab.id)}
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
+              <Icon className="h-3.5 w-3.5" /> {tab.label}
+            </button>
+          );
+        })}
       </div>
       <style>{`
-        [data-trading-bot="true"][data-bot-view="operations"] div:has(> div > #bot-connect),
-        [data-trading-bot="true"][data-bot-view="operations"] div:has(> div > div > #bot-risk),
-        [data-trading-bot="true"][data-bot-view="operations"] [data-bot-settings="true"] { display: none !important; }
-        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-wallets),
-        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > div > #bot-nobitex-positions),
-        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-paper-positions),
-        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > div > #bot-opportunities),
-        [data-trading-bot="true"][data-bot-view="settings"] div:has(> div > #bot-report) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="paper-engine"],
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="market-check"] { display: none !important; }
+
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="wallets"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="exchange-positions"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-positions"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="cost-ledger"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="events"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="opportunities"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="report"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="market-check"] { display: none !important; }
+
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="account"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="wallets"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="exchange-positions"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="preferences"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="risk"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="costs"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="cost-ledger"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="events"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="report"] { display: none !important; }
+
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="account"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="wallets"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="exchange-positions"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="preferences"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="risk"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="costs"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-positions"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="opportunities"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="market-check"] { display: none !important; }
+
+        [data-trading-bot="true"][data-bot-view="trading"]::after { content: "بازار اسپات · به‌زودی"; display: block; border: 1px solid rgba(214,173,96,.18); border-radius: 12px; background: rgba(214,173,96,.04); color: #e2c17e; padding: 12px 14px; font-size: 11px; text-align: center; }
       `}</style>
 
-      <div id="bot-view-content" role="tabpanel" tabIndex={0} aria-labelledby={activeBotView === "operations" ? "bot-tab-operations" : "bot-tab-settings"}>
+      <div id="bot-view-content" role="tabpanel" tabIndex={0} aria-labelledby={`bot-tab-${activeBotView}`}>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
+        <div data-bot-section="account" className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h3 id="bot-connect" className="flex items-center gap-2 text-sm font-bold text-white">
               <KeyRound className="h-4 w-4 text-[#d6ad60]" />
@@ -1656,7 +1688,7 @@ export function TradingBotPanel() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
+        <div data-bot-section="wallets" className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
           <div className="mb-3 flex items-center gap-2">
             <Wallet className="h-4 w-4 text-[#d6ad60]" />
             <h3 id="bot-wallets" className="text-sm font-bold text-white">موجودی کیف‌پول‌ها</h3>
@@ -1742,7 +1774,7 @@ export function TradingBotPanel() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
+      <div data-bot-section="exchange-positions" className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div><h3 id="bot-nobitex-positions" className="text-sm font-bold text-white">موقعیت‌های باز تعهدی</h3><p className="mt-1 text-[10px] text-slate-500">اطلاعات مستقیم از نوبیتکس؛ فقط خواندنی</p></div>
           <Button type="button" onClick={() => void loadPositions()} disabled={!connection?.connected || positionsLoading} variant="outline" className="h-9 border-white/10 text-xs text-white">
@@ -1769,7 +1801,7 @@ export function TradingBotPanel() {
         ))}</div>}
       </div>
 
-      <div className="rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-4 sm:p-5">
+      <div data-bot-section="paper-engine" className="rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 id="bot-paper" className="text-sm font-bold text-white">حساب آزمایشی (Paper Trading)</h3>
@@ -1801,7 +1833,7 @@ export function TradingBotPanel() {
           </div>
           <p className="mt-2 text-[9px] leading-5 text-slate-500">پیشنهاد شروع: پروفایل محافظه‌کار و اهرم حداکثر ۱ تا ۳ برابر. ورود خودکار به‌صورت پیش‌فرض خاموش می‌ماند.</p>
         </div>
-        <div data-bot-settings="true" className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+        <div data-bot-section="preferences" data-bot-settings="true" className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
           <h4 className="mb-3 text-xs font-bold text-white">تنظیمات پایش و انتخاب نمادها</h4>
           <NobitexOpportunityPreferences />
         </div>
@@ -1840,7 +1872,7 @@ export function TradingBotPanel() {
             </div>
             {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار Paper با تنظیمات ذخیره‌شده فعال است؛ اجرای آن به فعال بودن worker زمان‌بندی‌شده در سرور وابسته است. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار Paper غیرفعال است؛ موقعیت آزمایشی فقط با تأیید شما و پس از بررسی دوباره تحلیل، ریسک و عمق بازار ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
             {paperSession.status === "active" && (
-              <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+              <div data-bot-section="risk" className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div><h4 id="bot-risk" className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">سقف محصول: محافظه‌کار ۱ تا ۳x، تهاجمی ۳ تا ۵x</p><p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "مبنای زیان روزانه با اجرای worker ثبت می‌شود."}</p></div>
                   {paperRiskSettings && <span className="text-[9px] text-emerald-300">ذخیره‌شده · فقط Paper</span>}
@@ -1877,32 +1909,36 @@ export function TradingBotPanel() {
                 {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-[10px]"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">حجم اسمی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">مارجین: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">ریسک برآوردی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
               </div>
             )}
-            <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+            <div data-bot-section="costs" className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-[11px] font-bold text-slate-200">فرض هزینه اجرای شبیه‌سازی</h4>
-                  <p className="mt-1 text-[9px] text-slate-500">کارمزد هر سمت و لغزش خروج؛ فقط مقادیر برآوردی وارد کنید.</p>
+                  <p className="mt-1 text-[9px] text-slate-500">پیش‌فرض تیکر بازار تتری: ۰٫۱۳٪ برای هر سمت؛ نرخ اختصاصی قابل ویرایش است.</p>
                 </div>
                 {paperExecutionCosts && <span className="text-[9px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <label className="text-[9px] text-slate-400">کارمزد هر سمت (%)
-                  <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="مثلاً 0.1" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
+                <label className="text-[9px] text-slate-400">کارمزد هر سمت تیکر (%)
+                  <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="0.13" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
                 </label>
                 <label className="text-[9px] text-slate-400">لغزش خروج (%)
                   <Input value={paperExecutionCostDraft.exit_slippage_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, exit_slippage_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="مثلاً 0.05" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
                 </label>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="max-w-2xl text-[9px] leading-5 text-amber-200/70">نرخ تمدید تعهدی فعلاً در مدل زمانی مستقل پشتیبانی نمی‌شود و صفر فرض می‌ماند؛ برای نمایش دقیق‌تر، نرخ کارمزد را از شرایط حساب خودتان وارد کنید. این تنظیمات اجرای خودکار را فعال نمی‌کند.</p>
+                <p className="max-w-2xl text-[9px] leading-5 text-amber-200/70">نرخ پیش‌فرض کارمزد تیکر بازار تتری نوبیتکس برای هر سمت ۰٫۱۳٪ است؛ کارمزد باز و بسته‌شدن در این مدل جداگانه محاسبه می‌شود. در صورت داشتن نرخ میکر، VIP یا تخفیف اختصاصی، مقدار را ویرایش کنید. هزینه تمدید تعهدی نرخ ثابت ندارد و به نرخ همان زمان و ظرفیت استخر وابسته است؛ تا زمان ثبت شواهد معتبر، از PnL کسر نمی‌شود و صفر قطعی فرض نشده است. این تنظیمات اجرای خودکار را فعال نمی‌کند.</p>
                 <Button type="button" onClick={() => void savePaperExecutionCosts()} disabled={paperExecutionCostSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperExecutionCostSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره فرض هزینه‌ها</Button>
               </div>
+              <div className="mt-2 flex flex-wrap gap-3 text-[9px] text-slate-500">
+                <a href="https://nobitex.company/pricing/" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-[#e2c17e]">جدول رسمی کارمزد نوبیتکس</a>
+                <a href="https://nobitx.com/help/discover/position/how-are-fees-and-pool-share-of-commitment-position-profits-calculated/" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-[#e2c17e]">روش محاسبه هزینه تمدید تعهدی</a>
+              </div>
             </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+            <div data-bot-section="paper-positions" className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between"><h4 id="bot-paper-positions" className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
               {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز موقعیت آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2 last:border-0"><span className="font-mono text-xs text-white" dir="ltr">{item.symbol} · {item.side}</span><span className="text-[10px] text-slate-400">{item.status === "open" ? "باز" : "بسته"}</span><span className="font-mono text-[10px] text-white" dir="ltr">{displayAmount(item.net_equity_pnl, 3)} USDT</span>{item.status === "open" && <Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[9px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن آزمایشی</Button>}</div>)}</div>}
             </div>
-            <div className="overflow-hidden rounded-xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#101d29] via-[#0b1620] to-[#0a121b] p-3 sm:p-4">
+            <div data-bot-section="cost-ledger" className="overflow-hidden rounded-xl border border-[#d6ad60]/20 bg-[#0b1620] p-3 sm:p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
@@ -1962,7 +1998,7 @@ export function TradingBotPanel() {
               </div>
               <p className="mt-2 text-[9px] text-slate-600">این دفتر فقط خواندنی است. ثبت رویداد به‌تنهایی به معنی برداشت وجه یا تأیید نهایی صرافی نیست.</p>
             </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+            <div data-bot-section="events" className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div>
                   <h4 className="text-[11px] font-bold text-slate-200">دفتر رویدادهای ربات</h4>
@@ -2043,7 +2079,7 @@ export function TradingBotPanel() {
                     })}
                   </div>}
             </div>
-            <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+            <div data-bot-section="opportunities" className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 id="bot-opportunities" className="text-[11px] font-bold text-slate-200">فرصت‌های تحلیلی بازار تعهدی</h4>
@@ -2154,7 +2190,7 @@ export function TradingBotPanel() {
                 </>
               ) : <p className="mt-3 text-[11px] text-slate-500">برای مشاهده فرصت‌های غربال‌شده، دکمه بررسی فرصت‌ها را بزنید.</p>}
             </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+            <div data-bot-section="report" className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <h4 id="bot-report" className="text-[11px] font-bold text-slate-200">گزارش عملکرد شبیه‌سازی</h4>
                 {paperReportLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" />}
@@ -2181,7 +2217,7 @@ export function TradingBotPanel() {
         )}
       </div>
 
-      <div className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
+      <div data-bot-section="market-check" className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-bold text-white">
