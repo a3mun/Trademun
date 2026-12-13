@@ -1,3 +1,4 @@
+from decimal import Decimal
 import json
 from sqlmodel import select
 
@@ -881,7 +882,7 @@ def test_wallet_percentage_paper_session_uses_fresh_active_usdt_valuation(monkey
     )
     assert response.status_code == 201
     payload = response.json()
-    assert payload["session"]["initial_equity"] == "1000"
+    assert Decimal(payload["session"]["initial_equity"]) == Decimal("1000")
     assert payload["session"]["capital_source"]["mode"] == "wallet_pct"
     assert payload["session"]["capital_source"]["wallet_percentage"] == "50"
     assert payload["session"]["capital_source"]["wallet_active_balance_usdt"] == "2000"
