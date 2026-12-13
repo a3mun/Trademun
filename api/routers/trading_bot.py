@@ -1119,7 +1119,7 @@ def get_paper_opportunities(
             )
             if (
                 0 <= cache_age < 65
-                and cached_payload.get("scan_cache_version") == 2
+                and cached_payload.get("scan_cache_version") == 3
                 and isinstance(cached_payload.get("ranked_candidates"), list)
                 and isinstance(cached_payload.get("blocked_candidates"), list)
             ):
@@ -1230,7 +1230,7 @@ def get_paper_opportunities(
     scan_time = datetime.now(timezone.utc)
     scan_event_key = f"opportunity-scan:{active_session.id}:{int(scan_time.timestamp() * 1000)}"
     scan_payload = {
-        "scan_cache_version": 2,
+        "scan_cache_version": 3,
         "risk_profile": engine_risk_profile,
         "analysis_configuration": {
             "provider": "nobitex",
