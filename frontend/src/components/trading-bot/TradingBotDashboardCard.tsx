@@ -91,7 +91,7 @@ export function TradingBotDashboardCard({
         </span>
         <span className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-500">
           <Clock3 className="h-3 w-3" />
-          اشتراک: {subscriptionStatus}{subscriptionDate ? ` · ${subscriptionDate}` : ""}
+          اشتراک حساب: {subscriptionStatus}{subscriptionDate ? ` · ${subscriptionDate}` : ""}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-[#e2c17e]">
