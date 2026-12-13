@@ -1932,7 +1932,7 @@ export function TradingBotPanel() {
                 </label>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="max-w-2xl text-[9px] leading-5 text-amber-200/70">نرخ پیش‌فرض کارمزد تیکر بازار تتری نوبیتکس برای هر سمت ۰٫۱۳٪ است؛ کارمزد باز و بسته‌شدن در این مدل جداگانه محاسبه می‌شود. در صورت داشتن نرخ میکر، VIP یا تخفیف اختصاصی، مقدار را ویرایش کنید. هزینه تمدید تعهدی نرخ ثابت ندارد و به نرخ همان زمان و ظرفیت استخر وابسته است؛ تا زمان ثبت شواهد معتبر، از PnL کسر نمی‌شود و صفر قطعی فرض نشده است. این تنظیمات اجرای خودکار را فعال نمی‌کند.</p>
+                <p className="max-w-2xl text-[9px] leading-5 text-amber-200/70">نرخ پیش‌فرض کارمزد تیکر بازار تتری نوبیتکس برای هر سمت ۰٫۱۳٪ است؛ کارمزد باز و بسته‌شدن در این مدل جداگانه محاسبه می‌شود. در صورت داشتن نرخ میکر، VIP یا تخفیف اختصاصی، مقدار را ویرایش کنید. هزینه تمدید تعهدی هر ۸ ساعت فقط در صورت اتمام ظرفیت استخر و بر اساس نرخ متغیر همان زمان اعمال می‌شود؛ سهم استخر نیز طبق اعلام نوبیتکس ۰٫۵٪ به‌ازای هر روز تمدید، فقط در موقعیت سودده دریافت می‌شود. این دو هزینه تا زمان ثبت شواهد معتبر در PnL شبیه‌سازی کسر نمی‌شوند و صفر قطعی فرض نشده‌اند. این تنظیمات اجرای خودکار را فعال نمی‌کند.</p>
                 <Button type="button" onClick={() => void savePaperExecutionCosts()} disabled={paperExecutionCostSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperExecutionCostSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره فرض هزینه‌ها</Button>
               </div>
               <div className="mt-2 flex flex-wrap gap-3 text-[9px] text-slate-500">
