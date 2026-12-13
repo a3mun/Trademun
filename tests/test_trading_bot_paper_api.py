@@ -265,6 +265,49 @@ def test_paper_opportunities_requires_active_session(monkeypatch):
 
 
 
+def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disabled(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    mock_default_margin_universe(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+
+    initial = client.get("/trading-bot/paper/opportunity-preferences")
+    assert initial.status_code == 200
+    assert initial.json()["preferences"]["mode"] == "paper"
+    assert initial.json()["preferences"]["symbols"] == [
+        "BTCUSDT", "ETHUSDT", "PAXGUSDT", "SOLUSDT", "XAUTUSDT", "XRPUSDT"
+    ]
+
+    saved = client.put(
+        "/trading-bot/paper/opportunity-preferences",
+        json={
+            "symbols": ["BTCUSDT", "ETHUSDT"],
+            "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+            "direction": "short",
+        },
+    )
+    assert saved.status_code == 200
+    assert saved.json()["preferences"]["direction"] == "short"
+    assert saved.json()["execution_authorized"] is False
+    db.refresh(paper)
+    config = json.loads(paper.config_json)
+    assert config["opportunity_preferences"]["symbols"] == ["BTCUSDT", "ETHUSDT"]
+    assert config["mode"] == "paper"
+    assert config["execution_authorized"] is False
+
+    invalid = client.put(
+        "/trading-bot/paper/opportunity-preferences",
+        json={
+            "symbols": ["BTCUSDT", "NOT-A-MARKETUSDT"],
+            "timeframes": ["۱۵ دقیقه"],
+            "direction": "both",
+        },
+    )
+    assert invalid.status_code == 422
+    db.close()
+    engine.dispose()
+
+
 def test_paper_opportunities_isolates_per_symbol_analysis_errors(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
