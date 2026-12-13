@@ -15,7 +15,8 @@ from sqlmodel import Session, select
 
 from api.config import settings
 from api.models import TradingBotPaperEvent, TradingBotPaperSession, User
-from services.nobitex_margin_market_catalog import fetch_public_margin_market_catalog
+from services.nobitex_margin_market_catalog import fetch_margin_market_catalog
+from services.trading_bot_provider_registry import build_exchange_client_for_user
 from services.trading_bot_opportunity_preferences import (
     OpportunityPreferencesError,
     available_nobitex_margin_symbols,
@@ -114,7 +115,10 @@ def process_background_opportunity_scans(
         return stats
 
     try:
-        markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
+        market_client = build_exchange_client_for_user(
+            db, user_id=batch[0][0].user_id, provider="nobitex"
+        )
+        markets = available_nobitex_margin_symbols(fetch_margin_market_catalog(market_client))
     except Exception as exc:
         logger.warning("[OpportunityScanner] market universe unavailable error=%s", type(exc).__name__)
         for row, config, _last_scan in batch:
