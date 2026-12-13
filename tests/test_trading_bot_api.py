@@ -614,7 +614,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
         "services.trading_bot_signal_analytics.load_recent_verified_signal_report",
         return_value={},
     ):
-        response = client.get("/trading-bot/paper/opportunities")
+        response = client.get("/trading-bot/paper/opportunities?risk_profile=conservative")
         cached_response = client.get("/trading-bot/paper/opportunities")
 
     assert response.status_code == 200
@@ -632,6 +632,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert cached_response.json()["cached"] is True
     assert cached_response.json()["analysis_diagnostics"] == payload["analysis_diagnostics"]
     assert len(calls) == 6  # the second request reuses the saved scan
+    assert {call[2] for call in calls} == {"aggressive"}  # execution profile never changes engine analysis
     assert len(rate_limit_calls) == 1
     assert len(payload["analysis_diagnostics"]) == 12
     assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
