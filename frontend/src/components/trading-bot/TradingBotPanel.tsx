@@ -1423,15 +1423,21 @@ export function TradingBotPanel() {
         </div>
       </div>
 
-      <nav aria-label="دسترسی سریع بخش‌های ربات" className="tm-bot-nav">
-        <a href="#bot-connect">اتصال حساب</a>
-        <a href="#bot-wallets">موجودی</a>
-        <a href="#bot-nobitex-positions">موقعیت نوبیتکس</a>
-        <a href="#bot-paper">کنترل ربات</a>
-        <a href="#bot-risk">مدیریت ریسک</a>
-        <a href="#bot-paper-positions">موقعیت‌های آزمایشی</a>
-        <a href="#bot-opportunities">فرصت‌ها</a>
-        <a href="#bot-report">گزارش عملکرد</a>
+      <nav aria-label="بخش‌های مرکز کنترل ربات" className="tm-bot-nav flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="ml-1 text-[10px] font-black text-[#d6ad60]">عملیات</span>
+          <a href="#bot-wallets">موجودی</a>
+          <a href="#bot-nobitex-positions">موقعیت نوبیتکس</a>
+          <a href="#bot-paper-positions">موقعیت‌های آزمایشی</a>
+          <a href="#bot-opportunities">فرصت‌ها</a>
+          <a href="#bot-report">گزارش عملکرد</a>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="ml-1 text-[10px] font-black text-[#d6ad60]">تنظیمات</span>
+          <a href="#bot-connect">اتصال حساب</a>
+          <a href="#bot-paper">حساب آزمایشی</a>
+          <a href="#bot-risk">مدیریت ریسک</a>
+        </div>
       </nav>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
