@@ -231,3 +231,28 @@ def test_leverage_fails_closed_without_verified_delegation_or_enabled_side():
     assert validate_margin_leverage(
         market, side="sell", leverage="3", risk_profile="aggressive"
     )["reason"] == "market_side_disabled"
+
+
+
+def test_authenticated_fetch_uses_read_scoped_client_for_both_margin_endpoints():
+    class ReadClient:
+        def __init__(self):
+            self.calls = []
+
+        def read(self, method, path):
+            self.calls.append((method, path))
+            if path == "/margin/markets/list":
+                return market_payload()
+            if path == "/liquidity-pools/list":
+                return pool_payload()
+            raise AssertionError(f"unexpected endpoint: {path}")
+
+    client = ReadClient()
+    catalog = fetch_margin_market_catalog(client)
+
+    assert client.calls == [
+        ("GET", "/margin/markets/list"),
+        ("GET", "/liquidity-pools/list"),
+    ]
+    assert catalog["source"] == "nobitex_margin_public_api"
+    assert catalog["markets_count"] == 4
