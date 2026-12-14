@@ -72,7 +72,7 @@ def test_catalog_filters_quote_and_normalizes_market_metadata():
     assert by_symbol["PAXGUSDT"]["public_market_gate_passed"] is False
 
 
-def test_missing_pool_match_fails_closed():
+def test_missing_pool_match_does_not_suppress_market_listing():
     report = build_margin_market_catalog(
         {"status": "ok", "markets": {"XAUTUSDT": {"isActive": True}}},
         {"status": "ok", "pools": {"btc": {"capacity": "10", "filledCapacity": "2"}}},
