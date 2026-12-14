@@ -185,9 +185,12 @@ def build_margin_market_catalog(
         else:
             pool_status = "unknown"
 
-        # Public market availability is not proof that this user's account can
-        # open a position. User-specific delegation limits are a separate gate.
-        can_open_from_public_data = active is True and pool_status == "active"
+        # The margin market list is the market-level availability source.
+        # Liquidity pools are a separate, informational view of shared delegation
+        # liquidity. A positive, fresh account delegation limit is the final
+        # account-level capacity check; do not reject a market solely because a
+        # pool row is missing, full, or cannot be matched by asset symbol.
+        can_open_from_public_data = active is True
         result.append({
             "symbol": symbol,
             "base_currency": base,
@@ -214,18 +217,36 @@ def build_margin_market_catalog(
             "execution_authorized": False,
         })
 
+    pool_rows = []
+    for pool in pools:
+        state, available = _pool_capacity_state(pool)
+        capacity = _decimal(pool.get("capacity"))
+        filled = _decimal(pool.get("filledCapacity"))
+        pool_rows.append({
+            "currency": _pool_asset(pool),
+            "capacity": str(capacity) if capacity is not None else None,
+            "filled_capacity": str(filled) if filled is not None else None,
+            "available_capacity": available,
+            "status": state,
+            "active": state in {"active", "active_capacity_unknown"},
+        })
+
     return {
         "source": "nobitex_margin_public_api",
         "quote_currency": quote,
         "markets_count": len(result),
         "active_market_count": sum(row["market_active"] is True for row in result),
         "public_gate_count": sum(row["public_market_gate_passed"] for row in result),
+        "pools_count": len(pool_rows),
+        "active_pools_count": sum(row["active"] for row in pool_rows),
+        "pools": pool_rows,
         "markets": result,
         "execution_authorized": False,
         "note": (
-            "Public support and pool status are not user-specific permission. "
-            "A fresh READ-scoped delegation-limit response is required per account "
-            "and market before the user_tradeable flag can be evaluated."
+            "Market listing and pool capacity are separate public datasets. "
+            "Pool rows are displayed as liquidity context, not used as a standalone "
+            "entry gate. A fresh READ-scoped account delegation limit, market-side "
+            "availability, and paper risk checks determine whether a new entry is eligible."
         ),
     }
 
@@ -301,7 +322,14 @@ def evaluate_user_delegation(
 
     result["user_tradeable_sides"] = tradeable_sides
     result["user_tradeable"] = bool(
-        result.get("public_market_gate_passed") is True and tradeable_sides
+        result.get("market_active") is True
+        and result.get("public_market_gate_passed") is True
+        and tradeable_sides
+    )
+    result["user_tradeability_reason"] = (
+        None if result["user_tradeable"]
+        else "market_inactive_or_unknown" if result.get("market_active") is not True
+        else "account_delegation_unavailable"
     )
     result["execution_authorized"] = False
     return result
