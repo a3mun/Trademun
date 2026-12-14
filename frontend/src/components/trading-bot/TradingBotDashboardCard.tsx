@@ -72,7 +72,7 @@ export function TradingBotDashboardCard({
         workerEnabled: preferencesPayload ? preferencesPayload.background_scan_worker_enabled === true : null,
         lastScanStatus: typeof preferencesPayload?.background_scan_last_scan_status === "string" ? preferencesPayload.background_scan_last_scan_status : null,
         lastScanAt: typeof preferencesPayload?.background_scan_last_scan_at === "string" ? preferencesPayload.background_scan_last_scan_at : null,
-        activeExchangePositions: Array.isArray(positionsPayload?.positions) ? positionsPayload.positions.filter((p: any) => p?.status === "Open").length : null,
+        activeExchangePositions: Array.isArray(positionsPayload?.positions) ? positionsPayload.positions.filter((p: any) => ["active", "open"].includes(String(p?.status || "").trim().toLowerCase())).length : null,
         activePaperPositions,
         loading: false,
       });
