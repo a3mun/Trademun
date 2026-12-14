@@ -100,7 +100,7 @@ export default function TradingBotPage() {
         <section className="rounded-2xl border border-white/[0.08] bg-[#0b141e] p-4 sm:p-6">
           <h2 className="text-base font-black text-white">فرایند استفاده از ربات</h2>
           <ol className="mt-3 grid gap-3 text-xs leading-7 text-slate-300 sm:grid-cols-3">
-            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">اگر اشتراک حرفه‌ای ندارید، یکی از پلن‌ها را انتخاب کنید و ربات را به همان سفارش اضافه کنید؛ اگر دارید، ربات را جداگانه انتخاب کنید. اشتراک ربات در حال حاضر با تخفیف ۱۰۰٪ رایگان است.</p></li>
+            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">اگر اشتراک حرفه‌ای ندارید، یکی از پلن‌ها را انتخاب کنید و ربات را به همان سفارش اضافه کنید؛ اگر دارید، ربات را جداگانه انتخاب کنید. قیمت و تخفیف به‌روز اشتراک ربات در صفحه اشتراک نمایش داده می‌شود.</p></li>
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">حساب نوبیتکس را با دسترسی محدود به مشاهده موجودی و موقعیت‌ها متصل کنید؛ ربات اجازه برداشت وجه ندارد.</p></li>
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۳. پایش و ارزیابی</b><p className="mt-1 text-slate-400">نمادها و میزان ریسک را انتخاب کنید و نتیجه معاملات آزمایشی را ببینید.</p></li>
           </ol>
