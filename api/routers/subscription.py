@@ -169,6 +169,9 @@ async def activate_zero_price_plan(
         if get_current_bot_subscription(session, user.id) is not None:
             raise HTTPException(status_code=409, detail="bot_subscription_already_active")
 
+    if req.plan in BOT_BUNDLE_PLAN_MAP and get_current_paid_subscription(session, user.id) is not None:
+        raise HTTPException(status_code=409, detail="bundle_requires_new_base_subscription")
+
     pending = session.exec(
         select(PaymentRequest)
         .where(PaymentRequest.user_id == user.id)
@@ -422,6 +425,9 @@ async def pay_with_zibal(
     if req.plan == BOT_ADDON_PLAN_ID and get_current_paid_subscription(session, user.id) is None:
         raise HTTPException(status_code=403, detail="base_subscription_required")
 
+    if req.plan in BOT_BUNDLE_PLAN_MAP and get_current_paid_subscription(session, user.id) is not None:
+        raise HTTPException(status_code=409, detail="bundle_requires_new_base_subscription")
+
     # 🔴 ۱. چک رزرو قبلی (قبل از رفتن به درگاه)
     existing_reserved = session.exec(
         select(Subscription)
@@ -672,6 +678,9 @@ async def create_manual_payment_request(
         raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
     if req.plan == BOT_ADDON_PLAN_ID and get_current_paid_subscription(session, user.id) is None:
         raise HTTPException(status_code=403, detail="base_subscription_required")
+
+    if req.plan in BOT_BUNDLE_PLAN_MAP and get_current_paid_subscription(session, user.id) is not None:
+        raise HTTPException(status_code=409, detail="bundle_requires_new_base_subscription")
 
     # 🔴 چک: کاربر از قبل رزرو داره؟
     existing_reserved = session.exec(
