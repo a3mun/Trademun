@@ -566,7 +566,7 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
 }
 
 export function TradingBotPanel() {
-  const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "live" | "main">("dashboard");
+  const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "main">("dashboard");
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
@@ -1716,15 +1716,16 @@ export function TradingBotPanel() {
             <div>
               <h3 id="bot-main-locked-title" className="text-sm font-bold text-white">معاملات اصلی هنوز فعال نیست</h3>
               <p className="mt-2 text-xs leading-7 text-slate-300">در نسخه فعلی، ربات فقط در حساب آزمایشی تریدمون موقعیت ثبت می‌کند. این بخش تا تکمیل آزمون‌های امنیتی، کنترل ریسک، مجوزهای مستقل و تأیید انتشار قفل می‌ماند.</p>
-              <p className="mt-2 text-[11px] leading-6 text-amber-200/80">موقعیت‌های واقعی موجود در حساب نوبیتکس را می‌توانید از تب «موقعیت‌های واقعی نوبیتکس» فقط مشاهده کنید؛ این مشاهده به معنی اتصال ربات به معاملات واقعی نیست.</p>
+              <p className="mt-2 text-[11px] leading-6 text-amber-200/80">موقعیت‌های واقعی حساب نوبیتکس در داشبورد اصلی شما قابل مشاهده‌اند؛ این مرکز فقط برای مدیریت حساب دمو و گزارش‌های ربات است.</p>
             </div>
           </div>
         </section>
       )}
       {activeBotView === "settings" && !paperSession && (
-        <p className="mb-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3 text-[11px] leading-6 text-sky-100">
-          برای ذخیره تنظیمات ریسک و هزینه، ابتدا در تب «معاملات» یک حساب آزمایشی بسازید. پس از ساخت حساب، تنظیمات این بخش فعال می‌شوند.
-        </p>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3">
+          <p className="text-[11px] leading-6 text-sky-100">برای دسترسی به تنظیمات پیشرفته، ابتدا یک حساب دمو بسازید. پس از ساخت حساب، تنظیمات ریسک و هزینه در همین تب نمایش داده می‌شوند.</p>
+          <Button type="button" onClick={() => setActiveBotView("trading")} className="h-8 bg-[#c6a15b] px-3 text-[10px] font-bold text-[#101827]">ساخت حساب دمو</Button>
+        </div>
       )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div data-bot-section="account" className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
@@ -2218,7 +2219,7 @@ export function TradingBotPanel() {
               </details>
             )}
             <div data-bot-section="paper-positions" className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
-              <div className="mb-2 flex items-center justify-between"><h4 id="bot-paper-positions" className="text-[11px] font-bold text-slate-200">موقعیت‌های ثبت‌شده در حساب دمو</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div><h4 id="bot-paper-positions" className="text-[11px] font-bold text-slate-200">موقعیت‌های ثبت‌شده در حساب دمو</h4><p className="mt-1 text-[9px] text-slate-500">ورودهای تأییدشده همراه شناسه، وضعیت و نتیجه در این فهرست نگهداری می‌شوند.</p></div><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
               {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">پس از تأیید ثبت، هر موقعیت در همین بخش با شناسه و وضعیت باز یا بسته نمایش داده می‌شود.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="rounded-lg border border-white/[0.06] bg-black/10 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-mono text-xs font-bold text-white" dir="ltr">#{item.id} · {item.symbol}</p><p className="mt-1 text-[10px] text-slate-400">{item.timeframe} · {item.side === "long" ? "خرید" : "فروش"} · {item.status === "open" ? "باز" : "بسته"}</p></div><div className="text-left"><p className="text-[9px] text-slate-500">{item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</p><p className="font-mono text-xs font-bold text-white" dir="ltr">{displayAmount(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p></div></div><div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4"><span className="text-slate-500">ورود: <b className="font-mono text-slate-200" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</b></span><span className="text-slate-500">قیمت زنده: <b className="font-mono text-slate-200" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "داده زنده در دسترس نیست"}</b></span><span className="text-slate-500">حد ضرر: <b className="font-mono text-slate-200" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 4) : "—"}</b></span><span className="text-slate-500">اهداف: <b className="font-mono text-slate-200" dir="ltr">{item.take_profits?.length ? item.take_profits.map((target) => displayAmount(target, 4)).join(" / ") : "—"}</b></span><span className="text-slate-500">سرمایه درگیر: <b className="font-mono text-slate-200" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</b></span><span className="text-slate-500">ضریب: <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></span><span className="text-slate-500">سود/زیان قطعی: <b className="font-mono text-slate-200" dir="ltr">{displayAmount(item.realized_pnl, 3)}</b></span><span className="text-slate-500">سود/زیان احتمالی: <b className="font-mono text-slate-200" dir="ltr">{displayAmount(item.unrealized_pnl, 3)}</b></span><span className="text-slate-500">حجم باقی‌مانده: <b className="font-mono text-slate-200" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "—"}</b></span><span className="text-slate-500">زمان ثبت: <b className="font-mono text-slate-200" dir="ltr">{item.opened_at ? new Date(item.opened_at).toLocaleString("fa-IR") : "—"}</b></span><span className="text-slate-500">زمان قیمت زنده: <b className="font-mono text-slate-200" dir="ltr">{item.live_mark_at ? new Date(item.live_mark_at).toLocaleTimeString("fa-IR") : "—"}</b></span></div>{item.status === "open" && <div className="mt-3 flex justify-end"><Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-8 px-3 text-[10px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن آزمایشی</Button></div>}</div>)}</div>}
             </div>
             <div data-bot-section="cost-ledger" className="overflow-hidden rounded-xl border border-[#d6ad60]/20 bg-[#0b1620] p-3 sm:p-4">
@@ -2366,6 +2367,7 @@ export function TradingBotPanel() {
                 <div>
                   <h4 id="bot-opportunities" className="text-[11px] font-bold text-slate-200">فرصت‌های معاملاتی نوبیتکس</h4>
                   <p className="mt-1 text-[10px] text-slate-500">بررسی نمادها و بازه‌های زمانی انتخابی شما؛ ثبت هر معامله فقط با تأیید شما و بدون استفاده از پول واقعی انجام می‌شود</p>
+                  <p className="mt-1 text-[10px] leading-5 text-slate-400">پس از انتخاب «ثبت در حساب دمو»، سرور شرایط ورود را دوباره بررسی می‌کند؛ اگر پذیرفته شود موقعیت بلافاصله در فهرست موقعیت‌های ثبت‌شده نمایش داده می‌شود و در صورت رد، علت آن اعلام خواهد شد.</p>
                 </div>
                 <button type="button" onClick={(event) => { event.preventDefault(); void loadPaperOpportunities(); }} disabled={paperOpportunityLoading || paperSession.status !== "active"} className="inline-flex h-8 items-center gap-2 rounded-lg border border-white/10 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50">
                   {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -2400,7 +2402,7 @@ export function TradingBotPanel() {
                           </div>
                           <div className="mt-2 flex flex-wrap justify-end gap-2">
                             <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[10px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه مبلغ پیشنهادی</Button>
-                            <button type="button" onClick={(event) => { event.preventDefault(); void openPaperOpportunity(item); }} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_auto_entry_enabled || paperEntryLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)} className="inline-flex h-7 items-center gap-1 rounded-md bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] transition-colors hover:bg-[#d0ad6c] disabled:cursor-not-allowed disabled:opacity-50">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت در حساب دمو</button>
+                            <button type="button" onClick={(event) => { event.preventDefault(); void openPaperOpportunity(item); }} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_auto_entry_enabled || paperEntryLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)} className="inline-flex h-7 items-center gap-1 rounded-md bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] transition-colors hover:bg-[#d0ad6c] disabled:cursor-not-allowed disabled:opacity-50">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <><Loader2 className="h-3 w-3 animate-spin" /> در حال ثبت...</> : "ثبت در حساب دمو"}</button>
                           </div>
                           {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && <p className="mt-1 text-right text-[10px] text-sky-200">پیش‌نمایش حجم در بخش مدیریت سرمایه نمایش داده شده است.</p>}
                           <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
