@@ -2022,17 +2022,6 @@ def update_paper_auto_entry(
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
         if body.active is True:
-            if not settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED:
-                raise HTTPException(status_code=503, detail="paper_position_worker_not_enabled")
-            if not settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED:
-                raise HTTPException(status_code=503, detail="paper_auto_entry_worker_not_enabled")
-            if config.get("paper_kill_switch_active") is True:
-                raise HTTPException(status_code=409, detail="paper_kill_switch_active")
-            connection = credential_status(
-                get_nobitex_credential(session, user_id=user.id)
-            )
-            if connection.get("connected") is not True or "READ" not in connection.get("permissions", []):
-                raise HTTPException(status_code=409, detail="nobitex_read_connection_required")
             risk = config.get("risk_settings")
             costs = config.get("paper_execution_costs")
             if not isinstance(risk, dict):
@@ -2058,6 +2047,17 @@ def update_paper_auto_entry(
                 )
             except (PaperRiskError, PaperExecutionCostError, OpportunityPreferencesError, NobitexMarketDataError, ValueError, TypeError):
                 raise HTTPException(status_code=409, detail="paper_auto_entry_prerequisites_invalid") from None
+            if not settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED:
+                raise HTTPException(status_code=503, detail="paper_position_worker_not_enabled")
+            if not settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED:
+                raise HTTPException(status_code=503, detail="paper_auto_entry_worker_not_enabled")
+            if config.get("paper_kill_switch_active") is True:
+                raise HTTPException(status_code=409, detail="paper_kill_switch_active")
+            connection = credential_status(
+                get_nobitex_credential(session, user_id=user.id)
+            )
+            if connection.get("connected") is not True or "READ" not in connection.get("permissions", []):
+                raise HTTPException(status_code=409, detail="nobitex_read_connection_required")
             config["paper_execution_costs"] = normalized_costs
             config["opportunity_preferences"] = preferences
         config["paper_auto_entry_enabled"] = body.active is True
