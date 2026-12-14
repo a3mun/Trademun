@@ -178,7 +178,7 @@ const proFeatures = [
 export default function SubscriptionPage() {
   const router = useRouter();
 
-  const [selectedPlan, setSelectedPlan] = useState("1_month");
+  const [selectedPlan, setSelectedPlan] = useState("3_months");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("zibal");
   const [paymentTime, setPaymentTime] = useState("");
   const [note, setNote] = useState("");
