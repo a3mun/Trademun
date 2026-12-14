@@ -223,6 +223,8 @@ def create_confirmed_paper_entry(
             raise PaperEntryError("paper_session_mode_not_safe")
         if auto_entry and config.get("paper_auto_entry_enabled") is not True:
             raise PaperEntryError("paper_auto_entry_disabled")
+        if not auto_entry and config.get("paper_auto_entry_enabled") is True:
+            raise PaperEntryError("paper_auto_entry_active_manual_entry_blocked")
         opportunity_preferences = config.get("opportunity_preferences")
         if isinstance(opportunity_preferences, dict):
             selected_symbols = opportunity_preferences.get("symbols")
