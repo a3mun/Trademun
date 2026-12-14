@@ -116,14 +116,14 @@ def test_user_delegation_is_separate_and_requires_both_sides():
     assert checked["execution_authorized"] is False
 
 
-def test_positive_account_delegation_is_not_blocked_by_exhausted_or_unmatched_pool():
+def test_positive_account_delegation_survives_unknown_pool_mapping_but_not_known_full_pool():
     market = {
         "symbol": "ETHUSDT",
         "market_active": True,
         "public_market_gate_passed": True,
         "buy_enabled": True,
         "sell_enabled": True,
-        "pool_status": "exhausted",
+        "pool_status": "unknown",
     }
     response = {
         "status": "ok",
@@ -136,6 +136,16 @@ def test_positive_account_delegation_is_not_blocked_by_exhausted_or_unmatched_po
     assert checked["user_tradeable"] is True
     assert checked["user_tradeable_sides"] == ["buy", "sell"]
     assert checked["execution_authorized"] is False
+
+    # A positively matched pool with zero remaining capacity is a documented
+    # exchange-level blocker for new margin positions, not for market analysis.
+    market["pool_status"] = "exhausted"
+    exhausted = evaluate_user_delegation(market, response)
+    assert exhausted["user_tradeable"] is False
+    assert exhausted["user_tradeable_sides"] == []
+    assert validate_margin_leverage(
+        exhausted, side="buy", leverage="2", risk_profile="conservative"
+    )["reason"] == "margin_pool_capacity_unavailable"
 
 
 def test_missing_or_failed_user_delegation_fails_closed():
