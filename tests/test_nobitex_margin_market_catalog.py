@@ -92,6 +92,7 @@ def test_bad_exchange_shapes_raise_instead_of_returning_empty_market_list():
 def test_user_delegation_is_separate_and_requires_both_sides():
     market = {
         "symbol": "BTCUSDT",
+        "market_active": True,
         "public_market_gate_passed": True,
         "buy_enabled": True,
         "sell_enabled": True,
