@@ -434,19 +434,19 @@ export function Header() {
                       </p>
 
                       <Button
+                        onClick={handleLogin}
+                        className="h-9 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
+                      >
+                        <LogIn className="h-4 w-4" />
+                        ورود / ثبت‌نام
+                      </Button>
+                      <Button
                         onClick={() => { setIsAccountOpen(false); router.push("/trading-bot"); }}
                         variant="outline"
                         className="h-9 w-full justify-center gap-2 border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
                       >
                         <Bot className="h-4 w-4" />
                         معرفی ربات معامله‌گر
-                      </Button>
-                      <Button
-                        onClick={handleLogin}
-                        className="h-9 w-full gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
-                      >
-                        <LogIn className="h-4 w-4" />
-                        ورود / ثبت‌نام
                       </Button>
 
                     </div>
