@@ -11,7 +11,7 @@ from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
 from core.strategies import get_strategy
 
-# Seven Trademun crypto favourites are pinned for every bot user.
+# Six supported Trademun crypto favourites are pinned for every bot user.
 # PAXG is excluded because Nobitex does not offer it in the target margin market.
 REQUIRED_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT")
 RETIRED_SYMBOLS = frozenset({"TONUSDT"})
