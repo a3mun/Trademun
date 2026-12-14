@@ -13,6 +13,9 @@ import sys
 import time
 from pathlib import Path
 
+# This file is an executable diagnostic script, not a pytest test module.
+__test__ = False
+
 # ═══════════════════════════════════════════════════════════
 # مسیرها
 # ═══════════════════════════════════════════════════════════
@@ -58,7 +61,7 @@ def log_section(title):
 # ═══════════════════════════════════════════════════════════
 # ۱. تست Syntax پایتون
 # ═══════════════════════════════════════════════════════════
-def test_python_syntax():
+def check_python_syntax():
     log_section("۱. تست Syntax پایتون")
 
     errors = []
@@ -92,7 +95,7 @@ def test_python_syntax():
 # ═══════════════════════════════════════════════════════════
 # ۲. تست Import پایتون
 # ═══════════════════════════════════════════════════════════
-def test_python_imports():
+def check_python_imports():
     log_section("۲. تست Import پایتون")
 
     modules = [
@@ -133,7 +136,7 @@ def test_python_imports():
 # ═══════════════════════════════════════════════════════════
 # ۳. تست دیتابیس
 # ═══════════════════════════════════════════════════════════
-def test_database():
+def check_database():
     log_section("۳. تست دیتابیس")
 
     try:
@@ -167,7 +170,7 @@ def test_database():
 # ═══════════════════════════════════════════════════════════
 # ۴. تست Analyzer
 # ═══════════════════════════════════════════════════════════
-def test_analyzer():
+def check_analyzer():
     log_section("۴. تست Analyzer")
 
     try:
@@ -216,7 +219,7 @@ def test_analyzer():
 # ═══════════════════════════════════════════════════════════
 # ۵. تست Frontend (فایل‌ها وجود دارن؟)
 # ═══════════════════════════════════════════════════════════
-def test_frontend_files():
+def check_frontend_files():
     log_section("۵. تست فایل‌های Frontend")
 
     required_files = [
@@ -273,7 +276,7 @@ def test_frontend_files():
 # ═══════════════════════════════════════════════════════════
 # ۶. تست Hookهای Frontend
 # ═══════════════════════════════════════════════════════════
-def test_frontend_hooks():
+def check_frontend_hooks():
     log_section("۶. تست Hookهای Frontend")
 
     hooks = [
@@ -301,7 +304,7 @@ def test_frontend_hooks():
 # ═══════════════════════════════════════════════════════════
 # ۷. تست Endpoints (بدون سرور)
 # ═══════════════════════════════════════════════════════════
-def test_endpoints():
+def check_endpoints():
     log_section("۷. تست endpoints (با httpx)")
 
     try:
@@ -364,7 +367,7 @@ def test_endpoints():
 # ═══════════════════════════════════════════════════════════
 # ۸. تست Signal Recorder
 # ═══════════════════════════════════════════════════════════
-def test_signal_recorder():
+def check_signal_recorder():
     log_section("۸. تست Signal Recorder")
 
     try:
@@ -424,7 +427,7 @@ def test_signal_recorder():
 # ═══════════════════════════════════════════════════════════
 # ۹. تست pytest (اگه تست‌ها هستن)
 # ═══════════════════════════════════════════════════════════
-def test_pytest():
+def check_pytest():
     log_section("۹. اجرای pytest")
 
     if not TESTS_DIR.exists():
@@ -464,7 +467,7 @@ def test_pytest():
 # ═══════════════════════════════════════════════════════════
 # ۱۰. تست TypeScript (اگه tsc هست)
 # ═══════════════════════════════════════════════════════════
-def test_typescript():
+def check_typescript():
     log_section("۱۰. تست TypeScript")
 
     frontend_root = ROOT / "frontend"
@@ -507,16 +510,16 @@ def main():
     start = time.time()
 
     results = {
-        "Syntax پایتون": test_python_syntax(),
-        "Import پایتون": test_python_imports(),
-        "دیتابیس": test_database(),
-        "Analyzer": test_analyzer(),
-        "فایل‌های Frontend": test_frontend_files(),
-        "Hookهای Frontend": test_frontend_hooks(),
-        "Endpoints": test_endpoints(),
-        "Signal Recorder": test_signal_recorder(),
-        "pytest": test_pytest(),
-        "TypeScript": test_typescript(),
+        "Syntax پایتون": check_python_syntax(),
+        "Import پایتون": check_python_imports(),
+        "دیتابیس": check_database(),
+        "Analyzer": check_analyzer(),
+        "فایل‌های Frontend": check_frontend_files(),
+        "Hookهای Frontend": check_frontend_hooks(),
+        "Endpoints": check_endpoints(),
+        "Signal Recorder": check_signal_recorder(),
+        "pytest": check_pytest(),
+        "TypeScript": check_typescript(),
     }
 
     elapsed = time.time() - start

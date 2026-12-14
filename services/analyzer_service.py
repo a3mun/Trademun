@@ -629,6 +629,9 @@ def _analyze_impl(
         "signal": result.get("signal", "خنثی"),
         "direction": result.get("direction", "neutral"),
         "confidence": result.get("confidence", 0),
+        "score": result.get("score"),
+        "raw_score": result.get("raw_score"),
+        "adx": result.get("adx"),
         "confidence_tier": result.get("confidence_tier", "neutral"),
         "is_golden": result.get("is_golden", False),
         "consensus": result.get("consensus", "neutral"),
@@ -667,6 +670,9 @@ def _analyze_impl(
         "votes_long": result.get("votes_long", 0),
         "votes_short": result.get("votes_short", 0),
         "votes_neutral": result.get("votes_neutral", 0),
+        "required_votes": result.get("required_votes"),
+        "adx_ok": result.get("adx_ok"),
+        "thresholds_used": result.get("thresholds_used", {}),
         "reasons": result.get("reasons", []),
         "scenarios": result.get("scenarios", []),
         "traps": result.get("traps", {}),
@@ -814,9 +820,17 @@ _MULTI_CACHE_TTL = 60  # seconds
 
 
 def _make_multi_cache_key(
-    ticker: str, source: str, market_type: str, risk_profile: str, strategy: str
+    ticker: str,
+    source: str,
+    market_type: str,
+    risk_profile: str,
+    strategy: str,
+    tf_list: list[str] | None,
 ) -> str:
-    return f"{ticker}|{source}|{market_type}|{risk_profile}|{strategy}"
+    # Explicit timeframe requests must never share cached results with a
+    # different timeframe set (or with the analyzer's default timeframe set).
+    timeframe_key = "default" if tf_list is None else ",".join(str(tf) for tf in tf_list)
+    return f"{ticker}|{source}|{market_type}|{risk_profile}|{strategy}|tf={timeframe_key}"
 
 
 def analyze_multi_tf(
@@ -829,7 +843,7 @@ def analyze_multi_tf(
     strategy: str = "swing",
 ) -> dict:
     # 🔴 فاز ۱۴.۹.۵ — cache سراسری (TTL=60s)
-    _key = _make_multi_cache_key(ticker, source, market_type, risk_profile, strategy)
+    _key = _make_multi_cache_key(ticker, source, market_type, risk_profile, strategy, tf_list)
     _now = _time.time()
 
     # 🔴 فاز ۱۶.۵.۱ — single-flight: سریع cache HIT چک کن
@@ -925,7 +939,13 @@ def _compute_multi_tf(
                 include_extras=False,
             )
             return {tf: r} if r else {}
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "[AnalyzeMulti] analysis failed ticker=%s source=%s market_type=%s "
+                "risk_profile=%s strategy=%s timeframe=%s error=%s",
+                ticker, source, market_type, risk_profile, strategy, tf,
+                type(exc).__name__,
+            )
             return {}
 
     def _one(tf: str):
@@ -940,7 +960,13 @@ def _compute_multi_tf(
                 ticker_name=ticker_name,
                 include_extras=False,
             )
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "[AnalyzeMulti] analysis failed ticker=%s source=%s market_type=%s "
+                "risk_profile=%s strategy=%s timeframe=%s error=%s",
+                ticker, source, market_type, risk_profile, strategy, tf,
+                type(exc).__name__,
+            )
             return None
 
     raw: dict[str, Optional[dict]] = {}
@@ -1060,6 +1086,16 @@ def sparkline(
     if df is None or df.empty:
         return None
     try:
+        # Keep chart candles aligned with the production display contract:
+        # zero-volume intervals are valid for analytics, but should not be
+        # plotted as traded price movements in the signal-card sparkline.
+        if "volume" in df.columns:
+            import pandas as pd
+
+            traded_volume = pd.to_numeric(df["volume"], errors="coerce")
+            df = df.loc[traded_volume > 0]
+            if df.empty:
+                return None
         close_series = [float(x) for x in df["close"].tail(limit).tolist()]
         if not close_series:
             return None

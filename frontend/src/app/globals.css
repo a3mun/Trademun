@@ -396,3 +396,218 @@ img.tm-market-symbol-icon {
   isolation: isolate;
   background: rgba(5, 17, 24, .94);
 }
+
+
+/* Trading bot: calm, compact neomorphic surface system. */
+[data-trading-bot="true"] {
+  --bot-surface: #0c1924;
+  --bot-surface-raised: #102130;
+  --bot-line: rgba(148, 163, 184, .12);
+  --bot-gold: #d6ad60;
+  min-width: 0;
+}
+[data-trading-bot="true"] .tm-bot-overview {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(214, 173, 96, .2);
+  border-radius: 1.15rem;
+  padding: clamp(1rem, 3vw, 1.35rem);
+  background: linear-gradient(145deg, #122535 0%, #0b1722 72%);
+  box-shadow: 7px 7px 18px rgba(0,0,0,.24), -5px -5px 16px rgba(255,255,255,.018), inset 0 1px 0 rgba(255,255,255,.035);
+}
+[data-trading-bot="true"] .tm-bot-overview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .85rem;
+}
+[data-trading-bot="true"] .tm-bot-eyebrow {
+  color: #d6ad60;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .025em;
+}
+[data-trading-bot="true"] .tm-bot-overview-title {
+  margin-top: .3rem;
+  color: #f8fafc;
+  font-size: clamp(1rem, 2.8vw, 1.18rem);
+  font-weight: 900;
+}
+[data-trading-bot="true"] .tm-bot-overview-copy {
+  margin-top: .4rem;
+  max-width: 42rem;
+  color: #a9bac8;
+  font-size: .72rem;
+  line-height: 1.9;
+}
+[data-trading-bot="true"] .tm-bot-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: .42rem;
+  border: 1px solid var(--bot-line);
+  border-radius: 999px;
+  padding: .38rem .62rem;
+  font-size: .65rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+[data-trading-bot="true"] .tm-bot-status.is-connected {
+  color: #86efac;
+  border-color: rgba(52,211,153,.22);
+  background: rgba(16,185,129,.07);
+}
+[data-trading-bot="true"] .tm-bot-status.is-disconnected {
+  color: #fbbf24;
+  border-color: rgba(251,191,36,.2);
+  background: rgba(245,158,11,.06);
+}
+[data-trading-bot="true"] .tm-bot-status-dot {
+  width: .42rem;
+  height: .42rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent);
+}
+[data-trading-bot="true"] .tm-bot-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+  margin-top: 1rem;
+}
+[data-trading-bot="true"] .tm-bot-metric {
+  min-width: 0;
+  border: 1px solid rgba(148,163,184,.1);
+  border-radius: .9rem;
+  padding: .78rem;
+  background: linear-gradient(145deg, rgba(20,39,54,.9), rgba(8,20,30,.92));
+  box-shadow: inset 1px 1px 2px rgba(255,255,255,.025), inset -2px -2px 5px rgba(0,0,0,.18);
+}
+[data-trading-bot="true"] .tm-bot-metric-label,
+[data-trading-bot="true"] .tm-bot-metric-hint {
+  display: block;
+  color: #91a4b4;
+  font-size: .63rem;
+  line-height: 1.7;
+}
+[data-trading-bot="true"] .tm-bot-metric-value {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: .38rem;
+  color: #f8fafc;
+  font-size: clamp(.88rem, 2.8vw, 1.08rem);
+  font-weight: 900;
+  line-height: 1.5;
+}
+[data-trading-bot="true"] .tm-bot-metric:first-child .tm-bot-metric-value {
+  color: #e8c77f;
+}
+[data-trading-bot="true"] .tm-bot-metric-hint {
+  margin-top: .25rem;
+  color: #718697;
+  font-size: .58rem;
+}
+[data-trading-bot="true"] .tm-bot-overview-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: .85rem;
+  padding-top: .8rem;
+  border-top: 1px solid rgba(148,163,184,.1);
+}
+[data-trading-bot="true"] .tm-bot-overview-actions p {
+  color: #8fa2b2;
+  font-size: .64rem;
+  line-height: 1.8;
+}
+[data-trading-bot="true"] .tm-bot-refresh {
+  min-height: 2.45rem;
+  flex: 0 0 auto;
+  border-color: rgba(214,173,96,.24);
+  background: rgba(214,173,96,.07);
+  color: #e8c77f;
+  box-shadow: 3px 3px 8px rgba(0,0,0,.2), -2px -2px 6px rgba(255,255,255,.018);
+}
+[data-trading-bot="true"] .rounded-2xl.border,
+[data-trading-bot="true"] .rounded-xl.border {
+  box-shadow: 4px 4px 12px rgba(0,0,0,.13), inset 1px 1px 1px rgba(255,255,255,.018);
+}
+[data-trading-bot="true"] button {
+  min-height: 2.35rem;
+}
+@media (max-width: 640px) {
+  [data-trading-bot="true"] { gap: .85rem; }
+  [data-trading-bot="true"] .tm-bot-overview { border-radius: 1rem; padding: .9rem; }
+  [data-trading-bot="true"] .tm-bot-overview-head { flex-direction: column; align-items: flex-start; }
+  [data-trading-bot="true"] .tm-bot-overview-grid { grid-template-columns: minmax(0,1fr); gap: .5rem; margin-top: .8rem; }
+  [data-trading-bot="true"] .tm-bot-metric { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: .6rem; padding: .68rem .75rem; }
+  [data-trading-bot="true"] .tm-bot-metric-label { grid-column: 1; }
+  [data-trading-bot="true"] .tm-bot-metric-value { grid-column: 2; grid-row: 1 / span 2; margin: 0; text-align: left; }
+  [data-trading-bot="true"] .tm-bot-metric-hint { grid-column: 1; margin-top: .12rem; }
+  [data-trading-bot="true"] .tm-bot-overview-actions { align-items: stretch; flex-direction: column; }
+  [data-trading-bot="true"] .tm-bot-refresh { width: 100%; }
+  [data-trading-bot="true"] .rounded-2xl.border,
+  [data-trading-bot="true"] .rounded-xl.border { border-radius: .9rem; }
+}
+
+
+/* Compact in-panel navigation: visible destinations, no duplicated data requests. */
+[data-trading-bot="true"] .tm-bot-nav {
+  position: sticky;
+  top: 4.25rem;
+  z-index: 20;
+  display: flex;
+  gap: .45rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: .55rem;
+  border: 1px solid rgba(148,163,184,.12);
+  border-radius: .95rem;
+  background: rgba(7,17,27,.96);
+  box-shadow: 4px 5px 14px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.025);
+  -webkit-overflow-scrolling: touch;
+}
+[data-trading-bot="true"] .tm-bot-nav::-webkit-scrollbar { display: none; }
+[data-trading-bot="true"] .tm-bot-nav a {
+  display: inline-flex;
+  min-height: 2.25rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(148,163,184,.12);
+  border-radius: .7rem;
+  padding: .42rem .72rem;
+  background: linear-gradient(145deg, #122332, #0b1722);
+  color: #b6c4cf;
+  font-size: .68rem;
+  font-weight: 750;
+  text-decoration: none;
+  box-shadow: 2px 2px 5px rgba(0,0,0,.2), -1px -1px 4px rgba(255,255,255,.015);
+  white-space: nowrap;
+}
+[data-trading-bot="true"] .tm-bot-nav a:focus-visible {
+  outline: 2px solid #d6ad60;
+  outline-offset: 2px;
+}
+[data-trading-bot="true"] [id^="bot-"] {
+  scroll-margin-top: 6.8rem;
+}
+@media (max-width: 640px) {
+  [data-trading-bot="true"] .tm-bot-nav {
+    top: .35rem;
+    margin-inline: -.15rem;
+    border-radius: .8rem;
+    padding: .42rem;
+  }
+  [data-trading-bot="true"] .tm-bot-nav a {
+    min-height: 2.15rem;
+    padding-inline: .62rem;
+    font-size: .64rem;
+  }
+  [data-trading-bot="true"] [id^="bot-"] { scroll-margin-top: 3.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-trading-bot="true"] * { scroll-behavior: auto !important; animation-duration: .01ms !important; }
+}

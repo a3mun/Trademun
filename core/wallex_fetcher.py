@@ -188,12 +188,12 @@ def fetch_wallex_candles(ticker: str, tf_name: str = "۵ دقیقه") -> pd.Data
                 "volume": data["v"],
             }
         )
-        df.set_index("time", inplace=True)
+        df = df.set_index("time")
         for col in ["open", "high", "low", "close", "volume"]:
             df[col] = pd.to_numeric(df[col], errors="coerce")
-        df.dropna(inplace=True)
+        df = df.dropna()
         df = df[~df.index.duplicated(keep="last")]
-        df.sort_index(inplace=True)
+        df = df.sort_index()
 
         # ─── تضمین نهایی UTC-aware ───
         df = ensure_utc_index(df)

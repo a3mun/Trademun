@@ -1,0 +1,335 @@
+"""Deterministic, exchange-independent paper-trading accounting.
+
+This module is deliberately unable to call an exchange or submit orders. It
+models conservative candle-based fills for research and paper trading only.
+All monetary arithmetic uses Decimal; callers must persist snapshots/events.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Any, Iterable
+
+ZERO = Decimal("0")
+ONE = Decimal("1")
+VALID_SIDES = {"long", "short"}
+
+
+class PaperTradeError(ValueError):
+    """Invalid paper-trade input."""
+
+
+def dec(value: Any, field: str) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise PaperTradeError(f"invalid_{field}") from exc
+    if not result.is_finite():
+        raise PaperTradeError(f"invalid_{field}")
+    return result
+
+
+@dataclass(frozen=True)
+class PaperFill:
+    price: Decimal
+    quantity: Decimal
+    fee: Decimal
+    slippage: Decimal
+    reason: str
+
+
+@dataclass(frozen=True)
+class PaperPosition:
+    side: str
+    entry_price: Decimal
+    quantity: Decimal
+    remaining_quantity: Decimal
+    stop_loss: Decimal
+    take_profits: tuple[tuple[Decimal, Decimal], ...]
+    entry_fee_remaining: Decimal
+    realized_gross_pnl: Decimal = ZERO
+    realized_fees: Decimal = ZERO
+    renewal_fees: Decimal = ZERO
+    closed: bool = False
+    executed_take_profits: tuple[int, ...] = ()
+    margin_usdt: Decimal = ZERO
+    leverage: Decimal = Decimal("1")
+    risk_profile: str = "conservative"
+    move_stop_to_breakeven_after_tp1: bool = True
+    breakeven_activated: bool = False
+
+
+@dataclass(frozen=True)
+class PaperUpdate:
+    position: PaperPosition
+    fills: tuple[PaperFill, ...]
+    unrealized_gross_pnl: Decimal
+    unrealized_exit_fee: Decimal
+    net_realized_pnl: Decimal
+    net_equity_pnl: Decimal
+
+
+def _finite_decimal(value: Any, field: str, *, non_negative: bool = False) -> Decimal:
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise PaperTradeError(f"invalid_{field}")
+    if non_negative and value < ZERO:
+        raise PaperTradeError(f"invalid_{field}")
+    return value
+
+
+def _validate_position(position: PaperPosition) -> None:
+    if not isinstance(position, PaperPosition):
+        raise PaperTradeError("invalid_position")
+    for field in (
+        "entry_price", "quantity", "remaining_quantity", "stop_loss",
+        "entry_fee_remaining", "realized_gross_pnl", "realized_fees",
+        "renewal_fees", "margin_usdt", "leverage",
+    ):
+        _finite_decimal(
+            getattr(position, field),
+            field,
+            non_negative=field in {
+                "entry_fee_remaining", "realized_fees", "renewal_fees", "margin_usdt"
+            },
+        )
+    if not isinstance(position.take_profits, tuple):
+        raise PaperTradeError("invalid_take_profit_ladder")
+    if not isinstance(position.executed_take_profits, tuple) or any(
+        isinstance(index, bool) or not isinstance(index, int)
+        for index in position.executed_take_profits
+    ):
+        raise PaperTradeError("invalid_executed_take_profit_index")
+    if (
+        not isinstance(position.move_stop_to_breakeven_after_tp1, bool)
+        or not isinstance(position.breakeven_activated, bool)
+        or not isinstance(position.closed, bool)
+    ):
+        raise PaperTradeError("invalid_position_state")
+    if position.side not in VALID_SIDES:
+        raise PaperTradeError("invalid_side")
+    if position.entry_price <= ZERO or position.quantity <= ZERO:
+        raise PaperTradeError("invalid_position_size")
+    if position.remaining_quantity < ZERO or position.remaining_quantity > position.quantity:
+        raise PaperTradeError("invalid_remaining_quantity")
+    if position.margin_usdt < ZERO or not Decimal("1") <= position.leverage <= Decimal("5"):
+        raise PaperTradeError("invalid_position_risk_metadata")
+    if position.risk_profile not in {"conservative", "aggressive"}:
+        raise PaperTradeError("invalid_position_risk_profile")
+    if position.breakeven_activated and (
+        not position.move_stop_to_breakeven_after_tp1
+        or 0 not in position.executed_take_profits
+    ):
+        raise PaperTradeError("invalid_breakeven_state")
+    if position.side == "long":
+        valid_stop = (
+            ZERO < position.stop_loss < position.entry_price
+            if not position.breakeven_activated
+            else position.stop_loss >= position.entry_price
+        )
+        if not valid_stop:
+            raise PaperTradeError("invalid_long_stop")
+    else:
+        valid_stop = (
+            position.stop_loss > position.entry_price
+            if not position.breakeven_activated
+            else ZERO < position.stop_loss <= position.entry_price
+        )
+        if not valid_stop:
+            raise PaperTradeError("invalid_short_stop")
+    previous = position.entry_price
+    if any(index < 0 or index >= len(position.take_profits) for index in position.executed_take_profits):
+        raise PaperTradeError("invalid_executed_take_profit_index")
+    if len(set(position.executed_take_profits)) != len(position.executed_take_profits):
+        raise PaperTradeError("duplicate_executed_take_profit_index")
+    for target, fraction in position.take_profits:
+        _finite_decimal(target, "take_profit_price")
+        _finite_decimal(fraction, "take_profit_fraction")
+        if target <= ZERO or fraction <= ZERO or fraction > ONE:
+            raise PaperTradeError("invalid_take_profit")
+        if position.side == "long" and target <= previous:
+            raise PaperTradeError("invalid_long_take_profit_order")
+        if position.side == "short" and target >= previous:
+            raise PaperTradeError("invalid_short_take_profit_order")
+        previous = target
+    if sum((fraction for _, fraction in position.take_profits), ZERO) > ONE:
+        raise PaperTradeError("take_profit_fractions_exceed_one")
+
+
+def open_paper_position(
+    *, side: str, entry_price: Any, quantity: Any, stop_loss: Any,
+    take_profits: Iterable[tuple[Any, Any]], fee_rate: Any = "0",
+    entry_slippage_rate: Any = "0",
+    margin_usdt: Any = "0",
+    leverage: Any = "1",
+    risk_profile: str = "conservative",
+    move_stop_to_breakeven_after_tp1: bool = True,
+) -> tuple[PaperPosition, PaperFill]:
+    side = str(side).lower()
+    entry = dec(entry_price, "entry_price")
+    qty = dec(quantity, "quantity")
+    stop = dec(stop_loss, "stop_loss")
+    fee_rate_d = dec(fee_rate, "fee_rate")
+    slip_rate = dec(entry_slippage_rate, "slippage_rate")
+    margin = dec(margin_usdt, "margin_usdt")
+    leverage_d = dec(leverage, "leverage")
+    profile = str(risk_profile).strip().lower()
+    if entry <= ZERO or qty <= ZERO or fee_rate_d < ZERO or fee_rate_d >= ONE or slip_rate < ZERO or slip_rate >= ONE:
+        raise PaperTradeError("invalid_open_parameters")
+    # Adverse entry slippage: pay more for a long, receive less for a short.
+    fill_price = entry * (ONE + slip_rate if side == "long" else ONE - slip_rate)
+    if fill_price <= ZERO:
+        raise PaperTradeError("invalid_entry_fill")
+    if margin < ZERO or leverage_d != leverage_d.to_integral_value() or not Decimal("1") <= leverage_d <= Decimal("5"):
+        raise PaperTradeError("invalid_position_risk_metadata")
+    if profile not in {"conservative", "aggressive"}:
+        raise PaperTradeError("invalid_position_risk_profile")
+    if not isinstance(move_stop_to_breakeven_after_tp1, bool):
+        raise PaperTradeError("invalid_breakeven_stop_setting")
+    fee = fill_price * qty * fee_rate_d
+    levels = tuple((dec(p, "take_profit_price"), dec(f, "take_profit_fraction")) for p, f in take_profits)
+    position = PaperPosition(
+        side=side, entry_price=fill_price, quantity=qty,
+        remaining_quantity=qty, stop_loss=stop, take_profits=levels,
+        entry_fee_remaining=fee,
+        margin_usdt=margin,
+        leverage=leverage_d,
+        risk_profile=profile,
+        move_stop_to_breakeven_after_tp1=move_stop_to_breakeven_after_tp1,
+    )
+    _validate_position(position)
+    return position, PaperFill(fill_price, qty, fee, abs(fill_price-entry)*qty, "entry")
+
+
+def _gross(position: PaperPosition, exit_price: Decimal, quantity: Decimal) -> Decimal:
+    direction = ONE if position.side == "long" else Decimal("-1")
+    return (exit_price - position.entry_price) * quantity * direction
+
+
+def update_paper_position(
+    position: PaperPosition, *, candle_high: Any, candle_low: Any,
+    mark_price: Any, fee_rate: Any = "0", exit_slippage_rate: Any = "0",
+    renewal_fee: Any = "0",
+    force_close: bool = False,
+    force_close_quantity: Any | None = None,
+    force_close_reason: str = "manual_close",
+) -> PaperUpdate:
+    """Apply one OHLC candle; expiry closes after normal stop/target precedence."""
+
+    _validate_position(position)
+    high, low, mark = (dec(candle_high, "candle_high"), dec(candle_low, "candle_low"), dec(mark_price, "mark_price"))
+    fee_rate_d, slip_rate, renewal = dec(fee_rate, "fee_rate"), dec(exit_slippage_rate, "slippage_rate"), dec(renewal_fee, "renewal_fee")
+    if low <= ZERO or high < low or not low <= mark <= high or fee_rate_d < ZERO or fee_rate_d >= ONE or slip_rate < ZERO or slip_rate >= ONE or renewal < ZERO:
+        raise PaperTradeError("invalid_market_update")
+    if force_close_reason not in {"manual_close", "expired"}:
+        raise PaperTradeError("invalid_force_close_reason")
+    if not force_close and force_close_reason != "manual_close":
+        raise PaperTradeError("force_close_reason_requires_force_close")
+    if position.closed or position.remaining_quantity == ZERO:
+        return PaperUpdate(position, (), ZERO, ZERO, position.realized_gross_pnl-position.realized_fees-position.renewal_fees, position.realized_gross_pnl-position.realized_fees-position.renewal_fees)
+
+    stop_hit = low <= position.stop_loss if position.side == "long" else high >= position.stop_loss
+    remaining = position.remaining_quantity
+    entry_fee_remaining = position.entry_fee_remaining
+    gross_realized = position.realized_gross_pnl
+    fees = position.realized_fees
+    fills: list[PaperFill] = []
+    executed_targets = set(position.executed_take_profits)
+    stop_loss = position.stop_loss
+    breakeven_activated = position.breakeven_activated
+
+    def close(qty: Decimal, raw_price: Decimal, reason: str) -> None:
+        nonlocal remaining, entry_fee_remaining, gross_realized, fees
+        qty = min(qty, remaining)
+        if qty <= ZERO:
+            return
+        fill_price = raw_price * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
+        exit_fee = fill_price * qty * fee_rate_d
+        allocated_entry_fee = entry_fee_remaining * (qty / remaining)
+        gross_realized += _gross(position, fill_price, qty)
+        fees += exit_fee + allocated_entry_fee
+        entry_fee_remaining -= allocated_entry_fee
+        remaining -= qty
+        fills.append(PaperFill(fill_price, qty, exit_fee, abs(fill_price-raw_price)*qty, reason))
+
+    if force_close and force_close_reason == "manual_close":
+        close_quantity = remaining if force_close_quantity is None else dec(force_close_quantity, "force_close_quantity")
+        if close_quantity <= ZERO or close_quantity > remaining:
+            raise PaperTradeError("invalid_force_close_quantity")
+        close(close_quantity, mark, "manual_close")
+    elif stop_hit:
+        close(remaining, position.stop_loss, "stop_loss")
+    else:
+        for index, (target, fraction) in enumerate(position.take_profits):
+            if index in executed_targets:
+                continue
+            touched = high >= target if position.side == "long" else low <= target
+            if touched and remaining > ZERO:
+                close(min(position.quantity * fraction, remaining), target, "take_profit")
+                executed_targets.add(index)
+        # At the exchange's maximum position age, preserve normal stop/TP
+        # precedence, then close any residual quantity at the latest mark.
+        if force_close and force_close_reason == "expired" and remaining > ZERO:
+            close(remaining, mark, "expired")
+    if (
+        not force_close
+        and not stop_hit
+        and position.move_stop_to_breakeven_after_tp1
+        and not breakeven_activated
+        and 0 in executed_targets
+        and remaining > ZERO
+    ):
+        realized_net = gross_realized - fees - position.renewal_fees - renewal
+        if position.side == "long":
+            denominator = remaining * (ONE - slip_rate) * (ONE - fee_rate_d)
+            numerator = position.entry_price * remaining + entry_fee_remaining - realized_net
+            candidate_stop = numerator / denominator if denominator > ZERO else position.entry_price
+            stop_loss = max(position.entry_price, candidate_stop)
+            remaining_targets = [
+                target for index, (target, _) in enumerate(position.take_profits)
+                if index not in executed_targets
+            ]
+            if remaining_targets and stop_loss >= min(remaining_targets):
+                stop_loss = position.entry_price
+        else:
+            denominator = remaining * (ONE + slip_rate) * (ONE + fee_rate_d)
+            numerator = position.entry_price * remaining - entry_fee_remaining + realized_net
+            candidate_stop = numerator / denominator if denominator > ZERO else position.entry_price
+            stop_loss = (
+                min(position.entry_price, candidate_stop)
+                if candidate_stop > ZERO
+                else position.entry_price
+            )
+            remaining_targets = [
+                target for index, (target, _) in enumerate(position.take_profits)
+                if index not in executed_targets
+            ]
+            if remaining_targets and stop_loss <= max(remaining_targets):
+                stop_loss = position.entry_price
+        breakeven_activated = True
+
+    updated = PaperPosition(
+        side=position.side, entry_price=position.entry_price, quantity=position.quantity,
+        remaining_quantity=remaining, stop_loss=stop_loss,
+        take_profits=position.take_profits, entry_fee_remaining=entry_fee_remaining,
+        realized_gross_pnl=gross_realized, realized_fees=fees,
+        renewal_fees=position.renewal_fees + renewal, closed=remaining == ZERO,
+        executed_take_profits=tuple(sorted(executed_targets)),
+        # Release margin in proportion to the quantity actually closed.
+        # position.margin_usdt is the currently committed margin, so applying
+        # the remaining-quantity ratio also composes correctly across updates.
+        margin_usdt=(
+            position.margin_usdt * (remaining / position.remaining_quantity)
+            if position.remaining_quantity > ZERO else ZERO
+        ),
+        leverage=position.leverage,
+        risk_profile=position.risk_profile,
+        move_stop_to_breakeven_after_tp1=position.move_stop_to_breakeven_after_tp1,
+        breakeven_activated=breakeven_activated,
+    )
+    unrealized = _gross(updated, mark, remaining)
+    exit_fee_estimate = mark * remaining * fee_rate_d
+    net_realized = gross_realized - fees - updated.renewal_fees
+    # The unallocated entry fee on the still-open quantity is already paid
+    # economically and must reduce equity PnL before that quantity is closed.
+    net_equity = net_realized + unrealized - exit_fee_estimate - updated.entry_fee_remaining
+    return PaperUpdate(updated, tuple(fills), unrealized, exit_fee_estimate, net_realized, net_equity)

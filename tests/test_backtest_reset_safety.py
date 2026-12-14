@@ -10,9 +10,8 @@ from api.routers.backtest import _reset_range
 
 def test_reset_range_allows_only_december_2_2026_onward():
     start = datetime(2026, 12, 2, tzinfo=timezone.utc)
-    end = datetime.now(timezone.utc)
-    if end <= start:
-        pytest.skip("Test requires current date after reset start")
+    # Use a deterministic timestamp after the allowed reset boundary.
+    end = datetime(2026, 12, 3, tzinfo=timezone.utc)
     parsed_start, parsed_end = _reset_range(start, end)
     assert parsed_start == start
     assert parsed_end == end

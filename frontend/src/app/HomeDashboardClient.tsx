@@ -133,6 +133,7 @@ export default function HomeDashboardClient() {
   const [isChecking, setIsChecking] = useState(false);
   const [hasAccess, setHasAccess] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [activeBotUntil, setActiveBotUntil] = useState<string | null>(null);
 
 
   const { data } = useSignalData();
@@ -146,6 +147,7 @@ export default function HomeDashboardClient() {
     if (!token || !user) {
       setIsLoggedIn(false);
       setHasAccess(false);
+      setActiveBotUntil(null);
       setIsChecking(false);
       return;
     }
@@ -156,6 +158,7 @@ export default function HomeDashboardClient() {
     if (user.is_admin) {
       clearAccessBlock();
       setHasAccess(true);
+      setActiveBotUntil(null);
       setIsChecking(false);
       return;
     }
@@ -169,6 +172,7 @@ export default function HomeDashboardClient() {
       .then((res) => res.json())
       .then((data) => {
         const sub = data.subscription;
+        const botSubscription = data.trading_bot_subscription;
         const endDate = sub?.end_date ? new Date(sub.end_date) : null;
         const now = new Date();
 
@@ -179,6 +183,7 @@ export default function HomeDashboardClient() {
         if (sub && sub.status === "active" && !isExpired) {
           clearAccessBlock();
           setHasAccess(true);
+          setActiveBotUntil(null);
 
           localStorage.setItem(
             "trademun_subscription",
@@ -187,12 +192,18 @@ export default function HomeDashboardClient() {
         } else {
           blockAccessFor(5 * 60_000);
           setHasAccess(false);
+          setActiveBotUntil(
+            botSubscription?.active === true && typeof botSubscription.end_date === "string"
+              ? botSubscription.end_date
+              : null
+          );
           localStorage.removeItem("trademun_subscription");
         }
       })
       .catch(() => {
         blockAccessFor(60_000);
         setHasAccess(false);
+        setActiveBotUntil(null);
         localStorage.removeItem("trademun_subscription");
       })
       .finally(() => {
@@ -218,7 +229,10 @@ export default function HomeDashboardClient() {
         <main className="min-w-0 flex-1 space-y-4 sm:space-y-6">
           {isLoggedIn && !hasAccess && (
             <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-sm text-amber-100">
-              اشتراک شما به پایان رسیده است. برای فعال‌سازی دوباره امکانات اختصاصی، <Link href="/subscription" className="font-bold underline underline-offset-4">تمدید اشتراک</Link> را انتخاب کنید.
+              اشتراک حرفه‌ای شما فعال نیست. برای استفاده دوباره از امکانات اختصاصی، <Link href="/subscription" className="font-bold underline underline-offset-4">تمدید اشتراک</Link> را انتخاب کنید.
+              {activeBotUntil && (
+                <span className="mt-2 block">دسترسی ربات معامله‌گر شما تا {new Date(activeBotUntil).toLocaleDateString("fa-IR")} فعال می‌ماند. برای تمدید بعدی ربات، ابتدا اشتراک حرفه‌ای را تمدید کنید. <Link href="/trading-bot" className="font-bold underline underline-offset-4">ورود به ربات</Link></span>
+              )}
             </div>
           )}
           <SymbolSelector />

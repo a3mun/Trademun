@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: "*",
         // صفحات دارای noindex باید قابل خزش بمانند تا موتور جست‌وجو دستور را بخواند.
         // اطلاعات خصوصی با احراز هویت محافظت می‌شوند، نه با robots.txt.
-        allow: ["/", "/login", "/about", "/contact", "/faq", "/subscription", "/extension/guide"],
+        allow: ["/", "/login", "/about", "/contact", "/faq", "/subscription", "/extension/guide", "/trading-bot"],
         disallow: ["/api/"],
       },
     ],

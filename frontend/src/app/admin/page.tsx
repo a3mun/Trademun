@@ -44,6 +44,7 @@ import {
   Lock,
   RefreshCw,
   UserX,
+  Bot,
   UserCheck2,
   Hourglass,
   Target,
@@ -71,6 +72,11 @@ const getPlanNameFa = (plan: string) => {
     "3_months": "سه ماهه",
     "6_months": "شش ماهه",
     "12_months": "یک ساله",
+    "trading_bot_1_month": "اشتراک یک‌ماهه ربات معامله‌گر",
+    "bundle_1_month_bot": "اشتراک یک‌ماهه + ربات معامله‌گر",
+    "bundle_3_months_bot": "اشتراک سه‌ماهه + ربات معامله‌گر",
+    "bundle_6_months_bot": "اشتراک شش‌ماهه + ربات معامله‌گر",
+    "bundle_12_months_bot": "اشتراک یک‌ساله + ربات معامله‌گر",
     free: "رایگان",
     monthly: "ماهانه",
     "بدون اشتراک": "بدون اشتراک",
@@ -305,6 +311,11 @@ export default function AdminPage() {
   const [pricingPlans, setPricingPlans] = useState<any[]>([]);
   const [pricingLoading, setPricingLoading] = useState(false);
   const [pricingSaving, setPricingSaving] = useState(false);
+  const [subscriptionSalesSettings, setSubscriptionSalesSettings] = useState({
+    new_customer_purchases_enabled: true,
+    bot_addon_sales_enabled: true,
+  });
+  const [subscriptionSalesLoading, setSubscriptionSalesLoading] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
     type: "delete" | "admin" | "action" | "delete_backups";
     id?: number;
@@ -535,12 +546,13 @@ const fetchPricing = async () => {
 
       const formatted = Object.entries(data).map(([id, v]: [string, any]) => ({
         id,
-        title: id === "1_month" ? "یک ماهه" : id === "3_months" ? "سه ماهه" : id === "6_months" ? "شش ماهه" : "یک ساله",
+        title: id === "1_month" ? "یک ماهه" : id === "3_months" ? "سه ماهه" : id === "6_months" ? "شش ماهه" : id === "12_months" ? "یک ساله" : "اشتراک یک‌ماهه ربات معامله‌گر",
         price: v.price,
         oldPrice: v.old_price,
         discount: v.discount,
-        days: id === "1_month" ? 30 : id === "3_months" ? 90 : id === "6_months" ? 180 : 365,
+        days: id === "1_month" || id === "trading_bot_1_month" ? 30 : id === "3_months" ? 90 : id === "6_months" ? 180 : 365,
         popular: v.popular,
+        isAddon: Boolean(v.is_addon),
       }));
       setPricingPlans(formatted);
     }
@@ -554,6 +566,7 @@ const fetchPricing = async () => {
 // 🔴 محاسبه خودکار قیمت‌ها بر اساس قیمت پایه
 const recalcPrices = (base: number, currentPlans: any[]) => {
   return currentPlans.map((plan) => {
+    if (plan.id === "trading_bot_1_month") return { ...plan, oldPrice: 550000, discount: plan.price === 0 ? 100 : Math.max(0, Math.round(((550000 - plan.price) / 550000) * 100)) };
     // محاسبه قیمت قبلی (بدون تخفیف) بر اساس ضریب
     let multiplier = 1;
     if (plan.id === "3_months") multiplier = 3;
@@ -575,6 +588,47 @@ const recalcPrices = (base: number, currentPlans: any[]) => {
     };
   });
 };
+
+  const fetchSubscriptionSalesSettings = async () => {
+    setSubscriptionSalesLoading(true);
+    try {
+      const response = await fetch(`${apiUrl}/admin/subscription-sales`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "دریافت تنظیمات فروش ناموفق بود.");
+      setSubscriptionSalesSettings({
+        new_customer_purchases_enabled: payload.new_customer_purchases_enabled !== false,
+        bot_addon_sales_enabled: payload.bot_addon_sales_enabled !== false,
+      });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "دریافت تنظیمات فروش ناموفق بود.");
+    } finally { setSubscriptionSalesLoading(false); }
+  };
+
+  const updateSubscriptionSalesSetting = async (
+    key: "new_customer_purchases_enabled" | "bot_addon_sales_enabled",
+    value: boolean,
+  ) => {
+    const next = { ...subscriptionSalesSettings, [key]: value };
+    setSubscriptionSalesLoading(true);
+    try {
+      const response = await fetch(`${apiUrl}/admin/subscription-sales`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(next),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "ذخیره تنظیمات فروش ناموفق بود.");
+      setSubscriptionSalesSettings({
+        new_customer_purchases_enabled: payload.new_customer_purchases_enabled === true,
+        bot_addon_sales_enabled: payload.bot_addon_sales_enabled === true,
+      });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "ذخیره تنظیمات فروش ناموفق بود.");
+    } finally { setSubscriptionSalesLoading(false); }
+  };
 
   // 🔴 ذخیره قیمت‌ها به بک‌اند
   const savePricing = async () => {
@@ -727,7 +781,7 @@ const handleDeleteSub = async (subId: number) => {
     setUserData(u);
     fetchData();
     if (activeTab === "verification") fetchSiteStats();
-    if (activeTab === "pricing") fetchPricing(); // 🔴 اضافه شد
+    if (activeTab === "pricing") { fetchPricing(); void fetchSubscriptionSalesSettings(); } // pricing and sales controls
   }, [router, activeTab]);
   
   const fetchData = async () => {
@@ -2033,6 +2087,11 @@ const handleDeleteSub = async (subId: number) => {
                                   <CheckCircle2 className="h-3 w-3" />
                                 </span>
                               )}
+                              {u.trading_bot_active && (
+                                <span title="اشتراک ربات فعال دارد" className="flex h-5 w-5 items-center justify-center rounded-full bg-[#d6ad60]/15 text-[#e2c17e]">
+                                  <Bot className="h-3.5 w-3.5" />
+                                </span>
+                              )}
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -2855,10 +2914,42 @@ const handleDeleteSub = async (subId: number) => {
                 <Button variant="outline" onClick={fetchPricing} disabled={pricingLoading} className="border-white/10 text-gray-300 hover:bg-[#0b151f]">
                   <RotateCcw className={`h-4 w-4 ${pricingLoading ? "animate-spin" : ""}`} /> بازخوانی
                 </Button>
-                <Button onClick={savePricing} disabled={pricingSaving} className="bg-[#0b151f] text-[#030712] font-bold hover:opacity-90">
-                  <Save className="h-4 w-4" /> {pricingSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+                <Button type="button" onClick={savePricing} disabled={pricingSaving || pricingLoading} className="h-11 min-w-[154px] rounded-xl bg-[#c6a15b] px-5 font-extrabold text-[#101827] shadow-[0_3px_0_#8f6e36] transition-all hover:-translate-y-0.5 hover:bg-[#e0bd79] hover:shadow-[0_4px_0_#8f6e36] active:translate-y-0 active:shadow-none disabled:cursor-not-allowed disabled:opacity-60">
+                  <Save className="h-4 w-4" /> {pricingSaving ? "در حال ذخیره..." : "ثبت قیمت‌ها"}
                 </Button>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#0b151f] p-4 sm:p-5">
+              <div className="mb-3">
+                <h3 className="text-sm font-bold text-white">کنترل موقت فروش</h3>
+                <p className="mt-1 text-[10px] leading-5 text-gray-400">این گزینه‌ها فقط خرید عمومی را کنترل می‌کنند؛ اشتراک‌های فعال و دسترسی کاربران فعلی قطع نمی‌شود.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
+                  <div>
+                    <p className="text-xs font-semibold text-white">پذیرش مشتری جدید</p>
+                    <p className="mt-1 text-[9px] leading-5 text-gray-500">کاربران بدون سابقه اشتراک پولی امکان خرید اول ندارند؛ مشتریان قبلی می‌توانند تمدید کنند.</p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
+                    onClick={() => void updateSubscriptionSalesSetting("new_customer_purchases_enabled", !subscriptionSalesSettings.new_customer_purchases_enabled)}
+                    className={subscriptionSalesSettings.new_customer_purchases_enabled ? "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "shrink-0 border-rose-400/25 bg-rose-400/10 text-rose-300"}>
+                    {subscriptionSalesSettings.new_customer_purchases_enabled ? "فعال" : "متوقف"}
+                  </Button>
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
+                  <div>
+                    <p className="text-xs font-semibold text-white">فروش افزونه ربات</p>
+                    <p className="mt-1 text-[9px] leading-5 text-gray-500">خرید افزونه برای مشتری جدید متوقف می‌شود؛ دسترسی اشتراک‌های فعال باقی می‌ماند.</p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
+                    onClick={() => void updateSubscriptionSalesSetting("bot_addon_sales_enabled", !subscriptionSalesSettings.bot_addon_sales_enabled)}
+                    className={subscriptionSalesSettings.bot_addon_sales_enabled ? "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "shrink-0 border-rose-400/25 bg-rose-400/10 text-rose-300"}>
+                    {subscriptionSalesSettings.bot_addon_sales_enabled ? "فعال" : "متوقف"}
+                  </Button>
+                </div>
+              </div>
+              {subscriptionSalesLoading && <p className="mt-2 text-[9px] text-slate-500">در حال دریافت یا ذخیره تنظیمات فروش...</p>}
             </div>
 
             <div className="rounded-xl border border-white/5 bg-[#0b151f] p-4 sm:p-6">
@@ -2869,18 +2960,25 @@ const handleDeleteSub = async (subId: number) => {
                 </label>
                 <Input
                   type="number"
+                  min={0}
+                  step={1000}
                   value={basePrice}
+                  onWheel={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); }}
+                  onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") e.preventDefault(); }}
                   onChange={(e) => {
-                    const newBase = Number(e.target.value);
+                    const newBase = Math.max(0, Number(e.target.value) || 0);
                     setBasePrice(newBase);
                     // 🔴 محاسبه مجدد همه قیمت‌های قبلی بر اساس قیمت پایه جدید
                     setPricingPlans(recalcPrices(newBase, pricingPlans));
                   }}
-                  className="h-10 bg-black/40 border-[#d6ad60]/20 text-white text-sm dir-ltr w-full max-w-xs"
+                  className="h-11 w-full max-w-xs appearance-none bg-black/40 border-[#d6ad60]/30 text-white text-base font-bold tabular-nums dir-ltr"
                   dir="ltr"
                 />
                 <p className="text-[10px] text-gray-400 mt-2">
-                  با تغییر این عدد، قیمت قبلی سایر پلن‌ها (سه‌ماهه، شش‌ماهه، یک‌ساله) به صورت خودکار محاسبه می‌شود.
+                  با تغییر این عدد، قیمت قبلی پلن‌های اصلی به‌صورت خودکار محاسبه می‌شود. قیمت ربات مستقل است و از این عدد تأثیر نمی‌گیرد.
+                </p>
+                <p className="mt-2 text-[10px] leading-5 text-amber-200/80">
+                  قیمت صفر به معنی فعال‌سازی رایگان و بدون انتقال به درگاه پرداخت است.
                 </p>
               </div>
 
@@ -2889,6 +2987,7 @@ const handleDeleteSub = async (subId: number) => {
                   <div key={plan.id} className="rounded-xl border border-white/5 bg-black/20 p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-gray-200">{plan.title} ({plan.days} روز)</h3>
+                      {plan.isAddon && <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-bold text-emerald-300">افزونه ربات</span>}
                       {plan.popular && (
                         <span className="bg-[#d6ad60] text-[#030712] text-[9px] font-bold px-2 py-0.5 rounded-full">پرفروش</span>
                       )}
@@ -2899,10 +2998,14 @@ const handleDeleteSub = async (subId: number) => {
                         <label className="text-[10px] text-gray-400 mb-1 block">قیمت فعلی (تومان)</label>
                         <Input
                           type="number"
+                          min={0}
+                          step={1000}
                           value={plan.price}
+                          onWheel={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); }}
+                          onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") e.preventDefault(); }}
                           onChange={(e) => {
                             const newPlans = [...pricingPlans];
-                            newPlans[idx].price = Number(e.target.value);
+                            newPlans[idx].price = Math.max(0, Number(e.target.value) || 0);
                             // محاسبه مجدد تخفیف
                             const p = newPlans[idx];
                             if (p.oldPrice > 0 && p.price < p.oldPrice) {
@@ -2912,7 +3015,7 @@ const handleDeleteSub = async (subId: number) => {
                             }
                             setPricingPlans(newPlans);
                           }}
-                          className="h-9 bg-black/40 border-white/10 text-white text-sm dir-ltr"
+                          className="h-10 appearance-none bg-black/40 border-white/15 text-white text-sm font-semibold tabular-nums dir-ltr"
                           dir="ltr"
                         />
                       </div>

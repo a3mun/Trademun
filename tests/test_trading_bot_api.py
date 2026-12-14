@@ -1,0 +1,886 @@
+import base64
+import json
+
+import pytest
+from datetime import datetime, timedelta, timezone
+
+from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, select
+
+from api.auth import get_current_user
+from api.database import get_session
+from api.models import User, Subscription, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
+from api.routers import trading_bot
+from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
+
+
+def build_test_client(monkeypatch):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    SQLModel.metadata.create_all(engine)
+    session = Session(engine)
+    user = User(id=303, phone="09120000003", is_active=True, is_admin=True)
+    session.add(user)
+    session.commit()
+
+    def override_session():
+        yield session
+
+    app = FastAPI()
+
+    @app.exception_handler(RequestValidationError)
+    async def redact_validation_input(request, exc):
+        if request.url.path.startswith("/trading-bot/"):
+            return JSONResponse(status_code=422, content={"detail": "درخواست نامعتبر است"})
+        return JSONResponse(status_code=422, content={"detail": exc.errors()})
+
+    app.include_router(trading_bot.router)
+    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_session] = override_session
+    return TestClient(app), session, engine, user
+
+
+def mock_required_margin_markets(monkeypatch):
+    monkeypatch.setattr(
+        trading_bot,
+        "_margin_market_catalog_for_user",
+        lambda session, user_id: {
+            "markets": [
+                {"symbol": symbol, "market_active": True, "public_market_gate_passed": True}
+                for symbol in REQUIRED_SYMBOLS
+            ]
+        },
+    )
+
+
+def test_bot_api_rejects_non_admin_without_bot_addon(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    session.add(user)
+    session.commit()
+
+    response = client.get("/trading-bot/connection")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "trading_bot_addon_required"
+    session.close()
+    engine.dispose()
+
+
+def test_bot_api_allows_non_admin_with_active_bot_addon(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    now = datetime.now(timezone.utc)
+    session.add(user)
+    session.add(Subscription(
+        user_id=user.id,
+        plan="1_month",
+        start_date=now - timedelta(days=1),
+        end_date=now + timedelta(days=29),
+        status="active",
+    ))
+    session.add(Subscription(
+        user_id=user.id,
+        plan="trading_bot_1_month",
+        start_date=now - timedelta(days=1),
+        end_date=now + timedelta(days=29),
+        status="active",
+    ))
+    session.commit()
+
+    response = client.get("/trading-bot/connection")
+
+    assert response.status_code == 200
+    session.close()
+    engine.dispose()
+
+
+def test_bot_access_remains_active_after_base_subscription_expires(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    now = datetime.now(timezone.utc)
+    session.add(user)
+    session.add(Subscription(
+        user_id=user.id,
+        plan="1_month",
+        start_date=now - timedelta(days=40),
+        end_date=now - timedelta(days=10),
+        status="expired",
+    ))
+    session.add(Subscription(
+        user_id=user.id,
+        plan="trading_bot_1_month",
+        start_date=now - timedelta(days=5),
+        end_date=now + timedelta(days=25),
+        status="active",
+    ))
+    session.commit()
+
+    response = client.get("/trading-bot/connection")
+
+    assert response.status_code == 200
+    session.close()
+    engine.dispose()
+
+
+def test_bot_addon_alone_does_not_count_as_base_subscription(monkeypatch):
+    from services.subscription_service import get_current_paid_subscription
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    now = datetime.now(timezone.utc)
+    session.add(user)
+    session.add(Subscription(
+        user_id=user.id,
+        plan="trading_bot_1_month",
+        start_date=now - timedelta(days=1),
+        end_date=now + timedelta(days=29),
+        status="active",
+    ))
+    session.commit()
+
+    assert get_current_paid_subscription(session, user.id, now) is None
+    response = client.get("/trading-bot/connection")
+    assert response.status_code == 200
+    session.close()
+    engine.dispose()
+
+
+def test_connection_status_never_exposes_secret_or_ciphertext(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(
+        trading_bot,
+        "get_nobitex_credential",
+        lambda db, user_id: type("Row", (), {
+            "status": "active",
+            "provider": "nobitex",
+            "public_key": "public-key-9876",
+            "key_fingerprint": "fingerprint",
+            "permissions_json": '["READ"]',
+            "last_verified_at": None,
+            "created_at": None,
+            "updated_at": None,
+        })(),
+    )
+    response = client.get("/trading-bot/connection")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["connection"]["connected"] is True
+    assert body["connection"]["public_key_masked"] == "…9876"
+    assert "encrypted_private_key" not in str(body)
+    assert "private_key" not in str(body)
+    session.close()
+    engine.dispose()
+
+
+def test_connect_endpoint_uses_secretstr_and_does_not_echo_private_key(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    secret = base64.urlsafe_b64encode(b"z" * 32).decode("ascii").rstrip("=")
+    monkeypatch.setattr(
+        trading_bot,
+        "register_nobitex_credential",
+        lambda *args, **kwargs: {
+            "connected": True,
+            "provider": "nobitex",
+            "status": "active",
+            "public_key_masked": "…4321",
+            "permissions": ["READ"],
+        },
+    )
+    response = client.put(
+        "/trading-bot/connection",
+        json={
+            "public_key": "public-key-4321",
+            "private_key": secret,
+            "permissions": ["READ"],
+        },
+    )
+    assert response.status_code == 200
+    assert secret not in response.text
+    assert "encrypted_private_key" not in response.text
+    session.close()
+    engine.dispose()
+
+
+def test_connect_endpoint_rejects_extra_fields(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    response = client.put(
+        "/trading-bot/connection",
+        json={
+            "public_key": "public-key-4321",
+            "private_key": "private-material",
+            "permissions": ["READ"],
+            "debug_secret": "must-not-be-accepted",
+        },
+    )
+    assert response.status_code == 422
+    assert "must-not-be-accepted" not in response.text
+    session.close()
+    engine.dispose()
+
+
+
+def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+
+    class FakeReadClient:
+        calls = []
+
+        def list_wallets(self, wallet_type):
+            self.calls.append(wallet_type)
+            return {
+                "status": "ok",
+                "wallets": [{
+                    "currency": "usdt",
+                    "activeBalance": "12.50000000",
+                    "blockedBalance": "1.25",
+                    "balance": "13.75000000",
+                }],
+            }
+
+    fake = FakeReadClient()
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda db, user_id, provider="nobitex": fake,
+    )
+    monkeypatch.setattr(
+        trading_bot, "mark_nobitex_verified",
+        lambda db, user_id: None,
+    )
+    monkeypatch.setattr(
+        trading_bot, "value_wallet_snapshot",
+        lambda rows: (rows, {"spot": "0", "margin": "0", "total": "0", "valuation_complete": "true"}),
+    )
+
+    response = client.get("/trading-bot/account/wallets")
+    assert response.status_code == 200
+    assert fake.calls == ["spot", "margin"]
+    wallets = response.json()["wallets"]
+    assert [item["type"] for item in wallets] == ["spot", "margin"]
+    assert wallets[0]["active_balance"] == "12.50000000"
+    assert "private_key" not in response.text
+    assert "encrypted_private_key" not in response.text
+    session.close()
+    engine.dispose()
+
+
+def test_margin_market_capabilities_return_all_mapped_markets_without_per_market_account_calls(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot,
+        "_margin_market_catalog_for_user",
+        lambda session, user_id: {
+            "quote_currency": "USDT",
+            "markets": [
+                {"symbol": "BTCUSDT", "market_supported": True, "market_active": True,
+                 "buy_enabled": True, "sell_enabled": True, "public_market_gate_passed": True},
+                {"symbol": "ETHUSDT", "market_supported": True, "market_active": True,
+                 "buy_enabled": True, "sell_enabled": True, "public_market_gate_passed": True},
+                {"symbol": "BTCIRT", "market_supported": True, "market_active": True},
+            ],
+        },
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "available_nobitex_margin_symbols",
+        lambda catalog: [
+            {"symbol": "BTCUSDT", "ticker": "BTC-USD"},
+            {"symbol": "ETHUSDT", "ticker": "ETH-USD"},
+        ],
+    )
+    def unexpected_account_lookup(*args, **kwargs):
+        raise AssertionError("market catalogue must not fan out account delegation requests")
+    monkeypatch.setattr(trading_bot, "build_exchange_client_for_user", unexpected_account_lookup)
+
+    response = client.get("/trading-bot/account/margin-markets")
+    assert response.status_code == 200
+    payload = response.json()
+    assert [item["symbol"] for item in payload["markets"]] == ["BTCUSDT", "ETHUSDT"]
+    btc = payload["markets"][0]
+    eth = payload["markets"][1]
+    assert btc["market_active"] is True
+    assert btc["user_delegation_verified"] is False
+    assert btc["user_tradeable"] is None
+    assert btc["delegation_status"] == "not_required_for_paper"
+    assert eth["market_active"] is True
+    assert eth["buy_enabled"] is True and eth["sell_enabled"] is True
+    assert payload["account_limits_checked_at_entry"] is False
+    assert payload["execution_authorized"] is False
+    assert all(item["execution_authorized"] is False for item in payload["markets"])
+    session.close()
+    engine.dispose()
+
+
+def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+
+    class FakeReadClient:
+        def list_positions(self):
+            return {
+                "status": "ok",
+                "hasNext": False,
+                "positions": [{
+                    "id": 77,
+                    "srcCurrency": "xaut",
+                    "dstCurrency": "usdt",
+                    "side": "buy",
+                    "status": "Open",
+                    "collateral": "125.50",
+                    "leverage": "2",
+                    "entryPrice": "2350.25",
+                    "unrealizedPNL": "-4.25",
+                    "unrealizedPNLPercent": "-0.17",
+                    "liquidationPrice": "1200",
+                    "extensionFee": "0.035",
+                    "expirationDate": "2027-01-15",
+                    "privateField": "must-not-leak",
+                }],
+            }
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda db, user_id, provider="nobitex": FakeReadClient(),
+    )
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda db, user_id: None)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    response = client.get("/trading-bot/account/positions")
+    assert response.status_code == 200
+    payload = response.json()
+    position = payload["positions"][0]
+    assert position["srcCurrency"] == "XAUT"
+    assert position["dstCurrency"] == "USDT"
+    assert position["collateral"] == "125.50"
+    assert position["unrealizedPNL"] == "-4.25"
+    assert position["extensionFee"] == "0.035"
+    assert position["expirationDate"] == "2027-01-15"
+    assert "privateField" not in response.text
+    assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
+
+def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
+    from datetime import datetime, timezone
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    now = datetime.now(timezone.utc)
+    own = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1010",
+        realized_pnl="10",
+        unrealized_pnl="0",
+    )
+    other_user = User(id=404, phone="09120000004", is_active=True)
+    session.add(other_user)
+    session.add(own)
+    session.commit()
+    session.refresh(own)
+    other = TradingBotPaperSession(
+        user_id=other_user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="5000",
+        current_equity="9000",
+        realized_pnl="4000",
+        unrealized_pnl="0",
+    )
+    session.add(other)
+    session.commit()
+    session.refresh(other)
+    session.add(TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=own.id,
+        symbol="BTCUSDT",
+        timeframe="5m",
+        side="long",
+        status="closed",
+        state_json="{}",
+        realized_pnl="10",
+        unrealized_pnl="0",
+        net_equity_pnl="10",
+        opened_at=now,
+        updated_at=now,
+        closed_at=now,
+    ))
+    session.add(TradingBotPaperFill(
+        user_id=user.id,
+        session_id=own.id,
+        position_id=1,
+        event_key="paper-test-fill",
+        reason="entry",
+        price="100",
+        quantity="1",
+        fee="0.1",
+        slippage="0.02",
+        created_at=now,
+    ))
+    session.commit()
+
+    own_response = client.get(f"/trading-bot/paper/report?session_id={own.id}")
+    assert own_response.status_code == 200
+    report = own_response.json()["report"]
+    assert report["closed_trades"] == 1
+    assert report["net_closed_pnl"] == "10"
+    assert report["simulated_fill_fees"] == "0.1"
+
+    foreign_response = client.get(f"/trading-bot/paper/report?session_id={other.id}")
+    assert foreign_response.status_code == 404
+    assert "4000" not in foreign_response.text
+    session.close()
+    engine.dispose()
+
+
+def _transfer_payload(key="transfer-idempotency-key-0001", **overrides):
+    payload = {
+        "currency": "usdt",
+        "amount": "10.5000",
+        "source_wallet": "spot",
+        "destination_wallet": "margin",
+        "idempotency_key": key,
+        "confirmed": True,
+        "confirmation_phrase": "انتقال داخلی",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_internal_transfer_requires_explicit_confirmation_and_usdt_only(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    missing_phrase = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(confirmation_phrase=""),
+    )
+    assert missing_phrase.status_code == 422
+
+    non_usdt = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(currency="btc"),
+    )
+    assert non_usdt.status_code == 422
+
+    external = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(destination_wallet="external"),
+    )
+    assert external.status_code == 422
+
+    excessive_precision = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(amount="0.000000001"),
+    )
+    assert excessive_precision.status_code == 422
+    assert len(session.exec(select(TradingBotWalletTransfer)).all()) == 0
+    session.close()
+    engine.dispose()
+
+
+def test_internal_transfer_is_idempotent_and_user_scoped(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda *args, **kwargs: None)
+
+    class FakeTransferClient:
+        calls = 0
+
+        def transfer_between_wallets(self, **kwargs):
+            self.calls += 1
+            assert kwargs == {
+                "currency": "usdt",
+                "amount": "10.5",
+                "source": "spot",
+                "destination": "margin",
+                "confirmed": True,
+            }
+            return {"status": "ok", "id": 789}
+
+    fake = FakeTransferClient()
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: fake,
+    )
+    payload = _transfer_payload()
+    first = client.post("/trading-bot/account/transfers", json=payload)
+    assert first.status_code == 200
+    assert first.json()["transfer"]["status"] == "completed"
+    assert first.json()["transfer"]["exchange_transfer_id"] == "789"
+    assert first.json()["transfer"]["reconciliation_required"] is True
+
+    mismatched_reuse = client.post(
+        "/trading-bot/account/transfers",
+        json={**payload, "amount": "20"},
+    )
+    assert mismatched_reuse.status_code == 409
+    assert mismatched_reuse.json()["detail"] == "idempotency_key_reused_with_different_request"
+
+    second = client.post("/trading-bot/account/transfers", json=payload)
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+    assert fake.calls == 1
+
+    foreign = User(id=404, phone="09120000004", is_active=True)
+    session.add(foreign)
+    session.add(TradingBotWalletTransfer(
+        user_id=foreign.id,
+        event_key="foreign-transfer-key-0001",
+        currency="usdt",
+        amount="99",
+        source_wallet="spot",
+        destination_wallet="margin",
+        status="completed",
+    ))
+    session.commit()
+    history = client.get("/trading-bot/account/transfers")
+    assert history.status_code == 200
+    assert len(history.json()["transfers"]) == 1
+    assert history.json()["transfers"][0]["amount"] == "10.5"
+    session.close()
+    engine.dispose()
+
+
+def test_unknown_internal_transfer_outcome_cannot_be_retried_with_same_key(monkeypatch):
+    from services.nobitex_api_key_client import NobitexTransferOutcomeUnknown
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    class UnknownTransferClient:
+        calls = 0
+
+        def transfer_between_wallets(self, **kwargs):
+            self.calls += 1
+            raise NobitexTransferOutcomeUnknown(
+                "transfer_outcome_unknown_reconcile_before_retry"
+            )
+
+    fake = UnknownTransferClient()
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: fake,
+    )
+    payload = _transfer_payload("transfer-unknown-idempotency-key-01")
+    first = client.post("/trading-bot/account/transfers", json=payload)
+    assert first.status_code == 409
+    assert first.json()["detail"]["retry_allowed"] is False
+
+    second = client.post("/trading-bot/account/transfers", json=payload)
+    assert second.status_code == 409
+    assert second.json()["detail"]["status"] == "unknown"
+
+    another_key = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload("transfer-unknown-second-key-0002"),
+    )
+    assert another_key.status_code == 409
+    assert another_key.json()["detail"]["status"] == "unknown"
+    assert fake.calls == 1
+    row = session.exec(select(TradingBotWalletTransfer)).one()
+    assert row.status == "unknown"
+    assert row.reconciled is False
+    session.close()
+    engine.dispose()
+
+
+def test_internal_transfer_execution_is_disabled_by_default(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", False)
+    response = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload("transfer-feature-flag-test-0001"),
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "internal_wallet_transfers_not_enabled"
+    assert len(session.exec(select(TradingBotWalletTransfer)).all()) == 0
+    history = client.get("/trading-bot/account/transfers")
+    assert history.status_code == 200
+    assert history.json()["enabled"] is False
+    session.close()
+    engine.dispose()
+
+
+
+
+def test_historical_benchmark_endpoint_requires_admin_and_returns_aggregate_only(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot.settings, "ADMIN_API_KEY", "test-admin-key")
+
+    aggregate = {
+        "meta": {
+            "sample_size": 500,
+            "requested_sample_size": 500,
+            "source": "signals_log",
+            "scope": "latest_closed_signals",
+        },
+        "overall": {"signals": 500, "decided": 300, "win_rate_pct": 52.0},
+        "by": {"timeframe": {"۱ ساعت": {"signals": 120, "decided": 80}}},
+    }
+    monkeypatch.setattr(
+        "services.trading_bot_signal_analytics.load_recent_verified_signal_report",
+        lambda *args, **kwargs: aggregate,
+    )
+
+    unauthorized = client.get("/trading-bot/paper/historical-benchmark")
+    assert unauthorized.status_code == 401
+
+    response = client.get(
+        "/trading-bot/paper/historical-benchmark",
+        headers={"X-API-Key": "test-admin-key"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["aggregate_only"] is True
+    assert payload["report"]["overall"]["signals"] == 500
+    assert "raw_signals" not in response.text
+    assert "private_key" not in response.text
+    assert response.headers["x-benchmark-scope"] == "aggregate-only"
+    assert "max-age=300" in response.headers["cache-control"]
+    assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
+
+
+def test_paper_opportunities_uses_configured_production_aggregate_benchmark(monkeypatch):
+    from unittest.mock import patch
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    mock_required_margin_markets(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot.settings,
+        "TRADING_BOT_BENCHMARK_URL",
+        "https://api.trademun.ir/trading-bot/paper/historical-benchmark",
+    )
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="0",
+        unrealized_pnl="0",
+    )
+    session.add(paper)
+    session.commit()
+
+    report = {
+        "meta": {"sample_size": 500, "requested_sample_size": 500},
+        "overall": {"signals": 500},
+        "by": {},
+    }
+    with patch(
+        "services.trading_bot_signal_provider.analyze_bot_symbol",
+        return_value={"candidates": [], "rejected": [], "execution_authorized": False},
+    ), patch(
+        "services.trading_bot_signal_benchmark.load_opportunity_signal_report",
+        return_value=(report, "production_server"),
+    ):
+        response = client.get("/trading-bot/paper/opportunities")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["historical_sample_size"] == 500
+    assert payload["historical_requested_sample_size"] == 500
+    assert payload["historical_benchmark_source"] == "production_server"
+    assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
+
+
+def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(monkeypatch):
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    mock_required_margin_markets(monkeypatch)
+    preferences = {
+        "symbols": list(REQUIRED_SYMBOLS),
+        "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+        "direction": "both",
+    }
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="0",
+        unrealized_pnl="0",
+        config_json=json.dumps({
+            "mode": "paper",
+            "selected_account_mode": "paper",
+            "execution_authorized": False,
+            "opportunity_preferences": preferences,
+        }),
+    )
+    session.add(paper)
+    session.commit()
+    now = datetime.now(timezone.utc)
+    background_payload = {
+        "scan_cache_version": 6,
+        "scan_source": "background",
+        "scan_at": now.isoformat(),
+        "analysis_configuration": {
+            "provider": "nobitex",
+            "requested_source": "nobitex",
+            "market_type": "futures",
+            "risk_profile": "aggressive",
+            "strategy": "swing",
+            "symbols": list(REQUIRED_SYMBOLS),
+            "analyzer_timeframes": preferences["timeframes"],
+            "direction_filter": "both",
+            "execution_mode": "paper_only",
+        },
+        "candidate_count": 1,
+        "screenable_count": 1,
+        "blocked_count": 0,
+        "analysis_attempt_count": 12,
+        "analysis_errors": [],
+        "analysis_diagnostics": [],
+        "historical_sample_size": 0,
+        "historical_requested_sample_size": 500,
+        "historical_benchmark_source": "local_database",
+        "ranked_candidates": [{
+            "ticker": "BTC-USD",
+            "market_symbol": "BTCUSDT",
+            "source": "nobitex",
+            "market_type": "futures",
+            "timeframe": "۱۵ دقیقه",
+            "direction": "long",
+            "price": "100",
+            "stop_loss": "95",
+            "take_profit": "110",
+            "execution_authorized": False,
+        }],
+        "blocked_candidates": [],
+        "execution_authorized": False,
+        "positions_created": 0,
+        "exchange_orders_submitted": 0,
+    }
+    session.add(trading_bot.TradingBotPaperEvent(
+        user_id=user.id,
+        session_id=paper.id,
+        event_type="opportunity_scan",
+        event_key="background-cache-test",
+        payload_json=json.dumps(background_payload),
+        created_at=now,
+    ))
+    session.commit()
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: pytest.fail("background cache must not consume fresh scan quota"))
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: pytest.fail("background cache must not consume IP scan quota"))
+
+    with patch("services.trading_bot_signal_provider.analyze_bot_symbol", side_effect=AssertionError("cached background scan must not reanalyze")):
+        response = client.get("/trading-bot/paper/opportunities")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["cached"] is True
+    assert payload["scan_source"] == "background"
+    assert payload["candidate_count"] == 1
+    assert payload["screenable_count"] == 1
+    assert payload["ranked_candidates"][0]["market_symbol"] == "BTCUSDT"
+    session.close()
+    engine.dispose()
+
+
+def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(monkeypatch):
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    mock_required_margin_markets(monkeypatch)
+    rate_limit_calls = []
+    def guarded_rate_limit(*args, **kwargs):
+        rate_limit_calls.append(args[0] if args else "unknown")
+        if len(rate_limit_calls) > 1:
+            raise AssertionError("cached opportunity scans must not consume the fresh-scan rate limit")
+    monkeypatch.setattr(trading_bot, "rate_limit", guarded_rate_limit)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="0",
+        unrealized_pnl="0",
+    )
+    session.add(paper)
+    session.commit()
+
+    calls = []
+    def fake_analyze(ticker, *, timeframes, risk_profile, strategy):
+        calls.append((ticker, tuple(timeframes), risk_profile, strategy))
+        return {
+            "candidates": [],
+            "rejected": [
+                {"timeframe": timeframe, "reason": "no_directional_signal"}
+                for timeframe in timeframes
+            ],
+            "execution_authorized": False,
+        }
+
+    with patch("services.trading_bot_signal_provider.analyze_bot_symbol", side_effect=fake_analyze), patch(
+        "services.trading_bot_signal_analytics.load_recent_verified_signal_report",
+        return_value={},
+    ):
+        response = client.get("/trading-bot/paper/opportunities?risk_profile=conservative")
+        cached_response = client.get("/trading-bot/paper/opportunities")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["candidate_count"] == 0
+    assert payload["analysis_attempt_count"] == 12
+    assert payload["historical_sample_size"] == 0
+    assert payload["historical_requested_sample_size"] == 500
+    assert payload["analysis_configuration"]["requested_source"] == "nobitex"
+    assert payload["analysis_configuration"]["market_type"] == "futures"
+    assert payload["analysis_configuration"]["risk_profile"] == "aggressive"
+    assert payload["analysis_configuration"]["strategy"] == "swing"
+    assert payload["cached"] is False
+    assert cached_response.status_code == 200
+    assert cached_response.json()["cached"] is True
+    assert cached_response.json()["analysis_diagnostics"] == payload["analysis_diagnostics"]
+    assert len(calls) == 6  # one canonical engine call per pinned symbol; cached request adds no calls
+    assert {call[2] for call in calls} == {"aggressive"}  # execution profile never changes engine analysis
+    assert len(rate_limit_calls) == 1
+    assert len(payload["analysis_diagnostics"]) == 12
+    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
+    assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
+    assert len(calls) == 6
+    event = session.exec(
+        select(trading_bot.TradingBotPaperEvent).where(
+            trading_bot.TradingBotPaperEvent.event_type == "opportunity_scan"
+        )
+    ).one()
+    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 12
+    assert payload["execution_authorized"] is False
+    session.close()

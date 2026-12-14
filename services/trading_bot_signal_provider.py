@@ -1,0 +1,221 @@
+"""Trading-bot signal adapter over Trademun's existing analysis engines.
+
+This is an analysis-only integration layer. It never creates, modifies, or cancels
+exchange orders. Live execution must be implemented behind a separate risk gate.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any, Iterable
+
+SUPPORTED_RISK_PROFILES = {"conservative", "aggressive"}
+SUPPORTED_DIRECTIONS = {"long", "short"}
+
+
+def _is_finite_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
+def _is_finite_positive_number(value: Any) -> bool:
+    return _is_finite_number(value) and value > 0
+
+
+def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
+    """Expose compact, JSON-safe evidence from the existing Trademun analyzer."""
+    diagnostic: dict[str, Any] = {}
+    for key in (
+        "ticker", "timeframe", "source", "source_requested", "source_used",
+        "market_type", "direction", "signal", "consensus", "regime",
+        "risk_profile", "strategy", "strategy_used", "is_fallback",
+        "multi_tf_ok", "is_worthwhile", "timeframe_viable", "adx_ok",
+        "override_reason",
+    ):
+        value = result.get(key)
+        if isinstance(value, (str, bool, int)) or value is None:
+            diagnostic[key] = value
+
+    for key in (
+        "confidence", "score", "raw_score", "adx", "votes_long",
+        "votes_short", "votes_neutral", "required_votes", "rr_net",
+    ):
+        value = result.get(key)
+        if _is_finite_number(value):
+            diagnostic[key] = float(value) if isinstance(value, float) else value
+
+    thresholds = result.get("thresholds_used")
+    if isinstance(thresholds, dict):
+        diagnostic["thresholds_used"] = {
+            str(key): value
+            for key, value in thresholds.items()
+            if isinstance(value, (str, bool, int, float))
+            and (not isinstance(value, float) or math.isfinite(value))
+        }
+
+    reasons = result.get("reasons")
+    if isinstance(reasons, list):
+        diagnostic["engine_reasons"] = [
+            str(item)[:160] for item in reasons[:8] if isinstance(item, str)
+        ]
+    explanation = result.get("explanation")
+    if isinstance(explanation, str) and explanation:
+        diagnostic["explanation"] = explanation[:240]
+    neutral_explain = result.get("neutral_explain")
+    if isinstance(neutral_explain, dict):
+        diagnostic["neutral_explain"] = {
+            str(key): value[:3] if isinstance(value, list) else value
+            for key, value in list(neutral_explain.items())[:8]
+            if isinstance(value, (str, bool, int, float, list))
+            and (not isinstance(value, float) or math.isfinite(value))
+        }
+    return diagnostic
+
+def analyze_bot_symbol(
+    ticker: str,
+    *,
+    timeframes: Iterable[str],
+    risk_profile: str = "aggressive",
+    strategy: str = "swing",
+) -> dict[str, Any]:
+    """Run the existing multi-timeframe analyzer for a futures-market candidate."""
+    symbol = str(ticker or "").strip().upper()
+    tfs = list(dict.fromkeys(str(tf).strip() for tf in timeframes if str(tf).strip()))
+    if not symbol:
+        raise ValueError("ticker is required")
+    if not tfs:
+        raise ValueError("at least one timeframe is required")
+    if risk_profile not in SUPPORTED_RISK_PROFILES:
+        raise ValueError("unsupported risk profile")
+
+    # Reuse the production analyzer, its strategies, indicator stack, fee model,
+    # cache, and multi-timeframe implementation. No parallel indicator logic.
+    from services.analyzer_service import analyze_multi_tf
+
+    analyses = analyze_multi_tf(
+        ticker=symbol,
+        source="nobitex",
+        tf_list=tfs,
+        market_type="futures",
+        risk_profile=risk_profile,
+        strategy=strategy,
+    )
+    if not isinstance(analyses, dict):
+        analyses = {}
+
+    candidates: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
+    for timeframe in tfs:
+        result = analyses.get(timeframe)
+        if not isinstance(result, dict):
+            rejected.append({
+                "timeframe": timeframe,
+                "reason": "analysis_unavailable",
+                "engine": {
+                    "ticker": symbol,
+                    "timeframe": timeframe,
+                    "source_requested": "nobitex",
+                    "market_type": "futures",
+                    "risk_profile": risk_profile,
+                    "strategy": strategy,
+                    "analysis_result_missing": True,
+                },
+            })
+            continue
+
+        # Never trade on fallback candles that are not from the requested venue.
+        if result.get("source_requested", result.get("source")) != "nobitex":
+            rejected.append({"timeframe": timeframe, "reason": "wrong_source", "engine": _engine_diagnostic(result)})
+            continue
+        if result.get("is_fallback"):
+            rejected.append({"timeframe": timeframe, "reason": "fallback_data", "engine": _engine_diagnostic(result)})
+            continue
+
+        direction = str(result.get("direction") or "neutral").lower()
+        raw_confidence = result.get("confidence", 0)
+        if (
+            isinstance(raw_confidence, bool)
+            or not isinstance(raw_confidence, (int, float))
+            or not _is_finite_number(raw_confidence)
+            or not 0 <= raw_confidence <= 100
+        ):
+            rejected.append({"timeframe": timeframe, "reason": "invalid_confidence", "engine": _engine_diagnostic(result)})
+            continue
+        confidence = int(raw_confidence)
+        price = result.get("price")
+        stop_loss = result.get("sl")
+        take_profit = result.get("tp")
+        rr_net = result.get("rr_net")
+        if direction not in SUPPORTED_DIRECTIONS:
+            rejected.append({"timeframe": timeframe, "reason": "no_directional_signal", "engine": _engine_diagnostic(result)})
+            continue
+        if not result.get("is_worthwhile"):
+            rejected.append({"timeframe": timeframe, "reason": "not_worthwhile_after_costs", "engine": _engine_diagnostic(result)})
+            continue
+        if result.get("timeframe_viable") is False:
+            rejected.append({"timeframe": timeframe, "reason": "timeframe_not_viable", "engine": _engine_diagnostic(result)})
+            continue
+        if not all(_is_finite_positive_number(v) for v in (price, stop_loss, take_profit)):
+            rejected.append({"timeframe": timeframe, "reason": "invalid_trade_levels", "engine": _engine_diagnostic(result)})
+            continue
+        if not _is_finite_positive_number(rr_net):
+            rejected.append({"timeframe": timeframe, "reason": "non_positive_net_rr", "engine": _engine_diagnostic(result)})
+            continue
+        if direction == "long" and not (stop_loss < price < take_profit):
+            rejected.append({"timeframe": timeframe, "reason": "invalid_long_geometry", "engine": _engine_diagnostic(result)})
+            continue
+        if direction == "short" and not (take_profit < price < stop_loss):
+            rejected.append({"timeframe": timeframe, "reason": "invalid_short_geometry", "engine": _engine_diagnostic(result)})
+            continue
+
+        candidates.append({
+            "ticker": symbol,
+            "source": "nobitex",
+            "market_type": "futures",
+            "timeframe": timeframe,
+            "risk_profile": risk_profile,
+            "strategy": strategy,
+            "direction": direction,
+            "confidence": confidence,
+            "confidence_tier": result.get("confidence_tier"),
+            "price": float(price),
+            "stop_loss": float(stop_loss),
+            "take_profit": float(take_profit),
+            "take_profit_levels": result.get("tp_levels"),
+            "rr_net": float(rr_net),
+            "fee_pct": result.get("fee_pct"),
+            "fee_ratio": result.get("fee_ratio"),
+            "breakeven_pct": result.get("breakeven_pct"),
+            "execution_cost": result.get("execution_cost"),
+            "regime": result.get("regime"),
+            "consensus": result.get("consensus"),
+            "multi_tf_ok": result.get("multi_tf_ok"),
+            "analyzer_version": result.get("analyzer_version"),
+            "analysis_fingerprint": result.get("fingerprint"),
+            "is_worthwhile": True,
+            "timeframe_viable": result.get("timeframe_viable"),
+            # Candidate means passed analyzer-level checks only. It is not
+            # authorization to send an order.
+            "execution_authorized": False,
+        })
+
+    return {
+        "ticker": symbol,
+        "source": "nobitex",
+        "market_type": "futures",
+        "risk_profile": risk_profile,
+        "strategy": strategy,
+        "requested_timeframes": tfs,
+        "candidate_count": len(candidates),
+        "candidates": candidates,
+        "rejected": rejected,
+        "execution_authorized": False,
+        "note": (
+            "Existing Trademun analyzer output only. Exchange contract limits, "
+            "account permissions, live spread/liquidity, margin, funding, and "
+            "portfolio risk must pass separate checks before any order."
+        ),
+    }

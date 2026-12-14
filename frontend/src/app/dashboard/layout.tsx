@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "داشبورد کاربری",
-  robots: { index: false, follow: false },
+  // Keep private account pages out of search while allowing crawlers to follow public links.
+  robots: {
+    index: false,
+    follow: true,
+    googleBot: { index: false, follow: true },
+  },
 };
 
 export default function DashboardLayout({

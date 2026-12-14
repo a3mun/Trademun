@@ -33,22 +33,22 @@ class TestFeeRates:
         for src in ACTIVE_SOURCES:
             assert src in EXCHANGE_FEES, f"{src} نرخ کارمزد ندارد"
 
-    @pytest.mark.skip(reason="pre-existing: EXCHANGE_FEES structure")
     def test_typical_rate_is_maker_plus_taker(self):
         """حالت رایج: ورود limit، خروج market"""
         rate = get_fee_rate("nobitex")
-        expected = EXCHANGE_FEES["nobitex"]["maker"] + EXCHANGE_FEES["nobitex"]["taker"]
+        table = EXCHANGE_FEES["nobitex"]["spot_usdt"]
+        expected = table["maker"] + table["taker"]
         assert rate == pytest.approx(expected)
 
-    @pytest.mark.skip(reason="pre-existing: EXCHANGE_FEES structure")
     def test_worst_and_best_modes(self):
         worst = get_fee_rate("nobitex", "worst")
         best = get_fee_rate("nobitex", "best")
         typical = get_fee_rate("nobitex", "typical")
+        table = EXCHANGE_FEES["nobitex"]["spot_usdt"]
 
         assert best < typical < worst
-        assert worst == pytest.approx(EXCHANGE_FEES["nobitex"]["taker"] * 2)
-        assert best == pytest.approx(EXCHANGE_FEES["nobitex"]["maker"] * 2)
+        assert worst == pytest.approx(table["taker"] * 2)
+        assert best == pytest.approx(table["maker"] * 2)
 
     def test_unknown_source_uses_default(self):
         rate = get_fee_rate("ناشناخته")
@@ -61,7 +61,6 @@ class TestFeeRates:
             rate = get_fee_rate(src, "worst")
             assert 0.001 < rate < 0.01, f"{src}: {rate}"
 
-    @pytest.mark.skip(reason="pre-existing: EXCHANGE_FEES structure")
     def test_fee_info_shape(self):
         info = get_fee_info("nobitex")
         for key in (
@@ -72,7 +71,7 @@ class TestFeeRates:
             "round_trip_worst_pct",
         ):
             assert key in info
-        assert info["round_trip_typical_pct"] == pytest.approx(0.4)
+        assert info["round_trip_typical_pct"] == pytest.approx(0.23)
 
 
 # ═══════════════════════════════════════════════════════════

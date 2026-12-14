@@ -1,0 +1,3155 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  FileText,
+  AlertTriangle,
+  CheckCircle2,
+  CircleHelp,
+  KeyRound,
+  Loader2,
+  LockKeyhole,
+  RefreshCw,
+  Settings2,
+  Save,
+  ShieldCheck,
+  Unplug,
+  Wallet,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { getToken } from "@/lib/auth";
+import { NobitexOpportunityPreferences } from "./NobitexOpportunityPreferences";
+
+type Connection = {
+  connected: boolean;
+  provider?: string;
+  status?: string;
+  public_key_masked?: string | null;
+  key_fingerprint?: string | null;
+  permissions?: string[];
+  last_verified_at?: string | null;
+};
+
+type WalletTransferRow = {
+  id: number;
+  currency: string;
+  amount: string;
+  source_wallet: "spot" | "margin";
+  destination_wallet: "spot" | "margin";
+  status: string;
+  error_code: string | null;
+  exchange_transfer_id: string | null;
+  reconciled: boolean;
+  created_at: string | null;
+};
+
+type WalletRow = {
+  currency: string;
+  type: "spot" | "margin";
+  active_balance: string | null;
+  blocked_balance: string | null;
+  total_balance: string | null;
+  value_toman: string;
+  unit_label: string;
+  display_active_balance: string | null;
+  display_blocked_balance: string | null;
+  display_total_balance: string | null;
+};
+
+type WalletTotals = { spot: string; margin: string; total: string; valuation_complete: string };
+type WalletTotalsUsdt = { spot_active_usdt: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; total_usdt: string | null; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
+type AccountValueChange = {
+  available: boolean;
+  reason?: string | null;
+  daily_change_toman?: string | null;
+  daily_change_percent?: string | null;
+  baseline_at?: string | null;
+  latest_at?: string | null;
+  is_profit: false;
+};
+
+type MarginPositionRow = {
+  id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
+  collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
+  liquidationPrice?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null;
+  extensionFee?: string | null; openedAt?: string | null; expirationDate?: string | null;
+};
+
+type PaperSession = {
+  id: number;
+  status: "active" | "stopped";
+  selected_account_mode?: "paper" | "main";
+  paper_auto_entry_enabled?: boolean;
+  initial_equity: string;
+  current_equity: string;
+  realized_pnl: string;
+  unrealized_pnl: string;
+  equity_currency: "USDT";
+  started_at?: string | null;
+  stopped_at?: string | null;
+  capital_source?: { mode?: string; wallet_percentage?: string; wallet_active_balance_usdt?: string; margin_wallet_active_balance_usdt?: string; snapshot_at?: string };
+  execution_authorized: false;
+};
+
+type PaperPositionRow = {
+  id: number;
+  symbol: string;
+  timeframe: string;
+  side: string;
+  status: string;
+  realized_pnl: string;
+  unrealized_pnl: string;
+  net_equity_pnl: string;
+  opened_at?: string | null;
+  closed_at?: string | null;
+  entry_price?: string | null;
+  stop_loss?: string | null;
+  remaining_quantity?: string | null;
+  margin_usdt?: string | null;
+  leverage?: string | null;
+  take_profits?: string[];
+  breakeven_activated?: boolean;
+  live_mark_price?: string | null;
+  live_mark_at?: string | null;
+  live_mark_source?: "nobitex_websocket" | null;
+  live_unrealized_pnl_estimate?: string | null;
+  live_net_equity_pnl_estimate?: string | null;
+};
+
+type PaperEventRow = {
+  id: number;
+  position_id: number | null;
+  event_type: string;
+  payload: Record<string, unknown>;
+  created_at: string | null;
+};
+
+type PaperCostLedgerEvent = {
+  id: number;
+  position_id: number | null;
+  event_kind: "evidence_snapshot" | "verified_charge";
+  cost_type: string;
+  amount: string | null;
+  currency: string | null;
+  source: string;
+  verification_reference: string | null;
+  occurred_at: string | null;
+  observed_at: string | null;
+  evidence: Record<string, unknown>;
+  created_at: string | null;
+};
+type PaperCostLedgerSummary = {
+  returned_count: number;
+  snapshot_count: number;
+  charge_count: number;
+  has_verified_charge_records: boolean;
+  reconciliation_required: boolean;
+};
+
+type PaperDailyRiskStatus = {
+  available: boolean;
+  tehran_date: string;
+  daily_start_equity_usdt: string | null;
+  current_equity_usdt: string;
+  daily_change_usdt: string | null;
+  daily_change_pct: string | null;
+  daily_loss_pct: string | null;
+  paper_kill_switch_active: boolean;
+  paper_auto_entry_enabled: boolean;
+  paper_position_worker_enabled: boolean;
+  paper_auto_entry_worker_enabled: boolean;
+};
+
+type PaperExecutionCosts = {
+  fee_rate: string;
+  exit_slippage_rate: string;
+  renewal_fee_per_candle: "0";
+  cost_source: "user_estimate";
+  user_confirmed: true;
+  execution_authorized: false;
+};
+type PaperExecutionCostDraft = {
+  fee_pct: string;
+  exit_slippage_pct: string;
+};
+
+type PaperRiskSettings = {
+  risk_profile: "conservative" | "aggressive" | "high_leverage";
+  allocation_usdt: string;
+  max_margin_per_trade_usdt: string;
+  max_margin_per_trade_pct: string;
+  max_margin_per_trade_mode: "percentage" | "fixed";
+  risk_per_trade_pct: string;
+  max_daily_loss_pct: string;
+  max_concurrent_positions: number;
+  max_daily_trades: number;
+  max_leverage: number;
+  risk_acknowledged: boolean;
+  risk_disclaimer_accepted: boolean;
+  move_stop_to_breakeven_after_tp1: boolean;
+  enabled: false;
+  execution_authorized: false;
+};
+type PaperRiskDraft = Omit<PaperRiskSettings, "enabled" | "execution_authorized">;
+type PaperRiskPreview = {
+  notional_usdt: string;
+  margin_required_usdt: string;
+  quantity: string;
+  risk_budget_usdt: string;
+  estimated_stop_loss_usdt: string;
+  execution_ready: false;
+  position_created: false;
+  execution_authorized: false;
+};
+
+type PaperReport = {
+  closed_trades: number;
+  open_positions: number;
+  wins: number;
+  losses: number;
+  win_rate_pct: string | null;
+  net_closed_pnl: string;
+  expectancy_per_closed_trade: string | null;
+  profit_factor: string | null;
+  max_drawdown_usdt: string;
+  max_drawdown_pct: string;
+  simulated_fill_fees: string;
+  simulated_fill_slippage: string;
+  execution_authorized: false;
+};
+
+type PaperOpportunity = {
+  ticker: string;
+  market_symbol: string;
+  timeframe: string;
+  direction: "long" | "short";
+  regime: string;
+  strategy: string;
+  risk_profile: string;
+  confidence: number;
+  price: number;
+  stop_loss: number;
+  take_profit: number;
+  rr_net: number;
+  screening_score: number | null;
+  screening_reasons?: string[];
+  historical_evidence: {
+    match_level: string;
+    sample_sufficient: boolean;
+    used_for_blocking: boolean;
+    signals: number;
+    decided: number;
+    win_rate_pct: number | null;
+    signal_success_rate_pct: number | null;
+    avg_planned_rr_net: number | null;
+    realized_net_r_sample: number;
+    net_expectancy_r: number | null;
+    profit_factor: number | null;
+    max_drawdown_r: number | null;
+    shrunk_signal_success_rate_pct: number | null;
+  };
+  execution_authorized: false;
+};
+type PaperOpportunityResult = {
+  ranked_candidates: PaperOpportunity[];
+  blocked_candidates: PaperOpportunity[];
+  candidate_count: number;
+  screenable_count: number;
+  blocked_count: number;
+  analysis_errors: { symbol: string; reason: string }[];
+  analysis_attempt_count: number;
+  historical_sample_size: number;
+  historical_requested_sample_size: number;
+  historical_benchmark_source: "production_server" | "local_database" | "local_fallback";
+  cached?: boolean;
+  scan_at?: string;
+  analysis_configuration: {
+    provider: string; requested_source: string; market_type: string;
+    risk_profile: string; strategy: string; symbols: string[];
+    analyzer_timeframes: string[]; execution_mode: string;
+  };
+  analysis_diagnostics: {
+    symbol: string;
+    timeframe: string;
+    reason: string;
+    engine?: {
+      direction?: string | null;
+      signal?: string | null;
+      score?: number;
+      adx?: number;
+      votes_long?: number;
+      votes_short?: number;
+      votes_neutral?: number;
+      required_votes?: number;
+      adx_ok?: boolean;
+      ticker?: string; timeframe?: string; source?: string;
+      source_requested?: string; source_used?: string; market_type?: string;
+      risk_profile?: string; strategy?: string; strategy_used?: string;
+      is_fallback?: boolean; analysis_result_missing?: boolean;
+      explanation?: string;
+      engine_reasons?: string[];
+    };
+  }[];
+  execution_authorized: false;
+};
+
+type MarginMarketRow = {
+  symbol: string;
+  market_supported: boolean;
+  market_active?: boolean | null;
+  buy_enabled?: boolean | null;
+  sell_enabled?: boolean | null;
+  max_leverage?: string | null;
+  daily_position_fee_rate?: string | null;
+  buy_position_fee_rate?: string | null;
+  sell_position_fee_rate?: string | null;
+  pool_status?: "active" | "active_capacity_unknown" | "exhausted" | "inactive" | "unknown";
+  pool_available_capacity?: string | null;
+  matching_pool_count?: number;
+  public_market_gate_passed?: boolean;
+  execution_authorized?: boolean;
+};
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
+function normalizeUsdtAmount(raw: string): string | null {
+  const digits = raw
+    .trim()
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const normalized = digits
+    .replace(/[٬,]/g, "")
+    .replace(/٫/g, ".")
+    .replace(/\s/g, "");
+  if (!/^\d{1,12}(\.\d{1,8})?$/.test(normalized)) return null;
+  const numeric = Number(normalized);
+  return Number.isFinite(numeric) && numeric > 0 ? normalized : null;
+}
+
+function normalizeRatePercent(raw: string, maximum: number): string | null {
+  const digits = raw.trim()
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const normalized = digits.replace(/[٬,]/g, "").replace(/٫/g, ".").replace(/\s/g, "");
+  if (!/^\d{1,2}(\.\d{1,6})?$/.test(normalized)) return null;
+  const number = Number(normalized);
+  return Number.isFinite(number) && number >= 0 && number <= maximum ? normalized : null;
+}
+
+function percentToRate(percent: string): string {
+  return (Number(percent) / 100).toFixed(10).replace(/\.?0+$/, "") || "0";
+}
+
+function displayDailyRate(rate: string | null | undefined): string {
+  if (rate === null || rate === undefined || rate.trim() === "") return "نامشخص";
+  const value = Number(rate);
+  if (!Number.isFinite(value) || value < 0) return "نامشخص";
+  return `${(value * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
+}
+
+function errorText(detail: unknown): string {
+  const code = typeof detail === "string" ? detail : "";
+  const messages: Record<string, string> = {
+    nobitex_not_connected: "ابتدا حساب نوبیتکس را متصل کنید.",
+    invalid_public_key: "کلید عمومی معتبر نیست.",
+    private_key_required: "کلید خصوصی الزامی است.",
+    nobitex_private_key_invalid: "قالب کلید خصوصی معتبر نیست.",
+    nobitex_private_key_missing: "کلید اتصال کامل نیست؛ دوباره اتصال نوبیتکس را ثبت کنید.",
+    nobitex_connection_failed: "اتصال به نوبیتکس برقرار نشد؛ وضعیت اتصال را بررسی کنید.",
+    nobitex_ed25519_private_key_must_be_32_bytes: "طول کلید خصوصی با قالب Ed25519 سازگار نیست.",
+    nobitex_request_timeout: "پاسخ نوبیتکس در زمان مقرر دریافت نشد.",
+    nobitex_network_error: "ارتباط با نوبیتکس برقرار نشد.",
+    nobitex_invalid_json_response: "پاسخ دریافتی از نوبیتکس معتبر نیست.",
+    invalid_permissions: "مجوز انتخاب‌شده معتبر نیست.",
+    read_permission_required: "کلید API باید مجوز فقط‌خواندنی READ داشته باشد.",
+    unsupported_permission_requested: "در این مرحله فقط مجوز READ پشتیبانی می‌شود.",
+    credential_encryption_not_configured: "رمزنگاری امن در سرور هنوز پیکربندی نشده است.",
+    credential_encryption_unavailable: "سرویس رمزنگاری موقتاً در دسترس نیست.",
+    credential_decryption_failed: "اطلاعات اتصال قابل خواندن نیست؛ اتصال نوبیتکس را دوباره ثبت کنید.",
+    nobitex_key_verification_failed: "اعتبارسنجی کلید نوبیتکس ناموفق بود.",
+    nobitex_request_rejected: "نوبیتکس درخواست را نپذیرفت؛ کلید و دسترسی آن را بررسی کنید.",
+    paper_candidate_not_available: "در بررسی تازه، برای این نماد و بازه زمانی سیگنال قابل ثبت پیدا نشد.",
+    paper_account_mode_inactive: "حساب دمو فعال نیست؛ برای ثبت موقعیت، حساب دمو را انتخاب کنید.",
+    invalid_max_margin_per_trade_mode: "روش تعیین مارجین هر معامله معتبر نیست.",
+    paper_market_not_publicly_available: "وضعیت عمومی بازار برای ثبت موقعیت تأیید نشد؛ اطلاعات بازار را تازه‌سازی کنید.",
+    paper_market_not_listed: "این نماد در فهرست بازارهای تعهدی نوبیتکس وجود ندارد.",
+    paper_market_inactive: "بازار این نماد در نوبیتکس غیرفعال است.",
+    paper_market_status_unknown: "وضعیت فعال بودن این بازار از نوبیتکس تأیید نشد.",
+    exceeds_nobitex_max_leverage: "اهرم درخواستی از سقف عمومی نوبیتکس بیشتر است.",
+    exceeds_nobitex_market_max_leverage: "اهرم انتخابی از سقف مجاز همین نماد در نوبیتکس بیشتر است.",
+    market_side_disabled: "جهت خرید یا فروش انتخاب‌شده در این بازار غیرفعال است.",
+    requested_leverage_exceeds_user_limit: "اهرم انتخابی از سقفی که در تنظیمات ریسک تعیین کرده‌اید بیشتر است.",
+    high_leverage_acknowledgement_required: "برای اهرم بالاتر از 5 برابر، پذیرش جداگانه ریسک الزامی است.",
+    paper_orderbook_snapshot_stale: "اطلاعات سفارش‌های بازار به‌روز نیست؛ دوباره تلاش کنید.",
+    insufficient_orderbook_depth: "تعداد سفارش‌های موجود برای مبلغ انتخاب‌شده کافی نیست.",
+    paper_execution_cost_profile_required: "ابتدا برآورد کارمزد و اختلاف احتمالی قیمت را در تنظیمات ذخیره کنید.",
+    paper_execution_cost_profile_invalid: "مقادیر هزینه‌های معامله معتبر نیستند؛ آن‌ها را بررسی کنید.",
+    paper_risk_settings_required: "ابتدا محدودیت‌های سرمایه و زیان را ذخیره کنید.",
+    paper_risk_settings_invalid: "محدودیت‌های سرمایه و زیان معتبر نیستند؛ مقادیر را بررسی کنید.",
+    aggregate_open_risk_exceeds_daily_loss_limit: "با این تعداد معامله، مجموع زیان احتمالی از سقف روزانه بیشتر می‌شود؛ درصد زیان هر معامله یا تعداد معاملات باز را کاهش دهید.",
+    allocation_exceeds_paper_equity: "بودجه معاملات نمی‌تواند از سرمایه اولیه حساب دمو بیشتر باشد. برای افزایش سرمایه اولیه، پس از بستن همه معاملات حساب را متوقف و حساب تازه‌ای ایجاد کنید.",
+    per_trade_margin_exceeds_allocation: "مبلغ کنارگذاشته‌شده برای هر معامله از بودجه معاملات بیشتر است؛ درصد آن را کاهش دهید.",
+    per_trade_margin_pct_out_of_range: "سهم سرمایه هر معامله باید بین 0.1 تا 100 درصد باشد.",
+    risk_per_trade_out_of_range: "ریسک هر معامله باید بین 0.1 تا 2 درصد باشد.",
+    daily_loss_limit_out_of_range: "حداکثر زیان روزانه باید بین 0.5 تا 10 درصد سرمایه باشد.",
+    leverage_outside_risk_profile: "اهرم انتخاب‌شده با پروفایل ریسک سازگار نیست؛ پروفایل یا اهرم را تغییر دهید.",
+    invalid_risk_profile: "پروفایل ریسک معتبر نیست.",
+    invalid_allocation_usdt: "سرمایه اختصاصی باید عددی مثبت و معتبر باشد.",
+    invalid_max_margin_per_trade_pct: "درصد مارجین هر معامله معتبر نیست.",
+    invalid_risk_per_trade_pct: "درصد زیان هر معامله معتبر نیست.",
+    invalid_max_daily_loss_pct: "درصد حد زیان روزانه معتبر نیست.",
+    invalid_max_leverage: "اهرم انتخاب‌شده معتبر نیست.",
+    invalid_breakeven_stop_setting: "تنظیم انتقال حد ضرر معتبر نیست.",
+    concurrent_position_limit_out_of_range: "حداکثر معاملات باز باید بین 1 تا 5 باشد.",
+    daily_trade_limit_out_of_range: "حداکثر ورود روزانه باید بین 1 تا 20 باشد.",
+    trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک اختصاصی ربات لازم است.",
+    trading_bot_addon_required: "اشتراک یک‌ماهه ربات برای حساب شما فعال نیست.",
+    invalid_wallet_percentage: "درصد واردشده معتبر نیست؛ عددی بین 0.1 تا 100 وارد کنید.",
+    wallet_percentage_out_of_range: "درصد سرمایه باید بین 0.1 تا 100 باشد.",
+    margin_wallet_usdt_valuation_incomplete: "ارزش موجودی قابل استفاده نوبیتکس کامل دریافت نشد؛ موجودی را تازه‌سازی کنید یا مبلغ ثابت وارد کنید.",
+    wallet_available_equity_zero: "موجودی قابل استفاده برای ساخت حساب دمو کافی نیست.",
+    wallet_equity_out_of_range: "مبلغ محاسبه‌شده خارج از محدوده مجاز است.",
+    wallet_available_equity_below_precision: "مبلغ محاسبه‌شده بسیار کم است؛ درصد بیشتری انتخاب کنید.",
+    paper_session_creation_failed: "ساخت حساب دمو در سرور انجام نشد؛ کمی بعد دوباره تلاش کنید.",
+    active_paper_session_exists: "یک حساب دمو فعال دارید؛ برای تغییر سرمایه ابتدا آن را متوقف کنید.",
+    active_paper_session_required: "ابتدا یک حساب دمو فعال ایجاد کنید.",
+    initial_equity_required: "مبلغ سرمایه اولیه را وارد کنید.",
+    invalid_initial_equity: "سرمایه اولیه باید عددی مثبت و معتبر باشد.",
+    paper_provider_not_enabled: "این روش اتصال در حال حاضر پشتیبانی نمی‌شود.",
+    paper_user_not_found: "حساب کاربری پیدا نشد؛ دوباره وارد شوید.",
+    paper_session_not_active: "این حساب دمو فعال نیست؛ صفحه را تازه‌سازی کنید.",
+    paper_session_config_invalid: "تنظیمات حساب دمو معتبر نیست؛ صفحه را تازه‌سازی کنید.",
+    no_required_favourite_margin_markets_available: "در حال حاضر هیچ‌یک از نمادهای اصلی تریدمون در بازار تعهدی فعال نوبیتکس قابل بررسی نیست.",
+    required_favourite_margin_markets_unavailable: "یک یا چند نماد اصلی فعلاً در دسترس نیستند؛ فهرست بازارها را تازه‌سازی کنید.",
+    nobitex_market_universe_unavailable: "دریافت فهرست بازارهای تعهدی نوبیتکس موقتاً ممکن نیست؛ کمی بعد دوباره تلاش کنید.",
+    nobitex_market_catalog_unavailable: "اطلاعات بازارهای تعهدی نوبیتکس کامل نیست؛ فرصت‌ها فعلاً قابل بررسی نیستند.",
+    wallet_snapshot_unavailable: "دریافت موجودی کیف‌پول ناموفق بود؛ اتصال نوبیتکس را تازه‌سازی کنید و دوباره تلاش کنید.",
+    nobitex_api_key_invalid: "کلید اتصال نوبیتکس معتبر نیست یا دسترسی خواندن موجودی ندارد.",
+    wallet_balance_unavailable: "دریافت موجودی کیف‌پول ممکن نشد؛ اتصال نوبیتکس را بررسی کنید.",
+    position_snapshot_unavailable: "دریافت موقعیت‌های تعهدی از نوبیتکس ناموفق بود؛ دوباره تلاش کنید.",
+    nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
+    paper_entry_kill_switch_active: "کلید توقف ورودهای دمو فعال است.",
+    paper_entry_unexpected_failure: "ثبت موقعیت به‌دلیل خطای داخلی سرور کامل نشد؛ این خطا به‌معنی خرابی اتصال نوبیتکس نیست. زمان خطا را ثبت کنید و در صورت تکرار برای پشتیبانی بفرستید.",
+    paper_daily_risk_baseline_unavailable: "مبنای محاسبه ریسک روزانه در دسترس نیست؛ اطلاعات حساب دمو را تازه‌سازی کنید.",
+    paper_session_mode_not_safe: "حساب دمو در حالت ایمن نیست؛ پیش از ثبت موقعیت، وضعیت حساب را بررسی کنید.",
+    paper_symbol_not_selected: "این نماد در فهرست نمادهای مجاز حساب انتخاب نشده است.",
+    paper_timeframe_not_selected: "این تایم‌فریم در تنظیمات پایش بازار انتخاب نشده است.",
+    paper_candidate_direction_invalid: "جهت سیگنال برای ثبت موقعیت معتبر نیست.",
+    paper_direction_preference_invalid: "تنظیم جهت‌های مجاز معامله معتبر نیست.",
+    paper_direction_not_selected: "این جهت معامله در تنظیمات حساب مجاز نیست.",
+    paper_position_size_too_small: "حجم محاسبه‌شده از حداقل مقدار قابل شبیه‌سازی کمتر است؛ مارجین یا درصد تخصیص را بازبینی کنید.",
+    paper_take_profit_ladder_unavailable: "اهداف سود معتبر برای این سیگنال در دسترس نیستند.",
+    paper_depth_fill_reconciliation_failed: "قیمت و عمق سفارش در لحظه ثبت با هم سازگار نبودند؛ بازار را دوباره بررسی کنید.",
+    paper_equity_unavailable: "ارزش جاری حساب دمو در دسترس نیست.",
+    daily_loss_baseline_unavailable: "مبنای محاسبه زیان روزانه در دسترس نیست؛ کمی بعد دوباره تلاش کنید.",
+    paper_auto_entry_active_manual_entry_blocked: "ورود خودکار فعال است؛ ابتدا آن را متوقف کنید تا ثبت دستی دوباره فعال شود.",
+    paper_auto_entry_no_candidate: "در این چرخه فرصت واجد شرایط مطابق تنظیمات حساب پیدا نشد.",
+    paper_bot_subscription_inactive: "اشتراک ربات فعال نیست؛ ورود خودکار برای این حساب متوقف شده است.",
+    paper_position_worker_not_enabled: "مدیر اجرای دمو موقعیت‌ها را در محیط محلی فعال نکرده است.",
+    paper_auto_entry_worker_not_enabled: "Worker ورود خودکار در محیط محلی فعال نیست.",
+    paper_opportunity_scan_worker_not_enabled: "سرویس پایش خودکار فرصت‌ها در این محیط فعال نیست؛ برای فعال‌سازی باید Worker پایش سرور روشن باشد.",
+    paper_kill_switch_active: "ابتدا کلید توقف ورودهای جدید را بردارید.",
+    paper_auto_entry_prerequisites_invalid: "تنظیمات ریسک، هزینه یا فهرست نمادهای مجاز کامل و معتبر نیست.",
+    paper_position_already_open: "برای این نماد یک موقعیت دمو باز دارید؛ ابتدا همان موقعیت را ببندید.",
+    stop_loss_geometry_invalid: "حد ضرر این سیگنال نسبت به جهت و قیمت ورود معتبر نیست؛ این فرصت برای ثبت کنار گذاشته شد.",
+    paper_position_not_open: "این موقعیت قبلاً بسته شده یا دیگر باز نیست.",
+    paper_close_orderbook_depth_unavailable: "برای بستن موقعیت، عمق سفارش کافی در دسترس نیست.",
+
+  };
+  if (code.startsWith("paper_entry_blocked:")) {
+    const reasonMessages: Record<string, string> = {
+      paper_allocation_exceeded: "مجموع مارجین موقعیت‌های باز و موقعیت جدید از بودجه تخصیص‌یافته بیشتر می‌شود.",
+      allocation_exceeded: "مجموع مارجین موقعیت‌های باز و موقعیت جدید از بودجه تخصیص‌یافته بیشتر می‌شود.",
+      paper_equity_insufficient: "موجودی جاری برای مارجین موقعیت جدید کافی نیست.",
+      available_equity: "موجودی جاری برای مارجین موقعیت جدید کافی نیست.",
+      per_trade_margin_exceeded: "مارجین پیشنهادی از سقف هر معامله بیشتر است.",
+      concurrent_position_limit_reached: "سقف موقعیت‌های هم‌زمان حساب تکمیل شده است؛ سقف را در تنظیمات افزایش دهید یا یکی از موقعیت‌های باز را ببندید.",
+      daily_trade_limit_reached: "سقف تعداد ورود روزانه تکمیل شده است.",
+      daily_loss_limit_reached: "حداکثر زیان روزانه حساب فعال شده است.",
+      requested_leverage_exceeds_user_limit: "اهرم درخواستی از سقف مجاز حساب بیشتر است.",
+      leverage: "اهرم درخواستی از سقف مجاز حساب بیشتر است.",
+      mandatory_stop_loss_missing: "حد ضرر معتبر برای این موقعیت وجود ندارد.",
+      stop_loss: "حد ضرر معتبر برای این موقعیت وجود ندارد.",
+      market_data_not_fresh: "داده بازار به‌روز نیست.",
+      market_data: "داده بازار به‌روز نیست.",
+      market_not_enabled: "بازار در حال حاضر برای این جهت فعال نیست.",
+      market_status: "بازار در حال حاضر برای این جهت فعال نیست.",
+      paper_entry_kill_switch_active: "کلید توقف ورودهای جدید فعال است.",
+      kill_switch: "کلید توقف ورودهای جدید فعال است.",
+    };
+    const reasons = code.slice("paper_entry_blocked:".length).split(",")
+      .map((reason) => reasonMessages[reason] || reason)
+      .filter(Boolean);
+    return reasons.length
+      ? "ثبت موقعیت انجام نشد: " + reasons.join("؛ ")
+      : "ثبت موقعیت با محدودیت‌های فعلی حساب امکان‌پذیر نیست؛ تنظیمات ریسک را بررسی کنید.";
+  }
+  if (code.startsWith("تعداد درخواست زیاد است")) {
+    return `${code}؛ برای اسکن بعدی تا پایان زمان اعلام‌شده صبر کنید.`;
+  }
+  return messages[code] || "عملیات کامل نشد؛ این خطا لزوماً مربوط به اتصال نوبیتکس نیست. چند لحظه بعد دوباره تلاش کنید و در صورت تکرار، زمان خطا را برای پشتیبانی ثبت کنید.";
+}
+
+
+function analysisReasonLabel(reason: string): string {
+  const labels: Record<string, string> = {
+    analysis_unavailable: "تحلیل یا داده این بازه در دسترس نبود",
+    wrong_source: "داده از منبع درخواستی نوبیتکس نبود",
+    fallback_data: "داده جایگزین استفاده شده بود و پذیرفته نشد",
+    invalid_confidence: "مقدار اطمینان تحلیل معتبر نبود",
+    no_directional_signal: "سیگنال جهت‌دار خرید یا فروش وجود نداشت",
+    not_worthwhile_after_costs: "نسبت فرصت پس از هزینه‌ها مناسب نبود",
+    timeframe_not_viable: "تایم‌فریم از فیلتر اعتبار عبور نکرد",
+    invalid_trade_levels: "قیمت ورود، حدضرر یا هدف معتبر نبود",
+    non_positive_net_rr: "نسبت سود به زیان خالص مثبت نبود",
+    invalid_long_geometry: "چیدمان قیمت ورود، حدضرر و هدف برای خرید نامعتبر بود",
+    invalid_short_geometry: "چیدمان قیمت ورود، حدضرر و هدف برای فروش نامعتبر بود",
+  };
+  return labels[reason] || reason;
+}
+
+
+function historicalMatchLabel(level: string): string {
+  const labels: Record<string, string> = {
+    exact: "تطبیق دقیق نماد، تایم‌فریم، اطمینان، جهت و رژیم",
+    symbol_timeframe_confidence_direction_regime: "نماد، تایم‌فریم، اطمینان، جهت و رژیم",
+    symbol_timeframe_confidence: "نماد، تایم‌فریم و اطمینان",
+    symbol_timeframe: "نماد و تایم‌فریم",
+    timeframe_confidence: "تایم‌فریم و اطمینان",
+    timeframe: "تایم‌فریم",
+    strategy: "استراتژی",
+    overall: "آمار کلی",
+    unavailable: "بدون سابقه هم‌گروه",
+  };
+  return labels[level] || "گروه عمومی";
+}
+
+
+function screeningReasonLabel(reason: string): string {
+  const labels: Record<string, string> = {
+    insufficient_historical_sample: "کمتر از 20 سیگنال تاریخی هم‌گروه",
+    insufficient_realized_outcome_sample: "کمتر از 20 نتیجه تحقق‌یافته معتبر",
+    historical_net_expectancy_unavailable: "امید ریاضی خالص تاریخی موجود نیست",
+    historical_net_expectancy_not_positive: "امید ریاضی خالص تاریخی مثبت نیست",
+    historical_profit_factor_unavailable: "ضریب سودآوری تاریخی موجود نیست",
+    historical_profit_factor_below_threshold: "نسبت سود به زیان تاریخی کمتر از 1 است",
+    historical_drawdown_unavailable: "داده افت سرمایه تاریخی موجود نیست",
+    historical_win_rate_unavailable: "نرخ برد تاریخی موجود نیست",
+    historical_win_rate_below_threshold: "نرخ برد تاریخی کمتر از حداقل 50٪ است",
+    candidate_net_rr_below_threshold: "نسبت سود به زیان خالص کمتر از 1 است",
+    historical_planned_rr_unavailable: "نسبت سود به زیان تاریخی موجود نیست",
+    historical_planned_rr_below_threshold: "نسبت سود به زیان تاریخی کمتر از 1 است",
+    candidate_direction_unavailable: "جهت معامله مشخص نیست",
+    candidate_regime_unavailable: "رژیم بازار مشخص نیست",
+    candidate_strategy_unavailable: "استراتژی تحلیل مشخص نیست",
+    candidate_risk_profile_unavailable: "پروفایل ریسک مشخص نیست",
+  };
+  return labels[reason] || reason;
+}
+
+function displayAmount(value: string | null, maxFractionDigits = 3): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const normalized = value.trim();
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return "—";
+  const negative = normalized.startsWith("-");
+  const unsigned = negative ? normalized.slice(1) : normalized;
+  const [rawInteger, rawFraction = ""] = unsigned.split(".");
+  const digits = Math.max(0, Math.min(6, maxFractionDigits));
+  let integer = rawInteger || "0";
+  let fraction = rawFraction.slice(0, digits).padEnd(digits, "0");
+  if (rawFraction.length > digits && rawFraction[digits] >= "5") {
+    const scaled = (integer + fraction).split("");
+    let carry = 1;
+    for (let index = scaled.length - 1; index >= 0 && carry; index -= 1) {
+      const next = Number(scaled[index]) + carry;
+      scaled[index] = String(next % 10);
+      carry = next >= 10 ? 1 : 0;
+    }
+    if (carry) scaled.unshift("1");
+    const rounded = scaled.join("");
+    integer = digits ? rounded.slice(0, -digits) || "0" : rounded;
+    fraction = digits ? rounded.slice(-digits).padStart(digits, "0") : "";
+  }
+  integer = integer.replace(/^0+(?=\d)/, "");
+  fraction = fraction.replace(/0+$/, "");
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${negative && (integer !== "0" || fraction) ? "-" : ""}${grouped}${fraction ? `.${fraction}` : ""}`;
+}
+
+function pnlToneClass(value: string | null | undefined): string {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount === 0) return "text-slate-200";
+  return amount > 0 ? "text-emerald-300" : "text-rose-300";
+}
+
+function displayPnl(value: string | null | undefined, maxFractionDigits = 3): string {
+  const formatted = displayAmount(value ?? null, maxFractionDigits);
+  return Number(value) > 0 ? `+${formatted}` : formatted;
+}
+
+function WalletCard({ wallet }: { wallet: WalletRow }) {
+  return (
+    <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 sm:p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span className="font-mono text-sm font-bold uppercase text-white" dir="ltr">
+          {wallet.currency === "RLS" ? "تومان" : wallet.currency}
+        </span>
+        <span className={`rounded-full border px-2 py-1 text-xs font-bold ${wallet.type === "spot" ? "border-sky-400/20 bg-sky-400/10 text-sky-300" : "border-[#d6ad60]/20 bg-[#d6ad60]/10 text-[#e2c17e]"}`}>
+          {wallet.type === "spot" ? "اسپات" : "تعهدی"}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="min-w-0">
+          <p className="text-xs text-slate-400 sm:text-xs">موجودی آزاد</p>
+          <p className="mt-1 break-all text-xs font-semibold text-white sm:text-xs" dir="ltr">
+            {displayAmount(wallet.display_active_balance ?? wallet.active_balance, wallet.currency === "RLS" ? 0 : 3)}
+          </p>
+        </div>
+        <div className="min-w-0 border-x border-white/[0.07] px-1">
+          <p className="text-xs text-slate-400 sm:text-xs">مسدود</p>
+          <p className="mt-1 break-all text-xs font-semibold text-slate-300 sm:text-xs" dir="ltr">
+            {displayAmount(wallet.display_blocked_balance ?? wallet.blocked_balance, wallet.currency === "RLS" ? 0 : 3)}
+          </p>
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs text-slate-400 sm:text-xs">کل موجودی</p>
+          <p className="mt-1 break-all text-xs font-semibold text-[#e2c17e] sm:text-xs" dir="ltr">
+            {displayAmount(wallet.display_total_balance ?? wallet.total_balance, wallet.currency === "RLS" ? 0 : 3)}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2">
+        <span className="text-xs text-slate-400">ارزش تقریبی به تومان</span>
+        <span className="text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(wallet.value_toman, 0)} تومان</span>
+      </div>
+    </div>
+  );
+}
+
+export function TradingBotPanel() {
+  const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
+  const [settingsSubtab, setSettingsSubtab] = useState<"general" | "demo" | "main">("general");
+  const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
+  const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
+  const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
+
+  const [connection, setConnection] = useState<Connection | null>(null);
+  const [wallets, setWallets] = useState<WalletRow[]>([]);
+  const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
+  const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
+  const [walletSnapshotAt, setWalletSnapshotAt] = useState<string | null>(null);
+  const [accountValueChange, setAccountValueChange] = useState<AccountValueChange | null>(null);
+  const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
+  const [positions, setPositions] = useState<MarginPositionRow[]>([]);
+  const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
+  const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
+  const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
+  const [newOpportunityAlert, setNewOpportunityAlert] = useState<string | null>(null);
+  const paperEventSeen = useRef<{ sessionId: number | null; ids: Set<number> }>({ sessionId: null, ids: new Set() });
+  const [paperCostEvents, setPaperCostEvents] = useState<PaperCostLedgerEvent[]>([]);
+  const [paperCostEventsLoading, setPaperCostEventsLoading] = useState(false);
+  const [paperCostSummary, setPaperCostSummary] = useState<PaperCostLedgerSummary | null>(null);
+  const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
+  const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
+  const [paperBackgroundScanEnabled, setPaperBackgroundScanEnabled] = useState(false);
+  const [paperBackgroundScanWorkerEnabled, setPaperBackgroundScanWorkerEnabled] = useState(false);
+  const paperOpportunityScanAt = useRef<string | null>(null);
+  const [paperOpportunityLoading, setPaperOpportunityLoading] = useState(false);
+  const paperOpportunityRequest = useRef(false);
+  const [paperReportLoading, setPaperReportLoading] = useState(false);
+  const [paperEquity, setPaperEquity] = useState("1000");
+  const [paperEquityMode, setPaperEquityMode] = useState<"fixed" | "wallet_pct">("fixed");
+  const [paperWalletPercentage, setPaperWalletPercentage] = useState("50");
+  const [paperLoading, setPaperLoading] = useState(false);
+  const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
+  const [paperExecutionCosts, setPaperExecutionCosts] = useState<PaperExecutionCosts | null>(null);
+  const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "0.13", exit_slippage_pct: "0.05" });
+  const [paperExecutionCostSaving, setPaperExecutionCostSaving] = useState(false);
+  const [paperEntryLoading, setPaperEntryLoading] = useState<string | null>(null);
+  const [paperDailyRisk, setPaperDailyRisk] = useState<PaperDailyRiskStatus | null>(null);
+  const [paperKillSwitchSaving, setPaperKillSwitchSaving] = useState(false);
+  const [paperAutoEntrySaving, setPaperAutoEntrySaving] = useState(false);
+  const [paperCloseLoading, setPaperCloseLoading] = useState<number | null>(null);
+  const paperCloseRequests = useRef(new Set<number>());
+  const paperCloseIdempotencyKeys = useRef(new Map<number, string>());
+  const paperEntryRequests = useRef(new Set<string>());
+  const paperEntryIdempotencyKeys = useRef(new Map<string, string>());
+  const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
+  const [confirmation, setConfirmation] = useState<{ title: string; description: string; confirmLabel: string; onConfirm: () => Promise<void> } | null>(null);
+  const [confirmationLoading, setConfirmationLoading] = useState(false);
+  const [paperRiskSettingsPersisted, setPaperRiskSettingsPersisted] = useState(false);
+  const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
+    risk_profile: "conservative", allocation_usdt: "1000", max_margin_per_trade_usdt: "100", max_margin_per_trade_pct: "10", max_margin_per_trade_mode: "percentage",
+    risk_per_trade_pct: "0.5", max_daily_loss_pct: "3", max_concurrent_positions: 5,
+    max_daily_trades: 5, max_leverage: 3, risk_acknowledged: false, risk_disclaimer_accepted: false, move_stop_to_breakeven_after_tp1: true,
+  });
+  const [paperRiskSaving, setPaperRiskSaving] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [opportunitySave, setOpportunitySave] = useState<{ save: () => Promise<boolean>; reset: () => void; dirty: boolean; valid: boolean } | null>(null);
+  const [paperRiskPreview, setPaperRiskPreview] = useState<{ key: string; data: PaperRiskPreview } | null>(null);
+  const [paperRiskPreviewLoading, setPaperRiskPreviewLoading] = useState<string | null>(null);
+  const [publicKey, setPublicKey] = useState("");
+  const [privateKey, setPrivateKey] = useState("");
+  const [allowWalletTransfer, setAllowWalletTransfer] = useState(false);
+  const [transferAmount, setTransferAmount] = useState("");
+  const [transferSource, setTransferSource] = useState<"spot" | "margin">("spot");
+  const [transferConfirmed, setTransferConfirmed] = useState(false);
+  const [transferConfirmationPhrase, setTransferConfirmationPhrase] = useState("");
+  const [transferHistory, setTransferHistory] = useState<WalletTransferRow[]>([]);
+  const [transferEnabled, setTransferEnabled] = useState(false);
+  const [transferLoading, setTransferLoading] = useState(false);
+  const [transferHistoryLoading, setTransferHistoryLoading] = useState(false);
+  const [transferPendingReconciliation, setTransferPendingReconciliation] = useState(false);
+  const [transferIdempotencyKey, setTransferIdempotencyKey] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [connecting, setConnecting] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [marketLoading, setMarketLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const paperRiskDraftDirty = !paperRiskSettingsPersisted || !paperRiskSettings
+    || paperRiskDraft.risk_profile !== paperRiskSettings.risk_profile
+    || paperRiskDraft.allocation_usdt !== paperRiskSettings.allocation_usdt
+    || paperRiskDraft.max_margin_per_trade_usdt !== paperRiskSettings.max_margin_per_trade_usdt
+    || paperRiskDraft.max_margin_per_trade_pct !== paperRiskSettings.max_margin_per_trade_pct
+    || paperRiskDraft.max_margin_per_trade_mode !== paperRiskSettings.max_margin_per_trade_mode
+    || paperRiskDraft.risk_per_trade_pct !== paperRiskSettings.risk_per_trade_pct
+    || paperRiskDraft.max_daily_loss_pct !== paperRiskSettings.max_daily_loss_pct
+    || paperRiskDraft.max_concurrent_positions !== paperRiskSettings.max_concurrent_positions
+    || paperRiskDraft.max_daily_trades !== paperRiskSettings.max_daily_trades
+    || paperRiskDraft.max_leverage !== paperRiskSettings.max_leverage
+    || paperRiskDraft.risk_acknowledged !== paperRiskSettings.risk_acknowledged
+    || paperRiskDraft.risk_disclaimer_accepted !== paperRiskSettings.risk_disclaimer_accepted
+    || paperRiskDraft.move_stop_to_breakeven_after_tp1 !== paperRiskSettings.move_stop_to_breakeven_after_tp1;
+
+  const token = getToken();
+  // Stable identity prevents callback/effect churn and repeated API requests.
+  const authHeaders = useMemo(
+    (): Record<string, string> =>
+      token ? { Authorization: `Bearer ${token}` } : {},
+    [token]
+  );
+  const paperSessionId = paperSession?.id ?? null;
+  const paperSessionActive = paperSession?.status === "active";
+
+  const hasWalletTransferPermission =
+    connection?.connected === true && connection.permissions?.includes("WALLET_TRANSFER") === true;
+
+  const loadWallets = useCallback(async () => {
+    if (!token) return;
+    setWalletLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/wallets`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setWallets(Array.isArray(payload.wallets) ? payload.wallets : []);
+      setWalletTotals(payload.wallet_totals_toman && typeof payload.wallet_totals_toman === "object" ? payload.wallet_totals_toman as WalletTotals : null);
+      setWalletTotalsUsdt(payload.wallet_totals_usdt && typeof payload.wallet_totals_usdt === "object" ? payload.wallet_totals_usdt as WalletTotalsUsdt : null);
+      setWalletSnapshotAt(typeof payload.fetched_at === "string" ? payload.fetched_at : null);
+      setAccountValueChange(payload.account_value_change_today && typeof payload.account_value_change_today === "object" ? payload.account_value_change_today as AccountValueChange : null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت موجودی کیف‌پول‌ها انجام نشد.");
+    } finally {
+      setWalletLoading(false);
+    }
+  }, [token, authHeaders]);
+
+  const loadTransferHistory = useCallback(async (hasPermission: boolean) => {
+    if (!token || !hasPermission) {
+      setTransferHistory([]);
+      setTransferEnabled(false);
+      setTransferPendingReconciliation(false);
+      return;
+    }
+    setTransferHistoryLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/transfers`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const rows = Array.isArray(payload.transfers) ? payload.transfers as WalletTransferRow[] : [];
+      setTransferHistory(rows);
+      setTransferEnabled(payload.enabled === true);
+      const unresolved = rows.some((item) => item.status === "pending" || item.status === "unknown");
+      setTransferPendingReconciliation(unresolved);
+      if (!unresolved) setTransferIdempotencyKey(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت تاریخچه انتقال‌ها انجام نشد.");
+    } finally {
+      setTransferHistoryLoading(false);
+    }
+  }, [token, authHeaders]);
+
+  const loadPositions = useCallback(async () => {
+    if (!token) return;
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/positions`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPositions(Array.isArray(payload.positions) ? payload.positions : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت موقعیت‌های باز انجام نشد.");
+    }
+  }, [token, authHeaders]);
+
+
+
+  const selectAccountMode = async (mode: "paper" | "main") => {
+    if (!token || !paperSession || paperSession.status !== "active" || activeAccountMode === mode) return;
+    if (mode === "main") {
+      setConfirmation({
+        title: "انتخاب معاملات اصلی",
+        description: "محیط معاملات اصلی فقط برای نمایش تنظیمات و گزارشات آینده است. ارسال سفارش واقعی، انتقال و برداشت در این نسخه قفل می‌ماند و هیچ معامله واقعی انجام نمی‌شود.",
+        confirmLabel: "انتخاب محیط اصلی",
+        onConfirm: async () => { setConfirmation(null); await persistAccountMode("main"); },
+      });
+      return;
+    }
+    await persistAccountMode("paper");
+  };
+
+  const persistAccountMode = async (mode: "paper" | "main") => {
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/account-mode`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ mode }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setActiveAccountMode(mode);
+      setSettingsSubtab(mode === "paper" ? "demo" : "main");
+      if (mode === "main") await loadPaperDailyRisk();
+      setNotice(mode === "paper" ? "محیط معاملات دمو انتخاب شد." : "محیط معاملات اصلی انتخاب شد؛ اجرای واقعی همچنان قفل است.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تغییر نوع معاملات انجام نشد.");
+    }
+  };
+
+  const loadPaperSession = useCallback(async (silent = false) => {
+    if (!token) return;
+    if (!silent) setPaperLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/session`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const nextSession = payload.session && typeof payload.session === "object" ? payload.session as PaperSession : null;
+      setPaperSession(nextSession);
+      setActiveAccountMode(nextSession?.selected_account_mode === "main" ? "main" : "paper");
+      if (!nextSession) {
+        setPaperPositions([]);
+        setPaperEvents([]);
+        setPaperCostEvents([]);
+        setPaperCostSummary(null);
+        setPaperReport(null);
+        setPaperOpportunities(null);
+        setPaperRiskSettings(null);
+        setPaperExecutionCosts(null);
+        setPaperDailyRisk(null);
+        setPaperExecutionCostDraft({ fee_pct: "0.13", exit_slippage_pct: "0.05" });
+        setPaperRiskSettingsPersisted(false);
+        setPaperRiskPreview(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت وضعیت حساب دمو انجام نشد.");
+    } finally {
+      if (!silent) setPaperLoading(false);
+    }
+  }, [token, authHeaders]);
+
+  const loadPaperRiskSettings = useCallback(async () => {
+    if (!token || !paperSessionId || !paperSessionActive) return;
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/risk-settings`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const settings = payload.risk_settings as PaperRiskSettings;
+      setPaperRiskSettings(settings);
+      setPaperRiskSettingsPersisted(payload.persisted === true);
+      setPaperRiskDraft({
+        risk_profile: settings.risk_profile,
+        allocation_usdt: settings.allocation_usdt,
+        max_margin_per_trade_usdt: settings.max_margin_per_trade_usdt,
+        max_margin_per_trade_pct: settings.max_margin_per_trade_pct,
+        max_margin_per_trade_mode: settings.max_margin_per_trade_mode ?? (settings.max_margin_per_trade_pct ? "percentage" : "fixed"),
+        risk_per_trade_pct: settings.risk_per_trade_pct,
+        max_daily_loss_pct: settings.max_daily_loss_pct,
+        max_concurrent_positions: settings.max_concurrent_positions,
+        max_daily_trades: settings.max_daily_trades,
+        max_leverage: settings.max_leverage,
+        risk_acknowledged: settings.risk_acknowledged === true,
+        risk_disclaimer_accepted: settings.risk_disclaimer_accepted === true,
+        move_stop_to_breakeven_after_tp1: settings.move_stop_to_breakeven_after_tp1,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت تنظیمات ریسک انجام نشد.");
+    }
+  }, [token, authHeaders, paperSessionId, paperSessionActive]);
+
+  const loadPaperDailyRisk = useCallback(async () => {
+    if (!token || !paperSessionId) return;
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/risk-status?session_id=${paperSessionId}`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperDailyRisk(payload.daily_risk as PaperDailyRiskStatus);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت وضعیت ریسک روزانه انجام نشد.");
+    }
+  }, [token, authHeaders, paperSessionId]);
+
+  const setPaperAutoEntry = async (active: boolean, confirmed = false) => {
+    if (!token || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving) return;
+    if (!confirmed) {
+      setConfirmation({ title: active ? "فعال‌سازی ورود خودکار دمو" : "غیرفعال‌سازی ورود خودکار", description: active ? "در صورت فعال بودن تنظیمات لازم در سرور، ربات می‌تواند فرصت‌های معتبر را بدون تأیید جداگانه هر موقعیت در حساب دمو ثبت کند. این گزینه هیچ سفارش واقعی ارسال نمی‌کند و همچنان محدودیت‌های ریسک اعمال می‌شوند." : "ورودهای خودکار جدید غیرفعال می‌شوند؛ مدیریت معاملات دمو باز ادامه دارد.", confirmLabel: active ? "فعال‌سازی ورود خودکار" : "غیرفعال‌سازی", onConfirm: async () => { setConfirmation(null); await setPaperAutoEntry(active, true); } });
+      return;
+    }
+    if (active && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active)) {
+      setError("برای فعال‌سازی، اتصال فقط‌خواندنی نوبیتکس، ذخیره تنظیمات ریسک و هزینه و خاموش‌بودن کلید توقف لازم است. وضعیت Workerها از سرور بررسی می‌شود.");
+      return;
+    }
+    setPaperAutoEntrySaving(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/auto-entry`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ active }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      await loadPaperDailyRisk();
+      setNotice(active
+        ? "ورود خودکار دمو فعال شد؛ اجرای آن به فعال بودن هر دو worker ورود خودکار و مدیریت موقعیت نیاز دارد؛ هیچ سفارش واقعی ثبت نمی‌شود."
+        : "ورود خودکار دمو غیرفعال شد؛ مدیریت موقعیت‌های باز ادامه دارد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تغییر وضعیت ورود خودکار انجام نشد.");
+    } finally {
+      setPaperAutoEntrySaving(false);
+    }
+  };
+
+  const setPaperKillSwitch = async (active: boolean, confirmed = false) => {
+    if (!token || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving) return;
+    if (!confirmed) {
+      setConfirmation({ title: active ? "توقف ورودهای جدید" : "ادامه ورودهای جدید", description: active ? "ثبت موقعیت‌های جدید در حساب دمو متوقف می‌شود؛ موقعیت‌های باز همچنان طبق قواعد مدیریت می‌شوند." : "کلید توقف برداشته می‌شود و ورودهای دستی دوباره امکان‌پذیر خواهند بود؛ محدودیت‌های ریسک پابرجا هستند.", confirmLabel: active ? "توقف ورودهای جدید" : "ادامه ورودها", onConfirm: async () => { setConfirmation(null); await setPaperKillSwitch(active, true); } });
+      return;
+    }
+    setPaperKillSwitchSaving(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/kill-switch`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ active }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      await loadPaperDailyRisk();
+      setNotice(active
+        ? "ورودهای جدید دمو متوقف شدند؛ مدیریت موقعیت‌های باز ادامه دارد."
+        : "توقف ورودهای دمو برداشته شد؛ سایر کنترل‌های ریسک همچنان الزامی‌اند.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تغییر کلید توقف انجام نشد.");
+    } finally {
+      setPaperKillSwitchSaving(false);
+    }
+  };
+
+  const loadPaperExecutionCosts = useCallback(async () => {
+    if (!token || !paperSessionId || !paperSessionActive) return;
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/execution-costs`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const costs = payload.execution_costs as PaperExecutionCosts | null;
+      setPaperExecutionCosts(costs);
+      setPaperExecutionCostDraft(costs ? {
+        fee_pct: (Number(costs.fee_rate) * 100).toString(),
+        exit_slippage_pct: (Number(costs.exit_slippage_rate) * 100).toString(),
+      } : { fee_pct: "0.13", exit_slippage_pct: "0.05" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت فرض هزینه اجرا انجام نشد.");
+    }
+  }, [token, authHeaders, paperSessionId, paperSessionActive]);
+
+  const savePaperExecutionCosts = async (): Promise<boolean> => {
+    if (!token || !paperSession || paperSession.status !== "active" || paperExecutionCostSaving) return false;
+    const feePct = normalizeRatePercent(paperExecutionCostDraft.fee_pct, 10);
+    const exitPct = normalizeRatePercent(paperExecutionCostDraft.exit_slippage_pct, 5);
+    if (feePct === null || exitPct === null) {
+      setError("کارمزد باید بین صفر تا 10٪ و اختلاف احتمالی قیمت هنگام خروج بین صفر تا 5٪ باشد.");
+      return false;
+    }
+    setPaperExecutionCostSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/execution-costs`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fee_rate: percentToRate(feePct),
+          exit_slippage_rate: percentToRate(exitPct),
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperExecutionCosts(payload.execution_costs as PaperExecutionCosts);
+      setNotice("برآورد هزینه معاملات دمو ذخیره شد؛ این اعداد تخمینی هستند و نرخ قطعی صرافی نیستند.");
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ذخیره فرض هزینه اجرا انجام نشد.");
+      return false;
+    } finally {
+      setPaperExecutionCostSaving(false);
+    }
+  };
+
+  const savePaperRiskSettings = async (): Promise<boolean> => {
+    if (!token || !paperSession || paperSession.status !== "active" || paperRiskSaving) return false;
+    setPaperRiskSaving(true);
+    setError("");
+    try {
+      const marginPayload = paperRiskDraft.max_margin_per_trade_mode === "percentage"
+        ? {
+            ...paperRiskDraft,
+            max_margin_per_trade_usdt: (Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100).toFixed(8),
+          }
+        : {
+            ...paperRiskDraft,
+            max_margin_per_trade_pct: null,
+          };
+      const response = await fetch(`${API_URL}/trading-bot/paper/risk-settings`, {
+        method: "PUT", headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify(marginPayload), cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const normalizedSettings = payload.risk_settings as PaperRiskSettings;
+      setPaperRiskSettings(normalizedSettings);
+      setPaperRiskDraft((current) => ({ ...current, max_margin_per_trade_usdt: normalizedSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: normalizedSettings.max_margin_per_trade_pct }));
+      setPaperRiskSettingsPersisted(true);
+      setNotice("محدودیت‌های مدیریت ریسک حساب دمو ذخیره شد؛ اجرای خودکار همچنان غیرفعال است.");
+      setPaperRiskPreview(null);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ذخیره تنظیمات ریسک انجام نشد.");
+      return false;
+    } finally { setPaperRiskSaving(false); }
+  };
+
+  const registerOpportunitySave = useCallback((save: () => Promise<boolean>, reset: () => void, dirty: boolean, valid: boolean) => {
+    setOpportunitySave((current) => current?.save === save && current.reset === reset && current.dirty === dirty && current.valid === valid ? current : { save, reset, dirty, valid });
+  }, []);
+  const registerBackgroundScanState = useCallback((enabled: boolean, workerEnabled: boolean) => {
+    setPaperBackgroundScanEnabled(enabled);
+    setPaperBackgroundScanWorkerEnabled(workerEnabled);
+  }, []);
+
+  const paperExecutionCostDraftDirty = !paperExecutionCosts
+    || paperExecutionCostDraft.fee_pct !== (Number(paperExecutionCosts.fee_rate) * 100).toString()
+    || paperExecutionCostDraft.exit_slippage_pct !== (Number(paperExecutionCosts.exit_slippage_rate) * 100).toString();
+  const settingsDirty = paperRiskDraftDirty || paperExecutionCostDraftDirty || opportunitySave?.dirty === true;
+
+  const discardAllBotSettings = () => {
+    if (paperRiskSettings) setPaperRiskDraft({
+      risk_profile: paperRiskSettings.risk_profile, allocation_usdt: paperRiskSettings.allocation_usdt,
+      max_margin_per_trade_usdt: paperRiskSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: paperRiskSettings.max_margin_per_trade_pct,
+      max_margin_per_trade_mode: paperRiskSettings.max_margin_per_trade_mode ?? "percentage",
+      risk_per_trade_pct: paperRiskSettings.risk_per_trade_pct, max_daily_loss_pct: paperRiskSettings.max_daily_loss_pct,
+      max_concurrent_positions: paperRiskSettings.max_concurrent_positions, max_daily_trades: paperRiskSettings.max_daily_trades,
+      max_leverage: paperRiskSettings.max_leverage, risk_acknowledged: paperRiskSettings.risk_acknowledged, risk_disclaimer_accepted: paperRiskSettings.risk_disclaimer_accepted,
+      move_stop_to_breakeven_after_tp1: paperRiskSettings.move_stop_to_breakeven_after_tp1,
+    });
+    if (paperExecutionCosts) setPaperExecutionCostDraft({
+      fee_pct: (Number(paperExecutionCosts.fee_rate) * 100).toString(),
+      exit_slippage_pct: (Number(paperExecutionCosts.exit_slippage_rate) * 100).toString(),
+    });
+    opportunitySave?.reset();
+    setError("");
+    setNotice("تغییرات ذخیره‌نشده کنار گذاشته شد.");
+  };
+
+  const saveAllBotSettings = async () => {
+    if (!paperSession || paperSession.status !== "active" || settingsSaving) return;
+    setSettingsSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const riskOk = paperRiskDraftDirty ? await savePaperRiskSettings() : true;
+      if (!riskOk) return;
+      const costsOk = paperExecutionCostDraftDirty ? await savePaperExecutionCosts() : true;
+      if (!costsOk) return;
+      const preferencesOk = opportunitySave ? (opportunitySave.dirty ? await opportunitySave.save() : true) : false;
+      if (!preferencesOk) return;
+      setNotice("همه تنظیمات ریسک، هزینه و پایش با موفقیت ذخیره شدند.");
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
+  const closePaperPosition = async (item: PaperPositionRow, confirmed = false) => {
+    if (!token || !paperSession || paperSession.status !== "active" || item.status !== "open" || paperCloseLoading !== null) return;
+    if (paperCloseRequests.current.has(item.id)) return;
+    if (!confirmed) {
+      setConfirmation({ title: "بستن معامله دمو", description: `معامله ${item.symbol} در بازه ${item.timeframe} بسته می‌شود. این اقدام فقط در حساب دمو تریدمون ثبت می‌شود و هیچ سفارش واقعی به نوبیتکس نمی‌فرستد. اگر تعداد سفارش‌های موجود در بازار کافی نباشد، ممکن است بخشی از معامله باز بماند.`, confirmLabel: "بستن معامله", onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); } });
+      return;
+    }
+    paperCloseRequests.current.add(item.id);
+    const idempotencyKey = paperCloseIdempotencyKeys.current.get(item.id) || crypto.randomUUID();
+    paperCloseIdempotencyKeys.current.set(item.id, idempotencyKey);
+    setPaperCloseLoading(item.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/positions/${item.id}/close`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ idempotency_key: idempotencyKey }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      paperCloseIdempotencyKeys.current.delete(item.id);
+      setNotice(payload.closed
+        ? "موقعیت دمو با عمق قابل‌مشاهده بسته شد؛ هیچ سفارش واقعی ارسال نشد."
+        : `بخشی از موقعیت دمو بسته شد؛ مقدار باقی‌مانده: ${payload.remaining_quantity}. برای ادامه دوباره اقدام کنید.`);
+      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperEvents(), loadPaperCostEvents(), loadPaperReport(), loadPaperDailyRisk()]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "بستن موقعیت دمو انجام نشد.");
+    } finally {
+      paperCloseRequests.current.delete(item.id);
+      setPaperCloseLoading(null);
+    }
+  };
+
+  const openPaperOpportunity = async (item: PaperOpportunity, confirmed = false, confirmedPreview?: PaperRiskPreview) => {
+    if (activeAccountMode !== "paper") return;
+    if (!token || !paperSession || paperSession.status !== "active") {
+      setError("برای ثبت موقعیت، ابتدا یک حساب دمو فعال ایجاد کنید.");
+      return;
+    }
+    if (paperDailyRisk?.paper_auto_entry_enabled) {
+      setError("ورود خودکار Paper فعال است؛ برای جلوگیری از تداخل، ثبت دستی تا زمان توقف ورود خودکار غیرفعال است.");
+      return;
+    }
+    if (!paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts) {
+      setError("پیش از ثبت موقعیت، تنظیمات ریسک و برآورد هزینه را ذخیره کنید.");
+      return;
+    }
+    if (paperEntryLoading) return;
+    const key = `${item.market_symbol}-${item.timeframe}`;
+    if (paperEntryRequests.current.has(key)) return;
+    let preview = confirmedPreview ?? null;
+    if (!confirmed) {
+      preview = await previewPaperOpportunity(item);
+      if (!preview) return;
+    } else if (!preview) {
+      return;
+    }
+    if (!confirmed) {
+      setConfirmation({
+        title: "تأیید ثبت معامله دمو",
+        description: `${item.market_symbol} · ${item.timeframe} · ${item.direction === "long" ? "خرید (Long)" : "فروش (Short)"} · اهرم ${paperRiskSettings.max_leverage}x. مارجین پیشنهادی: ${displayAmount(preview.margin_required_usdt, 4)} USDT · حجم اسمی: ${displayAmount(preview.notional_usdt, 4)} USDT · زیان برآوردی تا حد ضرر: ${displayAmount(preview.estimated_stop_loss_usdt, 4)} USDT. محاسبه حجم به‌صورت خودکار انجام شد. سرور پیش از ثبت، تحلیل تازه، سرمایه، ریسک و عمق بازار را دوباره کنترل می‌کند. فقط شبیه‌سازی است؛ هیچ سفارش واقعی ارسال نمی‌شود.`,
+        confirmLabel: "تأیید و ثبت دمو",
+        onConfirm: async () => { setConfirmation(null); await openPaperOpportunity(item, true, preview!); },
+      });
+      return;
+    }
+    paperEntryRequests.current.add(key);
+    const idempotencyKey = paperEntryIdempotencyKeys.current.get(key) || crypto.randomUUID();
+    paperEntryIdempotencyKeys.current.set(key, idempotencyKey);
+    setPaperEntryLoading(key);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/positions/open`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          market_symbol: item.market_symbol,
+          timeframe: item.timeframe,
+          leverage: paperRiskSettings.max_leverage,
+          idempotency_key: idempotencyKey,
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = errorText(payload.detail);
+        const reference = response.headers.get("X-TradingBot-Error-Reference");
+        const occurredAt = new Date().toLocaleString("fa-IR-u-nu-latn");
+        throw new Error(reference
+          ? `${message} شناسه پیگیری: ${reference} · زمان: ${occurredAt}`
+          : message);
+      }
+      paperEntryIdempotencyKeys.current.delete(key);
+      setActiveBotView("trading");
+      setNotice(payload.duplicate
+        ? `درخواست ${item.market_symbol} قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد. شناسه موقعیت: #${payload.position_id ?? "—"}.`
+        : `موقعیت دمو ${item.market_symbol} · ${item.timeframe} با شناسه #${payload.position_id ?? "—"} ثبت شد. موقعیت در بخش «معاملات ← موقعیت‌های ثبت‌شده» نمایش داده می‌شود؛ هیچ سفارش واقعی ارسال نشد.`);
+      await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperEvents(), loadPaperCostEvents(), loadPaperReport(), loadPaperDailyRisk()]);
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => document.getElementById("bot-paper-positions")?.scrollIntoView({ behavior: "smooth", block: "start" })));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ثبت موقعیت دمو انجام نشد.");
+    } finally {
+      paperEntryRequests.current.delete(key);
+      setPaperEntryLoading(null);
+    }
+  };
+
+  const previewPaperOpportunity = async (item: PaperOpportunity): Promise<PaperRiskPreview | null> => {
+    if (activeAccountMode !== "paper" || !token || !paperSession || paperSession.status !== "active" || !paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading) return null;
+    const key = `${item.market_symbol}-${item.timeframe}`;
+    setPaperRiskPreviewLoading(key);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/risk-preview`, {
+        method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          side: item.direction,
+          entry_price: String(item.price),
+          stop_loss: String(item.stop_loss),
+          leverage: paperRiskSettings.max_leverage,
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = payload.detail;
+        const validation = Array.isArray(detail)
+          ? detail.map((item) => typeof item?.loc?.join === "function" ? `${item.loc.join(".")}: ${item.msg ?? "invalid"}` : "invalid request").join("؛ ")
+          : errorText(detail);
+        throw new Error(`محاسبه حجم انجام نشد: ${validation}`);
+      }
+      const preview = payload.preview as PaperRiskPreview;
+      setPaperRiskPreview({ key, data: preview });
+      return preview;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "محاسبه حجم دمو انجام نشد.");
+      return null;
+    } finally { setPaperRiskPreviewLoading(null); }
+  };
+
+  const loadPaperPositions = useCallback(async (silent = false) => {
+    if (!token || !paperSessionId) return;
+    if (!silent) setPaperPositionsLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=50`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperPositions(Array.isArray(payload.positions) ? payload.positions : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت موقعیت‌های دمو انجام نشد.");
+    } finally {
+      if (!silent) setPaperPositionsLoading(false);
+    }
+  }, [token, authHeaders, paperSessionId]);
+
+  const loadPaperEvents = useCallback(async () => {
+    if (!token || !paperSessionId) return;
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/events?session_id=${paperSessionId}&limit=30`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const events = Array.isArray(payload.events) ? payload.events as PaperEventRow[] : [];
+      if (paperEventSeen.current.sessionId !== paperSessionId) {
+        paperEventSeen.current = { sessionId: paperSessionId, ids: new Set(events.map((event) => event.id)) };
+      } else {
+        const unseen = events.filter((event) => event.event_type === "opportunity_detected" && !paperEventSeen.current.ids.has(event.id));
+        if (unseen.length > 0) {
+          const firstCandidate = unseen[0].payload?.candidate;
+          const candidate = firstCandidate && typeof firstCandidate === "object"
+            ? firstCandidate as Record<string, unknown>
+            : {};
+          const symbol = typeof candidate.market_symbol === "string" ? candidate.market_symbol : "بازار";
+          const timeframe = typeof candidate.timeframe === "string" ? candidate.timeframe : "";
+          setNewOpportunityAlert(
+            unseen.length === 1
+              ? "فرصت تازه شناسایی شد: " + symbol + (timeframe ? " · " + timeframe : "") + ". جزئیات را بررسی کنید."
+              : unseen.length + " فرصت تازه شناسایی شد؛ جزئیات را در بخش فرصت‌ها بررسی کنید."
+          );
+        }
+        for (const event of events) paperEventSeen.current.ids.add(event.id);
+      }
+      const backgroundScan = events.find((event) => event.event_type === "opportunity_scan" && event.payload?.scan_source === "background");
+      const backgroundPayload = backgroundScan?.payload as unknown as PaperOpportunityResult | undefined;
+      const backgroundScanAt = typeof backgroundPayload?.scan_at === "string"
+        ? backgroundPayload.scan_at
+        : backgroundScan?.created_at || null;
+      const incomingScanTime = backgroundScanAt ? Date.parse(backgroundScanAt) : Number.NaN;
+      const currentScanTime = paperOpportunityScanAt.current ? Date.parse(paperOpportunityScanAt.current) : Number.NaN;
+      if (backgroundPayload && Number.isFinite(incomingScanTime) && (!Number.isFinite(currentScanTime) || incomingScanTime > currentScanTime)) {
+        setPaperOpportunities(backgroundPayload);
+        paperOpportunityScanAt.current = backgroundScanAt;
+      }
+      setPaperEvents(events);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت رویدادهای ربات انجام نشد.");
+    }
+  }, [token, authHeaders, paperSessionId]);
+
+  const loadPaperCostEvents = useCallback(async () => {
+    if (!token || !paperSessionId) return;
+    setPaperCostEventsLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSessionId}&limit=50`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperCostEvents(Array.isArray(payload.events) ? payload.events as PaperCostLedgerEvent[] : []);
+      setPaperCostSummary(payload.summary && typeof payload.summary === "object" ? payload.summary as PaperCostLedgerSummary : null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت دفتر مالی دمو انجام نشد.");
+    } finally {
+      setPaperCostEventsLoading(false);
+    }
+  }, [token, authHeaders, paperSessionId]);
+
+  const loadPaperReport = useCallback(async () => {
+    if (!token || !paperSessionId) return;
+    setPaperReportLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/report?session_id=${paperSessionId}`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setPaperReport(payload.report && typeof payload.report === "object" ? payload.report as PaperReport : null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت گزارش عملکرد دمو انجام نشد.");
+    } finally {
+      setPaperReportLoading(false);
+    }
+  }, [token, authHeaders, paperSessionId]);
+
+  const startPaperSession = async (confirmed = false) => {
+    if (!token) return;
+    const amount = paperEquityMode === "fixed" ? normalizeUsdtAmount(paperEquity) : null;
+    const percentage = Number(paperWalletPercentage);
+    if (paperEquityMode === "fixed" && !amount) {
+      setError("سرمایه دمو باید یک عدد مثبت به USDT باشد.");
+      return;
+    }
+    if (paperEquityMode === "wallet_pct" && (!Number.isFinite(percentage) || percentage < 0.1 || percentage > 100 || !walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true")) {
+      setError("برای تخصیص درصدی، موجودی فعال با ارزش‌گذاری کامل USDT و درصد معتبر لازم است؛ ابتدا کیف‌پول را به‌روزرسانی کنید.");
+      return;
+    }
+    const estimatedEquity = paperEquityMode === "wallet_pct"
+      ? (Number(walletTotalsUsdt?.margin_active_usdt) * percentage / 100).toFixed(4)
+      : amount;
+    if (!confirmed) {
+      const description = paperEquityMode === "wallet_pct"
+        ? `سرمایه دمو حساب برابر ${paperWalletPercentage}٪ از موجودی فعال کیف‌پول تعهدی نوبیتکس خواهد بود؛ کیف‌پول اسپات در محاسبه وارد نمی‌شود. برآورد بر اساس آخرین snapshot: ${estimatedEquity} USDT از ${walletTotalsUsdt?.margin_active_usdt} USDT (زمان دریافت: ${walletSnapshotAt ? new Date(walletSnapshotAt).toLocaleString("fa-IR-u-nu-latn") : "نامشخص"}). سرور پیش از ایجاد حساب موجودی را دوباره می‌خواند؛ اگر ارزش‌گذاری کامل نباشد، درخواست رد می‌شود. هیچ وجهی منتقل نمی‌شود.`
+        : `یک حساب دمو مستقل با سرمایه اولیه ${amount} USDT ایجاد می‌شود. این مبلغ فقط برای بررسی دمو است و از کیف‌پول نوبیتکس برداشت یا منتقل نمی‌شود.`;
+      setConfirmation({ title: "ایجاد حساب دمو", description: description + " اجرای خودکار نیز فعال نخواهد شد.", confirmLabel: "ایجاد حساب دمو", onConfirm: async () => { setConfirmation(null); await startPaperSession(true); } });
+      return;
+    }
+    setPaperLoading(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/session`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify(paperEquityMode === "wallet_pct" ? { initial_equity_mode: "wallet_pct", wallet_percentage: paperWalletPercentage, equity_currency: "USDT" } : { initial_equity_mode: "fixed", initial_equity: amount, equity_currency: "USDT" }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail === "active_paper_session_exists" ? "یک حساب دمو فعال دارید." : errorText(payload.detail));
+      setPaperSession(payload.session as PaperSession);
+      setPaperPositions([]);
+      setNotice("حساب دمو ایجاد شد؛ هنوز پردازش خودکار معاملات فعال نشده است.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ایجاد حساب دمو انجام نشد.");
+    } finally {
+      setPaperLoading(false);
+    }
+  };
+
+  const stopPaperSession = async (confirmed = false) => {
+    if (!token || !paperSession || paperSession.status !== "active") return;
+    if (!confirmed) {
+      setConfirmation({ title: "توقف حساب دمو", description: "با توقف حساب، امکان ثبت موقعیت جدید غیرفعال می‌شود. موقعیت‌های باز باید ابتدا بسته شوند؛ این اقدام هیچ سفارش واقعی ارسال نمی‌کند.", confirmLabel: "توقف حساب دمو", onConfirm: async () => { setConfirmation(null); await stopPaperSession(true); } });
+      return;
+    }
+    setPaperLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/session/${paperSession.id}/stop`, {
+        method: "POST",
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail === "paper_session_has_open_positions" ? "تا وقتی موقعیت دمو باز دارید، نشست متوقف نمی‌شود." : errorText(payload.detail));
+      setPaperSession(payload.session as PaperSession);
+      await Promise.all([loadPaperEvents(), loadPaperCostEvents(), loadPaperReport(), loadPaperDailyRisk()]);
+      setNotice("حساب دمو متوقف شد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "توقف حساب دمو انجام نشد.");
+    } finally {
+      setPaperLoading(false);
+    }
+  };
+
+  const loadPaperOpportunities = async () => {
+    if (activeAccountMode !== "paper") return;
+    if (!token) {
+      setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
+      return;
+    }
+    if (!paperSession || paperSession.status !== "active") {
+      setError("برای بررسی فرصت‌ها، ابتدا یک حساب دمو فعال ایجاد کنید.");
+      return;
+    }
+    if (paperOpportunityRequest.current) return;
+    paperOpportunityRequest.current = true;
+    setPaperRiskPreview(null);
+    setPaperOpportunityLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/paper/opportunities`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = payload.detail;
+        throw new Error(detail === "active_paper_session_required"
+          ? "ابتدا حساب دمو فعال ایجاد کنید."
+          : errorText(detail));
+      }
+      setPaperOpportunities(payload as PaperOpportunityResult);
+      paperOpportunityScanAt.current = typeof payload.scan_at === "string" ? payload.scan_at : new Date().toISOString();
+      setNotice("بررسی فرصت‌ها تکمیل شد؛ این فهرست فقط غربال‌گری تحلیلی است و معامله‌ای ایجاد نکرده است.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "بررسی فرصت‌های دمو انجام نشد.");
+    } finally {
+      paperOpportunityRequest.current = false;
+      setPaperOpportunityLoading(false);
+    }
+  };
+
+  const loadMarginMarkets = useCallback(async () => {
+    if (!token) return;
+    setMarketLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/margin-markets`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setMarginMarkets(Array.isArray(payload.markets) ? payload.markets : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "بررسی بازارهای تعهدی انجام نشد.");
+    } finally {
+      setMarketLoading(false);
+    }
+  }, [token, authHeaders]);
+
+  const loadConnection = useCallback(async () => {
+    if (!token) {
+      setLoading(false);
+      setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/connection`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const current = payload.connection as Connection;
+      setConnection(current);
+      if (current?.connected) {
+        void loadWallets();
+        void loadPositions();
+        void loadTransferHistory(current.permissions?.includes("WALLET_TRANSFER") === true);
+      } else {
+        setWallets([]);
+        setWalletTotals(null);
+        setWalletTotalsUsdt(null);
+        setWalletSnapshotAt(null);
+        setAccountValueChange(null);
+        setPositions([]);
+        void loadTransferHistory(false);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت وضعیت اتصال انجام نشد.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, authHeaders, loadWallets, loadPositions, loadTransferHistory]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      void loadConnection();
+      void loadPaperSession();
+    });
+    return () => { cancelled = true; };
+  }, [loadConnection, loadPaperSession]);
+
+  useEffect(() => {
+    if (!paperSessionId) return;
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      void loadPaperPositions();
+      void loadPaperEvents();
+      void loadPaperReport();
+      void loadPaperRiskSettings();
+      void loadPaperExecutionCosts();
+      void loadPaperDailyRisk();
+    });
+    return () => { cancelled = true; };
+  }, [paperSessionId, loadPaperPositions, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
+
+  useEffect(() => {
+    if (!paperSessionId || paperSession?.status !== "active") return;
+    const refreshSessionSummary = () => {
+      if (document.visibilityState === "visible") void loadPaperSession(true);
+    };
+    const timer = window.setInterval(refreshSessionSummary, 30000);
+    document.addEventListener("visibilitychange", refreshSessionSummary);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshSessionSummary);
+    };
+  }, [paperSessionId, paperSession?.status, loadPaperSession]);
+
+  useEffect(() => {
+    if (!connection?.connected) return;
+    const refreshAccountSnapshot = () => {
+      if (document.visibilityState !== "visible" || walletLoading) return;
+      void loadWallets();
+      void loadPositions();
+    };
+    const timer = window.setInterval(refreshAccountSnapshot, 60000);
+    document.addEventListener("visibilitychange", refreshAccountSnapshot);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshAccountSnapshot);
+    };
+  }, [connection?.connected, walletLoading, loadWallets, loadPositions]);
+
+  useEffect(() => {
+    if (!paperSessionId || paperSession?.status !== "active") return;
+    const refreshActivity = () => {
+      if (document.visibilityState !== "visible") return;
+      void loadPaperEvents();
+      void loadPaperCostEvents();
+    };
+    const timer = window.setInterval(refreshActivity, 30000);
+    document.addEventListener("visibilitychange", refreshActivity);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshActivity);
+    };
+  }, [paperSessionId, paperSession?.status, loadPaperEvents]);
+
+  useEffect(() => {
+    if (activeBotView !== "reports" || !paperSessionId || paperSession?.status !== "active") return;
+    const refreshReportDetails = () => {
+      if (document.visibilityState !== "visible") return;
+      void loadPaperCostEvents();
+      void loadPaperReport();
+    };
+    refreshReportDetails();
+    const timer = window.setInterval(refreshReportDetails, 60000);
+    document.addEventListener("visibilitychange", refreshReportDetails);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshReportDetails);
+    };
+  }, [activeBotView, paperSessionId, paperSession?.status, loadPaperCostEvents, loadPaperReport]);
+
+  // Refresh marks only while the page is visible; a 15-second cadence limits API traffic.
+  useEffect(() => {
+    if (!paperSessionId || paperSession?.status !== "active") return;
+    const refreshVisiblePositions = () => {
+      if (document.visibilityState === "visible") void loadPaperPositions(true);
+    };
+    const timer = window.setInterval(refreshVisiblePositions, 15000);
+    document.addEventListener("visibilitychange", refreshVisiblePositions);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisiblePositions);
+    };
+  }, [paperSessionId, paperSession?.status, loadPaperPositions]);
+
+  const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!publicKey.trim() || !privateKey) {
+      setError("کلید عمومی و کلید خصوصی هر دو الزامی هستند.");
+      return;
+    }
+    if (!token) {
+      setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
+      return;
+    }
+    setConfirmation({
+      title: "تأیید اتصال نوبیتکس",
+      description: allowWalletTransfer
+        ? "کلید با مجوزهای READ و WALLET_TRANSFER ثبت می‌شود. READ فقط موجودی و موقعیت‌ها را می‌خواند؛ WALLET_TRANSFER فقط انتقال داخلی بین کیف‌پول‌های خود حساب را ممکن می‌کند و برداشت خارجی یا معامله را فعال نمی‌کند. این مجوز را فقط اگر واقعاً برای تست لازم دارید انتخاب کنید."
+        : "کلید فقط با مجوز READ ثبت می‌شود تا موجودی و موقعیت‌ها خوانده شوند. هیچ مجوز معامله، برداشت یا انتقال وجه درخواست نمی‌شود.",
+      confirmLabel: allowWalletTransfer ? "تأیید اتصال با انتقال داخلی" : "تأیید اتصال فقط‌خواندنی",
+      onConfirm: async () => { setConfirmation(null); await connectNobitex(); },
+    });
+  };
+
+  const connectNobitex = async () => {
+    if (!token) return;
+    setConnecting(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/connection`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          public_key: publicKey.trim(),
+          private_key: privateKey,
+          permissions: allowWalletTransfer ? ["READ", "WALLET_TRANSFER"] : ["READ"],
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const connected = payload.connection as Connection;
+      setConnection(connected);
+      void loadWallets();
+      void loadPositions();
+      void loadTransferHistory(connected.permissions?.includes("WALLET_TRANSFER") === true);
+      setPublicKey("");
+      setWallets([]);
+      setWalletTotals(null);
+      setWalletTotalsUsdt(null);
+      setWalletSnapshotAt(null);
+      setAccountValueChange(null);
+      setMarginMarkets([]);
+      setNotice("حساب نوبیتکس با موفقیت اعتبارسنجی و متصل شد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "اتصال حساب انجام نشد.");
+    } finally {
+      // Never persist the private key in browser storage or leave it in the form.
+      setPrivateKey("");
+      setConnecting(false);
+    }
+  };
+
+  const performDisconnect = async () => {
+    if (!token) return;
+    setDisconnecting(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/connection`, {
+        method: "DELETE",
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setConnection(payload.connection as Connection);
+      setWallets([]);
+      setWalletTotals(null);
+      setWalletTotalsUsdt(null);
+      setWalletSnapshotAt(null);
+      setPositions([]);
+      setMarginMarkets([]);
+      void loadTransferHistory(false);
+      setPrivateKey("");
+      setPublicKey("");
+      setNotice("اتصال قطع شد و اطلاعات کلید از رکورد فعال پاک شد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "قطع اتصال انجام نشد.");
+    } finally {
+      setDisconnecting(false);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    if (!token) return;
+    setConfirmation({ title: "قطع اتصال نوبیتکس", description: "اتصال حساب قطع و کلید ذخیره‌شده در تریدمون از رکورد فعال حذف می‌شود. حساب دمو و سوابق آن حذف نمی‌شوند.", confirmLabel: "قطع اتصال", onConfirm: async () => { setConfirmation(null); await performDisconnect(); } });
+  };
+
+  const handleWalletTransfer = async (confirmed = false) => {
+    if (!token || !connection?.permissions?.includes("WALLET_TRANSFER")) {
+      setError("برای انتقال داخلی باید مجوز WALLET_TRANSFER روی کلید نوبیتکس فعال باشد.");
+      return;
+    }
+    if (transferPendingReconciliation) {
+      setError("یک انتقال با نتیجه نامشخص وجود دارد؛ تا تطبیق آن انتقال جدید انجام ندهید.");
+      return;
+    }
+    const normalizedAmount = normalizeUsdtAmount(transferAmount);
+    if (!normalizedAmount) {
+      setError("مبلغ USDT معتبر وارد کنید.");
+      return;
+    }
+    if (!transferConfirmed || transferConfirmationPhrase.trim() !== "انتقال داخلی") {
+      setError("تأیید انتقال و عبارت «انتقال داخلی» الزامی است.");
+      return;
+    }
+    if (!confirmed) {
+      setConfirmation({ title: "تأیید نهایی انتقال داخلی", description: `انتقال ${normalizedAmount} USDT از کیف‌پول ${transferSource === "spot" ? "اسپات" : "تعهدی"} به کیف‌پول ${transferSource === "spot" ? "تعهدی" : "اسپات"} انجام می‌شود. انتقال فقط بین کیف‌پول‌های خود حساب نوبیتکس است، برداشت خارجی نیست؛ با این حال موجودی قابل‌استفاده را تغییر می‌دهد. در صورت نامشخص بودن نتیجه، انتقال مجدد انجام ندهید تا تطبیق شود.`, confirmLabel: "تأیید انتقال", onConfirm: async () => { setConfirmation(null); await handleWalletTransfer(true); } });
+      return;
+    }
+    const idempotencyKey = transferIdempotencyKey || crypto.randomUUID();
+    setTransferIdempotencyKey(idempotencyKey);
+    setTransferLoading(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/account/transfers`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          currency: "usdt",
+          amount: normalizedAmount,
+          source_wallet: transferSource,
+          destination_wallet: transferSource === "spot" ? "margin" : "spot",
+          idempotency_key: idempotencyKey,
+          confirmed: true,
+          confirmation_phrase: "انتقال داخلی",
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = payload.detail;
+        const code = typeof detail === "object" && detail !== null ? detail.code : detail;
+        const existingStatus = typeof detail === "object" && detail !== null ? detail.status : null;
+        const ambiguous = response.status >= 500
+          || code === "transfer_outcome_unknown_reconcile_before_retry"
+          || (code === "transfer_requires_reconciliation" && (existingStatus === "pending" || existingStatus === "unknown"));
+        if (ambiguous) {
+          setTransferPendingReconciliation(true);
+          setNotice("نتیجه انتقال هنوز قطعی نیست. موجودی هر دو کیف‌پول را بررسی کنید و درخواست را تکرار نکنید.");
+          void loadTransferHistory(hasWalletTransferPermission);
+          void loadWallets();
+          return;
+        }
+        setTransferIdempotencyKey(null);
+        setError(errorText(detail));
+        return;
+      }
+      setTransferIdempotencyKey(null);
+      setTransferPendingReconciliation(false);
+      setTransferAmount("");
+      setTransferConfirmed(false);
+      setTransferConfirmationPhrase("");
+      setNotice("نوبیتکس انتقال داخلی را پذیرفت. برای تطبیق نهایی، موجودی هر دو کیف‌پول را تازه‌سازی کنید.");
+      await Promise.all([loadTransferHistory(hasWalletTransferPermission), loadWallets()]);
+    } catch {
+      // A browser/network failure after dispatch is ambiguous: retain the same
+      // idempotency key and block new transfers until history is reconciled.
+      setTransferPendingReconciliation(true);
+      setNotice("ارتباط هنگام انتقال قطع شد؛ نتیجه نامشخص است. درخواست را دوباره ارسال نکنید و موجودی/تاریخچه را بررسی کنید.");
+      void loadTransferHistory(hasWalletTransferPermission);
+    } finally {
+      setTransferLoading(false);
+    }
+  };
+
+  const groupedWallets = useMemo(() => ({
+    spot: wallets.filter((wallet) => wallet.type === "spot"),
+    margin: wallets.filter((wallet) => wallet.type === "margin"),
+  }), [wallets]);
+
+  const dashboardOpenPaperPositions = paperPositions.filter((item) => item.status === "open");
+  const dashboardLiveMarksComplete = !paperPositionsLoading && dashboardOpenPaperPositions.every(
+    (item) => item.live_mark_price !== null && item.live_mark_price !== undefined
+      && item.live_net_equity_pnl_estimate !== null && item.live_net_equity_pnl_estimate !== undefined
+  );
+  const dashboardUnrealizedPnl = paperSession && dashboardLiveMarksComplete
+    ? dashboardOpenPaperPositions.reduce((total, item) => total + Number(item.live_net_equity_pnl_estimate || 0), 0)
+    : Number(paperSession?.unrealized_pnl || 0);
+  const dashboardCurrentEquity = paperSession
+    ? Number(paperSession.initial_equity || 0) + Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl
+    : null;
+
+  const dashboardDemoPnlPoints = (() => {
+    const closed = [...paperPositions]
+      .filter((item) => item.status === "closed")
+      .sort((a, b) => String(a.closed_at || a.opened_at || "").localeCompare(String(b.closed_at || b.opened_at || "")))
+      .slice(-20);
+    const values = closed.reduce<number[]>((acc, item) => [
+      ...acc,
+      (acc.at(-1) ?? 0) + (Number(item.net_equity_pnl ?? item.realized_pnl ?? 0) || 0),
+    ], []);
+    if (values.length < 2) return "";
+    const min = Math.min(0, ...values);
+    const max = Math.max(0, ...values);
+    const range = max - min || 1;
+    return values.map((value, index) => {
+      const x = (index / (values.length - 1)) * 300;
+      const y = 42 - ((value - min) / range) * 36;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ");
+  })();
+
+  return (
+    <section id="bot-center-panel" data-trading-bot="true" data-bot-view={activeBotView} data-bot-settings-tab={settingsSubtab} data-bot-reports-tab={reportsSubtab} data-bot-guide-tab={guideSubtab} data-bot-account-mode={activeAccountMode} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
+      <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-3 sm:p-4">
+        <div className="pointer-events-none absolute -left-12 -top-16 h-44 w-44 rounded-full border border-[#d6ad60]/10" />
+        <div className="relative flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/10 text-[#e2c17e]">
+            <BotIcon />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-black text-white sm:text-lg">ربات معامله‌گر تریدمون</h2>
+              <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[11px] font-bold text-sky-300">دمو · بدون سفارش واقعی</span>
+            </div>
+            <p className="mt-2 max-w-3xl text-xs leading-6 text-slate-300 sm:text-xs">
+              موجودی حساب را ببینید، فرصت‌های تعهدی را با موتور تحلیل تریدمون بررسی کنید و موقعیت‌ها، ریسک و عملکرد معاملات را مدیریت کنید.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div role="alert" aria-live="assertive" className="sticky top-2 z-50 flex items-start justify-between gap-3 rounded-xl border border-rose-400/25 bg-[#351d25] p-3 text-xs leading-6 text-rose-100 shadow-[0_12px_32px_rgba(0,0,0,0.35)]">
+          <span className="flex min-w-0 items-start gap-2"><AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-rose-300" />{error}</span>
+          <button type="button" onClick={() => setError("")} aria-label="بستن پیام خطا" className="shrink-0 rounded-md px-2 py-1 text-rose-100 hover:bg-white/10">بستن</button>
+        </div>
+      )}
+      {notice && (
+        <div role="status" aria-live="polite" className="sticky top-2 z-40 flex items-start justify-between gap-3 rounded-xl border border-emerald-400/20 bg-[#173329] p-3 text-xs leading-6 text-emerald-100 shadow-[0_12px_32px_rgba(0,0,0,0.28)]">
+          <span className="flex min-w-0 items-start gap-2"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-emerald-300" />{notice}</span>
+          <button type="button" onClick={() => setNotice("")} aria-label="بستن پیام" className="shrink-0 rounded-md px-2 py-1 text-emerald-100 hover:bg-white/10">بستن</button>
+        </div>
+      )}
+      {newOpportunityAlert && (
+        <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-emerald-100">
+          <span className="flex min-w-0 items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />{newOpportunityAlert}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button type="button" onClick={() => document.getElementById("bot-opportunities")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="h-8 bg-emerald-500/15 px-3 text-xs text-emerald-100 hover:bg-emerald-500/25">مشاهده فرصت‌ها</Button>
+            <Button type="button" variant="ghost" onClick={() => setNewOpportunityAlert(null)} className="h-8 px-2 text-xs text-slate-400">بستن</Button>
+          </div>
+        </div>
+      )}
+
+      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="sticky top-[4.25rem] z-40 -mx-1 grid grid-cols-3 gap-1 rounded-xl border border-[#d6ad60]/15 bg-[#06121b] p-1.5 shadow-[0_8px_22px_rgba(0,0,0,.3)] sm:mx-0 sm:grid-cols-6 sm:gap-2">
+        {([
+          { id: "dashboard", label: "داشبورد", icon: Wallet },
+          { id: "settings", label: "تنظیمات ربات", icon: Settings2 },
+          { id: "trading", label: "معاملات دمو", icon: Activity },
+          { id: "main", label: "معاملات اصلی", icon: LockKeyhole },
+          { id: "reports", label: "گزارش‌ها", icon: FileText },
+          { id: "guide", label: "راهنما", icon: CircleHelp },
+        ] as const).map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => setActiveBotView(tab.id)} className={`flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
+              <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {activeBotView === "dashboard" && (
+        <div data-bot-section="dashboard-overview" className="space-y-3">
+        <section className="rounded-xl border border-[#d6ad60]/15 bg-[#08151f] p-3" aria-label="خلاصه حساب دمو">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold text-white">خلاصه حساب دمو <span className="mr-1 text-[10px] font-normal text-slate-500">#‎{paperSession?.id ?? "—"}</span></div>
+            <span className="text-[10px] text-slate-500">{paperSession?.status === "active" ? "حساب فعال" : paperSession ? "حساب متوقف" : "حسابی ایجاد نشده"}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {[
+              {label:"سرمایه اولیه",value:paperSession ? displayAmount(paperSession.initial_equity,3) : "—",tone:"text-white"},
+              {label:"ارزش فعلی حساب",value:dashboardCurrentEquity !== null ? displayAmount(String(dashboardCurrentEquity),3) : "—",tone:"text-white"},
+              {label:"سود تحقق‌یافته",value:paperSession ? displayPnl(paperSession.realized_pnl,3) : "—",tone:paperSession ? pnlToneClass(paperSession.realized_pnl) : "text-slate-500"},
+              {label:"سود/زیان شناور",value:paperSession ? displayPnl(String(dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(dashboardUnrealizedPnl)) : "text-slate-500"},
+              {label:"سرمایه در گردش",value:paperSession && !paperPositionsLoading ? displayAmount(String(paperPositions.filter((item) => item.status === "open").reduce((total,item) => total + Number(item.margin_usdt || 0),0)),3) : "—",tone:"text-[#e2c17e]"},
+            ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
+              <p className="truncate text-[10px] text-slate-400">{item.label}</p>
+              <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+            </div>)}
+          </div>
+          <p className="mt-2 text-[10px] text-slate-500">سرمایه در گردش برابر مجموع مارجین موقعیت‌های باز دمو است؛ این مبلغ از کیف‌پول نوبیتکس کسر یا منتقل نمی‌شود.</p>
+        </section>
+        <section data-bot-section="demo-summary" className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4" aria-labelledby="bot-recent-demo-title">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">آخرین معاملات دمو</h3>
+              <p className="mt-1 text-xs text-slate-400">نتایج این بخش فقط در حساب دمو ثبت می‌شوند و با معاملات واقعی صرافی تفاوت دارند.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-slate-400">باز: {paperPositions.filter((item) => item.status === "open").length} · بسته: {paperPositions.filter((item) => item.status === "closed").length}</span>
+              <Button type="button" variant="outline" onClick={() => setActiveBotView("trading")} className="h-8 border-white/10 px-3 text-xs text-slate-200">مشاهده همه</Button>
+            </div>
+          </div>
+          {paperPositions.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">
+              {paperSession ? "در حال حاضر معامله دمو ثبت نشده است." : "پس از ایجاد حساب دمو، معاملات اینجا نمایش داده می‌شوند."}
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {[...paperPositions].sort((a, b) => String(b.opened_at || "").localeCompare(String(a.opened_at || ""))).slice(0, 3).map((item) => (
+                <div key={item.id} className="rounded-xl border border-white/[0.06] bg-black/10 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span>
+                    <span className={item.status === "open" ? "rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-300" : "rounded-full bg-white/[0.06] px-2 py-1 text-[11px] text-slate-400"}>{item.status === "open" ? "باز" : "بسته"}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">{item.timeframe} · {item.side === "long" ? "خرید" : "فروش"}</p>
+                  <p className="mt-2 text-[11px] text-slate-400">سود و زیان خالص</p>
+                  <p className={`font-mono tabular-nums text-sm font-bold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+        <section className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">موجودی کیف‌پول‌های نوبیتکس</h3><p className="mt-1 text-[11px] text-slate-400">دارایی‌های اسپات و تعهدی، با نمایش مقدار هر ارز و ارزش تقریبی{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
+          {connection?.connected && walletTotalsUsdt ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{([{key:"total_active_usdt",label:"کل موجودی فعال"},{key:"spot_active_usdt",label:"موجودی فعال اسپات"},{key:"margin_active_usdt",label:"موجودی فعال تعهدی"}] as const).map((item) => <div key={item.key} className="min-w-0 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3"><p className="text-[11px] text-slate-400">{item.label}</p><p className="mt-1 font-mono text-base font-bold tabular-nums text-white" dir="ltr">{displayAmount(walletTotalsUsdt[item.key],4)} <span className="text-xs text-[#e2c17e]">USDT</span></p></div>)}</div> : null}
+          {connection?.connected && walletTotals ? <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{([{key:"total",label:"ارزش کل"},{key:"spot",label:"ارزش اسپات"},{key:"margin",label:"ارزش تعهدی"}] as const).map((item) => <div key={item.key} className="rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2"><p className="text-[10px] text-slate-500">{item.label} · تومان</p><p className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-200" dir="ltr">{displayAmount(walletTotals[item.key],0)}</p></div>)}</div> : null}
+           {connection?.connected && wallets.length > 0 ? (
+             <div className="mt-3 space-y-2">
+               {(["spot", "margin"] as const).map((type) => {
+                 const rows = groupedWallets[type];
+                 return (
+                   <details key={type} className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
+                     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-slate-200">
+                       {type === "spot" ? "کیف‌پول اسپات" : "کیف‌پول تعهدی"}
+                       <span className="text-[10px] font-normal text-slate-400">{rows.length} دارایی · نمایش جزئیات</span>
+                     </summary>
+                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                       {rows.map((wallet) => <WalletCard key={`${wallet.type}-${wallet.currency}`} wallet={wallet} />)}
+                     </div>
+                   </details>
+                 );
+               })}
+             </div>
+           ) : !connection?.connected ? <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#0b1822] p-4 text-xs text-slate-400">برای مشاهده دارایی‌ها، اتصال نوبیتکس را برقرار کنید.</p> : walletLoading ? <p className="mt-3 text-xs text-slate-400">در حال دریافت موجودی…</p> : <p className="mt-3 text-xs text-slate-400">دارایی قابل‌نمایشی در کیف‌پول‌ها پیدا نشد.</p>}
+           <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
+             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز خارج از ربات <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length} موقعیت تعهدی</span></summary>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><p className="mb-2 text-[11px] font-semibold text-slate-300">تعهدی · {positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).length} موقعیت باز</p>
+                {positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).length ? <div className="space-y-2">{positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).slice(0,4).map((item) => <div key={item.id} className="rounded-lg border border-white/[0.06] bg-[#07131c] p-2"><div className="flex justify-between gap-2"><b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b><span className={String(item.side).toLowerCase().includes("short") ? "text-rose-300" : "text-emerald-300"}>{item.side}</span></div><p className="mt-1 text-[10px] text-slate-400">وثیقه: <span className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</span> · اهرم: <span className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</span></p><p className={`mt-1 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL,4)} USDT</p></div>)}</div> : <p className="rounded-lg bg-[#07131c] p-2 text-[11px] text-slate-500">موقعیت تعهدی بازی دریافت نشد.</p>}
+              </div>
+              <div><p className="mb-2 text-[11px] font-semibold text-slate-300">اسپات · دارایی‌های نگهداری‌شده</p>{groupedWallets.spot.filter((item) => Number(item.total_balance ?? 0) > 0).length ? <div className="space-y-1.5">{groupedWallets.spot.filter((item) => Number(item.total_balance ?? 0) > 0).slice(0,5).map((item) => <div key={item.currency} className="flex items-center justify-between gap-2 rounded-lg bg-[#07131c] px-2.5 py-2"><b className="font-mono text-xs text-white" dir="ltr">{item.currency}</b><span className="font-mono text-xs text-slate-300" dir="ltr">{displayAmount(item.display_total_balance ?? item.total_balance, item.currency === "RLS" ? 0 : 6)}</span></div>)}</div> : <p className="rounded-lg bg-[#07131c] p-2 text-[11px] text-slate-500">دارایی اسپات فعالی دریافت نشد.</p>}</div>
+            </div>
+            <p className="mt-2 text-[10px] leading-5 text-slate-500">موقعیت‌های دمو در بخش «آخرین معاملات دمو» و معاملات دمو نمایش داده می‌شوند؛ دارایی اسپات به‌معنی سفارش باز نیست.</p>
+           </details>
+          <div className="mt-4 border-t border-white/[0.07] pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-bold text-slate-200">انتقال بین کیف‌پول‌ها</h4><span className="text-[10px] text-slate-500">فقط USDT · اسپات و تعهدی</span></div>
+            {!hasWalletTransferPermission ? <p className="mt-2 rounded-lg border border-white/[0.06] bg-[#101d2a] p-3 text-xs leading-5 text-slate-400">برای فعال‌شدن، باید اتصال را قطع و با مجوز اختیاری WALLET_TRANSFER دوباره متصل کنید. فعلاً فقط نمایش موجودی فعال است.</p> : !transferEnabled ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-3 text-xs leading-5 text-amber-100">مجوز انتقال روی کلید وجود دارد، اما قابلیت انتقال در سمت سرور هنوز فعال نشده است.</p> : transferPendingReconciliation ? <p className="mt-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.08] p-3 text-xs leading-5 text-amber-100">یک انتقال نیازمند تطبیق است؛ تا مشخص‌شدن نتیجه، انتقال جدید مسدود است.</p> : (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <label className="text-[11px] text-slate-400">مبدأ<select value={transferSource} onChange={(event) => setTransferSource(event.target.value as "spot" | "margin")} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="spot">اسپات</option><option value="margin">تعهدی</option></select></label>
+                <div className="text-[11px] text-slate-400">مقصد<div className="mt-1 flex h-10 items-center rounded-lg border border-white/10 bg-[#09131d] px-3 text-xs text-white">{transferSource === "spot" ? "تعهدی" : "اسپات"}</div></div>
+                <label className="text-[11px] text-slate-400">مبلغ (USDT)<input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" dir="ltr" placeholder="10.00" className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-left font-mono text-xs text-white"/></label>
+                <label className="text-[11px] text-slate-400">عبارت تأیید: انتقال داخلی<input value={transferConfirmationPhrase} onChange={(event) => setTransferConfirmationPhrase(event.target.value)} autoComplete="off" placeholder="انتقال داخلی" className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-xs text-white"/></label>
+                <label className="sm:col-span-2 flex items-start gap-2 text-[11px] leading-5 text-slate-400"><input type="checkbox" checked={transferConfirmed} onChange={(event) => setTransferConfirmed(event.target.checked)} className="mt-1 accent-[#d6ad60]"/>مبلغ و جهت انتقال را بررسی کرده‌ام و این انتقال داخلی را شخصاً تأیید می‌کنم.</label>
+                {transferSource === "margin" && positions.length > 0 && <p className="sm:col-span-2 text-[11px] text-amber-200">به‌دلیل وجود موقعیت تعهدی باز، انتقال از تعهدی به اسپات توسط سرور مسدود می‌شود.</p>}
+                <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !transferAmount.trim() || !transferConfirmed || transferConfirmationPhrase.trim() !== "انتقال داخلی"} className="sm:col-span-2 h-10 bg-[#c6a15b] text-xs font-bold text-[#030712] hover:bg-[#d0ad6c]">{transferLoading ? <Loader2 className="h-4 w-4 animate-spin"/> : null}تأیید نهایی انتقال داخلی</Button>
+              </div>
+            )}
+            <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-2"><span className="text-[11px] text-slate-400">تاریخچه انتقال‌ها</span><button type="button" onClick={() => void loadTransferHistory(hasWalletTransferPermission)} disabled={transferHistoryLoading || !hasWalletTransferPermission} className="text-[11px] text-[#e2c17e] disabled:opacity-40">به‌روزرسانی</button></div>
+            {transferHistory.length === 0 ? <p className="mt-1 text-[11px] text-slate-500">هنوز انتقالی ثبت نشده است.</p> : <div className="mt-2 space-y-1.5">{transferHistory.slice(0,3).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#101d2a] px-2.5 py-2 text-[11px]"><span className="font-mono text-slate-200" dir="ltr">{item.amount} USDT</span><span className="text-slate-400">{item.source_wallet === "spot" ? "اسپات" : "تعهدی"} ← {item.destination_wallet === "spot" ? "اسپات" : "تعهدی"}</span><span className={item.status === "completed" ? "text-emerald-300" : item.status === "failed" ? "text-rose-300" : "text-amber-200"}>{item.status === "completed" ? "پذیرفته‌شده" : item.status === "failed" ? "ناموفق" : "نیازمند بررسی"}</span></div>)}</div>}
+          </div>
+        </section>
+        {dashboardDemoPnlPoints && (
+          <section className="rounded-xl border border-white/[0.08] bg-[#08151f] p-3">
+            <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-white">روند سود تحقق‌یافته</h3><span className="text-[10px] text-slate-500">20 معامله آخر</span></div>
+            <svg viewBox="0 0 300 48" role="img" aria-label="نمودار سود و زیان تحقق‌یافته تجمعی حساب دمو" className="mt-2 h-16 w-full overflow-visible"><line x1="0" y1="42" x2="300" y2="42" stroke="#64748b" strokeOpacity=".35" strokeDasharray="3 4"/><polyline points={dashboardDemoPnlPoints} fill="none" stroke="#d6ad60" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          </section>
+        )}
+        </div>
+      )}
+
+      <style>{`
+        [data-trading-bot="true"] [data-bot-section]:not([data-bot-section="paper-engine-heading"]) {
+          border-color: rgba(214,173,96,0.13);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,0.025), 0 6px 18px rgba(0,0,0,0.12);
+        }
+        [data-trading-bot="true"] [class~="bg-[#182a3b]"],
+        [data-trading-bot="true"] [class~="bg-[#142232]"] { background-color: #08151f !important; }
+        [data-trading-bot="true"] [class~="bg-[#101d2a]"],
+        [data-trading-bot="true"] [class~="bg-[#09131d]"] { background-color: #0b1822 !important; }
+        [data-trading-bot="true"] [class~="border-white/[0.08]"],
+        [data-trading-bot="true"] [class~="border-white/[0.07]"] { border-color: rgba(214,173,96,0.12) !important; }
+        [data-trading-bot="true"] button:focus-visible,
+        [data-trading-bot="true"] input:focus-visible,
+        [data-trading-bot="true"] select:focus-visible { outline: 2px solid rgba(214,173,96,.7); outline-offset: 2px; }
+        [data-trading-bot="true"] input:not([type="checkbox"]),
+        [data-trading-bot="true"] select {
+          box-shadow: inset 2px 2px 5px rgba(0,0,0,0.22), inset -1px -1px 2px rgba(255,255,255,0.025);
+        }
+
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-overview"],
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-overview"] [data-bot-section] { display: block !important; }
+
+        [data-trading-bot="true"][data-bot-view="main"] [data-bot-section] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="guide"] [data-bot-section] { display: none !important; }
+        [data-trading-bot="true"] [data-bot-section="setup-guide"] { display: none !important; }
+        [data-trading-bot="true"] label { min-width: 0; line-height: 1.55; }
+        [data-trading-bot="true"] input:not([type="checkbox"]), [data-trading-bot="true"] select { min-width: 0; max-width: 100%; }
+        [data-trading-bot="true"] [dir="ltr"] { font-variant-numeric: tabular-nums; }
+        [data-trading-bot="true"] [class~="text-[9px]"],
+        [data-trading-bot="true"] [class~="text-[10px]"] { font-size: .6875rem !important; line-height: 1rem !important; }
+        @media (max-width: 640px) { [data-trading-bot="true"] [data-bot-section] { border-radius: 14px; } [data-trading-bot="true"] [data-bot-section="settings-save"] { top: 7.5rem; padding: .65rem; gap: .5rem; } [data-trading-bot="true"] [data-bot-section="settings-save"] > div { flex: 1 1 100%; } [data-trading-bot="true"] [data-bot-section="settings-save"] button { min-height: 2.5rem; flex: 1 1 auto; } }
+
+
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="dashboard-overview"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="dashboard-overview"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="dashboard-overview"],
+        [data-trading-bot="true"][data-bot-view="main"] [data-bot-section="dashboard-overview"],
+        [data-trading-bot="true"][data-bot-view="guide"] [data-bot-section="dashboard-overview"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="demo-summary"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-engine-heading"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="wallets"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-positions"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="cost-ledger"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="events"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="opportunities"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="report"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="market-check"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="setup-guide"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="session-setup"] { display: none !important; }
+
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="settings-save"],
+[data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="settings-save"],
+[data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="settings-save"],
+[data-trading-bot="true"][data-bot-view="main"] [data-bot-section="settings-save"],
+[data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="demo-summary"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="advanced-settings"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="account"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="wallets"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="preferences"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="risk"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="costs"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="cost-ledger"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="events"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="report"] { display: none !important; }
+
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="demo-summary"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="advanced-settings"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="account"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-engine-heading"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-session-summary"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="wallets"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="preferences"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="risk"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="costs"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="cost-ledger"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="events"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-positions"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="opportunities"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="market-check"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="setup-guide"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="session-setup"] { display: none !important; }
+
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section]:not([data-bot-section="mode-selector"]):not([data-bot-section="account"]) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="mode-selector"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="account"] { display: block !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section]:not([data-bot-section="paper-engine"]):not([data-bot-section="preferences"]):not([data-bot-section="risk"]):not([data-bot-section="costs"]):not([data-bot-section="settings-save"]):not([data-bot-section="advanced-settings"]):not([data-bot-section="session-setup"]):not([data-bot-section="paper-session-summary"]):not([data-bot-section="market-check"]) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"][data-bot-settings-tab="demo"] [data-bot-section] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"][data-bot-settings-tab="main"] [data-bot-section] { display: none !important; }
+
+        [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="general"] [data-bot-section] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section]:not([data-bot-section="paper-engine"]):not([data-bot-section="report"]):not([data-bot-section="cost-ledger"]):not([data-bot-section="events"]):not([data-bot-section="paper-positions"]) { display: none !important; }
+         [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="paper-engine"] { display: block !important; }
+        [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="main"] [data-bot-section] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="paper-engine"],
+         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="preferences"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="risk"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="costs"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="market-check"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="settings-save"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="session-setup"],
+        [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="report"],
+        [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="cost-ledger"],
+        [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="events"],
+        [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="paper-positions"] { display: block !important; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="spot-coming-soon"],
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="spot-coming-soon"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="spot-coming-soon"] { display: none !important; }
+      `}</style>
+
+      {(activeBotView === "settings" || activeBotView === "guide") && (
+        <nav aria-label="زیر‌بخش‌های مرکز ربات" className="flex flex-wrap gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
+          {(activeBotView === "settings" ? [{id:"general",label:"تنظیمات کلی"},{id:"demo",label:"تنظیمات دمو"},{id:"main",label:"تنظیمات معاملات اصلی"}] : [{id:"general",label:"راهنمای کلی"},{id:"demo",label:"راهنمای معاملات دمو"},{id:"main",label:"راهنمای معاملات اصلی"}]).map((item) => {
+            const selected = activeBotView === "settings" ? settingsSubtab === item.id : guideSubtab === item.id;
+            return <button key={item.id} type="button" aria-pressed={selected} onClick={() => activeBotView === "settings" ? setSettingsSubtab(item.id as "general" | "demo" | "main") : setGuideSubtab(item.id as "general" | "demo" | "main")} className={`min-h-9 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"}`}>{item.label}</button>;
+          })}
+        </nav>
+      )}
+      {activeBotView === "settings" && settingsSubtab === "demo" && activeAccountMode === "main" && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3">
+          <p className="text-xs leading-6 text-sky-100">برای دیدن و ویرایش تنظیمات دمو، ابتدا حالت «معاملات دمو» را انتخاب کنید. تنظیمات دو حساب از یکدیگر جدا هستند.</p>
+          <Button type="button" onClick={() => void selectAccountMode("paper")} className="h-9 bg-[#c6a15b] px-3 text-xs font-bold text-[#101827]">بازگشت به حساب دمو</Button>
+        </section>
+      )}
+      {activeBotView === "reports" && (
+        <nav aria-label="نوع گزارش" className="flex gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
+          {([{ id: "demo", label: "گزارش معاملات دمو" }, { id: "main", label: "گزارش معاملات اصلی" }] as const).map((item) => (
+            <button key={item.id} type="button" aria-pressed={reportsSubtab === item.id} onClick={() => setReportsSubtab(item.id)} className={`min-h-9 flex-1 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${reportsSubtab === item.id ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300"}`}>{item.label}</button>
+          ))}
+        </nav>
+      )}
+      {activeBotView === "reports" && reportsSubtab === "main" && (
+        <section className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5" aria-labelledby="bot-main-report-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 id="bot-main-report-title" className="text-sm font-bold text-white">گزارش معاملات اصلی</h3><p className="mt-1 text-[11px] text-slate-400">گزارش فقط از معاملات واقعی تأییدشده نوبیتکس ساخته می‌شود.</p></div>
+            <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-3 py-1.5 text-[11px] font-bold text-amber-200">در انتظار فعال‌سازی ایمن</span>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {["سرمایه در گردش","ارزش فعلی","سود خالص","زیان خالص"].map((label) => <div key={label} className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3"><p className="text-[11px] text-slate-400">{label}</p><p className="mt-2 font-mono text-base font-bold text-slate-500" dir="ltr">—</p></div>)}
+          </div>
+          <div className="mt-3 rounded-xl border border-dashed border-white/[0.09] bg-[#0b1822] p-4 text-center">
+            <p className="text-xs font-semibold text-slate-200">هنوز معامله واقعی در ربات ثبت نشده است.</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-500">تا زمانی که ارسال سفارش واقعی، ثبت گردش معاملات و تطبیق کارمزدها فعال و ممیزی نشده‌اند، هیچ سود، زیان یا سرمایه درگردشی به‌صورت تخمینی یا ساختگی نمایش داده نمی‌شود.</p>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500"><span>بازه‌های گزارش: 3، 7 و 30 روز · از ابتدا</span><span>تعداد سیگنال: 10 تا 100 مورد آخر</span></div>
+        </section>
+      )}
+      {activeBotView === "settings" && settingsSubtab === "main" && (
+        <section className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">ساختار همسان با دمو؛ مقادیر اجرایی پس از تکمیل ایمنی فعال می‌شوند.</p></div>
+            <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200">قفل ایمنی</span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {[
+              {title:"سرمایه و بودجه",detail:"سرمایه مبنا، سهم قابل تخصیص و سقف مارجین هر موقعیت"},
+              {title:"ریسک و اهرم",detail:"پروفایل ریسک، ریسک هر معامله، زیان روزانه و اهرم مجاز"},
+              {title:"هزینه اجرا",detail:"کارمزد ورود و خروج، لغزش قیمت و هزینه تأمین مالی"},
+              {title:"پایش بازار",detail:"تایم‌فریم‌های تحلیل، جهت مجاز و نمادهای منتخب"},
+              {title:"بازارهای تعهدی نوبیتکس",detail:"وضعیت بازار، اهرم مجاز 5 یا 10 یا مقدار متغیر اعلامی صرافی"},
+            ].map((item) => <div key={item.title} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3"><div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-slate-200">{item.title}</h4><LockKeyhole className="h-3.5 w-3.5 text-amber-300" /></div><p className="mt-2 text-[11px] leading-5 text-slate-400">{item.detail}</p><div className="mt-3 h-9 rounded-lg border border-white/[0.06] bg-[#0b1620] px-3 py-2 text-[11px] text-slate-600">پس از فعال‌سازی معاملات اصلی قابل تنظیم است</div></div>)}
+          </div>
+          <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">این تنظیمات از حساب دمو جدا خواهند بود. تا زمان تأیید مجوزها و آزمون‌های عملیاتی، هیچ سفارش واقعی، برداشت یا انتقال خودکار انجام نمی‌شود.</p>
+        </section>
+      )}
+      {activeBotView === "guide" && guideSubtab === "demo" && <section className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات دمو</h3><ol className="mt-3 list-decimal space-y-2 pr-5 text-xs leading-6 text-slate-300"><li>اتصال فقط‌خواندنی نوبیتکس را برقرار و حساب دمو را ایجاد کنید.</li><li>بودجه، مارجین هر موقعیت، ریسک هر معامله، زیان روزانه و سقف موقعیت‌های هم‌زمان را ذخیره کنید.</li><li>فرصت‌ها را بررسی کنید؛ ربات حجم و مارجین را خودکار محاسبه می‌کند.</li><li>پیش‌نمایش، زیان تا حد ضرر و هزینه‌ها را بررسی و ثبت دمو را تأیید کنید.</li><li>موقعیت‌ها را پایش و در صورت نیاز ببندید؛ سود و زیان دمو معادل نتیجه واقعی صرافی نیست.</li></ol></section>}
+      {activeBotView === "guide" && guideSubtab === "main" && <section className="rounded-2xl border border-amber-500/15 bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات اصلی</h3><p className="mt-2 text-xs leading-6 text-slate-300">این بخش فعلاً آموزشی و غیراجرایی است. اتصال فعلی فقط‌خواندنی است؛ سفارش واقعی، برداشت و انتقال خودکار فعال نیستند. پیش از عرضه باید آزمون مجوزها، تطبیق سفارش، توقف اضطراری و ثبت رویداد تکمیل شود.</p></section>}
+      <div id="bot-view-content" role="tabpanel" tabIndex={0} aria-labelledby={`bot-tab-${activeBotView}`}>
+      {activeBotView === "guide" && guideSubtab === "general" && (
+        <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4 sm:p-5" aria-labelledby="bot-guide-title">
+          <div>
+            <h3 id="bot-guide-title" className="text-base font-black text-white">راهنمای استفاده از ربات معامله‌گر</h3>
+            <p className="mt-1 text-xs leading-6 text-slate-400">این راهنما مسیر کار، مفهوم اعداد و محدودیت‌های حساب را توضیح می‌دهد. معاملات این بخش تا اطلاع بعدی فقط شبیه‌سازی هستند.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
+              <h4 className="text-sm font-bold text-white">1. اتصال امن نوبیتکس</h4>
+              <p className="mt-1 text-xs leading-6 text-slate-400">برای خواندن موجودی و اطلاعات حساب، کلید API با مجوز <bdi className="font-mono text-sky-200">READ</bdi> کافی است. کلید خصوصی در مرورگر ذخیره نمی‌شود. در این مرحله مجوز معامله و برداشت فعال نیست.</p>
+            </article>
+            <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
+              <h4 className="text-sm font-bold text-white">2. ساخت حساب دمو</h4>
+              <p className="mt-1 text-xs leading-6 text-slate-400">سرمایه ثابت یا درصدی از موجودی قابل استفاده کیف‌پول تعهدی را انتخاب کنید. این عدد دفتر شبیه‌سازی است؛ هیچ وجهی برداشت، منتقل یا در نوبیتکس رزرو نمی‌شود.</p>
+            </article>
+            <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
+              <h4 className="text-sm font-bold text-white">3. تنظیم پایش بازار</h4>
+              <p className="mt-1 text-xs leading-6 text-slate-400">نمادها، تایم‌فریم‌ها و جهت‌های مجاز را انتخاب و ذخیره کنید. انتخاب بیشتر، تعداد تحلیل‌ها و زمان اسکن را افزایش می‌دهد؛ فقط بازارهای تعهدی فعال و قابل نگاشت بررسی می‌شوند.</p>
+            </article>
+            <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
+              <h4 className="text-sm font-bold text-white">4. سرمایه و مدیریت ریسک</h4>
+              <p className="mt-1 text-xs leading-6 text-slate-400">بودجه معاملات از سرمایه اولیه حساب بیشتر نمی‌شود. مارجین هر معامله می‌تواند مبلغ ثابت یا درصدی از بودجه باشد. ریسک هر معامله، زیان روزانه، سقف موقعیت‌های هم‌زمان، تعداد ورود روزانه و اهرم، محدودیت‌های مستقل‌اند.</p>
+            </article>
+            <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
+              <h4 className="text-sm font-bold text-white">5. بررسی و ثبت موقعیت</h4>
+              <p className="mt-1 text-xs leading-6 text-slate-400">«بررسی فرصت‌ها» فقط تحلیل می‌کند. با انتخاب «ثبت موقعیت دمو»، حجم و مارجین به‌صورت خودکار و با داده تازه محاسبه می‌شود؛ پس از دیدن مبلغ پیشنهادی و زیان تا حد ضرر، باید ثبت را تأیید کنید. سرور پیش از ثبت، تحلیل، موجودی، محدودیت‌ها و عمق سفارش را دوباره می‌سنجد.</p>
+            </article>
+            <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
+              <h4 className="text-sm font-bold text-white">6. پیگیری سود و زیان</h4>
+              <p className="mt-1 text-xs leading-6 text-slate-400">سود/زیان تحقق‌نیافته با قیمت زنده برآورد می‌شود و ممکن است با اجرای واقعی تفاوت داشته باشد. سود/زیان قطعی پس از بسته‌شدن موقعیت ثبت می‌شود. کارمزد و لغزش شبیه‌سازی‌شده را با هزینه واقعی صرافی یکسان فرض نکنید.</p>
+            </article>
+            <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
+              <h4 className="text-sm font-bold text-white">7. ورود خودکار</h4>
+              <p className="mt-1 text-xs leading-6 text-slate-400">ورود خودکار به‌طور پیش‌فرض خاموش است. در صورت فعال‌سازی، ورود دستی تا زمان توقف آن مسدود می‌شود و شرایط اشتراک و محدودیت‌های ریسک همچنان اعمال می‌شوند. اسکن خودکار به‌تنهایی به معنی ثبت معامله نیست.</p>
+            </article>
+            <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
+              <h4 className="text-sm font-bold text-white">8. معاملات اصلی</h4>
+              <p className="mt-1 text-xs leading-6 text-slate-400">این بخش فعلاً قفل است. سفارش واقعی، برداشت و انتقال وجه از ربات فعال نیستند؛ حالت دمو را با حساب واقعی یا سابقه سفارش‌های نوبیتکس اشتباه نگیرید.</p>
+            </article>
+          </div>
+          <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3">
+            <h4 className="text-xs font-bold text-sky-100">واژه‌های مهم</h4>
+            <ul className="mt-2 space-y-1 text-xs leading-6 text-slate-300">
+              <li><b className="text-white">مارجین:</b> بخشی از سرمایه دمو که برای یک موقعیت کنار گذاشته می‌شود.</li>
+              <li><b className="text-white">حجم اسمی:</b> ارزش کل موقعیت؛ با مارجین یکی نیست و با اهرم تغییر می‌کند.</li>
+              <li><b className="text-white">ریسک هر معامله:</b> زیان برآوردی تا حد ضرر؛ سقف مارجین به‌تنهایی معیار ریسک نیست.</li>
+              <li><b className="text-white">امتیاز رتبه‌بندی:</b> ابزار مرتب‌سازی فرصت‌هاست، نه احتمال موفقیت یا تضمین سود.</li>
+            </ul>
+          </div>
+          <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3">
+            <h4 className="text-xs font-bold text-amber-100">اگر ثبت موقعیت انجام نشد</h4>
+            <p className="mt-1 text-xs leading-6 text-amber-100/80">متن خطا را بخوانید: ممکن است سقف موقعیت‌های باز، بودجه تخصیص‌یافته، موجودی جاری، سقف زیان روزانه، وضعیت بازار یا عمق سفارش مانع ورود شده باشد. فقط خطاهای مربوط به کلید یا دریافت داده کیف‌پول نیازمند بررسی اتصال نوبیتکس‌اند.</p>
+          </div>
+          <p className="text-[11px] leading-5 text-slate-500">تمام نتایج دمو تخمینی‌اند و عملکرد گذشته یا خروجی موتور تحلیل، سود آینده را تضمین نمی‌کند.</p>
+        </section>
+      )}
+      {activeBotView === "main" && (
+        <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4 sm:p-5" aria-labelledby="bot-main-locked-title">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/[0.06] text-amber-200"><LockKeyhole className="h-5 w-5" /></span>
+              <div>
+                <h3 id="bot-main-locked-title" className="text-sm font-bold text-white">معاملات اصلی · پیش‌نمایش محیط اجرا</h3>
+                <p className="mt-1 text-xs leading-6 text-slate-300">ساختار این بخش با معاملات دمو یکسان نگه داشته شده تا کار با آن آشنا باشد؛ اما تا تکمیل آزمون‌های فنی، امنیتی و تأیید مجوزها، هیچ سفارش واقعی قابل ثبت نیست.</p>
+              </div>
+            </div>
+            <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-3 py-1.5 text-[11px] font-bold text-amber-200">قفل ایمنی فعال</span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <h4 className="text-xs font-bold text-white">حالت اجرای معامله</h4>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" disabled aria-disabled="true" className="h-9 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-bold text-slate-400 disabled:cursor-not-allowed disabled:opacity-60">ورود دستی · غیرفعال</button>
+                <button type="button" disabled aria-disabled="true" className="h-9 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-bold text-slate-400 disabled:cursor-not-allowed disabled:opacity-60">ورود خودکار · غیرفعال</button>
+              </div>
+              <p className="mt-2 text-[11px] leading-5 text-slate-400">در نسخه اصلی، انتخاب دستی یا خودکار در همین محل قرار می‌گیرد؛ فعلاً هیچ‌کدام اجازه ارسال سفارش ندارند.</p>
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <h4 className="text-xs font-bold text-white">کنترل‌های ایمنی</h4>
+              <ul className="mt-2 space-y-1 text-[11px] leading-5 text-slate-400">
+                <li>مجوز سفارش واقعی: قفل</li>
+                <li>برداشت و انتقال وجه: غیرفعال</li>
+                <li>تأیید مجدد پیش از هر اقدام حساس: الزامی</li>
+              </ul>
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <h4 className="text-xs font-bold text-white">پایش بازار و فرصت‌ها</h4>
+              <p className="mt-2 text-[11px] leading-5 text-slate-400">چیدمان نمادها، تایم‌فریم‌ها، جهت معامله و فهرست فرصت‌ها مطابق نسخه دمو خواهد بود. داده بازار به‌تنهایی مجوز ورود نیست.</p>
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <h4 className="text-xs font-bold text-white">سرمایه، حجم و مدیریت ریسک</h4>
+              <p className="mt-2 text-[11px] leading-5 text-slate-400">بودجه، مارجین هر موقعیت، اهرم، حد زیان روزانه و سقف موقعیت‌های هم‌زمان با همان منطق دمو نمایش داده می‌شوند؛ مقادیر این پیش‌نمایش قابل ذخیره یا اجرا نیستند.</p>
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 sm:col-span-2">
+              <h4 className="text-xs font-bold text-white">موقعیت‌ها، سود و زیان و گزارش‌ها</h4>
+              <p className="mt-2 text-[11px] leading-5 text-slate-400">فهرست موقعیت‌های باز و بسته، قیمت زنده، سود و زیان سبز/قرمز، هزینه‌ها و گزارش عملکرد با همان قالب معاملات دمو ارائه خواهد شد. در حال حاضر داده‌ای در این بخش ثبت نمی‌شود.</p>
+            </div>
+          </div>
+          <div className="rounded-xl border border-amber-500/15 bg-amber-500/[0.04] p-3 text-xs leading-6 text-amber-100/90">
+            با انتخاب معاملات اصلی، ورود خودکار دمو متوقف می‌شود. موقعیت‌های باز دمو در دفتر مستقل باقی می‌مانند و پایش آن‌ها ادامه دارد؛ برای مشاهده یا بستن آن‌ها دوباره به «معاملات دمو» بروید. قفل این بخش عمداً حفظ شده و با تغییر ظاهری رابط، سفارش واقعی فعال نمی‌شود.
+          </div>
+        </section>
+      )}
+      {activeBotView === "settings" && !paperSession && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3">
+          <p className="text-xs leading-6 text-sky-100">برای دسترسی به تنظیمات پیشرفته، ابتدا یک حساب دمو بسازید. پس از ساخت حساب، تنظیمات ریسک و هزینه در همین تب نمایش داده می‌شوند.</p>
+          <Button type="button" onClick={() => setActiveBotView("trading")} className="h-8 bg-[#c6a15b] px-3 text-xs font-bold text-[#101827]">ساخت حساب دمو</Button>
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <section data-bot-section="mode-selector" className="rounded-2xl border border-white/[0.12] bg-[#142232] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.16)] sm:p-5">
+          <h3 className="text-sm font-bold text-white">نوع فعالیت ربات</h3>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "paper" ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات دمو</button>
+            <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "main" ? "border-amber-300/40 bg-amber-300/15 text-amber-100" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات اصلی</button>
+          </div>
+          <div className="mt-3 rounded-lg border border-white/[0.07] bg-[#101d2a] p-3">
+            <p className="text-xs font-bold text-slate-200">شیوه ورود به موقعیت</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(false)} className={`min-h-9 rounded-lg border px-3 text-xs ${!paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-white/10 text-slate-300"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
+              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled} onClick={() => void setPaperAutoEntry(true)} className="min-h-9 rounded-lg border border-white/10 px-3 text-xs text-slate-300 disabled:opacity-40">خودکار · بدون تأیید هر ورود</button>
+            </div>
+            <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی هنوز فعال نشده است." : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به آماده‌بودن Workerهای سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
+          </div>
+        </section>
+        <div data-bot-section="account" className="rounded-2xl border border-white/[0.12] bg-[#142232] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.16)] sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 id="bot-connect" className="flex items-center gap-2 text-sm font-bold text-white">
+              <KeyRound className="h-4 w-4 text-[#d6ad60]" />
+              اتصال حساب نوبیتکس
+            </h3>
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+            ) : connection?.connected ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-xs font-bold text-emerald-300">
+                <CheckCircle2 className="h-3 w-3" /> متصل
+              </span>
+            ) : (
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-slate-400">متصل نیست</span>
+            )}
+          </div>
+
+          {connection?.connected ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[0.05] p-3">
+                <p className="text-xs text-slate-400">کلید عمومی متصل</p>
+                <p className="mt-1 font-mono text-sm text-white" dir="ltr">{connection.public_key_masked || "••••"}</p>
+                <p className="mt-2 text-xs text-slate-400">
+                  مجوزهای ثبت‌شده: {(connection.permissions || ["READ"]).join("، ")}
+                </p>
+                {connection.last_verified_at && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    آخرین اعتبارسنجی: {new Date(connection.last_verified_at).toLocaleString("fa-IR-u-nu-latn")}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button type="button" onClick={() => void loadWallets()} disabled={walletLoading} variant="outline" className="flex-1 border-white/10 text-white hover:bg-white/5">
+                  {walletLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                  به‌روزرسانی موجودی
+                </Button>
+                <Button type="button" onClick={() => void handleDisconnect()} disabled={disconnecting} variant="destructive" className="flex-1">
+                  {disconnecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
+                  قطع اتصال
+                </Button>
+              </div>
+
+            </div>
+          ) : (
+            <form onSubmit={handleConnect} className="space-y-3">
+              <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
+                <p className="text-sm font-bold text-[#e2c17e]">پیش از اتصال نوبیتکس</p>
+                <p className="mt-1 text-xs leading-5 text-slate-300">در تنظیمات API نوبیتکس، دسترسی کلید را به IP سرور تریدمون محدود کنید:</p>
+                <code dir="ltr" className="mt-2 block select-all rounded-lg border border-white/10 bg-[#09131d] px-3 py-2 text-left font-mono text-base font-bold tracking-wide text-emerald-200">185.128.139.24</code>
+                <p className="mt-1 text-[11px] leading-5 text-slate-400">برای مشاهده کیف‌پول، مجوز READ کافی است. معاملات دمو با سرمایه مجازی انجام می‌شوند و وجهی از حساب نوبیتکس کسر نمی‌شود.</p>
+              </div>
+              <div>
+                <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
+                <Input
+                  id="nobitex-public-key"
+                  value={publicKey}
+                  onChange={(event) => setPublicKey(event.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  dir="ltr"
+                  placeholder="Public Key"
+                  className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
+                />
+              </div>
+              <div>
+                <label htmlFor="nobitex-private-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید خصوصی اتصال</label>
+                <Input
+                  id="nobitex-private-key"
+                  type="password"
+                  value={privateKey}
+                  onChange={(event) => setPrivateKey(event.target.value)}
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  dir="ltr"
+                  placeholder="Private Key"
+                  className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
+                />
+              </div>
+              <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-xs leading-6 text-slate-300">
+                <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
+                  <ShieldCheck className="h-3.5 w-3.5" /> دسترسی موردنیاز
+                </div>
+                برای <b className="text-white">حساب دمو</b> فقط مجوز <bdi className="font-mono text-white">READ</bdi> را فعال کنید؛ همین مجوز برای مشاهده موجودی و موقعیت‌های حساب کافی است.
+                <span className="mt-1 block">برای <b className="text-white">حساب اصلی</b> پس از فعال‌سازی رسمی، مجوز <bdi className="font-mono text-amber-200">TRADE</bdi> لازم خواهد بود. حساب اصلی هنوز قفل است؛ فعلاً کلید TRADE نسازید و از این فرم هم قابل ثبت نیست.</span>
+                <span className="mt-1 block">مجوز <bdi className="font-mono">WITHDRAW</bdi> را هرگز فعال نکنید. برای حساب دمو به <bdi className="font-mono">WALLET_TRANSFER</bdi> هم نیازی نیست.</span>
+                <span className="mt-1 block">پیش از اتصال، IP سرور تریدمون را در نوبیتکس ثبت و دسترسی کلید را به همین IP محدود کنید:</span>
+                <code dir="ltr" className="mt-1 block select-all rounded bg-black/30 px-2 py-1.5 text-left font-mono text-sm font-bold text-emerald-200">185.128.139.24</code>
+                <span className="mt-1 block">این آدرس از IPv4 عمومی سرور دریافت شده است؛ پیش از فعال‌سازی سفارش واقعی، ثابت‌بودن IP خروجی VPS باید تأیید شود.</span>
+                <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">راهنمای رسمی ساخت API Key</a>
+                <a href="https://apidocs.nobitex.ir/margin_trade/معاملات-تعهدی" target="_blank" rel="noreferrer" className="mr-3 mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">مستندات رسمی معاملات تعهدی</a>
+              </div>
+              <label className="flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-xs leading-5 text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={allowWalletTransfer}
+                  onChange={(event) => setAllowWalletTransfer(event.target.checked)}
+                  className="mt-1 accent-[#d6ad60]"
+                />
+                <span>
+                  مجوز اختیاری <bdi className="font-mono text-amber-200">WALLET_TRANSFER</bdi> را فعال می‌کنم؛ فقط انتقال USDT بین کیف‌پول‌های داخلی اسپات و تعهدی، با تأیید مجدد در هر انتقال. برداشت به آدرس خارجی و معامله خودکار مجاز نمی‌شود.
+                </span>
+              </label>
+              <Button type="submit" disabled={connecting || loading || !publicKey.trim() || !privateKey} className="h-10 w-full bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+                {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
+                اعتبارسنجی و اتصال امن
+              </Button>
+              <p className="text-xs leading-5 text-slate-400">
+                کلید خصوصی فقط برای اعتبارسنجی و رمزنگاری سمت سرور ارسال می‌شود؛ در مرورگر ذخیره نمی‌شود و پس از ارسال از فرم پاک می‌شود.
+              </p>
+            </form>
+          )}
+        </div>
+
+        <div data-bot-section="wallets" className="rounded-2xl border border-white/[0.12] bg-[#142232] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.16)] sm:p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Wallet className="h-4 w-4 text-[#d6ad60]" />
+            <h3 id="bot-wallets" className="text-sm font-bold text-white">موجودی کیف‌پول‌ها</h3>
+          </div>
+          {connection?.connected && walletTotals && (
+            <div className="mb-4 grid grid-cols-3 gap-2">
+              {([
+                { key: "total", label: "ارزش کل" },
+                { key: "spot", label: "اسپات" },
+                { key: "margin", label: "تعهدی" },
+              ] as const).map((item) => (
+                <div key={item.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#182a3b] p-2.5 text-center">
+                  <p className="text-[11px] text-slate-400">{item.label}</p>
+                  <p className="mt-1 break-all text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key], 0)}</p>
+                  <p className="text-[11px] text-slate-400">تومان</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {connection?.connected && accountValueChange && (
+            <div className="mb-4 rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-slate-300">تغییر ارزش حساب امروز</p>
+                  <p className="mt-1 text-[11px] text-slate-400">مقایسه با اولین ثبت موفق موجودی در امروز</p>
+                </div>
+                {accountValueChange.available ? (
+                  <div className="text-left" dir="ltr">
+                    <p className={`text-sm font-black ${Number(accountValueChange.daily_change_toman) >= 0 ? "text-emerald-300" : "text-red-300"}`}>
+                      {Number(accountValueChange.daily_change_toman) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_toman ?? null, 0)} تومان
+                    </p>
+                    <p className="text-xs text-slate-400">{Number(accountValueChange.daily_change_percent) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_percent ?? null, 2)}%</p>
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-400">برای محاسبه تغییر روزانه، ثبت بعدی موجودی لازم است.</span>
+                )}
+              </div>
+              <p className="mt-2 border-t border-white/[0.06] pt-2 text-[11px] leading-5 text-amber-200/80">
+                این عدد تغییر ارزش کیف‌پول است، نه سود قطعی معامله؛ تا زمان اتصال تاریخچه واریز، برداشت و معاملات، اثر جریان‌های مالی از آن کسر نشده است.
+              </p>
+            </div>
+          )}
+          {connection?.connected && walletTotals?.valuation_complete === "false" && (
+            <p className="mb-3 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[11px] leading-5 text-amber-200">
+              قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.
+            </p>
+          )}
+          {!connection?.connected ? (
+            <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#182a3b] px-4 text-center">
+              <CircleHelp className="mb-2 h-6 w-6 text-slate-400" />
+              <p className="text-xs text-slate-400">برای مشاهده موجودی، ابتدا حساب نوبیتکس را متصل کنید.</p>
+            </div>
+          ) : walletLoading && wallets.length === 0 ? (
+            <div className="flex min-h-40 items-center justify-center">
+              <Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" />
+            </div>
+          ) : wallets.length === 0 ? (
+            <div className="flex min-h-40 items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#182a3b] px-4 text-center text-xs text-slate-400">
+              دارایی با ارزش بیش از 1,000 تومان برای نمایش وجود ندارد.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {(["spot", "margin"] as const).map((type) => {
+                const rows = groupedWallets[type];
+                return (
+                  <div key={type}>
+                    <div className="mb-2 flex items-center justify-between">
+                      <h4 className="text-xs font-bold text-slate-300">{type === "spot" ? "کیف‌پول اسپات" : "کیف‌پول تعهدی"}</h4>
+                      <span className="text-[11px] text-slate-400">{rows.length} ارز</span>
+                    </div>
+                    {rows.length ? (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {rows.map((wallet) => <WalletCard key={`${wallet.type}-${wallet.currency}`} wallet={wallet} />)}
+                      </div>
+                    ) : (
+                      <p className="rounded-lg bg-[#182a3b] p-3 text-xs text-slate-400">موردی در این کیف‌پول برنگشت.</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div data-bot-section="paper-engine" className="rounded-2xl border border-[#d6ad60]/20 bg-[#142232] p-4 sm:p-5">
+        <div data-bot-section="paper-engine-heading" className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 id="bot-paper" className="text-sm font-bold text-white">حساب دمو</h3>
+            <p className="mt-1 text-xs leading-5 text-slate-400">سرمایه فرضی به USDT؛ بدون سفارش واقعی و بدون انتقال وجه.</p>
+          </div>
+          <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[11px] font-bold text-sky-300">بدون پول واقعی</span>
+        </div>
+        <div data-bot-section="setup-guide" className="mt-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.035] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-sky-100">شروع سریع؛ فقط 3 قدم</p>
+              <p className="mt-1 text-[11px] leading-5 text-slate-400">برای شروع لازم نیست با تنظیمات پیچیده آشنا باشید. ابتدا اتصال امن، سپس حساب دمو و در پایان تنظیم هزینه و ریسک.</p>
+            </div>
+            <span className="rounded-full border border-white/[0.08] px-2 py-1 text-[11px] text-slate-400">راهنمای مبتدی</span>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${connection?.connected ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{connection?.connected ? <CheckCircle2 className="h-3.5 w-3.5" /> : "1"}</span>
+              <div className="min-w-0"><p className="text-xs font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{connection?.connected ? "اتصال فقط‌خواندنی برقرار است." : "اتصال فقط برای مشاهده اطلاعات حساب است؛ امکان معامله یا برداشت وجود ندارد."}</p></div>
+            </div>
+            <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${paperSession ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{paperSession ? <CheckCircle2 className="h-3.5 w-3.5" /> : "2"}</span>
+              <div className="min-w-0"><p className="text-xs font-bold text-white">ساخت حساب دمو</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{paperSession ? "حساب دمو شما آماده است." : "سرمایه دمو را تعیین کنید؛ پول واقعی جابه‌جا نمی‌شود."}</p></div>
+            </div>
+            <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${paperExecutionCosts && paperRiskSettings ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{paperExecutionCosts && paperRiskSettings ? <CheckCircle2 className="h-3.5 w-3.5" /> : "3"}</span>
+              <div className="min-w-0"><p className="text-xs font-bold text-white">هزینه و حد ریسک</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{paperExecutionCosts && paperRiskSettings ? "فرض هزینه و محدودیت ریسک ذخیره شده است." : "تنظیمات اولیه را یک‌بار ذخیره کنید؛ در صورت نیاز می‌توانید بعداً جزئیات را تغییر دهید."}</p></div>
+            </div>
+          </div>
+          <p className="mt-2 text-[11px] leading-5 text-slate-400">مقادیر اولیه با محدودیت‌های محافظه‌کارانه تنظیم شده‌اند. ورود خودکار خاموش است و هر موقعیت فقط با تأیید شما ثبت می‌شود.</p>
+        </div>
+        <div data-bot-section="settings-save" className="sticky top-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d6ad60]/25 bg-[#142232]/95 p-3 shadow-xl backdrop-blur">
+  <div className="min-w-0">
+    <p className="text-xs font-bold text-white">ذخیره یک‌جای تنظیمات</p>
+    <p className="mt-1 text-xs text-slate-400">تنظیمات را پس از اعمال تغییرات ذخیره کنید.</p>
+  </div>
+  <Button type="button" onClick={() => void saveAllBotSettings()} disabled={settingsSaving || paperRiskSaving || paperExecutionCostSaving || !settingsDirty || !paperSession || paperSession.status !== "active" || !opportunitySave || !opportunitySave.valid || (paperRiskDraft.risk_profile === "high_leverage" && !paperRiskDraft.risk_acknowledged) || normalizeRatePercent(paperExecutionCostDraft.fee_pct, 10) === null || normalizeRatePercent(paperExecutionCostDraft.exit_slippage_pct, 5) === null} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">
+    {settingsSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+    ذخیره همه تنظیمات
+  </Button>
+  <Button type="button" variant="outline" onClick={discardAllBotSettings} disabled={settingsSaving || !settingsDirty} className="h-10 border-white/10 px-4 text-xs text-slate-200">انصراف از تغییرات</Button>
+</div>
+<section data-bot-section="preferences" data-bot-settings="true" className="mt-4 overflow-hidden rounded-xl border border-white/[0.08] bg-[#182a3b] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.12)]">
+          <div className="border-b border-white/[0.06] p-4">
+            <h3 className="text-sm font-bold text-white">پایش بازار و انتخاب نمادها</h3>
+            <p className="mt-1 text-[11px] leading-5 text-slate-400">نمادها، تایم‌فریم‌ها و جهت‌های مجاز برای بررسی فرصت‌ها.</p>
+          </div>
+          <div className="p-3"><NobitexOpportunityPreferences sessionId={paperSession?.status === "active" ? paperSession.id : null} onRegisterSave={registerOpportunitySave} onBackgroundScanStateChange={registerBackgroundScanState} /></div>
+        </section>
+        {paperLoading && !paperSession ? (
+          <div className="mt-4 flex min-h-16 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" /></div>
+        ) : !paperSession ? (
+          <div data-bot-section="session-setup" className="mt-4 rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+            <p className="text-xs leading-6 text-slate-300">برای ساخت حساب دمو، سرمایه دمو موردنظر را وارد کنید. این مبلغ از کیف‌پول واقعی کسر نمی‌شود.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant={paperEquityMode === "fixed" ? "default" : "outline"} onClick={() => setPaperEquityMode("fixed")} className={paperEquityMode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>سرمایه ثابت</Button>
+              <Button type="button" size="sm" variant={paperEquityMode === "wallet_pct" ? "default" : "outline"} onClick={() => setPaperEquityMode("wallet_pct")} className={paperEquityMode === "wallet_pct" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>درصد از کیف‌پول تعهدی</Button>
+            </div>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <div className="flex-1">
+                {paperEquityMode === "fixed" ? (
+                  <label htmlFor="paper-equity" className="mb-1 block text-xs text-slate-400">سرمایه اولیه دمو (USDT)
+                    <Input id="paper-equity" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="1000" />
+                  </label>
+                ) : (
+                  <label htmlFor="paper-wallet-pct" className="mb-1 block text-xs text-slate-400">درصد از موجودی فعال کیف‌پول تعهدی
+                    <Input id="paper-wallet-pct" inputMode="decimal" value={paperWalletPercentage} onChange={(event) => setPaperWalletPercentage(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="50" />
+                  </label>
+                )}
+              </div>
+              <Button type="button" onClick={() => void startPaperSession()} disabled={paperLoading || (paperEquityMode === "fixed" ? !paperEquity.trim() : (!walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true"))} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+                {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد حساب دمو
+              </Button>
+            </div>
+            {paperEquityMode === "wallet_pct" ? <p className="mt-2 text-xs leading-5 text-slate-400">موجودی فعال کیف‌پول تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt, 4) : "—"} USDT</b> · کیف‌پول اسپات محاسبه نمی‌شود. برآورد سرمایه دمو: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور پیش از ساخت حساب موجودی تعهدی را دوباره می‌خواند.</p> : <p className="mt-2 text-xs text-slate-400">سرمایه پیشنهادی اولیه 1,000 USDT است؛ این مبلغ از کیف‌پول واقعی برداشت یا منتقل نمی‌شود.</p>}
+            <p className="mt-1 text-xs text-slate-400">داده‌های بازار از منبع عمومی نوبیتکس دریافت می‌شوند؛ اجرای خودکار غیرفعال است.</p>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3">
+            <div data-bot-section="paper-session-summary" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                { label: "سرمایه اولیه", value: paperSession.initial_equity },
+                { label: "ارزش حساب", value: paperSession.current_equity },
+                { label: "سود/زیان تحقق‌یافته", value: paperSession.realized_pnl },
+                { label: "سود/زیان شناور", value: paperSession.unrealized_pnl },
+              ].map((item) => <div key={item.label} className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3"><p className="text-[11px] text-slate-400">{item.label}</p><p className={`mt-1 break-all font-mono tabular-nums text-xs font-bold ${item.label.startsWith("سود/زیان") ? pnlToneClass(item.value) : "text-white"}`} dir="ltr">{item.label.startsWith("سود/زیان") ? displayPnl(item.value, 3) : displayAmount(item.value, 3)} USDT</p></div>)}
+            </div>
+            <div data-bot-section="paper-session-summary" className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-400">وضعیت: {paperSession.status === "active" ? "فعال" : "متوقف"} · شناسه #{paperSession.id}</p>
+              <p className="w-full text-[11px] text-slate-400">{paperSession.capital_source?.mode === "wallet_pct" ? `سرمایه بر مبنای ${paperSession.capital_source.wallet_percentage ?? "—"}٪ موجودی فعال کیف‌پول (${paperSession.capital_source.wallet_active_balance_usdt ? displayAmount(paperSession.capital_source.wallet_active_balance_usdt, 4) : "—"} USDT) در زمان ${paperSession.capital_source.snapshot_at ? new Date(paperSession.capital_source.snapshot_at).toLocaleString("fa-IR-u-nu-latn") : "ثبت نامشخص"} محاسبه شده است؛ بدون انتقال وجه.` : "سرمایه اولیه با مبلغ ثابت تعیین شده است."}</p>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); void loadPaperReport(); }} disabled={paperLoading || paperPositionsLoading || paperReportLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> تازه‌سازی حساب دمو</Button>
+                {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} title={paperPositions.some((item) => item.status === "open") ? "برای توقف حساب، ابتدا همه موقعیت‌های باز دمو را ببندید." : "ثبت موقعیت جدید متوقف می‌شود."} className="h-9 text-xs">توقف حساب دمو</Button>}
+              </div>
+            </div>
+            {paperSession.status === "stopped" && (
+              <div data-bot-section="session-setup" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+                <p className="text-xs leading-5 text-slate-300">سرمایه اولیه پس از شروع حساب قابل تغییر نیست تا سابقه سود و زیان دقیق بماند. برای تغییر آن، همه موقعیت‌های باز را ببندید، حساب را متوقف کنید و حساب جدید بسازید؛ سوابق حساب قبلی حفظ می‌شوند.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant={paperEquityMode === "fixed" ? "default" : "outline"} onClick={() => setPaperEquityMode("fixed")} className={paperEquityMode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>سرمایه ثابت</Button>
+                  <Button type="button" size="sm" variant={paperEquityMode === "wallet_pct" ? "default" : "outline"} onClick={() => setPaperEquityMode("wallet_pct")} className={paperEquityMode === "wallet_pct" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>درصد از کیف‌پول تعهدی</Button>
+                </div>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <div className="flex-1">
+                    {paperEquityMode === "fixed" ? (
+                      <label htmlFor="paper-equity-next" className="mb-1 block text-xs text-slate-400">سرمایه اولیه دمو (USDT)
+                        <Input id="paper-equity-next" inputMode="decimal" value={paperEquity} onChange={(event) => setPaperEquity(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="1000" />
+                      </label>
+                    ) : (
+                      <label htmlFor="paper-wallet-pct-next" className="mb-1 block text-xs text-slate-400">درصد موجودی فعال کیف‌پول تعهدی
+                        <Input id="paper-wallet-pct-next" inputMode="decimal" value={paperWalletPercentage} onChange={(event) => setPaperWalletPercentage(event.target.value)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="50" />
+                      </label>
+                    )}
+                  </div>
+                  <Button type="button" onClick={() => void startPaperSession()} disabled={paperLoading || (paperEquityMode === "fixed" ? !paperEquity.trim() : (!walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true"))} className="mt-auto h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+                    {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد حساب دمو جدید
+                  </Button>
+                </div>
+                {paperEquityMode === "wallet_pct" && <p className="mt-2 text-xs leading-5 text-slate-400">موجودی فعال تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt, 4) : "—"} USDT</b> · سرمایه دمو جدید: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور موجودی را پیش از ایجاد نشست دوباره می‌خواند.</p>}
+              </div>
+            )}
+            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-xs leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? (!paperDailyRisk.paper_position_worker_enabled || !paperDailyRisk.paper_auto_entry_worker_enabled ? "اجازه ورود خودکار ذخیره شده، اما تنظیمات Worker محلی فعال نیست؛ در این وضعیت هیچ موقعیت خودکاری ساخته نمی‌شود." : paperDailyRisk.paper_kill_switch_active ? "ورود خودکار روشن است، اما کلید توقف فعال شده و ورودهای جدید متوقف‌اند؛ مدیریت موقعیت‌های باز ادامه دارد." : "ورود خودکار شبیه‌سازی فعال است؛ موقعیت‌های جدید بدون تأیید جداگانه و فقط در دفتر Paper ثبت می‌شوند. برای توقف فوری ورودهای جدید از کلید توقف استفاده کنید. هیچ سفارش واقعی ارسال نمی‌شود.") : "ورود خودکار خاموش است؛ موقعیت‌ها فقط پس از تأیید شما ثبت می‌شوند. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
+            {paperSession.status === "active" && (
+              <section data-bot-section="advanced-settings" className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#182a3b] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.12)]">
+                <div className="border-b border-white/[0.06] p-4">
+                  <h3 className="text-sm font-bold text-white">سرمایه، حجم و مدیریت ریسک</h3>
+                  <p className="mt-1 text-[11px] leading-5 text-slate-400">محدودیت سرمایه، اهرم، زیان و تعداد موقعیت‌های هم‌زمان حساب دمو.</p>
+                </div>
+                <div className="space-y-3 p-3">
+              <div data-bot-section="risk" className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><h4 id="bot-risk" className="text-xs font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[11px] text-slate-400">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "گزارش زیان روزانه به سرویس پایش سرور وابسته است."}</p></div>
+                  {paperRiskSettings && <span className="text-[11px] text-emerald-300">ذخیره‌شده · فقط دمو</span>}
+                  <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[11px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
+                  {paperDailyRisk?.paper_auto_entry_enabled ? (
+                    <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(false)} disabled={paperAutoEntrySaving} className="h-8 border-red-500/30 bg-red-500/10 px-2 text-[11px] text-red-200">توقف ورود خودکار</Button>
+                  ) : (
+                    <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-8 bg-[#c6a15b] px-2 text-[11px] font-bold text-[#111720]">فعال‌سازی ورود خودکار Paper</Button>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2 text-[10px]" aria-live="polite">
+                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_position_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>مدیریت موقعیت: {paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</span>
+                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>ورود خودکار: {paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</span>
+                </div>
+                {paperRiskDraft.risk_profile === "high_leverage" && (
+                  <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100">
+                    <input type="checkbox" checked={paperRiskDraft.risk_acknowledged} onChange={(event) => setPaperRiskDraft((current) => ({ ...current, risk_acknowledged: event.target.checked }))} className="mt-1 h-4 w-4 shrink-0 accent-amber-400" />
+                    <span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. ربات بازار را پایش و فرصت‌ها را رتبه‌بندی می‌کند؛ تغییر ناگهانی شرایط بازار، لغزش قیمت، کمبود نقدشوندگی یا خروج بازار از الگوی تحلیلی می‌تواند زیان سنگین یا از دست رفتن کل وجه تضمین ایجاد کند. سود تضمین نمی‌شود.</span>
+                  </label>
+                )}
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="text-[11px] text-slate-400">میزان ریسک
+                    <select value={paperRiskDraft.risk_profile} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_profile: e.target.value as PaperRiskDraft["risk_profile"], max_leverage: e.target.value === "high_leverage" ? 6 : e.target.value === "aggressive" ? 5 : 3, risk_acknowledged: false }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white"><option value="conservative">محتاطانه · 1 تا 3 برابر</option><option value="aggressive">ریسک‌پذیر · 3 تا 5 برابر</option><option value="high_leverage">اهرم بالا · 6 تا 10 برابر</option></select>
+                  </label>
+                  <label className="text-[11px] text-slate-400">ضریب مجاز
+                    <select value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">{(paperRiskDraft.risk_profile === "conservative" ? [1,2,3] : paperRiskDraft.risk_profile === "high_leverage" ? [6,7,8,9,10] : [3,4,5]).map((v) => <option key={v} value={v}>{v}x</option>)}</select>
+                  </label>
+                  <label className="text-[11px] text-slate-400 sm:col-span-2">بودجه قابل استفاده برای معاملات (USDT)<Input value={paperRiskDraft.allocation_usdt} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, allocation_usdt: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[11px] text-slate-400">سقف بودجه: {paperSession ? displayAmount(paperSession.initial_equity, 4) : "—"} USDT.</span></label>
+                  <div className="rounded-xl border border-white/[0.07] bg-[#182a3b] p-3 sm:col-span-2">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-200">سقف مارجین هر معامله</span>
+                      <div className="inline-flex rounded-lg border border-white/10 bg-black/20 p-1">
+                        <button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "percentage"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "percentage" }))} className={`rounded-md px-3 py-1.5 text-[11px] font-bold transition-colors ${paperRiskDraft.max_margin_per_trade_mode === "percentage" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400 hover:text-white"}`}>درصدی</button>
+                        <button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "fixed"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "fixed" }))} className={`rounded-md px-3 py-1.5 text-[11px] font-bold transition-colors ${paperRiskDraft.max_margin_per_trade_mode === "fixed" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400 hover:text-white"}`}>مبلغ ثابت</button>
+                      </div>
+                    </div>
+                    {paperRiskDraft.max_margin_per_trade_mode === "percentage" ? (
+                      <label className="block text-[11px] text-slate-400">درصد از بودجه معاملات
+                        <Input value={paperRiskDraft.max_margin_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono tabular-nums text-sm text-white" />
+                      </label>
+                    ) : (
+                      <label className="block text-[11px] text-slate-400">حداکثر مارجین ثابت (USDT)
+                        <Input value={paperRiskDraft.max_margin_per_trade_usdt} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_usdt: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono tabular-nums text-sm text-white" />
+                      </label>
+                    )}
+                    <p className="mt-2 text-xs font-semibold text-[#e2c17e]" dir="ltr">
+                      {paperRiskDraft.max_margin_per_trade_mode === "percentage"
+                        ? `سقف محاسبه‌شده: ${Number.isFinite(Number(paperRiskDraft.allocation_usdt)) && Number.isFinite(Number(paperRiskDraft.max_margin_per_trade_pct)) ? displayAmount(String(Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100), 4) : "—"} USDT`
+                        : `سقف ثابت: ${displayAmount(paperRiskDraft.max_margin_per_trade_usdt, 4)} USDT`}
+                    </p>
+                    <p className="mt-1 text-[11px] leading-5 text-slate-400">این مقدار سقف مارجین است، نه حجم اسمی معامله. موتور ریسک ممکن است با توجه به درصد زیان مجاز، فاصله حد ضرر و اهرم، مبلغ نهایی هر موقعیت را کمتر محاسبه کند.</p>
+                  </div>
+                  <label className="text-[11px] text-slate-400">حداکثر زیان هر معامله (% سرمایه)<Input value={paperRiskDraft.risk_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
+                  <label className="text-[11px] text-slate-400">حداکثر زیان روزانه (%)<Input value={paperRiskDraft.max_daily_loss_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_loss_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
+                  <label className="text-[11px] text-slate-400">حداکثر موقعیت‌های باز هم‌زمان<Input type="number" min={1} max={5} value={paperRiskDraft.max_concurrent_positions} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_concurrent_positions: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[10px] leading-5 text-slate-500">اگر مقدار 2 باشد، موقعیت سوم تا زمان بستن یکی از دو موقعیت یا افزایش این سقف ثبت نمی‌شود. مقدار مجاز: 1 تا 5.</span></label>
+                  <label className="text-[11px] text-slate-400">حداکثر شروع معامله در روز (بستن معامله محاسبه نمی‌شود)<Input type="number" min={1} max={20} value={paperRiskDraft.max_daily_trades} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_trades: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
+                </div>
+                <label className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 text-xs leading-5 text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={paperRiskDraft.move_stop_to_breakeven_after_tp1}
+                    onChange={(event) => setPaperRiskDraft((value) => ({ ...value, move_stop_to_breakeven_after_tp1: event.target.checked }))}
+                    className="mt-1 accent-[#d6ad60]"
+                  />
+                  <span>
+                    پس از رسیدن قیمت به هدف اول سود، حد ضرر با درنظرگرفتن کارمزدها به نقطه سربه‌سر منتقل شود.
+                    <span className="block text-[11px] text-slate-400">این تغییر پس از تأیید بسته‌شدن بازه زمانی مربوط به هدف اول انجام می‌شود تا ترتیب حرکت قیمت حدس زده نشود.</span>
+                  </span>
+                </label>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] text-slate-400">{paperRiskDraftDirty ? "تغییرات ذخیره نشده‌اند." : "ریسک هر معامله 0.1 تا 2٪ · زیان روزانه 0.5 تا 10٪ · حداکثر 5 موقعیت هم‌زمان · حداکثر 20 ورود روزانه؛ بستن موقعیت از سهمیه ورود کم نمی‌کند. مجموع بودجه ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود."}</p><span className="text-[11px] text-slate-400">ذخیره از دکمه «ذخیره همه تنظیمات»</span></div>
+                {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-xs"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">حجم اسمی موقعیت: <b className="font-mono tabular-nums text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">مارجین واقعی پیشنهادی: <b className="font-mono tabular-nums text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">زیان احتمالی تا حد ضرر: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
+              </div>
+            <div data-bot-section="costs" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-bold text-slate-200">برآورد هزینه معاملات دمو</h4>
+                  <p className="mt-1 text-[11px] text-slate-400">مقدار پیش‌فرض کارمزد هر خرید یا فروش 0.13٪ است؛ در صورت تفاوت با حساب نوبیتکس، آن را اصلاح کنید.</p>
+                </div>
+                {paperExecutionCosts && <span className="text-[11px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <label className="text-[11px] text-slate-400">کارمزد هر خرید یا فروش (%)
+                  <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="0.13" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
+                </label>
+                <label className="text-[11px] text-slate-400">اختلاف احتمالی قیمت هنگام خروج (%)
+                  <Input value={paperExecutionCostDraft.exit_slippage_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, exit_slippage_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="مثلاً 0.05" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
+                </label>
+              </div>
+              <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
+                <p className="text-xs font-bold text-[#e2c17e]">برآورد مجموع هزینه خرید و فروش</p>
+                <p className="mt-1 text-sm font-black text-white" dir="ltr">
+                  {Number.isFinite(Number(paperExecutionCostDraft.fee_pct)) && Number.isFinite(Number(paperExecutionCostDraft.exit_slippage_pct))
+                    ? `${(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
+                    : "—"}
+                </p>
+                <p className="mt-1 text-[11px] leading-5 text-slate-400">
+                  این عدد مجموع کارمزد خرید، کارمزد فروش و اختلاف احتمالی قیمت هنگام خروج است. اختلاف قیمت هنگام ورود نیز با توجه به سفارش‌های موجود در بازار برآورد می‌شود.
+                </p>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="max-w-2xl text-[11px] leading-5 text-amber-200/70">کارمزد واقعی ممکن است با توجه به سطح حساب و نوع سفارش شما متفاوت باشد؛ نرخ دقیق را از نوبیتکس بررسی کنید. اختلاف قیمت هنگام اجرا تخمینی است. هزینه‌های اضافی احتمالی بازار تعهدی در این برآورد لحاظ نشده‌اند؛ بنابراین سود و زیان نهایی ممکن است متفاوت باشد. این تنظیمات هیچ معامله‌ای را به‌صورت خودکار ثبت نمی‌کند.</p>
+                <span className="text-[11px] text-slate-400">ذخیره از دکمه «ذخیره همه تنظیمات»</span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-slate-400">
+                <a href="https://nobitex.company/pricing/" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-[#e2c17e]">جدول رسمی کارمزد نوبیتکس</a>
+              </div>
+            </div>
+                </div>
+              </section>
+            )}
+            <div data-bot-section="paper-positions" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h4 id="bot-paper-positions" className="text-sm font-bold text-white">موقعیت‌های باز و بسته دمو</h4><p className="mt-1 text-[11px] text-slate-400">ورودهای تأییدشده همراه شناسه، وضعیت و نتیجه در این فهرست نگهداری می‌شوند.</p></div><span className="text-[11px] text-slate-400">{paperPositions.length} مورد</span></div>
+              {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-xs text-slate-400">پس از تأیید ثبت، هر موقعیت در همین بخش با شناسه و وضعیت باز یا بسته نمایش داده می‌شود.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_5px_16px_rgba(0,0,0,0.12)]"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono tabular-nums text-sm font-bold tracking-tight text-white" dir="ltr">#{item.id} · {item.symbol}</p><p className="mt-1 text-xs text-slate-400">{item.timeframe} · {item.side === "long" ? "خرید" : "فروش"} · {item.status === "open" ? "باز" : "بسته"}</p></div><div className="text-left"><p className="text-[11px] text-slate-400">{item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</p><p className={`font-mono tabular-nums text-base font-bold tracking-tight ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p></div></div><div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><span className="text-slate-400">ورود: <b className="font-mono tabular-nums text-sm font-semibold text-slate-100" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</b></span><span className="text-slate-400">قیمت زنده: <b className="font-mono tabular-nums text-sm font-semibold text-slate-100" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "داده زنده در دسترس نیست"}</b></span><span className="text-slate-400">حد ضرر: <b className="font-mono tabular-nums text-sm font-semibold text-slate-100" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 4) : "—"}</b></span><span className="text-slate-400">اهداف: <b className="font-mono tabular-nums text-sm font-semibold text-slate-100" dir="ltr">{item.take_profits?.length ? item.take_profits.map((target) => displayAmount(target, 4)).join(" / ") : "—"}</b></span><span className="text-slate-400">سرمایه درگیر: <b className="font-mono tabular-nums text-sm font-semibold text-slate-100" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</b></span><span className="text-slate-400">ضریب: <b className="font-mono tabular-nums text-sm font-semibold text-slate-100" dir="ltr">{item.leverage ?? "—"}x</b></span><span className="text-slate-400">سود/زیان قطعی: <b className={`font-mono tabular-nums text-sm font-semibold ${pnlToneClass(item.realized_pnl)}`} dir="ltr">{displayPnl(item.realized_pnl, 3)}</b></span><span className="text-slate-400">سود/زیان احتمالی: <b className={`font-mono tabular-nums text-sm font-semibold ${pnlToneClass(item.unrealized_pnl)}`} dir="ltr">{displayPnl(item.unrealized_pnl, 3)}</b></span><span className="text-slate-400">حجم باقی‌مانده: <b className="font-mono tabular-nums text-sm font-semibold text-slate-100" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "—"}</b></span><span className="text-slate-400">زمان ثبت: <b className="font-mono tabular-nums text-sm font-semibold text-slate-100" dir="ltr">{item.opened_at ? new Date(item.opened_at).toLocaleString("fa-IR-u-nu-latn") : "—"}</b></span><span className="text-slate-400">زمان قیمت زنده: <b className="font-mono tabular-nums text-sm font-semibold text-slate-100" dir="ltr">{item.live_mark_at ? new Date(item.live_mark_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"}</b></span></div>{item.status === "open" && <div className="mt-3 flex justify-end"><Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-8 px-3 text-xs">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن دمو</Button></div>}</div>)}</div>}
+            </div>
+            <div data-bot-section="cost-ledger" className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 sm:p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-[#d6ad60]" />
+                    <h4 className="text-xs font-bold text-white">شفافیت مالی و دفتر هزینه‌ها</h4>
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-slate-400">هزینه‌های ثبت‌شده جدا از سود و زیان معاملات نگهداری می‌شوند و بدون تأیید، از آن کسر نمی‌شوند.</p>
+                </div>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
+                  <p className="text-[11px] text-slate-400">کل رویدادهای دریافتی</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-white" dir="ltr">{paperCostSummary?.returned_count ?? paperCostEvents.length}</p>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
+                  <p className="text-[11px] text-slate-400">ثبت وضعیت</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-sky-200" dir="ltr">{paperCostSummary?.snapshot_count ?? 0}</p>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
+                  <p className="text-[11px] text-slate-400">هزینه دارای مرجع</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-amber-200" dir="ltr">{paperCostSummary?.charge_count ?? 0}</p>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] px-3 py-2">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-amber-200" />
+                <p className="text-[11px] leading-5 text-amber-100/80">
+                  {paperCostSummary?.reconciliation_required
+                    ? "هزینه‌های ثبت‌شده باید پیش از محاسبه سود و زیان نهایی با گردش واقعی صرافی تطبیق داده شوند."
+                    : "هنوز هزینه‌ای با مرجع مستقل ثبت نشده؛ هزینه‌های تخمینی از سود و زیان واقعی کسر نمی‌شوند."}
+                </p>
+              </div>
+              <div className="mt-3 space-y-1.5">
+                {paperCostEventsLoading && paperCostEvents.length === 0
+                  ? <div className="flex items-center gap-2 py-3 text-xs text-slate-400"><Loader2 className="h-3.5 w-3.5 animate-spin" /> دریافت دفتر مالی...</div>
+                  : paperCostEvents.length === 0
+                    ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">هنوز هزینه‌ای برای این حساب ثبت نشده است.</p>
+                    : paperCostEvents.map((event) => (
+                      <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-slate-200">
+                            {event.event_kind === "evidence_snapshot" ? "ثبت وضعیت هزینه‌ها" : "هزینه دارای مرجع"}
+                            <span className="mr-2 text-slate-400">{event.event_kind === "evidence_snapshot" ? "بررسی وضعیت" : "جزئیات هزینه"}</span>
+                          </p>
+                          <p className="mt-0.5 break-all text-[11px] text-slate-400">
+                            {event.amount && event.currency ? <span className="font-mono text-amber-100" dir="ltr">{displayAmount(event.amount, 8)} {event.currency} · </span> : null}
+                            ثبت‌شده در تریدمون
+                            {event.verification_reference ? ` · مرجع: ${event.verification_reference}` : ""}
+                            
+                          </p>
+                        </div>
+                        <time className="font-mono text-[11px] text-slate-400" dir="ltr">{event.observed_at ? new Date(event.observed_at).toLocaleString("fa-IR-u-nu-latn") : "—"}</time>
+                      </div>
+                    ))}
+              </div>
+              <p className="mt-2 text-[11px] text-slate-600">این دفتر فقط خواندنی است. ثبت رویداد به‌تنهایی به معنی برداشت وجه یا تأیید نهایی صرافی نیست.</p>
+            </div>
+            <div data-bot-section="events" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-bold text-slate-200">سوابق فعالیت ربات</h4>
+                  <p className="mt-1 text-[11px] text-slate-400">سوابق فعالیت ربات؛ به‌روزرسانی خودکار هر 15 ثانیه</p>
+                </div>
+              </div>
+              {paperEvents.length === 0
+                ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">هنوز رویدادی برای این نشست ثبت نشده است.</p>
+                : <div className="max-h-64 space-y-1.5 overflow-y-auto">
+                    {paperEvents.map((event) => {
+                      const payload = event.payload || {};
+                      const candidate = payload.candidate && typeof payload.candidate === "object"
+                        ? payload.candidate as Record<string, unknown>
+                        : {};
+                      const symbol = typeof payload.symbol === "string" ? payload.symbol
+                        : typeof candidate.market_symbol === "string" ? candidate.market_symbol : "";
+                      const timeframe = typeof payload.timeframe === "string" ? payload.timeframe
+                        : typeof candidate.timeframe === "string" ? candidate.timeframe : "";
+                      const fills = typeof payload.fill_count === "number" ? payload.fill_count : null;
+                      const scanned = typeof payload.candidate_count === "number" ? payload.candidate_count : null;
+                      const screenable = typeof payload.screenable_count === "number" ? payload.screenable_count : null;
+                      const errorCode = typeof payload.error_code === "string" ? payload.error_code : "";
+                      const activeState = typeof payload.active === "boolean" ? payload.active : null;
+                      const autoEntryCreated = typeof payload.created === "boolean" ? payload.created : null;
+                      const stopLoss = typeof payload.stop_loss === "string" ? payload.stop_loss : "";
+                      const breakevenActivated = payload.breakeven_activated === true;
+                      const riskSettings = payload.risk_settings && typeof payload.risk_settings === "object"
+                        ? payload.risk_settings as Record<string, unknown>
+                        : {};
+                      const maxPositions = typeof riskSettings.max_concurrent_positions === "number"
+                        ? riskSettings.max_concurrent_positions
+                        : null;
+                      const riskProfile = typeof riskSettings.risk_profile === "string"
+                        ? riskSettings.risk_profile
+                        : "";
+                      const allocation = typeof riskSettings.allocation_usdt === "string"
+                        ? riskSettings.allocation_usdt
+                        : "";
+                      const leverageCap = typeof riskSettings.max_leverage === "number"
+                        ? riskSettings.max_leverage
+                        : null;
+                      const breakevenPreference = typeof riskSettings.move_stop_to_breakeven_after_tp1 === "boolean"
+                        ? riskSettings.move_stop_to_breakeven_after_tp1
+                        : null;
+                      const riskPerTrade = typeof riskSettings.risk_per_trade_pct === "string"
+                        ? riskSettings.risk_per_trade_pct
+                        : "";
+                      const blockedReasons = Array.isArray(payload.screening_reasons ?? payload.blocked_reasons)
+                        ? ((payload.screening_reasons ?? payload.blocked_reasons) as unknown[]).filter((item): item is string => typeof item === "string").slice(0, 5)
+                        : [];
+                      const title = event.event_type === "candle_update" ? "به‌روزرسانی قیمت"
+                        : event.event_type === "paper_entry" ? "ورود دمو"
+                        : event.event_type === "paper_manual_close" ? "بستن دستی دمو"
+                        : event.event_type === "opportunity_scan" ? "پایش خودکار بازار"
+                        : event.event_type === "opportunity_detected" ? "فرصت تازه شناسایی شد"
+                        : event.event_type === "opportunity_scan_error" ? "خطا در بررسی فرصت‌ها"
+                        : event.event_type === "opportunity_scan_toggled" ? "تغییر پایش خودکار"
+                        : event.event_type === "paper_entry_rejected" ? "ورود مسدودشده"
+                        : event.event_type === "worker_error" ? "خطا در بررسی خودکار"
+                        : event.event_type === "worker_blocked" ? "توقف ایمن بررسی"
+                        : event.event_type === "risk_settings_updated" ? "تغییر تنظیمات ریسک"
+                        : event.event_type === "paper_auto_entry_toggled" ? "تغییر ورود خودکار"
+                        : event.event_type === "paper_auto_entry_scan" ? "چرخه ورود خودکار Paper"
+                        : event.event_type === "paper_kill_switch_toggled" ? "تغییر توقف ورودهای جدید"
+                        : event.event_type === "paper_session_started" ? "شروع حساب دمو"
+                        : event.event_type === "paper_session_stopped" ? "توقف حساب دمو"
+                        : "رویداد ثبت‌شده";
+                      return (
+                        <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-slate-200">{title}{symbol ? <span className="mr-2 font-mono text-slate-400" dir="ltr">{symbol}</span> : null}</p>
+                            <p className="mt-0.5 text-[11px] text-slate-400">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "لانگ" : candidate.direction === "short" ? "شورت" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · امتیاز تحلیل ${candidate.confidence}٪` : ""}{fills !== null ? ` · ${fills} معامله دمو` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{autoEntryCreated !== null ? ` · ${autoEntryCreated ? "موقعیت ثبت شد" : "ورودی ثبت نشد"}` : ""}{maxPositions !== null ? ` · حداکثر معاملات باز: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محتاطانه" : "ریسک‌پذیر"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · ضریب: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · انتقال حد ضرر پس از هدف اول: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
+                          </div>
+                          <time className="font-mono text-[11px] text-slate-400" dir="ltr">{event.created_at ? new Date(event.created_at).toLocaleString("fa-IR-u-nu-latn") : "—"}</time>
+                        </div>
+                      );
+                    })}
+                  </div>}
+            </div>
+            <div data-bot-section="opportunities" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 id="bot-opportunities" className="text-xs font-bold text-slate-200">فرصت‌های معاملاتی نوبیتکس</h4>
+                  <p className="mt-1 text-xs text-slate-400">نمادها و بازه‌های انتخابی بررسی می‌شوند؛ {paperBackgroundScanEnabled ? "پایش خودکار فعال است و نتیجه‌ها بدون سفارش واقعی به‌روزرسانی می‌شوند." : paperBackgroundScanWorkerEnabled ? "پایش خودکار خاموش است؛ برای بررسی فوری از دکمه زیر استفاده کنید." : "سرویس پایش خودکار در این محیط فعال نیست؛ بررسی فوری همچنان در دسترس است."} ثبت هر موقعیت فقط با تأیید شما انجام می‌شود.</p>
+                  <p className="mt-1 text-[11px] leading-5 text-slate-400">«بررسی فرصت‌ها» فقط تحلیل را اجرا می‌کند. پس از آن، مبلغ واقعی پیشنهادی را ببینید و برای ثبت موقعیت دمو جداگانه تأیید کنید.</p>
+                </div>
+                <button type="button" onClick={(event) => { event.preventDefault(); void loadPaperOpportunities(); }} disabled={paperOpportunityLoading || paperSession.status !== "active"} className="inline-flex h-10 min-w-[170px] items-center justify-center gap-2 rounded-xl bg-[#d6ad60] px-4 text-sm font-black text-[#111720] shadow-[0_6px_18px_rgba(0,0,0,0.16)] transition-all hover:-translate-y-0.5 hover:bg-[#e2c17e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e2c17e] disabled:cursor-not-allowed disabled:opacity-50">
+                  {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  بررسی فرصت‌ها
+                </button>
+              </div>
+              {paperOpportunities ? (
+                <>
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-xs text-slate-400">بازه‌های زمانی بررسی‌شده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.analysis_attempt_count}</p></div>
+                    <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-xs text-slate-400">سیگنال‌های پیدا شده</p><p className="mt-1 font-mono text-sm text-white">{paperOpportunities.candidate_count}</p></div>
+                    <div className="rounded-lg border border-emerald-500/10 p-2"><p className="text-xs text-slate-400">قابل بررسی</p><p className="mt-1 font-mono text-sm text-emerald-300">{paperOpportunities.screenable_count}</p></div>
+                    <div className="rounded-lg border border-amber-500/10 p-2"><p className="text-xs text-slate-400">فعلاً قابل ثبت نیست</p><p className="mt-1 font-mono text-sm text-amber-200">{paperOpportunities.blocked_count}</p></div>
+                  </div>
+                  <p className="mt-2 text-xs leading-5 text-slate-400">
+                    بررسی بر اساس نمادها و بازه‌های زمانی انتخاب‌شده شما انجام شده است.
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-slate-400">
+                    مرجع آماری: <b className="text-white">{paperOpportunities.historical_benchmark_source === "production_server" ? "گزارش تجمیعی سرور تریدمون" : paperOpportunities.historical_benchmark_source === "local_fallback" ? "سرور در دسترس نبود؛ داده محلی" : "داده محلی"}</b>
+                    {" · "}نمونه آماری: <b className="font-mono text-white" dir="ltr">{paperOpportunities.historical_sample_size} / {paperOpportunities.historical_requested_sample_size}</b>
+                    {" · "}این آمار فقط برای مرتب‌سازی فرصت‌هاست و به معنی احتمال موفقیت یا تضمین سود نیست.
+                    {paperOpportunities.cached ? " · نتیجه بازیابی‌شده از اسکن اخیر" : ""}
+                  </p>
+                  {(paperEntryLoading || paperRiskPreviewLoading) && (
+                    <div className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/[0.045] px-3 py-2 text-xs leading-5 text-amber-100">
+                      {paperEntryLoading ? `در حال ثبت موقعیت ${paperEntryLoading.split("-")[0]} هستیم؛ برای جلوگیری از ثبت هم‌زمان، دکمه‌های ثبت دیگر تا پایان این عملیات موقتاً غیرفعال‌اند.` : `در حال محاسبه پیش‌نمایش ${paperRiskPreviewLoading?.split("-")[0]} هستیم؛ محاسبه دیگری هم‌زمان اجرا نمی‌شود.`}
+                    </div>
+                  )}
+                  {paperOpportunities.ranked_candidates.some((item) => !paperPositions.some((position) => position.status === "open" && position.symbol.toUpperCase() === item.market_symbol.toUpperCase())) ? (
+                    <div className="mt-3 space-y-2">
+                      {paperOpportunities.ranked_candidates
+                        .filter((item) => !paperPositions.some((position) => position.status === "open" && position.symbol.toUpperCase() === item.market_symbol.toUpperCase()))
+                        .map((item) => (
+                        <div key={`${item.ticker}-${item.timeframe}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.03] p-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.market_symbol || item.ticker}</span>
+                            <span className="text-xs text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
+                            <span title="امتیاز رتبه‌بندی تاریخی از 100 است؛ احتمال موفقیت یا درصد اطمینان سیگنال نیست." className="cursor-help text-xs text-emerald-300">امتیاز رتبه‌بندی: {item.screening_score ?? "—"} از 100</span>
+                          </div>
+                          <div className="mt-2 flex flex-wrap justify-end gap-2">
+                            <button type="button" onClick={(event) => { event.preventDefault(); void openPaperOpportunity(item); }} disabled={!paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_auto_entry_enabled || paperEntryLoading !== null || paperRiskPreviewLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)} title={!paperRiskSettings || paperRiskDraftDirty ? "تنظیمات ریسک را ذخیره کنید" : !paperExecutionCosts ? "برآورد هزینه را ذخیره کنید" : paperDailyRisk?.paper_auto_entry_enabled ? "ابتدا ورود خودکار را متوقف کنید" : paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5) ? "سقف موقعیت‌های باز تکمیل شده است" : "ثبت موقعیت دمو"} className="inline-flex min-h-9 items-center gap-1 rounded-md bg-[#c6a15b] px-3 text-xs font-bold text-[#030712] transition-colors hover:bg-[#d0ad6c] disabled:cursor-not-allowed disabled:opacity-50">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <><Loader2 className="h-3 w-3 animate-spin" /> در حال ثبت...</> : paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <><Loader2 className="h-3 w-3 animate-spin" /> در حال محاسبه...</> : "ثبت موقعیت دمو"}</button>
+                            {(!paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_auto_entry_enabled || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)) && <p className="mt-1 text-right text-xs leading-5 text-amber-200">{!paperRiskSettings || paperRiskDraftDirty ? "ابتدا تنظیمات سرمایه و ریسک را ذخیره کنید." : !paperExecutionCosts ? "برآورد هزینه را ذخیره کنید." : paperDailyRisk?.paper_auto_entry_enabled ? "ابتدا ورود خودکار را متوقف کنید." : `${paperPositions.filter((position) => position.status === "open").length} از ${paperRiskSettings?.max_concurrent_positions ?? 5} موقعیت مجاز باز است؛ برای ورود جدید، سقف را در تنظیمات افزایش دهید یا یک موقعیت را ببندید.`}</p>}
+                          </div>
+                          {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && (
+                            <div className="mt-3 rounded-xl border border-sky-400/20 bg-sky-400/[0.045] p-3">
+                              <p className="text-xs font-bold text-sky-100">حجم پیشنهادی این موقعیت · فقط پیش‌نمایش</p>
+                              <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                <div><p className="text-[10px] text-slate-400">مارجین پیشنهادی</p><p className="mt-1 font-mono tabular-nums text-sm font-bold text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 4)} USDT</p></div>
+                                <div><p className="text-[10px] text-slate-400">حجم اسمی</p><p className="mt-1 font-mono tabular-nums text-sm font-bold text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 4)} USDT</p></div>
+                                <div><p className="text-[10px] text-slate-400">زیان تا حد ضرر</p><p className="mt-1 font-mono tabular-nums text-sm font-bold text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 4)} USDT</p></div>
+                                <div><p className="text-[10px] text-slate-400">مقدار دارایی</p><p className="mt-1 font-mono tabular-nums text-sm font-bold text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</p></div>
+                              </div>
+                              <p className="mt-2 text-[10px] leading-5 text-slate-400">مقدار نهایی هنگام ثبت، با تحلیل تازه و عمق واقعی دفتر سفارش دوباره محاسبه می‌شود.</p>
+                            </div>
+                          )}
+                          <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                            <span className="text-slate-400">اطمینان: <b className="text-white">{item.confidence}٪</b></span>
+                            <span className="text-slate-400">RR خالص: <b className="text-white">{displayAmount(String(item.rr_net), 2)}</b></span>
+                            <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
+                            <span className="text-slate-400">{item.historical_evidence.match_level === "unavailable" ? "شواهد تاریخی هم‌گروه: در دسترس نیست" : <>نتایج قطعی: <b className="text-white">{item.historical_evidence.decided} از {item.historical_evidence.signals}</b> · داده خالص معتبر: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b> · {item.historical_evidence.sample_sufficient ? "نمونه کافی" : "نمونه محدود"}</>}</span>
+                          </div>
+                          <details className="mt-2 rounded-lg border border-white/[0.06] bg-black/10 px-3 py-2">
+                            <summary className="cursor-pointer text-xs font-medium text-slate-300">جزئیات سابقه و کیفیت آماری</summary>
+                            <p className="mt-2 text-xs leading-6 text-slate-400">
+                              امتیاز رتبه‌بندی، احتمال موفقیت نیست و از ترکیب نرخ موفقیت تعدیل‌شده (40٪)، نسبت سود به زیان (25٪)، امید ریاضی (20٪)، Profit Factor (10٪) و افت سرمایه (5٪) ساخته می‌شود. · سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · برد از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · برد در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
+                              {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
+                              {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
+                              {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
+                              {" · "}امید R پس از کارمزد رفت‌وبرگشت: {item.historical_evidence.net_expectancy_r === null ? "—" : `${displayAmount(String(item.historical_evidence.net_expectancy_r), 2)}R`}
+                              {" · "}PF: {item.historical_evidence.profit_factor === null ? "—" : displayAmount(String(item.historical_evidence.profit_factor), 2)}
+                              {" · "}افت سرمایه تاریخی: {item.historical_evidence.max_drawdown_r === null ? "—" : `${displayAmount(String(item.historical_evidence.max_drawdown_r), 2)}R`}
+                            </p>
+                          </details>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <p className="mt-3 text-xs text-slate-400">{paperOpportunities.candidate_count === 0 ? "در این بررسی سیگنال مناسبی پیدا نشد. جزئیات بررسی را در گزارش زیر ببینید." : "سیگنال‌ها اطلاعات کافی برای بررسی نهایی نداشتند؛ دوباره بازار را بررسی کنید."}</p>}
+                  {paperOpportunities.blocked_candidates.length > 0 && (
+                    <details className="mt-3 rounded-lg border border-amber-500/10 bg-amber-500/[0.025] p-3">
+                      <summary className="cursor-pointer text-xs font-semibold text-amber-100/90">مواردی که فعلاً شرایط ثبت را ندارند · {paperOpportunities.blocked_candidates.length}</summary>
+                      <div className="max-h-44 space-y-2 overflow-y-auto">
+                        {paperOpportunities.blocked_candidates.map((item) => (
+                          <div key={`${item.market_symbol}-${item.timeframe}`} className="border-b border-white/[0.05] pb-2 last:border-0 last:pb-0">
+                            <p className="font-mono text-xs text-slate-300" dir="ltr">{item.market_symbol || item.ticker} · {item.timeframe}</p>
+                            <p className="mt-1 text-xs leading-5 text-amber-100/70">{(item.screening_reasons || []).map(screeningReasonLabel).join("، ") || "از فیلتر نهایی عبور نکرد"}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                  {paperOpportunities.analysis_diagnostics.length > 0 && (
+                    <details className="mt-3 rounded-lg border border-white/[0.07] bg-black/10 p-3">
+                      <summary className="cursor-pointer text-xs font-semibold text-slate-300">جزئیات بررسی سیگنال‌ها · {paperOpportunities.analysis_diagnostics.length} مورد از {paperOpportunities.analysis_attempt_count} بررسی</summary>
+                      <div className="max-h-52 space-y-1 overflow-y-auto">
+                        {paperOpportunities.analysis_diagnostics.map((item, index) => (
+                          <div key={`${item.symbol}-${item.timeframe}-${index}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/[0.04] py-1 last:border-0">
+                            <span className="font-mono text-xs text-slate-300" dir="ltr">{item.symbol} · {item.timeframe}</span>
+                            <span className="text-xs text-amber-200/80">{analysisReasonLabel(item.reason)}</span>
+                            {item.engine && (
+                              <div className="w-full text-xs leading-5 text-slate-400">
+                                <span dir="ltr">
+                                  {item.engine.source_requested || "nobitex"}{item.engine.source_used && item.engine.source_used !== item.engine.source_requested ? " → " + item.engine.source_used : ""} · {item.engine.market_type || "futures"} · {item.engine.risk_profile || "aggressive"} · {item.engine.strategy_used || item.engine.strategy || "swing"}
+                                </span>
+                                <span className="mr-2" dir="ltr">
+                                  {item.engine.direction || "—"} · {item.engine.signal || "—"} · score {item.engine.score ?? "—"} · ADX {item.engine.adx ?? "—"} · votes {item.engine.votes_long ?? 0}/{item.engine.votes_short ?? 0}/{item.engine.votes_neutral ?? 0}
+                                  {item.engine.required_votes !== undefined ? ` · required ${item.engine.required_votes}` : ""}
+                                </span>
+                                {item.engine.is_fallback === true && <span className="mr-2 text-amber-200">· داده از منبع جایگزین است؛ برای ربات تعهدی پذیرفته نمی‌شود</span>}
+                                {item.engine.analysis_result_missing === true && <span className="mr-2 text-amber-200">· خروجی تحلیل تولید نشده؛ لاگ API علت را ثبت می‌کند</span>}
+                                {item.engine.adx_ok === false && <span className="mr-2 text-amber-200">· ADX زیر حد لازم</span>}
+                                {item.engine.explanation && <p className="text-slate-400">{item.engine.explanation}</p>}
+                                {item.engine.engine_reasons?.length ? <p className="text-slate-400">{item.engine.engine_reasons.join("، ")}</p> : null}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                  <p className="mt-2 text-xs leading-5 text-amber-200/80">رتبه فقط شاخص غربال‌گری است، نه احتمال سود یا تضمین بازدهی. با انتخاب «ثبت موقعیت دمو»، تحلیل، محدودیت حساب، عمق بازار و ریسک دوباره بررسی می‌شود؛ هیچ سفارش واقعی ارسال نمی‌شود.</p>
+                  {paperOpportunities.analysis_errors.length > 0 && <p className="mt-1 text-xs text-slate-400">خطای کلی تحلیل: {paperOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
+                </>
+              ) : <p className="mt-3 text-xs text-slate-400">برای مشاهده فرصت‌های غربال‌شده، دکمه بررسی فرصت‌ها را بزنید.</p>}
+            </div>
+            <div data-bot-section="report" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div><h4 id="bot-report" className="text-xs font-bold text-slate-200">گزارش عملکرد حساب دمو</h4><p className="mt-1 text-xs text-slate-400">خلاصه نتایج در این بخش؛ سوابق رویدادها و دفتر هزینه‌ها در نمای داشبورد قرار دارند.</p></div>
+                {paperReportLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" />}
+              </div>
+              {paperReport ? (
+                <>
+                  <div className="mb-3 rounded-lg border border-white/[0.06] bg-black/10 p-3">
+                    <div className="mb-2 flex items-center justify-between text-xs">
+                      <span className="text-slate-400">ترکیب معاملات بسته‌شده</span>
+                      <span className="font-mono text-slate-300" dir="ltr">{paperReport.closed_trades} trades</span>
+                    </div>
+                    {paperReport.closed_trades > 0 ? (
+                      <>
+                        <svg viewBox="0 0 300 24" role="img" aria-label={`برد ${paperReport.wins} معامله و باخت ${paperReport.losses} معامله`} className="h-6 w-full" preserveAspectRatio="none">
+                          <rect x="0" y="4" width="300" height="16" rx="8" fill="#263445" />
+                          <rect x="0" y="4" width={300 * paperReport.wins / Math.max(1, paperReport.closed_trades)} height="16" rx="8" fill="#34d399" />
+                          {paperReport.losses > 0 && <rect x={300 * paperReport.wins / Math.max(1, paperReport.closed_trades)} y="4" width={300 * paperReport.losses / Math.max(1, paperReport.closed_trades)} height="16" rx="8" fill="#f87171" />}
+                        </svg>
+                        <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs">
+                          <span className="text-emerald-300">برد: {paperReport.wins}</span>
+                          <span className="text-red-300">باخت: {paperReport.losses}</span>
+                          <span className="text-slate-400">بدون نتیجه قطعی: {Math.max(0, paperReport.closed_trades - paperReport.wins - paperReport.losses)}</span>
+                        </div>
+                      </>
+                    ) : <p className="text-xs text-slate-400">پس از بسته‌شدن نخستین معامله، نمودار نتایج نمایش داده می‌شود.</p>}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {[
+                      { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades) },
+                      { label: "نرخ برد", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
+                      { label: "Profit Factor", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 4) },
+                      { label: "حداکثر افت سرمایه", value: `${displayAmount(paperReport.max_drawdown_usdt, 3)} USDT` },
+                    ].map((item) => <div key={item.label} className="rounded-lg border border-white/[0.06] p-2"><p className="text-[11px] text-slate-400">{item.label}</p><p className="mt-1 font-mono text-xs font-bold text-white" dir="ltr">{item.value}</p></div>)}
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                    <p className="text-slate-400">میانگین سود یا زیان هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
+                    <p className="text-slate-400">کارمزد ثبت‌شده: <b className="font-mono text-white" dir="ltr">{displayAmount(paperReport.simulated_fill_fees, 4)} USDT</b></p>
+                  </div>
+                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">افت سرمایه فعلاً از معاملات بسته‌شده بازسازی می‌شود و هنوز نمودار افت لحظه‌ای درون معامله نیست؛ نتایج صرفاً شبیه‌سازی‌اند.</p>
+                </>
+              ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div data-bot-section="market-check" className="rounded-2xl border border-white/[0.12] bg-[#142232] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.16)] sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+              <ShieldCheck className="h-4 w-4 text-[#d6ad60]" />
+              وضعیت بازارهای تعهدی نوبیتکس
+            </h3>
+            <p className="mt-1 text-xs leading-5 text-slate-400">
+              فهرست بازارهای فعال نوبیتکس و سقف اهرم هر نماد بررسی می‌شود؛ برای معاملات دمو، محدودیت وکالت شخصی حساب مانع ثبت موقعیت نیست.
+            </p>
+          </div>
+          <Button
+            type="button"
+            onClick={() => void loadMarginMarkets()}
+            disabled={marketLoading}
+            variant="outline"
+            className="h-9 shrink-0 border-white/10 text-xs text-white hover:bg-white/5"
+          >
+            {marketLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            بررسی بازارها
+          </Button>
+        </div>
+
+        {marginMarkets.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#182a3b] p-3 text-xs text-slate-400">
+            {marketLoading ? "در حال دریافت فهرست بازارهای تعهدی..." : "برای دریافت فهرست نمادهای قابل پشتیبانی، دکمه بررسی بازارها را بزنید."}
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {marginMarkets.map((market) => {
+              const bothSidesDisabled = market.buy_enabled === false && market.sell_enabled === false;
+              const status = !market.market_supported
+                ? "این نماد در فهرست بازارهای تعهدی قابل پشتیبانی نیست"
+                : market.market_active === false
+                ? "بازار تعهدی این نماد غیرفعال است"
+                : bothSidesDisabled
+                ? "ثبت سفارش خرید و فروش جدید در این بازار غیرفعال است"
+                : market.public_market_gate_passed
+                ? "بازار برای بررسی سفارش جدید از نظر عمومی آماده است"
+                : "وضعیت بازار برای ورود جدید از نوبیتکس تأیید نشده است؛ بعداً دوباره بررسی کنید.";
+              return (
+                <div key={market.symbol} className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-white" dir="ltr">{market.symbol}</span>
+                    <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${market.market_active === true ? "bg-emerald-500/10 text-emerald-300" : "bg-white/[0.05] text-slate-400"}`}>
+                      {market.market_active === true ? "بازار فعال" : market.market_active === false ? "بازار غیرفعال" : "وضعیت نامشخص"}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs leading-6 text-slate-300">{status}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-400">خرید: {market.buy_enabled === true ? "فعال" : market.buy_enabled === false ? "غیرفعال" : "نامشخص"} · فروش: {market.sell_enabled === true ? "فعال" : market.sell_enabled === false ? "غیرفعال" : "نامشخص"}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-400">حداکثر اهرم اعلامی بازار: {market.max_leverage ? `${market.max_leverage}x` : "نامشخص"}؛ در حساب اصلی محدودیت‌های شخصی نیز بررسی می‌شود.</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-400">
+                    وضعیت استخر: {market.pool_status === "active"
+                      ? "فعال"
+                      : market.pool_status === "active_capacity_unknown"
+                      ? "فعال؛ ظرفیت نامشخص"
+                      : market.pool_status === "exhausted"
+                      ? "ظرفیت عمومی تکمیل"
+                      : market.pool_status === "inactive"
+                      ? "غیرفعال"
+                      : "اطلاعات در دسترس نیست"}
+                    {market.pool_available_capacity ? ` · ظرفیت آزاد گزارش‌شده: ${market.pool_available_capacity}` : ""}
+                  </p>
+                  <p className="mt-1 text-[11px] leading-5 text-slate-500">
+                    ظرفیت استخر از محدودیت اختصاصی حساب جداست. در حساب دمو، ظرفیت استخر و وکالت شخصی مانع شبیه‌سازی نیست؛ فقط فعال بودن بازار، مجاز بودن جهت، تازگی داده و عمق دفتر سفارش بررسی می‌شود. سفارش واقعی حساب اصلی هنوز غیرفعال است و در صورت توسعه، محدودیت‌های رسمی نوبیتکس جداگانه اعمال خواهند شد.
+                  </p>
+
+                  {(market.daily_position_fee_rate || market.buy_position_fee_rate || market.sell_position_fee_rate) && (
+                    <div className="mt-2 rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
+                      <p className="text-[11px] text-slate-400">نرخ روزانه اعلام‌شده تمدید</p>
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-slate-200" dir="ltr">
+                        {market.buy_position_fee_rate
+                          ? <span>BUY: {displayDailyRate(market.buy_position_fee_rate)}</span>
+                          : null}
+                        {market.sell_position_fee_rate
+                          ? <span>SELL: {displayDailyRate(market.sell_position_fee_rate)}</span>
+                          : null}
+                        {!market.buy_position_fee_rate && !market.sell_position_fee_rate
+                          ? <span>{displayDailyRate(market.daily_position_fee_rate)}</span>
+                          : null}
+                      </div>
+                      <p className="mt-1 text-[11px] leading-5 text-slate-400">
+                        این نرخ به‌تنهایی مبلغ نهایی هزینه دوره‌ای را مشخص نمی‌کند؛ هزینه نهایی باید از سوابق واقعی موقعیت دریافت شود.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-xs leading-6 text-amber-100/80">
+        <p className="font-bold text-amber-200">نکته مهم درباره امنیت حساب</p>
+        <p className="mt-1">تا زمان تکمیل توسعه، هیچ سفارش واقعی، برداشت وجه یا انتقال بین کیف‌پول‌ها انجام نمی‌شود. حساب دمو فقط برای بررسی عملکرد است؛ هنگام اتصال نوبیتکس، دسترسی مشاهده اطلاعات کافی است.</p>
+      </div>
+
+      <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !confirmationLoading) setConfirmation(null); }}>
+        <DialogContent className="max-w-md border border-[#d6ad60]/25 bg-[#142232] text-white">
+          <DialogHeader className="pl-0">
+            <DialogTitle className="flex items-center gap-2 text-sm font-bold text-white"><AlertTriangle className="h-5 w-5 text-amber-200" />{confirmation?.title}</DialogTitle>
+            <DialogDescription className="pt-2 text-xs leading-6 text-slate-300">{confirmation?.description}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="border-white/10 bg-[#182a3b]">
+            <Button type="button" variant="outline" disabled={confirmationLoading} onClick={() => setConfirmation(null)} className="h-10 border-white/10 text-xs text-slate-200">انصراف</Button>
+            <Button type="button" disabled={confirmationLoading} onClick={async () => { if (!confirmation) return; setConfirmationLoading(true); try { await confirmation.onConfirm(); } finally { setConfirmationLoading(false); } }} className="h-10 bg-[#c6a15b] text-xs font-bold text-[#111720] hover:bg-[#d0ad6c]">{confirmationLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{confirmation?.confirmLabel}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      </div>
+    </section>
+  );
+}
+
+function BotIcon() {
+  return <Wallet className="h-5 w-5" />;
+}

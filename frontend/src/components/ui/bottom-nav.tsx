@@ -14,6 +14,7 @@ import {
   LogOut,
   Home,
   Clock,
+  Bot,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -432,6 +433,15 @@ export function BottomNav() {
                   {/* دکمه‌های حساب */}
                   <div className="space-y-2.5">
                     <Button
+                      onClick={() => { close(); router.push("/trading-bot"); }}
+                      variant="outline"
+                      className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                    >
+                      <Bot className="h-5 w-5" />
+                      مرکز ربات معامله‌گر
+                    </Button>
+
+                    <Button
                       onClick={handleGoToDashboard}
                       className="h-12 w-full justify-center gap-2 rounded-xl bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-sm font-bold text-[#101827] shadow-[0_5px_20px_rgba(214,173,96,0.16)] transition-all hover:brightness-110 active:scale-[0.98]"
                     >
@@ -484,6 +494,15 @@ export function BottomNav() {
                       برای استفاده از امکانات حساب، لطفاً وارد شوید یا حساب رایگان بسازید.
                     </p>
                   </div>
+
+                  <Button
+                    onClick={() => { close(); router.push("/trading-bot"); }}
+                    variant="outline"
+                    className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                  >
+                    <Bot className="h-5 w-5" />
+                    معرفی ربات معامله‌گر
+                  </Button>
 
                   <Button
                     onClick={handleLogin}

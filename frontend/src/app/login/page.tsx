@@ -154,6 +154,11 @@ const FEATURES = [
     desc: "بررسی سهام، طلا، نفت و شاخص‌ها",
   },
   {
+    icon: Activity,
+    title: "ربات معامله‌گر نوبیتکس",
+    desc: "پایش فرصت‌های بازار و بررسی معاملات آزمایشی؛ با اشتراک ربات و اشتراک حرفه‌ای تریدمون.",
+  },
+  {
     icon: Globe,
     title: "افزونه اختصاصی کروم",
     desc: "تحلیل زنده XAU/USD در دریا گلد و آلفا گلد",
@@ -191,6 +196,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [timer, setTimer] = useState(0);
+  const [nextPath, setNextPath] = useState("/");
 
   const [loginMode, setLoginMode] = useState<"otp" | "password">("otp");
 
@@ -206,12 +212,15 @@ export default function LoginPage() {
   ]);
 
   useEffect(() => {
+    const requestedNext = new URLSearchParams(window.location.search).get("next");
+    const safeNext = requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//") && !requestedNext.includes("\\")
+      ? requestedNext
+      : "/";
+    setNextPath(safeNext);
+
     const token = getToken();
     const user = getUser();
-
-    if (token && user) {
-      router.replace("/");
-    }
+    if (token && user) router.replace(safeNext);
   }, [router]);
 
   // شمارش معکوس ارسال مجدد کد
@@ -314,9 +323,11 @@ export default function LoginPage() {
       setUser(data.user);
 
       router.push(
-        data.user?.is_new
-          ? "/dashboard?welcome=true"
-          : "/"
+        nextPath !== "/"
+          ? nextPath
+          : data.user?.is_new
+            ? "/dashboard?welcome=true"
+            : "/"
       );
     } catch (err: any) {
       setError(err.message || "خطا در تایید کد ورود.");
@@ -363,9 +374,11 @@ export default function LoginPage() {
       setUser(data.user);
 
       router.push(
-        data.user?.is_new
-          ? "/dashboard?welcome=true"
-          : "/"
+        nextPath !== "/"
+          ? nextPath
+          : data.user?.is_new
+            ? "/dashboard?welcome=true"
+            : "/"
       );
     } catch (err: any) {
       setError(err.message || "خطا در ورود به حساب.");
@@ -858,6 +871,9 @@ export default function LoginPage() {
             با ورود به تریدمون، به حساب کاربری خود دسترسی پیدا
             می‌کنید. کاربران جدید نیز از دوره آزمایشی سه‌روزه
             امکانات فعال بهره‌مند می‌شوند.
+          </p>
+          <p className="text-center text-[10px] leading-6 text-slate-400">
+            برای استفاده از ربات معامله‌گر، اگر اشتراک حرفه‌ای ندارید آن را کنار پلن انتخاب کنید؛ اگر اشتراک حرفه‌ای دارید، ربات را جداگانه فعال کنید.
           </p>
         </section>
       </div>

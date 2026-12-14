@@ -267,6 +267,49 @@ def scheduler_heartbeat():
         logger.warning("[SchedulerStatus] Heartbeat failed: %s", type(exc).__name__)
 
 
+def run_paper_position_management():
+    """Manage exits for persisted paper positions only; never opens a new position."""
+    from sqlmodel import Session
+    from api.database import engine
+    from services.trading_bot_paper_worker import process_open_paper_positions
+
+    try:
+        with Session(engine) as db:
+            stats = process_open_paper_positions(db, max_sessions=50, max_positions_per_session=100)
+        logger.info("[PaperWorker] cycle complete: %s", stats)
+    except Exception as exc:
+        logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
+
+
+
+def run_paper_opportunity_scan_cycle():
+    """Discover Nobitex opportunities for opted-in sessions; never opens positions."""
+    from sqlmodel import Session
+    from api.database import engine
+    from services.trading_bot_background_scanner import process_background_opportunity_scans
+
+    try:
+        with Session(engine) as db:
+            stats = process_background_opportunity_scans(db, max_sessions=5)
+        logger.info("[OpportunityScanner] cycle complete: %s", stats)
+    except Exception as exc:
+        logger.error("[OpportunityScanner] cycle failed: %s", type(exc).__name__, exc_info=True)
+
+
+def run_paper_auto_entry_cycle():
+    """Create paper positions only for sessions that explicitly enabled auto-entry."""
+    from sqlmodel import Session
+    from api.database import engine
+    from services.trading_bot_paper_auto_worker import process_paper_auto_entries
+
+    try:
+        with Session(engine) as db:
+            stats = process_paper_auto_entries(db, max_sessions=20)
+        logger.info("[PaperAutoEntry] cycle complete: %s", stats)
+    except Exception as exc:
+        logger.error("[PaperAutoEntry] cycle failed: %s", type(exc).__name__, exc_info=True)
+
+
 def main():
     logger.info("🚀 Scheduler worker starting | PID=%s", os.getpid())
     global scheduler_instance
@@ -313,6 +356,80 @@ def main():
         coalesce=True,
         kwargs={"trigger": "scheduler"},
     )
+
+
+    # Background discovery is separate from auto-entry and is observation-only.
+    # Both the deployment-level switch and per-session user opt-in are required.
+    opportunity_scanner_enabled = settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED
+    if opportunity_scanner_enabled:
+        scheduler.add_job(
+            run_paper_opportunity_scan_cycle,
+            IntervalTrigger(minutes=10),
+            id="trading_bot_opportunity_scanner",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=120,
+        )
+        logger.warning(
+            "[OpportunityScanner] ENABLED: bounded analysis-only scans; "
+            "per-session opt-in required; no paper entries or exchange orders"
+        )
+    else:
+        logger.info(
+            "[OpportunityScanner] disabled "
+            "(TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED=false)"
+        )
+
+    # Automatic paper entries are a separate opt-in from position management.
+    # User-level paper_auto_entry_enabled must also be true; no live order API exists here.
+    paper_auto_entry_worker_enabled = os.getenv(
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    paper_position_worker_requested = os.getenv(
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    if paper_auto_entry_worker_enabled and not paper_position_worker_requested:
+        logger.error(
+            "[PaperAutoEntry] not scheduled: TRADING_BOT_PAPER_POSITION_WORKER_ENABLED "
+            "must also be true so open paper positions are managed"
+        )
+        paper_auto_entry_worker_enabled = False
+    if paper_auto_entry_worker_enabled:
+        scheduler.add_job(
+            run_paper_auto_entry_cycle,
+            IntervalTrigger(minutes=5),
+            id="trading_bot_paper_auto_entry",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=60,
+        )
+        logger.warning(
+            "[PaperAutoEntry] ENABLED: automatic simulated entries only; "
+            "requires per-user opt-in and never submits live orders"
+        )
+    else:
+        logger.info("[PaperAutoEntry] disabled (TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false)")
+
+    # Paper position manager is opt-in and only manages existing paper positions.
+    # It never opens new positions or submits exchange orders.
+    paper_worker_enabled = os.getenv(
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    if paper_worker_enabled:
+        scheduler.add_job(
+            run_paper_position_management,
+            IntervalTrigger(minutes=1),
+            id="trading_bot_paper_position_manager",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=30,
+        )
+        logger.warning(
+            "[PaperWorker] ENABLED: managing existing paper positions only; "
+            "new entries and live orders remain disabled"
+        )
+    else:
+        logger.info("[PaperWorker] disabled (TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false)")
 
     # پایش سبک Scheduler؛ بدون تغییر در زمان‌بندی اسکن‌ها
     scheduler.add_job(

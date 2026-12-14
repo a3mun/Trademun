@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
+import { TradingBotDashboardCard } from "@/components/trading-bot/TradingBotDashboardCard";
+
 
 const getPlanNameFa = (plan: string) => {
   const map: Record<string, string> = {
@@ -28,6 +30,11 @@ const getPlanNameFa = (plan: string) => {
     "3_months": "اشتراک سه ماهه",
     "6_months": "اشتراک شش ماهه",
     "12_months": "اشتراک یک ساله",
+    "trading_bot_1_month": "اشتراک یک‌ماهه ربات معامله‌گر",
+    "bundle_1_month_bot": "اشتراک یک‌ماهه + ربات (۳۰ روز)",
+    "bundle_3_months_bot": "اشتراک سه‌ماهه + ربات (۳۰ روز)",
+    "bundle_6_months_bot": "اشتراک شش‌ماهه + ربات (۳۰ روز)",
+    "bundle_12_months_bot": "اشتراک یک‌ساله + ربات (۳۰ روز)",
     "نامحدود (مدیر)": "نامحدود (مدیر)",
     refund: "عودت وجه",
     no_change: "بدون تغییر (فقط عودت وجه)",
@@ -92,13 +99,14 @@ const PENDING_KEY = "trademun_pending_request";
 const EXTENSION_VERSION = "7.5.0";
 const EXTENSION_UPDATED_AT = "1405/09/12";
 
-type TabKey = "dashboard" | "financial" | "bot" | "account";
+type TabKey = "dashboard" | "financial" | "account" | "extensions" | "bot";
 
 export default function DashboardPage() {
   const router = useRouter();
 
   const [user, setUserData] = useState<any>(null);
   const [sub, setSub] = useState<any>(null);
+  const [botSub, setBotSub] = useState<any>(null);
   const [allSubs, setAllSubs] = useState<any[]>([]);
   const [ticketStats, setTicketStats] = useState<any>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -188,6 +196,7 @@ export default function DashboardPage() {
       .then((res) => res.json())
       .then((data) => {
         setSub(data.subscription);
+        setBotSub(data.trading_bot_subscription || null);
 
         if (
           data.subscription?.status === "active" &&
@@ -258,6 +267,7 @@ export default function DashboardPage() {
         if (currentRes.ok) {
           const currentData = await currentRes.json();
           setSub(currentData.subscription || null);
+          setBotSub(currentData.trading_bot_subscription || null);
         }
 
         if (historyRes.ok) {
@@ -581,7 +591,7 @@ export default function DashboardPage() {
       Math.abs(deltaX) > deltaY * 1.5;
 
     if (isHorizontalSwipe) {
-      const tabs: TabKey[] = ["dashboard", "financial", "bot", "account"];
+      const tabs: TabKey[] = ["dashboard", "financial", "account", "extensions"];
       const currentIndex = tabs.indexOf(activeTab);
 
       if (deltaX > 0 && currentIndex > 0) {
@@ -647,7 +657,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="min-w-0">
-                <p className="mb-1.5 text-[10px] font-bold tracking-[0.22em] text-[#d6ad60] sm:text-xs">
+                <p className="mb-1.5 text-[11px] font-bold tracking-[0.22em] text-[#d6ad60] sm:text-xs">
                   حساب کاربری
                 </p>
                 <h1 className="truncate text-lg font-bold tracking-tight text-white sm:text-2xl">
@@ -700,7 +710,7 @@ export default function DashboardPage() {
                   <p className="text-xs font-bold text-yellow-500 sm:text-sm">
                     درخواست اشتراک شما در حال بررسی است
                   </p>
-                  <p className="mt-0.5 text-[10px] leading-relaxed text-gray-400 sm:mt-1 sm:text-[11px]">
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-gray-400 sm:mt-1 sm:text-[11px]">
                     {pendingTransaction?.payment_method === "zibal"
                       ? "پرداخت شما در درگاه در حال بررسی است و حداکثر ۱۵ دقیقه دیگه وضعیت آن مشخص می‌شه."
                       : "تیم پشتیبانی ظرف ۲۴ ساعت آینده درخواست شما را بررسی می‌کند."}
@@ -712,18 +722,17 @@ export default function DashboardPage() {
         </AnimatePresence>
 
         {/* تب‌ها */}
-        <div role="tablist"
-          aria-label="بخش‌های داشبورد"
-          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-4 sm:gap-2.5 sm:p-2.5">
+        <div role="tablist" aria-label="بخش‌های داشبورد" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-5 sm:gap-2.5 sm:p-2.5">
+          <div className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-4 sm:grid-cols-4 sm:gap-2.5">
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
             { id: "financial", label: "مالی", icon: Receipt },
-            { id: "bot", label: "ربات معامله‌گر", icon: Bot },
             { id: "account", label: "حساب کاربری", icon: UserCircle },
+            { id: "extensions", label: "افزونه‌ها", icon: Puzzle },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            const tabsArr: TabKey[] = ["dashboard", "financial", "bot", "account"];
+            const tabsArr: TabKey[] = ["dashboard", "financial", "account", "extensions", "bot"];
             const currentIndex = tabsArr.indexOf(activeTab);
             const tabIndex = tabsArr.indexOf(tab.id as TabKey);
 
@@ -750,6 +759,19 @@ export default function DashboardPage() {
               </button>
             );
           })}
+          </div>
+          <button
+            type="button"
+            role="tab"
+            id="dashboard-tab-bot"
+            aria-selected={activeTab === "bot"}
+            aria-controls="dashboard-panel-bot"
+            onClick={() => { setSwipeDirection(1); setActiveTab("bot"); }}
+            className={`col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-3 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:col-span-1 sm:min-h-12 sm:px-3 sm:text-[13px] ${activeTab === "bot" ? "bg-[#c6a15b] text-[#111720]" : "border border-[#d6ad60]/25 bg-[#d6ad60]/[0.07] text-[#e2c17e] hover:bg-[#d6ad60]/[0.13]"}`}
+          >
+            <Bot className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <span>ربات معامله‌گر</span>
+          </button>
         </div>
 
         {/* محتوای تب‌ها */}
@@ -782,32 +804,50 @@ export default function DashboardPage() {
                 className="space-y-4 sm:space-y-5"
               >
                 {/* خلاصه وضعیت و دسترسی‌های پرتکرار */}
-                <section aria-label="خلاصه حساب کاربری" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <Link href="/subscription" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-[#d6ad60]/15 bg-[#111a24] p-4 transition-colors hover:border-[#d6ad60]/35 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                <section aria-label="خلاصه حساب کاربری" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <button type="button" onClick={() => { setSwipeDirection(1); setActiveTab("financial"); }} className="group flex min-h-[104px] w-full items-center gap-3 rounded-2xl border border-[#d6ad60]/15 bg-[#111a24] p-4 text-right transition-colors hover:border-[#d6ad60]/35 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.07] text-[#d6ad60]"><Crown className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] text-slate-400">وضعیت اشتراک</span>
+                      <span className="block text-[11px] text-slate-400">وضعیت اشتراک</span>
                       <span className="mt-1 block text-sm font-bold text-white">{sub ? `${subStatus.text}${reservedSubs.length > 0 ? " (دارای رزرو)" : ""}` : "بدون اشتراک ثبت‌شده"}</span>
-                      <span className="mt-1 block text-[10px] text-slate-500">
+                      <span className="mt-1 block text-[11px] text-slate-500">
                         {subStatus.active && subStatus.daysLeft != null
                           ? `${subStatus.daysLeft} روز باقی‌مانده`
                           : subStatus.text === "در انتظار شروع"
                           ? "اشتراک رزروشده شما هنوز شروع نشده است"
-                          : "مشاهده پلن‌ها و جزئیات دسترسی"}
+                          : "مشاهده جزئیات اشتراک و سوابق مالی"}
                       </span>
                     </span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
-                  </Link>
+                  </button>
+
+                  <button type="button" onClick={() => { setSwipeDirection(1); setActiveTab("bot"); }} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-[#d6ad60]/20 bg-[#111a24] p-4 text-right transition-colors hover:border-[#d6ad60]/40 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.07] text-[#d6ad60]"><Bot className="h-5 w-5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] text-slate-400">اشتراک ربات معامله‌گر</span>
+                      <span className="mt-1 block text-sm font-bold text-white">
+                        {user?.is_admin ? "دسترسی مدیر" : botSub?.active ? "فعال" : sub?.status === "active" && sub?.plan !== "free" ? "آماده فعال‌سازی" : "نیازمند اشتراک حرفه‌ای"}
+                      </span>
+                      <span className="mt-1 block text-[11px] text-slate-500">
+                        {botSub?.active && botSub?.end_date
+                          ? "فعال تا " + new Date(botSub.end_date).toLocaleDateString("fa-IR-u-nu-latn") + (sub?.status === "active" && sub?.plan !== "free" ? "" : " · تمدید با اشتراک حرفه‌ای")
+                          : sub?.status === "active" && sub?.plan !== "free"
+                            ? "فعال‌سازی دسترسی ربات · ۳۰ روز"
+                            : "انتخاب پلن حرفه‌ای و افزودن ربات"}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
+                  </button>
 
                   <Link href="/dashboard/tickets" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#101923] p-4 transition-colors hover:border-[#d6ad60]/25 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
                     <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#d6ad60]">
                       <MessageSquare className="h-5 w-5" />
-                      {ticketStats?.unread_count > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{ticketStats.unread_count}</span>}
+                      {ticketStats?.unread_count > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{ticketStats.unread_count}</span>}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] text-slate-400">پشتیبانی</span>
+                      <span className="block text-[11px] text-slate-400">پشتیبانی</span>
                       <span className="mt-1 block text-sm font-bold text-white">{ticketStats ? `${ticketStats.open_count || 0} درخواست باز` : "در حال دریافت وضعیت"}</span>
-                      <span className="mt-1 block text-[10px] text-slate-500">
+                      <span className="mt-1 block text-[11px] text-slate-500">
                         {ticketStats?.unread_count > 0 ? `${ticketStats.unread_count} پیام خوانده‌نشده` : "مشاهده و پیگیری درخواست‌ها"}
                       </span>
                     </span>
@@ -817,9 +857,9 @@ export default function DashboardPage() {
                   <button type="button" onClick={() => { setSwipeDirection(1); setActiveTab("financial"); }} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#101923] p-4 text-right transition-colors hover:border-[#d6ad60]/25 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#d6ad60]"><Receipt className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] text-slate-400">تراکنش‌های مالی</span>
+                      <span className="block text-[11px] text-slate-400">تراکنش‌های مالی</span>
                       <span className="mt-1 block text-sm font-bold text-white">{txLoading ? "در حال دریافت..." : `${transactions.length} تراکنش`}</span>
-                      <span className="mt-1 block text-[10px] text-slate-500">{hasPendingTransaction ? "یک درخواست در انتظار بررسی است" : "مشاهده پرداخت‌ها و سوابق"}</span>
+                      <span className="mt-1 block text-[11px] text-slate-500">{hasPendingTransaction ? "یک درخواست در انتظار بررسی است" : "مشاهده پرداخت‌ها و سوابق"}</span>
                     </span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
                   </button>
@@ -847,7 +887,7 @@ export default function DashboardPage() {
                             </h2>
 
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold sm:px-2 sm:text-[10px] ${
+                              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold sm:px-2 sm:text-[11px] ${
                                 subStatus.active
                                   ? "border border-green-500/20 bg-green-500/10 text-green-400"
                                   : subStatus.text === "در انتظار شروع"
@@ -868,7 +908,7 @@ export default function DashboardPage() {
                             </span>
                           </div>
 
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-gray-400 sm:mt-1.5 sm:gap-3 sm:text-[11px]">
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-gray-400 sm:mt-1.5 sm:gap-3 sm:text-[11px]">
                             <span className="flex items-center gap-1">
                               <Calendar className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                               شروع:{" "}
@@ -895,8 +935,8 @@ export default function DashboardPage() {
                         </div>
                       </div>
 
-                      <Link href="/subscription" className="w-full sm:w-auto sm:min-w-[130px]">
-                        <Button className="h-10 w-full gap-2 bg-[#c6a15b] px-5 text-sm font-bold text-[#030712] shadow-none hover:bg-[#d0ad6c] sm:h-11">
+                      <div className="w-full sm:w-auto sm:min-w-[130px]">
+                        <Button type="button" onClick={() => { setSwipeDirection(1); setActiveTab("financial"); }} className="h-10 w-full gap-2 bg-[#c6a15b] px-5 text-sm font-bold text-[#030712] shadow-none hover:bg-[#d0ad6c] sm:h-11">
                           <Zap className="h-4 w-4" />
                           {subStatus.active
                             ? "تمدید اشتراک"
@@ -904,12 +944,55 @@ export default function DashboardPage() {
                             ? "مشاهده اشتراک"
                             : "خرید اشتراک"}
                         </Button>
-                      </Link>
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* کارت افزونه */}
+                {/* کارت نصب اپ */}
+                <InstallAppCard />
+              </motion.div>
+            )}
+
+            {/* تب مالی */}
+            {activeTab === "bot" && (
+              <motion.div
+                role="tabpanel"
+                id="dashboard-panel-bot"
+                aria-labelledby="dashboard-tab-bot"
+                tabIndex={0}
+                key="bot"
+                custom={swipeDirection}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={slideTransition}
+                className="space-y-4 sm:space-y-5"
+              >
+                <TradingBotDashboardCard />
+              </motion.div>
+            )}
+
+            {activeTab === "extensions" && (
+              <motion.div
+                role="tabpanel"
+                id="dashboard-panel-extensions"
+                aria-labelledby="dashboard-tab-extensions"
+                tabIndex={0}
+                key="extensions"
+                custom={swipeDirection}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={slideTransition}
+                className="space-y-4 sm:space-y-5"
+              >
+                <section className="rounded-2xl border border-white/[0.08] bg-[#101923] p-4 sm:p-5">
+                  <h2 className="text-base font-black text-white">افزونه‌های کروم</h2>
+                  <p className="mt-1 text-sm leading-7 text-slate-400">ابزارهای تکمیلی تریدمون برای استفاده در وب‌سایت‌های دریا گلد و آلفا گلد.</p>
+                  {/* کارت افزونه */}
                 <div className="group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#101923] p-4 shadow-[0_6px_20px_rgba(0,0,0,0.16)] sm:p-5">
                   <div className="pointer-events-none absolute right-0 top-0 h-40 w-40 rounded-bl-full bg-[#d6ad60]/[0.035] blur-2xl" />
 
@@ -922,17 +1005,17 @@ export default function DashboardPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-xs font-bold text-white sm:text-base">
-                            افزونه کروم تریدمون
+                            افزونه کروم دریا گلد و آلفا گلد
                           </p>
                         </div>
 
-                        <p className="mt-1 text-[10px] leading-relaxed text-gray-400 sm:text-xs">
+                        <p className="mt-1 text-[11px] leading-relaxed text-gray-400 sm:text-xs">
                           تحلیل لحظه‌ای <b className="text-gray-200">XAU/USD</b> در صرافی‌های دریا گلد و آلفا گلد.
                         </p>
 
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[8px] text-gray-500 sm:mt-2 sm:text-[10px]">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[8px] text-gray-500 sm:mt-2 sm:text-[11px]">
                           <span className="inline-flex items-center gap-1.5">
-                            <span className="rounded border border-[#d6ad60]/14 bg-[#d6ad60]/[0.07] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#d6ad60] sm:px-2 sm:text-[10px]">
+                            <span className="rounded border border-[#d6ad60]/14 bg-[#d6ad60]/[0.07] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#d6ad60] sm:px-2 sm:text-[11px]">
                               v.{EXTENSION_VERSION}
                             </span>
                             <span className="text-gray-500">نسخه</span>
@@ -941,7 +1024,7 @@ export default function DashboardPage() {
                           <span className="text-gray-700">·</span>
 
                           <span className="inline-flex items-center gap-1.5">
-                            <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[9px] font-bold text-gray-400 sm:px-2 sm:text-[10px]">
+                            <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-400 sm:px-2 sm:text-[11px]">
                               {EXTENSION_UPDATED_AT}
                             </span>
                             <span className="text-gray-500">آخرین آپدیت</span>
@@ -971,13 +1054,10 @@ export default function DashboardPage() {
                     </div>
                   </div>
                 </div>
-
-                {/* کارت نصب اپ */}
-                <InstallAppCard />
+                </section>
               </motion.div>
             )}
 
-            {/* تب مالی */}
             {activeTab === "financial" && (
               <motion.div
                 role="tabpanel"
@@ -1001,7 +1081,7 @@ export default function DashboardPage() {
                       تراکنش‌های مالی
                     </h2>
 
-                    <span className="rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] text-gray-500 sm:px-2 sm:text-[10px]">
+                    <span className="rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-gray-500 sm:px-2 sm:text-[11px]">
                       {transactions.length}
                     </span>
                   </div>
@@ -1071,7 +1151,7 @@ export default function DashboardPage() {
                                   </p>
 
                                   <span
-                                    className={`rounded-full px-1 py-0.5 text-[8px] font-bold sm:px-1.5 sm:text-[9px] ${
+                                    className={`rounded-full px-1 py-0.5 text-[8px] font-bold sm:px-1.5 sm:text-[10px] ${
                                       isRefund
                                         ? "border-purple-500/20 bg-purple-500/10 text-purple-400"
                                         : st.bg + " " + st.color + " " + st.border
@@ -1082,7 +1162,7 @@ export default function DashboardPage() {
                                 </div>
 
                                 {isRefund && (
-                                  <p className="mt-1 text-[9px] font-medium text-purple-300">
+                                  <p className="mt-1 text-[10px] font-medium text-purple-300">
                                     {tx.stage_label ||
                                       (tx.source === "refund_request"
                                         ? "درخواست عودت وجه توسط کاربر"
@@ -1090,7 +1170,7 @@ export default function DashboardPage() {
                                   </p>
                                 )}
 
-                                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[9px] text-gray-400 sm:mt-1 sm:gap-3 sm:text-[10px]">
+                                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10px] text-gray-400 sm:mt-1 sm:gap-3 sm:text-[11px]">
                                   <span className="flex items-center gap-1">
                                     <MethodIcon className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                                     {getPaymentMethodFa(tx.payment_method)}
@@ -1112,7 +1192,7 @@ export default function DashboardPage() {
                                 dir="ltr"
                               >
                                 {(tx.amount || 0).toLocaleString("fa-IR")}
-                                <span className="mr-1 text-[8px] text-gray-400 sm:text-[10px]">
+                                <span className="mr-1 text-[8px] text-gray-400 sm:text-[11px]">
                                   ت
                                 </span>
                               </p>
@@ -1153,7 +1233,7 @@ export default function DashboardPage() {
                       {/* اشتراک‌های فعال */}
                       {activeSubs.length > 0 && (
                         <div>
-                          <h3 className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold text-green-400 sm:mb-2 sm:text-xs">
+                          <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-green-400 sm:mb-2 sm:text-xs">
                             <CheckCircle2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                             فعال ({activeSubs.length})
                           </h3>
@@ -1187,7 +1267,7 @@ export default function DashboardPage() {
                                           {getPlanNameFa(s.plan)}
                                         </p>
 
-                                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[9px] text-gray-400 sm:mt-1 sm:gap-2 sm:text-[10px]">
+                                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-gray-400 sm:mt-1 sm:gap-2 sm:text-[11px]">
                                           <span>
                                             {s.start_date
                                               ? new Date(s.start_date).toLocaleDateString("fa-IR")
@@ -1205,7 +1285,7 @@ export default function DashboardPage() {
 
                                     <div className="shrink-0 text-left">
                                       {daysLeft != null && daysLeft > 0 && (
-                                        <p className="text-[9px] font-bold text-[#d6ad60] sm:text-[10px]">
+                                        <p className="text-[10px] font-bold text-[#d6ad60] sm:text-[11px]">
                                           {daysLeft} روز
                                         </p>
                                       )}
@@ -1221,7 +1301,7 @@ export default function DashboardPage() {
                       {/* اشتراک‌های رزرو شده */}
                       {reservedSubs.length > 0 && (
                         <div>
-                          <h3 className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold text-yellow-400 sm:mb-2 sm:text-xs">
+                          <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-yellow-400 sm:mb-2 sm:text-xs">
                             <Hourglass className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                             در انتظار شروع ({reservedSubs.length})
                           </h3>
@@ -1243,7 +1323,7 @@ export default function DashboardPage() {
                                         {getPlanNameFa(s.plan)}
                                       </p>
 
-                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[9px] text-gray-400 sm:mt-1 sm:gap-2 sm:text-[10px]">
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-gray-400 sm:mt-1 sm:gap-2 sm:text-[11px]">
                                         <span>
                                           {s.start_date
                                             ? new Date(s.start_date).toLocaleDateString("fa-IR")
@@ -1259,7 +1339,7 @@ export default function DashboardPage() {
                                     </div>
                                   </div>
 
-                                  <span className="inline-block rounded-full border border-yellow-500/20 bg-yellow-500/10 px-1.5 py-0.5 text-[8px] font-bold text-yellow-300 sm:px-2 sm:text-[10px]">
+                                  <span className="inline-block rounded-full border border-yellow-500/20 bg-yellow-500/10 px-1.5 py-0.5 text-[8px] font-bold text-yellow-300 sm:px-2 sm:text-[11px]">
                                     {s.is_paid ? "رزرو (پرداخت شده)" : "رزرو"}
                                   </span>
                                 </div>
@@ -1272,7 +1352,7 @@ export default function DashboardPage() {
                       {/* اشتراک‌های منقضی */}
                       {expiredSubs.length > 0 && (
                         <div>
-                          <h3 className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold text-gray-400 sm:mb-2 sm:text-xs">
+                          <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-gray-400 sm:mb-2 sm:text-xs">
                             <XCircle className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                             منقضی شده ({expiredSubs.length})
                           </h3>
@@ -1294,7 +1374,7 @@ export default function DashboardPage() {
                                         {getPlanNameFa(s.plan)}
                                       </p>
 
-                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[9px] text-gray-500 sm:mt-1 sm:gap-2 sm:text-[10px]">
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-gray-500 sm:mt-1 sm:gap-2 sm:text-[11px]">
                                         <span>
                                           {s.start_date
                                             ? new Date(s.start_date).toLocaleDateString("fa-IR")
@@ -1310,7 +1390,7 @@ export default function DashboardPage() {
                                     </div>
                                   </div>
 
-                                  <span className="inline-block rounded-full border border-red-500/20 bg-red-500/10 px-1.5 py-0.5 text-[8px] font-bold text-red-400 sm:px-2 sm:text-[10px]">
+                                  <span className="inline-block rounded-full border border-red-500/20 bg-red-500/10 px-1.5 py-0.5 text-[8px] font-bold text-red-400 sm:px-2 sm:text-[11px]">
                                     منقضی
                                   </span>
                                 </div>
@@ -1325,55 +1405,6 @@ export default function DashboardPage() {
               </motion.div>
             )}
 
-
-            {/* تب ربات معامله‌گر — آماده‌سازی فاز بعد */}
-            {activeTab === "bot" && (
-              <motion.div
-                role="tabpanel"
-                id="dashboard-panel-bot"
-                aria-labelledby="dashboard-tab-bot"
-                tabIndex={0}
-                key="bot"
-                custom={swipeDirection}
-                variants={slideVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={slideTransition}
-                className="space-y-4 sm:space-y-5"
-              >
-                <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-gradient-to-br from-[#101d28] to-[#07131d] p-5 sm:p-7">
-                  <div className="pointer-events-none absolute -left-12 -top-16 h-48 w-48 rounded-full bg-[#d6ad60]/10 blur-3xl" />
-                  <div className="relative flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d6ad60]/30 bg-[#d6ad60]/10">
-                      <Bot className="h-6 w-6 text-[#e2c17e]" />
-                    </div>
-                    <div>
-                      <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-1 text-[9px] font-bold text-amber-200">به‌زودی · نسخه ۲.۱</span>
-                      <h2 className="mt-2 text-lg font-black text-white sm:text-xl">ربات معامله‌گر خودکار</h2>
-                    </div>
-                  </div>
-                  <p className="relative mt-4 max-w-2xl text-xs leading-7 text-slate-300">
-                    اتصال امن حساب صرافی، انتخاب استراتژی تریدمون، مدیریت سرمایه و اجرای خودکار سفارش‌ها در حال طراحی است. در این نسخه هنوز هیچ کلید API دریافت نمی‌شود و هیچ سفارشی ثبت نخواهد شد.
-                  </p>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {[
-                    ["اتصال امن نوبیتکس", "ثبت و نگهداری رمزنگاری‌شده کلیدهای API با دسترسی محدود"],
-                    ["تنظیمات استراتژی", "انتخاب استراتژی، نمادها، تایم‌فریم و حداقل امتیاز سیگنال"],
-                    ["مدیریت سرمایه", "درصد سرمایه هر معامله، سقف ریسک و موجودی درگیر"],
-                    ["ورود و خروج خودکار", "ورود نزدیک محدوده ورود و خروج مرحله‌ای در TP1، TP2 و TP3"],
-                    ["کنترل ریسک", "حداکثر معاملات باز، حد زیان روزانه و توقف اضطراری"],
-                    ["گزارش عملکرد", "سفارش‌ها، معاملات باز، سود و زیان و تاریخچه اجرای ربات"],
-                  ].map(([title, description]) => (
-                    <div key={title} className="rounded-xl border border-white/10 bg-[#0c1722] p-4">
-                      <h3 className="text-sm font-bold text-[#e2c17e]">{title}</h3>
-                      <p className="mt-2 text-[11px] leading-6 text-slate-400">{description}</p>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            )}
 
             {/* تب حساب کاربری */}
             {activeTab === "account" && (
@@ -1401,7 +1432,7 @@ export default function DashboardPage() {
                     <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
                       <button
                         onClick={() => setIsEditOpen(true)}
-                        className="inline-flex h-7 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-transparent px-2 text-[9px] font-medium text-gray-300 transition-colors hover:bg-white/5 hover:text-white sm:h-8 sm:px-3 sm:text-xs"
+                        className="inline-flex h-7 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-transparent px-2 text-[10px] font-medium text-gray-300 transition-colors hover:bg-white/5 hover:text-white sm:h-8 sm:px-3 sm:text-xs"
                       >
                         <Pencil className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         ویرایش
@@ -1497,7 +1528,7 @@ export default function DashboardPage() {
                               </div>
                             </div>
 
-                            <p className="text-[10px] leading-5 text-gray-500">
+                            <p className="text-[11px] leading-5 text-gray-500">
                               برای امنیت، رمز ذخیره‌شده قابل بازیابی یا نمایش نیست؛ علامت چشم فقط مقدار جدیدی را که وارد می‌کنی نشان می‌دهد.
                             </p>
 
@@ -1516,7 +1547,7 @@ export default function DashboardPage() {
 
                                 {showRemovePasswordConfirm && (
                                   <div role="alert" className="space-y-2 rounded-lg border border-rose-500/20 bg-black/20 p-3">
-                                    <p className="text-[10px] leading-5 text-rose-200">
+                                    <p className="text-[11px] leading-5 text-rose-200">
                                       با تأیید، ورود با رمز عبور غیرفعال می‌شود. برای ورودهای بعدی باید کد پیامکی دریافت کنی.
                                     </p>
                                     <div className="flex gap-2">
@@ -1524,7 +1555,7 @@ export default function DashboardPage() {
                                         type="button"
                                         onClick={handleRemovePassword}
                                         disabled={editLoading}
-                                        className="h-8 flex-1 bg-rose-600 text-[10px] font-bold text-white hover:bg-rose-500"
+                                        className="h-8 flex-1 bg-rose-600 text-[11px] font-bold text-white hover:bg-rose-500"
                                       >
                                         {editLoading ? "در حال حذف..." : "تأیید حذف رمز"}
                                       </Button>
@@ -1533,7 +1564,7 @@ export default function DashboardPage() {
                                         variant="outline"
                                         onClick={() => setShowRemovePasswordConfirm(false)}
                                         disabled={editLoading}
-                                        className="h-8 flex-1 border-white/15 text-[10px] text-gray-300"
+                                        className="h-8 flex-1 border-white/15 text-[11px] text-gray-300"
                                       >
                                         انصراف
                                       </Button>
@@ -1544,7 +1575,7 @@ export default function DashboardPage() {
                             )}
 
                             {!hasPassword && (
-                              <p className="text-[10px] leading-5 text-emerald-300/80">
+                              <p className="text-[11px] leading-5 text-emerald-300/80">
                                 ورود پیامکی فعال است؛ در صورت تمایل می‌توانی با وارد کردن رمز جدید، ورود با رمز را هم فعال کنی.
                               </p>
                             )}
@@ -1636,7 +1667,7 @@ export default function DashboardPage() {
                   <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
 
                   {ticketStats?.unread_count > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-3.5 w-3.5 animate-pulse items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white sm:h-4 sm:w-4 sm:text-[9px]">
+                    <span className="absolute -right-1 -top-1 flex h-3.5 w-3.5 animate-pulse items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white sm:h-4 sm:w-4 sm:text-[10px]">
                       {ticketStats.unread_count}
                     </span>
                   )}

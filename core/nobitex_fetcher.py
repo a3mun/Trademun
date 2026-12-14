@@ -589,14 +589,24 @@ def fetch_nobitex_history(
 
     try:
         timestamps = data.get("t", [])
-        opens = data.get("o", [])
-        highs = data.get("h", [])
-        lows = data.get("l", [])
-        closes = data.get("c", [])
-        volumes = data.get("v", [])
-
-        if not timestamps or len(timestamps) < 2:
+        if not isinstance(timestamps, list) or len(timestamps) < 2:
             return None
+
+        def align_series(values):
+            # UDF arrays can be truncated independently. Align every OHLCV
+            # series to the timestamp axis instead of discarding the whole
+            # symbol/timeframe because one response array is shorter.
+            if not isinstance(values, list):
+                values = []
+            aligned = list(values[:len(timestamps)])
+            aligned.extend([None] * (len(timestamps) - len(aligned)))
+            return aligned
+
+        opens = align_series(data.get("o"))
+        highs = align_series(data.get("h"))
+        lows = align_series(data.get("l"))
+        closes = align_series(data.get("c"))
+        volumes = align_series(data.get("v"))
 
         df = pd.DataFrame(
             {
@@ -604,7 +614,7 @@ def fetch_nobitex_history(
                 "high": [safe_num(x) for x in highs],
                 "low": [safe_num(x) for x in lows],
                 "close": [safe_num(x) for x in closes],
-                "volume": [safe_num(x) for x in volumes],
+                "volume": [safe_num(x, default=float("nan")) for x in volumes],
             },
             index=pd.to_datetime(timestamps, unit="s", utc=True),
         )
@@ -612,7 +622,7 @@ def fetch_nobitex_history(
         df.index.name = "time"
         df = df[~df.index.duplicated(keep="last")]
         df = df.sort_index()
-        df = df[(df["close"] > 0) & (df["high"] > 0) & (df["low"] > 0)]
+        df = df[(df["open"] > 0) & (df["close"] > 0) & (df["high"] > 0) & (df["low"] > 0)]
 
         if df.empty:
             return None
@@ -756,9 +766,12 @@ def filter_liquid_symbols(
 # ۵. Order Book
 # ═══════════════════════════════════════════════════════════
 def fetch_nobitex_orderbook(symbol: str) -> Optional[dict]:
-    """Order Book نوبیتکس"""
-    url = f"{NOBITEX_BASE}/v2/orderbook/{symbol}"
-    data = _get(url)
+    """Order book نوبیتکس؛ V3 مسیر اصلی و V2 مسیر سازگاری موقت."""
+    # Current official API documentation specifies V3 for public order-book
+    # snapshots. Keep V2 as a temporary fallback for regional/API edge cases.
+    data = _get(f"{NOBITEX_BASE}/v3/orderbook/{symbol}")
+    if not data or data.get("status") != "ok":
+        data = _get(f"{NOBITEX_BASE}/v2/orderbook/{symbol}")
 
     if not data or data.get("status") != "ok":
         return None
@@ -793,9 +806,20 @@ def fetch_nobitex_orderbook(symbol: str) -> Optional[dict]:
             spread = 0.0
             spread_pct = 0.0
 
-        # نرمال‌سازی levels
-        bids_norm = [[safe_num(b[0]) / divisor, safe_num(b[1])] for b in bids[:10] if b]
-        asks_norm = [[safe_num(a[0]) / divisor, safe_num(a[1])] for a in asks[:10] if a]
+        # Keep 20 levels per side to match core/orderbook.py depth analysis.
+        # Ignore malformed or non-positive levels rather than failing the whole snapshot.
+        bids_norm = [
+            [safe_num(level[0]) / divisor, safe_num(level[1])]
+            for level in bids
+            if isinstance(level, (list, tuple)) and len(level) >= 2
+            and safe_num(level[0]) > 0 and safe_num(level[1]) > 0
+        ][:20]
+        asks_norm = [
+            [safe_num(level[0]) / divisor, safe_num(level[1])]
+            for level in asks
+            if isinstance(level, (list, tuple)) and len(level) >= 2
+            and safe_num(level[0]) > 0 and safe_num(level[1]) > 0
+        ][:20]
 
         return {
             "last_price": last_price,

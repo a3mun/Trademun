@@ -1,0 +1,389 @@
+"""Opt-in automatic paper-entry worker.
+
+The worker scans a bounded shared candidate set, then calls the same guarded
+entry service used by the user-confirmed semi-automatic UI. It is paper-only.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlmodel import Session, select
+
+from api.models import TradingBotPaperEvent, TradingBotPaperPosition, TradingBotPaperSession, User
+from services.trading_bot_paper_entry import (
+    PaperEntryError,
+    create_confirmed_paper_entry,
+)
+from services.trading_bot_opportunity_selector import rank_opportunity_candidates
+from services.trading_bot_signal_analytics import load_recent_verified_signal_report
+from services.trading_bot_signal_provider import analyze_bot_symbol
+from services.subscription_service import get_current_bot_subscription
+from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
+from core.nobitex_fetcher import get_nobitex_symbols_map
+
+logger = logging.getLogger(__name__)
+
+_DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
+
+
+def _candidate_cache_for_profiles(
+    profiles: set[str],
+    symbols_by_profile: dict[str, set[str]] | None = None,
+    timeframes_by_profile: dict[str, set[str]] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    """Analyze only selected, mapped Nobitex symbols using the canonical engine profile."""
+    symbol_map = {
+        str(market).upper(): str(ticker).upper()
+        for ticker, market in get_nobitex_symbols_map().items()
+        if isinstance(ticker, str) and isinstance(market, str)
+        and market.upper().endswith("USDT") and market.upper() != "PAXGUSDT"
+    }
+    cache: dict[str, list[dict[str, Any]]] = {}
+    for profile in sorted(profiles):
+        candidates: list[dict[str, Any]] = []
+        selected_symbols = (symbols_by_profile or {}).get(profile) or set(REQUIRED_SYMBOLS)
+        selected_timeframes = (timeframes_by_profile or {}).get(profile) or set(_DEFAULT_TIMEFRAMES)
+        for market_symbol in sorted(selected_symbols):
+            ticker = symbol_map.get(str(market_symbol).upper())
+            if not ticker:
+                continue
+            try:
+                result = analyze_bot_symbol(
+                    ticker,
+                    timeframes=sorted(selected_timeframes),
+                    # Signal generation is fixed to the canonical aggressive Swing engine;
+                    # user risk profile is applied only by sizing and entry guards.
+                    risk_profile="aggressive",
+                    strategy="swing",
+                )
+                rows = result.get("candidates", [])
+                if not isinstance(rows, list):
+                    continue
+                for row in rows:
+                    if (
+                        isinstance(row, dict)
+                        and row.get("ticker") == ticker
+                        and row.get("source") == "nobitex"
+                        and row.get("market_type") == "futures"
+                        and row.get("execution_authorized") is False
+                        and str(row.get("timeframe") or "") in selected_timeframes
+                    ):
+                        candidates.append({**row, "market_symbol": market_symbol})
+            except Exception as exc:
+                logger.warning(
+                    "[PaperAutoEntry] analysis unavailable symbol=%s profile=%s error=%s",
+                    market_symbol, profile, type(exc).__name__,
+                )
+        cache[profile] = candidates
+    return cache
+
+
+def process_paper_auto_entries(
+    db: Session,
+    *,
+    max_sessions: int = 20,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Attempt at most one top-ranked candidate per explicitly enabled user session."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        return {"sessions_seen": 0, "enabled": 0, "created": 0, "duplicates": 0, "blocked": 0, "errors": 1}
+    current = current.astimezone(timezone.utc)
+    stats: dict[str, Any] = {
+        "sessions_seen": 0, "enabled": 0, "created": 0,
+        "duplicates": 0, "blocked": 0, "errors": 0,
+    }
+
+    sessions = db.exec(
+        select(TradingBotPaperSession)
+        .join(User, User.id == TradingBotPaperSession.user_id)
+        .where(
+            TradingBotPaperSession.status == "active",
+            TradingBotPaperSession.provider == "nobitex",
+            User.is_active.is_(True),
+        )
+        .order_by(
+            TradingBotPaperSession.updated_at.asc(),
+            TradingBotPaperSession.id.asc(),
+        )
+        .limit(500)
+    ).all()
+    enabled_sessions: list[tuple[TradingBotPaperSession, dict[str, Any], str, str]] = []
+    profiles: set[str] = set()
+    symbols_by_profile: dict[str, set[str]] = {}
+    timeframes_by_profile: dict[str, set[str]] = {}
+    rotated_sessions = 0
+    for row in sessions:
+        stats["sessions_seen"] += 1
+        try:
+            config = json.loads(row.config_json or "{}")
+            user = db.get(User, row.user_id)
+            if user is None or not user.is_active:
+                stats["blocked"] += 1
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
+                continue
+            if (
+                isinstance(config, dict)
+                and config.get("paper_auto_entry_enabled") is True
+                and not user.is_admin
+                and get_current_bot_subscription(db, user.id, current) is None
+            ):
+                config["paper_auto_entry_enabled"] = False
+                config["paper_auto_entry_disabled_reason"] = "bot_subscription_inactive"
+                row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+                db.add(TradingBotPaperEvent(
+                    user_id=row.user_id,
+                    session_id=row.id,
+                    position_id=None,
+                    event_key=f"paper-auto-entry-entitlement:{row.id}:{int(current.timestamp())}",
+                    event_type="paper_auto_entry_disabled",
+                    payload_json=json.dumps({
+                        "reason": "bot_subscription_inactive",
+                        "execution_authorized": False,
+                    }, separators=(",", ":"), sort_keys=True),
+                    created_at=current,
+                ))
+                db.commit()
+                stats["blocked"] += 1
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
+                continue
+            if not isinstance(config, dict) or config.get("paper_auto_entry_enabled") is not True:
+                # Rotate disabled sessions too, otherwise the first 500 rows
+                # can permanently hide eligible sessions with higher IDs.
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
+                continue
+            risk = config.get("risk_settings")
+            costs = config.get("paper_execution_costs")
+            if (
+                config.get("mode") != "paper"
+                or config.get("selected_account_mode", "paper") != "paper"
+                or config.get("execution_authorized") is not False
+                or not isinstance(risk, dict)
+                or not isinstance(costs, dict)
+                or costs.get("cost_source") != "user_estimate"
+                or costs.get("user_confirmed") is not True
+                or config.get("paper_kill_switch_active") is True
+            ):
+                stats["blocked"] += 1
+                # Rotate invalid/disabled configurations too; otherwise a
+                # bounded first-500 scan can starve valid sessions forever.
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
+                continue
+            profile = str(risk.get("risk_profile") or "conservative").lower()
+            preferences = config.get("opportunity_preferences")
+            if (
+                profile not in {"conservative", "aggressive"}
+                or not isinstance(preferences, dict)
+                or not isinstance(preferences.get("symbols"), list)
+                or not preferences.get("symbols")
+                or not isinstance(preferences.get("timeframes"), list)
+                or not preferences.get("timeframes")
+                or preferences.get("direction", "both") not in {"long", "short", "both"}
+            ):
+                stats["blocked"] += 1
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
+                continue
+            selected_symbols = {str(value).upper() for value in preferences["symbols"] if isinstance(value, str)}
+            selected_timeframes = {str(value) for value in preferences["timeframes"] if isinstance(value, str)}
+            if not selected_symbols or not selected_timeframes:
+                stats["blocked"] += 1
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
+                continue
+            symbols_by_profile.setdefault(profile, set()).update(selected_symbols)
+            timeframes_by_profile.setdefault(profile, set()).update(selected_timeframes)
+            last_scan = str(config.get("paper_auto_entry_last_scan_at") or "")
+            enabled_sessions.append((row, config, profile, last_scan))
+            profiles.add(profile)
+            stats["enabled"] += 1
+        except (TypeError, ValueError, json.JSONDecodeError):
+            stats["blocked"] += 1
+            row.updated_at = current
+            db.add(row)
+            rotated_sessions += 1
+
+    if rotated_sessions:
+        # Persist the scan rotation in one transaction, not one commit per
+        # disabled session (which could cause hundreds of writes per cycle).
+        db.commit()
+
+    # Persistent round-robin ordering prevents the oldest user IDs from
+    # monopolizing the bounded worker batch.
+    enabled_sessions.sort(key=lambda item: (item[3], item[0].id))
+    enabled_sessions = enabled_sessions[: max(1, min(int(max_sessions), 50))]
+
+    if not enabled_sessions:
+        return stats
+
+    candidates_by_profile = _candidate_cache_for_profiles(
+        profiles, symbols_by_profile, timeframes_by_profile
+    )
+    try:
+        evidence = load_recent_verified_signal_report(
+            db, sample_size=500, min_group_samples=20
+        )
+    except Exception as exc:
+        logger.error("[PaperAutoEntry] historical evidence unavailable error=%s", type(exc).__name__)
+        stats["errors"] += len(enabled_sessions)
+        return stats
+
+    ranked_by_profile: dict[str, list[dict[str, Any]]] = {}
+    for profile, candidates in candidates_by_profile.items():
+        ranked = rank_opportunity_candidates(
+            candidates,
+            evidence,
+            min_group_samples=20,
+            min_win_rate_pct=50.0,
+            min_planned_rr_net=1.0,
+        )
+        ranked_by_profile[profile] = ranked["ranked_candidates"]
+
+    candidate_specific_blocks = {
+        "paper_candidate_not_available",
+        "unsupported_paper_market",
+        "paper_symbol_not_selected",
+        "paper_timeframe_not_selected",
+        "paper_direction_not_selected",
+        "paper_candidate_failed_historical_screen",
+        "paper_candidate_direction_invalid",
+        "paper_take_profit_ladder_unavailable",
+        "paper_market_not_publicly_available",
+        "paper_orderbook_snapshot_stale",
+        "insufficient_orderbook_depth",
+        "paper_account_delegation_capacity_exceeded",
+        "paper_account_delegation_failed",
+        "paper_position_already_open",
+        "paper_position_size_too_small",
+        "paper_depth_fill_reconciliation_failed",
+        "leverage_or_delegation_capacity_unavailable",
+        "market_side_disabled",
+    }
+    for row, config, profile, _last_scan in enabled_sessions:
+        try:
+            open_rows = db.exec(
+                select(TradingBotPaperPosition).where(
+                    TradingBotPaperPosition.user_id == row.user_id,
+                    TradingBotPaperPosition.session_id == row.id,
+                    TradingBotPaperPosition.status == "open",
+                )
+            ).all()
+            open_markets = {str(position.symbol).upper() for position in open_rows}
+
+            ranked = ranked_by_profile.get(profile, [])
+            preferences = config.get("opportunity_preferences") or {}
+            selected_symbols = {str(value).upper() for value in preferences.get("symbols", []) if isinstance(value, str)}
+            selected_timeframes = {str(value) for value in preferences.get("timeframes", []) if isinstance(value, str)}
+            selected_direction = preferences.get("direction", "both")
+            candidates = [
+                candidate for candidate in ranked
+                if str(candidate.get("market_symbol") or "").upper() in selected_symbols
+                and str(candidate.get("timeframe") or "") in selected_timeframes
+                and (selected_direction == "both" or candidate.get("direction") == selected_direction)
+                and str(candidate.get("market_symbol") or "").upper() not in open_markets
+            ]
+            session_created = False
+            session_duplicate = False
+            blocked_reasons: list[str] = []
+            error_code = ""
+            if not candidates:
+                stats["blocked"] += 1
+                error_code = "paper_auto_entry_no_candidate"
+
+            for candidate in candidates[:3]:
+                fingerprint = str(candidate.get("analysis_fingerprint") or "")
+                if not fingerprint:
+                    fingerprint = "|".join(
+                        str(candidate.get(key) or "")
+                        for key in ("ticker", "timeframe", "direction", "price", "stop_loss", "take_profit")
+                    )
+                raw_key = f"{row.id}|{candidate.get('market_symbol')}|{candidate.get('timeframe')}|{fingerprint}"
+                idempotency_key = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+                try:
+                    result = create_confirmed_paper_entry(
+                        db,
+                        user_id=row.user_id,
+                        market_symbol=str(candidate["market_symbol"]),
+                        timeframe=str(candidate["timeframe"]),
+                        leverage=int(config["risk_settings"]["max_leverage"]),
+                        idempotency_key=idempotency_key,
+                        auto_entry=True,
+                        now=current,
+                    )
+                    if result.get("duplicate"):
+                        stats["duplicates"] += 1
+                        session_duplicate = True
+                        break
+                    if result.get("created"):
+                        stats["created"] += 1
+                        session_created = True
+                        break
+                except PaperEntryError as exc:
+                    reason = str(exc)
+                    blocked_reasons.append(reason[:100])
+                    error_code = reason.split(":", 1)[0][:80]
+                    stats["blocked"] += 1
+                    logger.info(
+                        "[PaperAutoEntry] blocked session=%s market=%s reason=%s",
+                        row.id, candidate.get("market_symbol"), reason[:120],
+                    )
+                    if reason in candidate_specific_blocks:
+                        continue
+                    break
+
+            # Refresh first: entry processing may have committed a daily
+            # baseline. Preserve it while updating the round-robin watermark.
+            db.refresh(row)
+            latest_config = json.loads(row.config_json or "{}")
+            if isinstance(latest_config, dict):
+                latest_config["paper_auto_entry_last_scan_at"] = current.isoformat()
+                row.config_json = json.dumps(latest_config, separators=(",", ":"), sort_keys=True)
+                row.updated_at = current
+                db.add(row)
+            scan_event_key = f"paper-auto-entry-scan:{row.id}:{int(current.timestamp() // 300)}"
+            existing_scan = db.exec(
+                select(TradingBotPaperEvent).where(
+                    TradingBotPaperEvent.user_id == row.user_id,
+                    TradingBotPaperEvent.event_key == scan_event_key,
+                )
+            ).first()
+            if existing_scan is None:
+                db.add(TradingBotPaperEvent(
+                    user_id=row.user_id,
+                    session_id=row.id,
+                    position_id=None,
+                    event_key=scan_event_key,
+                    event_type="paper_auto_entry_scan",
+                    payload_json=json.dumps({
+                        "candidate_count": len(candidates),
+                        "screenable_count": len(ranked),
+                        "created": session_created,
+                        "duplicate": session_duplicate,
+                        "error_code": error_code,
+                        "blocked_reasons": blocked_reasons[:5],
+                        "execution_authorized": False,
+                    }, separators=(",", ":"), sort_keys=True),
+                    created_at=current,
+                ))
+            db.commit()
+        except Exception as exc:
+            stats["errors"] += 1
+            logger.error(
+                "[PaperAutoEntry] failed session=%s error=%s",
+                row.id, type(exc).__name__, exc_info=True,
+            )
+    return stats

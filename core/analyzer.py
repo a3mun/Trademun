@@ -2546,6 +2546,8 @@ def analyze_symbol(
             "votes_long": aggregate["votes_long"],
             "votes_short": aggregate["votes_short"],
             "votes_neutral": aggregate["votes_neutral"],
+            "required_votes": aggregate.get("required_votes"),
+            "adx_ok": aggregate.get("adx_ok"),
             "consensus": consensus,
             "direction": direction,
             "multi_tf_info": multi_tf_info,

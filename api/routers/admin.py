@@ -17,7 +17,7 @@ import json
 from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily
 from fastapi import Body
 from datetime import datetime, timezone
-from api.plans import PLANS, calculate_new_end_date
+from api.plans import BOT_ADDON_PLAN_ID, BOT_BUNDLE_PLAN_MAP, PLANS, calculate_new_end_date
 from sqlalchemy import func
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
@@ -137,9 +137,10 @@ def _representative_subscription_from_rows(
 ) -> Subscription | None:
     """Prefer a valid active subscription over a newer reservation."""
     now = _as_utc(now or datetime.now(timezone.utc))
+    base_rows = [s for s in rows if s.plan != BOT_ADDON_PLAN_ID]
     active = [
         s
-        for s in rows
+        for s in base_rows
         if s.status == "active"
         and (_as_utc(s.start_date) is None or _as_utc(s.start_date) <= now)
         and (_as_utc(s.end_date) is None or _as_utc(s.end_date) > now)
@@ -151,7 +152,7 @@ def _representative_subscription_from_rows(
         return max(active, key=lambda s: (_as_utc(s.start_date) or now, s.id or 0))
     recoverable_expired = [
         s
-        for s in rows
+        for s in base_rows
         if s.status == "expired"
         and (_as_utc(s.start_date) is None or _as_utc(s.start_date) <= now)
         and _as_utc(s.end_date) is not None
@@ -163,7 +164,7 @@ def _representative_subscription_from_rows(
         )
     due_reserved = [
         s
-        for s in rows
+        for s in base_rows
         if s.status == "reserved"
         and (_as_utc(s.start_date) is None or _as_utc(s.start_date) <= now)
         and (_as_utc(s.end_date) is None or _as_utc(s.end_date) > now)
@@ -174,7 +175,7 @@ def _representative_subscription_from_rows(
         )
     reserved = [
         s
-        for s in rows
+        for s in base_rows
         if s.status == "reserved"
         and (_as_utc(s.start_date) or now) > now
         and (_as_utc(s.end_date) is None or _as_utc(s.end_date) > now)
@@ -182,7 +183,7 @@ def _representative_subscription_from_rows(
     if reserved:
         return min(reserved, key=lambda s: (_as_utc(s.start_date) or now, s.id or 0))
     return max(
-        rows,
+        base_rows,
         key=lambda s: (
             _as_utc(s.created_at) or datetime.min.replace(tzinfo=timezone.utc),
             s.id or 0,
@@ -599,6 +600,9 @@ async def add_user_manually(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
+    if plan == BOT_ADDON_PLAN_ID or plan in BOT_BUNDLE_PLAN_MAP:
+        raise HTTPException(status_code=400, detail="افزونه ربات را نمی‌توان به‌عنوان پلن پایه دستی ثبت کرد")
+
     existing = session.exec(select(User).where(User.phone == phone)).first()
     if existing:
         raise HTTPException(
@@ -772,7 +776,17 @@ async def list_users(
         }
 
     result = []
+    now = datetime.now(timezone.utc)
     for u in users:
+        user_subscriptions = subscriptions_by_user.get(u.id, [])
+        bot_active = any(
+            row.plan == BOT_ADDON_PLAN_ID
+            and row.status == "active"
+            and row.end_date is not None
+            and (row.start_date is None or (row.start_date.replace(tzinfo=timezone.utc) if row.start_date.tzinfo is None else row.start_date) <= now)
+            and (row.end_date.replace(tzinfo=timezone.utc) if row.end_date.tzinfo is None else row.end_date) > now
+            for row in user_subscriptions
+        )
         sub = _representative_subscription_from_rows(
             subscriptions_by_user.get(u.id, [])
         )
@@ -801,7 +815,8 @@ async def list_users(
                 ),
                 "sub_status": status_text,
                 "is_active_sub": is_active,
-                "extension_downloaded": has_downloaded,  # 🔴 فیلد جدید
+                "extension_downloaded": has_downloaded,
+                "trading_bot_active": bool(u.is_admin or bot_active),
                 "is_active": u.is_active,
                 "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
             }
@@ -940,8 +955,8 @@ async def change_user_plan(
         raise HTTPException(status_code=400, detail="مدیران اشتراک دائمی دارند")
 
     plan_info = PLANS.get(plan)
-    if not plan_info:
-        raise HTTPException(status_code=400, detail="پلن نامعتبر است")
+    if not plan_info or plan == BOT_ADDON_PLAN_ID or plan in BOT_BUNDLE_PLAN_MAP:
+        raise HTTPException(status_code=400, detail="برای تغییر پلن پایه، یک پلن حرفه‌ای معتبر انتخاب کنید")
 
     now = datetime.now(timezone.utc)
     sync_subscription_status(session, user.id, now)
@@ -953,7 +968,7 @@ async def change_user_plan(
     future_rows = [
         row
         for row in rows
-        if row.plan != "free"
+        if row.plan not in {"free", BOT_ADDON_PLAN_ID}
         and _as_utc(row.end_date) is not None
         and _as_utc(row.end_date) > now
     ]
@@ -2337,47 +2352,99 @@ async def toggle_site_stats_visibility(
 
 
 # ─── خواندن قیمت‌ها (برای صفحه اشتراک) ───
+# ─── کنترل موقت فروش اشتراک‌ها ───
+SUBSCRIPTION_SALES_DEFAULTS = {
+    "new_customer_purchases_enabled": "true",
+    "bot_addon_sales_enabled": "true",
+}
+
+
+class SubscriptionSalesSettingsUpdate(BaseModel):
+    new_customer_purchases_enabled: bool
+    bot_addon_sales_enabled: bool
+
+
+@router.get("/subscription-sales")
+async def get_subscription_sales_settings(
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.in_(SUBSCRIPTION_SALES_DEFAULTS.keys()))
+    ).all()
+    stored = {row.key: row.value for row in rows}
+    if "bot_addon_sales_enabled" not in stored:
+        legacy = session.exec(
+            select(SiteSetting).where(SiteSetting.key == "trading_bot_sales_enabled")
+        ).first()
+        if legacy is not None:
+            stored["bot_addon_sales_enabled"] = legacy.value
+    return {
+        key: stored.get(key, default).strip().lower() not in {"false", "0", "off", "no"}
+        for key, default in SUBSCRIPTION_SALES_DEFAULTS.items()
+    }
+
+
+@router.post("/subscription-sales")
+async def update_subscription_sales_settings(
+    req: SubscriptionSalesSettingsUpdate,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    values = {
+        "new_customer_purchases_enabled": "true" if req.new_customer_purchases_enabled else "false",
+        "bot_addon_sales_enabled": "true" if req.bot_addon_sales_enabled else "false",
+    }
+    now = datetime.now(timezone.utc)
+    for key, value in values.items():
+        row = session.exec(select(SiteSetting).where(SiteSetting.key == key)).first()
+        if row is None:
+            row = SiteSetting(key=key, value=value, updated_by=admin.phone, updated_at=now)
+        else:
+            row.value = value
+            row.updated_by = admin.phone
+            row.updated_at = now
+        session.add(row)
+    session.add(SubscriptionLog(
+        user_id=admin.id,
+        admin_phone=admin.phone,
+        action_type="subscription_sales_settings",
+        description=(
+            f"new_customer_purchases_enabled={values['new_customer_purchases_enabled']}; "
+            f"bot_addon_sales_enabled={values['bot_addon_sales_enabled']}"
+        ),
+    ))
+    session.commit()
+    return {"ok": True, **{key: value == "true" for key, value in values.items()}}
+
+
 @router.get("/pricing")
 async def get_pricing_settings(session: Session = Depends(get_session)):
-    # این API نباید نیاز به لاگین داشته باشه، چون صفحه اشتراک برای همه بازه
-    settings = session.exec(select(PricingSettings)).all()
-    # اگر خالی بود، مقادیر پیش‌فرض رو برگردون
-    if not settings:
-        return {
-            "1_month": {
-                "price": 390000,
-                "old_price": 590000,
-                "discount": 33,
-                "popular": False,
-            },
-            "3_months": {
-                "price": 1050000,
-                "old_price": 1770000,
-                "discount": 40,
-                "popular": True,
-            },
-            "6_months": {
-                "price": 1870000,
-                "old_price": 3540000,
-                "discount": 47,
-                "popular": False,
-            },
-            "12_months": {
-                "price": 3270000,
-                "old_price": 7080000,
-                "discount": 54,
-                "popular": False,
-            },
+    """Public catalog; product metadata comes from PLANS and prices from admin settings."""
+    settings_rows = session.exec(select(PricingSettings)).all()
+    saved = {row.plan_id: row for row in settings_rows}
+    result = {}
+    for plan_id, plan in PLANS.items():
+        if plan_id == "free" or plan.get("is_bundle"):
+            continue
+        row = saved.get(plan_id)
+        price = int(row.price) if row is not None else int(plan.get("price", 0))
+        old_price = int(row.old_price) if row is not None else int(plan.get("old_price", 0))
+        discount = int(row.discount) if row is not None else int(plan.get("discount", 0))
+        if old_price > 0 and price == 0:
+            discount = 100
+        result[plan_id] = {
+            "id": plan_id,
+            "title": plan.get("title", plan_id),
+            "days": int(plan.get("days", 30)),
+            "price": price,
+            "old_price": old_price,
+            "discount": max(0, min(100, discount)),
+            "popular": bool(row.popular) if row is not None else False,
+            "requires_base_subscription": bool(plan.get("requires_base_subscription", False)),
+            "is_addon": bool(plan.get("is_addon", False)),
         }
-    return {
-        s.plan_id: {
-            "price": s.price,
-            "old_price": s.old_price,
-            "discount": s.discount,
-            "popular": s.popular,
-        }
-        for s in settings
-    }
+    return result
 
 
 # ─── ذخیره قیمت‌ها (فقط برای ادمین) ───
@@ -2395,14 +2462,26 @@ async def update_pricing_settings(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
+    allowed_plan_ids = set(PLANS) - {"free"} - set(BOT_BUNDLE_PLAN_MAP)
+    seen_plan_ids = set()
     for item in items:
+        if item.plan_id not in allowed_plan_ids:
+            raise HTTPException(status_code=400, detail="پلن قیمت‌گذاری نامعتبر است")
+        if item.plan_id in seen_plan_ids:
+            raise HTTPException(status_code=400, detail="پلن تکراری در درخواست قیمت‌گذاری")
+        if item.price < 0 or item.old_price < 0 or not 0 <= item.discount <= 100:
+            raise HTTPException(status_code=400, detail="قیمت و تخفیف باید معتبر و غیرمنفی باشند")
+        seen_plan_ids.add(item.plan_id)
+
+    for item in items:
+        discount = 100 if item.price == 0 and item.old_price > 0 else item.discount
         existing = session.exec(
             select(PricingSettings).where(PricingSettings.plan_id == item.plan_id)
         ).first()
         if existing:
             existing.price = item.price
             existing.old_price = item.old_price
-            existing.discount = item.discount
+            existing.discount = discount
             existing.popular = item.popular
             existing.updated_at = datetime.now(timezone.utc)
             session.add(existing)
@@ -2412,12 +2491,40 @@ async def update_pricing_settings(
                     plan_id=item.plan_id,
                     price=item.price,
                     old_price=item.old_price,
-                    discount=item.discount,
+                    discount=discount,
                     popular=item.popular,
                 )
             )
     session.commit()
     return {"ok": True, "message": "قیمت‌ها با موفقیت به‌روزرسانی شدند"}
+
+
+class TradingBotSalesToggle(BaseModel):
+    enabled: bool
+
+
+@router.get("/trading-bot-sales")
+async def get_trading_bot_sales_status(session: Session = Depends(get_session)):
+    row = session.exec(select(SiteSetting).where(SiteSetting.key == "trading_bot_sales_enabled")).first()
+    enabled = row is None or str(row.value).strip().lower() not in {"0", "false", "off", "disabled"}
+    return {"ok": True, "enabled": enabled}
+
+
+@router.put("/trading-bot-sales")
+async def update_trading_bot_sales_status(
+    body: TradingBotSalesToggle,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    row = session.exec(select(SiteSetting).where(SiteSetting.key == "trading_bot_sales_enabled")).first()
+    if row is None:
+        row = SiteSetting(key="trading_bot_sales_enabled", value="true")
+    row.value = "true" if body.enabled else "false"
+    row.updated_by = str(admin.id)
+    row.updated_at = datetime.now(timezone.utc)
+    session.add(row)
+    session.commit()
+    return {"ok": True, "enabled": body.enabled}
 
 
 @router.delete("/site-stats/override/{key}")

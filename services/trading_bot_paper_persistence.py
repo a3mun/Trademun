@@ -1,0 +1,423 @@
+"""Tenant-safe persistence for the exchange-independent paper engine.
+
+No exchange client, credential, HTTP request, or live order path is imported here.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
+
+from api.models import (
+    TradingBotPaperEvent,
+    TradingBotPaperFill,
+    TradingBotPaperPosition,
+    TradingBotPaperSession,
+    User,
+)
+from services.trading_bot_paper_engine import PaperFill, PaperPosition, PaperUpdate
+
+
+class PaperPersistenceError(ValueError):
+    """Invalid or inaccessible paper-trading state."""
+
+
+def _decimal(value: Any, field: str, *, positive: bool = False) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise PaperPersistenceError(f"invalid_{field}") from exc
+    if not result.is_finite() or (positive and result <= 0):
+        raise PaperPersistenceError(f"invalid_{field}")
+    return result
+
+
+def _strict_bool(payload: dict[str, Any], key: str, *, default: bool = False) -> bool:
+    value = payload.get(key, default)
+    if not isinstance(value, bool):
+        raise PaperPersistenceError(f"invalid_{key}")
+    return value
+
+
+def _strict_indices(payload: dict[str, Any]) -> tuple[int, ...]:
+    values = payload.get("executed_take_profits", [])
+    if not isinstance(values, list) or any(
+        isinstance(value, bool) or not isinstance(value, int) for value in values
+    ):
+        raise PaperPersistenceError("invalid_executed_take_profit_index")
+    return tuple(values)
+
+
+def _position_payload(position: PaperPosition) -> dict[str, Any]:
+    return {
+        "side": position.side,
+        "entry_price": str(position.entry_price),
+        "quantity": str(position.quantity),
+        "remaining_quantity": str(position.remaining_quantity),
+        "stop_loss": str(position.stop_loss),
+        "take_profits": [[str(price), str(fraction)] for price, fraction in position.take_profits],
+        "entry_fee_remaining": str(position.entry_fee_remaining),
+        "realized_gross_pnl": str(position.realized_gross_pnl),
+        "realized_fees": str(position.realized_fees),
+        "renewal_fees": str(position.renewal_fees),
+        "closed": bool(position.closed),
+        "executed_take_profits": list(position.executed_take_profits),
+        "margin_usdt": str(position.margin_usdt),
+        "leverage": str(position.leverage),
+        "risk_profile": position.risk_profile,
+        "move_stop_to_breakeven_after_tp1": position.move_stop_to_breakeven_after_tp1,
+        "breakeven_activated": position.breakeven_activated,
+    }
+
+
+def create_paper_session(
+    db: Session, *, user_id: int, initial_equity: Any,
+    provider: str = "nobitex", config: dict[str, Any] | None = None,
+    started_at: datetime | None = None,
+) -> TradingBotPaperSession:
+    equity = _decimal(initial_equity, "initial_equity", positive=True)
+    provider_id = str(provider).strip().lower()
+    if provider_id != "nobitex":
+        raise PaperPersistenceError("paper_provider_not_enabled")
+    # Serialize session creation per user on PostgreSQL. This closes the
+    # check-then-insert race when two requests arrive concurrently.
+    owner = db.exec(
+        select(User).where(User.id == user_id).with_for_update()
+    ).first()
+    if owner is None:
+        raise PaperPersistenceError("paper_user_not_found")
+    active = db.exec(
+        select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user_id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if active is not None:
+        raise PaperPersistenceError("active_paper_session_exists")
+    row = TradingBotPaperSession(
+        user_id=user_id,
+        provider=provider_id,
+        status="active",
+        initial_equity=str(equity),
+        current_equity=str(equity),
+        config_json=json.dumps(config or {}, separators=(",", ":"), sort_keys=True),
+        started_at=started_at or datetime.now(timezone.utc),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def stop_paper_session(
+    db: Session, *, user_id: int, session_id: int,
+    stopped_at: datetime | None = None,
+) -> TradingBotPaperSession:
+    row = db.exec(
+        select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user_id,
+        ).with_for_update()
+    ).first()
+    if row is None:
+        raise PaperPersistenceError("paper_session_not_found")
+    if row.status == "active":
+        open_positions = db.exec(
+            select(TradingBotPaperPosition).where(
+                TradingBotPaperPosition.user_id == user_id,
+                TradingBotPaperPosition.session_id == session_id,
+                TradingBotPaperPosition.status == "open",
+            ).limit(1)
+        ).first()
+        if open_positions is not None:
+            raise PaperPersistenceError("paper_session_has_open_positions")
+        row.status = "stopped"
+        row.stopped_at = stopped_at or datetime.now(timezone.utc)
+        row.updated_at = datetime.now(timezone.utc)
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+    return row
+
+
+def persist_paper_update(
+    db: Session, *, user_id: int, session_id: int, symbol: str,
+    position: PaperPosition, update: PaperUpdate, event_key: str,
+    candle_timestamp: datetime, timeframe: str = "5m",
+    position_id: int | None = None, entry_fill: PaperFill | None = None,
+    expected_updated_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Atomically persist one candle result; duplicate user/event keys are no-ops."""
+    key = str(event_key).strip()
+    market = str(symbol).strip().upper()
+    tf = str(timeframe).strip().lower()
+    if not key or len(key) > 178 or not market or len(market) > 32 or not tf or len(tf) > 16:
+        raise PaperPersistenceError("invalid_paper_event_identity")
+
+    owner_session = db.exec(
+        select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user_id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update()
+    ).first()
+    if owner_session is None:
+        raise PaperPersistenceError("paper_session_not_active")
+
+    duplicate = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user_id,
+            TradingBotPaperEvent.event_key == key,
+        )
+    ).first()
+    if duplicate is not None:
+        return {"processed": False, "position_id": duplicate.position_id, "event_id": duplicate.id}
+
+    row = None
+    if position_id is not None:
+        row = db.exec(
+            select(TradingBotPaperPosition).where(
+                TradingBotPaperPosition.id == position_id,
+                TradingBotPaperPosition.user_id == user_id,
+                TradingBotPaperPosition.session_id == session_id,
+            ).with_for_update()
+        ).first()
+        if row is None:
+            raise PaperPersistenceError("paper_position_not_found")
+        if expected_updated_at is not None:
+            stored_at = row.updated_at
+            expected_at = expected_updated_at
+            if stored_at.tzinfo is None or stored_at.utcoffset() is None:
+                stored_at = stored_at.replace(tzinfo=timezone.utc)
+            if expected_at.tzinfo is None or expected_at.utcoffset() is None:
+                expected_at = expected_at.replace(tzinfo=timezone.utc)
+            if stored_at.astimezone(timezone.utc) != expected_at.astimezone(timezone.utc):
+                raise PaperPersistenceError("paper_position_changed_during_update")
+
+    if row is not None and (
+        row.symbol != market or row.timeframe != tf or row.side != position.side
+    ):
+        raise PaperPersistenceError("paper_position_identity_mismatch")
+    if row is not None and row.status != "open":
+        raise PaperPersistenceError("paper_position_not_open")
+
+    now = datetime.now(timezone.utc)
+    state = _position_payload(update.position)
+    state["last_candle_closed_at"] = candle_timestamp.isoformat()
+    position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
+    position_unrealized = _decimal(
+        update.unrealized_gross_pnl
+        - update.unrealized_exit_fee
+        - update.position.entry_fee_remaining,
+        "unrealized_pnl",
+    )
+    position_net_equity = _decimal(update.net_equity_pnl, "net_equity_pnl")
+    if row is not None and entry_fill is not None:
+        raise PaperPersistenceError("entry_fill_only_allowed_for_new_position")
+    if row is None:
+        row = TradingBotPaperPosition(
+            user_id=user_id,
+            session_id=session_id,
+            symbol=market,
+            timeframe=tf,
+            side=position.side,
+            status="closed" if update.position.closed else "open",
+            state_json=json.dumps(state, separators=(",", ":"), sort_keys=True),
+            realized_pnl=str(position_realized),
+            unrealized_pnl=str(position_unrealized),
+            net_equity_pnl=str(position_net_equity),
+            opened_at=candle_timestamp,
+            updated_at=now,
+            closed_at=candle_timestamp if update.position.closed else None,
+        )
+        db.add(row)
+        db.flush()
+        if entry_fill is not None:
+            db.add(TradingBotPaperFill(
+                user_id=user_id,
+                session_id=session_id,
+                position_id=row.id,
+                event_key=f"{key}:entry",
+                reason="entry",
+                price=str(entry_fill.price),
+                quantity=str(entry_fill.quantity),
+                fee=str(entry_fill.fee),
+                slippage=str(entry_fill.slippage),
+                created_at=candle_timestamp,
+            ))
+    else:
+        row.symbol = market
+        row.timeframe = tf
+        row.side = update.position.side
+        row.status = "closed" if update.position.closed else "open"
+        row.state_json = json.dumps(state, separators=(",", ":"), sort_keys=True)
+        row.realized_pnl = str(position_realized)
+        row.unrealized_pnl = str(position_unrealized)
+        row.net_equity_pnl = str(position_net_equity)
+        row.updated_at = now
+        row.closed_at = candle_timestamp if update.position.closed else None
+        db.add(row)
+        db.flush()
+
+    for index, fill in enumerate(update.fills):
+        db.add(TradingBotPaperFill(
+            user_id=user_id,
+            session_id=session_id,
+            position_id=row.id,
+            event_key=f"{key}:{index}",
+            reason=fill.reason,
+            price=str(fill.price),
+            quantity=str(fill.quantity),
+            fee=str(fill.fee),
+            slippage=str(fill.slippage),
+            created_at=candle_timestamp,
+        ))
+
+    # Aggregate every position in this paper session. Updating one position
+    # must never overwrite another position's contribution to account equity.
+    session_positions = db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.user_id == user_id,
+            TradingBotPaperPosition.session_id == session_id,
+        )
+    ).all()
+    realized_total = sum(
+        (_decimal(item.realized_pnl, "position_realized_pnl") for item in session_positions),
+        Decimal("0"),
+    )
+    unrealized_total = sum(
+        (_decimal(item.unrealized_pnl, "position_unrealized_pnl") for item in session_positions),
+        Decimal("0"),
+    )
+    net_equity_total = sum(
+        (_decimal(item.net_equity_pnl, "position_net_equity_pnl") for item in session_positions),
+        Decimal("0"),
+    )
+    owner_session.realized_pnl = str(realized_total)
+    owner_session.unrealized_pnl = str(unrealized_total)
+    owner_session.current_equity = str(
+        _decimal(owner_session.initial_equity, "initial_equity") + net_equity_total
+    )
+    owner_session.updated_at = now
+    db.add(owner_session)
+    event_type = (
+        "paper_entry" if key.startswith("paper-entry:")
+        else "paper_manual_close" if key.startswith("paper-manual-close:")
+        else "candle_update"
+    )
+    event_fills = list(update.fills)
+    if entry_fill is not None:
+        event_fills.insert(0, entry_fill)
+    processed_at = datetime.now(timezone.utc)
+    event = TradingBotPaperEvent(
+        user_id=user_id,
+        session_id=session_id,
+        position_id=row.id,
+        event_key=key,
+        event_type=event_type,
+        payload_json=json.dumps({
+            "symbol": market,
+            "timeframe": tf,
+            "candle_timestamp": candle_timestamp.isoformat(),
+            "processed_at": processed_at.isoformat(),
+            "fill_count": len(event_fills),
+            "stop_loss": str(update.position.stop_loss),
+            "move_stop_to_breakeven_after_tp1": update.position.move_stop_to_breakeven_after_tp1,
+            "breakeven_activated": update.position.breakeven_activated,
+            "fills": [{
+                "reason": fill.reason,
+                "price": str(fill.price),
+                "quantity": str(fill.quantity),
+                "fee": str(fill.fee),
+                "slippage": str(fill.slippage),
+            } for fill in event_fills],
+            "closed": update.position.closed,
+            "remaining_quantity": str(update.position.remaining_quantity),
+            "net_realized_pnl": str(update.net_realized_pnl),
+            "net_equity_pnl": str(update.net_equity_pnl),
+            "renewal_fees_total": str(update.position.renewal_fees),
+        }, separators=(",", ":"), sort_keys=True),
+        created_at=processed_at,
+    )
+    db.add(event)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        duplicate = db.exec(
+            select(TradingBotPaperEvent).where(
+                TradingBotPaperEvent.user_id == user_id,
+                TradingBotPaperEvent.event_key == key,
+            )
+        ).first()
+        if duplicate is not None:
+            return {"processed": False, "position_id": duplicate.position_id, "event_id": duplicate.id}
+        raise
+    db.refresh(row)
+    db.refresh(event)
+    return {"processed": True, "position_id": row.id, "event_id": event.id}
+
+
+def load_user_paper_position(
+    db: Session, *, user_id: int, session_id: int, position_id: int,
+) -> PaperPosition:
+    """Restore the exact Decimal engine state after a worker/process restart."""
+    row = db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.id == position_id,
+            TradingBotPaperPosition.user_id == user_id,
+            TradingBotPaperPosition.session_id == session_id,
+        )
+    ).first()
+    if row is None:
+        raise PaperPersistenceError("paper_position_not_found")
+    try:
+        payload = json.loads(row.state_json)
+        if not isinstance(payload, dict):
+            raise PaperPersistenceError("paper_position_state_invalid")
+        return PaperPosition(
+            side=str(payload["side"]),
+            entry_price=Decimal(payload["entry_price"]),
+            quantity=Decimal(payload["quantity"]),
+            remaining_quantity=Decimal(payload["remaining_quantity"]),
+            stop_loss=Decimal(payload["stop_loss"]),
+            take_profits=tuple(
+                (Decimal(item[0]), Decimal(item[1]))
+                for item in payload["take_profits"]
+            ),
+            entry_fee_remaining=Decimal(payload["entry_fee_remaining"]),
+            realized_gross_pnl=Decimal(payload["realized_gross_pnl"]),
+            realized_fees=Decimal(payload["realized_fees"]),
+            renewal_fees=Decimal(payload["renewal_fees"]),
+            closed=_strict_bool(payload, "closed"),
+            executed_take_profits=_strict_indices(payload),
+            margin_usdt=Decimal(payload.get("margin_usdt", "0")),
+            leverage=Decimal(payload.get("leverage", "1")),
+            risk_profile=str(payload.get("risk_profile", "conservative")),
+            move_stop_to_breakeven_after_tp1=_strict_bool(payload, "move_stop_to_breakeven_after_tp1"),
+            breakeven_activated=_strict_bool(payload, "breakeven_activated"),
+        )
+    except PaperPersistenceError:
+        raise
+    except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
+        raise PaperPersistenceError("paper_position_state_corrupt") from exc
+
+
+def list_user_paper_positions(
+    db: Session, *, user_id: int, session_id: int,
+    status: str | None = None, limit: int = 100,
+) -> list[TradingBotPaperPosition]:
+    bounded_limit = max(1, min(int(limit), 200))
+    query = select(TradingBotPaperPosition).where(
+        TradingBotPaperPosition.user_id == user_id,
+        TradingBotPaperPosition.session_id == session_id,
+    )
+    if status in {"open", "closed"}:
+        query = query.where(TradingBotPaperPosition.status == status)
+    return db.exec(
+        query.order_by(TradingBotPaperPosition.updated_at.desc()).limit(bounded_limit)
+    ).all()

@@ -14,6 +14,7 @@ WebSocket نوبیتکس (Centrifugo) — نسخه ۸.۰ (نهایی)
 
 import asyncio
 import logging
+from datetime import datetime, timezone
 from typing import Optional
 
 from centrifuge import (
@@ -37,6 +38,7 @@ NOBITEX_WS_URL = "wss://ws.nobitex.ir/connection/websocket"
 
 # کش‌های سراسری
 _nobitex_prices: dict[str, float] = {}
+_nobitex_price_observed_at: dict[str, datetime] = {}
 _nobitex_market_stats: dict[str, dict] = {}
 
 
@@ -112,6 +114,7 @@ def _process_publication(channel: str, data: dict) -> None:
                 price = price / 10.0
 
             _nobitex_prices[ticker_std] = price
+            _nobitex_price_observed_at[ticker_std] = datetime.now(timezone.utc)
             logger.debug(f"[NobitexWS] {ticker_std} = {price:,.2f} (orderbook)")
             return
 
@@ -209,6 +212,16 @@ def start_nobitex_ws():
 
 def get_nobitex_price(ticker: str) -> Optional[float]:
     return _nobitex_prices.get(ticker.upper())
+
+
+def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
+    """Return a public mark price and its UTC observation time, if available."""
+    key = ticker.upper()
+    price = _nobitex_prices.get(key)
+    observed_at = _nobitex_price_observed_at.get(key)
+    if price is None or observed_at is None:
+        return None
+    return {"price": price, "observed_at": observed_at.isoformat()}
 
 
 def get_nobitex_stats(ticker: str) -> Optional[dict]:
