@@ -1528,28 +1528,6 @@ export function TradingBotPanel() {
         </div>
       </div>
 
-      {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.07] p-3 text-xs leading-6 text-red-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          <span>{error}</span>
-        </div>
-      )}
-      {notice && (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.07] p-3 text-xs leading-6 text-emerald-200">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-          <span>{notice}</span>
-        </div>
-      )}
-      {newOpportunityAlert && (
-        <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-emerald-100">
-          <span className="flex min-w-0 items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />{newOpportunityAlert}</span>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button type="button" onClick={() => document.getElementById("bot-opportunities")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="h-8 bg-emerald-500/15 px-3 text-[11px] text-emerald-100 hover:bg-emerald-500/25">مشاهده فرصت‌ها</Button>
-            <Button type="button" variant="ghost" onClick={() => setNewOpportunityAlert(null)} className="h-8 px-2 text-[11px] text-slate-400">بستن</Button>
-          </div>
-        </div>
-      )}
-
       <div className="tm-bot-overview">
         <div className="tm-bot-overview-head">
           <div>
@@ -1647,6 +1625,28 @@ export function TradingBotPanel() {
           );
         })}
       </div>
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.07] p-2.5 text-[11px] leading-5 text-red-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+          <span>{error}</span>
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.07] p-2.5 text-[11px] leading-5 text-emerald-200">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+          <span>{notice}</span>
+        </div>
+      )}
+      {newOpportunityAlert && (
+        <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-2.5 text-[11px] text-emerald-100">
+          <span className="flex min-w-0 items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />{newOpportunityAlert}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button type="button" onClick={() => document.getElementById("bot-opportunities")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="h-8 bg-emerald-500/15 px-3 text-[11px] text-emerald-100 hover:bg-emerald-500/25">مشاهده فرصت‌ها</Button>
+            <Button type="button" variant="ghost" onClick={() => setNewOpportunityAlert(null)} className="h-8 px-2 text-[11px] text-slate-400">بستن</Button>
+          </div>
+        </div>
+      )}
+
       <style>{`
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="paper-engine"],
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="market-check"] { display: none !important; }
