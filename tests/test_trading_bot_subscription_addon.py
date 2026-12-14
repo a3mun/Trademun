@@ -301,3 +301,40 @@ def test_admin_receives_unlimited_bot_entitlement_in_subscription_payload(monkey
     assert payload["trading_bot_subscription"]["status"] == "admin"
     db.close()
     engine.dispose()
+
+
+def test_bundle_bot_entitlement_matches_selected_base_term(monkeypatch):
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=False, price=0
+    )
+    db.add(PricingSettings(
+        plan_id="3_months",
+        price=0,
+        old_price=1770000,
+        discount=100,
+    ))
+    db.commit()
+
+    response = client.post(
+        "/subscription/activate-free",
+        json={"plan": "bundle_3_months_bot"},
+    )
+
+    assert response.status_code == 200, response.text
+    base = db.exec(
+        select(Subscription).where(
+            Subscription.user_id == user.id,
+            Subscription.plan == "3_months",
+        )
+    ).one()
+    bot = db.exec(
+        select(Subscription).where(
+            Subscription.user_id == user.id,
+            Subscription.plan == "trading_bot_1_month",
+        )
+    ).one()
+    assert (base.end_date - base.start_date).days >= 89
+    assert (bot.end_date - bot.start_date).days >= 89
+    assert abs((bot.end_date - base.end_date).total_seconds()) < 2
+    db.close()
+    engine.dispose()
