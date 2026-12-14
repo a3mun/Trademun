@@ -361,3 +361,21 @@ def test_open_position_totals_do_not_hide_old_open_position_behind_history_limit
     assert open_count == 1
     assert trades_today == 1000
     assert committed == Decimal("25")
+
+
+def test_confirmed_paper_entry_blocks_manual_entry_when_auto_mode_is_enabled(entry_db):
+    paper = create_paper_session(
+        entry_db,
+        user_id=911,
+        initial_equity="1000",
+        config=_config(paper_auto_entry_enabled=True),
+    )
+    with pytest.raises(PaperEntryError, match="paper_auto_entry_active_manual_entry_blocked"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="manual-entry-blocked-001",
+        )
