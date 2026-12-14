@@ -99,7 +99,7 @@ const PENDING_KEY = "trademun_pending_request";
 const EXTENSION_VERSION = "7.5.0";
 const EXTENSION_UPDATED_AT = "1405/09/12";
 
-type TabKey = "dashboard" | "financial" | "account";
+type TabKey = "dashboard" | "financial" | "account" | "bot";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -723,7 +723,7 @@ export default function DashboardPage() {
 
         {/* تب‌ها */}
         <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-4 sm:gap-2.5 sm:p-2.5">
-          <div role="tablist" aria-label="بخش‌های داشبورد" className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-3 sm:grid-cols-3 sm:gap-2.5">
+          <div role="tablist" aria-label="بخش‌های داشبورد" className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-4 sm:grid-cols-4 sm:gap-2.5">
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
             { id: "financial", label: "مالی", icon: Receipt },
@@ -731,7 +731,7 @@ export default function DashboardPage() {
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            const tabsArr: TabKey[] = ["dashboard", "financial", "account"];
+            const tabsArr: TabKey[] = ["dashboard", "financial", "account", "bot"];
             const currentIndex = tabsArr.indexOf(activeTab);
             const tabIndex = tabsArr.indexOf(tab.id as TabKey);
 
@@ -759,10 +759,18 @@ export default function DashboardPage() {
             );
           })}
           </div>
-          <Link href="/dashboard/trading-bot" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d6ad60]/25 bg-[#d6ad60]/[0.07] px-2 py-3 text-[11px] font-bold text-[#e2c17e] transition-colors hover:bg-[#d6ad60]/[0.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-12 sm:px-3 sm:text-[13px]">
+          <button
+            type="button"
+            role="tab"
+            id="dashboard-tab-bot"
+            aria-selected={activeTab === "bot"}
+            aria-controls="dashboard-panel-bot"
+            onClick={() => { setSwipeDirection(1); setActiveTab("bot"); }}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-3 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-12 sm:px-3 sm:text-[13px] ${activeTab === "bot" ? "bg-[#c6a15b] text-[#111720]" : "border border-[#d6ad60]/25 bg-[#d6ad60]/[0.07] text-[#e2c17e] hover:bg-[#d6ad60]/[0.13]"}`}
+          >
             <Bot className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span>ربات معامله‌گر</span>
-          </Link>
+          </button>
         </div>
 
         {/* محتوای تب‌ها */}
@@ -855,12 +863,6 @@ export default function DashboardPage() {
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
                   </button>
                 </section>
-
-                <TradingBotDashboardCard
-                  subscriptionStatus={user?.is_admin ? "دسترسی نامحدود مدیر" : sub?.plan === "free" ? "پلن رایگان" : sub ? subStatus.text : "بدون اشتراک"}
-                  subscriptionEndDate={sub?.end_date || null}
-                  subscriptionActive={user?.is_admin === true || (subStatus.active === true && sub?.plan !== "free")}
-                />
 
                 {/* بنر اشتراک */}
                 {sub && (
@@ -1015,6 +1017,43 @@ export default function DashboardPage() {
             )}
 
             {/* تب مالی */}
+            {activeTab === "bot" && (
+              <motion.div
+                role="tabpanel"
+                id="dashboard-panel-bot"
+                aria-labelledby="dashboard-tab-bot"
+                tabIndex={0}
+                key="bot"
+                custom={swipeDirection}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={slideTransition}
+                className="space-y-4 sm:space-y-5"
+              >
+                <section className="rounded-2xl border border-white/[0.08] bg-[#101923] p-4 sm:p-5">
+                  <h2 className="text-base font-black text-white">قابلیت‌های تریدمون</h2>
+                  <p className="mt-1 text-xs leading-6 text-slate-400">وضعیت دسترسی و میان‌بر ابزارهای اصلی حساب شما در یک نگاه.</p>
+                  <div className="mt-4">
+                    <TradingBotDashboardCard
+                      subscriptionStatus={user?.is_admin ? "دسترسی نامحدود مدیر" : botSub?.active ? "فعال" : sub?.plan === "free" ? "پلن رایگان" : sub ? subStatus.text : "بدون اشتراک"}
+                      subscriptionEndDate={botSub?.end_date || null}
+                      subscriptionActive={user?.is_admin === true || botSub?.active === true}
+                    />
+                  </div>
+                  <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#0b1620] p-4 sm:flex-row sm:items-center">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-400/[0.06] text-sky-200"><Puzzle className="h-5 w-5" /></span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm font-bold text-white">افزونه مرورگر تریدمون</h3>
+                      <p className="mt-1 text-[11px] leading-6 text-slate-400">دسترسی سریع به ابزارهای تحلیل تریدمون از مرورگر؛ وضعیت دریافت و نصب از بخش افزونه‌ها قابل پیگیری است.</p>
+                    </div>
+                    <button type="button" onClick={handleDownload} className="min-h-10 shrink-0 rounded-xl border border-white/15 px-4 text-xs font-bold text-slate-200 transition-colors hover:bg-white/[0.06]">دریافت افزونه</button>
+                  </div>
+                </section>
+              </motion.div>
+            )}
+
             {activeTab === "financial" && (
               <motion.div
                 role="tabpanel"
