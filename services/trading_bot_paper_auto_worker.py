@@ -295,8 +295,13 @@ def process_paper_auto_entries(
                 and (selected_direction == "both" or candidate.get("direction") == selected_direction)
                 and str(candidate.get("market_symbol") or "").upper() not in open_markets
             ]
+            session_created = False
+            session_duplicate = False
+            blocked_reasons: list[str] = []
+            error_code = ""
             if not candidates:
                 stats["blocked"] += 1
+                error_code = "paper_auto_entry_no_candidate"
 
             for candidate in candidates[:3]:
                 fingerprint = str(candidate.get("analysis_fingerprint") or "")
@@ -320,12 +325,16 @@ def process_paper_auto_entries(
                     )
                     if result.get("duplicate"):
                         stats["duplicates"] += 1
+                        session_duplicate = True
                         break
                     if result.get("created"):
                         stats["created"] += 1
+                        session_created = True
                         break
                 except PaperEntryError as exc:
                     reason = str(exc)
+                    blocked_reasons.append(reason[:100])
+                    error_code = reason.split(":", 1)[0][:80]
                     stats["blocked"] += 1
                     logger.info(
                         "[PaperAutoEntry] blocked session=%s market=%s reason=%s",
@@ -344,7 +353,32 @@ def process_paper_auto_entries(
                 row.config_json = json.dumps(latest_config, separators=(",", ":"), sort_keys=True)
                 row.updated_at = current
                 db.add(row)
-                db.commit()
+            scan_event_key = f"paper-auto-entry-scan:{row.id}:{int(current.timestamp() // 300)}"
+            existing_scan = db.exec(
+                select(TradingBotPaperEvent).where(
+                    TradingBotPaperEvent.user_id == row.user_id,
+                    TradingBotPaperEvent.event_key == scan_event_key,
+                )
+            ).first()
+            if existing_scan is None:
+                db.add(TradingBotPaperEvent(
+                    user_id=row.user_id,
+                    session_id=row.id,
+                    position_id=None,
+                    event_key=scan_event_key,
+                    event_type="paper_auto_entry_scan",
+                    payload_json=json.dumps({
+                        "candidate_count": len(candidates),
+                        "screenable_count": len(ranked),
+                        "created": session_created,
+                        "duplicate": session_duplicate,
+                        "error_code": error_code,
+                        "blocked_reasons": blocked_reasons[:5],
+                        "execution_authorized": False,
+                    }, separators=(",", ":"), sort_keys=True),
+                    created_at=current,
+                ))
+            db.commit()
         except Exception as exc:
             stats["errors"] += 1
             logger.error(
