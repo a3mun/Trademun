@@ -420,6 +420,7 @@ function errorText(detail: unknown): string {
     position_snapshot_unavailable: "دریافت موقعیت‌های تعهدی از نوبیتکس ناموفق بود؛ دوباره تلاش کنید.",
     nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
     paper_entry_kill_switch_active: "کلید توقف ورودهای آزمایشی فعال است.",
+    paper_auto_entry_active_manual_entry_blocked: "ورود خودکار فعال است؛ ابتدا آن را متوقف کنید تا ثبت دستی دوباره فعال شود.",
     paper_position_worker_not_enabled: "مدیر اجرای آزمایشی موقعیت‌ها را در محیط محلی فعال نکرده است.",
     paper_auto_entry_worker_not_enabled: "Worker ورود خودکار در محیط محلی فعال نیست.",
     paper_kill_switch_active: "ابتدا کلید توقف ورودهای جدید را بردارید.",
@@ -961,6 +962,10 @@ export function TradingBotPanel() {
   const openPaperOpportunity = async (item: PaperOpportunity, confirmed = false) => {
     if (!token || !paperSession || paperSession.status !== "active") {
       setError("برای ثبت موقعیت، ابتدا یک حساب آزمایشی فعال ایجاد کنید.");
+      return;
+    }
+    if (paperDailyRisk?.paper_auto_entry_enabled) {
+      setError("ورود خودکار Paper فعال است؛ برای جلوگیری از تداخل، ثبت دستی تا زمان توقف ورود خودکار غیرفعال است.");
       return;
     }
     if (!paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts) {
@@ -2425,7 +2430,7 @@ export function TradingBotPanel() {
                           </div>
                           <div className="mt-2 flex flex-wrap justify-end gap-2">
                             <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[10px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه مبلغ پیشنهادی</Button>
-                            <button type="button" onClick={(event) => { event.preventDefault(); void openPaperOpportunity(item); }} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)} className="inline-flex h-7 items-center gap-1 rounded-md bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] transition-colors hover:bg-[#d0ad6c] disabled:cursor-not-allowed disabled:opacity-50">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت موقعیت آزمایشی</button>
+                            <button type="button" onClick={(event) => { event.preventDefault(); void openPaperOpportunity(item); }} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_auto_entry_enabled || paperEntryLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)} className="inline-flex h-7 items-center gap-1 rounded-md bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] transition-colors hover:bg-[#d0ad6c] disabled:cursor-not-allowed disabled:opacity-50">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت موقعیت آزمایشی</button>
                           </div>
                           {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && <p className="mt-1 text-right text-[10px] text-sky-200">پیش‌نمایش حجم در بخش مدیریت سرمایه نمایش داده شده است.</p>}
                           <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
