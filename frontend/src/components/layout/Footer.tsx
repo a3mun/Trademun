@@ -11,9 +11,7 @@ import {
   House,
   Send,
   MessageCircle,
-  Info,
   HelpCircle,
-  Phone,
   X,
 } from "lucide-react";
 
