@@ -68,8 +68,8 @@ def test_preferences_validate_available_core_symbols_three_customs_and_workload(
         "direction": "short",
     }
     result = validate_opportunity_preferences(base, available_symbols=available)
-    assert len(result["symbols"]) == 10
-    assert result["symbols"][:7] == list(REQUIRED_SYMBOLS)
+    assert len(result["symbols"]) == 9
+    assert result["symbols"][:6] == list(REQUIRED_SYMBOLS)
     assert result["strategy"] == "swing"
     assert result["analysis_risk_profile"] == "aggressive"
     assert result["execution_authorized"] is False
