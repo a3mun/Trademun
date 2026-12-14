@@ -125,7 +125,7 @@ def test_auto_worker_respects_user_kill_switch_before_analysis(auto_db, monkeypa
     auto_db.commit()
     monkeypatch.setattr(
         worker, "_candidate_cache_for_profiles",
-        lambda profiles: pytest.fail("kill switch must block before analysis"),
+        lambda profiles, *_args: pytest.fail("kill switch must block before analysis"),
     )
     stats = process_paper_auto_entries(
         auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
@@ -181,7 +181,7 @@ def test_auto_worker_ignores_inactive_user(auto_db, monkeypatch):
     )
     monkeypatch.setattr(
         worker, "_candidate_cache_for_profiles",
-        lambda profiles: pytest.fail("inactive users must not trigger market analysis"),
+        lambda profiles, *_args: pytest.fail("inactive users must not trigger market analysis"),
     )
     stats = process_paper_auto_entries(
         auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
@@ -215,7 +215,7 @@ def test_auto_worker_round_robins_sessions_when_first_has_no_candidate(auto_db, 
         "direction": "long",
         "analysis_fingerprint": "round-robin",
     }
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": [candidate]})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -279,7 +279,7 @@ def test_auto_worker_rotates_past_first_500_disabled_sessions(auto_db, monkeypat
         "direction": "long",
         "analysis_fingerprint": "after-500-disabled",
     }
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": [candidate]})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -349,7 +349,7 @@ def test_auto_worker_rotates_past_first_500_blocked_enabled_sessions(auto_db, mo
         "direction": "long",
         "analysis_fingerprint": "after-500-blocked",
     }
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": [candidate]})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -381,7 +381,7 @@ def test_auto_worker_ignores_non_nobitex_paper_sessions(auto_db, monkeypatch):
     auto_db.commit()
     monkeypatch.setattr(
         worker, "_candidate_cache_for_profiles",
-        lambda profiles: pytest.fail("non-Nobitex sessions must not trigger analysis"),
+        lambda profiles, *_args: pytest.fail("non-Nobitex sessions must not trigger analysis"),
     )
 
     stats = process_paper_auto_entries(
