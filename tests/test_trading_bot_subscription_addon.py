@@ -407,6 +407,12 @@ def test_existing_paid_customer_can_renew_when_new_customer_sales_are_paused(mon
         monkeypatch, base_active=True, price=0
     )
     db.add(SiteSetting(key="new_customer_purchases_enabled", value="false"))
+    db.add(PricingSettings(
+        plan_id="1_month",
+        price=0,
+        old_price=590000,
+        discount=100,
+    ))
     db.commit()
 
     response = client.post(
