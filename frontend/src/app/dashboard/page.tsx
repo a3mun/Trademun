@@ -722,8 +722,8 @@ export default function DashboardPage() {
         </AnimatePresence>
 
         {/* تب‌ها */}
-        <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-4 sm:gap-2.5 sm:p-2.5">
-          <div role="tablist" aria-label="بخش‌های داشبورد" className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-4 sm:grid-cols-4 sm:gap-2.5">
+        <div role="tablist" aria-label="بخش‌های داشبورد" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-4 sm:gap-2.5 sm:p-2.5">
+          <div className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-3 sm:grid-cols-3 sm:gap-2.5">
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
             { id: "financial", label: "مالی", icon: Receipt },
