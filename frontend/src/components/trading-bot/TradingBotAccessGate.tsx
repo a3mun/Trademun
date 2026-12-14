@@ -65,9 +65,10 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
       if (!response.ok) throw new Error("subscription_status_unavailable");
 
       const payload = await response.json();
-      const base = isActiveSubscription(payload?.subscription);
+      const isAdmin = payload?.is_admin === true;
+      const base = isAdmin || isActiveSubscription(payload?.subscription);
       const bot = payload?.trading_bot_subscription;
-      const botActive = bot?.active === true;
+      const botActive = isAdmin || bot?.active === true;
       setBaseActive(base);
 
       if (botActive) {
