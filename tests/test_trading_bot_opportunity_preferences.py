@@ -23,16 +23,15 @@ def test_market_universe_requires_listed_margin_market_and_analyzer_mapping():
         "markets": [
             market("BTCUSDT"),
             market("ETHUSDT", gate=False),
-            market("TONUSDT", active=False),
             market("BTCIRT"),
             market("XRPUSDT", active=False),
             market("PAXGUSDT"),
+        market("TONUSDT"),
         ]
     })
     assert rows == [
         {"symbol": "BTCUSDT", "ticker": "BTC-USD"},
         {"symbol": "ETHUSDT", "ticker": "ETH-USD"},
-        {"symbol": "TONUSDT", "ticker": "TON-USD"},
         {"symbol": "XRPUSDT", "ticker": "XRP-USD"},
     ]
 
@@ -89,6 +88,7 @@ def test_preferences_validate_available_core_symbols_three_customs_and_workload(
         {**base, "symbols": [*REQUIRED_SYMBOLS[:-1], "XAUTUSDT"]},
         {**base, "symbols": [*REQUIRED_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT"]},
         {**base, "symbols": [*REQUIRED_SYMBOLS, "NOTREALUSDT"]},
+        {**base, "symbols": [*REQUIRED_SYMBOLS, "TONUSDT"]},
         {**base, "timeframes": ["۲ ساعت"]},
         {**base, "symbols": [*REQUIRED_SYMBOLS], "timeframes": ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"]},
         {**base, "direction": "buy"},
