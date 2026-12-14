@@ -44,6 +44,8 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
         cache: "no-store",
       });
       if (response.status === 401) {
+        setExpiry(null);
+        setBaseActive(false);
         setState("guest");
         return;
       }
@@ -104,10 +106,10 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
     : state === "base_required" ? "ابتدا اشتراک حرفه‌ای را فعال کنید"
     : "اشتراک ربات را فعال کنید";
   const description = state === "loading" ? "وضعیت حساب شما در حال بررسی است."
-    : state === "guest" ? "برای استفاده از امکانات ربات، ابتدا وارد حساب کاربری خود شوید. توضیحات و شرایط استفاده برای همه قابل مشاهده است."
-    : state === "error" ? "در حال حاضر دریافت وضعیت اشتراک ممکن نیست. دوباره تلاش کنید."
-    : state === "base_required" ? "برای فعال‌سازی ربات، یکی از پلن‌های حرفه‌ای تریدمون را انتخاب کنید و در همان سفارش، اشتراک یک‌ماهه ربات را هم اضافه کنید."
-    : "اشتراک حرفه‌ای شما فعال است. اشتراک یک‌ماهه ربات را فعال کنید؛ قیمت و تخفیف فعلی در صفحه اشتراک نمایش داده می‌شود.";
+    : state === "guest" ? "برای اتصال حساب نوبیتکس و استفاده از امکانات، ابتدا وارد حساب تریدمون شوید. معرفی ربات و شرایط استفاده را بدون ورود هم می‌توانید ببینید."
+    : state === "error" ? "دریافت وضعیت حساب با مشکل روبه‌رو شد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."
+    : state === "base_required" ? "برای شروع، یکی از پلن‌های حرفه‌ای تریدمون را انتخاب کنید و اشتراک یک‌ماهه ربات را به همان سفارش اضافه کنید. مبلغ نهایی هر دو مورد پیش از پرداخت نمایش داده می‌شود."
+    : "اشتراک حرفه‌ای شما فعال است. برای ورود به مرکز ربات، اشتراک یک‌ماهه ربات را جداگانه فعال کنید. قیمت نهایی پیش از پرداخت نمایش داده می‌شود.";
 
   return (
     <section className="mx-auto max-w-3xl rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-5 text-center sm:p-8" dir="rtl" aria-live="polite">
@@ -117,8 +119,8 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
       <h2 className="mt-4 text-lg font-black text-white">{title}</h2>
       <p className="mx-auto mt-2 max-w-xl text-xs leading-7 text-slate-400">{description}</p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-        {state === "guest" && <Link href="/login?next=%2Ftrading-bot" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">ورود / ثبت‌نام <ArrowLeft className="h-4 w-4" /></Link>}
-        {(state === "base_required" || state === "addon_required") && <Link href="/subscription?product=trading_bot_1_month" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">{state === "base_required" ? "مشاهده اشتراک حرفه‌ای" : "فعال‌سازی اشتراک ربات"} <ArrowLeft className="h-4 w-4" /></Link>}
+        {state === "guest" && <Link href="/login?next=%2Ftrading-bot" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">ورود یا ساخت حساب <ArrowLeft className="h-4 w-4" /></Link>}
+        {(state === "base_required" || state === "addon_required") && <Link href="/subscription?product=trading_bot_1_month" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">{state === "base_required" ? "انتخاب پلن و فعال‌سازی ربات" : "فعال‌سازی یک‌ماهه ربات"} <ArrowLeft className="h-4 w-4" /></Link>}
         {state === "error" && <button type="button" onClick={() => void checkAccess()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">تلاش دوباره <RefreshCw className="h-4 w-4" /></button>}
         <Link href="/dashboard" className="inline-flex h-10 items-center rounded-xl border border-white/10 px-5 text-xs font-bold text-slate-200 hover:bg-white/[0.05]">حساب کاربری</Link>
       </div>
