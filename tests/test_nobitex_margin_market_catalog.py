@@ -63,7 +63,7 @@ def test_catalog_filters_quote_and_normalizes_market_metadata():
     # for analysis and the account delegation endpoint is the entry capacity gate.
     assert by_symbol["ETHUSDT"]["public_market_gate_passed"] is True
     assert report["pools_count"] == 3
-    assert report["active_pools_count"] == 2
+    assert report["active_pools_count"] == 3
     assert {row["currency"] for row in report["pools"]} == {"BTC", "ETH", "SOL"}
     assert next(row for row in report["pools"] if row["currency"] == "ETH")["status"] == "exhausted"
     assert by_symbol["SOLUSDT"]["market_active"] is False
@@ -116,7 +116,7 @@ def test_user_delegation_is_separate_and_requires_both_sides():
     assert checked["execution_authorized"] is False
 
 
-def test_positive_account_delegation_survives_unknown_pool_mapping_but_not_known_full_pool():
+def test_positive_account_delegation_survives_unknown_mapping_and_full_active_pool():
     market = {
         "symbol": "ETHUSDT",
         "market_active": True,
@@ -137,15 +137,24 @@ def test_positive_account_delegation_survives_unknown_pool_mapping_but_not_known
     assert checked["user_tradeable_sides"] == ["buy", "sell"]
     assert checked["execution_authorized"] is False
 
-    # A positively matched pool with zero remaining capacity is a documented
-    # exchange-level blocker for new margin positions, not for market analysis.
+    # A full but still active pool is not a hard blocker when this account
+    # already has a positive remaining delegation limit.
     market["pool_status"] = "exhausted"
-    exhausted = evaluate_user_delegation(market, response)
-    assert exhausted["user_tradeable"] is False
-    assert exhausted["user_tradeable_sides"] == []
+    full_active = evaluate_user_delegation(market, response)
+    assert full_active["user_tradeable"] is True
+    assert full_active["user_tradeable_sides"] == ["buy", "sell"]
     assert validate_margin_leverage(
-        exhausted, side="buy", leverage="2", risk_profile="conservative"
-    )["reason"] == "margin_pool_capacity_unavailable"
+        full_active, side="buy", leverage="2", risk_profile="conservative"
+    )["valid"] is True
+
+    # Nobitex explicitly blocks new margin orders when the matched pool is inactive.
+    market["pool_status"] = "inactive"
+    inactive = evaluate_user_delegation(market, response)
+    assert inactive["user_tradeable"] is False
+    assert inactive["user_tradeable_sides"] == []
+    assert validate_margin_leverage(
+        inactive, side="buy", leverage="2", risk_profile="conservative"
+    )["reason"] == "margin_pool_inactive"
 
 
 def test_missing_or_failed_user_delegation_fails_closed():
