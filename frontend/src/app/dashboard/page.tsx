@@ -1037,7 +1037,7 @@ export default function DashboardPage() {
                   <p className="mt-1 text-xs leading-6 text-slate-400">وضعیت دسترسی و میان‌بر ابزارهای اصلی حساب شما در یک نگاه.</p>
                   <div className="mt-4">
                     <TradingBotDashboardCard
-                      subscriptionStatus={user?.is_admin ? "دسترسی نامحدود مدیر" : botSub?.active ? "فعال" : botSub?.status === "reserved" ? "رزرو شده" : sub?.plan === "free" ? "پلن رایگان" : sub ? subStatus.text : "بدون اشتراک"}
+                      subscriptionStatus={user?.is_admin ? "دسترسی نامحدود مدیر" : botSub?.active ? "فعال" : botSub?.status === "reserved" ? "رزرو شده" : botSub?.status === "expired" ? "منقضی شده" : botSub?.status === "not_purchased" ? "خریداری نشده" : "نامشخص"}
                       subscriptionStartDate={botSub?.status === "reserved" ? botSub?.start_date || null : null}
                       subscriptionEndDate={botSub?.end_date || null}
                       subscriptionActive={user?.is_admin === true || botSub?.active === true}
