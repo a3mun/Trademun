@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from services import trading_bot_paper_market_data as market_data
+from services.data_service import _validate_ohlcv
 
 
 def frame(index, *, source="nobitex", invalid=False):
