@@ -99,6 +99,22 @@ function formatPrice(value: unknown) {
   return numberFormat.format(number);
 }
 
+function getDiscountPercent(plan: Plan | undefined): number {
+  if (!plan) return 0;
+  const explicit = Number(plan.discount);
+  if (Number.isFinite(explicit) && explicit > 0) return Math.min(100, Math.round(explicit));
+  const oldPrice = Number(plan.oldPrice);
+  const price = Number(plan.price);
+  if (!Number.isFinite(oldPrice) || !Number.isFinite(price) || oldPrice <= price || oldPrice <= 0) return 0;
+  return Math.round(((oldPrice - price) / oldPrice) * 100);
+}
+
+function formatPriceLabel(value: unknown): string {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return "—";
+  return amount === 0 ? "رایگان" : formatPrice(amount) + " تومان";
+}
+
 function getPlanTitle(id: string) {
   return PLAN_TITLES[id] || id.replace(/_/g, " ");
 }
@@ -162,7 +178,7 @@ const proFeatures = [
 export default function SubscriptionPage() {
   const router = useRouter();
 
-  const [selectedPlan, setSelectedPlan] = useState("3_months");
+  const [selectedPlan, setSelectedPlan] = useState("1_month");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("zibal");
   const [paymentTime, setPaymentTime] = useState("");
   const [note, setNote] = useState("");
@@ -275,7 +291,7 @@ export default function SubscriptionPage() {
       setSelectedPlan(requestedPlan);
     }
     if (requestedProduct === "trading_bot_1_month" && !token) {
-      if (!requestedPlan || !PLAN_DAYS[requestedPlan]) setSelectedPlan("3_months");
+      if (!requestedPlan || !PLAN_DAYS[requestedPlan]) setSelectedPlan("1_month");
       setIncludeBotAddon(true);
     }
     if (isAdmin) setBaseSubscriptionActive(true);
@@ -302,7 +318,7 @@ export default function SubscriptionPage() {
               setSelectedPlan("trading_bot_1_month");
               setIncludeBotAddon(false);
             } else if (!baseActive) {
-              setSelectedPlan(requestedPlan && PLAN_DAYS[requestedPlan] ? requestedPlan : "3_months");
+              setSelectedPlan(requestedPlan && PLAN_DAYS[requestedPlan] ? requestedPlan : "1_month");
               setIncludeBotAddon(true);
             }
           }
@@ -818,7 +834,7 @@ export default function SubscriptionPage() {
                       >
                         {isBotAddon && (
                           <span className="mb-2 flex w-fit items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-extrabold text-emerald-300">
-                            {botSubscriptionActive ? "فعال" : "۱۰۰٪ تخفیف · رایگان"}
+                            {botSubscriptionActive ? "فعال" : Number(plan.price) === 0 ? "۱۰۰٪ تخفیف · رایگان" : getDiscountPercent(plan) > 0 ? getDiscountPercent(plan) + "٪ تخفیف" : "اشتراک یک‌ماهه"}
                           </span>
                         )}
                         {plan.popular && (
@@ -892,11 +908,15 @@ export default function SubscriptionPage() {
                     <span className="flex flex-wrap items-center gap-2 text-xs font-bold text-white">
                       افزودن اشتراک یک‌ماهه ربات معامله‌گر به پلن حرفه‌ای
                       <span className="rounded-full bg-emerald-400/10 px-2 py-1 text-[9px] font-extrabold text-emerald-300">
-                        {Number(botAddonPlan.price) === 0 ? "رایگان · ۱۰۰٪ تخفیف" : formatPrice(botAddonPlan.discount) + "٪ تخفیف"}
+                        {Number(botAddonPlan.price) === 0 ? "رایگان · ۱۰۰٪ تخفیف" : getDiscountPercent(botAddonPlan) > 0 ? getDiscountPercent(botAddonPlan) + "٪ تخفیف" : "یک‌ماهه"}
                       </span>
                     </span>
                     <span className="mt-1 block text-[10px] leading-6 text-gray-400">
-                      قیمت اصلی {formatPrice(botAddonPlan.oldPrice)} تومان؛ {Number(botAddonPlan.price) === 0 ? "در حال حاضر بدون هزینه" : "قیمت فعلی " + formatPrice(botAddonPlan.price) + " تومان"}. برای خرید این گزینه باید یکی از پلن‌های حرفه‌ای را هم انتخاب کنید.
+                      {Number(botAddonPlan.price) === 0
+                        ? "قیمت فعلی ربات رایگان است و در این سفارش هزینه‌ای برای آن دریافت نمی‌شود."
+                        : "قیمت فعلی ربات " + formatPrice(botAddonPlan.price) + " تومان در ماه است."}
+                      {Number(botAddonPlan.oldPrice) > Number(botAddonPlan.price) && " قیمت قبلی " + formatPrice(botAddonPlan.oldPrice) + " تومان بود."}
+                      {" "}برای خرید این گزینه باید یکی از پلن‌های حرفه‌ای را هم انتخاب کنید.
                     </span>
                     {botSubscriptionActive && botSubscriptionEnd && (
                       <span className="mt-1 block text-[10px] text-amber-200">
@@ -922,10 +942,7 @@ export default function SubscriptionPage() {
                       مبلغ قابل پرداخت
                     </span>
                     <span className="text-sm font-extrabold text-[#e5c786]">
-                      {formatPrice(checkoutTotalPrice)}
-                      <span className="mr-1 text-[10px] font-normal text-gray-400">
-                        تومان
-                      </span>
+                      {formatPriceLabel(checkoutTotalPrice)}
                     </span>
                   </div>
                   {isBundledSelection && (
@@ -1120,32 +1137,31 @@ export default function SubscriptionPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="text-gray-400">
-                        {selectedPlanData?.title || "مدت اشتراک"}
-                      </span>
-                      <span className="font-bold text-white">
-                        {selectedPlanData
-                          ? formatPrice(checkoutTotalPrice)
-                          : "—"}{" "}
-                        تومان
-                      </span>
+                    <div className="space-y-2 text-xs">
+                      {isBundledSelection ? (
+                        <>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-gray-400">{selectedPlanData?.title || "اشتراک حرفه‌ای"}</span>
+                            <span className="font-bold text-white">{formatPriceLabel(selectedPlanData?.price)}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-gray-400">اشتراک یک‌ماهه ربات</span>
+                            <span className="font-bold text-white">{formatPriceLabel(botAddonPlan?.price)}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-gray-400">{selectedPlanData?.title || "مدت اشتراک"}</span>
+                          <span className="font-bold text-white">{selectedPlanData ? formatPriceLabel(checkoutTotalPrice) : "—"}</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="my-3 border-t border-dashed border-white/[0.08]" />
 
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs font-bold text-gray-300">
-                        مبلغ نهایی
-                      </span>
-                      <span className="text-lg font-black text-[#e5c786]">
-                        {selectedPlanData
-                          ? formatPrice(checkoutTotalPrice)
-                          : "—"}
-                        <span className="mr-1 text-[10px] font-normal text-gray-400">
-                          تومان
-                        </span>
-                      </span>
+                      <span className="text-xs font-bold text-gray-300">مبلغ نهایی</span>
+                      <span className="text-lg font-black text-[#e5c786]">{selectedPlanData ? formatPriceLabel(checkoutTotalPrice) : "—"}</span>
                     </div>
                   </div>
 
@@ -1221,10 +1237,7 @@ export default function SubscriptionPage() {
                 </p>
 
                 <p className="mt-2 text-2xl font-black text-[#e5c786]">
-                  {formatPrice(checkoutTotalPrice)}
-                  <span className="mr-1.5 text-xs font-normal text-gray-400">
-                    تومان
-                  </span>
+                  {formatPriceLabel(checkoutTotalPrice)}
                 </p>
               </div>
 
