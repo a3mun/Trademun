@@ -355,3 +355,25 @@ def test_bundle_price_scales_bot_addon_by_selected_term(monkeypatch):
     assert _get_server_price(db, "bundle_3_months_bot") == 800000
     db.close()
     engine.dispose()
+
+
+def test_bundle_checkout_is_rejected_when_base_subscription_is_already_active(monkeypatch):
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=True, bot_active=False, price=0
+    )
+
+    response = client.post(
+        "/subscription/activate-free",
+        json={"plan": "bundle_3_months_bot"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "bundle_requires_new_base_subscription"
+    assert db.exec(
+        select(Subscription).where(
+            Subscription.user_id == user.id,
+            Subscription.plan == "trading_bot_1_month",
+        )
+    ).first() is None
+    db.close()
+    engine.dispose()
