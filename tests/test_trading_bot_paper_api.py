@@ -1047,7 +1047,7 @@ def test_paper_positions_endpoint_returns_risk_and_execution_details(monkeypatch
     engine.dispose()
 
 
-def test_background_scan_opt_in_requires_enabled_worker(monkeypatch):
+def test_background_scan_opt_in_is_saved_when_worker_is_disabled(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
     from api.routers import trading_bot
@@ -1063,7 +1063,21 @@ def test_background_scan_opt_in_requires_enabled_worker(monkeypatch):
         "/trading-bot/paper/opportunity-background-scan",
         json={"active": True},
     )
-    assert response.status_code == 503
-    assert response.json()["detail"] == "paper_opportunity_scan_worker_not_enabled"
+    assert response.status_code == 200
+    assert response.json()["background_scan_enabled"] is True
+    assert response.json()["background_scan_worker_enabled"] is False
+    assert response.json()["execution_authorized"] is False
+    db.refresh(db.exec(
+        select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        )
+    ).one())
+    assert json.loads(db.exec(
+        select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        )
+    ).one().config_json)["opportunity_background_scan_enabled"] is True
     db.close()
     engine.dispose()
