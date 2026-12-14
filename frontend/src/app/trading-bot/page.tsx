@@ -7,7 +7,7 @@ import { TradingBotPageExperience } from "@/components/trading-bot/TradingBotPag
 
 const SITE_URL = "https://trademun.ir";
 const PAGE_URL = `${SITE_URL}/trading-bot`;
-const PAGE_DESCRIPTION = "ربات معامله‌گر تریدمون فرصت‌های بازار تعهدی نوبیتکس را پایش می‌کند و موقعیت‌ها و ریسک را مدیریت می‌کند. ربات دو حالت حساب دمو و حساب اصلی دارد؛ در حال حاضر توسعه و ارزیابی روی حساب دمو انجام می‌شود و حساب اصلی تا تکمیل آزمون‌های فنی و امنیتی قفل است.";
+const PAGE_DESCRIPTION = "ربات معامله‌گر تریدمون فرصت‌های بازار تعهدی نوبیتکس را با موتور تحلیل تریدمون بررسی می‌کند و ابزارهای مدیریت سرمایه، کنترل ریسک و شبیه‌سازی معاملات را در حساب دمو ارائه می‌دهد. ورود خودکار دمو فقط با فعال‌سازی صریح کاربر و سرویس‌های لازم سرور انجام می‌شود؛ حساب اصلی و سفارش واقعی فعلاً غیرفعال‌اند.";
 
 export const metadata: Metadata = {
   title: "ربات معامله‌گر نوبیتکس | پایش هوشمند و مدیریت ریسک",
@@ -41,7 +41,7 @@ const structuredData = {
     "انتخاب نمادهای قابل تحلیل و بازارهای تعهدی پشتیبانی‌شده",
     "پایش تایم‌فریم‌های تحلیلی و رتبه‌بندی فرصت‌ها",
     "مدیریت سرمایه و محدودیت ریسک",
-    "حساب دمو و حساب اصلی با سوابق و گزارش‌های مستقل",
+    "حساب دمو با ثبت سوابق و گزارش عملکرد؛ نمای حساب اصلی فعلاً قفل و غیراجرایی است",
     "اتصال امن کلید API با مجوز خواندن",
   ],
   provider: { "@type": "Organization", name: "تریدمون", url: SITE_URL },
@@ -78,8 +78,8 @@ export default function TradingBotPage() {
                 <div><p className="text-sm font-bold text-white">همه‌چیز در یک صفحه</p><p className="mt-1 text-[10px] text-slate-400">ویژه بررسی فرصت‌های نوبیتکس</p></div>
               </div>
               <div className="mt-4 space-y-2 text-[11px] leading-6 text-slate-300">
-                <p className="flex items-start gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-emerald-300" /> حساب دمو برای بررسی عملکرد با سرمایه فرضی فعال است.</p>
-                <p className="flex items-start gap-2"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#e2c17e]" /> حساب اصلی برای اجرای سفارش واقعی به مجوز TRADE نیاز دارد و تا تکمیل آزمون‌های فنی و امنیتی قفل می‌ماند.</p>
+                <p className="flex items-start gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-emerald-300" /> نسخه فعلی برای ارزیابی در حساب دمو و با سرمایه فرضی طراحی شده است.</p>
+                <p className="flex items-start gap-2"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#e2c17e]" /> حساب اصلی هنوز فعال نشده است؛ سفارش واقعی، برداشت و انتقال وجه در این نسخه غیرفعال‌اند.</p>
                 <p className="flex items-start gap-2"><Activity className="mt-1 h-4 w-4 shrink-0 text-sky-300" /> برای شروع، پلن حرفه‌ای و اشتراک یک‌ماهه ربات لازم است؛ اگر پلن حرفه‌ای دارید، ربات را جداگانه فعال می‌کنید.</p>
               </div>
             </div>
@@ -101,10 +101,10 @@ export default function TradingBotPage() {
           <h2 className="text-base font-black text-white">فرایند استفاده از ربات</h2>
           <ol className="mt-3 grid gap-3 text-xs leading-7 text-slate-300 sm:grid-cols-3">
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">اگر اشتراک حرفه‌ای ندارید، یکی از پلن‌ها را انتخاب کنید و ربات را به همان سفارش اضافه کنید؛ اگر دارید، ربات را جداگانه انتخاب کنید. قیمت و تخفیف به‌روز اشتراک ربات در صفحه اشتراک نمایش داده می‌شود.</p></li>
-            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">برای حساب دمو مجوز READ کافی است. حساب اصلی به مجوز TRADE نیاز دارد و فقط پس از فعال‌سازی رسمی قابل استفاده خواهد بود.</p></li>
+            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">برای اتصال حساب دمو، مجوز فقط‌خواندنی (READ) کافی است. هیچ مجوز ثبت سفارش یا برداشت درخواست نمی‌شود.</p></li>
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۳. پایش و ارزیابی</b><p className="mt-1 text-slate-400">نمادهای موردنظر را انتخاب کنید و نتیجه ورود و خروج در حساب دمو را بررسی کنید.</p></li>
           </ol>
-          <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-6 text-amber-100/70">هشدار ریسک: ربات فقط فرصت‌ها را پایش و رتبه‌بندی می‌کند و سود تضمین نمی‌شود. شرایط بازار ممکن است ناگهانی از الگوهای تحلیلی خارج شود؛ معاملات تعهدی می‌توانند باعث از دست رفتن بخشی یا تمام سرمایه شوند و پذیرش ریسک پیش از استفاده الزامی است. در حال حاضر فقط حساب دمو فعال است و هیچ سفارش واقعی از ربات ارسال نمی‌شود.</p>
+          <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-6 text-amber-100/70">هشدار ریسک: پایش خودکار فقط فرصت‌ها را بررسی می‌کند؛ ورود خودکار دمو گزینه‌ای جداگانه است و فقط با فعال‌سازی صریح کاربر و سرویس‌های لازم سرور اجرا می‌شود. سود تضمین نمی‌شود. شرایط بازار ممکن است ناگهانی از الگوهای تحلیلی خارج شود؛ معاملات تعهدی می‌توانند باعث از دست رفتن بخشی یا تمام سرمایه شوند و پذیرش ریسک پیش از استفاده الزامی است. در حال حاضر فقط حساب دمو فعال است و هیچ سفارش واقعی از ربات ارسال نمی‌شود.</p>
         </section>
 
         </TradingBotPageExperience>
