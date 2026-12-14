@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
-  CandlestickChart,
   FileText,
   AlertTriangle,
   CheckCircle2,
@@ -1009,7 +1008,7 @@ export function TradingBotPanel() {
       setActiveBotView("trading");
       setNotice(payload.duplicate
         ? `درخواست ${item.market_symbol} قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد. شناسه موقعیت: #${payload.position_id ?? "—"}.`
-        : `موقعیت آزمایشی ${item.market_symbol} · ${item.timeframe} با شناسه #${payload.position_id ?? "—"} ثبت شد. فهرست موقعیت‌ها باز می‌شود؛ هیچ سفارش واقعی ارسال نشد.`);
+        : `موقعیت آزمایشی ${item.market_symbol} · ${item.timeframe} با شناسه #${payload.position_id ?? "—"} ثبت شد. موقعیت در بخش «موقعیت‌های ثبت‌شده در حساب دمو» نمایش داده می‌شود؛ هیچ سفارش واقعی ارسال نشد.`);
       await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperEvents(), loadPaperReport(), loadPaperDailyRisk()]);
       window.requestAnimationFrame(() => window.requestAnimationFrame(() => document.getElementById("bot-paper-positions")?.scrollIntoView({ behavior: "smooth", block: "start" })));
     } catch (err) {
@@ -1612,7 +1611,6 @@ export function TradingBotPanel() {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[9px] text-slate-500">باز: {paperPositions.filter((item) => item.status === "open").length} · بسته: {paperPositions.filter((item) => item.status === "closed").length}</span>
-              <Button type="button" variant="outline" onClick={() => void loadPaperPositions()} disabled={paperPositionsLoading} className="h-8 border-white/10 px-2 text-[10px] text-slate-200">{paperPositionsLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />} تازه‌سازی</Button>
               <Button type="button" variant="outline" onClick={() => setActiveBotView("trading")} className="h-8 border-white/10 px-3 text-[10px] text-slate-200">مشاهده همه</Button>
             </div>
           </div>
@@ -1638,13 +1636,12 @@ export function TradingBotPanel() {
         </section>
       )}
 
-      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5 sm:grid-cols-6">
+      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5 sm:grid-cols-5">
         {([
           { id: "dashboard", label: "داشبورد", icon: Wallet },
           { id: "settings", label: "تنظیمات", icon: Settings2 },
           { id: "trading", label: "معاملات آزمایشی", icon: Activity },
           { id: "main", label: "معاملات اصلی", icon: LockKeyhole },
-          { id: "live", label: "موقعیت‌های واقعی نوبیتکس", icon: CandlestickChart },
           { id: "reports", label: "گزارش‌ها", icon: FileText },
         ] as const).map((tab) => {
           const Icon = tab.icon;
@@ -1660,7 +1657,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="paper-engine"],
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="market-check"] { display: none !important; }
 
-        [data-trading-bot="true"][data-bot-view="live"] [data-bot-section]:not([data-bot-section="exchange-positions"]) { display: none !important; }
         [data-trading-bot="true"][data-bot-view="main"] [data-bot-section] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="demo-summary"],
@@ -2024,33 +2020,6 @@ export function TradingBotPanel() {
         </div>
       </div>
 
-      <div data-bot-section="exchange-positions" className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div><h3 id="bot-nobitex-positions" className="text-sm font-bold text-white">موقعیت‌های نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-500">فقط موقعیت‌هایی که خودتان در نوبیتکس باز کرده‌اید؛ ربات از این بخش سفارش ارسال نمی‌کند.</p></div>
-          <Button type="button" onClick={() => void loadPositions()} disabled={!connection?.connected || positionsLoading} variant="outline" className="h-9 border-white/10 text-xs text-white">
-            {positionsLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} به‌روزرسانی
-          </Button>
-        </div>
-        {!connection?.connected ? <p className="rounded-xl border border-dashed border-white/10 bg-[#0b1620] p-3 text-[10px] text-slate-500">برای مشاهده موقعیت‌ها ابتدا حساب نوبیتکس را متصل کنید.</p>
-        : positionsLoading && positions.length === 0 ? <div className="flex min-h-20 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" /></div>
-        : positions.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 bg-[#0b1620] p-3 text-[10px] text-slate-400">در پاسخ فعلی نوبیتکس موقعیت باز فعالی دریافت نشد. این بخش موجودی کیف‌پول تعهدی را نشان نمی‌دهد.</p>
-        : <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">{positions.map((position) => (
-          <div key={position.id} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-xs font-bold text-white" dir="ltr">{position.srcCurrency}/{position.dstCurrency}</span><span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] font-bold text-emerald-300">{position.side === "buy" ? "خرید" : "فروش"} · {position.status}</span></div>
-            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[10px]">
-              <div><span className="text-slate-500">اهرم</span><p className="mt-1 text-white" dir="ltr">{position.leverage ?? "نامشخص"}x</p></div>
-              <div><span className="text-slate-500">سرمایه درگیر</span><p className="mt-1 text-white" dir="ltr">{displayAmount(position.collateral ?? null)} {position.dstCurrency}</p></div>
-              <div><span className="text-slate-500">قیمت ورود</span><p className="mt-1 text-white" dir="ltr">{displayAmount(position.entryPrice ?? null)}</p></div>
-              <div><span className="text-slate-500">قیمت بسته‌شدن اجباری</span><p className="mt-1 text-amber-200" dir="ltr">{displayAmount(position.liquidationPrice ?? null)}</p></div>
-              <div><span className="text-slate-500">سود/زیان شناور</span><p className="mt-1 text-white" dir="ltr">{displayAmount(position.unrealizedPNL ?? null)} {position.dstCurrency}</p></div>
-              <div><span className="text-slate-500">درصد سود/زیان</span><p className="mt-1 text-white" dir="ltr">{position.unrealizedPNLPercent ?? "نامشخص"}%</p></div>
-              <div><span className="text-slate-500">هزینه تمدید اعلام‌شده</span><p className="mt-1 text-amber-200" dir="ltr">{displayAmount(position.extensionFee ?? null)} {position.dstCurrency}</p></div>
-              <div><span className="text-slate-500">تاریخ انقضای موقعیت</span><p className="mt-1 text-white" dir="ltr">{position.expirationDate ?? "نامشخص"}</p></div>
-            </div>
-          </div>
-        ))}</div>}
-      </div>
-
       <div data-bot-section="paper-engine" className="rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-4 sm:p-5">
         <div data-bot-section="paper-engine-heading" className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -2161,7 +2130,7 @@ export function TradingBotPanel() {
             )}
             {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? (!paperDailyRisk.paper_position_worker_enabled || !paperDailyRisk.paper_auto_entry_worker_enabled ? "اجازه ورود خودکار ذخیره شده، اما تنظیمات Worker محلی فعال نیست؛ در این وضعیت هیچ موقعیت خودکاری ساخته نمی‌شود." : paperDailyRisk.paper_kill_switch_active ? "ورود خودکار روشن است، اما کلید توقف فعال شده و ورودهای جدید متوقف‌اند؛ مدیریت موقعیت‌های باز ادامه دارد." : "ورود خودکار شبیه‌سازی فعال است؛ موقعیت‌های جدید بدون تأیید جداگانه و فقط در دفتر Paper ثبت می‌شوند. برای توقف فوری ورودهای جدید از کلید توقف استفاده کنید. هیچ سفارش واقعی ارسال نمی‌شود.") : "ورود خودکار خاموش است؛ موقعیت‌ها فقط پس از تأیید شما ثبت می‌شوند. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
             {paperSession.status === "active" && (
-              <details data-bot-section="advanced-settings" open={!paperRiskSettings || !paperExecutionCosts} className="rounded-xl border border-white/[0.08] bg-[#0b1620]">
+              <details data-bot-section="advanced-settings" open={activeBotView === "settings" || !paperRiskSettings || !paperExecutionCosts} className="rounded-xl border border-white/[0.08] bg-[#0b1620]">
                 <summary className="cursor-pointer list-none p-3 text-xs font-bold text-slate-200 marker:hidden">
                   تنظیمات پیشرفته
                   <span className="mr-2 text-[9px] font-normal text-slate-500">برای شروع، مقادیر اولیه کافی است؛ فقط در صورت نیاز تغییر دهید.</span>
@@ -2249,8 +2218,8 @@ export function TradingBotPanel() {
               </details>
             )}
             <div data-bot-section="paper-positions" className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
-              <div className="mb-2 flex items-center justify-between"><h4 id="bot-paper-positions" className="text-[11px] font-bold text-slate-200">موقعیت‌های آزمایشی</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
-              {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">هنوز معامله آزمایشی ثبت نشده است.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="rounded-lg border border-white/[0.06] bg-black/10 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-mono text-xs font-bold text-white" dir="ltr">#{item.id} · {item.symbol}</p><p className="mt-1 text-[10px] text-slate-400">{item.timeframe} · {item.side === "long" ? "خرید" : "فروش"} · {item.status === "open" ? "باز" : "بسته"}</p></div><div className="text-left"><p className="text-[9px] text-slate-500">{item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</p><p className="font-mono text-xs font-bold text-white" dir="ltr">{displayAmount(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p></div></div><div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4"><span className="text-slate-500">ورود: <b className="font-mono text-slate-200" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</b></span><span className="text-slate-500">قیمت زنده: <b className="font-mono text-slate-200" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "داده زنده در دسترس نیست"}</b></span><span className="text-slate-500">حد ضرر: <b className="font-mono text-slate-200" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 4) : "—"}</b></span><span className="text-slate-500">اهداف: <b className="font-mono text-slate-200" dir="ltr">{item.take_profits?.length ? item.take_profits.map((target) => displayAmount(target, 4)).join(" / ") : "—"}</b></span><span className="text-slate-500">سرمایه درگیر: <b className="font-mono text-slate-200" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</b></span><span className="text-slate-500">ضریب: <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></span><span className="text-slate-500">سود/زیان قطعی: <b className="font-mono text-slate-200" dir="ltr">{displayAmount(item.realized_pnl, 3)}</b></span><span className="text-slate-500">سود/زیان احتمالی: <b className="font-mono text-slate-200" dir="ltr">{displayAmount(item.unrealized_pnl, 3)}</b></span><span className="text-slate-500">حجم باقی‌مانده: <b className="font-mono text-slate-200" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "—"}</b></span><span className="text-slate-500">زمان ثبت: <b className="font-mono text-slate-200" dir="ltr">{item.opened_at ? new Date(item.opened_at).toLocaleString("fa-IR") : "—"}</b></span><span className="text-slate-500">زمان قیمت زنده: <b className="font-mono text-slate-200" dir="ltr">{item.live_mark_at ? new Date(item.live_mark_at).toLocaleTimeString("fa-IR") : "—"}</b></span></div>{item.status === "open" && <div className="mt-3 flex justify-end"><Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-8 px-3 text-[10px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن آزمایشی</Button></div>}</div>)}</div>}
+              <div className="mb-2 flex items-center justify-between"><h4 id="bot-paper-positions" className="text-[11px] font-bold text-slate-200">موقعیت‌های ثبت‌شده در حساب دمو</h4><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
+              {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">پس از تأیید ثبت، هر موقعیت در همین بخش با شناسه و وضعیت باز یا بسته نمایش داده می‌شود.</p> : <div className="space-y-2">{paperPositions.map((item) => <div key={item.id} className="rounded-lg border border-white/[0.06] bg-black/10 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-mono text-xs font-bold text-white" dir="ltr">#{item.id} · {item.symbol}</p><p className="mt-1 text-[10px] text-slate-400">{item.timeframe} · {item.side === "long" ? "خرید" : "فروش"} · {item.status === "open" ? "باز" : "بسته"}</p></div><div className="text-left"><p className="text-[9px] text-slate-500">{item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</p><p className="font-mono text-xs font-bold text-white" dir="ltr">{displayAmount(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p></div></div><div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4"><span className="text-slate-500">ورود: <b className="font-mono text-slate-200" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</b></span><span className="text-slate-500">قیمت زنده: <b className="font-mono text-slate-200" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "داده زنده در دسترس نیست"}</b></span><span className="text-slate-500">حد ضرر: <b className="font-mono text-slate-200" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 4) : "—"}</b></span><span className="text-slate-500">اهداف: <b className="font-mono text-slate-200" dir="ltr">{item.take_profits?.length ? item.take_profits.map((target) => displayAmount(target, 4)).join(" / ") : "—"}</b></span><span className="text-slate-500">سرمایه درگیر: <b className="font-mono text-slate-200" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</b></span><span className="text-slate-500">ضریب: <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></span><span className="text-slate-500">سود/زیان قطعی: <b className="font-mono text-slate-200" dir="ltr">{displayAmount(item.realized_pnl, 3)}</b></span><span className="text-slate-500">سود/زیان احتمالی: <b className="font-mono text-slate-200" dir="ltr">{displayAmount(item.unrealized_pnl, 3)}</b></span><span className="text-slate-500">حجم باقی‌مانده: <b className="font-mono text-slate-200" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "—"}</b></span><span className="text-slate-500">زمان ثبت: <b className="font-mono text-slate-200" dir="ltr">{item.opened_at ? new Date(item.opened_at).toLocaleString("fa-IR") : "—"}</b></span><span className="text-slate-500">زمان قیمت زنده: <b className="font-mono text-slate-200" dir="ltr">{item.live_mark_at ? new Date(item.live_mark_at).toLocaleTimeString("fa-IR") : "—"}</b></span></div>{item.status === "open" && <div className="mt-3 flex justify-end"><Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-8 px-3 text-[10px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن آزمایشی</Button></div>}</div>)}</div>}
             </div>
             <div data-bot-section="cost-ledger" className="overflow-hidden rounded-xl border border-[#d6ad60]/20 bg-[#0b1620] p-3 sm:p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -2318,9 +2287,6 @@ export function TradingBotPanel() {
                   <h4 className="text-[11px] font-bold text-slate-200">سوابق فعالیت ربات</h4>
                   <p className="mt-1 text-[9px] text-slate-500">سوابق فعالیت ربات؛ به‌روزرسانی خودکار هر ۱۵ ثانیه</p>
                 </div>
-                <Button type="button" variant="ghost" onClick={() => void loadPaperEvents()} disabled={paperEventsLoading} className="h-7 px-2 text-[9px] text-slate-300">
-                  {paperEventsLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : "بروزرسانی"}
-                </Button>
               </div>
               {paperEvents.length === 0
                 ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-[10px] text-slate-500">هنوز رویدادی برای این نشست ثبت نشده است.</p>
@@ -2434,7 +2400,7 @@ export function TradingBotPanel() {
                           </div>
                           <div className="mt-2 flex flex-wrap justify-end gap-2">
                             <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[10px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه مبلغ پیشنهادی</Button>
-                            <button type="button" onClick={(event) => { event.preventDefault(); void openPaperOpportunity(item); }} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_auto_entry_enabled || paperEntryLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)} className="inline-flex h-7 items-center gap-1 rounded-md bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] transition-colors hover:bg-[#d0ad6c] disabled:cursor-not-allowed disabled:opacity-50">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت موقعیت آزمایشی</button>
+                            <button type="button" onClick={(event) => { event.preventDefault(); void openPaperOpportunity(item); }} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_auto_entry_enabled || paperEntryLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)} className="inline-flex h-7 items-center gap-1 rounded-md bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] transition-colors hover:bg-[#d0ad6c] disabled:cursor-not-allowed disabled:opacity-50">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} ثبت در حساب دمو</button>
                           </div>
                           {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && <p className="mt-1 text-right text-[10px] text-sky-200">پیش‌نمایش حجم در بخش مدیریت سرمایه نمایش داده شده است.</p>}
                           <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
@@ -2513,6 +2479,26 @@ export function TradingBotPanel() {
               </div>
               {paperReport ? (
                 <>
+                  <div className="mb-3 rounded-lg border border-white/[0.06] bg-black/10 p-3">
+                    <div className="mb-2 flex items-center justify-between text-[10px]">
+                      <span className="text-slate-400">ترکیب معاملات بسته‌شده</span>
+                      <span className="font-mono text-slate-300" dir="ltr">{paperReport.closed_trades} trades</span>
+                    </div>
+                    {paperReport.closed_trades > 0 ? (
+                      <>
+                        <svg viewBox="0 0 300 24" role="img" aria-label={`برد ${paperReport.wins} معامله و باخت ${paperReport.losses} معامله`} className="h-6 w-full" preserveAspectRatio="none">
+                          <rect x="0" y="4" width="300" height="16" rx="8" fill="#263445" />
+                          <rect x="0" y="4" width={300 * paperReport.wins / Math.max(1, paperReport.closed_trades)} height="16" rx="8" fill="#34d399" />
+                          {paperReport.losses > 0 && <rect x={300 * paperReport.wins / Math.max(1, paperReport.closed_trades)} y="4" width={300 * paperReport.losses / Math.max(1, paperReport.closed_trades)} height="16" rx="8" fill="#f87171" />}
+                        </svg>
+                        <div className="mt-2 flex flex-wrap justify-between gap-2 text-[10px]">
+                          <span className="text-emerald-300">برد: {paperReport.wins}</span>
+                          <span className="text-red-300">باخت: {paperReport.losses}</span>
+                          <span className="text-slate-500">بدون نتیجه قطعی: {Math.max(0, paperReport.closed_trades - paperReport.wins - paperReport.losses)}</span>
+                        </div>
+                      </>
+                    ) : <p className="text-[10px] text-slate-500">پس از بسته‌شدن نخستین معامله، نمودار نتایج نمایش داده می‌شود.</p>}
+                  </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {[
                       { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades) },
