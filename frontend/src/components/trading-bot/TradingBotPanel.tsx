@@ -2598,7 +2598,7 @@ export function TradingBotPanel() {
                 <p className="text-[11px] font-semibold text-slate-200">استخرهای مشارکت فعال</p>
                 <p className="mt-1 text-[9px] text-slate-500">اطلاعات عمومی نقدینگی؛ مستقل از فهرست بازارها و محدودیت وکالت حساب</p>
               </div>
-              <span className="rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300">{marginPools.filter((pool) => pool.active).length} استخر دارای ظرفیت آزاد</span>
+              <span className="rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300">{marginPools.filter((pool) => pool.active).length} استخر فعال</span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {marginPools.map((pool, index) => (
