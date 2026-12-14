@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Script from "next/script";
 import { AnimatedLogo } from "@/components/ui/animated-logo";
 import { getToken, getUser } from "@/lib/auth";
 import { api } from "@/lib/api";
 import {
   AlertTriangle,
-  Bot,
-  House,
   Send,
   MessageCircle,
+  Info,
   HelpCircle,
+  Phone,
+  Ticket,
   X,
 } from "lucide-react";
 
@@ -20,8 +22,10 @@ const DEFAULT_UPDATE_DATE = "۱۴۰۵/۰۹/۱۸";
 const DISCLAIMER_KEY = "trademun_disclaimer_seen";
 
 const quickLinks = [
-  { href: "/", label: "صفحه اصلی", icon: House },
-  { href: "/trading-bot", label: "ربات معامله‌گر", icon: Bot },
+  { href: "/about", label: "درباره ما", icon: Info },
+  { href: "/contact", label: "تماس با ما", icon: Phone },
+  { href: "/faq", label: "سوالات متداول", icon: HelpCircle },
+  { href: "/dashboard/tickets", label: "ثبت تیکت", icon: Ticket },
 ];
 
 const socialLinks = [
@@ -266,7 +270,7 @@ export function Footer() {
               <span className="text-[#d6ad60]">تریدمون نشه؟</span>
             </p>
 
-            {/* لینک‌های مفید */}
+            {/* دسترسی سریع */}
             <div className="grid w-full max-w-sm grid-cols-2 gap-2">
               {quickLinks.map(({ href, label, icon: Icon }) => (
                 <Link
@@ -295,10 +299,6 @@ export function Footer() {
                 </a>
               ))}
             </div>
-            <Link href="/dashboard/tickets" className="flex min-h-10 w-full max-w-sm items-center justify-center gap-2 rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.05] px-3 py-2 text-[11px] font-semibold text-[#e2c17e] transition-colors hover:bg-[#d6ad60]/10">
-              <HelpCircle className="h-3.5 w-3.5" />
-              ثبت و پیگیری تیکت پشتیبانی
-            </Link>
 
             {/* 🔴 نمادهای اعتماد */}
             <TrustBadges />
@@ -330,7 +330,7 @@ export function Footer() {
               <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                 دسترسی سریع
               </h4>
-              {quickLinks.map(({ href, label, icon: Icon }) => (
+              {quickLinks.slice(0, 3).map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
                   href={href}
@@ -342,10 +342,10 @@ export function Footer() {
               ))}
             </div>
 
-            {/* ستون ۳: شبکه‌های اجتماعی */}
+            {/* ستون ۳: کانال‌ها و پشتیبانی */}
             <div className="col-span-3 space-y-3 pt-3">
               <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
-                شبکه‌های اجتماعی
+                کانال‌ها و پشتیبانی
               </h4>
               {socialLinks.map(({ href, label, icon: Icon }) => (
                 <a
@@ -359,9 +359,12 @@ export function Footer() {
                   <span>کانال {label}</span>
                 </a>
               ))}
-              <Link href="/dashboard/tickets" className="flex items-center gap-2 text-[11px] font-semibold text-[#e2c17e] transition-colors hover:text-white">
-                <HelpCircle className="h-3.5 w-3.5" />
-                ثبت و پیگیری تیکت پشتیبانی
+              <Link
+                href="/dashboard/tickets"
+                className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
+              >
+                <Ticket className="h-3.5 w-3.5 text-[#d6ad60]/70" />
+                <span>پشتیبانی (تیکت)</span>
               </Link>
             </div>
 
