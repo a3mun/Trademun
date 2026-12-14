@@ -320,15 +320,20 @@ def evaluate_user_delegation(
         if result.get("market_active") is True and side_enabled and side_has_capacity:
             tradeable_sides.append(side)
 
+    pool_known_unavailable = result.get("pool_status") in {"exhausted", "inactive"}
+    if pool_known_unavailable:
+        tradeable_sides = []
     result["user_tradeable_sides"] = tradeable_sides
     result["user_tradeable"] = bool(
         result.get("market_active") is True
         and result.get("public_market_gate_passed") is True
+        and not pool_known_unavailable
         and tradeable_sides
     )
     result["user_tradeability_reason"] = (
         None if result["user_tradeable"]
         else "market_inactive_or_unknown" if result.get("market_active") is not True
+        else "matched_pool_capacity_unavailable" if pool_known_unavailable
         else "account_delegation_unavailable"
     )
     result["execution_authorized"] = False
@@ -380,6 +385,9 @@ def validate_margin_leverage(
         return result
     if market.get("market_active") is not True or market.get("public_market_gate_passed") is not True:
         result["reason"] = "margin_market_inactive_or_unknown"
+        return result
+    if market.get("pool_status") in {"exhausted", "inactive"}:
+        result["reason"] = "margin_pool_capacity_unavailable"
         return result
     if market.get("user_delegation_verified") is not True:
         result["reason"] = "user_delegation_not_verified"
