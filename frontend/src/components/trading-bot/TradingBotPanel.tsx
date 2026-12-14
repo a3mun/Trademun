@@ -2598,14 +2598,17 @@ export function TradingBotPanel() {
                 <p className="text-[11px] font-semibold text-slate-200">استخرهای مشارکت فعال</p>
                 <p className="mt-1 text-[9px] text-slate-500">اطلاعات عمومی نقدینگی؛ مستقل از فهرست بازارها و محدودیت وکالت حساب</p>
               </div>
-              <span className="rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300">{marginPools.filter((pool) => pool.active).length} استخر فعال</span>
+              <span className="rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300">{marginPools.filter((pool) => pool.active).length} استخر دارای ظرفیت آزاد</span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {marginPools.filter((pool) => pool.active).map((pool) => (
+              {marginPools.map((pool) => (
                 <div key={pool.currency || "unknown"} className="rounded-lg border border-white/[0.06] bg-black/10 px-2.5 py-2">
-                  <p className="font-mono text-[11px] font-bold text-white" dir="ltr">{pool.currency || "—"}</p>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="font-mono text-[11px] font-bold text-white" dir="ltr">{pool.currency || "—"}</p>
+                    <span className={pool.active ? "text-[8px] text-emerald-300" : "text-[8px] text-amber-300"}>{pool.active ? "فعال" : "تکمیل ظرفیت"}</span>
+                  </div>
                   <p className="mt-1 text-[9px] text-slate-400">ظرفیت آزاد</p>
-                  <p className="font-mono text-[10px] text-emerald-300" dir="ltr">{pool.available_capacity ?? "نامشخص"}</p>
+                  <p className={pool.active ? "font-mono text-[10px] text-emerald-300" : "font-mono text-[10px] text-amber-300"} dir="ltr">{pool.available_capacity ?? "نامشخص"}</p>
                   <p className="mt-1 text-[8px] text-slate-600" dir="ltr">{pool.filled_capacity ?? "—"} / {pool.capacity ?? "—"}</p>
                 </div>
               ))}
