@@ -228,7 +228,7 @@ def build_margin_market_catalog(
             "filled_capacity": str(filled) if filled is not None else None,
             "available_capacity": available,
             "status": state,
-            "active": state in {"active", "active_capacity_unknown"},
+            "active": state != "inactive",
         })
 
     return {
@@ -244,10 +244,12 @@ def build_margin_market_catalog(
         "execution_authorized": False,
         "note": (
             "Market listing and pool capacity are separate public datasets. "
-            "Pool rows do not restrict market analysis; a positively matched pool "
-            "reported exhausted or inactive blocks new entries as documented by Nobitex, "
-            "while a missing or unmatched pool row alone does not. A fresh READ-scoped "
-            "account delegation limit, active market side, and paper risk checks are also required."
+            "Pool rows do not restrict market analysis. A full pool is distinct from "
+            "an explicitly inactive pool: a positive, fresh account delegation limit may "
+            "still represent capacity already allocated to that account. An explicitly "
+            "inactive matched pool blocks new entries as documented by Nobitex; a missing "
+            "or unmatched pool row alone does not. Active market side, account delegation, "
+            "and paper risk checks are also required."
         ),
     }
 
@@ -321,20 +323,20 @@ def evaluate_user_delegation(
         if result.get("market_active") is True and side_enabled and side_has_capacity:
             tradeable_sides.append(side)
 
-    pool_known_unavailable = result.get("pool_status") in {"exhausted", "inactive"}
-    if pool_known_unavailable:
+    pool_explicitly_inactive = result.get("pool_status") == "inactive"
+    if pool_explicitly_inactive:
         tradeable_sides = []
     result["user_tradeable_sides"] = tradeable_sides
     result["user_tradeable"] = bool(
         result.get("market_active") is True
         and result.get("public_market_gate_passed") is True
-        and not pool_known_unavailable
+        and not pool_explicitly_inactive
         and tradeable_sides
     )
     result["user_tradeability_reason"] = (
         None if result["user_tradeable"]
         else "market_inactive_or_unknown" if result.get("market_active") is not True
-        else "matched_pool_capacity_unavailable" if pool_known_unavailable
+        else "matched_pool_inactive" if pool_explicitly_inactive
         else "account_delegation_unavailable"
     )
     result["execution_authorized"] = False
@@ -387,8 +389,8 @@ def validate_margin_leverage(
     if market.get("market_active") is not True or market.get("public_market_gate_passed") is not True:
         result["reason"] = "margin_market_inactive_or_unknown"
         return result
-    if market.get("pool_status") in {"exhausted", "inactive"}:
-        result["reason"] = "margin_pool_capacity_unavailable"
+    if market.get("pool_status") == "inactive":
+        result["reason"] = "margin_pool_inactive"
         return result
     if market.get("user_delegation_verified") is not True:
         result["reason"] = "user_delegation_not_verified"
