@@ -273,6 +273,8 @@ def test_positive_delegation_does_not_enable_an_inactive_market():
 
 def test_leverage_fails_closed_without_verified_delegation_or_enabled_side():
     market = {
+        "market_active": True,
+        "public_market_gate_passed": True,
         "user_delegation_verified": False,
         "buy_enabled": True,
         "sell_enabled": False,
