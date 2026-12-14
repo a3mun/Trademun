@@ -585,7 +585,18 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     row.config_json = json.dumps({
         "mode": "paper",
         "execution_authorized": False,
-        "risk_settings": {"risk_profile": "conservative", "max_leverage": 3},
+        "risk_settings": {
+            "risk_profile": "conservative",
+            "allocation_usdt": "700",
+            "max_margin_per_trade_usdt": "100",
+            "max_margin_per_trade_pct": "10",
+            "risk_per_trade_pct": "1",
+            "max_daily_loss_pct": "3",
+            "max_concurrent_positions": 2,
+            "max_daily_trades": 5,
+            "max_leverage": 3,
+            "move_stop_to_breakeven_after_tp1": True,
+        },
         "paper_execution_costs": {
             "fee_rate": "0.001",
             "exit_slippage_rate": "0.0005",
@@ -597,11 +608,18 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     db.add(row)
     db.commit()
 
+    import api.routers.trading_bot as trading_bot
+    mock_default_margin_universe(monkeypatch)
+    worker_blocked = client.put("/trading-bot/paper/auto-entry", json={"active": True})
+    assert worker_blocked.status_code == 503
+    assert worker_blocked.json()["detail"] == "paper_position_worker_not_enabled"
+
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", True)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", True)
     disconnected = client.put("/trading-bot/paper/auto-entry", json={"active": True})
     assert disconnected.status_code == 409
     assert disconnected.json()["detail"] == "nobitex_read_connection_required"
 
-    import api.routers.trading_bot as trading_bot
     monkeypatch.setattr(trading_bot, "get_nobitex_credential", lambda *args, **kwargs: object())
     monkeypatch.setattr(
         trading_bot, "credential_status",
@@ -611,11 +629,14 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     assert enabled.status_code == 200
     assert enabled.json()["paper_auto_entry_enabled"] is True
     assert enabled.json()["scheduler_worker_must_be_enabled"] is True
+    assert enabled.json()["position_worker_must_be_enabled"] is True
 
     status = client.get(
         "/trading-bot/paper/risk-status", params={"session_id": paper.id}
     )
     assert status.json()["daily_risk"]["paper_auto_entry_enabled"] is True
+    assert status.json()["daily_risk"]["paper_position_worker_enabled"] is True
+    assert status.json()["daily_risk"]["paper_auto_entry_worker_enabled"] is True
 
     disabled = client.put("/trading-bot/paper/auto-entry", json={"active": False})
     assert disabled.status_code == 200
