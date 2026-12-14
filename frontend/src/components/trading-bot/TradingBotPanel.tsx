@@ -869,7 +869,7 @@ export function TradingBotPanel() {
     const feePct = normalizeRatePercent(paperExecutionCostDraft.fee_pct, 10);
     const exitPct = normalizeRatePercent(paperExecutionCostDraft.exit_slippage_pct, 5);
     if (feePct === null || exitPct === null) {
-      setError("نرخ کارمزد باید بین صفر تا ۱۰٪ و لغزش خروج بین صفر تا ۵٪ باشد.");
+      setError("کارمزد باید بین صفر تا ۱۰٪ و اختلاف احتمالی قیمت هنگام خروج بین صفر تا ۵٪ باشد.");
       return;
     }
     setPaperExecutionCostSaving(true);
@@ -887,7 +887,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setPaperExecutionCosts(payload.execution_costs as PaperExecutionCosts);
-      setNotice("فرض هزینه‌های شبیه‌سازی ذخیره شد؛ این مقادیر نرخ برآوردی شما هستند، نه نرخ تأییدشده صرافی.");
+      setNotice("برآورد هزینه معاملات آزمایشی ذخیره شد؛ این اعداد تخمینی هستند و نرخ قطعی صرافی نیستند.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "ذخیره فرض هزینه اجرا انجام نشد.");
     } finally {
@@ -921,7 +921,7 @@ export function TradingBotPanel() {
     if (!token || !paperSession || paperSession.status !== "active" || item.status !== "open" || paperCloseLoading !== null) return;
     if (paperCloseRequests.current.has(item.id)) return;
     if (!confirmed) {
-      setConfirmation({ title: "بستن موقعیت آزمایشی", description: `موقعیت ${item.symbol} در ${item.timeframe} بسته می‌شود. این اقدام فقط در دفتر حساب آزمایشی ثبت می‌شود و هیچ سفارش واقعی به نوبیتکس نمی‌فرستد. در صورت کمبود عمق بازار ممکن است بخشی از موقعیت باز بماند.`, confirmLabel: "بستن آزمایشی", onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); } });
+      setConfirmation({ title: "بستن معامله آزمایشی", description: `معامله ${item.symbol} در بازه ${item.timeframe} بسته می‌شود. این اقدام فقط در حساب آزمایشی تریدمون ثبت می‌شود و هیچ سفارش واقعی به نوبیتکس نمی‌فرستد. اگر تعداد سفارش‌های موجود در بازار کافی نباشد، ممکن است بخشی از معامله باز بماند.`, confirmLabel: "بستن معامله", onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); } });
       return;
     }
     paperCloseRequests.current.add(item.id);
