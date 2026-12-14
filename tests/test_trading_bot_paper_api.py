@@ -300,7 +300,7 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     assert saved.json()["background_scan_last_scan_status"] is None
     db.refresh(paper)
     config = json.loads(paper.config_json)
-    assert config["opportunity_preferences"]["symbols"] == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT", "XAUTUSDT", "ADAUSDT", "AVAXUSDT"]
+    assert config["opportunity_preferences"]["symbols"] == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT", "ADAUSDT", "AVAXUSDT"]
     assert config["mode"] == "paper"
     assert config["execution_authorized"] is False
 
@@ -335,7 +335,7 @@ def test_paper_opportunities_isolates_per_symbol_analysis_errors(monkeypatch):
     assert payload["candidate_count"] == 0
     assert len(payload["analysis_errors"]) == 6
     assert {item["symbol"] for item in payload["analysis_errors"]} == {
-        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"
+        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"
     }
     assert payload["execution_authorized"] is False
     db.close()
