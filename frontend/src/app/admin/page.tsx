@@ -310,6 +310,11 @@ export default function AdminPage() {
   const [pricingPlans, setPricingPlans] = useState<any[]>([]);
   const [pricingLoading, setPricingLoading] = useState(false);
   const [pricingSaving, setPricingSaving] = useState(false);
+  const [subscriptionSalesSettings, setSubscriptionSalesSettings] = useState({
+    new_customer_purchases_enabled: true,
+    bot_addon_sales_enabled: true,
+  });
+  const [subscriptionSalesLoading, setSubscriptionSalesLoading] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
     type: "delete" | "admin" | "action" | "delete_backups";
     id?: number;
@@ -558,6 +563,54 @@ const fetchPricing = async () => {
 };
   
 // 🔴 محاسبه خودکار قیمت‌ها بر اساس قیمت پایه
+  const fetchSubscriptionSalesSettings = async () => {
+    setSubscriptionSalesLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/admin/subscription-sales`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "دریافت تنظیمات فروش ناموفق بود");
+      setSubscriptionSalesSettings({
+        new_customer_purchases_enabled: data.new_customer_purchases_enabled !== false,
+        bot_addon_sales_enabled: data.bot_addon_sales_enabled !== false,
+      });
+    } catch (err: any) {
+      alert(err.message || "دریافت تنظیمات فروش ناموفق بود");
+    } finally {
+      setSubscriptionSalesLoading(false);
+    }
+  };
+
+  const updateSubscriptionSalesSetting = async (
+    key: "new_customer_purchases_enabled" | "bot_addon_sales_enabled",
+    value: boolean,
+  ) => {
+    const next = { ...subscriptionSalesSettings, [key]: value };
+    setSubscriptionSalesLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/admin/subscription-sales`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(next),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "ذخیره تنظیمات فروش ناموفق بود");
+      setSubscriptionSalesSettings({
+        new_customer_purchases_enabled: data.new_customer_purchases_enabled === true,
+        bot_addon_sales_enabled: data.bot_addon_sales_enabled === true,
+      });
+    } catch (err: any) {
+      alert(err.message || "ذخیره تنظیمات فروش ناموفق بود");
+    } finally {
+      setSubscriptionSalesLoading(false);
+    }
+  };
+
 const recalcPrices = (base: number, currentPlans: any[]) => {
   return currentPlans.map((plan) => {
     if (plan.id === "trading_bot_1_month") return { ...plan, oldPrice: 550000, discount: plan.price === 0 ? 100 : Math.max(0, Math.round(((550000 - plan.price) / 550000) * 100)) };
@@ -734,7 +787,10 @@ const handleDeleteSub = async (subId: number) => {
     setUserData(u);
     fetchData();
     if (activeTab === "verification") fetchSiteStats();
-    if (activeTab === "pricing") fetchPricing(); // 🔴 اضافه شد
+    if (activeTab === "pricing") {
+      fetchPricing();
+      fetchSubscriptionSalesSettings();
+    } // pricing and sales controls
   }, [router, activeTab]);
   
   const fetchData = async () => {
@@ -2866,6 +2922,38 @@ const handleDeleteSub = async (subId: number) => {
                   <Save className="h-4 w-4" /> {pricingSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
                 </Button>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#0b151f] p-4 sm:p-5">
+              <div className="mb-3">
+                <h3 className="text-sm font-bold text-white">کنترل موقت فروش</h3>
+                <p className="mt-1 text-[10px] leading-5 text-gray-400">این گزینه‌ها فقط خرید عمومی را کنترل می‌کنند؛ اشتراک‌های فعال و دسترسی کاربران فعلی قطع نمی‌شود. تغییر قیمت را می‌توانید با توقف پذیرش مشتری جدید انجام دهید.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
+                  <div>
+                    <p className="text-xs font-semibold text-white">پذیرش مشتری جدید</p>
+                    <p className="mt-1 text-[9px] leading-5 text-gray-500">در حالت توقف، افرادی که سابقه اشتراک پولی ندارند نمی‌توانند خرید اول را ثبت کنند؛ مشتریان قبلی امکان تمدید دارند.</p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
+                    onClick={() => void updateSubscriptionSalesSetting("new_customer_purchases_enabled", !subscriptionSalesSettings.new_customer_purchases_enabled)}
+                    className={subscriptionSalesSettings.new_customer_purchases_enabled ? "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "shrink-0 border-rose-400/25 bg-rose-400/10 text-rose-300"}>
+                    {subscriptionSalesSettings.new_customer_purchases_enabled ? "فعال" : "متوقف"}
+                  </Button>
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
+                  <div>
+                    <p className="text-xs font-semibold text-white">فروش افزونه ربات</p>
+                    <p className="mt-1 text-[9px] leading-5 text-gray-500">در حالت توقف، خرید و افزودن ربات به سفارش جدید غیرفعال می‌شود؛ اشتراک‌های فعال و تمدید دستی مدیر باقی می‌مانند.</p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" disabled={subscriptionSalesLoading}
+                    onClick={() => void updateSubscriptionSalesSetting("bot_addon_sales_enabled", !subscriptionSalesSettings.bot_addon_sales_enabled)}
+                    className={subscriptionSalesSettings.bot_addon_sales_enabled ? "shrink-0 border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "shrink-0 border-rose-400/25 bg-rose-400/10 text-rose-300"}>
+                    {subscriptionSalesSettings.bot_addon_sales_enabled ? "فعال" : "متوقف"}
+                  </Button>
+                </div>
+              </div>
+              {subscriptionSalesLoading && <p className="mt-2 text-[9px] text-slate-500">در حال دریافت یا ذخیره تنظیمات فروش...</p>}
             </div>
 
             <div className="rounded-xl border border-white/5 bg-[#0b151f] p-4 sm:p-6">
