@@ -21,32 +21,42 @@ from services.trading_bot_paper_entry import (
 from services.trading_bot_opportunity_selector import rank_opportunity_candidates
 from services.trading_bot_signal_analytics import load_recent_verified_signal_report
 from services.trading_bot_signal_provider import analyze_bot_symbol
+from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
+from core.nobitex_fetcher import get_nobitex_symbols_map
 
 logger = logging.getLogger(__name__)
 
-_SYMBOLS = {
-    "BTC-USD": "BTCUSDT",
-    "ETH-USD": "ETHUSDT",
-    "SOL-USD": "SOLUSDT",
-    "XRP-USD": "XRPUSDT",
-    "XAUT-USD": "XAUTUSDT",
-    "PAXG-USD": "PAXGUSDT",
-}
-_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
+_DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
 
 
 def _candidate_cache_for_profiles(
     profiles: set[str],
+    symbols_by_profile: dict[str, set[str]] | None = None,
+    timeframes_by_profile: dict[str, set[str]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
+    """Analyze only selected, mapped Nobitex symbols using the canonical engine profile."""
+    symbol_map = {
+        str(market).upper(): str(ticker).upper()
+        for ticker, market in get_nobitex_symbols_map().items()
+        if isinstance(ticker, str) and isinstance(market, str)
+        and market.upper().endswith("USDT") and market.upper() != "PAXGUSDT"
+    }
     cache: dict[str, list[dict[str, Any]]] = {}
     for profile in sorted(profiles):
         candidates: list[dict[str, Any]] = []
-        for ticker, market_symbol in _SYMBOLS.items():
+        selected_symbols = (symbols_by_profile or {}).get(profile) or set(REQUIRED_SYMBOLS)
+        selected_timeframes = (timeframes_by_profile or {}).get(profile) or set(_DEFAULT_TIMEFRAMES)
+        for market_symbol in sorted(selected_symbols):
+            ticker = symbol_map.get(str(market_symbol).upper())
+            if not ticker:
+                continue
             try:
                 result = analyze_bot_symbol(
                     ticker,
-                    timeframes=_TIMEFRAMES,
-                    risk_profile=profile,
+                    timeframes=sorted(selected_timeframes),
+                    # Signal generation is fixed to the canonical aggressive Swing engine;
+                    # user risk profile is applied only by sizing and entry guards.
+                    risk_profile="aggressive",
                     strategy="swing",
                 )
                 rows = result.get("candidates", [])
@@ -59,6 +69,7 @@ def _candidate_cache_for_profiles(
                         and row.get("source") == "nobitex"
                         and row.get("market_type") == "futures"
                         and row.get("execution_authorized") is False
+                        and str(row.get("timeframe") or "") in selected_timeframes
                     ):
                         candidates.append({**row, "market_symbol": market_symbol})
             except Exception as exc:
@@ -102,6 +113,8 @@ def process_paper_auto_entries(
     ).all()
     enabled_sessions: list[tuple[TradingBotPaperSession, dict[str, Any], str, str]] = []
     profiles: set[str] = set()
+    symbols_by_profile: dict[str, set[str]] = {}
+    timeframes_by_profile: dict[str, set[str]] = {}
     rotated_sessions = 0
     for row in sessions:
         stats["sessions_seen"] += 1
@@ -133,12 +146,31 @@ def process_paper_auto_entries(
                 rotated_sessions += 1
                 continue
             profile = str(risk.get("risk_profile") or "conservative").lower()
-            if profile not in {"conservative", "aggressive"}:
+            preferences = config.get("opportunity_preferences")
+            if (
+                profile not in {"conservative", "aggressive"}
+                or not isinstance(preferences, dict)
+                or not isinstance(preferences.get("symbols"), list)
+                or not preferences.get("symbols")
+                or not isinstance(preferences.get("timeframes"), list)
+                or not preferences.get("timeframes")
+                or preferences.get("direction", "both") not in {"long", "short", "both"}
+            ):
                 stats["blocked"] += 1
                 row.updated_at = current
                 db.add(row)
                 rotated_sessions += 1
                 continue
+            selected_symbols = {str(value).upper() for value in preferences["symbols"] if isinstance(value, str)}
+            selected_timeframes = {str(value) for value in preferences["timeframes"] if isinstance(value, str)}
+            if not selected_symbols or not selected_timeframes:
+                stats["blocked"] += 1
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
+                continue
+            symbols_by_profile.setdefault(profile, set()).update(selected_symbols)
+            timeframes_by_profile.setdefault(profile, set()).update(selected_timeframes)
             last_scan = str(config.get("paper_auto_entry_last_scan_at") or "")
             enabled_sessions.append((row, config, profile, last_scan))
             profiles.add(profile)
@@ -185,6 +217,10 @@ def process_paper_auto_entries(
 
     candidate_specific_blocks = {
         "paper_candidate_not_available",
+        "unsupported_paper_market",
+        "paper_symbol_not_selected",
+        "paper_timeframe_not_selected",
+        "paper_direction_not_selected",
         "paper_candidate_failed_historical_screen",
         "paper_candidate_direction_invalid",
         "paper_take_profit_ladder_unavailable",
@@ -211,9 +247,16 @@ def process_paper_auto_entries(
             open_markets = {str(position.symbol).upper() for position in open_rows}
 
             ranked = ranked_by_profile.get(profile, [])
+            preferences = config.get("opportunity_preferences") or {}
+            selected_symbols = {str(value).upper() for value in preferences.get("symbols", []) if isinstance(value, str)}
+            selected_timeframes = {str(value) for value in preferences.get("timeframes", []) if isinstance(value, str)}
+            selected_direction = preferences.get("direction", "both")
             candidates = [
                 candidate for candidate in ranked
-                if str(candidate.get("market_symbol") or "").upper() not in open_markets
+                if str(candidate.get("market_symbol") or "").upper() in selected_symbols
+                and str(candidate.get("timeframe") or "") in selected_timeframes
+                and (selected_direction == "both" or candidate.get("direction") == selected_direction)
+                and str(candidate.get("market_symbol") or "").upper() not in open_markets
             ]
             if not candidates:
                 stats["blocked"] += 1
