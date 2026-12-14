@@ -200,6 +200,8 @@ export default function SubscriptionPage() {
   const [subscriptionStatusLoading, setSubscriptionStatusLoading] = useState(true);
   const [subscriptionStatusError, setSubscriptionStatusError] = useState(false);
   const [botSubscriptionActive, setBotSubscriptionActive] = useState(false);
+  const [botSubscriptionReserved, setBotSubscriptionReserved] = useState(false);
+  const [botSubscriptionStart, setBotSubscriptionStart] = useState<string | null>(null);
   const [botSubscriptionEnd, setBotSubscriptionEnd] = useState<string | null>(null);
   const [freeActivated, setFreeActivated] = useState(false);
   const [includeBotAddon, setIncludeBotAddon] = useState(false);
@@ -313,15 +315,18 @@ export default function SubscriptionPage() {
           setBaseSubscriptionActive(baseActive);
           const bot = payload?.trading_bot_subscription;
           const botActive = bot?.active === true;
+          const botReserved = bot?.status === "reserved";
           setBotSubscriptionActive(botActive);
+          setBotSubscriptionReserved(botReserved);
+          setBotSubscriptionStart(typeof bot?.start_date === "string" ? bot.start_date : null);
           setBotSubscriptionEnd(typeof bot?.end_date === "string" ? bot.end_date : null);
           if (requestedProduct === "trading_bot_1_month") {
-            if (baseActive && !botActive) {
+            if (baseActive && !botActive && !botReserved) {
               setSelectedPlan("trading_bot_1_month");
               setIncludeBotAddon(false);
             } else if (!baseActive) {
               setSelectedPlan(requestedPlan && PLAN_DAYS[requestedPlan] ? requestedPlan : "1_month");
-              setIncludeBotAddon(true);
+              setIncludeBotAddon(!botReserved);
             }
           }
         }).catch(() => setSubscriptionStatusError(true))
@@ -382,6 +387,10 @@ export default function SubscriptionPage() {
     }
     if (selectedPlanData.requiresBaseSubscription && !baseSubscriptionActive) {
       showError("برای فعال‌سازی ربات، ابتدا باید یکی از اشتراک‌های حرفه‌ای تریدمون را تهیه کنید.");
+      return;
+    }
+    if ((selectedPlanData.requiresBaseSubscription || includeBotAddon) && botSubscriptionReserved) {
+      showError("تمدید ربات از قبل رزرو شده است و امکان ثبت سفارش تکراری وجود ندارد.");
       return;
     }
     if (selectedPlanData.requiresBaseSubscription && botSubscriptionActive) {
@@ -819,7 +828,7 @@ export default function SubscriptionPage() {
                     const hasOldPrice =
                       Number(plan.oldPrice) > Number(plan.price);
                     const isBotAddon = Boolean(plan.isAddon);
-                    const isBotLocked = isBotAddon && botSubscriptionActive;
+                    const isBotLocked = isBotAddon && (botSubscriptionActive || botSubscriptionReserved);
 
                     return (
                       <button
@@ -838,7 +847,7 @@ export default function SubscriptionPage() {
                       >
                         {isBotAddon && (
                           <span className="mb-2 flex w-fit items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-extrabold text-emerald-300">
-                            {botSubscriptionActive ? "فعال" : Number(plan.price) === 0 ? "۱۰۰٪ تخفیف · رایگان" : getDiscountPercent(plan) > 0 ? getDiscountPercent(plan) + "٪ تخفیف" : "اشتراک یک‌ماهه"}
+                            {botSubscriptionActive ? "فعال" : botSubscriptionReserved ? "رزرو شده" : Number(plan.price) === 0 ? "۱۰۰٪ تخفیف · رایگان" : getDiscountPercent(plan) > 0 ? getDiscountPercent(plan) + "٪ تخفیف" : "اشتراک یک‌ماهه"}
                           </span>
                         )}
                         {plan.popular && (
