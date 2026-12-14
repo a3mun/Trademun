@@ -423,6 +423,20 @@ def test_auto_worker_filters_to_saved_symbols_timeframes_and_direction(auto_db, 
     assert len(calls) == 1
     assert calls[0]["market_symbol"] == "ETHUSDT"
     assert calls[0]["timeframe"] == "۱ ساعت"
+    from api.models import TradingBotPaperEvent
+    from sqlmodel import select
+    event = auto_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "paper_auto_entry_scan",
+        )
+    ).first()
+    assert event is not None
+    payload = json.loads(event.payload_json)
+    assert payload["candidate_count"] == 1
+    assert payload["screenable_count"] == 4
+    assert payload["created"] is True
+    assert payload["execution_authorized"] is False
 
 
 def test_candidate_cache_uses_supported_mapping_and_canonical_aggressive_engine(monkeypatch):
