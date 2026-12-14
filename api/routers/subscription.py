@@ -120,12 +120,16 @@ async def get_my_subscription(
     ).first()
     bot_sub = bot_sub or bot_latest
     bot_active = bool(
-        bot_sub and bot_sub.status == "active"
-        and (as_utc(bot_sub.start_date) is None or as_utc(bot_sub.start_date) <= now)
-        and as_utc(bot_sub.end_date) is not None and as_utc(bot_sub.end_date) > now
+        user.is_admin or (
+            bot_sub and bot_sub.status == "active"
+            and (as_utc(bot_sub.start_date) is None or as_utc(bot_sub.start_date) <= now)
+            and as_utc(bot_sub.end_date) is not None and as_utc(bot_sub.end_date) > now
+        )
     )
+    bot_status = "admin" if user.is_admin else bot_sub.status if bot_sub else "not_purchased"
     return {
         "ok": True,
+        "is_admin": bool(user.is_admin),
         "subscription": {
             "id": sub.id,
             "plan": sub.plan,
@@ -138,8 +142,9 @@ async def get_my_subscription(
             "plan": BOT_ADDON_PLAN_ID,
             "start_date": bot_sub.start_date.isoformat() if bot_sub and bot_sub.start_date else None,
             "end_date": bot_sub.end_date.isoformat() if bot_sub and bot_sub.end_date else None,
-            "status": bot_sub.status if bot_sub else "not_purchased",
+            "status": bot_status,
             "active": bot_active,
+            "unlimited": bool(user.is_admin),
         },
     }
 
