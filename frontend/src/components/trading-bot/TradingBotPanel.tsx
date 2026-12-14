@@ -907,13 +907,13 @@ export function TradingBotPanel() {
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/risk-settings`, {
         method: "PUT", headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify(paperRiskDraft), cache: "no-store",
+        body: JSON.stringify({ ...paperRiskDraft, allocation_usdt: paperSession.initial_equity }), cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       const normalizedSettings = payload.risk_settings as PaperRiskSettings;
       setPaperRiskSettings(normalizedSettings);
-      setPaperRiskDraft((current) => ({ ...current, max_margin_per_trade_usdt: normalizedSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: normalizedSettings.max_margin_per_trade_pct }));
+      setPaperRiskDraft((current) => ({ ...current, allocation_usdt: normalizedSettings.allocation_usdt, max_margin_per_trade_usdt: normalizedSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: normalizedSettings.max_margin_per_trade_pct }));
       setPaperRiskSettingsPersisted(true);
       setNotice("محدودیت‌های مدیریت ریسک حساب آزمایشی ذخیره شد؛ اجرای خودکار همچنان غیرفعال است.");
       setPaperRiskPreview(null);
@@ -1635,7 +1635,7 @@ export function TradingBotPanel() {
           { id: "dashboard", label: "داشبورد", icon: Wallet },
           { id: "settings", label: "تنظیمات", icon: Settings2 },
           { id: "trading", label: "معاملات آزمایشی", icon: Activity },
-          { id: "main", label: "معاملات اصلی", icon: LockKeyhole },
+          { id: "main", label: "معاملات اسپات", icon: LockKeyhole },
           { id: "reports", label: "گزارش‌ها", icon: FileText },
         ] as const).map((tab) => {
           const Icon = tab.icon;
@@ -1705,9 +1705,9 @@ export function TradingBotPanel() {
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/[0.06] text-amber-200"><LockKeyhole className="h-5 w-5" /></span>
             <div>
-              <h3 id="bot-main-locked-title" className="text-sm font-bold text-white">معاملات اصلی هنوز فعال نیست</h3>
-              <p className="mt-2 text-xs leading-7 text-slate-300">در نسخه فعلی، ربات فقط در حساب آزمایشی تریدمون موقعیت ثبت می‌کند. این بخش تا تکمیل آزمون‌های امنیتی، کنترل ریسک، مجوزهای مستقل و تأیید انتشار قفل می‌ماند.</p>
-              <p className="mt-2 text-[11px] leading-6 text-amber-200/80">موقعیت‌های واقعی حساب نوبیتکس در داشبورد اصلی شما قابل مشاهده‌اند؛ این مرکز فقط برای مدیریت حساب دمو و گزارش‌های ربات است.</p>
+              <h3 id="bot-main-locked-title" className="text-sm font-bold text-white">معاملات اسپات · در حال توسعه</h3>
+              <p className="mt-2 text-xs leading-7 text-slate-300">زیرساخت اسپات به‌صورت مستقل از معاملات تعهدی طراحی می‌شود: کیف‌پول اسپات، سفارش‌ها، پرشدن جزئی، کارمزد، لغو سفارش، دفتر معاملات و محاسبه سود و زیان جداگانه. در این مرحله فقط حساب آزمایشی تعهدی فعال است.</p>
+              <p className="mt-2 text-[11px] leading-6 text-amber-200/80">تا تکمیل مدل سفارش و تطبیق موجودی، این بخش فقط نمای توسعه است؛ هیچ سفارش واقعی اسپات یا تعهدی ارسال نمی‌شود.</p>
             </div>
           </div>
         </section>
@@ -2122,22 +2122,22 @@ export function TradingBotPanel() {
             )}
             {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? (!paperDailyRisk.paper_position_worker_enabled || !paperDailyRisk.paper_auto_entry_worker_enabled ? "اجازه ورود خودکار ذخیره شده، اما تنظیمات Worker محلی فعال نیست؛ در این وضعیت هیچ موقعیت خودکاری ساخته نمی‌شود." : paperDailyRisk.paper_kill_switch_active ? "ورود خودکار روشن است، اما کلید توقف فعال شده و ورودهای جدید متوقف‌اند؛ مدیریت موقعیت‌های باز ادامه دارد." : "ورود خودکار شبیه‌سازی فعال است؛ موقعیت‌های جدید بدون تأیید جداگانه و فقط در دفتر Paper ثبت می‌شوند. برای توقف فوری ورودهای جدید از کلید توقف استفاده کنید. هیچ سفارش واقعی ارسال نمی‌شود.") : "ورود خودکار خاموش است؛ موقعیت‌ها فقط پس از تأیید شما ثبت می‌شوند. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
             {paperSession.status === "active" && (
-              <details data-bot-section="advanced-settings" open={activeBotView === "settings" || !paperRiskSettings || !paperExecutionCosts} className="rounded-xl border border-white/[0.08] bg-[#0b1620]">
-                <summary className="cursor-pointer list-none p-3 text-xs font-bold text-slate-200 marker:hidden">
+              <details data-bot-section="advanced-settings" open={activeBotView === "settings" || !paperRiskSettings || !paperExecutionCosts} className="rounded-xl border border-slate-700/70 bg-[#101923]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-bold text-white transition-colors hover:bg-white/[0.025] marker:hidden">
                   تنظیمات پیشرفته
                   <span className="mr-2 rounded-md border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] px-2 py-1 text-[9px] font-normal text-[#e2c17e]">باز کردن / بستن</span>
                   <span className="mr-2 text-[9px] font-normal text-slate-500">برای شروع، مقادیر اولیه کافی است؛ فقط در صورت نیاز تغییر دهید.</span>
                 </summary>
-                <div className="space-y-3 border-t border-white/[0.06] p-3">
-              <div data-bot-section="risk" className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+                <div className="space-y-4 border-t border-slate-700/60 p-4">
+              <div data-bot-section="risk" className="rounded-xl border border-slate-700/70 bg-[#121e29] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div><h4 id="bot-risk" className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">حداکثر ضریب: محتاطانه ۱ تا ۳ برابر، ریسک‌پذیر ۳ تا ۵ برابر</p><p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "گزارش زیان روزانه به سرویس پایش سرور وابسته است."}</p></div>
-                  {paperRiskSettings && <span className="text-[9px] text-emerald-300">ذخیره‌شده · فقط آزمایشی</span>}
+                  <div className="min-w-0"><h4 id="bot-risk" className="text-sm font-bold text-white">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[10px] leading-5 text-slate-400">سهم مارجین هر موقعیت از سرمایه اولیه محاسبه می‌شود؛ اهرم فقط ارزش اسمی موقعیت را تغییر می‌دهد.</p><p className="mt-1 text-[10px] text-slate-400">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "گزارش زیان روزانه هنوز از سرویس پایش دریافت نشده است."}</p></div>
+                  <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${paperDailyRisk?.paper_auto_entry_enabled ? "border-amber-400/30 bg-amber-400/10 text-amber-200" : "border-sky-400/25 bg-sky-400/[0.07] text-sky-200"}`}>{paperDailyRisk?.paper_auto_entry_enabled ? "حالت خودکار دمو فعال" : "حالت نیمه‌خودکار · تأیید شما لازم است"}</span>
                   <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                   {paperDailyRisk?.paper_auto_entry_enabled ? (
                     <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(false)} disabled={paperAutoEntrySaving} className="h-8 border-red-500/30 bg-red-500/10 px-2 text-[9px] text-red-200">توقف ورود خودکار</Button>
                   ) : paperDailyRisk?.paper_position_worker_enabled && paperDailyRisk?.paper_auto_entry_worker_enabled ? (
-                    <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-8 bg-[#c6a15b] px-2 text-[9px] font-bold text-[#111720]">فعال‌سازی ورود خودکار Paper</Button>
+                    <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-8 bg-[#c6a15b] px-2 text-[9px] font-bold text-[#111720]">فعال‌سازی حالت خودکار دمو</Button>
                   ) : (
                     <span className="rounded-lg border border-white/[0.07] px-2 py-1.5 text-[9px] text-slate-500">ورود خودکار فقط در محیط آزمایشیِ آماده فعال می‌شود</span>
                   )}
@@ -2149,7 +2149,7 @@ export function TradingBotPanel() {
                   <label className="text-[9px] text-slate-400">ضریب مجاز
                     <select value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">{(paperRiskDraft.risk_profile === "conservative" ? [1,2,3] : [3,4,5]).map((v) => <option key={v} value={v}>{v}x</option>)}</select>
                   </label>
-                  <label className="text-[9px] text-slate-400">بودجه قابل استفاده برای معاملات (USDT)<Input value={paperRiskDraft.allocation_usdt} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, allocation_usdt: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[9px] text-slate-500">این بودجه از سرمایه اولیه حساب جدا نیست و نمی‌تواند از آن بیشتر باشد: {paperSession ? displayAmount(paperSession.initial_equity, 4) : "—"} USDT.</span></label>
+                  <div className="rounded-lg border border-slate-700/70 bg-[#0b1520] p-2.5"><p className="text-[9px] text-slate-400">بودجه کل معاملات (USDT)</p><p className="mt-1 font-mono text-sm font-bold text-white" dir="ltr">{paperSession ? displayAmount(paperSession.initial_equity, 4) : "—"}</p><p className="mt-1 text-[9px] leading-5 text-slate-500">کل سرمایه اولیه حساب؛ به‌صورت خودکار مدیریت می‌شود و قابل افزایش نیست.</p></div>
                   <label className="text-[9px] text-slate-400">سهم سرمایه هر معامله (%)<Input value={paperRiskDraft.max_margin_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[9px] text-slate-500">معادل {Number.isFinite(Number(paperRiskDraft.allocation_usdt)) && Number.isFinite(Number(paperRiskDraft.max_margin_per_trade_pct)) ? displayAmount(String(Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100), 4) : "—"} USDT</span></label>
                   <label className="text-[9px] text-slate-400">حداکثر زیان هر معامله (% سرمایه)<Input value={paperRiskDraft.risk_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[9px] text-slate-400">حداکثر زیان روزانه (%)<Input value={paperRiskDraft.max_daily_loss_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_loss_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
@@ -2171,10 +2171,10 @@ export function TradingBotPanel() {
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[9px] text-slate-500">{paperRiskDraftDirty ? "پس از تغییر، تنظیمات را ذخیره کنید تا پیش‌نمایش فعال شود." : "ریسک هر معامله ۰٫۱ تا ۲٪ · زیان روزانه ۰٫۵ تا ۱۰٪ · حداکثر ۵ موقعیت هم‌زمان · حداکثر ۲۰ ورود روزانه؛ بستن موقعیت از سهمیه ورود کم نمی‌کند. مجموع بودجه ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود."}</p><Button type="button" onClick={() => void savePaperRiskSettings()} disabled={paperRiskSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperRiskSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره محدودیت‌ها</Button></div>
                 {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-[10px]"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">مبلغ معامله: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">سرمایه درگیر: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">زیان احتمالی تا حد ضرر: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
               </div>
-            <div data-bot-section="costs" className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+            <div data-bot-section="costs" className="rounded-xl border border-slate-700/70 bg-[#121e29] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 className="text-[11px] font-bold text-slate-200">برآورد هزینه معاملات آزمایشی</h4>
+                  <h4 className="text-sm font-bold text-white">برآورد هزینه معاملات آزمایشی</h4>
                   <p className="mt-1 text-[9px] text-slate-500">مقدار پیش‌فرض کارمزد هر خرید یا فروش ۰٫۱۳٪ است؛ در صورت تفاوت با حساب نوبیتکس، آن را اصلاح کنید.</p>
                 </div>
                 {paperExecutionCosts && <span className="text-[9px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
@@ -2358,7 +2358,7 @@ export function TradingBotPanel() {
                   <p className="mt-1 text-[10px] text-slate-500">بررسی نمادها و بازه‌های زمانی انتخابی شما؛ ثبت هر معامله فقط با تأیید شما و بدون استفاده از پول واقعی انجام می‌شود</p>
                   <p className="mt-1 text-[10px] leading-5 text-slate-400">پس از انتخاب «ثبت در حساب دمو»، سرور شرایط ورود را همان لحظه بررسی می‌کند؛ درخواست در صف انتظار باقی نمی‌ماند. اگر پذیرفته شود موقعیت در فهرست موقعیت‌های ثبت‌شده نمایش داده می‌شود و در صورت رد، علت آن اعلام خواهد شد.</p>
                 </div>
-                <button type="button" onClick={(event) => { event.preventDefault(); void loadPaperOpportunities(); }} disabled={paperOpportunityLoading || paperSession.status !== "active"} className="inline-flex h-8 items-center gap-2 rounded-lg border border-white/10 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="button" onClick={(event) => { event.preventDefault(); void loadPaperOpportunities(); }} disabled={paperOpportunityLoading || paperSession.status !== "active"} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#d6ad60]/40 bg-[#d6ad60]/10 px-4 text-[11px] font-bold text-[#f0d89f] shadow-sm transition-colors hover:bg-[#d6ad60]/15 disabled:cursor-not-allowed disabled:opacity-50">
                   {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                   بررسی فرصت‌ها
                 </button>
