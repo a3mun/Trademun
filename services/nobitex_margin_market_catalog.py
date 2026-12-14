@@ -377,7 +377,10 @@ def validate_margin_leverage(
         result["reason"] = "exceeds_nobitex_max_leverage"
         return result
     market_max = _decimal(market.get("max_leverage"))
-    if market_max is not None and requested > market_max:
+    if market_max is None or market_max <= 0:
+        result["reason"] = "market_leverage_unknown"
+        return result
+    if requested > market_max:
         result["reason"] = "exceeds_nobitex_market_max_leverage"
         return result
     if market.get("user_delegation_verified") is not True:
