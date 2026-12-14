@@ -1067,17 +1067,13 @@ def test_background_scan_opt_in_is_saved_when_worker_is_disabled(monkeypatch):
     assert response.json()["background_scan_enabled"] is True
     assert response.json()["background_scan_worker_enabled"] is False
     assert response.json()["execution_authorized"] is False
-    db.refresh(db.exec(
+    paper = db.exec(
         select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user.id,
             TradingBotPaperSession.status == "active",
         )
-    ).one())
-    assert json.loads(db.exec(
-        select(TradingBotPaperSession).where(
-            TradingBotPaperSession.user_id == user.id,
-            TradingBotPaperSession.status == "active",
-        )
-    ).one().config_json)["opportunity_background_scan_enabled"] is True
+    ).one()
+    db.refresh(paper)
+    assert json.loads(paper.config_json)["opportunity_background_scan_enabled"] is True
     db.close()
     engine.dispose()
