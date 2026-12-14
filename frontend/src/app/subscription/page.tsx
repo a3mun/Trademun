@@ -641,7 +641,7 @@ export default function SubscriptionPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {featureGroups.map((group, index) => {
                 const Icon = group.icon;
 
@@ -929,7 +929,7 @@ export default function SubscriptionPage() {
                     </span>
                   </div>
                   {isBundledSelection && (
-                    <p className="text-[10px] text-emerald-200">اشتراک یک‌ماهه ربات نیز به این سفارش افزوده شده است.</p>
+                    <p className="text-[10px] text-emerald-200">دسترسی دمو ربات هم‌مدت پلن انتخابی به این سفارش افزوده شده است.</p>
                   )}
                 </div>
               )}
