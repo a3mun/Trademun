@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 
 type Market = { symbol: string; ticker: string };
-const CORE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"] as const;
+const CORE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"] as const;
 const MAX_SYMBOLS = 10;
 const MAX_CUSTOM_SYMBOLS = 3;
 
@@ -235,6 +235,7 @@ export function NobitexOpportunityPreferences() {
                     <span className="font-mono text-[10px] text-slate-400" dir="ltr">{customSymbolCount} / {MAX_CUSTOM_SYMBOLS}</span>
                   </div>
                   <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل ADAUSDT" aria-label="جست‌وجوی نمادهای قابل افزودن" dir="ltr" className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
+                  {!marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">برای کوتاه ماندن این بخش، نمادها فقط پس از جست‌وجو نمایش داده می‌شوند.</p>}
                   <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {markets
                       .filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT")
@@ -243,7 +244,7 @@ export function NobitexOpportunityPreferences() {
                         return !query || item.symbol.includes(query) || item.ticker.toUpperCase().includes(query);
                       })
                       .sort((a, b) => Number(preferences.symbols.includes(b.symbol)) - Number(preferences.symbols.includes(a.symbol)) || a.symbol.localeCompare(b.symbol))
-                      .slice(0, marketSearch.trim() ? 32 : 12)
+                      .slice(0, marketSearch.trim() ? 12 : 0)
                       .map((market) => {
                         const checked = preferences.symbols.includes(market.symbol);
                         const customLimitReached = !checked && customSymbolCount >= MAX_CUSTOM_SYMBOLS;
