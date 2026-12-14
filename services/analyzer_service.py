@@ -1086,16 +1086,8 @@ def sparkline(
     if df is None or df.empty:
         return None
     try:
-        # Keep chart candles aligned with the production display contract:
-        # zero-volume intervals are valid for analytics, but should not be
-        # plotted as traded price movements in the signal-card sparkline.
-        if "volume" in df.columns:
-            import pandas as pd
-
-            traded_volume = pd.to_numeric(df["volume"], errors="coerce")
-            df = df.loc[traded_volume > 0]
-            if df.empty:
-                return None
+        # Zero-volume candles are valid no-trade intervals. Keep them in the
+        # signal-card chart so its price series stays aligned with OHLCV analysis.
         close_series = [float(x) for x in df["close"].tail(limit).tolist()]
         if not close_series:
             return None
