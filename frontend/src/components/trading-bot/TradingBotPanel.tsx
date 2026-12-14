@@ -157,6 +157,8 @@ type PaperDailyRiskStatus = {
   daily_loss_pct: string | null;
   paper_kill_switch_active: boolean;
   paper_auto_entry_enabled: boolean;
+  paper_position_worker_enabled: boolean;
+  paper_auto_entry_worker_enabled: boolean;
 };
 
 type PaperExecutionCosts = {
@@ -418,6 +420,10 @@ function errorText(detail: unknown): string {
     position_snapshot_unavailable: "دریافت موقعیت‌های تعهدی از نوبیتکس ناموفق بود؛ دوباره تلاش کنید.",
     nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
     paper_entry_kill_switch_active: "کلید توقف ورودهای آزمایشی فعال است.",
+    paper_position_worker_not_enabled: "مدیر اجرای آزمایشی موقعیت‌ها را در محیط محلی فعال نکرده است.",
+    paper_auto_entry_worker_not_enabled: "Worker ورود خودکار در محیط محلی فعال نیست.",
+    paper_kill_switch_active: "ابتدا کلید توقف ورودهای جدید را بردارید.",
+    paper_auto_entry_prerequisites_invalid: "تنظیمات ریسک، هزینه یا فهرست نمادهای مجاز کامل و معتبر نیست.",
     paper_position_already_open: "برای این نماد یک موقعیت آزمایشی باز دارید؛ ابتدا همان موقعیت را ببندید.",
     paper_position_not_open: "این موقعیت قبلاً بسته شده یا دیگر باز نیست.",
     paper_close_orderbook_depth_unavailable: "برای بستن موقعیت، عمق سفارش کافی در دسترس نیست.",
@@ -795,8 +801,8 @@ export function TradingBotPanel() {
       setConfirmation({ title: active ? "فعال‌سازی ورود خودکار آزمایشی" : "غیرفعال‌سازی ورود خودکار", description: active ? "در صورت فعال بودن تنظیمات لازم در سرور، ربات می‌تواند فرصت‌های معتبر را بدون تأیید جداگانه هر موقعیت در حساب آزمایشی ثبت کند. این گزینه هیچ سفارش واقعی ارسال نمی‌کند و همچنان محدودیت‌های ریسک اعمال می‌شوند." : "ورودهای خودکار جدید غیرفعال می‌شوند؛ مدیریت معاملات آزمایشی باز ادامه دارد.", confirmLabel: active ? "فعال‌سازی ورود خودکار" : "غیرفعال‌سازی", onConfirm: async () => { setConfirmation(null); await setPaperAutoEntry(active, true); } });
       return;
     }
-    if (active && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active)) {
-      setError("برای فعال‌سازی ورود خودکار، اتصال READ، تنظیمات ریسک و فرض هزینه ذخیره‌شده لازم است و کلید توقف باید خاموش باشد.");
+    if (active && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active || !paperDailyRisk?.paper_position_worker_enabled || !paperDailyRisk?.paper_auto_entry_worker_enabled)) {
+      setError("برای فعال‌سازی، اتصال READ، تنظیمات ریسک و هزینه ذخیره‌شده، خاموش‌بودن کلید توقف و فعال‌بودن هر دو Worker محلی لازم است.");
       return;
     }
     setPaperAutoEntrySaving(true);
@@ -2146,7 +2152,7 @@ export function TradingBotPanel() {
                 {paperEquityMode === "wallet_pct" && <p className="mt-2 text-[10px] leading-5 text-slate-400">موجودی فعال تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt, 4) : "—"} USDT</b> · سرمایه آزمایشی جدید: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور موجودی را پیش از ایجاد نشست دوباره می‌خواند.</p>}
               </div>
             )}
-            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار برای این حساب روشن است؛ برای حفظ کنترل دستی، آن را از بخش تنظیمات پیشرفته متوقف کنید. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار در این نسخه غیرفعال است؛ هر موقعیت فقط پس از تأیید شما ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
+            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار شبیه‌سازی فعال است؛ موقعیت‌های جدید بدون تأیید جداگانه و فقط در دفتر Paper ثبت می‌شوند. برای توقف فوری ورودهای جدید از کلید توقف استفاده کنید. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار خاموش است؛ موقعیت‌ها فقط پس از تأیید شما ثبت می‌شوند. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
             {paperSession.status === "active" && (
               <details data-bot-section="advanced-settings" open={!paperRiskSettings || !paperExecutionCosts} className="rounded-xl border border-white/[0.08] bg-[#0b1620]">
                 <summary className="cursor-pointer list-none p-3 text-xs font-bold text-slate-200 marker:hidden">
@@ -2160,9 +2166,11 @@ export function TradingBotPanel() {
                   {paperRiskSettings && <span className="text-[9px] text-emerald-300">ذخیره‌شده · فقط آزمایشی</span>}
                   <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                   {paperDailyRisk?.paper_auto_entry_enabled ? (
-                    <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(false)} disabled={paperAutoEntrySaving} className="h-8 border-red-500/30 bg-red-500/10 px-2 text-[9px] text-red-200">ورود خودکار فعال است · توقف</Button>
+                    <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(false)} disabled={paperAutoEntrySaving} className="h-8 border-red-500/30 bg-red-500/10 px-2 text-[9px] text-red-200">توقف ورود خودکار</Button>
+                  ) : paperDailyRisk?.paper_position_worker_enabled && paperDailyRisk?.paper_auto_entry_worker_enabled ? (
+                    <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-8 bg-[#c6a15b] px-2 text-[9px] font-bold text-[#111720]">فعال‌سازی ورود خودکار Paper</Button>
                   ) : (
-                    <span className="rounded-lg border border-white/[0.07] px-2 py-1.5 text-[9px] text-slate-500">ورود خودکار در این نسخه غیرفعال است</span>
+                    <span className="rounded-lg border border-white/[0.07] px-2 py-1.5 text-[9px] text-slate-500">ورود خودکار فقط در محیط آزمایشیِ آماده فعال می‌شود</span>
                   )}
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
