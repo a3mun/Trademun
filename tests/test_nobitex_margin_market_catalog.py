@@ -328,3 +328,21 @@ def test_explicitly_inactive_pool_blocks_new_leverage_validation_only():
     assert result["valid"] is False
     assert result["reason"] == "liquidity_pool_inactive"
     assert result["execution_authorized"] is False
+
+
+def test_leverage_is_rejected_when_exchange_market_cap_is_unknown():
+    market = {
+        "user_delegation_verified": True,
+        "buy_enabled": True,
+        "sell_enabled": True,
+        "delegation_limits": {
+            "buy": [{"leverage": "2", "limit": "1000"}],
+            "sell": [{"leverage": "2", "limit": "0.1"}],
+        },
+    }
+    result = validate_margin_leverage(
+        market, side="buy", leverage="2", risk_profile="conservative"
+    )
+    assert result["valid"] is False
+    assert result["reason"] == "market_leverage_unknown"
+    assert result["execution_authorized"] is False
