@@ -13,7 +13,8 @@ from core.strategies import get_strategy
 
 # Seven Trademun crypto favourites are pinned for every bot user.
 # PAXG is excluded because Nobitex does not offer it in the target margin market.
-REQUIRED_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT")
+REQUIRED_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT")
+RETIRED_SYMBOLS = frozenset({"TONUSDT"})
 DEFAULT_SYMBOLS = REQUIRED_SYMBOLS
 DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
 MAX_CUSTOM_SYMBOLS = 3
@@ -89,6 +90,7 @@ def validate_opportunity_preferences(
         legacy_extras = [
             str(item).upper() for item in symbols
             if isinstance(item, str) and str(item).upper() not in REQUIRED_SYMBOLS
+            and str(item).upper() not in RETIRED_SYMBOLS
             and str(item).upper() in available
         ][:MAX_CUSTOM_SYMBOLS]
         payload = {**payload, "symbols": [*active_required, *legacy_extras]}
@@ -101,6 +103,8 @@ def validate_opportunity_preferences(
     ):
         raise OpportunityPreferencesError("invalid_selected_symbols")
     normalized_symbols = [item.upper() for item in symbols]
+    if any(item in RETIRED_SYMBOLS for item in normalized_symbols):
+        raise OpportunityPreferencesError("selected_symbol_not_available")
     if any(item not in available for item in normalized_symbols):
         raise OpportunityPreferencesError("selected_symbol_not_available")
     if not set(active_required).issubset(normalized_symbols):
