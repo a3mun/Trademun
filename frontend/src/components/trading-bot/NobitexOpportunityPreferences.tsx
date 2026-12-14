@@ -115,10 +115,6 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
   }, [backgroundScanEnabled, backgroundScanWorkerEnabled, onBackgroundScanStateChange]);
 
   const toggleBackgroundScan = async () => {
-    if (!backgroundScanWorkerEnabled && !backgroundScanEnabled) {
-      setError("سرویس پایش خودکار در این محیط خاموش است؛ ابتدا Worker پایش فرصت‌ها را در سرور فعال کنید.");
-      return;
-    }
     setBackgroundScanSaving(true);
     setError("");
     setNotice("");
@@ -136,7 +132,9 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
       setBackgroundScanLastAt(typeof payload.background_scan_last_scan_at === "string" ? payload.background_scan_last_scan_at : null);
       setBackgroundScanLastStatus(typeof payload.background_scan_last_scan_status === "string" ? payload.background_scan_last_scan_status : null);
       setNotice(nextActive
-        ? "پایش خودکار فرصت‌ها فعال شد؛ چرخه بعدی حداکثر تا 10 دقیقه دیگر اجرا می‌شود. هیچ موقعیتی خودکار ثبت نمی‌شود."
+        ? (payload.background_scan_worker_enabled === true
+          ? "پایش خودکار فرصت‌ها فعال شد؛ چرخه بعدی حداکثر تا 10 دقیقه دیگر اجرا می‌شود. هیچ موقعیتی خودکار ثبت نمی‌شود."
+          : "درخواست پایش ذخیره شد؛ اما Worker سرور خاموش است و تا زمان فعال‌شدن آن اسکن اجرا نمی‌شود.")
         : "پایش خودکار فرصت‌ها متوقف شد.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تغییر وضعیت پایش خودکار انجام نشد.");
@@ -333,12 +331,12 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
                 <p className="text-xs font-bold text-white">پایش خودکار فرصت‌ها</p>
                 <p className="mt-1 text-[11px] leading-5 text-slate-400">هر 10 دقیقه بازار را بررسی می‌کند؛ فقط فرصت را پیدا می‌کند و هیچ موقعیتی ثبت نمی‌کند.</p>
               </div>
-              <button type="button" onClick={() => void toggleBackgroundScan()} disabled={(!backgroundScanWorkerEnabled && !backgroundScanEnabled) || backgroundScanSaving || loading} className={backgroundScanEnabled ? "min-h-9 rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 text-xs font-bold text-emerald-200 disabled:opacity-50" : "min-h-9 rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/10 px-3 text-xs font-bold text-[#e2c17e] disabled:opacity-50"}>
+              <button type="button" onClick={() => void toggleBackgroundScan()} disabled={backgroundScanSaving || loading} className={backgroundScanEnabled ? "min-h-9 rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 text-xs font-bold text-emerald-200 disabled:opacity-50" : "min-h-9 rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/10 px-3 text-xs font-bold text-[#e2c17e] disabled:opacity-50"}>
                 {backgroundScanSaving ? "در حال ذخیره…" : backgroundScanEnabled ? "توقف پایش" : "فعال‌سازی پایش"}
               </button>
             </div>
             <p className="mt-2 text-[10px] leading-5 text-slate-500">
-              {!backgroundScanWorkerEnabled ? (backgroundScanEnabled ? "Worker سرور خاموش است؛ پایش اجرا نمی‌شود. برای پاک‌کردن وضعیت فعال، «توقف پایش» را بزنید." : "سرویس پایش در این محیط خاموش است؛ با روشن‌کردن Worker، این گزینه در دسترس قرار می‌گیرد.") : backgroundScanEnabled ? "پایش فعال است؛ ثبت معامله همچنان فقط با تأیید شما انجام می‌شود." : "پایش خاموش است؛ برای بررسی فوری از دکمه «بررسی فرصت‌ها» استفاده کنید."}
+              {!backgroundScanWorkerEnabled ? (backgroundScanEnabled ? "Worker سرور خاموش است؛ پایش اجرا نمی‌شود. برای پاک‌کردن وضعیت فعال، «توقف پایش» را بزنید." : "Worker سرور خاموش است؛ با روشن‌کردن آن، پایش اجرا می‌شود. می‌توانید درخواست فعال‌سازی را از قبل ذخیره کنید.") : backgroundScanEnabled ? "پایش فعال است؛ ثبت معامله همچنان فقط با تأیید شما انجام می‌شود." : "پایش خاموش است؛ برای بررسی فوری از دکمه «بررسی فرصت‌ها» استفاده کنید."}
               {backgroundScanLastAt ? " · آخرین بررسی: " + new Date(backgroundScanLastAt).toLocaleString("fa-IR-u-nu-latn") : ""}
               {backgroundScanLastStatus ? " · وضعیت: " + (backgroundScanLastStatus === "completed" ? "موفق" : backgroundScanLastStatus === "failed" ? "ناموفق" : backgroundScanLastStatus) : ""}
             </p>
