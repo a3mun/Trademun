@@ -19,7 +19,7 @@ const TradingBotPanel = dynamic(
 );
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-type GateState = "loading" | "guest" | "base_required" | "addon_required" | "ready" | "error";
+type GateState = "loading" | "guest" | "base_required" | "addon_required" | "bot_reserved" | "ready" | "error";
 
 function isActiveSubscription(subscription: any): boolean {
   if (!subscription || subscription.status !== "active" || subscription.plan === "free") return false;
@@ -33,6 +33,7 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
   const [state, setState] = useState<GateState>("loading");
   const [expiry, setExpiry] = useState<string | null>(null);
   const [baseActive, setBaseActive] = useState(false);
+  const [reservedStart, setReservedStart] = useState<string | null>(null);
 
   const checkAccess = useCallback(async () => {
     const token = getToken();
@@ -71,9 +72,15 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
 
       if (botActive) {
         setExpiry(typeof bot.end_date === "string" ? bot.end_date : null);
+        setReservedStart(null);
         setState("ready");
+      } else if (bot?.status === "reserved") {
+        setExpiry(typeof bot.end_date === "string" ? bot.end_date : null);
+        setReservedStart(typeof bot.start_date === "string" ? bot.start_date : null);
+        setState("bot_reserved");
       } else {
         setExpiry(null);
+        setReservedStart(null);
         setState(base ? "addon_required" : "base_required");
       }
     } catch {
@@ -115,11 +122,13 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
   const title = state === "loading" ? "در حال بررسی دسترسی"
     : state === "guest" ? "ورود به مرکز ربات"
     : state === "error" ? "بررسی دسترسی انجام نشد"
+    : state === "bot_reserved" ? "تمدید اشتراک ربات از قبل رزرو شده است"
     : state === "base_required" ? "ابتدا اشتراک حرفه‌ای را فعال کنید"
     : "اشتراک ربات را فعال کنید";
   const description = state === "loading" ? "وضعیت حساب شما در حال بررسی است."
     : state === "guest" ? "برای اتصال حساب نوبیتکس و استفاده از امکانات، ابتدا وارد حساب تریدمون شوید. معرفی ربات و شرایط استفاده را بدون ورود هم می‌توانید ببینید."
     : state === "error" ? "دریافت وضعیت حساب با مشکل روبه‌رو شد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."
+    : state === "bot_reserved" ? "تمدید ربات قبلاً ثبت شده است و امکان ثبت سفارش تکراری وجود ندارد. دسترسی رزروشده از " + (reservedStart ? new Date(reservedStart).toLocaleDateString("fa-IR") : "تاریخ شروع ثبت‌شده") + " فعال می‌شود."
     : state === "base_required" ? "برای شروع، یکی از پلن‌های حرفه‌ای تریدمون را انتخاب کنید و اشتراک یک‌ماهه ربات را به همان سفارش اضافه کنید. مبلغ نهایی هر دو مورد پیش از پرداخت نمایش داده می‌شود."
     : "اشتراک حرفه‌ای شما فعال است. برای ورود به مرکز ربات، اشتراک یک‌ماهه ربات را جداگانه فعال کنید. قیمت نهایی پیش از پرداخت نمایش داده می‌شود.";
 
@@ -134,7 +143,7 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
         {state === "guest" && <Link href="/login?next=%2Ftrading-bot" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">ورود یا ساخت حساب <ArrowLeft className="h-4 w-4" /></Link>}
         {(state === "base_required" || state === "addon_required") && <Link href="/subscription?product=trading_bot_1_month" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">{state === "base_required" ? "انتخاب پلن و فعال‌سازی ربات" : "فعال‌سازی یک‌ماهه ربات"} <ArrowLeft className="h-4 w-4" /></Link>}
         {state === "error" && <button type="button" onClick={() => void checkAccess()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">تلاش دوباره <RefreshCw className="h-4 w-4" /></button>}
-        <Link href="/dashboard" className="inline-flex h-10 items-center rounded-xl border border-white/10 px-5 text-xs font-bold text-slate-200 hover:bg-white/[0.05]">حساب کاربری</Link>
+        <Link href={state === "bot_reserved" ? "/subscription?product=trading_bot_1_month" : "/dashboard"} className="inline-flex h-10 items-center rounded-xl border border-white/10 px-5 text-xs font-bold text-slate-200 hover:bg-white/[0.05]">{state === "bot_reserved" ? "مشاهده وضعیت اشتراک" : "حساب کاربری"}</Link>
       </div>
     </section>
   );
