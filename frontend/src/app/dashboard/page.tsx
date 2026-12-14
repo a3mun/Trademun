@@ -936,7 +936,8 @@ export default function DashboardPage() {
                       </div>
 
                       <div className="w-full sm:w-auto sm:min-w-[130px]">
-                        <Button type="button" onClick={() => { setSwipeDirection(1); setActiveTab("financial"); }} className="h-10 w-full gap-2 bg-[#c6a15b] px-5 text-sm font-bold text-[#030712] shadow-none hover:bg-[#d0ad6c] sm:h-11">
+                        <Link href="/subscription" className="block w-full">
+                        <Button type="button" className="h-10 w-full gap-2 bg-[#c6a15b] px-5 text-sm font-bold text-[#030712] shadow-none hover:bg-[#d0ad6c] sm:h-11">
                           <Zap className="h-4 w-4" />
                           {subStatus.active
                             ? "تمدید اشتراک"
@@ -944,6 +945,7 @@ export default function DashboardPage() {
                             ? "مشاهده اشتراک"
                             : "خرید اشتراک"}
                         </Button>
+                      </Link>
                       </div>
                     </div>
                   </div>
