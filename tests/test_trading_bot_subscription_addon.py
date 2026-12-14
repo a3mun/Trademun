@@ -260,3 +260,25 @@ def test_my_subscription_exposes_a_future_reserved_bot_renewal(monkeypatch):
     assert bot["end_date"] is not None
     db.close()
     engine.dispose()
+
+def test_admin_base_subscription_summary_ignores_bot_addon_rows():
+    from api.routers.admin import _representative_subscription_from_rows
+
+    now = datetime.now(timezone.utc)
+    bot = Subscription(
+        user_id=771,
+        plan="trading_bot_1_month",
+        start_date=now - timedelta(days=1),
+        end_date=now + timedelta(days=29),
+        status="active",
+    )
+    base = Subscription(
+        user_id=771,
+        plan="1_month",
+        start_date=now - timedelta(days=1),
+        end_date=now + timedelta(days=29),
+        status="active",
+    )
+
+    assert _representative_subscription_from_rows([bot], now=now) is None
+    assert _representative_subscription_from_rows([bot, base], now=now).plan == "1_month"
