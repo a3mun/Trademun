@@ -10,11 +10,12 @@ from services.trading_bot_opportunity_preferences import (
 )
 
 
-def market(symbol, *, active=True, gate=True):
+def market(symbol, *, active=True, gate=True, pool_status=None):
     return {
         "symbol": symbol,
         "market_active": active,
         "public_market_gate_passed": gate,
+        "pool_status": pool_status,
     }
 
 
@@ -22,7 +23,7 @@ def test_market_universe_requires_listed_margin_market_and_analyzer_mapping():
     rows = available_nobitex_margin_symbols({
         "markets": [
             market("BTCUSDT"),
-            market("ETHUSDT", gate=False),
+            market("ETHUSDT", gate=False, pool_status="exhausted"),
             market("BTCIRT"),
             market("XRPUSDT", active=False),
             market("PAXGUSDT"),
