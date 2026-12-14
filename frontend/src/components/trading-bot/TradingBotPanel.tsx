@@ -581,6 +581,7 @@ export function TradingBotPanel() {
   const [newOpportunityAlert, setNewOpportunityAlert] = useState<string | null>(null);
   const paperEventSeen = useRef<{ sessionId: number | null; ids: Set<number> }>({ sessionId: null, ids: new Set() });
   const [paperCostEvents, setPaperCostEvents] = useState<PaperCostLedgerEvent[]>([]);
+  const [paperCostEventsLoading, setPaperCostEventsLoading] = useState(false);
   const [paperCostSummary, setPaperCostSummary] = useState<PaperCostLedgerSummary | null>(null);
   const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
   const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
@@ -1086,6 +1087,7 @@ export function TradingBotPanel() {
 
   const loadPaperCostEvents = useCallback(async () => {
     if (!token || !paperSessionId) return;
+    setPaperCostEventsLoading(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSessionId}&limit=50`, {
         headers: authHeaders,
@@ -1097,6 +1099,8 @@ export function TradingBotPanel() {
       setPaperCostSummary(payload.summary && typeof payload.summary === "object" ? payload.summary as PaperCostLedgerSummary : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت دفتر مالی آزمایشی انجام نشد.");
+    } finally {
+      setPaperCostEventsLoading(false);
     }
   }, [token, authHeaders, paperSessionId]);
 
