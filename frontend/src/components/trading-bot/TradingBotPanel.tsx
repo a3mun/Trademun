@@ -1574,7 +1574,11 @@ export function TradingBotPanel() {
               <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">آخرین معاملات آزمایشی</h3>
               <p className="mt-1 text-[10px] text-slate-500">نتایج این بخش فقط در حساب آزمایشی ثبت می‌شوند و با معاملات واقعی صرافی تفاوت دارند.</p>
             </div>
-            <Button type="button" variant="outline" onClick={() => setActiveBotView("trading")} className="h-8 border-white/10 px-3 text-[10px] text-slate-200">مشاهده همه معاملات</Button>
+            <div className="flex items-center gap-2">
+              <span className="text-[9px] text-slate-500">باز: {paperPositions.filter((item) => item.status === "open").length} · بسته: {paperPositions.filter((item) => item.status === "closed").length}</span>
+              <Button type="button" variant="outline" onClick={() => void loadPaperPositions()} disabled={paperPositionsLoading} className="h-8 border-white/10 px-2 text-[10px] text-slate-200">{paperPositionsLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />} تازه‌سازی</Button>
+              <Button type="button" variant="outline" onClick={() => setActiveBotView("trading")} className="h-8 border-white/10 px-3 text-[10px] text-slate-200">مشاهده همه</Button>
+            </div>
           </div>
           {paperPositions.length === 0 ? (
             <p className="rounded-lg border border-dashed border-white/10 p-3 text-[10px] text-slate-500">
