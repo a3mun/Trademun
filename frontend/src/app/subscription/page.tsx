@@ -820,7 +820,6 @@ export default function SubscriptionPage() {
                       Number(plan.oldPrice) > Number(plan.price);
                     const isBotAddon = Boolean(plan.isAddon);
                     const isBotLocked = isBotAddon && (botSubscriptionActive || botSubscriptionReserved || botAddonSalesPaused || newCustomerSalesPaused);
-                    const isPlanSalesLocked = newCustomerSalesPaused || (isBundledSelection && botAddonSalesPaused);
 
                     return (
                       <button
