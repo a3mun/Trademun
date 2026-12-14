@@ -448,8 +448,8 @@ function errorText(detail: unknown): string {
     paper_auto_entry_active_manual_entry_blocked: "ورود خودکار فعال است؛ ابتدا آن را متوقف کنید تا ثبت دستی دوباره فعال شود.",
     paper_auto_entry_no_candidate: "در این چرخه فرصت واجد شرایط مطابق تنظیمات حساب پیدا نشد.",
     paper_bot_subscription_inactive: "اشتراک ربات فعال نیست؛ ورود خودکار برای این حساب متوقف شده است.",
-    paper_position_worker_not_enabled: "مدیر اجرای دمو موقعیت‌ها را در محیط محلی فعال نکرده است.",
-    paper_auto_entry_worker_not_enabled: "Worker ورود خودکار در محیط محلی فعال نیست.",
+    paper_position_worker_not_enabled: "سرویس مدیریت موقعیت‌های دمو در سرور فعال نیست.",
+    paper_auto_entry_worker_not_enabled: "سرویس ورود خودکار دمو در سرور فعال نیست.",
     paper_opportunity_scan_worker_not_enabled: "سرویس پایش خودکار فرصت‌ها در این محیط فعال نیست؛ برای فعال‌سازی باید Worker پایش سرور روشن باشد.",
     paper_kill_switch_active: "ابتدا کلید توقف ورودهای جدید را بردارید.",
     paper_auto_entry_prerequisites_invalid: "تنظیمات ریسک، هزینه یا فهرست نمادهای مجاز کامل و معتبر نیست.",
@@ -931,7 +931,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       await loadPaperDailyRisk();
       setNotice(active
-        ? "ورود خودکار دمو فعال شد؛ اجرای آن به فعال بودن هر دو worker ورود خودکار و مدیریت موقعیت نیاز دارد؛ هیچ سفارش واقعی ثبت نمی‌شود."
+        ? "تنظیم ورود خودکار دمو ذخیره شد؛ ثبت خودکار فقط در صورت فعال‌بودن هر دو سرویس مدیریت موقعیت و ورود خودکار در سرور انجام می‌شود. در غیر این صورت هیچ موقعیت خودکاری ثبت نخواهد شد؛ سفارش واقعی نیز ارسال نمی‌شود."
         : "ورود خودکار دمو غیرفعال شد؛ مدیریت موقعیت‌های باز ادامه دارد.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تغییر وضعیت ورود خودکار انجام نشد.");
@@ -2185,7 +2185,7 @@ export function TradingBotPanel() {
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">7. ورود خودکار</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">ورود خودکار به‌طور پیش‌فرض خاموش است. در صورت فعال‌سازی، ورود دستی تا زمان توقف آن مسدود می‌شود و شرایط اشتراک و محدودیت‌های ریسک همچنان اعمال می‌شوند. اسکن خودکار به‌تنهایی به معنی ثبت معامله نیست.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">ورود خودکار به‌طور پیش‌فرض خاموش است. برای اجرا، باید آن را جداگانه در حساب دمو فعال کنید و هر دو سرویس مدیریت موقعیت و ورود خودکار در سرور روشن باشند. تا آماده‌شدن سرویس‌ها، صرفاً ذخیره این گزینه هیچ موقعیتی ثبت نمی‌کند. در حالت ورود خودکار، ثبت دستی تا زمان توقف آن مسدود می‌شود و محدودیت‌های ریسک برقرار می‌مانند.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">8. معاملات اصلی</h4>
