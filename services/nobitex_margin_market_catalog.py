@@ -376,13 +376,6 @@ def validate_margin_leverage(
     if requested > MAX_NOBITEX_MARGIN_LEVERAGE:
         result["reason"] = "exceeds_nobitex_max_leverage"
         return result
-    market_max = _decimal(market.get("max_leverage"))
-    if market_max is None or market_max <= 0:
-        result["reason"] = "market_leverage_unknown"
-        return result
-    if requested > market_max:
-        result["reason"] = "exceeds_nobitex_market_max_leverage"
-        return result
     if market.get("user_delegation_verified") is not True:
         result["reason"] = "user_delegation_not_verified"
         return result
@@ -391,6 +384,13 @@ def validate_margin_leverage(
         return result
     if market.get("pool_status") == "inactive":
         result["reason"] = "liquidity_pool_inactive"
+        return result
+    market_max = _decimal(market.get("max_leverage"))
+    if market_max is None or market_max <= 0:
+        result["reason"] = "market_leverage_unknown"
+        return result
+    if requested > market_max:
+        result["reason"] = "exceeds_nobitex_market_max_leverage"
         return result
     if not isinstance(side_limits, list):
         result["reason"] = "side_delegation_limits_missing"
