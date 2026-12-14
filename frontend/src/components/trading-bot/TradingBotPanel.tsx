@@ -376,6 +376,19 @@ function errorText(detail: unknown): string {
     paper_risk_settings_required: "ابتدا محدودیت‌های ریسک را در تنظیمات ذخیره کنید.",
     paper_risk_settings_invalid: "تنظیمات مدیریت ریسک معتبر نیستند؛ مقادیر را بررسی کنید.",
     aggregate_open_risk_exceeds_daily_loss_limit: "مجموع ریسک موقعیت‌های هم‌زمان از سقف زیان روزانه بیشتر است؛ ریسک هر معامله یا تعداد موقعیت‌ها را کاهش دهید.",
+    allocation_exceeds_paper_equity: "سرمایه اختصاصی نمی‌تواند از سرمایه اولیه حساب آزمایشی بیشتر باشد. برای افزایش سرمایه اولیه، حساب فعلی را پس از بستن موقعیت‌ها متوقف و حساب تازه‌ای ایجاد کنید.",
+    per_trade_margin_exceeds_allocation: "مارجین هر معامله از سرمایه اختصاصی بیشتر است؛ درصد مارجین را کاهش دهید.",
+    per_trade_margin_pct_out_of_range: "درصد مارجین هر معامله باید بین ۰٫۱ تا ۱۰۰ باشد.",
+    risk_per_trade_out_of_range: "ریسک هر معامله باید بین ۰٫۱ تا ۲ درصد باشد.",
+    daily_loss_limit_out_of_range: "حد زیان روزانه باید بین ۰٫۵ تا ۱۰ درصد باشد.",
+    leverage_outside_risk_profile: "اهرم انتخاب‌شده با پروفایل ریسک سازگار نیست؛ پروفایل یا اهرم را تغییر دهید.",
+    invalid_risk_profile: "پروفایل ریسک معتبر نیست.",
+    invalid_allocation_usdt: "سرمایه اختصاصی باید عددی مثبت و معتبر باشد.",
+    invalid_max_margin_per_trade_pct: "درصد مارجین هر معامله معتبر نیست.",
+    invalid_risk_per_trade_pct: "درصد ریسک هر معامله معتبر نیست.",
+    invalid_max_daily_loss_pct: "درصد حد زیان روزانه معتبر نیست.",
+    invalid_max_leverage: "اهرم انتخاب‌شده معتبر نیست.",
+    invalid_breakeven_stop_setting: "تنظیم انتقال حد ضرر معتبر نیست.",
     concurrent_position_limit_out_of_range: "حداکثر موقعیت هم‌زمان باید بین ۱ تا ۵ باشد.",
     daily_trade_limit_out_of_range: "حداکثر ورود روزانه باید بین ۱ تا ۲۰ باشد.",
     trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک اختصاصی ربات لازم است.",
@@ -2101,7 +2114,7 @@ export function TradingBotPanel() {
                   <label className="text-[9px] text-slate-400">اهرم مجاز
                     <select value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">{(paperRiskDraft.risk_profile === "conservative" ? [1,2,3] : [3,4,5]).map((v) => <option key={v} value={v}>{v}x</option>)}</select>
                   </label>
-                  <label className="text-[9px] text-slate-400">سرمایه اختصاصی (USDT)<Input value={paperRiskDraft.allocation_usdt} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, allocation_usdt: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
+                  <label className="text-[9px] text-slate-400">سرمایه اختصاصی (USDT)<Input value={paperRiskDraft.allocation_usdt} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, allocation_usdt: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[9px] text-slate-500">این مبلغ بخشی از سرمایه اولیه است و نمی‌تواند از آن بیشتر باشد: {paperSession ? displayAmount(paperSession.initial_equity, 4) : "—"} USDT.</span></label>
                   <label className="text-[9px] text-slate-400">مارجین هر معامله (% سرمایه اختصاصی)<Input value={paperRiskDraft.max_margin_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[9px] text-slate-500">معادل {Number.isFinite(Number(paperRiskDraft.allocation_usdt)) && Number.isFinite(Number(paperRiskDraft.max_margin_per_trade_pct)) ? displayAmount(String(Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100), 4) : "—"} USDT</span></label>
                   <label className="text-[9px] text-slate-400">بودجه زیان تا حد ضرر هر معامله (% سرمایه حساب)<Input value={paperRiskDraft.risk_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[9px] text-slate-400">حد زیان روزانه (%)<Input value={paperRiskDraft.max_daily_loss_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_loss_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
