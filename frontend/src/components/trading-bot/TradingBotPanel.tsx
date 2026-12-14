@@ -2114,7 +2114,7 @@ export function TradingBotPanel() {
                 {paperEquityMode === "wallet_pct" && <p className="mt-2 text-[10px] leading-5 text-slate-400">موجودی فعال تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt, 4) : "—"} USDT</b> · سرمایه آزمایشی جدید: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور موجودی را پیش از ایجاد نشست دوباره می‌خواند.</p>}
               </div>
             )}
-            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار آزمایشی با تنظیمات ذخیره‌شده فعال است؛ اجرای آن به فعال بودن سرویس مدیریت خودکار در سرور وابسته است. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار در این نسخه غیرفعال است؛ هر موقعیت فقط پس از تأیید شما ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
+            {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار برای این حساب روشن است؛ برای حفظ کنترل دستی، آن را از بخش تنظیمات پیشرفته متوقف کنید. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار در این نسخه غیرفعال است؛ هر موقعیت فقط پس از تأیید شما ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
             {paperSession.status === "active" && (
               <details data-bot-section="advanced-settings" open={!paperRiskSettings || !paperExecutionCosts} className="rounded-xl border border-white/[0.08] bg-[#0b1620]">
                 <summary className="cursor-pointer list-none p-3 text-xs font-bold text-slate-200 marker:hidden">
@@ -2236,7 +2236,7 @@ export function TradingBotPanel() {
                 <ShieldCheck className="h-4 w-4 shrink-0 text-amber-200" />
                 <p className="text-[9px] leading-5 text-amber-100/80">
                   {paperCostSummary?.reconciliation_required
-                    ? "هزینه‌های دارای مرجع ثبت شده‌اند؛ تطبیق با گردش واقعی صرافی پیش از ورود به PnL الزامی است."
+                    ? "هزینه‌های ثبت‌شده باید پیش از محاسبه سود و زیان نهایی با گردش واقعی صرافی تطبیق داده شوند."
                     : "هنوز هزینه‌ای با مرجع مستقل ثبت نشده؛ نرخ تمدید و سهم استخر به‌صورت تخمینی از سود کسر نمی‌شوند."}
                 </p>
               </div>
@@ -2244,19 +2244,19 @@ export function TradingBotPanel() {
                 {paperCostEventsLoading && paperCostEvents.length === 0
                   ? <div className="flex items-center gap-2 py-3 text-[10px] text-slate-400"><Loader2 className="h-3.5 w-3.5 animate-spin" /> دریافت دفتر مالی...</div>
                   : paperCostEvents.length === 0
-                    ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-[10px] text-slate-500">دفتر آماده ثبت است؛ هنوز snapshot هزینه یا رویداد مالی برای این نشست دریافت نشده است.</p>
+                    ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-[10px] text-slate-500">هنوز هزینه‌ای برای این حساب ثبت نشده است.</p>
                     : paperCostEvents.map((event) => (
                       <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-[10px] font-semibold text-slate-200">
-                            {event.event_kind === "evidence_snapshot" ? "Snapshot شواهد" : "هزینه دارای مرجع"}
-                            <span className="mr-2 text-slate-400">{event.cost_type.replace(/_/g, " ")}</span>
+                            {event.event_kind === "evidence_snapshot" ? "ثبت وضعیت هزینه‌ها" : "هزینه دارای مرجع"}
+                            <span className="mr-2 text-slate-400">{event.event_kind === "evidence_snapshot" ? "بررسی وضعیت" : "جزئیات هزینه"}</span>
                           </p>
                           <p className="mt-0.5 break-all text-[9px] text-slate-500">
                             {event.amount && event.currency ? <span className="font-mono text-amber-100" dir="ltr">{displayAmount(event.amount, 8)} {event.currency} · </span> : null}
-                            منبع: {event.source}
+                            ثبت‌شده در تریدمون
                             {event.verification_reference ? ` · مرجع: ${event.verification_reference}` : ""}
-                            {event.position_id ? ` · موقعیت #${event.position_id}` : ""}
+                            
                           </p>
                         </div>
                         <time className="font-mono text-[9px] text-slate-500" dir="ltr">{event.observed_at ? new Date(event.observed_at).toLocaleString("fa-IR") : "—"}</time>
@@ -2268,7 +2268,7 @@ export function TradingBotPanel() {
             <div data-bot-section="events" className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div>
-                  <h4 className="text-[11px] font-bold text-slate-200">دفتر رویدادهای ربات</h4>
+                  <h4 className="text-[11px] font-bold text-slate-200">سوابق فعالیت ربات</h4>
                   <p className="mt-1 text-[9px] text-slate-500">سوابق فعالیت ربات؛ به‌روزرسانی خودکار هر ۱۵ ثانیه</p>
                 </div>
                 <Button type="button" variant="ghost" onClick={() => void loadPaperEvents()} disabled={paperEventsLoading} className="h-7 px-2 text-[9px] text-slate-300">
@@ -2318,7 +2318,7 @@ export function TradingBotPanel() {
                       const blockedReasons = Array.isArray(payload.screening_reasons ?? payload.blocked_reasons)
                         ? ((payload.screening_reasons ?? payload.blocked_reasons) as unknown[]).filter((item): item is string => typeof item === "string").slice(0, 5)
                         : [];
-                      const title = event.event_type === "candle_update" ? "به‌روزرسانی کندل"
+                      const title = event.event_type === "candle_update" ? "به‌روزرسانی قیمت"
                         : event.event_type === "paper_entry" ? "ورود آزمایشی"
                         : event.event_type === "paper_manual_close" ? "بستن دستی آزمایشی"
                         : event.event_type === "opportunity_scan" ? "بررسی فرصت‌های بازار"
@@ -2329,7 +2329,7 @@ export function TradingBotPanel() {
                         : event.event_type === "worker_error" ? "خطا در بررسی خودکار"
                         : event.event_type === "worker_blocked" ? "توقف ایمن بررسی"
                         : event.event_type === "risk_settings_updated" ? "تغییر تنظیمات ریسک"
-                        : event.event_type === "paper_auto_entry_toggled" ? "تغییر ورود خودکار آزمایشی"
+                        : event.event_type === "paper_auto_entry_toggled" ? "تغییر ورود خودکار"
                         : event.event_type === "paper_kill_switch_toggled" ? "تغییر توقف ورودهای جدید"
                         : event.event_type === "paper_session_started" ? "شروع حساب آزمایشی"
                         : event.event_type === "paper_session_stopped" ? "توقف حساب آزمایشی"
@@ -2338,7 +2338,7 @@ export function TradingBotPanel() {
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-[10px] font-semibold text-slate-200">{title}{symbol ? <span className="mr-2 font-mono text-slate-400" dir="ltr">{symbol}</span> : null}</p>
-                            <p className="mt-0.5 text-[9px] text-slate-500">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "لانگ" : candidate.direction === "short" ? "شورت" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · امتیاز تحلیل ${candidate.confidence}` : ""}{fills !== null ? ` · ${fills} معامله آزمایشی` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{maxPositions !== null ? ` · سقف موقعیت: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محتاطانه" : "ریسک‌پذیر"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · اهرم: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · انتقال حد ضرر پس از هدف اول: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
+                            <p className="mt-0.5 text-[9px] text-slate-500">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "لانگ" : candidate.direction === "short" ? "شورت" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · امتیاز تحلیل ${candidate.confidence}٪` : ""}{fills !== null ? ` · ${fills} معامله آزمایشی` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{maxPositions !== null ? ` · حداکثر معاملات باز: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محتاطانه" : "ریسک‌پذیر"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · ضریب: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · انتقال حد ضرر پس از هدف اول: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
                           </div>
                           <time className="font-mono text-[9px] text-slate-500" dir="ltr">{event.created_at ? new Date(event.created_at).toLocaleString("fa-IR") : "—"}</time>
                         </div>
