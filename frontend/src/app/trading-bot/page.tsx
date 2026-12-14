@@ -7,7 +7,7 @@ import { TradingBotPageExperience } from "@/components/trading-bot/TradingBotPag
 
 const SITE_URL = "https://trademun.ir";
 const PAGE_URL = `${SITE_URL}/trading-bot`;
-const PAGE_DESCRIPTION = "با ربات معامله‌گر تریدمون، فرصت‌های بازار تعهدی نوبیتکس را با موتور تحلیل تریدمون بررسی کنید؛ مدیریت ریسک، معاملات آزمایشی و گزارش شفاف، بدون ارسال سفارش واقعی در نسخه فعلی.";
+const PAGE_DESCRIPTION = "فرصت‌های معاملاتی نوبیتکس را با تحلیل‌های تریدمون پیدا و بررسی کنید؛ موجودی و موقعیت‌ها را ببینید و نتیجه را ابتدا با سرمایه فرضی بسنجید. در نسخه فعلی ربات هیچ سفارش واقعی ثبت نمی‌کند.";
 
 export const metadata: Metadata = {
   title: "ربات معامله‌گر نوبیتکس | پایش هوشمند و مدیریت ریسک",
@@ -48,9 +48,9 @@ const structuredData = {
 };
 
 const features = [
-  { icon: Activity, title: "تحلیل بر پایه موتور تریدمون", copy: "فرصت‌ها با همان موتور تحلیل و قواعد تأیید سیگنال تریدمون بررسی می‌شوند؛ ربات سیگنال مستقل و موازی تولید نمی‌کند." },
-  { icon: Wallet, title: "مدیریت ریسک و حساب آزمایشی", copy: "پیش از هر تصمیم، سرمایه، اندازه موقعیت، هزینه‌ها و محدودیت زیان را در حساب آزمایشی بررسی کنید." },
-  { icon: ShieldCheck, title: "کنترل و ثبت رویدادها", copy: "اتصال نوبیتکس با حداقل مجوز لازم انجام می‌شود و رویدادهای اسکن و معاملات آزمایشی برای بررسی بعدی ثبت می‌شوند." },
+  { icon: Activity, title: "فرصت‌ها از تحلیل تریدمون", copy: "ربات از همان تحلیل‌ها و سیگنال‌های تریدمون استفاده می‌کند؛ سیگنال جداگانه و متفاوتی نمی‌سازد." },
+  { icon: Wallet, title: "تمرین با سرمایه فرضی", copy: "پیش از استفاده از پول واقعی، نتیجه ورود و خروج، هزینه‌ها و سود یا زیان احتمالی را در حساب آزمایشی ببینید." },
+  { icon: ShieldCheck, title: "اتصال محدود و قابل بررسی", copy: "اتصال فقط برای مشاهده اطلاعات حساب است. سابقه بررسی‌ها و نتیجه معاملات آزمایشی در تریدمون ثبت می‌شود." },
 ];
 
 export default function TradingBotPage() {
@@ -75,12 +75,12 @@ export default function TradingBotPage() {
             <div className="rounded-2xl border border-[#d6ad60]/15 bg-[#07111b]/75 p-4 sm:p-5">
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] text-[#e2c17e]"><Bot className="h-6 w-6" /></span>
-                <div><p className="text-sm font-bold text-white">مرکز کنترل مستقل</p><p className="mt-1 text-[10px] text-slate-400">ویژه پایش بازار تعهدی نوبیتکس</p></div>
+                <div><p className="text-sm font-bold text-white">همه‌چیز در یک صفحه</p><p className="mt-1 text-[10px] text-slate-400">ویژه بررسی فرصت‌های نوبیتکس</p></div>
               </div>
               <div className="mt-4 space-y-2 text-[11px] leading-6 text-slate-300">
                 <p className="flex items-start gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-emerald-300" /> در نسخه فعلی، معاملات فقط به‌صورت آزمایشی ثبت می‌شوند.</p>
                 <p className="flex items-start gap-2"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#e2c17e]" /> سفارش واقعی و برداشت خارجی غیرفعال‌اند.</p>
-                <p className="flex items-start gap-2"><Activity className="mt-1 h-4 w-4 shrink-0 text-sky-300" /> برای استفاده، اشتراک حرفه‌ای و اشتراک ربات لازم است؛ در صفحه اشتراک می‌توانید هر دو را با هم انتخاب کنید.</p>
+                <p className="flex items-start gap-2"><Activity className="mt-1 h-4 w-4 shrink-0 text-sky-300" /> برای شروع، پلن حرفه‌ای و اشتراک یک‌ماهه ربات لازم است؛ اگر پلن حرفه‌ای دارید، ربات را جداگانه فعال می‌کنید.</p>
               </div>
             </div>
           </div>
@@ -101,8 +101,8 @@ export default function TradingBotPage() {
           <h2 className="text-base font-black text-white">فرایند استفاده از ربات</h2>
           <ol className="mt-3 grid gap-3 text-xs leading-7 text-slate-300 sm:grid-cols-3">
             <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۱. ورود و اشتراک</b><p className="mt-1 text-slate-400">اگر اشتراک حرفه‌ای ندارید، یکی از پلن‌ها را انتخاب کنید و ربات را به همان سفارش اضافه کنید؛ اگر دارید، ربات را جداگانه انتخاب کنید. قیمت و تخفیف به‌روز اشتراک ربات در صفحه اشتراک نمایش داده می‌شود.</p></li>
-            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">حساب نوبیتکس را با دسترسی محدود به مشاهده موجودی و موقعیت‌ها متصل کنید؛ ربات اجازه برداشت وجه ندارد.</p></li>
-            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۳. پایش و ارزیابی</b><p className="mt-1 text-slate-400">نمادها و میزان ریسک را انتخاب کنید و نتیجه معاملات آزمایشی را ببینید.</p></li>
+            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۲. اتصال امن نوبیتکس</b><p className="mt-1 text-slate-400">حساب را فقط برای مشاهده موجودی و موقعیت‌ها متصل کنید؛ ربات به برداشت وجه یا ثبت سفارش واقعی دسترسی ندارد.</p></li>
+            <li className="rounded-xl bg-white/[0.025] p-3"><b className="text-[#e2c17e]">۳. پایش و ارزیابی</b><p className="mt-1 text-slate-400">نمادهای موردنظر را انتخاب کنید و نتیجه ورود و خروج‌های آزمایشی را ببینید.</p></li>
           </ol>
           <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-6 text-amber-100/70">هشدار ریسک: این ابزار توصیه مالی یا تضمین سود نیست. معاملات تعهدی پرریسک‌اند و ممکن است باعث از دست رفتن بخشی یا تمام سرمایه شوند. در این نسخه فقط حساب آزمایشی فعال است و هیچ سفارش واقعی از ربات ارسال نمی‌شود.</p>
         </section>
