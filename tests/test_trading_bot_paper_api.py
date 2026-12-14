@@ -15,7 +15,7 @@ def allow_requests(monkeypatch):
 
 def mock_default_margin_universe(monkeypatch):
     from api.routers import trading_bot
-    symbols = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT", "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT")
+    symbols = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT")
     monkeypatch.setattr(
         trading_bot,
         "fetch_public_margin_market_catalog",
@@ -224,7 +224,7 @@ def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
     response = client.get("/trading-bot/paper/opportunities")
     assert response.status_code == 200
     payload = response.json()
-    assert len(calls) == 7
+    assert len(calls) == 6
     assert payload["candidate_count"] == 1
     assert payload["screenable_count"] == 1
     assert payload["ranked_candidates"][0]["ticker"] == "BTC-USD"
@@ -275,20 +275,20 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     initial = client.get("/trading-bot/paper/opportunity-preferences")
     assert initial.status_code == 200
     assert initial.json()["preferences"]["mode"] == "paper"
-    assert initial.json()["required_symbols"] == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"]
+    assert initial.json()["required_symbols"] == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"]
     assert initial.json()["maximum_custom_symbols"] == 3
-    assert initial.json()["maximum_selected_symbols"] == 10
+    assert initial.json()["maximum_selected_symbols"] == 9
     assert initial.json()["background_scan_worker_enabled"] is False
     assert initial.json()["background_scan_last_scan_at"] is None
     assert initial.json()["background_scan_last_scan_status"] is None
     assert initial.json()["preferences"]["symbols"] == [
-        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"
+        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"
     ]
 
     saved = client.put(
         "/trading-bot/paper/opportunity-preferences",
         json={
-            "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT", "XAUTUSDT", "ADAUSDT", "AVAXUSDT"],
+            "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT", "ADAUSDT", "AVAXUSDT"],
             "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
             "direction": "short",
         },
@@ -307,7 +307,7 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     invalid = client.put(
         "/trading-bot/paper/opportunity-preferences",
         json={
-            "symbols": ["BTCUSDT", "NOT-A-MARKETUSDT"],
+            "symbols": ["BTCUSDT", "TONUSDT"],
             "timeframes": ["۱۵ دقیقه"],
             "direction": "both",
         },
@@ -333,7 +333,7 @@ def test_paper_opportunities_isolates_per_symbol_analysis_errors(monkeypatch):
     assert response.status_code == 200
     payload = response.json()
     assert payload["candidate_count"] == 0
-    assert len(payload["analysis_errors"]) == 7
+    assert len(payload["analysis_errors"]) == 6
     assert {item["symbol"] for item in payload["analysis_errors"]} == {
         "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"
     }
