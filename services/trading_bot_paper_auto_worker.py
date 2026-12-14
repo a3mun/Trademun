@@ -194,7 +194,9 @@ def process_paper_auto_entries(
     if not enabled_sessions:
         return stats
 
-    candidates_by_profile = _candidate_cache_for_profiles(profiles)
+    candidates_by_profile = _candidate_cache_for_profiles(
+        profiles, symbols_by_profile, timeframes_by_profile
+    )
     try:
         evidence = load_recent_verified_signal_report(
             db, sample_size=500, min_group_samples=20
