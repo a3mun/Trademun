@@ -208,6 +208,7 @@ export function Header() {
     setIsLoggedIn(false);
     setUserData(null);
     setSubData(null);
+    setBotSubData(null);
     setIsAccountOpen(false);
 
     router.push("/login");
