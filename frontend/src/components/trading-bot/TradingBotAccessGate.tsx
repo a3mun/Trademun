@@ -125,7 +125,7 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
     : state === "error" ? "بررسی دسترسی انجام نشد"
     : state === "bot_reserved" ? "تمدید اشتراک ربات از قبل رزرو شده است"
     : state === "base_required" ? "ابتدا اشتراک حرفه‌ای را فعال کنید"
-    : "اشتراک ربات را فعال کنید";
+    : "دسترسی نسخه دمو را فعال کنید";
   const description = state === "loading" ? "وضعیت حساب شما در حال بررسی است."
     : state === "guest" ? "برای اتصال حساب نوبیتکس و استفاده از امکانات، ابتدا وارد حساب تریدمون شوید. معرفی ربات و شرایط استفاده را بدون ورود هم می‌توانید ببینید."
     : state === "error" ? "دریافت وضعیت حساب با مشکل روبه‌رو شد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."
@@ -142,7 +142,7 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
       <p className="mx-auto mt-2 max-w-xl text-xs leading-7 text-slate-400">{description}</p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         {state === "guest" && <Link href="/login?next=%2Ftrading-bot" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">ورود یا ساخت حساب <ArrowLeft className="h-4 w-4" /></Link>}
-        {(state === "base_required" || state === "addon_required") && <Link href="/subscription?product=trading_bot_1_month" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">{state === "base_required" ? "انتخاب پلن و فعال‌سازی ربات" : "فعال‌سازی نسخه دمو · ۳۰ روز"} <ArrowLeft className="h-4 w-4" /></Link>}
+        {(state === "base_required" || state === "addon_required") && <Link href="/subscription?product=trading_bot_1_month" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">{state === "base_required" ? "انتخاب پلن و فعال‌سازی نسخه دمو" : "فعال‌سازی نسخه دمو · ۳۰ روز"} <ArrowLeft className="h-4 w-4" /></Link>}
         {state === "error" && <button type="button" onClick={() => void checkAccess()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">تلاش دوباره <RefreshCw className="h-4 w-4" /></button>}
         <Link href={state === "bot_reserved" ? "/subscription?product=trading_bot_1_month" : "/dashboard"} className="inline-flex h-10 items-center rounded-xl border border-white/10 px-5 text-xs font-bold text-slate-200 hover:bg-white/[0.05]">{state === "bot_reserved" ? "مشاهده وضعیت اشتراک" : "حساب کاربری"}</Link>
       </div>
