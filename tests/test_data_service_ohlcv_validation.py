@@ -18,21 +18,21 @@ def _ohlcv(volumes):
     return pd.DataFrame(rows, index=index)
 
 
-def test_zero_volume_candle_is_preserved_for_no_trade_interval():
+def test_zero_volume_candle_is_excluded_from_analysis_like_main():
     frame = _ohlcv([1.0, 0.0, 2.0])
 
     result = _validate_ohlcv(frame, "15m", "nobitex")
 
     assert result is not None
-    assert len(result) == 3
-    assert result["volume"].tolist() == [1.0, 0.0, 2.0]
+    assert len(result) == 2
+    assert result["volume"].tolist() == [1.0, 2.0]
 
 
-def test_negative_and_missing_volume_are_removed_but_zero_is_valid():
-    frame = _ohlcv([0.0, -1.0, None])
+def test_negative_zero_and_missing_volume_are_excluded():
+    frame = _ohlcv([0.0, -1.0, None, 2.0])
 
     result = _validate_ohlcv(frame, "15m", "nobitex")
 
     assert result is not None
     assert len(result) == 1
-    assert result["volume"].tolist() == [0.0]
+    assert result["volume"].tolist() == [2.0]
