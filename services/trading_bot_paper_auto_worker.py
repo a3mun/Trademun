@@ -13,7 +13,7 @@ from typing import Any
 
 from sqlmodel import Session, select
 
-from api.models import TradingBotPaperPosition, TradingBotPaperSession, User
+from api.models import TradingBotPaperEvent, TradingBotPaperPosition, TradingBotPaperSession, User
 from services.trading_bot_paper_entry import (
     PaperEntryError,
     create_confirmed_paper_entry,
@@ -21,6 +21,7 @@ from services.trading_bot_paper_entry import (
 from services.trading_bot_opportunity_selector import rank_opportunity_candidates
 from services.trading_bot_signal_analytics import load_recent_verified_signal_report
 from services.trading_bot_signal_provider import analyze_bot_symbol
+from services.subscription_service import get_current_bot_subscription
 from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
 from core.nobitex_fetcher import get_nobitex_symbols_map
 
@@ -120,6 +121,36 @@ def process_paper_auto_entries(
         stats["sessions_seen"] += 1
         try:
             config = json.loads(row.config_json or "{}")
+            user = db.get(User, row.user_id)
+            if user is None or not user.is_active:
+                stats["blocked"] += 1
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
+                continue
+            if not user.is_admin and get_current_bot_subscription(db, user.id, current) is None:
+                if isinstance(config, dict) and config.get("paper_auto_entry_enabled") is True:
+                    config["paper_auto_entry_enabled"] = False
+                    config["paper_auto_entry_disabled_reason"] = "bot_subscription_inactive"
+                    row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+                    db.add(TradingBotPaperEvent(
+                        user_id=row.user_id,
+                        session_id=row.id,
+                        position_id=None,
+                        event_key=f"paper-auto-entry-entitlement:{row.id}",
+                        event_type="paper_auto_entry_disabled",
+                        payload_json=json.dumps({
+                            "reason": "bot_subscription_inactive",
+                            "execution_authorized": False,
+                        }, separators=(",", ":"), sort_keys=True),
+                        created_at=current,
+                    ))
+                    db.commit()
+                stats["blocked"] += 1
+                row.updated_at = current
+                db.add(row)
+                rotated_sessions += 1
+                continue
             if not isinstance(config, dict) or config.get("paper_auto_entry_enabled") is not True:
                 # Rotate disabled sessions too, otherwise the first 500 rows
                 # can permanently hide eligible sessions with higher IDs.
