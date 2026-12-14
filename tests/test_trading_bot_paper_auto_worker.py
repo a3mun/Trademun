@@ -18,8 +18,8 @@ def auto_db():
     )
     SQLModel.metadata.create_all(engine)
     with Session(engine) as db:
-        db.add(User(id=931, phone="09120000931", is_active=True))
-        db.add(User(id=932, phone="09120000932", is_active=True))
+        db.add(User(id=931, phone="09120000931", is_active=True, is_admin=True))
+        db.add(User(id=932, phone="09120000932", is_active=True, is_admin=True))
         db.commit()
         yield db
     engine.dispose()
@@ -447,3 +447,32 @@ def test_candidate_cache_uses_supported_mapping_and_canonical_aggressive_engine(
     assert all(kwargs["risk_profile"] == "aggressive" for _, kwargs in calls)
     assert all(kwargs["strategy"] == "swing" for _, kwargs in calls)
     assert {row["market_symbol"] for row in result["conservative"]} == {"BTCUSDT", "BNBUSDT"}
+
+
+def test_auto_worker_disables_opt_in_when_bot_subscription_is_inactive(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+    from api.models import TradingBotPaperEvent
+    from sqlmodel import select
+    auto_db.add(User(id=933, phone="09120000933", is_active=True, is_admin=False))
+    auto_db.commit()
+    paper = create_paper_session(
+        auto_db, user_id=933, initial_equity="1000", config=_config(True)
+    )
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles, *_args: pytest.fail("expired entitlement must block before analysis"),
+    )
+    stats = process_paper_auto_entries(
+        auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    )
+    auto_db.refresh(paper)
+    assert stats["blocked"] == 1
+    assert json.loads(paper.config_json)["paper_auto_entry_enabled"] is False
+    event = auto_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "paper_auto_entry_disabled",
+        )
+    ).first()
+    assert event is not None
+    assert json.loads(event.payload_json)["reason"] == "bot_subscription_inactive"
