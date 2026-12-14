@@ -644,6 +644,8 @@ def get_margin_market_capabilities(
         "quote_currency": catalog.get("quote_currency", "USDT"),
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "markets": result,
+        "pools": catalog.get("pools", []),
+        "active_pools_count": catalog.get("active_pools_count", 0),
         "execution_authorized": False,
     }
 
