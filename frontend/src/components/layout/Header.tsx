@@ -333,7 +333,7 @@ export function Header() {
                           ) : (
                             <p className="mt-1 flex items-center gap-1 text-[9px] text-red-400/80">
                               <Clock className="h-3 w-3" />
-                              اشتراک حرفه‌ای فعال ندارید
+                              برای بررسی دسترسی ربات، وارد مرکز ربات شوید
                             </p>
                           )}
 
