@@ -379,3 +379,35 @@ def test_confirmed_paper_entry_blocks_manual_entry_when_auto_mode_is_enabled(ent
             leverage=2,
             idempotency_key="manual-entry-blocked-001",
         )
+
+
+def test_auto_paper_entry_rechecks_bot_entitlement(entry_db, monkeypatch):
+    import services.trading_bot_paper_entry as entry
+    paper = create_paper_session(
+        entry_db,
+        user_id=911,
+        initial_equity="1000",
+        config=_config(
+            paper_auto_entry_enabled=True,
+            opportunity_preferences={
+                "symbols": ["BTCUSDT"],
+                "timeframes": ["۱۵ دقیقه"],
+                "direction": "both",
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        entry,
+        "analyze_bot_symbol",
+        lambda *args, **kwargs: pytest.fail("entitlement must be checked before analysis"),
+    )
+    with pytest.raises(PaperEntryError, match="paper_bot_subscription_inactive"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="auto-entry-entitlement-0001",
+            auto_entry=True,
+        )
