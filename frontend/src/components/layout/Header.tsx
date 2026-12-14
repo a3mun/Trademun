@@ -113,7 +113,7 @@ export function Header() {
       setBotSubData(payload?.trading_bot_subscription ?? null);
       setAccountLoaded(true);
     }).catch(() => {
-      setBotSubData(null);
+      setBotSubData({ status: "unavailable" });
       setAccountLoaded(true);
     });
   }, [apiUrl]);
@@ -361,11 +361,13 @@ export function Header() {
                           {!user.is_admin && accountLoaded && (
                             <p className={`mt-1 flex items-center gap-1 text-[9px] ${botSubscriptionActive ? "text-emerald-300" : botSubscriptionReserved ? "text-amber-200" : "text-slate-500"}`}>
                               <Bot className="h-3 w-3" />
-                              {botSubscriptionActive
-                                ? `دسترسی ربات تا ${botSubData?.end_date ? new Intl.DateTimeFormat("fa-IR").format(new Date(botSubData.end_date)) : "نامشخص"} فعال است`
-                                : botSubscriptionReserved
-                                  ? "تمدید دسترسی ربات رزرو شده است"
-                                  : "دسترسی ربات فعال نیست"}
+                              {botSubData?.status === "unavailable"
+                                ? "وضعیت دسترسی ربات دریافت نشد"
+                                : botSubscriptionActive
+                                  ? `دسترسی نسخه دمو تا ${botSubData?.end_date ? new Intl.DateTimeFormat("fa-IR").format(new Date(botSubData.end_date)) : "نامشخص"} فعال است`
+                                  : botSubscriptionReserved
+                                    ? "تمدید دسترسی نسخه دمو رزرو شده است"
+                                    : "دسترسی نسخه دمو فعال نیست"}
                             </p>
                           )}
 
