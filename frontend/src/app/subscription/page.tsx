@@ -475,6 +475,7 @@ export default function SubscriptionPage() {
           base_subscription_required: "برای فعال‌سازی ربات، ابتدا اشتراک حرفه‌ای تریدمون را تهیه کنید.",
           bot_subscription_already_active: "اشتراک ربات شما در حال حاضر فعال است.",
           bot_subscription_already_reserved: "تمدید اشتراک ربات از قبل ثبت شده است.",
+          bundle_requires_new_base_subscription: "اشتراک حرفه‌ای شما فعال است؛ برای افزودن ربات، دسترسی دمو را جداگانه انتخاب کنید.",
           pending_payment_request_exists: "یک درخواست پرداخت در حال بررسی دارید؛ ابتدا وضعیت همان درخواست را پیگیری کنید.",
           plan_requires_payment: "قیمت این اشتراک تغییر کرده است؛ صفحه را تازه‌سازی کنید و روش پرداخت را انتخاب کنید.",
           free_plan_use_activation_endpoint: "این اشتراک رایگان است و باید بدون ورود به درگاه فعال شود؛ صفحه را تازه‌سازی کنید.",
