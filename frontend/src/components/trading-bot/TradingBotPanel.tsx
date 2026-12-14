@@ -2402,6 +2402,7 @@ export function TradingBotPanel() {
                   <h4 id="bot-opportunities" className="text-[11px] font-bold text-slate-200">فرصت‌های معاملاتی نوبیتکس</h4>
                   <p className="mt-1 text-[10px] text-slate-500">بررسی نمادها و بازه‌های زمانی انتخابی شما؛ ثبت هر معامله فقط با تأیید شما و بدون استفاده از پول واقعی انجام می‌شود</p>
                   <p className="mt-1 text-[10px] leading-5 text-slate-400">پس از انتخاب «ثبت در حساب دمو»، سرور شرایط ورود را همان لحظه بررسی می‌کند؛ درخواست در صف انتظار باقی نمی‌ماند. اگر پذیرفته شود موقعیت در فهرست موقعیت‌های ثبت‌شده نمایش داده می‌شود و در صورت رد، علت آن اعلام خواهد شد.</p>
+                  {!connection?.connected && <p className="mt-2 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] px-3 py-2 text-[10px] leading-5 text-sky-100">بررسی و اسکن تحلیل بازار بدون اتصال API امکان‌پذیر است؛ برای ثبت موقعیت در حساب دمو، اتصال فقط‌خواندنی (READ) نوبیتکس لازم است.</p>}
                 </div>
                 <button type="button" onClick={(event) => { event.preventDefault(); void loadPaperOpportunities(); }} disabled={paperOpportunityLoading || paperSession.status !== "active"} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#d6ad60]/40 bg-[#d6ad60]/10 px-4 text-[11px] font-bold text-[#f0d89f] shadow-sm transition-colors hover:bg-[#d6ad60]/15 disabled:cursor-not-allowed disabled:opacity-50">
                   {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
