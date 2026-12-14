@@ -348,7 +348,7 @@ export function Footer() {
               <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                 شبکه‌های اجتماعی
               </h4>
-              {socialLinks.map(({ href, label, handle, icon: Icon }) => (
+              {socialLinks.map(({ href, label, icon: Icon }) => (
                 <a
                   key={href}
                   href={href}
