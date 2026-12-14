@@ -24,9 +24,6 @@ const DISCLAIMER_KEY = "trademun_disclaimer_seen";
 const quickLinks = [
   { href: "/", label: "صفحه اصلی", icon: House },
   { href: "/trading-bot", label: "ربات معامله‌گر", icon: Bot },
-  { href: "/about", label: "درباره ما", icon: Info },
-  { href: "/contact", label: "تماس با ما", icon: Phone },
-  { href: "/faq", label: "سوالات متداول", icon: HelpCircle },
 ];
 
 const socialLinks = [
