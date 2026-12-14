@@ -21,10 +21,12 @@ type BotSummary = {
 
 export function TradingBotDashboardCard({
   subscriptionStatus,
+  subscriptionStartDate,
   subscriptionEndDate,
   subscriptionActive,
 }: {
   subscriptionStatus: string;
+  subscriptionStartDate: string | null;
   subscriptionEndDate: string | null;
   subscriptionActive: boolean;
 }) {
@@ -80,7 +82,9 @@ export function TradingBotDashboardCard({
 
   const scanTime = status.lastScanAt ? Date.parse(status.lastScanAt) : Number.NaN;
   const scanFresh = Number.isFinite(scanTime) && Date.now() >= scanTime && Date.now() - scanTime <= 20 * 60 * 1000;
-  const botLabel = !subscriptionActive ? "برای فعال‌سازی، اشتراک ربات لازم است"
+  const botLabel = subscriptionStatus === "رزرو شده"
+    ? "تمدید ربات ثبت شده است؛ دسترسی جدید از " + (subscriptionStartDate ? new Date(subscriptionStartDate).toLocaleDateString("fa-IR") : "تاریخ شروع ثبت‌شده") + " فعال می‌شود."
+    : !subscriptionActive ? "برای فعال‌سازی، اشتراک ربات لازم است"
     : status.loading ? "در حال دریافت وضعیت ربات"
     : status.connected === null ? "وضعیت اتصال در دسترس نیست"
     : !status.connected ? "حساب نوبیتکس متصل نیست"
