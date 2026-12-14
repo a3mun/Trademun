@@ -14,7 +14,7 @@ export function TradingBotPageExperience({ children }: { children: ReactNode }) 
 
   return (
     <>
-      {!accessReady && (
+      {!accessReady && accessResolved && (
         <div className="space-y-4">
           <div role="tablist" aria-label="بخش‌های مرکز ربات" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5 sm:grid-cols-4">
             <button type="button" role="tab" aria-selected="true" className="min-h-10 rounded-lg bg-[#c6a15b] px-3 text-xs font-bold text-[#111720]">معرفی عمومی</button>
