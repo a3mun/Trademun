@@ -1632,6 +1632,7 @@ export function TradingBotPanel() {
 
         [data-trading-bot="true"][data-bot-view="live"] [data-bot-section]:not([data-bot-section="exchange-positions"]) { display: none !important; }
 
+        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="demo-summary"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-engine-heading"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="wallets"],
@@ -1645,6 +1646,8 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="setup-guide"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="session-setup"] { display: none !important; }
 
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="demo-summary"],
+        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="advanced-settings"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="wallets"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="exchange-positions"],
@@ -1655,6 +1658,8 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="events"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="report"] { display: none !important; }
 
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="demo-summary"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="advanced-settings"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-engine-heading"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-session-summary"],
@@ -2111,7 +2116,7 @@ export function TradingBotPanel() {
             )}
             {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار آزمایشی با تنظیمات ذخیره‌شده فعال است؛ اجرای آن به فعال بودن سرویس مدیریت خودکار در سرور وابسته است. هیچ سفارش واقعی ارسال نمی‌شود." : "ورود خودکار در این نسخه غیرفعال است؛ هر موقعیت فقط پس از تأیید شما ثبت می‌شود. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
             {paperSession.status === "active" && (
-              <details open={!paperRiskSettings || !paperExecutionCosts} className="rounded-xl border border-white/[0.08] bg-[#0b1620]">
+              <details data-bot-section="advanced-settings" open={!paperRiskSettings || !paperExecutionCosts} className="rounded-xl border border-white/[0.08] bg-[#0b1620]">
                 <summary className="cursor-pointer list-none p-3 text-xs font-bold text-slate-200 marker:hidden">
                   تنظیمات پیشرفته
                   <span className="mr-2 text-[9px] font-normal text-slate-500">برای شروع، مقادیر اولیه کافی است؛ فقط در صورت نیاز تغییر دهید.</span>
