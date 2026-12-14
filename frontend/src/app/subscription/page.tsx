@@ -898,7 +898,9 @@ export default function SubscriptionPage() {
                             <p className="mt-2 text-[9px] leading-5 text-emerald-200">
                               {botSubscriptionActive && botSubscriptionEnd
                                 ? "فعال تا " + new Date(botSubscriptionEnd).toLocaleDateString("fa-IR")
-                                : "نیازمند اشتراک حرفه‌ای فعال"}
+                                : botSubscriptionReserved
+                                  ? "رزرو شده از " + (botSubscriptionStart ? new Date(botSubscriptionStart).toLocaleDateString("fa-IR") : "تاریخ ثبت‌شده") + (botSubscriptionEnd ? " تا " + new Date(botSubscriptionEnd).toLocaleDateString("fa-IR") : "")
+                                  : "نیازمند اشتراک حرفه‌ای فعال"}
                             </p>
                           )}
                         </div>
@@ -914,7 +916,7 @@ export default function SubscriptionPage() {
                     type="checkbox"
                     checked={includeBotAddon}
                     onChange={(event) => setIncludeBotAddon(event.target.checked)}
-                    disabled={subscriptionStatusLoading || subscriptionStatusError}
+                    disabled={subscriptionStatusLoading || subscriptionStatusError || botSubscriptionReserved}
                     className="mt-1 h-4 w-4 accent-emerald-400"
                   />
                   <span className="min-w-0 flex-1">
@@ -925,11 +927,13 @@ export default function SubscriptionPage() {
                       </span>
                     </span>
                     <span className="mt-1 block text-[10px] leading-6 text-gray-400">
-                      {Number(botAddonPlan.price) === 0
-                        ? "قیمت فعلی ربات رایگان است و در این سفارش هزینه‌ای برای آن دریافت نمی‌شود."
-                        : "قیمت فعلی ربات " + formatPrice(botAddonPlan.price) + " تومان در ماه است."}
-                      {Number(botAddonPlan.oldPrice) > Number(botAddonPlan.price) && " قیمت قبلی " + formatPrice(botAddonPlan.oldPrice) + " تومان بود."}
-                      {" "}برای خرید این گزینه باید یکی از پلن‌های حرفه‌ای را هم انتخاب کنید.
+                      {botSubscriptionReserved
+                        ? "تمدید ربات قبلاً ثبت شده است و در تاریخ شروع رزروشده فعال می‌شود؛ امکان افزودن دوباره آن به سفارش وجود ندارد."
+                        : Number(botAddonPlan.price) === 0
+                          ? "قیمت فعلی ربات رایگان است و در این سفارش هزینه‌ای برای آن دریافت نمی‌شود."
+                          : "قیمت فعلی ربات " + formatPrice(botAddonPlan.price) + " تومان در ماه است."}
+                      {!botSubscriptionReserved && Number(botAddonPlan.oldPrice) > Number(botAddonPlan.price) && " قیمت قبلی " + formatPrice(botAddonPlan.oldPrice) + " تومان بود."}
+                      {!botSubscriptionReserved && " برای خرید این گزینه باید یکی از پلن‌های حرفه‌ای را هم انتخاب کنید."}
                     </span>
                     {botSubscriptionActive && botSubscriptionEnd && (
                       <span className="mt-1 block text-[10px] text-amber-200">
