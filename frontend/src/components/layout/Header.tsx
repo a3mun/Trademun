@@ -377,20 +377,20 @@ export function Header() {
                       {/* دکمه‌های حساب */}
                       <div className="space-y-1.5">
                         <Button
+                          onClick={handleGoToDashboard}
+                          className="h-9 w-full justify-start gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
+                        >
+                          <LayoutDashboard className="h-4 w-4" />
+                          رفتن به داشبورد
+                        </Button>
+
+                        <Button
                           onClick={() => { setIsAccountOpen(false); router.push("/trading-bot"); }}
                           variant="outline"
                           className="h-9 w-full justify-start gap-2 border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-[12px] font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10"
                         >
                           <Bot className="h-4 w-4" />
                           مرکز ربات معامله‌گر
-                        </Button>
-
-                        <Button
-                          onClick={handleGoToDashboard}
-                          className="h-9 w-full justify-start gap-2 bg-gradient-to-l from-[#c89a49] to-[#e2c17e] text-[12px] font-bold text-[#101827] hover:opacity-90"
-                        >
-                          <LayoutDashboard className="h-4 w-4" />
-                          رفتن به داشبورد
                         </Button>
 
                         <Button
