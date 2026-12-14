@@ -2601,8 +2601,8 @@ export function TradingBotPanel() {
               <span className="rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300">{marginPools.filter((pool) => pool.active).length} استخر دارای ظرفیت آزاد</span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {marginPools.map((pool) => (
-                <div key={pool.currency || "unknown"} className="rounded-lg border border-white/[0.06] bg-black/10 px-2.5 py-2">
+              {marginPools.map((pool, index) => (
+                <div key={`${pool.currency || "unknown"}-${index}`} className="rounded-lg border border-white/[0.06] bg-black/10 px-2.5 py-2">
                   <div className="flex items-center justify-between gap-1">
                     <p className="font-mono text-[11px] font-bold text-white" dir="ltr">{pool.currency || "—"}</p>
                     <span className={pool.active ? "text-[8px] text-emerald-300" : "text-[8px] text-amber-300"}>{pool.active ? "فعال" : "تکمیل ظرفیت"}</span>
