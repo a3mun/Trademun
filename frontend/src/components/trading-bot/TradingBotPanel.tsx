@@ -2406,7 +2406,7 @@ export function TradingBotPanel() {
                 </div>
                 <button type="button" onClick={(event) => { event.preventDefault(); void loadPaperOpportunities(); }} disabled={paperOpportunityLoading || paperSession.status !== "active"} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#d6ad60]/40 bg-[#d6ad60]/10 px-4 text-[11px] font-bold text-[#f0d89f] shadow-sm transition-colors hover:bg-[#d6ad60]/15 disabled:cursor-not-allowed disabled:opacity-50">
                   {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                  بررسی فرصت‌ها
+                  اسکن فرصت‌های بازار
                 </button>
               </div>
               {paperOpportunities ? (
