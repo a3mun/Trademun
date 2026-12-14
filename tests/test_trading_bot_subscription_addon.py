@@ -338,3 +338,20 @@ def test_bundle_bot_entitlement_matches_selected_base_term(monkeypatch):
     assert abs((bot.end_date - base.end_date).total_seconds()) < 2
     db.close()
     engine.dispose()
+
+
+def test_bundle_price_scales_bot_addon_by_selected_term(monkeypatch):
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=False, price=100000
+    )
+    db.add(PricingSettings(
+        plan_id="3_months",
+        price=500000,
+        old_price=1770000,
+        discount=72,
+    ))
+    db.commit()
+
+    assert _get_server_price(db, "bundle_3_months_bot") == 800000
+    db.close()
+    engine.dispose()
