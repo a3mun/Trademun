@@ -15,6 +15,9 @@ def market(symbol, *, active=True, gate=True):
         "symbol": symbol,
         "market_active": active,
         "public_market_gate_passed": gate,
+        "buy_enabled": True,
+        "sell_enabled": True,
+        "max_leverage": "5",
     }
 
 
@@ -30,8 +33,8 @@ def test_market_universe_requires_listed_margin_market_and_analyzer_mapping():
         ]
     })
     assert rows == [
-        {"symbol": "BTCUSDT", "ticker": "BTC-USD"},
-        {"symbol": "ETHUSDT", "ticker": "ETH-USD"},
+        {"symbol": "BTCUSDT", "ticker": "BTC-USD", "buy_enabled": True, "sell_enabled": True, "max_leverage": "5"},
+        {"symbol": "ETHUSDT", "ticker": "ETH-USD", "buy_enabled": True, "sell_enabled": True, "max_leverage": "5"},
     ]
 
 
