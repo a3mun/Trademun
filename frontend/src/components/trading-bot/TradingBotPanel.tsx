@@ -1587,13 +1587,13 @@ export function TradingBotPanel() {
               <Button type="button" variant="outline" onClick={() => setActiveBotView("trading")} className="h-8 border-white/10 px-3 text-[10px] text-slate-200">مشاهده همه</Button>
             </div>
           </div>
-          {paperPositions.length === 0 ? (
+          {paperPositions.filter((item) => item.status === "open").length === 0 ? (
             <p className="rounded-lg border border-dashed border-white/10 p-3 text-[10px] text-slate-500">
-              {paperSession ? "هنوز معامله آزمایشی ثبت نشده است؛ پس از ثبت اولین موقعیت، نتیجه آن در همین بخش نمایش داده می‌شود." : "پس از ایجاد حساب آزمایشی و ثبت اولین معامله، نتیجه آن در این بخش نمایش داده می‌شود."}
+              {paperSession ? "در حال حاضر موقعیت آزمایشی بازی ندارید؛ تعداد معاملات بسته‌شده در خلاصه بالا مشخص است." : "پس از ایجاد حساب آزمایشی، موقعیت‌های باز اینجا نمایش داده می‌شوند."}
             </p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {paperPositions.slice(0, 3).map((item) => (
+              {paperPositions.filter((item) => item.status === "open").slice(0, 3).map((item) => (
                 <div key={item.id} className="rounded-xl border border-white/[0.06] bg-black/10 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span>
