@@ -290,6 +290,15 @@ type PaperOpportunityResult = {
   execution_authorized: false;
 };
 
+type MarginPoolRow = {
+  currency?: string | null;
+  capacity?: string | null;
+  filled_capacity?: string | null;
+  available_capacity?: string | null;
+  status?: string;
+  active?: boolean;
+};
+
 type MarginMarketRow = {
   symbol: string;
   market_supported: boolean;
@@ -574,6 +583,7 @@ export function TradingBotPanel() {
   const [walletSnapshotAt, setWalletSnapshotAt] = useState<string | null>(null);
   const [accountValueChange, setAccountValueChange] = useState<AccountValueChange | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
+  const [marginPools, setMarginPools] = useState<MarginPoolRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
@@ -1238,6 +1248,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setMarginMarkets(Array.isArray(payload.markets) ? payload.markets : []);
+      setMarginPools(Array.isArray(payload.pools) ? payload.pools : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "بررسی بازارهای تعهدی انجام نشد.");
     } finally {
@@ -2571,7 +2582,7 @@ export function TradingBotPanel() {
           <Button
             type="button"
             onClick={() => void loadMarginMarkets()}
-            disabled={!connection?.connected || marketLoading}
+            disabled={!token || marketLoading}
             variant="outline"
             className="h-9 shrink-0 border-white/10 text-xs text-white hover:bg-white/5"
           >
@@ -2580,9 +2591,30 @@ export function TradingBotPanel() {
           </Button>
         </div>
 
-        {!connection?.connected ? (
+        {marginPools.length > 0 && (
+          <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold text-slate-200">استخرهای مشارکت فعال</p>
+                <p className="mt-1 text-[9px] text-slate-500">اطلاعات عمومی نقدینگی؛ مستقل از فهرست بازارها و محدودیت وکالت حساب</p>
+              </div>
+              <span className="rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300">{marginPools.filter((pool) => pool.active).length} استخر فعال</span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {marginPools.filter((pool) => pool.active).map((pool) => (
+                <div key={pool.currency || "unknown"} className="rounded-lg border border-white/[0.06] bg-black/10 px-2.5 py-2">
+                  <p className="font-mono text-[11px] font-bold text-white" dir="ltr">{pool.currency || "—"}</p>
+                  <p className="mt-1 text-[9px] text-slate-400">ظرفیت آزاد</p>
+                  <p className="font-mono text-[10px] text-emerald-300" dir="ltr">{pool.available_capacity ?? "نامشخص"}</p>
+                  <p className="mt-1 text-[8px] text-slate-600" dir="ltr">{pool.filled_capacity ?? "—"} / {pool.capacity ?? "—"}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {!connection?.connected && marginMarkets.length === 0 ? (
           <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#0b1620] p-3 text-[10px] text-slate-500">
-            برای بررسی محدودیت حساب، ابتدا نوبیتکس را متصل کنید.
+            بازارها و استخرهای عمومی بدون اتصال API قابل مشاهده‌اند؛ برای بررسی سقف وکالت حساب، اتصال READ لازم است.
           </p>
         ) : marginMarkets.length === 0 ? (
           <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#0b1620] p-3 text-[10px] text-slate-500">
@@ -2595,19 +2627,19 @@ export function TradingBotPanel() {
               const bothSidesDisabled = market.buy_enabled === false && market.sell_enabled === false;
               const status = !market.market_supported
                 ? "این نماد در فهرست بازارهای تعهدی نوبیتکس نیست"
+                : market.market_active !== true
+                ? "بازار در حال حاضر برای ورود جدید فعال نیست"
                 : bothSidesDisabled
                 ? "هر دو سمت خرید و فروش برای ورود جدید غیرفعال‌اند"
-                : market.pool_status === "exhausted" || market.pool_status === "inactive"
-                ? "ظرفیت استخر برای ورود جدید در دسترس نیست"
-                : !market.public_market_gate_passed
-                ? "امکان ورود از اطلاعات عمومی بازار تأیید نشد"
                 : market.delegation_status === "read_failed"
-                ? "محدودیت حساب دریافت نشد"
+                ? "دریافت محدودیت وکالت حساب ناموفق بود؛ ورود تا بررسی مجدد مسدود است"
+                : market.delegation_status === "not_connected"
+                ? "بازار در فهرست عمومی فعال است؛ برای تأیید سقف وکالت، اتصال READ لازم است"
                 : market.user_delegation_verified && market.user_tradeable
-                ? "محدودیت حساب و شرایط عمومی ورود تأیید شد"
+                ? "بازار فعال و محدودیت وکالت حساب تأیید شد"
                 : market.user_delegation_verified
-                ? "ظرفیت مجاز این حساب کافی نیست"
-                : "محدودیت حساب تأیید نشده";
+                ? "سقف وکالت قابل‌استفاده این حساب کافی نیست"
+                : "محدودیت وکالت حساب تأیید نشده است";
               return (
                 <div key={market.symbol} className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -2647,10 +2679,10 @@ export function TradingBotPanel() {
                   )}
                   <p className="mt-2 text-[9px] text-slate-500">
                     {market.pool_status === "exhausted"
-                      ? "ظرفیت عمومی استخر برای وکالت جدید تکمیل است؛ موقعیت‌های باز همچنان قابل مدیریت‌اند."
+                      ? "ظرفیت عمومی استخر این دارایی تکمیل گزارش شده است؛ این وضعیت به‌تنهایی جایگزین سقف وکالت حساب نیست."
                       : market.pool_status === "active"
-                      ? "ظرفیت عمومی استخر موجود است؛ سقف وکالت حساب شما جداگانه بررسی می‌شود."
-                      : "ظرفیت استخر نامشخص است؛ ورود جدید تا دریافت داده معتبر مسدود می‌ماند."}
+                      ? "استخر متناظر فعال گزارش شده است؛ سقف واقعی ورود از محدودیت وکالت حساب خوانده می‌شود."
+                      : "وضعیت استخر متناظر مشخص نیست؛ تصمیم ورود بر اساس وضعیت بازار و پاسخ معتبر وکالت حساب انجام می‌شود."}
                   </p>
                   <p className="mt-2 text-[9px] text-slate-600">ثبت سفارش واقعی: غیرفعال</p>
                 </div>
