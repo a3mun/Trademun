@@ -421,6 +421,7 @@ function errorText(detail: unknown): string {
     nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
     paper_entry_kill_switch_active: "کلید توقف ورودهای آزمایشی فعال است.",
     paper_auto_entry_active_manual_entry_blocked: "ورود خودکار فعال است؛ ابتدا آن را متوقف کنید تا ثبت دستی دوباره فعال شود.",
+    paper_bot_subscription_inactive: "اشتراک ربات فعال نیست؛ ورود خودکار برای این حساب متوقف شده است.",
     paper_position_worker_not_enabled: "مدیر اجرای آزمایشی موقعیت‌ها را در محیط محلی فعال نکرده است.",
     paper_auto_entry_worker_not_enabled: "Worker ورود خودکار در محیط محلی فعال نیست.",
     paper_kill_switch_active: "ابتدا کلید توقف ورودهای جدید را بردارید.",
