@@ -40,7 +40,8 @@ def _get_server_price(session: Session, plan: str) -> int:
     """
     if plan in BOT_BUNDLE_PLAN_MAP:
         base_plan_id = BOT_BUNDLE_PLAN_MAP[plan]
-        return _get_server_price(session, base_plan_id) + _get_server_price(session, BOT_ADDON_PLAN_ID)
+        bot_term_months = max(1, round(int(PLANS[base_plan_id]["days"]) / 30))
+        return _get_server_price(session, base_plan_id) + (_get_server_price(session, BOT_ADDON_PLAN_ID) * bot_term_months)
     if plan not in PLANS or plan == "free":
         raise HTTPException(status_code=400, detail="پلن نامعتبر است")
     row = session.exec(
