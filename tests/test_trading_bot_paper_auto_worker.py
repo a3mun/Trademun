@@ -256,7 +256,7 @@ def test_auto_worker_rotates_past_first_500_disabled_sessions(auto_db, monkeypat
         )
         for user in disabled_users
     ]
-    eligible_user = User(id=20000, phone="09200000000", is_active=True)
+    eligible_user = User(id=20000, phone="09200000000", is_active=True, is_admin=True)
     auto_db.add(eligible_user)
     auto_db.commit()
     eligible_session = TradingBotPaperSession(
@@ -326,7 +326,7 @@ def test_auto_worker_rotates_past_first_500_blocked_enabled_sessions(auto_db, mo
                 updated_at=now - timedelta(days=2),
             )
         )
-    eligible_user = User(id=40000, phone="09400000000", is_active=True)
+    eligible_user = User(id=40000, phone="09400000000", is_active=True, is_admin=True)
     auto_db.add(eligible_user)
     auto_db.commit()
     eligible_session = TradingBotPaperSession(
