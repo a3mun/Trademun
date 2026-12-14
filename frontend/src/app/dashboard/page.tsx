@@ -820,7 +820,7 @@ export default function DashboardPage() {
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
                   </Link>
 
-                  <Link href="/trading-bot" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-[#d6ad60]/20 bg-[#111a24] p-4 transition-colors hover:border-[#d6ad60]/40 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
+                  <button type="button" onClick={() => { setSwipeDirection(1); setActiveTab("bot"); }} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-[#d6ad60]/20 bg-[#111a24] p-4 text-right transition-colors hover:border-[#d6ad60]/40 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.07] text-[#d6ad60]"><Bot className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[10px] text-slate-400">اشتراک ربات معامله‌گر</span>
@@ -836,7 +836,7 @@ export default function DashboardPage() {
                       </span>
                     </span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
-                  </Link>
+                  </button>
 
                   <Link href="/dashboard/tickets" className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#101923] p-4 transition-colors hover:border-[#d6ad60]/25 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
                     <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#d6ad60]">
