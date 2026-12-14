@@ -300,6 +300,10 @@ export function Footer() {
                 </a>
               ))}
             </div>
+            <Link href="/dashboard/tickets" className="flex min-h-10 w-full max-w-sm items-center justify-center gap-2 rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.05] px-3 py-2 text-[11px] font-semibold text-[#e2c17e] transition-colors hover:bg-[#d6ad60]/10">
+              <HelpCircle className="h-3.5 w-3.5" />
+              ثبت و پیگیری تیکت پشتیبانی
+            </Link>
 
             {/* 🔴 نمادهای اعتماد */}
             <TrustBadges />
@@ -360,8 +364,6 @@ export function Footer() {
                   <span>کانال {label}</span>
                 </a>
               ))}
-            </div>
-
               <Link href="/dashboard/tickets" className="flex items-center gap-2 text-[11px] font-semibold text-[#e2c17e] transition-colors hover:text-white">
                 <HelpCircle className="h-3.5 w-3.5" />
                 ثبت و پیگیری تیکت پشتیبانی
