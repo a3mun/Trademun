@@ -97,6 +97,38 @@ git rev-parse HEAD
 
 SHA نهایی باید دقیقاً با Commit تأییدشده برابر باشد. اگر fast-forward ممکن نیست یا working tree تغییر کرده، متوقف شو؛ rebase/reset/clean خودکار انجام نده.
 
+## ۶.۱. Migration اجباری تاریخچه بازپرداخت
+
+این نسخه تغییر schema مربوط به `refund_requests` دارد که به‌صورت خودکار توسط `create_all` یا `migrate_db` تکمیل نمی‌شود. پس از pull نسخه تأییدشده و **قبل از بالا آوردن API جدید**، بکاپ بخش ۴ باید تأیید شده باشد؛ سپس migration زیر را روی PostgreSQL Production اجرا کن:
+
+```bash
+cd /opt/trademun
+docker exec -i trademun-postgres psql -v ON_ERROR_STOP=1 -U trademun -d trademun < migrations/20261124_subscription_refund_history.sql
+```
+
+این migration:
+- ستون `subscription_id_snapshot` را به‌صورت idempotent اضافه می‌کند.
+- شناسه اشتراک فعلی را برای سوابق بازپرداخت در ستون snapshot کپی می‌کند.
+- ستون `subscription_id` را nullable می‌کند تا سابقه بازپرداخت پس از حذف اشتراک باقی بماند.
+- index مربوط به snapshot را ایجاد می‌کند.
+
+اعتبارسنجی اجباری:
+
+```sql
+SELECT column_name, is_nullable
+FROM information_schema.columns
+WHERE table_schema='public' AND table_name='refund_requests'
+  AND column_name IN ('subscription_id', 'subscription_id_snapshot')
+ORDER BY column_name;
+
+SELECT COUNT(*) AS missing_snapshot
+FROM refund_requests
+WHERE subscription_id IS NOT NULL
+  AND subscription_id_snapshot IS NULL;
+```
+
+انتظار: هر دو ستون وجود داشته باشند؛ `subscription_id` nullable باشد؛ شناسه‌های قبلی در ستون snapshot حفظ شده باشند و `missing_snapshot=0` باشد. اگر migration یا بررسی نتیجه ناموفق شد، API جدید را بالا نیاور و ادامه انتشار را متوقف کن. فایل SQL برای PostgreSQL 16 است؛ آن را روی SQLite اجرا نکن.
+
 ## ۷. Compose و build
 
 ```bash
