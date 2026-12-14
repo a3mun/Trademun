@@ -896,8 +896,8 @@ export default function SubscriptionPage() {
                           )}
                           {isBotAddon && (
                             <p className="mt-2 text-[9px] leading-5 text-emerald-200">
-                              {botSubscriptionActive && botSubscriptionEnd
-                                ? "فعال تا " + new Date(botSubscriptionEnd).toLocaleDateString("fa-IR")
+                              {botSubscriptionActive
+                                ? botSubscriptionEnd ? "فعال تا " + new Date(botSubscriptionEnd).toLocaleDateString("fa-IR") : "دسترسی نامحدود مدیر"
                                 : botSubscriptionReserved
                                   ? "رزرو شده از " + (botSubscriptionStart ? new Date(botSubscriptionStart).toLocaleDateString("fa-IR") : "تاریخ ثبت‌شده") + (botSubscriptionEnd ? " تا " + new Date(botSubscriptionEnd).toLocaleDateString("fa-IR") : "")
                                   : "نیازمند اشتراک حرفه‌ای فعال"}
