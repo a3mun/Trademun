@@ -558,7 +558,7 @@ function WalletCard({ wallet }: { wallet: WalletRow }) {
 }
 
 export function TradingBotPanel() {
-  const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "live">("dashboard");
+  const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "live" | "main">("dashboard");
   const [connection, setConnection] = useState<Connection | null>(null);
   const [wallets, setWallets] = useState<WalletRow[]>([]);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
@@ -1609,12 +1609,13 @@ export function TradingBotPanel() {
         </section>
       )}
 
-      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5 sm:grid-cols-5">
+      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-1.5 sm:grid-cols-6">
         {([
           { id: "dashboard", label: "داشبورد", icon: Wallet },
           { id: "settings", label: "تنظیمات", icon: Settings2 },
           { id: "trading", label: "معاملات آزمایشی", icon: Activity },
-          { id: "live", label: "موقعیت‌های نوبیتکس", icon: CandlestickChart },
+          { id: "main", label: "معاملات اصلی", icon: LockKeyhole },
+          { id: "live", label: "موقعیت‌های واقعی نوبیتکس", icon: CandlestickChart },
           { id: "reports", label: "گزارش‌ها", icon: FileText },
         ] as const).map((tab) => {
           const Icon = tab.icon;
@@ -1631,6 +1632,7 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="market-check"] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="live"] [data-bot-section]:not([data-bot-section="exchange-positions"]) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="main"] [data-bot-section] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="demo-summary"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="account"],
@@ -1680,6 +1682,18 @@ export function TradingBotPanel() {
       `}</style>
 
       <div id="bot-view-content" role="tabpanel" tabIndex={0} aria-labelledby={`bot-tab-${activeBotView}`}>
+      {activeBotView === "main" && (
+        <section className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-5 sm:p-6" aria-labelledby="bot-main-locked-title">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/[0.06] text-amber-200"><LockKeyhole className="h-5 w-5" /></span>
+            <div>
+              <h3 id="bot-main-locked-title" className="text-sm font-bold text-white">معاملات اصلی هنوز فعال نیست</h3>
+              <p className="mt-2 text-xs leading-7 text-slate-300">در نسخه فعلی، ربات فقط در حساب آزمایشی تریدمون موقعیت ثبت می‌کند. این بخش تا تکمیل آزمون‌های امنیتی، کنترل ریسک، مجوزهای مستقل و تأیید انتشار قفل می‌ماند.</p>
+              <p className="mt-2 text-[11px] leading-6 text-amber-200/80">موقعیت‌های واقعی موجود در حساب نوبیتکس را می‌توانید از تب «موقعیت‌های واقعی نوبیتکس» فقط مشاهده کنید؛ این مشاهده به معنی اتصال ربات به معاملات واقعی نیست.</p>
+            </div>
+          </div>
+        </section>
+      )}
       {activeBotView === "settings" && !paperSession && (
         <p className="mb-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3 text-[11px] leading-6 text-sky-100">
           برای ذخیره تنظیمات ریسک و هزینه، ابتدا در تب «معاملات» یک حساب آزمایشی بسازید. پس از ساخت حساب، تنظیمات این بخش فعال می‌شوند.
