@@ -227,8 +227,10 @@ export default function SubscriptionPage() {
   );
   const botAddonPlan = plans.find((plan) => plan.isAddon);
   const isBundledSelection = Boolean(includeBotAddon && !baseSubscriptionActive && selectedPlanData && !selectedPlanData.isAddon);
+  const botTermMonths = Math.max(1, Math.round(Number(selectedPlanData?.days ?? 30) / 30));
+  const bundledBotPrice = Number(botAddonPlan?.price ?? 0) * botTermMonths;
   const checkoutTotalPrice = Number(selectedPlanData?.price ?? 0) +
-    (isBundledSelection ? Number(botAddonPlan?.price ?? 0) : 0);
+    (isBundledSelection ? bundledBotPrice : 0);
 
   const loadPlans = useCallback(async () => {
     setPlansLoading(true);
@@ -885,9 +887,9 @@ export default function SubscriptionPage() {
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-xs font-bold text-white">
-                      افزودن دسترسی ربات به مدت برابر با پلن حرفه‌ای
+                      افزودن دسترسی دمو ربات به مدت برابر با پلن حرفه‌ای
                       <span className="rounded-full bg-emerald-400/10 px-2 py-1 text-[9px] font-extrabold text-emerald-300">
-                        {Number(botAddonPlan.price) === 0 ? "رایگان · ۱۰۰٪ تخفیف" : getDiscountPercent(botAddonPlan) > 0 ? getDiscountPercent(botAddonPlan) + "٪ تخفیف" : "یک‌ماهه"}
+                        {Number(botAddonPlan.price) === 0 ? "رایگان · ۱۰۰٪ تخفیف" : getDiscountPercent(botAddonPlan) > 0 ? getDiscountPercent(botAddonPlan) + "٪ تخفیف" : "هم‌مدت پلن"}
                       </span>
                     </span>
                     <span className="mt-1 block text-[10px] leading-6 text-gray-400">
@@ -1128,8 +1130,8 @@ export default function SubscriptionPage() {
                             <span className="font-bold text-white">{formatPriceLabel(selectedPlanData?.price)}</span>
                           </div>
                           <div className="flex items-center justify-between gap-3">
-                            <span className="text-gray-400">اشتراک یک‌ماهه ربات</span>
-                            <span className="font-bold text-white">{formatPriceLabel(botAddonPlan?.price)}</span>
+                            <span className="text-gray-400">دسترسی دمو ربات · {botTermMonths} ماه</span>
+                            <span className="font-bold text-white">{formatPriceLabel(bundledBotPrice)}</span>
                           </div>
                         </>
                       ) : (
