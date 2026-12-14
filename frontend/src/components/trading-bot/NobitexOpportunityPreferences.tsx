@@ -295,7 +295,7 @@ export function NobitexOpportunityPreferences() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3">
             <div>
               <p className="text-xs font-bold text-slate-100">پایش دوره‌ای فرصت‌ها</p>
-              <p className="mt-1 text-[11px] leading-5 text-slate-400">هر ۱۰ دقیقه؛ حداکثر ۵ نشست و ۴۰ بررسی برای هر نشست. فقط تحلیل و ثبت رویداد؛ بدون بازکردن موقعیت.</p>
+              <p className="mt-1 text-[11px] leading-5 text-slate-400">هر ۱۰ دقیقه؛ حداکثر ۵ نشست و ۴۰ بررسی برای هر نشست. فقط اسکن و ثبت رویداد است و موقعیت باز نمی‌کند؛ ورود خودکار دمو تنظیم جداگانه‌ای در بخش مدیریت ریسک دارد.</p>
               <p className={`mt-1 text-[11px] leading-5 ${backgroundScanWorkerEnabled ? "text-emerald-300" : "text-amber-300"}`}>{backgroundScanWorkerEnabled ? "سرویس زمان‌بندی سرور آماده است." : "سرویس زمان‌بندی سرور فعلاً غیرفعال است؛ فعال‌سازی این گزینه فقط درخواست شما را ذخیره می‌کند."}</p>
               <p className="mt-1 text-[11px] leading-5 text-slate-400">{backgroundScanLastStatus === "completed" ? "آخرین اسکن موفق" : backgroundScanLastStatus === "failed" ? "آخرین اسکن با خطا پایان یافت" : backgroundScanLastStatus === "market_unavailable" ? "فهرست بازارها در آخرین تلاش در دسترس نبود" : backgroundScanLastStatus === "configuration_error" ? "تنظیمات اسکن نیازمند بررسی است" : "هنوز اسکن پس‌زمینه‌ای ثبت نشده"}{backgroundScanLastAt ? " · " + new Date(backgroundScanLastAt).toLocaleString("fa-IR") : ""}</p>
             </div>
