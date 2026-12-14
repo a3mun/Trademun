@@ -1292,11 +1292,18 @@ export function TradingBotPanel() {
     return () => window.clearInterval(timer);
   }, [paperSessionId, loadPaperEvents, loadPaperCostEvents]);
 
-  // Public Nobitex WebSocket marks are sampled frequently; paper fills remain candle-based.
+  // Refresh marks only while the page is visible; a 10-second cadence avoids unnecessary background API traffic.
   useEffect(() => {
     if (!paperSessionId || paperSession?.status !== "active") return;
-    const timer = window.setInterval(() => { void loadPaperPositions(true); }, 5000);
-    return () => window.clearInterval(timer);
+    const refreshVisiblePositions = () => {
+      if (document.visibilityState === "visible") void loadPaperPositions(true);
+    };
+    const timer = window.setInterval(refreshVisiblePositions, 10000);
+    document.addEventListener("visibilitychange", refreshVisiblePositions);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisiblePositions);
+    };
   }, [paperSessionId, paperSession?.status, loadPaperPositions]);
 
   const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
