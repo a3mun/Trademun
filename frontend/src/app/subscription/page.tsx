@@ -162,18 +162,27 @@ const featureGroups = [
       "کپی و دریافت داده‌های خام",
     ],
   },
-];
-
-const proFeatures = [
   {
-    icon: Puzzle,
-    title: "افزونه اختصاصی کروم",
-    description: "دریافت افزونه‌های مرتبط با دریا گلد و آلفا گلد",
+    title: "مرکز ربات معامله‌گر",
+    description: "پایش و ارزیابی فرصت‌های نوبیتکس",
+    icon: Bot,
+    features: [
+      "اتصال امن نوبیتکس با مجوز مشاهده اطلاعات",
+      "پایش فرصت‌ها با موتور تحلیل تریدمون",
+      "مدیریت سرمایه، حد ضرر و حد سود",
+      "نسخه دمو برای بررسی عملکرد و ثبت معاملات فرضی",
+      "گزارش عملکرد و سوابق قابل پیگیری",
+      "نسخه معاملات اصلی پس از تکمیل آزمون‌های امنیتی و فعال‌سازی رسمی ارائه می‌شود",
+    ],
   },
   {
-    icon: Ticket,
-    title: "درخواست افزونه سفارشی",
-    description: "ثبت درخواست از طریق تیکت پشتیبانی",
+    title: "افزونه‌ها و ابزارهای جانبی",
+    description: "ابزارهای تکمیلی در کنار امکانات تریدمون",
+    icon: Puzzle,
+    features: [
+      "افزونه کروم دریا گلد و آلفا گلد",
+      "ثبت درخواست افزونه سفارشی از طریق تیکت پشتیبانی",
+    ],
   },
 ];
 
@@ -688,50 +697,6 @@ export default function SubscriptionPage() {
             </div>
           </section>
 
-          {/* امکانات تکمیلی اشتراک حرفه‌ای */}
-          <section className="mb-10 overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-[#0d1b2d] p-4 sm:p-5">
-            <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d6ad60]/10">
-                <Star className="h-5 w-5 text-[#d6ad60]" />
-              </div>
-
-              <div>
-                <h2 className="text-sm font-bold text-white">
-                  امکانات تکمیلی اشتراک حرفه‌ای
-                </h2>
-                <p className="mt-1 text-[10px] text-gray-500">
-                  ابزارها و خدمات اختصاصی برای کاربران حرفه‌ای
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {proFeatures.map((feature) => {
-                const Icon = feature.icon;
-
-                return (
-                  <div
-                    key={feature.title}
-                    className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-black/20 p-3.5"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#d6ad60]/10">
-                      <Icon className="h-4 w-4 text-[#d6ad60]" />
-                    </div>
-
-                    <div>
-                      <h3 className="text-xs font-bold text-gray-100">
-                        {feature.title}
-                      </h3>
-                      <p className="mt-1 text-[10px] leading-5 text-gray-500">
-                        {feature.description}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
           {/* انتخاب اشتراک */}
           <motion.section
             initial={{ opacity: 0, y: 18 }}
@@ -921,7 +886,7 @@ export default function SubscriptionPage() {
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-xs font-bold text-white">
-                      افزودن اشتراک یک‌ماهه ربات معامله‌گر به پلن حرفه‌ای
+                      افزودن دسترسی ربات به مدت برابر با پلن حرفه‌ای
                       <span className="rounded-full bg-emerald-400/10 px-2 py-1 text-[9px] font-extrabold text-emerald-300">
                         {Number(botAddonPlan.price) === 0 ? "رایگان · ۱۰۰٪ تخفیف" : getDiscountPercent(botAddonPlan) > 0 ? getDiscountPercent(botAddonPlan) + "٪ تخفیف" : "یک‌ماهه"}
                       </span>
@@ -930,8 +895,8 @@ export default function SubscriptionPage() {
                       {botSubscriptionReserved
                         ? "تمدید ربات قبلاً ثبت شده است و در تاریخ شروع رزروشده فعال می‌شود؛ امکان افزودن دوباره آن به سفارش وجود ندارد."
                         : Number(botAddonPlan.price) === 0
-                          ? "قیمت فعلی ربات رایگان است و در این سفارش هزینه‌ای برای آن دریافت نمی‌شود."
-                          : "قیمت فعلی ربات " + formatPrice(botAddonPlan.price) + " تومان در ماه است."}
+                          ? "دسترسی دمو همراه این سفارش و هم‌مدت پلن حرفه‌ای فعال می‌شود."
+                          : "هزینه دسترسی دمو برای کل مدت پلن حرفه‌ای محاسبه می‌شود."}
                       {!botSubscriptionReserved && Number(botAddonPlan.oldPrice) > Number(botAddonPlan.price) && " قیمت قبلی " + formatPrice(botAddonPlan.oldPrice) + " تومان بود."}
                       {!botSubscriptionReserved && " برای خرید این گزینه باید یکی از پلن‌های حرفه‌ای را هم انتخاب کنید."}
                     </span>
@@ -1101,6 +1066,7 @@ export default function SubscriptionPage() {
                         <Wallet className="h-5 w-5 text-[#d6ad60]" />
                       </div>
 
+                      <span className="absolute left-3 top-3 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[9px] font-bold text-emerald-300">فعال‌سازی آنی</span>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-white">
                           پرداخت آنلاین
@@ -1129,12 +1095,13 @@ export default function SubscriptionPage() {
                         <CreditCard className="h-5 w-5 text-[#d6ad60]" />
                       </div>
 
+                      <span className="absolute left-3 top-3 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-[9px] font-bold text-amber-200">فعال‌سازی تا ۲۴ ساعت</span>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-white">
                           کارت‌به‌کارت
                         </p>
                         <p className="mt-1 text-[10px] text-gray-500">
-                          ثبت درخواست و بررسی توسط پشتیبانی
+                          بررسی و فعال‌سازی حداکثر تا ۲۴ ساعت
                         </p>
                       </div>
 
