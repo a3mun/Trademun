@@ -29,47 +29,37 @@ export function TradingBotDashboardCard({
   subscriptionActive: boolean;
 }) {
   const [status, setStatus] = useState<BotSummary>({
-    connected: null,
-    paperActive: null,
-    scannerEnabled: null,
-    workerEnabled: null,
-    lastScanStatus: null,
-    lastScanAt: null,
-    activeExchangePositions: null,
-    activePaperPositions: null,
-    loading: true,
+    connected: null, paperActive: null, scannerEnabled: null, workerEnabled: null,
+    lastScanStatus: null, lastScanAt: null, activeExchangePositions: null,
+    activePaperPositions: null, loading: true,
   });
 
   useEffect(() => {
     let cancelled = false;
     const token = getToken();
     if (!token || !subscriptionActive) {
-      setStatus({ connected: false, paperActive: false, scannerEnabled: false, workerEnabled: false, lastScanStatus: null, lastScanAt: null, activeExchangePositions: null, activePaperPositions: 0, loading: false });
-      return;
+      setStatus({
+        connected: false, paperActive: false, scannerEnabled: false, workerEnabled: false,
+        lastScanStatus: null, lastScanAt: null, activeExchangePositions: null,
+        activePaperPositions: null, loading: false,
+      });
+      return () => { cancelled = true; };
     }
     const headers = { Authorization: `Bearer ${token}` };
     Promise.all([
-      fetch(`${API_URL}/trading-bot/connection`, { headers, cache: "no-store" })
-        .then((response) => response.ok ? response.json() : null)
-        .catch(() => null),
-      fetch(`${API_URL}/trading-bot/paper/session`, { headers, cache: "no-store" })
-        .then((response) => response.ok ? response.json() : null)
-        .catch(() => null),
-      fetch(`${API_URL}/trading-bot/paper/opportunity-preferences`, { headers, cache: "no-store" })
-        .then((response) => response.ok ? response.json() : null)
-        .catch(() => null),
-      fetch(`${API_URL}/trading-bot/account/positions`, { headers, cache: "no-store" })
-        .then((response) => response.ok ? response.json() : null)
-        .catch(() => null),
+      fetch(`${API_URL}/trading-bot/connection`, { headers, cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`${API_URL}/trading-bot/paper/session`, { headers, cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`${API_URL}/trading-bot/paper/opportunity-preferences`, { headers, cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`${API_URL}/trading-bot/account/positions`, { headers, cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null),
     ]).then(async ([connectionPayload, sessionPayload, preferencesPayload, positionsPayload]) => {
       if (cancelled) return;
-      const paperSessionId = sessionPayload?.session?.id;
-      let activePaperPositions: number | null = paperSessionId ? null : 0;
-      if (paperSessionId) {
+      const sessionId = sessionPayload?.session?.id;
+      let activePaperPositions: number | null = sessionId ? null : 0;
+      if (sessionId) {
         try {
-          const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${encodeURIComponent(String(paperSessionId))}&status_filter=open&limit=100`, { headers, cache: "no-store" });
+          const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${encodeURIComponent(String(sessionId))}&status_filter=open&limit=100`, { headers, cache: "no-store" });
           const payload = response.ok ? await response.json() : null;
-          activePaperPositions = Array.isArray(payload?.positions) ? payload.positions.filter((position: any) => position?.status === "open").length : null;
+          activePaperPositions = Array.isArray(payload?.positions) ? payload.positions.filter((p: any) => p?.status === "open").length : null;
         } catch { activePaperPositions = null; }
       }
       if (cancelled) return;
@@ -80,9 +70,7 @@ export function TradingBotDashboardCard({
         workerEnabled: preferencesPayload ? preferencesPayload.background_scan_worker_enabled === true : null,
         lastScanStatus: typeof preferencesPayload?.background_scan_last_scan_status === "string" ? preferencesPayload.background_scan_last_scan_status : null,
         lastScanAt: typeof preferencesPayload?.background_scan_last_scan_at === "string" ? preferencesPayload.background_scan_last_scan_at : null,
-        activeExchangePositions: Array.isArray(positionsPayload?.positions)
-          ? positionsPayload.positions.filter((position: any) => position?.status === "Open").length
-          : null,
+        activeExchangePositions: Array.isArray(positionsPayload?.positions) ? positionsPayload.positions.filter((p: any) => p?.status === "Open").length : null,
         activePaperPositions,
         loading: false,
       });
@@ -90,67 +78,44 @@ export function TradingBotDashboardCard({
     return () => { cancelled = true; };
   }, [subscriptionActive]);
 
-  const lastScanTimestamp = status.lastScanAt ? Date.parse(status.lastScanAt) : Number.NaN;
-  const lastScanIsFresh = Number.isFinite(lastScanTimestamp) && Date.now() >= lastScanTimestamp && Date.now() - lastScanTimestamp <= 20 * 60 * 1000;
-  const botLabel = !subscriptionActive
-    ? "برای فعال شدن، اشتراک پنل لازم است"
-    : status.loading
-      ? "در حال بررسی وضعیت ربات"
-      : status.connected === null
-        ? "وضعیت اتصال در دسترس نیست"
-        : !status.connected
-          ? "اتصال نوبیتکس انجام نشده"
-          : status.paperActive === null
-            ? "وضعیت نشست شبیه‌سازی دریافت نشد"
-            : !status.paperActive
-              ? "حساب متصل؛ نشست Paper آماده راه‌اندازی"
-              : status.scannerEnabled !== true
-                ? "نشست Paper فعال · درخواست پایش خاموش"
-                : status.workerEnabled !== true
-                  ? "درخواست پایش ثبت شده · worker سرور غیرفعال"
-                  : status.lastScanStatus === "failed"
-                    ? "آخرین اسکن ناموفق · بررسی لازم"
-                    : lastScanIsFresh && status.lastScanStatus === "completed"
-                      ? "پایش فعال · آخرین اسکن موفق"
-                      : "پایش درخواست شده · اسکن اخیر تأیید نشده";
-  const lastScanDate = Number.isFinite(lastScanTimestamp)
-    ? new Date(lastScanTimestamp).toLocaleString("fa-IR")
-    : null;
-  const subscriptionDate = subscriptionEndDate
-    ? `تا ${new Date(subscriptionEndDate).toLocaleDateString("fa-IR")}`
-    : subscriptionActive ? "اعتبار نامحدود" : "";
+  const scanTime = status.lastScanAt ? Date.parse(status.lastScanAt) : Number.NaN;
+  const scanFresh = Number.isFinite(scanTime) && Date.now() >= scanTime && Date.now() - scanTime <= 20 * 60 * 1000;
+  const botLabel = !subscriptionActive ? "برای فعال‌سازی، اشتراک ربات لازم است"
+    : status.loading ? "در حال دریافت وضعیت ربات"
+    : status.connected === null ? "وضعیت اتصال در دسترس نیست"
+    : !status.connected ? "حساب نوبیتکس متصل نیست"
+    : status.paperActive === null ? "وضعیت حساب آزمایشی دریافت نشد"
+    : !status.paperActive ? "نوبیتکس متصل؛ حساب آزمایشی هنوز ساخته نشده"
+    : status.scannerEnabled !== true ? "حساب آزمایشی فعال؛ پایش دوره‌ای خاموش است"
+    : status.workerEnabled !== true ? "درخواست پایش ثبت شده؛ سرویس زمان‌بندی غیرفعال است"
+    : status.lastScanStatus === "failed" ? "آخرین بررسی با خطا روبه‌رو شده"
+    : scanFresh && status.lastScanStatus === "completed" ? "آخرین بررسی فرصت‌ها موفق بوده است"
+    : "پایش درخواست شده؛ نتیجه بررسی اخیر تأیید نشده است";
+  const expiry = subscriptionEndDate ? new Date(subscriptionEndDate).toLocaleDateString("fa-IR-u-nu-latn") : null;
 
   return (
-    <Link
-      href="/trading-bot"
-      className="group flex min-h-[112px] items-center gap-3 rounded-2xl border border-[#d6ad60]/25 bg-[#111a24] p-4 transition-colors hover:border-[#d6ad60]/45 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
-      aria-label="ورود به صفحه مستقل ربات معامله‌گر"
-    >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] text-[#e2c17e]">
-        <Bot className="h-5 w-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold text-white">ربات معامله‌گر</span>
-          <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-semibold text-sky-200">فقط شبیه‌سازی</span>
-        </span>
-        <span className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-300">
-          {status.connected && status.paperActive && status.scannerEnabled === true
-            ? <CheckCircle2 className="h-3 w-3 text-emerald-300" />
-            : <ShieldAlert className="h-3 w-3 text-amber-300" />}
-          {botLabel}
-        </span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500">
-          <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />اشتراک پنل: {subscriptionStatus}{subscriptionDate ? ` · ${subscriptionDate}` : ""}</span>
-          <span>موقعیت باز ربات: {status.activePaperPositions === null ? "نامشخص" : status.activePaperPositions.toLocaleString("fa-IR")}</span>
-          <span>موقعیت تعهدی نوبیتکس: {status.activeExchangePositions === null ? "نامشخص" : status.activeExchangePositions.toLocaleString("fa-IR")}</span>
-          {lastScanDate && <span>آخرین اسکن: {lastScanDate}</span>}
-        </span>
-      </span>
-      <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-[#e2c17e]">
-        ورود
-        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-      </span>
-    </Link>
+    <section className="rounded-2xl border border-[#d6ad60]/25 bg-[#111a24] p-4 sm:p-5" aria-labelledby="dashboard-bot-summary">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] text-[#e2c17e]"><Bot className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id="dashboard-bot-summary" className="text-sm font-bold text-white">ربات معامله‌گر</h3>
+            <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-semibold text-sky-200">حساب آزمایشی</span>
+          </div>
+          <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-300">
+            {subscriptionActive ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" /> : <ShieldAlert className="h-3.5 w-3.5 text-amber-300" />}
+            {subscriptionActive ? `اشتراک ربات فعال است${expiry ? ` · تا ${expiry}` : ""}` : `وضعیت اشتراک: ${subscriptionStatus}`}
+          </p>
+          <p className="mt-2 text-[11px] leading-6 text-slate-400">{botLabel}</p>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-500">
+            <span>موقعیت آزمایشی باز: {status.activePaperPositions === null ? "نامشخص" : status.activePaperPositions.toLocaleString("fa-IR")}</span>
+            <span>موقعیت واقعی نوبیتکس: {status.activeExchangePositions === null ? "نامشخص" : status.activeExchangePositions.toLocaleString("fa-IR")}</span>
+          </div>
+        </div>
+        <Link href="/trading-bot" className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#c6a15b] px-4 text-xs font-bold text-[#101827] transition-colors hover:bg-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          ورود به مرکز ربات <ArrowLeft className="h-4 w-4" />
+        </Link>
+      </div>
+    </section>
   );
 }
