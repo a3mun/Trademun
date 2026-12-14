@@ -317,7 +317,7 @@ def evaluate_user_delegation(
         ]
         if available_leverages:
             result["user_max_leverage_by_side"][side] = str(max(available_leverages))
-        if side_enabled and side_has_capacity:
+        if result.get("market_active") is True and side_enabled and side_has_capacity:
             tradeable_sides.append(side)
 
     result["user_tradeable_sides"] = tradeable_sides
@@ -377,6 +377,9 @@ def validate_margin_leverage(
         return result
     if requested > MAX_NOBITEX_MARGIN_LEVERAGE:
         result["reason"] = "exceeds_nobitex_max_leverage"
+        return result
+    if market.get("market_active") is not True or market.get("public_market_gate_passed") is not True:
+        result["reason"] = "margin_market_inactive_or_unknown"
         return result
     if market.get("user_delegation_verified") is not True:
         result["reason"] = "user_delegation_not_verified"
