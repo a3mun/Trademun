@@ -244,9 +244,10 @@ def build_margin_market_catalog(
         "execution_authorized": False,
         "note": (
             "Market listing and pool capacity are separate public datasets. "
-            "Pool rows are displayed as liquidity context, not used as a standalone "
-            "entry gate. A fresh READ-scoped account delegation limit, market-side "
-            "availability, and paper risk checks determine whether a new entry is eligible."
+            "Pool rows do not restrict market analysis; a positively matched pool "
+            "reported exhausted or inactive blocks new entries as documented by Nobitex, "
+            "while a missing or unmatched pool row alone does not. A fresh READ-scoped "
+            "account delegation limit, active market side, and paper risk checks are also required."
         ),
     }
 
