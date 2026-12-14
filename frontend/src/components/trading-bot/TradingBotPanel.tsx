@@ -389,7 +389,7 @@ function errorText(detail: unknown): string {
     invalid_max_daily_loss_pct: "درصد حد زیان روزانه معتبر نیست.",
     invalid_max_leverage: "اهرم انتخاب‌شده معتبر نیست.",
     invalid_breakeven_stop_setting: "تنظیم انتقال حد ضرر معتبر نیست.",
-    concurrent_position_limit_out_of_range: "حداکثر حداکثر معاملات باز باید بین ۱ تا ۵ باشد.",
+    concurrent_position_limit_out_of_range: "حداکثر معاملات باز باید بین ۱ تا ۵ باشد.",
     daily_trade_limit_out_of_range: "حداکثر ورود روزانه باید بین ۱ تا ۲۰ باشد.",
     trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک اختصاصی ربات لازم است.",
     trading_bot_addon_required: "اشتراک یک‌ماهه ربات برای حساب شما فعال نیست.",
@@ -424,7 +424,7 @@ function errorText(detail: unknown): string {
 
   };
   if (code.startsWith("paper_entry_blocked:")) {
-    return "ورود آزمایشی به‌دلیل عبور نکردن از کنترل‌های ریسک مسدود شد: " + code.slice("paper_entry_blocked:".length);
+    return "این فرصت با محدودیت‌های فعلی حساب شما سازگار نیست و ثبت نشد. تنظیمات حساب را بررسی کنید.";
   }
   if (code.startsWith("تعداد درخواست زیاد است")) {
     return `${code}؛ برای اسکن بعدی تا پایان زمان اعلام‌شده صبر کنید.`;
@@ -2119,7 +2119,7 @@ export function TradingBotPanel() {
                 <div className="space-y-3 border-t border-white/[0.06] p-3">
               <div data-bot-section="risk" className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div><h4 id="bot-risk" className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">سقف محصول: محافظه‌کار ۱ تا ۳x، تهاجمی ۳ تا ۵x</p><p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "مبنای زیان روزانه با اجرای worker ثبت می‌شود."}</p></div>
+                  <div><h4 id="bot-risk" className="text-[11px] font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[9px] text-slate-500">حداکثر ضریب: محتاطانه ۱ تا ۳ برابر، ریسک‌پذیر ۳ تا ۵ برابر</p><p className="mt-1 text-[9px] text-slate-500">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "گزارش زیان روزانه به سرویس پایش سرور وابسته است."}</p></div>
                   {paperRiskSettings && <span className="text-[9px] text-emerald-300">ذخیره‌شده · فقط آزمایشی</span>}
                   <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[9px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                   {paperDailyRisk?.paper_auto_entry_enabled ? (
@@ -2162,7 +2162,7 @@ export function TradingBotPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-[11px] font-bold text-slate-200">فرض هزینه اجرای شبیه‌سازی</h4>
-                  <p className="mt-1 text-[9px] text-slate-500">پیش‌فرض Taker: هر بار خرید یا فروش ۰٫۱۳٪؛ نرخ اختصاصی قابل ویرایش است.</p>
+                  <p className="mt-1 text-[9px] text-slate-500">مقدار پیش‌فرض کارمزد هر خرید یا فروش ۰٫۱۳٪ است؛ در صورت تفاوت با حساب نوبیتکس، آن را اصلاح کنید.</p>
                 </div>
                 {paperExecutionCosts && <span className="text-[9px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
               </div>
@@ -2182,11 +2182,11 @@ export function TradingBotPanel() {
                     : "—"}
                 </p>
                 <p className="mt-1 text-[9px] leading-5 text-slate-400">
-                  فرمول: کارمزد ورود + کارمزد خروج + لغزش خروج. با پیش‌فرض ۰٫۱۳٪ برای هر سمت و لغزش خروج ۰٫۰۵٪، مجموع برآوردی ۰٫۳۱٪ است. لغزش ورود جداگانه با توجه به عمق واقعی دفتر سفارش شبیه‌سازی می‌شود.
+                  این عدد مجموع کارمزد خرید، کارمزد فروش و اختلاف احتمالی قیمت هنگام خروج است. اختلاف قیمت هنگام ورود نیز با توجه به سفارش‌های موجود در بازار برآورد می‌شود.
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="max-w-2xl text-[9px] leading-5 text-amber-200/70">نرخ پایه Maker بازار تتری ۰٫۱۰٪ و Taker برابر ۰٫۱۳٪ برای هر سمت است. اگر سفارش شما Maker، دارای سطح VIP یا تخفیف اختصاصی است، نرخ هر سمت را ویرایش کنید. لغزش یعنی اختلاف قیمت مورد انتظار با قیمت پرشدن سفارش؛ لغزش خروج در اینجا یک فرض قابل ویرایش است و لغزش ورود از عمق واقعی دفتر سفارش محاسبه می‌شود. هزینه تمدید تعهدی و سهم استخر، تا زمانی که شواهد معتبر و قابل تطبیق ثبت نشود، به‌صورت خودکار از سود و زیان کم نمی‌شوند. این تنظیمات اجرای خودکار را فعال نمی‌کند.</p>
+                <p className="max-w-2xl text-[9px] leading-5 text-amber-200/70">کارمزد واقعی ممکن است با توجه به سطح حساب و نوع سفارش شما متفاوت باشد؛ نرخ دقیق را از نوبیتکس بررسی کنید. اختلاف قیمت هنگام اجرا تخمینی است. هزینه‌های اضافی احتمالی بازار تعهدی در این برآورد لحاظ نشده‌اند؛ بنابراین سود و زیان نهایی ممکن است متفاوت باشد. این تنظیمات هیچ معامله‌ای را به‌صورت خودکار ثبت نمی‌کند.</p>
                 <Button type="button" onClick={() => void savePaperExecutionCosts()} disabled={paperExecutionCostSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperExecutionCostSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره فرض هزینه‌ها</Button>
               </div>
               <div className="mt-2 flex flex-wrap gap-3 text-[9px] text-slate-500">
@@ -2329,12 +2329,12 @@ export function TradingBotPanel() {
                         : event.event_type === "paper_kill_switch_toggled" ? "تغییر کلید توقف اضطراری"
                         : event.event_type === "paper_session_started" ? "شروع حساب آزمایشی"
                         : event.event_type === "paper_session_stopped" ? "توقف حساب آزمایشی"
-                        : event.event_type.replace(/_/g, " ");
+                        : "رویداد ثبت‌شده";
                       return (
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-[10px] font-semibold text-slate-200">{title}{symbol ? <span className="mr-2 font-mono text-slate-400" dir="ltr">{symbol}</span> : null}</p>
-                            <p className="mt-0.5 text-[9px] text-slate-500">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "لانگ" : candidate.direction === "short" ? "شورت" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · اطمینان ${candidate.confidence}%` : ""}{fills !== null ? ` · ${fills} اجرای شبیه‌سازی` : ""}{scanned !== null ? ` · ${scanned} کاندیدا، ${screenable ?? 0} قابل بررسی` : ""}{errorCode ? ` · ${errorCode}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{maxPositions !== null ? ` · سقف موقعیت: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محافظه‌کار" : "تهاجمی"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · اهرم: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · سر‌به‌سر پس از TP1: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
+                            <p className="mt-0.5 text-[9px] text-slate-500">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "لانگ" : candidate.direction === "short" ? "شورت" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · اطمینان ${candidate.confidence}%` : ""}{fills !== null ? ` · ${fills} اجرای شبیه‌سازی` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{maxPositions !== null ? ` · سقف موقعیت: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محافظه‌کار" : "تهاجمی"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · اهرم: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · سر‌به‌سر پس از TP1: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
                           </div>
                           <time className="font-mono text-[9px] text-slate-500" dir="ltr">{event.created_at ? new Date(event.created_at).toLocaleString("fa-IR") : "—"}</time>
                         </div>
@@ -2576,7 +2576,7 @@ export function TradingBotPanel() {
                       ? "ظرفیت استخر باقی است؛ تمدید ممکن است رایگان باشد."
                       : "وضعیت ظرفیت استخر برای محاسبه هزینه قطعی نیست."}
                   </p>
-                  <p className="mt-2 text-[9px] text-slate-600">مجوز اجرای ربات: غیرفعال</p>
+                  <p className="mt-2 text-[9px] text-slate-600">ثبت سفارش واقعی: غیرفعال</p>
                 </div>
               );
             })}
@@ -2584,24 +2584,9 @@ export function TradingBotPanel() {
         )}
       </div>
 
-      <section data-bot-section="spot-coming-soon" aria-labelledby="bot-spot-coming-soon" className="rounded-2xl border border-white/[0.08] bg-[#101923] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 id="bot-spot-coming-soon" className="text-sm font-bold text-white">معاملات اسپات</h3>
-            <p className="mt-1 text-[10px] leading-5 text-slate-400">پشتیبانی از خرید و فروش اسپات در نقشه راه ربات قرار دارد؛ در این نسخه فقط پایش بازار تعهدی و حساب شبیه‌سازی فعال است.</p>
-          </div>
-          <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-3 py-1.5 text-[10px] font-bold text-amber-200">در حال توسعه</span>
-        </div>
-      </section>
-
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-[11px] leading-6 text-amber-100/80">
-        <p className="font-bold text-amber-200">محدودیت‌های این مرحله</p>
-        <ul className="mt-1 list-inside list-disc space-y-0.5">
-          <li>این پنل وضعیت اتصال نوبیتکس، موجودی و موقعیت‌های تعهدی را در کنار دفتر معاملات آزمایشی نمایش می‌دهد.</li>
-          <li>هیچ سفارش معاملاتی واقعی یا برداشت خارجی از این پنل انجام نمی‌شود؛ در این مرحله فقط معاملات آزمایشی ثبت می‌شوند.</li>
-          <li>انتقال داخلی USDT فقط با فعال‌سازی مستقل سمت سرور، مجوز WALLET_TRANSFER و تأیید جداگانه هر درخواست ممکن است و به‌صورت پیش‌فرض غیرفعال است.</li>
-          <li>برای امنیت حساب، مجوزهای TRADE و WITHDRAW را روی کلید API فعال نکنید.</li>
-        </ul>
+        <p className="font-bold text-amber-200">نکته مهم درباره امنیت حساب</p>
+        <p className="mt-1">در نسخه فعلی، ربات فقط معاملات آزمایشی را در تریدمون ثبت می‌کند و هیچ سفارش واقعی، برداشت وجه یا انتقال بین کیف‌پول‌ها انجام نمی‌دهد. هنگام ساخت کلید اتصال نوبیتکس، فقط دسترسی مشاهده اطلاعات را فعال کنید.</p>
       </div>
 
       <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !confirmationLoading) setConfirmation(null); }}>
