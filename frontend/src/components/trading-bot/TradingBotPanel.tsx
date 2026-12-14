@@ -1686,6 +1686,8 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="preferences"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="risk"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="costs"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="cost-ledger"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="events"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-positions"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="opportunities"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="market-check"],
@@ -2489,7 +2491,7 @@ export function TradingBotPanel() {
             </div>
             <div data-bot-section="report" className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h4 id="bot-report" className="text-[11px] font-bold text-slate-200">گزارش عملکرد شبیه‌سازی</h4>
+                <div><h4 id="bot-report" className="text-[11px] font-bold text-slate-200">گزارش عملکرد حساب آزمایشی</h4><p className="mt-1 text-[10px] text-slate-500">خلاصه نتایج در این بخش؛ سوابق رویدادها و دفتر هزینه‌ها در نمای داشبورد قرار دارند.</p></div>
                 {paperReportLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" />}
               </div>
               {paperReport ? (
