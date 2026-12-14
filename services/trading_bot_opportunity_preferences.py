@@ -49,6 +49,7 @@ def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, 
         if (
             not symbol.endswith("USDT")
             or market.get("market_supported") is False
+            or market.get("market_active") is not True
             or not internal
             or map_symbol_to_nobitex(internal) != symbol
         ):
