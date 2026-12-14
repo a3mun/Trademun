@@ -1607,7 +1607,7 @@ export function TradingBotPanel() {
           { id: "dashboard", label: "داشبورد", icon: Wallet },
           { id: "settings", label: "تنظیمات", icon: Settings2 },
           { id: "trading", label: "معاملات آزمایشی", icon: Activity },
-          { id: "live", label: "معاملات واقعی", icon: CandlestickChart },
+          { id: "live", label: "موقعیت‌های نوبیتکس", icon: CandlestickChart },
           { id: "reports", label: "گزارش‌ها", icon: FileText },
         ] as const).map((tab) => {
           const Icon = tab.icon;
@@ -1969,7 +1969,7 @@ export function TradingBotPanel() {
 
       <div data-bot-section="exchange-positions" className="rounded-2xl border border-white/[0.09] bg-[#101923] p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <div><h3 id="bot-nobitex-positions" className="text-sm font-bold text-white">معاملات واقعی نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-500">موقعیت‌های ثبت‌شده در صرافی؛ فقط مشاهده و بدون ارسال سفارش از این بخش</p></div>
+          <div><h3 id="bot-nobitex-positions" className="text-sm font-bold text-white">موقعیت‌های نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-500">فقط موقعیت‌هایی که خودتان در نوبیتکس باز کرده‌اید؛ ربات از این بخش سفارش ارسال نمی‌کند.</p></div>
           <Button type="button" onClick={() => void loadPositions()} disabled={!connection?.connected || positionsLoading} variant="outline" className="h-9 border-white/10 text-xs text-white">
             {positionsLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} به‌روزرسانی
           </Button>
