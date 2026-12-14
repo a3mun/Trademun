@@ -1459,8 +1459,6 @@ def set_paper_opportunity_background_scan(
             raise ValueError("invalid_config")
         if config.get("mode") != "paper" or config.get("execution_authorized") is not False:
             raise ValueError("paper_session_mode_not_safe")
-        if body.active and not settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED:
-            raise HTTPException(status_code=503, detail="paper_opportunity_scan_worker_not_enabled")
         config["opportunity_background_scan_enabled"] = body.active
         if not body.active:
             config["opportunity_background_scan_disabled_at"] = datetime.now(timezone.utc).isoformat()
