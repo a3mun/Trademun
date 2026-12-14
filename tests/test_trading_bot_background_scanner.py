@@ -51,7 +51,7 @@ def _session(user_id: int, *, enabled: bool = True):
 
 
 def _market_universe():
-    return [{"symbol": "BTCUSDT", "ticker": "BTC-USD"}]
+    return [{"symbol": "BTCUSDT", "ticker": "BTC-USD", "buy_enabled": True, "sell_enabled": True, "max_leverage": "5"}]
 
 
 def _candidate():
@@ -203,3 +203,30 @@ def test_background_scanner_reports_market_metadata_failure_separately(scanner_d
     config = json.loads(row.config_json)
     assert config["opportunity_background_last_scan_status"] == "market_unavailable"
     assert config["opportunity_background_last_error"] == "market_universe_unavailable"
+
+
+def test_background_scanner_does_not_publish_disabled_exchange_side(scanner_db, monkeypatch):
+    _mock_analysis(monkeypatch)
+    import services.trading_bot_background_scanner as scanner
+
+    monkeypatch.setattr(
+        scanner,
+        "available_nobitex_margin_symbols",
+        lambda _: [{
+            "symbol": "BTCUSDT",
+            "ticker": "BTC-USD",
+            "buy_enabled": False,
+            "sell_enabled": True,
+            "max_leverage": "5",
+        }],
+    )
+    scanner_db.add(_session(771))
+    scanner_db.commit()
+
+    stats = process_background_opportunity_scans(
+        scanner_db, now=datetime(2026, 12, 13, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["scanned"] == 1
+    assert stats["candidates"] == 0
+    assert stats["new_opportunities"] == 0
