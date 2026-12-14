@@ -99,7 +99,7 @@ export function Header() {
       setSubData(null);
     }
 
-    setAccountLoaded(true);
+    setAccountLoaded(false);
 
     // Refresh subscription entitlements from the server; localStorage is only a fallback.
     void fetch(`${apiUrl}/subscription/my`, {
@@ -111,8 +111,10 @@ export function Header() {
     }).then((payload) => {
       setSubData(payload?.subscription ?? null);
       setBotSubData(payload?.trading_bot_subscription ?? null);
+      setAccountLoaded(true);
     }).catch(() => {
       setBotSubData(null);
+      setAccountLoaded(true);
     });
   }, [apiUrl]);
 
