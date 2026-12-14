@@ -16,6 +16,7 @@ from api.models import (
     PaymentRequest,
     SubscriptionLog,
     PricingSettings,
+    SiteSetting,
 )
 from api.schemas import PaymentRequestCreate
 from api.config import settings
@@ -30,6 +31,54 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/subscription", tags=["Subscription"])
 
 FRONTEND_URL = getattr(settings, "FRONTEND_URL", "http://localhost:3000")
+
+SUBSCRIPTION_SALES_DEFAULTS = {
+    "new_customer_purchases_enabled": "true",
+    "bot_addon_sales_enabled": "true",
+}
+
+
+def _read_subscription_sales_settings(session: Session) -> dict[str, bool]:
+    rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.in_(SUBSCRIPTION_SALES_DEFAULTS.keys()))
+    ).all()
+    stored = {row.key: row.value for row in rows}
+    return {
+        key: stored.get(key, default).strip().lower() not in {"false", "0", "off", "no"}
+        for key, default in SUBSCRIPTION_SALES_DEFAULTS.items()
+    }
+
+
+def _has_paid_subscription_history(session: Session, user_id: int) -> bool:
+    previous = session.exec(
+        select(Subscription.id)
+        .where(Subscription.user_id == user_id)
+        .where(Subscription.plan.notin_({"free", BOT_ADDON_PLAN_ID}))
+        .limit(1)
+    ).first()
+    return previous is not None
+
+
+def _ensure_public_purchase_allowed(
+    session: Session, user: User, plan: str
+) -> None:
+    if user.is_admin or plan == "free":
+        return
+    sales = _read_subscription_sales_settings(session)
+    is_bot_purchase = plan == BOT_ADDON_PLAN_ID or plan in BOT_BUNDLE_PLAN_MAP
+    if is_bot_purchase and not sales["bot_addon_sales_enabled"]:
+        raise HTTPException(status_code=403, detail="bot_addon_sales_paused")
+    if (
+        not sales["new_customer_purchases_enabled"]
+        and not _has_paid_subscription_history(session, user.id)
+    ):
+        raise HTTPException(status_code=403, detail="new_customer_purchases_paused")
+
+
+@router.get("/sales-status")
+def get_public_subscription_sales_status(session: Session = Depends(get_session)):
+    """Public checkout availability; no account or payment information is exposed."""
+    return {"ok": True, **_read_subscription_sales_settings(session)}
 
 
 def _get_server_price(session: Session, plan: str) -> int:
@@ -131,6 +180,7 @@ async def get_my_subscription(
     return {
         "ok": True,
         "is_admin": bool(user.is_admin),
+        "has_paid_subscription_history": _has_paid_subscription_history(session, user.id),
         "subscription": {
             "id": sub.id,
             "plan": sub.plan,
@@ -160,6 +210,7 @@ async def activate_zero_price_plan(
     """Activate a genuinely zero-priced plan without creating a payment-gateway request."""
     if sync_subscription_status(session, user.id):
         session.commit()
+    _ensure_public_purchase_allowed(session, user, req.plan)
     # Validate bundle eligibility before its aggregate price. This keeps the
     # correct conflict reason even when a test/admin has temporarily set the
     # individual add-on price to zero while the base plan remains payable.
@@ -422,6 +473,7 @@ async def pay_with_zibal(
     if sync_subscription_status(session, user.id):
         session.commit()
 
+    _ensure_public_purchase_allowed(session, user, req.plan)
     server_price = _get_server_price(session, req.plan)
     if server_price == 0:
         raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
@@ -676,6 +728,7 @@ async def create_manual_payment_request(
     if sync_subscription_status(session, user.id):
         session.commit()
 
+    _ensure_public_purchase_allowed(session, user, req.plan)
     server_price = _get_server_price(session, req.plan)
     if server_price == 0:
         raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
