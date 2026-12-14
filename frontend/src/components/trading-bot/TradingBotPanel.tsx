@@ -2223,7 +2223,7 @@ export function TradingBotPanel() {
                       <p className="mt-1 text-[10px] text-slate-400">{item.timeframe} · {item.side === "long" ? "خرید" : "فروش"}</p>
                     </div>
                     <div className="min-w-[130px] text-left">
-                      <p className="text-[9px] text-slate-500">سود/زیان خالص پس از هزینه تخمینی</p>
+                      <p className="text-[9px] text-slate-500">{item.status === "open" ? "سود/زیان خالص تخمینی" : "سود/زیان خالص تحقق‌یافته"}</p>
                       <p className={`font-mono text-sm font-bold ${Number(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl) >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">
                         {displayAmount(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT
                       </p>
