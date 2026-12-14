@@ -303,6 +303,12 @@ def activate_or_reserve_subscription(
     if not plan_info:
         return {"ok": False, "error": "پلن نامعتبر است", "reason": "invalid_plan"}
     if plan in BOT_BUNDLE_PLAN_MAP:
+        if get_current_paid_subscription(session, user_id) is not None:
+            return {
+                "ok": False,
+                "error": "برای افزودن ربات به اشتراک فعال، گزینه دسترسی دمو را جداگانه انتخاب کنید.",
+                "reason": "bundle_requires_new_base_subscription",
+            }
         base_plan_id = BOT_BUNDLE_PLAN_MAP[plan]
         base_activation = activate_or_reserve_subscription(session, user_id, base_plan_id)
         if not base_activation.get("ok"):
