@@ -282,3 +282,22 @@ def test_admin_base_subscription_summary_ignores_bot_addon_rows():
 
     assert _representative_subscription_from_rows([bot], now=now) is None
     assert _representative_subscription_from_rows([bot, base], now=now).plan == "1_month"
+
+def test_admin_receives_unlimited_bot_entitlement_in_subscription_payload(monkeypatch):
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=False, bot_active=False, price=0
+    )
+    user.is_admin = True
+    db.add(user)
+    db.commit()
+
+    response = client.get("/subscription/my")
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["is_admin"] is True
+    assert payload["trading_bot_subscription"]["active"] is True
+    assert payload["trading_bot_subscription"]["unlimited"] is True
+    assert payload["trading_bot_subscription"]["status"] == "admin"
+    db.close()
+    engine.dispose()
