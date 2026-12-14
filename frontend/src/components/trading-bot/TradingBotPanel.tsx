@@ -575,7 +575,6 @@ export function TradingBotPanel() {
   const [accountValueChange, setAccountValueChange] = useState<AccountValueChange | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
-  const [positionsLoading, setPositionsLoading] = useState(false);
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
@@ -584,7 +583,6 @@ export function TradingBotPanel() {
   const [paperCostEvents, setPaperCostEvents] = useState<PaperCostLedgerEvent[]>([]);
   const [paperCostSummary, setPaperCostSummary] = useState<PaperCostLedgerSummary | null>(null);
   const [paperCostEventsLoading, setPaperCostEventsLoading] = useState(false);
-  const [paperEventsLoading, setPaperEventsLoading] = useState(false);
   const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
   const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
   const [paperOpportunityLoading, setPaperOpportunityLoading] = useState(false);
@@ -716,7 +714,6 @@ export function TradingBotPanel() {
 
   const loadPositions = useCallback(async () => {
     if (!token) return;
-    setPositionsLoading(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/account/positions`, { headers: authHeaders, cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
@@ -724,7 +721,7 @@ export function TradingBotPanel() {
       setPositions(Array.isArray(payload.positions) ? payload.positions : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت موقعیت‌های باز انجام نشد.");
-    } finally { setPositionsLoading(false); }
+    }
   }, [token, authHeaders]);
 
 
@@ -1055,7 +1052,6 @@ export function TradingBotPanel() {
 
   const loadPaperEvents = useCallback(async () => {
     if (!token || !paperSessionId) return;
-    setPaperEventsLoading(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/events?session_id=${paperSessionId}&limit=30`, {
         headers: authHeaders,
@@ -1086,8 +1082,6 @@ export function TradingBotPanel() {
       setPaperEvents(events);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت رویدادهای ربات انجام نشد.");
-    } finally {
-      setPaperEventsLoading(false);
     }
   }, [token, authHeaders, paperSessionId]);
 
