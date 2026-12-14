@@ -85,7 +85,7 @@ export function TradingBotDashboardCard({
   const botLabel = subscriptionStatus === "رزرو شده"
     ? "تمدید ربات ثبت شده است؛ دسترسی جدید از " + (subscriptionStartDate ? new Date(subscriptionStartDate).toLocaleDateString("fa-IR") : "تاریخ شروع ثبت‌شده") + " فعال می‌شود."
     : subscriptionStatus === "منقضی شده" ? "اشتراک ربات به پایان رسیده است؛ برای استفاده دوباره آن را تمدید کنید."
-    : !subscriptionActive ? "برای فعال‌سازی، اشتراک ربات لازم است"
+    : !subscriptionActive ? "دسترسی نسخه دمو هنوز فعال نشده است؛ وضعیت و شرایط فعال‌سازی را بررسی کنید."
     : status.loading ? "در حال دریافت وضعیت ربات"
     : status.connected === null ? "وضعیت اتصال در دسترس نیست"
     : !status.connected ? "حساب نوبیتکس متصل نیست"
@@ -105,13 +105,14 @@ export function TradingBotDashboardCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 id="dashboard-bot-summary" className="text-sm font-bold text-white">ربات معامله‌گر</h3>
-            <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-semibold text-sky-200">حساب آزمایشی</span>
+            <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-semibold text-sky-200">نسخه دمو</span>
           </div>
           <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-300">
             {subscriptionActive ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" /> : <ShieldAlert className="h-3.5 w-3.5 text-amber-300" />}
             {subscriptionActive ? `اشتراک ربات فعال است${expiry ? ` · تا ${expiry}` : ""}` : `وضعیت اشتراک: ${subscriptionStatus}`}
           </p>
           <p className="mt-2 text-[11px] leading-6 text-slate-400">{botLabel}</p>
+          <p className="mt-1 text-[10px] leading-5 text-slate-500">نسخه معاملات اصلی پس از تکمیل آزمون‌های امنیتی و فعال‌سازی رسمی ارائه می‌شود.</p>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-500">
             <span>موقعیت آزمایشی باز: {status.activePaperPositions === null ? "نامشخص" : status.activePaperPositions.toLocaleString("fa-IR")}</span>
             <span>موقعیت واقعی نوبیتکس: {status.activeExchangePositions === null ? "نامشخص" : status.activeExchangePositions.toLocaleString("fa-IR")}</span>
