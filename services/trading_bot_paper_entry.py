@@ -50,6 +50,7 @@ from services.trading_bot_paper_risk import (
     validate_paper_risk_settings,
 )
 from services.trading_bot_provider_registry import build_exchange_client_for_user
+from services.subscription_service import get_current_bot_subscription
 from services.nobitex_margin_market_catalog import (
     NobitexMarketDataError,
     evaluate_user_delegation,
@@ -223,6 +224,8 @@ def create_confirmed_paper_entry(
             raise PaperEntryError("paper_session_mode_not_safe")
         if auto_entry and config.get("paper_auto_entry_enabled") is not True:
             raise PaperEntryError("paper_auto_entry_disabled")
+        if auto_entry and not active_user.is_admin and get_current_bot_subscription(db, user_id, current) is None:
+            raise PaperEntryError("paper_bot_subscription_inactive")
         if not auto_entry and config.get("paper_auto_entry_enabled") is True:
             raise PaperEntryError("paper_auto_entry_active_manual_entry_blocked")
         opportunity_preferences = config.get("opportunity_preferences")
