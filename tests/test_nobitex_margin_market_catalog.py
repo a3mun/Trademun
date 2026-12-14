@@ -59,7 +59,13 @@ def test_catalog_filters_quote_and_normalizes_market_metadata():
     assert by_symbol["BTCUSDT"]["pool_available_capacity"] == "1.5"
     assert by_symbol["BTCUSDT"]["public_market_gate_passed"] is True
     assert by_symbol["ETHUSDT"]["pool_status"] == "exhausted"
-    assert by_symbol["ETHUSDT"]["public_market_gate_passed"] is False
+    # Pool capacity is displayed separately; market listing remains available
+    # for analysis and the account delegation endpoint is the entry capacity gate.
+    assert by_symbol["ETHUSDT"]["public_market_gate_passed"] is True
+    assert report["pools_count"] == 3
+    assert report["active_pools_count"] == 2
+    assert {row["currency"] for row in report["pools"]} == {"BTC", "ETH", "SOL"}
+    assert next(row for row in report["pools"] if row["currency"] == "ETH")["status"] == "exhausted"
     assert by_symbol["SOLUSDT"]["market_active"] is False
     assert by_symbol["SOLUSDT"]["public_market_gate_passed"] is False
     assert by_symbol["PAXGUSDT"]["market_active"] is None
@@ -73,7 +79,7 @@ def test_missing_pool_match_fails_closed():
     )
     row = report["markets"][0]
     assert row["pool_status"] == "unknown"
-    assert row["public_market_gate_passed"] is False
+    assert row["public_market_gate_passed"] is True
 
 
 def test_bad_exchange_shapes_raise_instead_of_returning_empty_market_list():
@@ -106,6 +112,28 @@ def test_user_delegation_is_separate_and_requires_both_sides():
     assert checked["delegation_limits"]["buy"][0]["leverage"] == "2"
     assert all(item["leverage"] != "20" for item in checked["delegation_limits"]["buy"])
     assert checked["user_max_leverage_by_side"]["buy"] == "2"
+    assert checked["execution_authorized"] is False
+
+
+def test_positive_account_delegation_is_not_blocked_by_exhausted_or_unmatched_pool():
+    market = {
+        "symbol": "ETHUSDT",
+        "market_active": True,
+        "public_market_gate_passed": True,
+        "buy_enabled": True,
+        "sell_enabled": True,
+        "pool_status": "exhausted",
+    }
+    response = {
+        "status": "ok",
+        "limits": {
+            "buy": [{"leverage": "2", "limit": "250"}],
+            "sell": [{"leverage": "2", "limit": "0.01"}],
+        },
+    }
+    checked = evaluate_user_delegation(market, response)
+    assert checked["user_tradeable"] is True
+    assert checked["user_tradeable_sides"] == ["buy", "sell"]
     assert checked["execution_authorized"] is False
 
 
