@@ -27,7 +27,7 @@ class OpportunityPreferencesError(ValueError):
     """Invalid or unavailable user scan preferences."""
 
 
-def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, str]]:
+def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, Any]]:
     """Expose listed USDT margin markets with Trademun mappings for analysis.
 
     Only active markets mapped to Trademun are scanned. Paper simulation does
@@ -54,7 +54,13 @@ def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, 
             or map_symbol_to_nobitex(internal) != symbol
         ):
             continue
-        result.append({"symbol": symbol, "ticker": internal})
+        result.append({
+            "symbol": symbol,
+            "ticker": internal,
+            "buy_enabled": market.get("buy_enabled") is True,
+            "sell_enabled": market.get("sell_enabled") is True,
+            "max_leverage": market.get("max_leverage"),
+        })
     return sorted(result, key=lambda row: row["symbol"])
 
 
