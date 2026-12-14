@@ -121,3 +121,49 @@ $env:TRADING_BOT_BENCHMARK_URL = "https://api.trademun.ir/trading-bot/paper/hist
 ```
 
 این endpoint فقط گزارش آماری تجمیعی را برمی‌گرداند؛ هیچ ردیف خام سیگنال، شناسه کاربر یا اطلاعات حساب دریافت نمی‌شود. در رتبه‌بندی، نرخ موفقیت از کل سیگنال‌های بسته‌شده محاسبه می‌شود و سیگنال‌های خنثی در مخرج باقی می‌مانند؛ نرخ برد نتایج قطعی (فقط برد/باخت) جداگانه نمایش داده می‌شود تا حذف نتایج خنثی باعث بزرگ‌نمایی عملکرد نشود. در صورت عدم دسترسی به سرور، ربات به گزارش دیتابیس محلی برمی‌گردد و منبع را با وضعیت `local_fallback` مشخص می‌کند. در Production این متغیر خالی می‌ماند تا API سرور گزارش را مستقیماً از دیتابیس خودش بسازد. این endpoint با `X-API-Key` ادمین محافظت می‌شود؛ اگر `ADMIN_API_KEY` لوکال با سرور یکسان نیست، کلید سرور را فقط در متغیر محیطی `TRADING_BOT_BENCHMARK_API_KEY` پنجره‌ی محلی تنظیم کنید. این کلید را در Git یا لاگ قرار ندهید.
+
+## ۹. آزمون اختیاری ورود خودکار Paper — فقط روی دیتابیس محلی
+
+این مرحله را فقط پس از موفقیت آزمون دستی، با دیتابیس مستقل `data/trading_bot_merged_preview.db` و پس از بررسی تنظیمات ریسک انجام دهید. در این مرحله API و Worker هر دو باید به همان دیتابیس محلی متصل باشند؛ هرگز این مقادیر را روی Production تنظیم نکنید.
+
+### ۹.۱ اجرای API با قابلیت Worker محلی
+
+در ترمینال API، قبل از اجرای Uvicorn:
+
+```powershell
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:SCHEDULER_ENABLED = "false"
+$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
+$env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
+$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
+$env:DISABLE_NOTIFICATIONS = "true"
+
+& ".\.venv\Scripts\python.exe" -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
+```
+
+در این حالت Scheduler اصلی تریدمون اجرا نمی‌شود. فقط API محلی اجازه می‌دهد کنترل ورود خودکار پس از تأیید پیش‌نیازها در UI فعال شود.
+
+### ۹.۲ اجرای Worker مستقل Paper
+
+در ترمینال سوم، همان دیتابیس و flagها را تنظیم و Worker محدود به مدیریت/ورود Paper را اجرا کنید:
+
+```powershell
+cd "C:\Users\asemu\Desktop\TradeYar Asemun"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
+$env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
+$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
+$env:DISABLE_NOTIFICATIONS = "true"
+
+& ".\.venv\Scripts\python.exe" -m api.paper_worker
+```
+
+- این Worker هر ۱ دقیقه موقعیت‌های باز Paper را با کندل‌های بسته‌شده مدیریت می‌کند و هر ۵ دقیقه حداکثر یک فرصت برتر برای هر حساب واجد شرایط را بررسی می‌کند.
+- `api.scheduler_worker` را هم‌زمان اجرا نکنید؛ در این آزمون فقط `api.paper_worker` مسئول Workerهای Paper است.
+- تا زمانی که هر دو flag در API و Worker روشن نباشند، UI اجازه فعال‌سازی ورود خودکار را نمی‌دهد.
+- ابتدا تنظیمات نماد/تایم‌فریم، ریسک و هزینه را ذخیره کنید؛ اتصال نوبیتکس باید فقط مجوز `READ` داشته باشد.
+- کلید توقف ورودهای جدید باید خاموش باشد. سپس دکمه «فعال‌سازی ورود خودکار Paper» را با تأیید صریح فعال کنید.
+- برای توقف ورودهای جدید، از کلید توقف در پنل استفاده کنید یا دکمه «توقف ورود خودکار» را بزنید. مدیریت موقعیت‌های باز ادامه می‌یابد؛ برای توقف پردازش کامل، Worker را با `Ctrl+C` متوقف کنید.
+- اگر سیگنال از نظر سابقه آماری، جهت، بازار، ظرفیت واگذاری، عمق سفارش یا محدودیت ریسک پذیرفته نشود، معامله‌ای ساخته نمی‌شود و علت در رویدادها/لاگ Worker ثبت می‌شود.
+- این شبیه‌سازی صف سفارش Limit، تأخیر واقعی، تغییرات درون‌کندلی، هزینه تمدید زمان‌محور و اجرای واقعی صرافی را بازسازی نمی‌کند. نتیجه کوتاه‌مدت را سودآوری قابل انتظار در بازار واقعی تلقی نکنید.
+- پس از پایان آزمون، Worker را متوقف و هر دو flag را در ترمینال API به `false` برگردانید. این تنظیمات هرگز نباید به `.env.example` یا تنظیمات Production منتقل شوند.
