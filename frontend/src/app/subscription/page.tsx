@@ -101,12 +101,13 @@ function formatPrice(value: unknown) {
 
 function getDiscountPercent(plan: Plan | undefined): number {
   if (!plan) return 0;
-  const explicit = Number(plan.discount);
-  if (Number.isFinite(explicit) && explicit > 0) return Math.min(100, Math.round(explicit));
   const oldPrice = Number(plan.oldPrice);
   const price = Number(plan.price);
-  if (!Number.isFinite(oldPrice) || !Number.isFinite(price) || oldPrice <= price || oldPrice <= 0) return 0;
-  return Math.round(((oldPrice - price) / oldPrice) * 100);
+  if (Number.isFinite(oldPrice) && Number.isFinite(price) && oldPrice > 0) {
+    return oldPrice > price ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
+  }
+  const explicit = Number(plan.discount);
+  return Number.isFinite(explicit) ? Math.max(0, Math.min(100, Math.round(explicit))) : 0;
 }
 
 function formatPriceLabel(value: unknown): string {
