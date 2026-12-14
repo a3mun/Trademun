@@ -7,7 +7,7 @@ from sqlalchemy.pool import StaticPool
 
 from api.auth import get_current_user
 from api.database import get_session
-from api.models import PaymentRequest, PricingSettings, Subscription, User
+from api.models import PaymentRequest, PricingSettings, SiteSetting, Subscription, User
 from api.routers import subscription
 from api.routers.subscription import _get_server_price
 
@@ -375,5 +375,77 @@ def test_bundle_checkout_is_rejected_when_base_subscription_is_already_active(mo
             Subscription.plan == "trading_bot_1_month",
         )
     ).first() is None
+    db.close()
+    engine.dispose()
+
+def test_new_customer_sales_pause_blocks_first_paid_purchase(monkeypatch):
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=False, price=0
+    )
+    db.add(SiteSetting(key="new_customer_purchases_enabled", value="false"))
+    db.commit()
+
+    response = client.post(
+        "/subscription/activate-free",
+        json={"plan": "1_month"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "new_customer_purchases_paused"
+    assert db.exec(
+        select(Subscription).where(
+            Subscription.user_id == user.id,
+            Subscription.plan == "1_month",
+        )
+    ).first() is None
+    db.close()
+    engine.dispose()
+
+
+def test_existing_paid_customer_can_renew_when_new_customer_sales_are_paused(monkeypatch):
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=True, price=0
+    )
+    db.add(SiteSetting(key="new_customer_purchases_enabled", value="false"))
+    db.commit()
+
+    response = client.post(
+        "/subscription/activate-free",
+        json={"plan": "1_month"},
+    )
+
+    assert response.status_code == 200, response.text
+    db.close()
+    engine.dispose()
+
+
+def test_bot_addon_sales_pause_blocks_addon_even_for_existing_customer(monkeypatch):
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=True, price=0
+    )
+    db.add(SiteSetting(key="bot_addon_sales_enabled", value="false"))
+    db.commit()
+
+    response = client.post(
+        "/subscription/activate-free",
+        json={"plan": "trading_bot_1_month"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "bot_addon_sales_paused"
+    db.close()
+    engine.dispose()
+
+
+def test_public_subscription_sales_status_uses_enabled_defaults(monkeypatch):
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=True, price=0
+    )
+
+    response = client.get("/subscription/sales-status")
+
+    assert response.status_code == 200
+    assert response.json()["new_customer_purchases_enabled"] is True
+    assert response.json()["bot_addon_sales_enabled"] is True
     db.close()
     engine.dispose()
