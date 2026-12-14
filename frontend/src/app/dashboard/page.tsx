@@ -766,7 +766,7 @@ export default function DashboardPage() {
             aria-selected={activeTab === "bot"}
             aria-controls="dashboard-panel-bot"
             onClick={() => { setSwipeDirection(1); setActiveTab("bot"); }}
-            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-3 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-12 sm:px-3 sm:text-[13px] ${activeTab === "bot" ? "bg-[#c6a15b] text-[#111720]" : "border border-[#d6ad60]/25 bg-[#d6ad60]/[0.07] text-[#e2c17e] hover:bg-[#d6ad60]/[0.13]"}`}
+            className={`col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-3 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:col-span-1 sm:min-h-12 sm:px-3 sm:text-[13px] ${activeTab === "bot" ? "bg-[#c6a15b] text-[#111720]" : "border border-[#d6ad60]/25 bg-[#d6ad60]/[0.07] text-[#e2c17e] hover:bg-[#d6ad60]/[0.13]"}`}
           >
             <Bot className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span>ربات معامله‌گر</span>
