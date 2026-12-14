@@ -362,6 +362,12 @@ export function Footer() {
               ))}
             </div>
 
+              <Link href="/dashboard/tickets" className="flex items-center gap-2 text-[11px] font-semibold text-[#e2c17e] transition-colors hover:text-white">
+                <HelpCircle className="h-3.5 w-3.5" />
+                ثبت و پیگیری تیکت پشتیبانی
+              </Link>
+            </div>
+
             {/* ستون ۴: نمادهای اعتماد */}
             <div className="col-span-2 flex items-start justify-center pt-4">
               <TrustBadges />
