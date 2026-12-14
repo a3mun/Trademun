@@ -594,7 +594,13 @@ def get_margin_market_capabilities(
             for row in market_rows
             if isinstance(row, dict) and row.get("symbol")
         }
-        client = build_exchange_client_for_user(session, user_id=user.id)
+        credential = get_nobitex_credential(session, user_id=user.id)
+        connection = credential_status(credential)
+        client = (
+            build_exchange_client_for_user(session, user_id=user.id)
+            if connection.get("connected") is True
+            else None
+        )
         result = []
         for symbol in candidate_symbols:
             public_market = by_symbol.get(symbol)
@@ -617,19 +623,24 @@ def get_margin_market_capabilities(
                 })
                 continue
 
-            # Read account delegation independently from public pool metadata.
-            # Pool matching can be incomplete; do not misreport account limits as absent.
-            try:
-                delegation = client.get_delegation_limit(symbol)
-                evaluated = evaluate_user_delegation(public_market, delegation)
-            except (NobitexApiKeyError, TradingBotCredentialError, CredentialEncryptionError) as exc:
+            # Public markets and pool snapshots are useful without API credentials.
+            # Account-specific delegation is fetched only when a READ connection exists.
+            if client is None:
                 evaluated = evaluate_user_delegation(public_market, None)
-                evaluated["delegation_status"] = "read_failed"
-                evaluated["delegation_error"] = str(exc)[:80]
+                evaluated["delegation_status"] = "not_connected"
+            else:
+                try:
+                    delegation = client.get_delegation_limit(symbol)
+                    evaluated = evaluate_user_delegation(public_market, delegation)
+                except (NobitexApiKeyError, TradingBotCredentialError, CredentialEncryptionError) as exc:
+                    evaluated = evaluate_user_delegation(public_market, None)
+                    evaluated["delegation_status"] = "read_failed"
+                    evaluated["delegation_error"] = str(exc)[:80]
             evaluated["execution_authorized"] = False
             result.append(evaluated)
 
-        mark_nobitex_verified(session, user_id=user.id)
+        if client is not None:
+            mark_nobitex_verified(session, user_id=user.id)
     except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
         _raise_credential_error(exc)
     except NobitexMarketDataError:
@@ -641,6 +652,7 @@ def get_margin_market_capabilities(
     return {
         "ok": True,
         "provider": "nobitex",
+        "connected": client is not None,
         "quote_currency": catalog.get("quote_currency", "USDT"),
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "markets": result,
