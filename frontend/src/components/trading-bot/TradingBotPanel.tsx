@@ -582,7 +582,6 @@ export function TradingBotPanel() {
   const paperEventSeen = useRef<{ sessionId: number | null; ids: Set<number> }>({ sessionId: null, ids: new Set() });
   const [paperCostEvents, setPaperCostEvents] = useState<PaperCostLedgerEvent[]>([]);
   const [paperCostSummary, setPaperCostSummary] = useState<PaperCostLedgerSummary | null>(null);
-  const [paperCostEventsLoading, setPaperCostEventsLoading] = useState(false);
   const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
   const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
   const [paperOpportunityLoading, setPaperOpportunityLoading] = useState(false);
@@ -1087,7 +1086,6 @@ export function TradingBotPanel() {
 
   const loadPaperCostEvents = useCallback(async () => {
     if (!token || !paperSessionId) return;
-    setPaperCostEventsLoading(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSessionId}&limit=50`, {
         headers: authHeaders,
@@ -1099,8 +1097,6 @@ export function TradingBotPanel() {
       setPaperCostSummary(payload.summary && typeof payload.summary === "object" ? payload.summary as PaperCostLedgerSummary : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت دفتر مالی آزمایشی انجام نشد.");
-    } finally {
-      setPaperCostEventsLoading(false);
     }
   }, [token, authHeaders, paperSessionId]);
 
@@ -2093,7 +2089,7 @@ export function TradingBotPanel() {
               <p className="text-[10px] text-slate-500">وضعیت: {paperSession.status === "active" ? "فعال" : "متوقف"} · شناسه #{paperSession.id}</p>
               <p className="w-full text-[9px] text-slate-500">{paperSession.capital_source?.mode === "wallet_pct" ? `سرمایه بر مبنای ${paperSession.capital_source.wallet_percentage ?? "—"}٪ موجودی فعال کیف‌پول (${paperSession.capital_source.wallet_active_balance_usdt ? displayAmount(paperSession.capital_source.wallet_active_balance_usdt, 4) : "—"} USDT) در زمان ${paperSession.capital_source.snapshot_at ? new Date(paperSession.capital_source.snapshot_at).toLocaleString("fa-IR") : "ثبت نامشخص"} محاسبه شده است؛ بدون انتقال وجه.` : "سرمایه اولیه با مبلغ ثابت تعیین شده است."}</p>
               <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); void loadPaperReport(); }} disabled={paperLoading || paperPositionsLoading || paperReportLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> به‌روزرسانی</Button>
+                <Button type="button" variant="outline" onClick={() => { void loadPaperSession(); void loadPaperPositions(); void loadPaperReport(); }} disabled={paperLoading || paperPositionsLoading || paperReportLoading} className="h-9 border-white/10 text-xs text-white"><RefreshCw className="h-3.5 w-3.5" /> تازه‌سازی حساب دمو</Button>
                 {paperSession.status === "active" && <Button type="button" variant="destructive" onClick={() => void stopPaperSession()} disabled={paperLoading || paperPositions.some((item) => item.status === "open")} title={paperPositions.some((item) => item.status === "open") ? "برای توقف حساب، ابتدا همه موقعیت‌های باز آزمایشی را ببندید." : "ثبت موقعیت جدید متوقف می‌شود."} className="h-9 text-xs">توقف حساب آزمایشی</Button>}
               </div>
             </div>
@@ -2225,9 +2221,6 @@ export function TradingBotPanel() {
                   </div>
                   <p className="mt-1 text-[10px] leading-5 text-slate-400">هزینه‌های ثبت‌شده جدا از سود و زیان معاملات نگهداری می‌شوند و بدون تأیید، از آن کسر نمی‌شوند.</p>
                 </div>
-                <Button type="button" variant="ghost" onClick={() => void loadPaperCostEvents()} disabled={paperCostEventsLoading} className="h-7 px-2 text-[9px] text-slate-300">
-                  {paperCostEventsLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />} بروزرسانی
-                </Button>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
