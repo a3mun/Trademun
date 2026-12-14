@@ -7,7 +7,7 @@ import { TradingBotPageExperience } from "@/components/trading-bot/TradingBotPag
 
 const SITE_URL = "https://trademun.ir";
 const PAGE_URL = `${SITE_URL}/trading-bot`;
-const PAGE_DESCRIPTION = "فرصت‌های معاملاتی نوبیتکس را با تحلیل‌های تریدمون پیدا و بررسی کنید؛ موجودی و موقعیت‌ها را ببینید و نتیجه را ابتدا با سرمایه فرضی بسنجید. در نسخه فعلی ربات هیچ سفارش واقعی ثبت نمی‌کند.";
+const PAGE_DESCRIPTION = "فرصت‌های معاملاتی نوبیتکس را با تحلیل‌های تریدمون بررسی کنید. نسخه دمو برای ارزیابی عملکرد و مدیریت موقعیت با سرمایه فرضی در دسترس است؛ نسخه معاملات اصلی پس از تکمیل آزمون‌های امنیتی و فعال‌سازی رسمی ارائه می‌شود.";
 
 export const metadata: Metadata = {
   title: "ربات معامله‌گر نوبیتکس | پایش هوشمند و مدیریت ریسک",
@@ -78,8 +78,8 @@ export default function TradingBotPage() {
                 <div><p className="text-sm font-bold text-white">همه‌چیز در یک صفحه</p><p className="mt-1 text-[10px] text-slate-400">ویژه بررسی فرصت‌های نوبیتکس</p></div>
               </div>
               <div className="mt-4 space-y-2 text-[11px] leading-6 text-slate-300">
-                <p className="flex items-start gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-emerald-300" /> در نسخه فعلی، معاملات فقط به‌صورت آزمایشی ثبت می‌شوند.</p>
-                <p className="flex items-start gap-2"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#e2c17e]" /> سفارش واقعی و برداشت خارجی غیرفعال‌اند.</p>
+                <p className="flex items-start gap-2"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-emerald-300" /> نسخه دمو برای بررسی عملکرد و ثبت معاملات فرضی در دسترس است.</p>
+                <p className="flex items-start gap-2"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#e2c17e]" /> نسخه معاملات اصلی پس از تکمیل آزمون‌های امنیتی و فعال‌سازی رسمی ارائه می‌شود؛ در نسخه دمو هیچ سفارش واقعی یا برداشتی انجام نمی‌شود.</p>
                 <p className="flex items-start gap-2"><Activity className="mt-1 h-4 w-4 shrink-0 text-sky-300" /> برای شروع، پلن حرفه‌ای و اشتراک یک‌ماهه ربات لازم است؛ اگر پلن حرفه‌ای دارید، ربات را جداگانه فعال می‌کنید.</p>
               </div>
             </div>
