@@ -43,7 +43,7 @@ def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, 
         if not isinstance(market, dict):
             continue
         symbol = str(market.get("symbol") or "").upper()
-        if symbol == "PAXGUSDT":
+        if symbol == "PAXGUSDT" or symbol in RETIRED_SYMBOLS:
             continue
         internal = reverse.get(symbol)
         if (
