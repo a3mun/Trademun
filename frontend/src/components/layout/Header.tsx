@@ -54,9 +54,11 @@ export function Header() {
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [user, setUserData] = useState<any>(null);
   const [subData, setSubData] = useState<any>(null);
+  const [botSubData, setBotSubData] = useState<any>(null);
   const [accountLoaded, setAccountLoaded] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   // وضعیت ورود را بعد از بارگذاری کلاینت بررسی می‌کنیم
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -71,6 +73,7 @@ export function Header() {
 
     if (!token || !currentUser) {
       setSubData(null);
+      setBotSubData(null);
       setAccountLoaded(true);
       return;
     }
@@ -97,7 +100,21 @@ export function Header() {
     }
 
     setAccountLoaded(true);
-  }, []);
+
+    // Refresh subscription entitlements from the server; localStorage is only a fallback.
+    void fetch(`${apiUrl}/subscription/my`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    }).then(async (response) => {
+      if (!response.ok) throw new Error("subscription_status_unavailable");
+      return response.json();
+    }).then((payload) => {
+      setSubData(payload?.subscription ?? null);
+      setBotSubData(payload?.trading_bot_subscription ?? null);
+    }).catch(() => {
+      setBotSubData(null);
+    });
+  }, [apiUrl]);
 
   // بارگذاری اولیه و همگام‌سازی اطلاعات
   useEffect(() => {
@@ -198,11 +215,14 @@ export function Header() {
   const hasActiveSubscription =
     subData?.status === "active" &&
     !!subData?.end_date &&
-    isValidDate(subData.end_date);
+    isValidDate(subData.end_date) &&
+    new Date(subData.end_date).getTime() > Date.now();
 
   const subscriptionEndDate = hasActiveSubscription
     ? new Date(subData.end_date)
     : null;
+  const botSubscriptionActive = botSubData?.active === true;
+  const botSubscriptionReserved = botSubData?.status === "reserved";
 
   return (
     <header className="tm-glass-header sticky top-0 z-50 w-full border-b transition-all duration-300">
@@ -331,9 +351,19 @@ export function Header() {
                               )}
                             </p>
                           ) : (
-                            <p className="mt-1 flex items-center gap-1 text-[9px] text-red-400/80">
+                            <p className="mt-1 flex items-center gap-1 text-[9px] text-slate-400">
                               <Clock className="h-3 w-3" />
-                              برای بررسی دسترسی ربات، وارد مرکز ربات شوید
+                              اشتراک حرفه‌ای فعال نیست
+                            </p>
+                          )}
+                          {!user.is_admin && accountLoaded && (
+                            <p className={`mt-1 flex items-center gap-1 text-[9px] ${botSubscriptionActive ? "text-emerald-300" : botSubscriptionReserved ? "text-amber-200" : "text-slate-500"}`}>
+                              <Bot className="h-3 w-3" />
+                              {botSubscriptionActive
+                                ? `دسترسی ربات تا ${botSubData?.end_date ? new Intl.DateTimeFormat("fa-IR").format(new Date(botSubData.end_date)) : "نامشخص"} فعال است`
+                                : botSubscriptionReserved
+                                  ? "تمدید دسترسی ربات رزرو شده است"
+                                  : "دسترسی ربات فعال نیست"}
                             </p>
                           )}
 
@@ -342,19 +372,6 @@ export function Header() {
 
                       {/* دکمه‌های حساب */}
                       <div className="space-y-1.5">
-
-                        <Button
-                          onClick={() => {
-                            setIsAccountOpen(false);
-                            router.push("/");
-                          }}
-                          variant="outline"
-                          className="h-9 w-full justify-start gap-2 border-white/10 text-[12px] font-bold text-gray-300 hover:bg-white/10 hover:text-white"
-                        >
-                          <House className="h-4 w-4" />
-                          صفحه اصلی
-                        </Button>
-
                         <Button
                           onClick={() => { setIsAccountOpen(false); router.push("/trading-bot"); }}
                           variant="outline"
@@ -371,6 +388,19 @@ export function Header() {
                           <LayoutDashboard className="h-4 w-4" />
                           رفتن به داشبورد
                         </Button>
+
+                        <Button
+                          onClick={() => {
+                            setIsAccountOpen(false);
+                            router.push("/");
+                          }}
+                          variant="outline"
+                          className="h-9 w-full justify-start gap-2 border-white/10 text-[12px] font-bold text-gray-300 hover:bg-white/10 hover:text-white"
+                        >
+                          <House className="h-4 w-4" />
+                          صفحه اصلی
+                        </Button>
+
 
                         {user.is_admin && (
                           <Button
