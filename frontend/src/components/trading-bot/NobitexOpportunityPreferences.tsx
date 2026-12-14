@@ -8,7 +8,7 @@ import { getToken } from "@/lib/auth";
 
 type Market = { symbol: string; ticker: string };
 const CORE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"] as const;
-const MAX_SYMBOLS = 10;
+const MAX_SYMBOLS = 9;
 const MAX_CUSTOM_SYMBOLS = 3;
 
 type Preferences = {
