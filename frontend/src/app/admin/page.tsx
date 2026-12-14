@@ -3175,6 +3175,19 @@ const handleDeleteSub = async (subId: number) => {
                     {getPlanNameFa(plan)}
                   </Button>
                 ))}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 border-[#d6ad60]/30 bg-[#d6ad60]/[0.06] text-xs text-[#e2c17e] hover:bg-[#d6ad60]/10 hover:text-white"
+                  onClick={() => requestConfirm(
+                    "action",
+                    "دسترسی مستقل یک‌ماهه ربات برای این کاربر فعال یا در صف تمدید قرار بگیرد؟ اشتراک پایه تغییر نمی‌کند.",
+                    selectedUser.id,
+                    `/admin/users/${selectedUser.id}/bot-subscription?send_sms=${sendSmsPlan}`
+                  )}
+                >
+                  افزودن / تمدید ربات
+                </Button>
                 <div className="flex items-center gap-2 mr-2">
                   <input type="checkbox" id="sendSmsPlan" checked={sendSmsPlan} onChange={(e) => setSendSmsPlan(e.target.checked)} className="accent-[#d6ad60] h-3.5 w-3.5 cursor-pointer" />
                   <label htmlFor="sendSmsPlan" className="text-[10px] text-gray-400 cursor-pointer">ارسال پیامک</label>
