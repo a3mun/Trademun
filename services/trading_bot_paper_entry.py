@@ -318,14 +318,15 @@ def create_confirmed_paper_entry(
         raise PaperEntryError("paper_market_inactive")
     if market.get("market_active") is not True:
         raise PaperEntryError("paper_market_status_unknown")
-    # A missing side-specific flag is not a separate rejection in paper mode;
-    # an explicit exchange-side disable still blocks the simulated entry.
-    if market.get(f"{side}_enabled") is False:
-        raise PaperEntryError("market_side_disabled")
+    # Exchange side flags are authoritative. Missing/unknown is not permission.
+    if market.get(f"{side}_enabled") is not True:
+        raise PaperEntryError("market_side_not_verified")
     if leverage > int(policy["max_leverage"]):
         raise PaperEntryError("requested_leverage_exceeds_user_limit")
+    if market.get("max_leverage") is None:
+        raise PaperEntryError("paper_market_leverage_unknown")
     market_max_leverage = _decimal(
-        market.get("max_leverage") if market.get("max_leverage") is not None else 10,
+        market.get("max_leverage"),
         "market_max_leverage",
         positive=True,
     )
@@ -397,7 +398,7 @@ def create_confirmed_paper_entry(
         trades_today=trades_today,
         has_stop_loss=True,
         market_data_fresh=True,
-        market_enabled=market.get("market_active") is True and market.get(f"{side}_enabled") is not False,
+        market_enabled=market.get("market_active") is True and market.get(f"{side}_enabled") is True,
         kill_switch_active=config.get("paper_kill_switch_active") is True,
     )
     if guard.get("paper_entry_gate_passed") is not True:
