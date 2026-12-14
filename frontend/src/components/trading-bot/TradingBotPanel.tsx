@@ -953,7 +953,15 @@ export function TradingBotPanel() {
   };
 
   const openPaperOpportunity = async (item: PaperOpportunity, confirmed = false) => {
-    if (!token || !paperSession || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperEntryLoading) return;
+    if (!token || !paperSession || paperSession.status !== "active") {
+      setError("برای ثبت موقعیت، ابتدا یک حساب آزمایشی فعال ایجاد کنید.");
+      return;
+    }
+    if (!paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts) {
+      setError("پیش از ثبت موقعیت، تنظیمات ریسک و برآورد هزینه را ذخیره کنید.");
+      return;
+    }
+    if (paperEntryLoading) return;
     if (!connection?.connected) {
       setError("برای کنترل محدودیت حساب، ابتدا اتصال READ نوبیتکس را برقرار کنید.");
       return;
@@ -1178,7 +1186,15 @@ export function TradingBotPanel() {
   };
 
   const loadPaperOpportunities = async () => {
-    if (!token || !paperSession || paperSession.status !== "active" || paperOpportunityRequest.current) return;
+    if (!token) {
+      setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
+      return;
+    }
+    if (!paperSession || paperSession.status !== "active") {
+      setError("برای بررسی فرصت‌ها، ابتدا یک حساب آزمایشی فعال ایجاد کنید.");
+      return;
+    }
+    if (paperOpportunityRequest.current) return;
     paperOpportunityRequest.current = true;
     setPaperOpportunityLoading(true);
     setError("");
@@ -2366,10 +2382,10 @@ export function TradingBotPanel() {
                   <h4 id="bot-opportunities" className="text-[11px] font-bold text-slate-200">فرصت‌های معاملاتی نوبیتکس</h4>
                   <p className="mt-1 text-[10px] text-slate-500">بررسی نمادها و بازه‌های زمانی انتخابی شما؛ ثبت هر معامله فقط با تأیید شما و بدون استفاده از پول واقعی انجام می‌شود</p>
                 </div>
-                <Button type="button" onClick={() => void loadPaperOpportunities()} disabled={paperOpportunityLoading || paperSession.status !== "active"} variant="outline" className="h-8 border-white/10 text-[11px] text-white">
+                <button type="button" onClick={(event) => { event.preventDefault(); void loadPaperOpportunities(); }} disabled={paperOpportunityLoading || paperSession.status !== "active"} className="inline-flex h-8 items-center gap-2 rounded-lg border border-white/10 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50">
                   {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                   بررسی فرصت‌ها
-                </Button>
+                </button>
               </div>
               {paperOpportunities ? (
                 <>
