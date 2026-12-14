@@ -847,10 +847,10 @@ export default function SubscriptionPage() {
                         <div className="mt-auto">
                           <div className="flex flex-wrap items-baseline gap-1">
                             <span className="text-base font-black text-white sm:text-lg">
-                              {formatPrice(plan.price)}
+                              {isBotAddon && Number(plan.price) === 0 ? "رایگان" : formatPrice(plan.price)}
                             </span>
                             <span className="text-[9px] text-gray-500">
-                              تومان
+                              {isBotAddon && Number(plan.price) === 0 ? "برای ۳۰ روز" : "تومان"}
                             </span>
                           </div>
 
