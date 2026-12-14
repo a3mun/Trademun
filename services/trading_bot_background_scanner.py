@@ -212,6 +212,13 @@ def process_background_opportunity_scans(
                                 direction_filter == "both"
                                 or candidate.get("direction") == direction_filter
                             )
+                            and (
+                                market.get("buy_enabled") is True
+                                if candidate.get("direction") == "long"
+                                else market.get("sell_enabled") is True
+                                if candidate.get("direction") == "short"
+                                else False
+                            )
                         ):
                             candidates.append({**candidate, "market_symbol": symbol})
                     for rejected in result.get("rejected", []):
