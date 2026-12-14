@@ -1,6 +1,7 @@
 import pandas as pd
 
 import services.analyzer_service as analyzer_service
+from core import data_fetcher
 
 
 def test_sparkline_preserves_zero_volume_no_trade_candles(monkeypatch):
@@ -11,7 +12,7 @@ def test_sparkline_preserves_zero_volume_no_trade_candles(monkeypatch):
         }
     )
     monkeypatch.setattr(analyzer_service, "fetch_ohlcv", lambda *args, **kwargs: frame)
-    monkeypatch.setattr(analyzer_service, "get_data_source", lambda *_args, **_kwargs: "nobitex")
+    monkeypatch.setattr(data_fetcher, "get_data_source", lambda *_args, **_kwargs: "nobitex")
 
     result = analyzer_service.sparkline("BTC-USD", "nobitex", "۱ دقیقه")
 
