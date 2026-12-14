@@ -160,6 +160,12 @@ async def activate_zero_price_plan(
     """Activate a genuinely zero-priced plan without creating a payment-gateway request."""
     if sync_subscription_status(session, user.id):
         session.commit()
+    # Validate bundle eligibility before its aggregate price. This keeps the
+    # correct conflict reason even when a test/admin has temporarily set the
+    # individual add-on price to zero while the base plan remains payable.
+    if req.plan in BOT_BUNDLE_PLAN_MAP and get_current_paid_subscription(session, user.id) is not None:
+        raise HTTPException(status_code=409, detail="bundle_requires_new_base_subscription")
+
     server_price = _get_server_price(session, req.plan)
     if server_price != 0:
         raise HTTPException(status_code=409, detail="plan_requires_payment")
@@ -168,9 +174,6 @@ async def activate_zero_price_plan(
             raise HTTPException(status_code=403, detail="base_subscription_required")
         if get_current_bot_subscription(session, user.id) is not None:
             raise HTTPException(status_code=409, detail="bot_subscription_already_active")
-
-    if req.plan in BOT_BUNDLE_PLAN_MAP and get_current_paid_subscription(session, user.id) is not None:
-        raise HTTPException(status_code=409, detail="bundle_requires_new_base_subscription")
 
     pending = session.exec(
         select(PaymentRequest)
