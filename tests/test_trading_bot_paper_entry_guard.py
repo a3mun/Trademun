@@ -129,7 +129,7 @@ def test_second_position_can_use_another_ten_percent_of_initial_equity():
         delegation_verified=True,
     )
     assert result["paper_entry_gate_passed"] is True
-    assert result["remaining_allocation_usdt"] == "800"
+    assert result["remaining_allocation_usdt"] == "900"  # before reserving this new 100 USDT position
     assert result["execution_authorized"] is False
     assert result["position_created"] is False
 
