@@ -402,3 +402,47 @@ def test_auto_paper_entry_rechecks_bot_entitlement(entry_db, monkeypatch):
             idempotency_key="auto-entry-entitlement-0001",
             auto_entry=True,
         )
+
+
+@pytest.mark.parametrize(
+    "market_override,error_code",
+    [
+        ({"buy_enabled": False}, "market_side_not_verified"),
+        ({"buy_enabled": None}, "market_side_not_verified"),
+        ({"max_leverage": None}, "paper_market_leverage_unknown"),
+    ],
+)
+def test_confirmed_paper_entry_fails_closed_on_unknown_exchange_constraints(
+    entry_db, monkeypatch, market_override, error_code
+):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+
+    market = {
+        "symbol": "BTCUSDT",
+        "market_active": True,
+        "public_market_gate_passed": True,
+        "max_leverage": "5",
+        "buy_enabled": True,
+        "sell_enabled": True,
+    }
+    market.update(market_override)
+    monkeypatch.setattr(
+        entry,
+        "fetch_public_margin_market_catalog",
+        lambda **kwargs: {"markets": [market]},
+    )
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+
+    with pytest.raises(PaperEntryError, match=error_code):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="fail-closed-market-constraint",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
