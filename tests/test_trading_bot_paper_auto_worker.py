@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel
 
-from api.models import User, TradingBotPaperPosition, TradingBotPaperSession
+from api.models import User, Subscription, TradingBotPaperPosition, TradingBotPaperSession
 from services.trading_bot_paper_persistence import create_paper_session
 from services.trading_bot_paper_auto_worker import process_paper_auto_entries
 
@@ -490,3 +490,58 @@ def test_auto_worker_disables_opt_in_when_bot_subscription_is_inactive(auto_db, 
     ).first()
     assert event is not None
     assert json.loads(event.payload_json)["reason"] == "bot_subscription_inactive"
+
+
+def test_auto_worker_accepts_non_admin_with_active_bot_entitlement(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+
+    now = datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    user = User(id=934, phone="09120000934", is_active=True, is_admin=False)
+    auto_db.add(user)
+    auto_db.add_all([
+        Subscription(
+            user_id=user.id,
+            plan="1_month",
+            start_date=now - timedelta(days=2),
+            end_date=now + timedelta(days=28),
+            status="active",
+        ),
+        Subscription(
+            user_id=user.id,
+            plan="trading_bot_1_month",
+            start_date=now - timedelta(days=1),
+            end_date=now + timedelta(days=29),
+            status="active",
+        ),
+    ])
+    auto_db.commit()
+    create_paper_session(
+        auto_db, user_id=user.id, initial_equity="1000", config=_config(True)
+    )
+    candidate = {
+        "ticker": "BTC-USD",
+        "market_symbol": "BTCUSDT",
+        "timeframe": "۱۵ دقیقه",
+        "direction": "long",
+        "analysis_fingerprint": "entitled-user",
+    }
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles, *_args: {"conservative": [candidate]},
+    )
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(
+        worker, "rank_opportunity_candidates",
+        lambda rows, evidence, **kwargs: {"ranked_candidates": rows},
+    )
+    calls = []
+    monkeypatch.setattr(
+        worker, "create_confirmed_paper_entry",
+        lambda db, **kwargs: calls.append(kwargs["user_id"]) or {"created": True, "duplicate": False},
+    )
+
+    stats = process_paper_auto_entries(auto_db, now=now)
+
+    assert stats["enabled"] == 1
+    assert stats["created"] == 1
+    assert calls == [user.id]
