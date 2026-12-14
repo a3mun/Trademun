@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 const title = "خرید اشتراک تریدمون و ربات معامله‌گر";
-const description = "قیمت و شرایط اشتراک حرفه‌ای تریدمون و اشتراک یک‌ماهه ربات معامله‌گر نوبیتکس؛ اشتراک ربات در حال حاضر با تخفیف ۱۰۰٪ رایگان است و برای فعال‌سازی به اشتراک حرفه‌ای نیاز دارد.";
+const description = "شرایط خرید اشتراک حرفه‌ای تریدمون و اشتراک یک‌ماهه ربات معامله‌گر نوبیتکس؛ قیمت و تخفیف به‌روز هر پلن در صفحه خرید نمایش داده می‌شود.";
 
 export const metadata: Metadata = {
   title,
@@ -26,25 +26,23 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description },
 };
 
-const botOfferSchema = {
+const subscriptionPageSchema = {
   "@context": "https://schema.org",
-  "@type": "Product",
-  name: "اشتراک یک‌ماهه ربات معامله‌گر تریدمون",
-  description: "اشتراک ۳۰روزه ربات معامله‌گر نوبیتکس؛ قیمت مرجع ۵۵۰٬۰۰۰ تومان در ماه و در حال حاضر با تخفیف ۱۰۰٪ رایگان. فعال‌سازی و تمدید به اشتراک حرفه‌ای تریدمون نیاز دارد.",
-  brand: { "@type": "Brand", name: "تریدمون" },
-  offers: {
-    "@type": "Offer",
-    url: "https://trademun.ir/subscription",
-    price: "0",
-    priceCurrency: "IRR",
-    availability: "https://schema.org/InStock",
+  "@type": "WebPage",
+  name: title,
+  description,
+  url: "https://trademun.ir/subscription",
+  about: {
+    "@type": "Service",
+    name: "اشتراک حرفه‌ای تریدمون و ربات معامله‌گر",
+    provider: { "@type": "Organization", name: "تریدمون", url: "https://trademun.ir" },
   },
 };
 
 export default function SubscriptionLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(botOfferSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(subscriptionPageSchema) }} />
       {children}
     </>
   );
