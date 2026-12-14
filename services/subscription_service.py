@@ -211,8 +211,10 @@ def get_current_bot_subscription(
 def activate_or_reserve_bot_subscription(
     session: Session,
     user_id: int,
+    *,
+    days: int | None = None,
 ) -> dict:
-    """Activate or queue one bot month; a valid base subscription is required at purchase time."""
+    """Activate or queue bot access for the selected term; a valid base subscription is required."""
     plan_info = PLANS[BOT_ADDON_PLAN_ID]
     user = session.exec(
         select(User).where(User.id == user_id).with_for_update()
@@ -253,7 +255,7 @@ def activate_or_reserve_bot_subscription(
     current = get_current_bot_subscription(session, user_id, now)
     is_reserved = current is not None
     start = _utc(current.end_date) if current is not None else now
-    plan_days = int(plan_info.get("days") or 30)
+    plan_days = max(1, min(int(days or plan_info.get("days") or 30), 365))
     new_end = (start + timedelta(days=plan_days)).replace(
         hour=23, minute=59, second=59, microsecond=0
     )
@@ -305,7 +307,9 @@ def activate_or_reserve_subscription(
         base_activation = activate_or_reserve_subscription(session, user_id, base_plan_id)
         if not base_activation.get("ok"):
             return base_activation
-        bot_activation = activate_or_reserve_bot_subscription(session, user_id)
+        bot_activation = activate_or_reserve_bot_subscription(
+            session, user_id, days=int(PLANS[base_plan_id]["days"])
+        )
         if not bot_activation.get("ok"):
             session.rollback()
             return bot_activation
