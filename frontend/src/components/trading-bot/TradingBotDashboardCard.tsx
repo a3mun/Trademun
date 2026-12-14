@@ -84,6 +84,7 @@ export function TradingBotDashboardCard({
   const scanFresh = Number.isFinite(scanTime) && Date.now() >= scanTime && Date.now() - scanTime <= 20 * 60 * 1000;
   const botLabel = subscriptionStatus === "رزرو شده"
     ? "تمدید ربات ثبت شده است؛ دسترسی جدید از " + (subscriptionStartDate ? new Date(subscriptionStartDate).toLocaleDateString("fa-IR") : "تاریخ شروع ثبت‌شده") + " فعال می‌شود."
+    : subscriptionStatus === "منقضی شده" ? "اشتراک ربات به پایان رسیده است؛ برای استفاده دوباره آن را تمدید کنید."
     : !subscriptionActive ? "برای فعال‌سازی، اشتراک ربات لازم است"
     : status.loading ? "در حال دریافت وضعیت ربات"
     : status.connected === null ? "وضعیت اتصال در دسترس نیست"
