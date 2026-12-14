@@ -1086,8 +1086,6 @@ def sparkline(
     if df is None or df.empty:
         return None
     try:
-        # Zero-volume candles are valid no-trade intervals. Keep them in the
-        # signal-card chart so its price series stays aligned with OHLCV analysis.
         close_series = [float(x) for x in df["close"].tail(limit).tolist()]
         if not close_series:
             return None
