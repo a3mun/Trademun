@@ -625,6 +625,20 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
         trading_bot, "credential_status",
         lambda row: {"connected": True, "permissions": ["READ"]},
     )
+    row = db.exec(select(TradingBotPaperSession).where(TradingBotPaperSession.id == paper.id)).first()
+    config = json.loads(row.config_json)
+    config["paper_kill_switch_active"] = True
+    row.config_json = json.dumps(config)
+    db.add(row)
+    db.commit()
+    kill_blocked = client.put("/trading-bot/paper/auto-entry", json={"active": True})
+    assert kill_blocked.status_code == 409
+    assert kill_blocked.json()["detail"] == "paper_kill_switch_active"
+    config.pop("paper_kill_switch_active", None)
+    row.config_json = json.dumps(config)
+    db.add(row)
+    db.commit()
+
     enabled = client.put("/trading-bot/paper/auto-entry", json={"active": True})
     assert enabled.status_code == 200
     assert enabled.json()["paper_auto_entry_enabled"] is True
