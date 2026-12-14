@@ -2605,7 +2605,7 @@ export function TradingBotPanel() {
                 <div key={`${pool.currency || "unknown"}-${index}`} className="rounded-lg border border-white/[0.06] bg-black/10 px-2.5 py-2">
                   <div className="flex items-center justify-between gap-1">
                     <p className="font-mono text-[11px] font-bold text-white" dir="ltr">{pool.currency || "—"}</p>
-                    <span className={pool.active ? "text-[8px] text-emerald-300" : "text-[8px] text-amber-300"}>{pool.active ? "فعال" : "تکمیل ظرفیت"}</span>
+                    <span className={pool.status === "inactive" ? "text-[8px] text-amber-300" : "text-[8px] text-emerald-300"}>{pool.status === "inactive" ? "غیرفعال" : pool.status === "exhausted" ? "فعال · ظرفیت تکمیل" : "فعال"}</span>
                   </div>
                   <p className="mt-1 text-[9px] text-slate-400">ظرفیت آزاد</p>
                   <p className={pool.active ? "font-mono text-[10px] text-emerald-300" : "font-mono text-[10px] text-amber-300"} dir="ltr">{pool.available_capacity ?? "نامشخص"}</p>
@@ -2634,8 +2634,8 @@ export function TradingBotPanel() {
                 ? "بازار در حال حاضر برای ورود جدید فعال نیست"
                 : bothSidesDisabled
                 ? "هر دو سمت خرید و فروش برای ورود جدید غیرفعال‌اند"
-                : market.pool_status === "exhausted" || market.pool_status === "inactive"
-                ? "استخر متناظر در داده نوبیتکس ظرفیت آزاد ندارد؛ اسکن تحلیل ادامه دارد اما ورود جدید فعلاً مسدود است"
+                : market.pool_status === "inactive"
+                ? "استخر متناظر صراحتاً غیرفعال است؛ نوبیتکس ورود جدید را در این وضعیت نمی‌پذیرد"
                 : market.delegation_status === "read_failed"
                 ? "دریافت محدودیت وکالت حساب ناموفق بود؛ ورود تا بررسی مجدد مسدود است"
                 : market.delegation_status === "not_connected"
@@ -2683,8 +2683,10 @@ export function TradingBotPanel() {
                     </div>
                   )}
                   <p className="mt-2 text-[9px] text-slate-500">
-                    {market.pool_status === "exhausted" || market.pool_status === "inactive"
-                      ? "ظرفیت استخر متناظر در پاسخ نوبیتکس تکمیل/غیرفعال است؛ ورود جدید این دارایی متوقف می‌شود، اما تحلیل و مدیریت موقعیت‌های باز ادامه دارد."
+                    {market.pool_status === "inactive"
+                      ? "استخر متناظر غیرفعال گزارش شده است؛ طبق قواعد نوبیتکس ورود جدید مسدود می‌ماند، اما موقعیت‌های باز قابل مدیریت‌اند."
+                      : market.pool_status === "exhausted"
+                      ? "استخر هنوز فعال است اما ظرفیت عمومی آن پر گزارش شده؛ اگر delegation باقی‌مانده حساب شما مثبت باشد، ظرفیت از قبل تخصیص‌یافته می‌تواند قابل استفاده باشد."
                       : market.pool_status === "active"
                       ? "استخر متناظر ظرفیت آزاد دارد؛ سقف نهایی ورود همچنان از delegation limit حساب و کنترل ریسک تعیین می‌شود."
                       : "ظرفیت دقیق استخر در داده عمومی مشخص نیست؛ این ابهام مانع تحلیل نمی‌شود و ظرفیت ورود با پاسخ تازه delegation حساب بررسی خواهد شد."}
