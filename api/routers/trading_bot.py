@@ -1904,7 +1904,11 @@ def get_paper_daily_risk_status(
     return {
         "ok": True,
         "session_id": session_id,
-        "daily_risk": risk_status,
+        "daily_risk": {
+            **risk_status,
+            "paper_position_worker_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED,
+            "paper_auto_entry_worker_enabled": settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED,
+        },
         "execution_authorized": False,
     }
 
@@ -2018,6 +2022,12 @@ def update_paper_auto_entry(
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
         if body.active is True:
+            if not settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED:
+                raise HTTPException(status_code=503, detail="paper_position_worker_not_enabled")
+            if not settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED:
+                raise HTTPException(status_code=503, detail="paper_auto_entry_worker_not_enabled")
+            if config.get("paper_kill_switch_active") is True:
+                raise HTTPException(status_code=409, detail="paper_kill_switch_active")
             connection = credential_status(
                 get_nobitex_credential(session, user_id=user.id)
             )
@@ -2033,6 +2043,23 @@ def update_paper_auto_entry(
                 or costs.get("user_confirmed") is not True
             ):
                 raise HTTPException(status_code=409, detail="paper_execution_cost_profile_required")
+            try:
+                validate_paper_risk_settings(risk, initial_equity=row.initial_equity)
+                normalized_costs = validate_paper_execution_costs(
+                    fee_rate=costs.get("fee_rate"),
+                    exit_slippage_rate=costs.get("exit_slippage_rate"),
+                )
+                markets = available_nobitex_margin_symbols(fetch_public_margin_market_catalog())
+                saved_preferences = config.get("opportunity_preferences")
+                preferences = (
+                    validate_opportunity_preferences(saved_preferences, available_symbols=markets, allow_legacy=True)
+                    if isinstance(saved_preferences, dict)
+                    else default_opportunity_preferences(markets)
+                )
+            except (PaperRiskError, PaperExecutionCostError, OpportunityPreferencesError, NobitexMarketDataError, ValueError, TypeError):
+                raise HTTPException(status_code=409, detail="paper_auto_entry_prerequisites_invalid") from None
+            config["paper_execution_costs"] = normalized_costs
+            config["opportunity_preferences"] = preferences
         config["paper_auto_entry_enabled"] = body.active is True
         config["mode"] = "paper"
         config["execution_authorized"] = False
@@ -2057,8 +2084,8 @@ def update_paper_auto_entry(
         "ok": True,
         "session_id": row.id,
         "paper_auto_entry_enabled": config["paper_auto_entry_enabled"],
-        "scheduler_worker_must_be_enabled": True,
-        "position_worker_must_be_enabled": True,
+        "scheduler_worker_must_be_enabled": settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED,
+        "position_worker_must_be_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED,
         "execution_authorized": False,
         "live_order_submitted": False,
     }
