@@ -1657,7 +1657,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-engine-heading"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="wallets"],
-        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="exchange-positions"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-positions"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="cost-ledger"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="events"],
@@ -1671,7 +1670,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="advanced-settings"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="wallets"],
-        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="exchange-positions"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="preferences"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="risk"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="costs"],
@@ -1685,7 +1683,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-engine-heading"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-session-summary"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="wallets"],
-        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="exchange-positions"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="preferences"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="risk"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="costs"],
@@ -2128,6 +2125,7 @@ export function TradingBotPanel() {
               <details data-bot-section="advanced-settings" open={activeBotView === "settings" || !paperRiskSettings || !paperExecutionCosts} className="rounded-xl border border-white/[0.08] bg-[#0b1620]">
                 <summary className="cursor-pointer list-none p-3 text-xs font-bold text-slate-200 marker:hidden">
                   تنظیمات پیشرفته
+                  <span className="mr-2 rounded-md border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] px-2 py-1 text-[9px] font-normal text-[#e2c17e]">باز کردن / بستن</span>
                   <span className="mr-2 text-[9px] font-normal text-slate-500">برای شروع، مقادیر اولیه کافی است؛ فقط در صورت نیاز تغییر دهید.</span>
                 </summary>
                 <div className="space-y-3 border-t border-white/[0.06] p-3">
@@ -2358,7 +2356,7 @@ export function TradingBotPanel() {
                 <div>
                   <h4 id="bot-opportunities" className="text-[11px] font-bold text-slate-200">فرصت‌های معاملاتی نوبیتکس</h4>
                   <p className="mt-1 text-[10px] text-slate-500">بررسی نمادها و بازه‌های زمانی انتخابی شما؛ ثبت هر معامله فقط با تأیید شما و بدون استفاده از پول واقعی انجام می‌شود</p>
-                  <p className="mt-1 text-[10px] leading-5 text-slate-400">پس از انتخاب «ثبت در حساب دمو»، سرور شرایط ورود را دوباره بررسی می‌کند؛ اگر پذیرفته شود موقعیت بلافاصله در فهرست موقعیت‌های ثبت‌شده نمایش داده می‌شود و در صورت رد، علت آن اعلام خواهد شد.</p>
+                  <p className="mt-1 text-[10px] leading-5 text-slate-400">پس از انتخاب «ثبت در حساب دمو»، سرور شرایط ورود را همان لحظه بررسی می‌کند؛ درخواست در صف انتظار باقی نمی‌ماند. اگر پذیرفته شود موقعیت در فهرست موقعیت‌های ثبت‌شده نمایش داده می‌شود و در صورت رد، علت آن اعلام خواهد شد.</p>
                 </div>
                 <button type="button" onClick={(event) => { event.preventDefault(); void loadPaperOpportunities(); }} disabled={paperOpportunityLoading || paperSession.status !== "active"} className="inline-flex h-8 items-center gap-2 rounded-lg border border-white/10 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50">
                   {paperOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
