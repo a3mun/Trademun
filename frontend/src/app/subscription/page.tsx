@@ -45,6 +45,7 @@ import {
   LockKeyhole,
   ChevronLeft,
   Star,
+  Bot,
 } from "lucide-react";
 
 import { Header } from "@/components/layout/Header";
@@ -830,7 +831,9 @@ export default function SubscriptionPage() {
                         className={`relative flex min-h-[142px] flex-col rounded-xl p-3 text-right transition-all duration-200 sm:p-4 ${
                           isSelected
                             ? "border border-[#d6ad60] bg-[#d6ad60]/[0.09] ring-1 ring-[#d6ad60]/20"
-                            : "border border-white/[0.07] bg-black/20 hover:border-[#d6ad60]/30 hover:bg-white/[0.035]"
+                            : isBotAddon
+                              ? "border border-[#d6ad60]/30 bg-[#d6ad60]/[0.045] hover:border-[#d6ad60]/60 hover:bg-[#d6ad60]/[0.08]"
+                              : "border border-white/[0.07] bg-black/20 hover:border-[#d6ad60]/30 hover:bg-white/[0.035]"
                         }`}
                       >
                         {isBotAddon && (
@@ -846,12 +849,9 @@ export default function SubscriptionPage() {
                         )}
 
                         <div className="mb-3 flex w-full items-center justify-between gap-1">
-                          <span
-                            className={`text-xs font-bold sm:text-sm ${
-                              isSelected ? "text-[#e5c786]" : "text-white"
-                            }`}
-                          >
-                            {plan.title}
+                          <span className="flex min-w-0 items-center gap-2">
+                            {isBotAddon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.09] text-[#e5c786]"><Bot className="h-4 w-4" /></span>}
+                            <span className={`text-xs font-bold sm:text-sm ${isSelected || isBotAddon ? "text-[#e5c786]" : "text-white"}`}>{plan.title}</span>
                           </span>
 
                           {isSelected && (
@@ -861,6 +861,9 @@ export default function SubscriptionPage() {
                           )}
                         </div>
 
+                        {isBotAddon && (
+                          <p className="mb-3 text-[10px] leading-5 text-slate-400">افزونه مستقل مرکز ربات؛ شامل پایش فرصت‌های نوبیتکس، حساب آزمایشی و گزارش معاملات. سفارش واقعی در این نسخه غیرفعال است.</p>
+                        )}
                         <div className="mt-auto">
                           <div className="flex flex-wrap items-baseline gap-1">
                             <span className="text-base font-black text-white sm:text-lg">
