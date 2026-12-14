@@ -31,10 +31,10 @@ const getPlanNameFa = (plan: string) => {
     "6_months": "اشتراک شش ماهه",
     "12_months": "اشتراک یک ساله",
     "trading_bot_1_month": "اشتراک یک‌ماهه ربات معامله‌گر",
-    "bundle_1_month_bot": "اشتراک یک‌ماهه + ربات معامله‌گر",
-    "bundle_3_months_bot": "اشتراک سه‌ماهه + ربات معامله‌گر",
-    "bundle_6_months_bot": "اشتراک شش‌ماهه + ربات معامله‌گر",
-    "bundle_12_months_bot": "اشتراک یک‌ساله + ربات معامله‌گر",
+    "bundle_1_month_bot": "اشتراک یک‌ماهه + دسترسی دمو ربات (۱ ماه)",
+    "bundle_3_months_bot": "اشتراک سه‌ماهه + دسترسی دمو ربات (۳ ماه)",
+    "bundle_6_months_bot": "اشتراک شش‌ماهه + دسترسی دمو ربات (۶ ماه)",
+    "bundle_12_months_bot": "اشتراک یک‌ساله + دسترسی دمو ربات (۱۲ ماه)",
     "نامحدود (مدیر)": "نامحدود (مدیر)",
     refund: "عودت وجه",
     no_change: "بدون تغییر (فقط عودت وجه)",
@@ -831,7 +831,7 @@ export default function DashboardPage() {
                         {botSub?.active && botSub?.end_date
                           ? "فعال تا " + new Date(botSub.end_date).toLocaleDateString("fa-IR-u-nu-latn") + (sub?.status === "active" && sub?.plan !== "free" ? "" : " · تمدید با اشتراک حرفه‌ای")
                           : sub?.status === "active" && sub?.plan !== "free"
-                            ? "فعال‌سازی یک‌ماهه با تخفیف ۱۰۰٪"
+                            ? "فعال‌سازی نسخه دمو · ۳۰ روز"
                             : "انتخاب پلن حرفه‌ای و افزودن ربات"}
                       </span>
                     </span>
