@@ -32,8 +32,9 @@ def test_market_universe_requires_listed_margin_market_and_analyzer_mapping():
     assert rows == [
         {"symbol": "BTCUSDT", "ticker": "BTC-USD"},
         {"symbol": "ETHUSDT", "ticker": "ETH-USD"},
-        {"symbol": "XRPUSDT", "ticker": "XRP-USD"},
     ]
+    # A pool/public execution gate does not suppress analysis, but an inactive
+    # margin market must not enter the scanner universe.
 
 
 def test_default_preferences_keep_existing_nobitex_watchlist_and_paper_mode():
