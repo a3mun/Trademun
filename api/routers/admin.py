@@ -2398,6 +2398,66 @@ async def toggle_site_stats_visibility(
     return {"ok": True, "is_hidden": req.hidden}
 
 
+# ─── کنترل موقت فروش اشتراک‌ها ───
+SUBSCRIPTION_SALES_DEFAULTS = {
+    "new_customer_purchases_enabled": "true",
+    "bot_addon_sales_enabled": "true",
+}
+
+
+class SubscriptionSalesSettingsUpdate(BaseModel):
+    new_customer_purchases_enabled: bool
+    bot_addon_sales_enabled: bool
+
+
+@router.get("/subscription-sales")
+async def get_subscription_sales_settings(
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.in_(SUBSCRIPTION_SALES_DEFAULTS.keys()))
+    ).all()
+    stored = {row.key: row.value for row in rows}
+    return {
+        key: stored.get(key, default).strip().lower() not in {"false", "0", "off", "no"}
+        for key, default in SUBSCRIPTION_SALES_DEFAULTS.items()
+    }
+
+
+@router.post("/subscription-sales")
+async def update_subscription_sales_settings(
+    req: SubscriptionSalesSettingsUpdate,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    values = {
+        "new_customer_purchases_enabled": "true" if req.new_customer_purchases_enabled else "false",
+        "bot_addon_sales_enabled": "true" if req.bot_addon_sales_enabled else "false",
+    }
+    now = datetime.now(timezone.utc)
+    for key, value in values.items():
+        row = session.exec(select(SiteSetting).where(SiteSetting.key == key)).first()
+        if row is None:
+            row = SiteSetting(key=key, value=value, updated_by=admin.phone, updated_at=now)
+        else:
+            row.value = value
+            row.updated_by = admin.phone
+            row.updated_at = now
+        session.add(row)
+    session.add(SubscriptionLog(
+        user_id=admin.id,
+        admin_phone=admin.phone,
+        action_type="subscription_sales_settings",
+        description=(
+            f"new_customer_purchases_enabled={values['new_customer_purchases_enabled']}; "
+            f"bot_addon_sales_enabled={values['bot_addon_sales_enabled']}"
+        ),
+    ))
+    session.commit()
+    return {"ok": True, **{key: value == "true" for key, value in values.items()}}
+
+
 # ─── خواندن قیمت‌ها (برای صفحه اشتراک) ───
 @router.get("/pricing")
 async def get_pricing_settings(session: Session = Depends(get_session)):
