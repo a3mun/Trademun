@@ -111,6 +111,29 @@ def test_guard_rejects_fractional_or_boolean_counts_and_leverage(override):
         evaluate(**override)
 
 
+def test_second_position_can_use_another_ten_percent_of_initial_equity():
+    policy = settings(allocation_usdt="1000", max_margin_per_trade_usdt="100")
+    result = evaluate_paper_entry_guard(
+        policy,
+        initial_equity="1000",
+        current_equity="999.8",
+        daily_start_equity="1000",
+        committed_margin="100",
+        requested_margin="100",
+        requested_leverage=3,
+        open_positions=1,
+        trades_today=1,
+        has_stop_loss=True,
+        market_data_fresh=True,
+        market_enabled=True,
+        delegation_verified=True,
+    )
+    assert result["paper_entry_gate_passed"] is True
+    assert result["remaining_allocation_usdt"] == "800"
+    assert result["execution_authorized"] is False
+    assert result["position_created"] is False
+
+
 def test_guard_rejects_allocation_above_initial_paper_equity():
     with pytest.raises(PaperEntryGuardError, match="allocation_exceeds_paper_equity"):
         evaluate_paper_entry_guard(
