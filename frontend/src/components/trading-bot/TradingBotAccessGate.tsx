@@ -1,10 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowLeft, LockKeyhole, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Loader2, LockKeyhole, RefreshCw, ShieldCheck } from "lucide-react";
 import { getToken, getUser } from "@/lib/auth";
-import { TradingBotPanel } from "@/components/trading-bot/TradingBotPanel";
+const TradingBotPanel = dynamic(
+  () => import("@/components/trading-bot/TradingBotPanel").then((module) => module.TradingBotPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-40 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#101923] text-xs text-slate-400" dir="rtl">
+        <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+        در حال آماده‌سازی مرکز ربات...
+      </div>
+    ),
+  }
+);
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 type GateState = "loading" | "guest" | "base_required" | "addon_required" | "ready" | "error";
