@@ -17,7 +17,7 @@ import json
 from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily
 from fastapi import Body
 from datetime import datetime, timezone
-from api.plans import BOT_BUNDLE_PLAN_MAP, PLANS, calculate_new_end_date
+from api.plans import BOT_ADDON_PLAN_ID, BOT_BUNDLE_PLAN_MAP, PLANS, calculate_new_end_date
 from sqlalchemy import func
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
@@ -137,9 +137,10 @@ def _representative_subscription_from_rows(
 ) -> Subscription | None:
     """Prefer a valid active subscription over a newer reservation."""
     now = _as_utc(now or datetime.now(timezone.utc))
+    base_rows = [s for s in rows if s.plan != BOT_ADDON_PLAN_ID]
     active = [
         s
-        for s in rows
+        for s in base_rows
         if s.status == "active"
         and (_as_utc(s.start_date) is None or _as_utc(s.start_date) <= now)
         and (_as_utc(s.end_date) is None or _as_utc(s.end_date) > now)
@@ -151,7 +152,7 @@ def _representative_subscription_from_rows(
         return max(active, key=lambda s: (_as_utc(s.start_date) or now, s.id or 0))
     recoverable_expired = [
         s
-        for s in rows
+        for s in base_rows
         if s.status == "expired"
         and (_as_utc(s.start_date) is None or _as_utc(s.start_date) <= now)
         and _as_utc(s.end_date) is not None
@@ -163,7 +164,7 @@ def _representative_subscription_from_rows(
         )
     due_reserved = [
         s
-        for s in rows
+        for s in base_rows
         if s.status == "reserved"
         and (_as_utc(s.start_date) is None or _as_utc(s.start_date) <= now)
         and (_as_utc(s.end_date) is None or _as_utc(s.end_date) > now)
@@ -182,7 +183,7 @@ def _representative_subscription_from_rows(
     if reserved:
         return min(reserved, key=lambda s: (_as_utc(s.start_date) or now, s.id or 0))
     return max(
-        rows,
+        base_rows,
         key=lambda s: (
             _as_utc(s.created_at) or datetime.min.replace(tzinfo=timezone.utc),
             s.id or 0,
@@ -599,6 +600,9 @@ async def add_user_manually(
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
+    if plan == BOT_ADDON_PLAN_ID or plan in BOT_BUNDLE_PLAN_MAP:
+        raise HTTPException(status_code=400, detail="افزونه ربات را نمی‌توان به‌عنوان پلن پایه دستی ثبت کرد")
+
     existing = session.exec(select(User).where(User.phone == phone)).first()
     if existing:
         raise HTTPException(
@@ -940,8 +944,8 @@ async def change_user_plan(
         raise HTTPException(status_code=400, detail="مدیران اشتراک دائمی دارند")
 
     plan_info = PLANS.get(plan)
-    if not plan_info:
-        raise HTTPException(status_code=400, detail="پلن نامعتبر است")
+    if not plan_info or plan == BOT_ADDON_PLAN_ID or plan in BOT_BUNDLE_PLAN_MAP:
+        raise HTTPException(status_code=400, detail="برای تغییر پلن پایه، یک پلن حرفه‌ای معتبر انتخاب کنید")
 
     now = datetime.now(timezone.utc)
     sync_subscription_status(session, user.id, now)
@@ -953,7 +957,7 @@ async def change_user_plan(
     future_rows = [
         row
         for row in rows
-        if row.plan != "free"
+        if row.plan not in {"free", BOT_ADDON_PLAN_ID}
         and _as_utc(row.end_date) is not None
         and _as_utc(row.end_date) > now
     ]
