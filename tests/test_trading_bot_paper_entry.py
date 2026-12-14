@@ -171,6 +171,10 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
         )
     ).all()
     assert len(positions) == 1
+    assert Decimal(result["entry_fee_usdt"]) > 0
+    assert Decimal(positions[0].net_equity_pnl) == -Decimal(result["entry_fee_usdt"])
+    entry_db.refresh(paper)
+    assert Decimal(paper.current_equity) == Decimal(paper.initial_equity) - Decimal(result["entry_fee_usdt"])
     state = json.loads(positions[0].state_json)
     assert state["risk_profile"] == "conservative"
     assert state["margin_usdt"] == result["margin_usdt"]
