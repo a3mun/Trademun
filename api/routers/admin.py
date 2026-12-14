@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 import jdatetime
 from services.subscription_service import (
     activate_or_reserve_subscription,
+    activate_or_reserve_bot_subscription,
     sync_subscription_status,
 )
 from pydantic import BaseModel
@@ -994,6 +995,63 @@ async def change_user_plan(
 
     message = "رزرو شد" if new_sub.status == "reserved" else "فعال شد"
     return {"ok": True, "message": f"پلن {plan_info['title']} برای کاربر {message}"}
+
+
+@router.post("/users/{user_id}/bot-subscription")
+async def add_or_reserve_user_bot_subscription(
+    user_id: int,
+    send_sms: bool = True,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Grant or queue the separate bot entitlement without changing the base plan."""
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="کاربر یافت نشد")
+    if user.is_admin:
+        raise HTTPException(status_code=400, detail="مدیران دسترسی دائمی دارند")
+
+    activation = activate_or_reserve_bot_subscription(session, user_id)
+    if not activation.get("ok"):
+        raise HTTPException(
+            status_code=409,
+            detail=activation.get("error") or activation.get("reason") or "bot_subscription_activation_failed",
+        )
+
+    new_sub = session.get(Subscription, activation.get("subscription_id"))
+    if new_sub is None:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="ثبت دسترسی ربات انجام نشد")
+
+    session.add(SubscriptionLog(
+        user_id=user_id,
+        admin_phone=admin.phone,
+        action_type="manual_bot_subscription",
+        description=(
+            f"افزودن/تمدید دسترسی ربات #{new_sub.id} "
+            f"({ 'رزرو' if activation.get('is_reserved') else 'فعال' })"
+        ),
+    ))
+    session.commit()
+    session.refresh(new_sub)
+
+    if send_sms and new_sub.status == "active":
+        try:
+            send_subscription_activated_sms(
+                user.phone,
+                PLANS[BOT_ADDON_PLAN_ID]["title"],
+                new_sub.end_date,
+            )
+        except Exception:
+            logger.exception("Failed to send bot subscription SMS")
+
+    message = "رزرو شد" if activation.get("is_reserved") else "فعال شد"
+    return {
+        "ok": True,
+        "subscription_id": new_sub.id,
+        "status": new_sub.status,
+        "message": f"دسترسی ربات برای کاربر {message}",
+    }
 
 
 @router.delete("/users/{user_id}/subscriptions/{sub_id}")
