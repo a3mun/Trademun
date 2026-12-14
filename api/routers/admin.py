@@ -175,7 +175,7 @@ def _representative_subscription_from_rows(
         )
     reserved = [
         s
-        for s in rows
+        for s in base_rows
         if s.status == "reserved"
         and (_as_utc(s.start_date) or now) > now
         and (_as_utc(s.end_date) is None or _as_utc(s.end_date) > now)
