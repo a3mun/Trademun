@@ -204,6 +204,11 @@ export default function SubscriptionPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [plansLoading, setPlansLoading] = useState(true);
   const [plansError, setPlansError] = useState(false);
+  const [salesStatus, setSalesStatus] = useState<{
+    new_customer_purchases_enabled: boolean;
+    bot_addon_sales_enabled: boolean;
+  } | null>(null);
+  const [hasPaidSubscriptionHistory, setHasPaidSubscriptionHistory] = useState(false);
   const [baseSubscriptionActive, setBaseSubscriptionActive] = useState(false);
   const [subscriptionStatusLoading, setSubscriptionStatusLoading] = useState(true);
   const [subscriptionStatusError, setSubscriptionStatusError] = useState(false);
@@ -231,6 +236,8 @@ export default function SubscriptionPage() {
   const bundledBotPrice = Number(botAddonPlan?.price ?? 0) * botTermMonths;
   const checkoutTotalPrice = Number(selectedPlanData?.price ?? 0) +
     (isBundledSelection ? bundledBotPrice : 0);
+  const newCustomerSalesPaused = salesStatus?.new_customer_purchases_enabled === false && !hasPaidSubscriptionHistory && getUser()?.is_admin !== true;
+  const botAddonSalesPaused = salesStatus?.bot_addon_sales_enabled === false;
 
   const loadPlans = useCallback(async () => {
     setPlansLoading(true);
@@ -246,6 +253,20 @@ export default function SubscriptionPage() {
       }
 
       const data = await response.json();
+      try {
+        const salesResponse = await fetch(`${apiUrl}/subscription/sales-status`, { cache: "no-store" });
+        if (salesResponse.ok) {
+          const salesData = await salesResponse.json();
+          setSalesStatus({
+            new_customer_purchases_enabled: salesData.new_customer_purchases_enabled !== false,
+            bot_addon_sales_enabled: salesData.bot_addon_sales_enabled !== false,
+          });
+        } else {
+          setSalesStatus(null);
+        }
+      } catch {
+        setSalesStatus(null);
+      }
 
       if (!data || typeof data !== "object" || Array.isArray(data)) {
         throw new Error("ساختار اطلاعات قیمت‌گذاری معتبر نیست.");
@@ -317,6 +338,7 @@ export default function SubscriptionPage() {
             return;
           }
           const payload = await response.json();
+          setHasPaidSubscriptionHistory(payload?.has_paid_subscription_history === true);
           const base = payload?.subscription;
           const now = Date.now();
           const baseStart = base?.start_date ? new Date(base.start_date).getTime() : 0;
@@ -472,6 +494,8 @@ export default function SubscriptionPage() {
       if (!res.ok) {
         const code = typeof data?.detail === "string" ? data.detail : "";
         const paymentMessages: Record<string, string> = {
+          new_customer_purchases_paused: "پذیرش خرید برای مشتریان جدید موقتاً متوقف شده است.",
+          bot_addon_sales_paused: "فروش افزونه ربات معامله‌گر موقتاً متوقف شده است.",
           base_subscription_required: "برای فعال‌سازی ربات، ابتدا اشتراک حرفه‌ای تریدمون را تهیه کنید.",
           bot_subscription_already_active: "اشتراک ربات شما در حال حاضر فعال است.",
           bot_subscription_already_reserved: "تمدید اشتراک ربات از قبل ثبت شده است.",
@@ -795,14 +819,15 @@ export default function SubscriptionPage() {
                     const hasOldPrice =
                       Number(plan.oldPrice) > Number(plan.price);
                     const isBotAddon = Boolean(plan.isAddon);
-                    const isBotLocked = isBotAddon && (botSubscriptionActive || botSubscriptionReserved);
+                    const isBotLocked = isBotAddon && (botSubscriptionActive || botSubscriptionReserved || botAddonSalesPaused || newCustomerSalesPaused);
+                    const isPlanSalesLocked = newCustomerSalesPaused || (isBundledSelection && botAddonSalesPaused);
 
                     return (
                       <button
                         key={plan.id}
                         type="button"
                         aria-pressed={isSelected}
-                        disabled={isBotLocked}
+                        disabled={isBotLocked || (!isBotAddon && newCustomerSalesPaused) || salesStatus === null}
                         onClick={() => setSelectedPlan(plan.id)}
                         className={`relative flex min-h-[142px] flex-col rounded-xl p-3 text-right transition-all duration-200 sm:p-4 ${
                           isSelected
@@ -883,7 +908,7 @@ export default function SubscriptionPage() {
                     type="checkbox"
                     checked={includeBotAddon}
                     onChange={(event) => setIncludeBotAddon(event.target.checked)}
-                    disabled={subscriptionStatusLoading || subscriptionStatusError || botSubscriptionReserved}
+                    disabled={subscriptionStatusLoading || subscriptionStatusError || botSubscriptionReserved || botAddonSalesPaused || newCustomerSalesPaused || salesStatus === null}
                     className="mt-1 h-4 w-4 accent-emerald-400"
                   />
                   <span className="min-w-0 flex-1">
@@ -963,6 +988,21 @@ export default function SubscriptionPage() {
             </div>
 
             <div className="p-4 sm:p-6">
+              {newCustomerSalesPaused && (
+                <p className="mb-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-3 text-[11px] leading-6 text-amber-100">
+                  پذیرش مشتری جدید موقتاً متوقف شده است. اگر قبلاً اشتراک پولی داشته‌اید، وارد حساب خود شوید تا امکان تمدید برایتان بررسی شود.
+                </p>
+              )}
+              {botAddonSalesPaused && (
+                <p className="mb-4 rounded-xl border border-slate-400/15 bg-white/[0.03] p-3 text-[11px] leading-6 text-slate-300">
+                  فروش افزونه ربات موقتاً متوقف است؛ دسترسی اشتراک‌های فعال شما تحت تأثیر قرار نمی‌گیرد.
+                </p>
+              )}
+              {salesStatus === null && (
+                <p className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/[0.05] p-3 text-[11px] leading-6 text-rose-200">
+                  وضعیت فروش در حال حاضر قابل تأیید نیست؛ ثبت سفارش تا دریافت وضعیت معتبر غیرفعال است.
+                </p>
+              )}
               {success ? (
                 <div className="flex flex-col items-center gap-4 py-7">
                   <div className="flex h-16 w-16 items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/10">
@@ -1159,7 +1199,10 @@ export default function SubscriptionPage() {
                       plansError ||
                       subscriptionStatusLoading ||
                       subscriptionStatusError ||
-                      !selectedPlanData
+                      !selectedPlanData ||
+                      salesStatus === null ||
+                      newCustomerSalesPaused ||
+                      ((selectedPlanData?.isAddon || isBundledSelection) && botAddonSalesPaused)
                     }
                     className="mt-4 h-12 w-full bg-[#d6ad60] text-sm font-extrabold text-[#07111f]  transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                   >
