@@ -133,18 +133,15 @@ def test_catchup_fails_closed_when_first_missing_candle_is_outside_cache(monkeyp
         )
 
 
-def test_ohlcv_validation_reports_each_drop_reason(caplog):
-    import pandas as pd
-    import logging
-
-    from services.data_service import _validate_ohlcv
-
-    index = pd.to_datetime([
-        "2026-12-12T00:00:00Z",
-        "2026-12-12T00:00:00Z",
-        "2026-12-12T00:15:00Z",
-        "2026-12-12T00:30:00Z",
-    ])
+def test_ohlcv_validation_matches_main_volume_and_candle_contract():
+    index = pd.to_datetime(
+        [
+            "2026-12-12T00:00:00Z",
+            "2026-12-12T00:00:00Z",
+            "2026-12-12T00:15:00Z",
+            "2026-12-12T00:30:00Z",
+        ]
+    )
     frame = pd.DataFrame(
         {
             "open": [100, 100, 100, 100],
@@ -156,22 +153,14 @@ def test_ohlcv_validation_reports_each_drop_reason(caplog):
         index=index,
     )
 
-    with caplog.at_level(logging.INFO, logger="services.data_service"):
-        result = _validate_ohlcv(frame, "۱۵ دقیقه", "nobitex")
+    result = _validate_ohlcv(frame, "۱۵ دقیقه", "nobitex")
 
     assert result is not None
     assert len(result) == 1
-    assert "duplicate=1" in caplog.text
-    assert "invalid_ohlc=1" in caplog.text
-    assert "negative_volume=1" in caplog.text
-    assert "remaining=1" in caplog.text
+    assert result["volume"].tolist() == [1]
 
-def test_ohlcv_validation_keeps_zero_volume_but_drops_missing_and_negative(caplog):
-    import logging
-    import pandas as pd
 
-    from services.data_service import _validate_ohlcv
-
+def test_ohlcv_validation_excludes_zero_missing_and_negative_volume():
     index = pd.date_range("2026-12-12T00:00:00Z", periods=4, freq="15min")
     frame = pd.DataFrame(
         {
@@ -184,15 +173,11 @@ def test_ohlcv_validation_keeps_zero_volume_but_drops_missing_and_negative(caplo
         index=index,
     )
 
-    with caplog.at_level(logging.INFO, logger="services.data_service"):
-        result = _validate_ohlcv(frame, "۱۵ دقیقه", "nobitex")
+    result = _validate_ohlcv(frame, "۱۵ دقیقه", "nobitex")
 
     assert result is not None
-    assert len(result) == 2
-    assert (result["volume"] == 0).sum() == 1
-    assert "negative_volume=1" in caplog.text
-    assert "missing_volume=1" in caplog.text
-    assert "remaining=2" in caplog.text
+    assert len(result) == 1
+    assert result["volume"].tolist() == [5]
 
 
 def test_nobitex_history_aligns_short_volume_array_to_candles(monkeypatch):
