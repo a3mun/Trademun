@@ -196,6 +196,8 @@ def test_exchange_network_error_is_not_silently_treated_as_no_markets():
 
 def test_leverage_must_fit_user_delegation_and_risk_profile():
     market = {
+        "market_active": True,
+        "public_market_gate_passed": True,
         "user_delegation_verified": True,
         "buy_enabled": True,
         "sell_enabled": True,
@@ -243,6 +245,30 @@ def test_leverage_must_fit_user_delegation_and_risk_profile():
         market, side="sell", leverage="4", risk_profile="aggressive"
     )
     assert zero_capacity["reason"] == "leverage_or_delegation_capacity_unavailable"
+
+
+def test_positive_delegation_does_not_enable_an_inactive_market():
+    market = {
+        "symbol": "SOLUSDT",
+        "market_active": False,
+        "public_market_gate_passed": False,
+        "buy_enabled": True,
+        "sell_enabled": True,
+    }
+    response = {
+        "status": "ok",
+        "limits": {
+            "buy": [{"leverage": "2", "limit": "100"}],
+            "sell": [{"leverage": "2", "limit": "0.01"}],
+        },
+    }
+    checked = evaluate_user_delegation(market, response)
+    assert checked["user_delegation_verified"] is True
+    assert checked["user_tradeable"] is False
+    assert checked["user_tradeable_sides"] == []
+    assert validate_margin_leverage(
+        checked, side="buy", leverage="2", risk_profile="conservative"
+    )["reason"] == "margin_market_inactive_or_unknown"
 
 
 def test_leverage_fails_closed_without_verified_delegation_or_enabled_side():
