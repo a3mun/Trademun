@@ -187,7 +187,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
 
 
   const save = useCallback(async (): Promise<boolean> => {
-    if (!preferences || !headers.Authorization) return false;
+    if (!preferences || !headers.get("Authorization")) return false;
     setSaving(true);
     setError("");
     setNotice("");
