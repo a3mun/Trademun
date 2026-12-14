@@ -44,7 +44,6 @@ import {
   Ticket,
   LockKeyhole,
   ChevronLeft,
-  Star,
   Bot,
 } from "lucide-react";
 
