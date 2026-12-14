@@ -234,3 +234,29 @@ def test_bot_addon_price_above_zero_requires_payment(monkeypatch):
     assert response.json()["detail"] == "plan_requires_payment"
     db.close()
     engine.dispose()
+
+def test_my_subscription_exposes_a_future_reserved_bot_renewal(monkeypatch):
+    client, db, engine, user = build_subscription_client(
+        monkeypatch, base_active=True, bot_active=False, price=0
+    )
+    now = datetime.now(timezone.utc)
+    reserved = Subscription(
+        user_id=user.id,
+        plan="trading_bot_1_month",
+        start_date=now + timedelta(days=2),
+        end_date=now + timedelta(days=32),
+        status="reserved",
+    )
+    db.add(reserved)
+    db.commit()
+
+    response = client.get("/subscription/my")
+
+    assert response.status_code == 200, response.text
+    bot = response.json()["trading_bot_subscription"]
+    assert bot["status"] == "reserved"
+    assert bot["active"] is False
+    assert bot["start_date"] is not None
+    assert bot["end_date"] is not None
+    db.close()
+    engine.dispose()
