@@ -622,6 +622,11 @@ def test_manual_paper_close_endpoint_is_authenticated_and_paper_only(monkeypatch
 
 
 def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
+    # Explicitly isolate worker gates from developer/CI .env configuration.
+    import api.routers.trading_bot as trading_bot
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", False)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", False)
+
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
     paper = create_paper_session(
