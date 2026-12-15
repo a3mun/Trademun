@@ -65,7 +65,7 @@ export function NobitexOpportunityPreferences() {
         if (!response.ok) {
           const detail = payload.detail;
           if (detail === "no_active_margin_markets_available") {
-            throw new Error("در حال حاضر هیچ‌یک از نمادهای اصلی تریدمون در بازار تعهدی فعال و قابل تحلیل نوبیتکس نیست.");
+            throw new Error("در حال حاضر هیچ بازار تعهدی فعال و قابل تحلیلی در نوبیتکس در دسترس نیست.");
           }
           throw new Error(detail || "دریافت فهرست بازارهای تعهدی ناموفق بود.");
         }
