@@ -747,7 +747,7 @@ class PaperOpportunityPreferencesRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     symbols: list[str] = Field(min_length=1, max_length=10)
-    timeframes: list[str] = Field(min_length=1, max_length=6)
+    timeframes: list[str] = Field(min_length=1, max_length=3)
     direction: Literal["long", "short", "both"] = "both"
 
 class PaperOpportunityScanRequest(BaseModel):
@@ -1286,6 +1286,9 @@ def get_paper_opportunity_preferences(
             if isinstance(saved, dict)
             else default_opportunity_preferences(markets)
         )
+        risk_settings = config.get("risk_settings") if isinstance(config.get("risk_settings"), dict) else {}
+        profile = str(risk_settings.get("risk_profile") or "conservative").lower()
+        preferences["analysis_risk_profile"] = profile if profile in {"conservative", "aggressive"} else "conservative"
     except OpportunityPreferencesError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except (NobitexMarketDataError, ValueError, TypeError, json.JSONDecodeError):
@@ -1332,6 +1335,9 @@ def update_paper_opportunity_preferences(
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
         config["opportunity_preferences"] = preferences
+        risk_settings = config.get("risk_settings") if isinstance(config.get("risk_settings"), dict) else {}
+        profile = str(risk_settings.get("risk_profile") or "conservative").lower()
+        preferences["analysis_risk_profile"] = profile if profile in {"conservative", "aggressive"} else "conservative"
         config["mode"] = "paper"
         config["execution_authorized"] = False
         row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
@@ -1470,9 +1476,15 @@ def get_paper_opportunities(
     session: Session = Depends(get_session),
 ):
     """Analyze a bounded Nobitex USDT shortlist for paper-only opportunity review."""
-    # Analysis always uses the canonical aggressive + swing engine.
-    # Paper risk settings are execution controls only and must not alter signal generation.
-    engine_risk_profile = "aggressive"
+    # One account-level profile controls Swing analysis and paper risk guards.
+    risk_settings = config.get("risk_settings") if isinstance(config, dict) else {}
+    engine_risk_profile = (
+        str(risk_settings.get("risk_profile") or "conservative").lower()
+        if isinstance(risk_settings, dict) else "conservative"
+    )
+    if engine_risk_profile not in {"conservative", "aggressive"}:
+        engine_risk_profile = "conservative"
+    preferences["analysis_risk_profile"] = engine_risk_profile
 
     active_session = session.exec(
         _select(TradingBotPaperSession).where(
