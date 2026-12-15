@@ -108,6 +108,8 @@ fi
 
 git cat-file -e "$TARGET^{commit}" 2>/dev/null || die "Target commit is not available locally."
 git show-ref --verify --quiet refs/remotes/origin/main || die "origin/main is unavailable; fetch it before --check."
+REMOTE_MAIN="$(git rev-parse origin/main)"
+[[ "$TARGET" == "$REMOTE_MAIN" ]] || die "Target SHA must exactly equal the current origin/main HEAD."
 git merge-base --is-ancestor "$TARGET" origin/main || die "Target SHA is not reachable from origin/main."
 CURRENT="$(git rev-parse HEAD)"
 git merge-base --is-ancestor "$CURRENT" "$TARGET" || die "Target is not a fast-forward from the current server HEAD."
