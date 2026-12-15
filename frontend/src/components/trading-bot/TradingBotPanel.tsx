@@ -2808,11 +2808,15 @@ export function TradingBotPanel() {
                   {paperRiskSettings && <span className="text-[11px] text-emerald-300">ذخیره‌شده · فقط دمو</span>}
                   <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[11px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                   {paperDailyRisk?.paper_auto_entry_enabled ? (
-                    <span className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2 py-1.5 text-[10px] font-bold text-emerald-200">معاملات خودکار فعال</span>
-                    <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(false)} disabled={paperAutoEntrySaving} className="h-9 border-red-500/40 bg-red-500/15 px-3 text-[11px] font-bold text-red-100 hover:bg-red-500/25">توقف معاملات خودکار</Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2 py-1.5 text-[10px] font-bold text-emerald-200">معاملات خودکار فعال</span>
+                      <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(false)} disabled={paperAutoEntrySaving} className="h-9 border-red-500/40 bg-red-500/15 px-3 text-[11px] font-bold text-red-100 hover:bg-red-500/25">توقف معاملات خودکار</Button>
+                    </div>
                   ) : (
-                    <span className="rounded-lg border border-sky-400/30 bg-sky-400/10 px-2 py-1.5 text-[10px] font-bold text-sky-200">حالت نیمه‌خودکار · تأیید هر ورود</span>
-                    <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-9 border border-emerald-300/40 bg-emerald-500 px-3 text-[11px] font-black text-[#04140d] shadow-[0_3px_12px_rgba(16,185,129,.18)] hover:bg-emerald-400 disabled:border-white/10 disabled:bg-white/10 disabled:text-slate-500">فعال‌سازی معاملات خودکار</Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg border border-sky-400/30 bg-sky-400/10 px-2 py-1.5 text-[10px] font-bold text-sky-200">حالت نیمه‌خودکار · تأیید هر ورود</span>
+                      <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-9 border border-emerald-300/40 bg-emerald-500 px-3 text-[11px] font-black text-[#04140d] shadow-[0_3px_12px_rgba(16,185,129,.18)] hover:bg-emerald-400 disabled:border-white/10 disabled:bg-white/10 disabled:text-slate-500">فعال‌سازی معاملات خودکار</Button>
+                    </div>
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 text-[10px]" aria-live="polite">
