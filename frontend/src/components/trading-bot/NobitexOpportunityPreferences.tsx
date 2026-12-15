@@ -7,9 +7,10 @@ import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 
 type Market = { symbol: string; ticker: string };
-const CORE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"] as const;
-const MAX_SYMBOLS = 9;
+const CORE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT"] as const;
+const MAX_SYMBOLS = 10;
 const MAX_CUSTOM_SYMBOLS = 3;
+const MAX_TIMEFRAMES = 3;
 
 type Preferences = {
   mode: "paper";
@@ -92,7 +93,7 @@ export function NobitexOpportunityPreferences() {
 
   const customSymbolCount = preferences?.symbols.filter((symbol) => !requiredSymbols.includes(symbol)).length || 0;
   const scanWorkload = (preferences?.symbols.length || 0) * (preferences?.timeframes.length || 0);
-  const workloadExceeded = scanWorkload > 40;
+  const workloadExceeded = scanWorkload > 30;
 
   const toggleSymbol = (symbol: string) => {
     setPreferences((current) => {
@@ -113,7 +114,7 @@ export function NobitexOpportunityPreferences() {
       const selected = current.timeframes.includes(timeframe)
         ? current.timeframes.filter((item) => item !== timeframe)
         : [...current.timeframes, timeframe];
-      return selected.length ? { ...current, timeframes: selected } : current;
+      return selected.length >= 1 && selected.length <= MAX_TIMEFRAMES ? { ...current, timeframes: selected } : current;
     });
   };
 
@@ -265,11 +266,11 @@ export function NobitexOpportunityPreferences() {
                 </div>
               </>
             ) : <p className="rounded-lg border border-amber-500/15 p-3 text-xs text-amber-200">در حال حاضر بازار تعهدی فهرست‌شده با نگاشت تحلیل تریدمون پیدا نشد.</p>}
-            <p className="mt-2 text-[11px] leading-5 text-slate-500">نمادهای اصلیِ فهرست‌شده قابل حذف نیستند؛ حداکثر ۳ نماد دیگر از فهرست بازارهای تعهدی نوبیتکس اضافه کنید. پکس‌گلد در این فهرست قرار نمی‌گیرد.</p>
+            <p className="mt-2 text-[11px] leading-5 text-slate-500">۷ نماد اصلی شامل XAUT/USDT ثابت هستند؛ حداکثر ۳ نماد دیگر انتخاب کنید. PAXG در این فهرست نیست.</p>
             <p className="mt-1 text-[10px] leading-5 text-slate-500">شناسایی فرصت به معنی امکان ورود نیست؛ ظرفیت استخر و محدودیت حساب پیش از هر موقعیت آزمایشی جداگانه بررسی می‌شود.</p>
           </div>
           <div className="mb-3">
-            <p className="mb-2 text-xs font-bold text-slate-200">تایم‌فریم‌های تحلیل Swing</p>
+            <p className="mb-2 text-xs font-bold text-slate-200">بازه‌های تحلیل Swing</p>
             <div className="flex flex-wrap gap-2">
               {TIMEFRAMES.map((tf) => {
                 const checked = preferences.timeframes.includes(tf.value);
@@ -279,7 +280,7 @@ export function NobitexOpportunityPreferences() {
               })}
             </div>
             <p className={`mt-2 text-[11px] ${workloadExceeded ? "text-amber-300" : "text-slate-500"}`}>
-              بار هر اسکن: <b className="font-mono" dir="ltr">{scanWorkload} / 40</b> بررسی؛ سقف برای کنترل فشار سرور اعمال شده است.
+              بار هر اسکن: <b className="font-mono" dir="ltr">{scanWorkload} / 30</b> بررسی؛ سقف برای کنترل فشار سرور اعمال شده است.
             </p>
           </div>
           <div className="mb-3">
@@ -295,7 +296,7 @@ export function NobitexOpportunityPreferences() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3">
             <div>
               <p className="text-xs font-bold text-slate-100">پایش دوره‌ای فرصت‌ها</p>
-              <p className="mt-1 text-[11px] leading-5 text-slate-400">هر ۱۰ دقیقه؛ حداکثر ۵ نشست و ۴۰ بررسی برای هر نشست. فقط اسکن و ثبت رویداد است و موقعیت باز نمی‌کند؛ ورود خودکار دمو تنظیم جداگانه‌ای در بخش مدیریت ریسک دارد.</p>
+              <p className="mt-1 text-[11px] leading-5 text-slate-400">هر ۱۰ دقیقه؛ حداکثر ۵ نشست و ۳۰ بررسی برای هر نشست. فقط اسکن و ثبت رویداد است و موقعیت باز نمی‌کند؛ ورود خودکار دمو تنظیم جداگانه‌ای در بخش مدیریت ریسک دارد.</p>
               <p className={`mt-1 text-[11px] leading-5 ${backgroundScanWorkerEnabled ? "text-emerald-300" : "text-amber-300"}`}>{backgroundScanWorkerEnabled ? "سرویس زمان‌بندی سرور آماده است." : "سرویس زمان‌بندی سرور فعلاً غیرفعال است؛ فعال‌سازی این گزینه فقط درخواست شما را ذخیره می‌کند."}</p>
               <p className="mt-1 text-[11px] leading-5 text-slate-400">{backgroundScanLastStatus === "completed" ? "آخرین اسکن موفق" : backgroundScanLastStatus === "failed" ? "آخرین اسکن با خطا پایان یافت" : backgroundScanLastStatus === "market_unavailable" ? "فهرست بازارها در آخرین تلاش در دسترس نبود" : backgroundScanLastStatus === "configuration_error" ? "تنظیمات اسکن نیازمند بررسی است" : "هنوز اسکن پس‌زمینه‌ای ثبت نشده"}{backgroundScanLastAt ? " · " + new Date(backgroundScanLastAt).toLocaleString("fa-IR") : ""}</p>
             </div>
@@ -306,7 +307,7 @@ export function NobitexOpportunityPreferences() {
             </Button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-            <p className="text-[11px] text-slate-400">دمو · Aggressive + Swing · بدون سفارش واقعی</p>
+            <p className="text-[11px] text-slate-400">دمو · Swing · پروفایل از مدیریت ریسک · بدون سفارش واقعی</p>
             <Button type="button" onClick={() => void save()} disabled={saving || preferences.symbols.length < requiredSymbols.length || preferences.symbols.length > MAX_SYMBOLS || customSymbolCount > MAX_CUSTOM_SYMBOLS || requiredSymbols.some((symbol) => !preferences.symbols.includes(symbol)) || preferences.timeframes.length < 1 || workloadExceeded || markets.length === 0}
               className="h-8 bg-[#d6ad60] text-xs font-bold text-[#17212b] hover:bg-[#e2c17e]">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
