@@ -583,6 +583,7 @@ def get_margin_market_capabilities(
         "XRPUSDT",
         "BNBUSDT",
         "DOGEUSDT",
+        "XAUTUSDT",
     )
     try:
         catalog = fetch_public_margin_market_catalog()
