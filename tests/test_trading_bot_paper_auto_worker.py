@@ -455,7 +455,7 @@ def test_auto_worker_filters_to_saved_symbols_timeframes_and_direction(auto_db, 
     assert payload["execution_authorized"] is False
 
 
-def test_candidate_cache_uses_supported_mapping_and_canonical_aggressive_engine(monkeypatch):
+def test_candidate_cache_uses_supported_mapping_and_selected_profile(monkeypatch):
     import services.trading_bot_paper_auto_worker as worker
     monkeypatch.setattr(worker, "get_nobitex_symbols_map", lambda: {
         "BTC-USD": "BTCUSDT", "BNB-USD": "BNBUSDT", "PAXG-USD": "PAXGUSDT"
@@ -474,7 +474,7 @@ def test_candidate_cache_uses_supported_mapping_and_canonical_aggressive_engine(
         {"conservative": {"۱۵ دقیقه"}},
     )
     assert [ticker for ticker, _ in calls] == ["BNB-USD", "BTC-USD"]
-    assert all(kwargs["risk_profile"] == "aggressive" for _, kwargs in calls)
+    assert all(kwargs["risk_profile"] == "conservative" for _, kwargs in calls)
     assert all(kwargs["strategy"] == "swing" for _, kwargs in calls)
     assert {row["market_symbol"] for row in result["conservative"]} == {"BTCUSDT", "BNBUSDT"}
 
