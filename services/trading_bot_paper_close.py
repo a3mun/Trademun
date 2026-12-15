@@ -38,6 +38,101 @@ def _decimal(value: Any, field: str) -> Decimal:
     return number
 
 
+def preview_paper_position_close(
+    db: Session,
+    *,
+    user_id: int,
+    position_id: int,
+) -> dict[str, Any]:
+    """Return a read-only, depth-aware estimate for a manual paper close."""
+    row = db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.id == position_id,
+            TradingBotPaperPosition.user_id == user_id,
+            TradingBotPaperPosition.status == "open",
+        )
+    ).first()
+    if row is None:
+        raise PaperCloseError("paper_position_not_found")
+    owner = db.exec(
+        select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == row.session_id,
+            TradingBotPaperSession.user_id == user_id,
+            TradingBotPaperSession.status == "active",
+        )
+    ).first()
+    if owner is None:
+        raise PaperCloseError("active_paper_session_required")
+    try:
+        config = json.loads(owner.config_json or "{}")
+        if not isinstance(config, dict) or config.get("mode") != "paper" or config.get("execution_authorized") is not False:
+            raise PaperCloseError("paper_session_mode_not_safe")
+        costs = config.get("paper_execution_costs")
+        if (
+            not isinstance(costs, dict)
+            or costs.get("cost_source") != "user_estimate"
+            or costs.get("user_confirmed") is not True
+        ):
+            raise PaperCloseError("paper_execution_cost_profile_required")
+        fee_rate = _decimal(costs.get("fee_rate"), "fee_rate")
+        if fee_rate > Decimal("0.1"):
+            raise PaperCloseError("paper_execution_cost_profile_invalid")
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        if isinstance(exc, PaperCloseError):
+            raise
+        raise PaperCloseError("paper_session_config_invalid") from exc
+
+    symbol = str(row.symbol or "").upper()
+    internal_ticker = _SYMBOLS.get(symbol)
+    if internal_ticker is None:
+        raise PaperCloseError("unsupported_paper_market")
+    position = load_user_paper_position(
+        db, user_id=user_id, session_id=row.session_id, position_id=position_id
+    )
+    close_side = "sell" if position.side == "long" else "buy"
+    snapshot = fetch_nobitex_paper_orderbook(internal_ticker, depth=10)
+    observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
+    if observed_age < 0 or observed_age > 8:
+        raise PaperCloseError("paper_orderbook_snapshot_stale")
+    depth_fill = simulate_depth_fill(
+        snapshot, side=close_side, quantity=position.remaining_quantity
+    )
+    if depth_fill.filled_quantity <= 0 or depth_fill.average_price is None:
+        raise PaperCloseError("paper_close_orderbook_depth_unavailable")
+
+    slippage_rate = abs(depth_fill.average_price - snapshot.mid) / snapshot.mid
+    estimate = update_paper_position(
+        position,
+        candle_high=snapshot.mid,
+        candle_low=snapshot.mid,
+        mark_price=snapshot.mid,
+        fee_rate=fee_rate,
+        exit_slippage_rate=slippage_rate,
+        force_close=True,
+        force_close_quantity=depth_fill.filled_quantity,
+    )
+    return {
+        "position_id": position_id,
+        "symbol": symbol,
+        "side": position.side,
+        "best_bid": str(snapshot.best_bid),
+        "best_ask": str(snapshot.best_ask),
+        "mid_price": str(snapshot.mid),
+        "estimated_average_exit_price": str(depth_fill.average_price),
+        "requested_quantity": str(depth_fill.requested_quantity),
+        "estimated_filled_quantity": str(depth_fill.filled_quantity),
+        "estimated_unfilled_quantity": str(depth_fill.unfilled_quantity),
+        "depth_complete": depth_fill.complete,
+        "estimated_net_realized_pnl_usdt": str(estimate.net_realized_pnl),
+        "estimated_exit_fee_usdt": str(sum((fill.fee for fill in estimate.fills), Decimal("0"))),
+        "estimated_exit_slippage_usdt": str(sum((fill.slippage for fill in estimate.fills), Decimal("0"))),
+        "observed_at": snapshot.observed_at.isoformat(),
+        "quote_max_age_seconds": 8,
+        "execution_authorized": False,
+        "live_order_submitted": False,
+    }
+
+
 def close_paper_position_manually(
     db: Session,
     *,

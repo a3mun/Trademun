@@ -518,7 +518,8 @@ export function BottomNav() {
         )}
       </AnimatePresence>
 
-      {/* منوی پایین مشترک مهمان و کاربران واردشده */}
+      {/* کاربران واردشده سه گزینه؛ مهمان فقط صفحه اصلی */}
+      {isLoggedIn ? (
       <>
           <nav
             className="fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-around border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
@@ -648,6 +649,29 @@ export function BottomNav() {
             aria-hidden="true"
           />
       </>
+      ) : (
+        <>
+          <nav
+            className="fixed inset-x-0 bottom-0 z-[90] flex min-h-[4.35rem] items-center justify-center border-t border-white/[0.06] bg-[#071820]/95 px-3 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl md:hidden"
+            aria-label="منوی پایین"
+          >
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              onClick={handleGoHome}
+              className="flex min-w-[5rem] flex-col items-center justify-center gap-1 py-1 text-[#e5c47f]"
+              aria-label="صفحه اصلی"
+            >
+              <Home className="h-[22px] w-[22px]" />
+              <span className="text-[10px] font-bold">صفحه اصلی</span>
+            </motion.button>
+          </nav>
+          <div
+            className="h-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:hidden"
+            aria-hidden="true"
+          />
+        </>
+      )}
     </>
   );
 }

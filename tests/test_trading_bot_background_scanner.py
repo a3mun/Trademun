@@ -141,7 +141,7 @@ def test_background_scanner_persists_scan_and_deduplicates_signal_events(scanner
     assert sum(event.event_type == "opportunity_scan" for event in events) == 2
     latest_scan = max((event for event in events if event.event_type == "opportunity_scan"), key=lambda event: event.id or 0)
     latest_payload = json.loads(latest_scan.payload_json)
-    assert latest_payload["scan_cache_version"] == 6
+    assert latest_payload["scan_cache_version"] == 8
     assert latest_payload["scan_source"] == "background"
     assert latest_payload["scan_at"] == (first_time + timedelta(minutes=10)).isoformat()
     assert latest_payload["historical_sample_size"] == 0
@@ -174,7 +174,11 @@ def test_background_scanner_is_tenant_scoped_and_batch_bounded(scanner_db, monke
     )
     assert stats["scanned"] == 1
     assert len(calls) == 1
-    events = scanner_db.exec(select(TradingBotPaperEvent)).all()
+    events = scanner_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_type != "opportunity_shared_cache"
+        )
+    ).all()
     assert len(events) == 2
     assert {event.user_id for event in events} == {771}
     assert all(event.position_id is None for event in events)
@@ -205,7 +209,7 @@ def test_background_scanner_reports_market_metadata_failure_separately(scanner_d
     assert config["opportunity_background_last_error"] == "market_universe_unavailable"
 
 
-def test_background_scanner_does_not_publish_disabled_exchange_side(scanner_db, monkeypatch):
+def test_background_scanner_keeps_analyzer_signal_when_exchange_side_is_disabled(scanner_db, monkeypatch):
     _mock_analysis(monkeypatch)
     import services.trading_bot_background_scanner as scanner
 
@@ -228,5 +232,54 @@ def test_background_scanner_does_not_publish_disabled_exchange_side(scanner_db, 
     )
 
     assert stats["scanned"] == 1
-    assert stats["candidates"] == 0
-    assert stats["new_opportunities"] == 0
+    assert stats["candidates"] == 1
+    assert stats["new_opportunities"] == 1
+    scan = scanner_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_type == "opportunity_scan",
+            TradingBotPaperEvent.user_id == 771,
+        )
+    ).one()
+    payload = json.loads(scan.payload_json)
+    assert payload["candidate_count"] == 1
+    assert payload["ranked_candidates"][0]["execution_authorized"] is False
+    assert payload["ranked_candidates"][0]["market_side_enabled"] is False
+    assert payload["market_side_blocked_count"] == 1
+    assert payload["positions_created"] == 0
+    assert payload["exchange_orders_submitted"] == 0
+
+
+def test_background_scanner_analyzes_requested_15m_and_1h_timeframes(scanner_db, monkeypatch):
+    _mock_analysis(monkeypatch)
+    row = _session(771)
+    config = json.loads(row.config_json)
+    config["opportunity_preferences"]["timeframes"] = ["۱۵ دقیقه", "۱ ساعت"]
+    row.config_json = json.dumps(config)
+    scanner_db.add(row)
+    scanner_db.commit()
+
+    calls = []
+    import services.trading_bot_background_scanner as scanner
+    original = scanner.analyze_bot_symbol
+
+    def counted(ticker, **kwargs):
+        calls.append(tuple(kwargs["timeframes"]))
+        return original(ticker, **kwargs)
+
+    monkeypatch.setattr(scanner, "analyze_bot_symbol", counted)
+    stats = process_background_opportunity_scans(
+        scanner_db, now=datetime(2026, 12, 13, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["scanned"] == 1
+    assert calls == [("۱۵ دقیقه", "۱ ساعت")]
+    scan = scanner_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_type == "opportunity_scan",
+            TradingBotPaperEvent.user_id == 771,
+        )
+    ).one()
+    payload = json.loads(scan.payload_json)
+    assert payload["analysis_configuration"]["analyzer_timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
+    assert payload["analysis_attempt_count"] == 2
+

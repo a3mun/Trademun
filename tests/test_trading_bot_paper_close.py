@@ -7,13 +7,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel
 
-from api.models import User
+from api.models import TradingBotPaperPosition, User
 from services.trading_bot_paper_engine import PaperUpdate, open_paper_position
 from services.trading_bot_paper_orderbook import build_paper_orderbook_snapshot
 from services.trading_bot_paper_persistence import create_paper_session, persist_paper_update
 from services.trading_bot_paper_close import (
     PaperCloseError,
     close_paper_position_manually,
+    preview_paper_position_close,
 )
 
 
@@ -83,6 +84,45 @@ def _snapshot(monkeypatch, *, bid_quantity="10", ask_quantity="10"):
         "BTC-USD", payload, observed_at=datetime.now(timezone.utc)
     )
     monkeypatch.setattr(close_service, "fetch_nobitex_paper_orderbook", lambda *args, **kwargs: snapshot)
+
+
+def test_close_preview_quotes_depth_and_does_not_mutate_position(close_db, monkeypatch):
+    from sqlmodel import select
+
+    _snapshot(monkeypatch)
+    _, position_id = _seed_open_position(close_db, side="long")
+    before = close_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).first()
+    before_state = before.state_json
+    quote = preview_paper_position_close(
+        close_db, user_id=921, position_id=position_id
+    )
+    after = close_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).first()
+
+    assert quote["estimated_average_exit_price"] == "99"
+    assert quote["best_bid"] == "99"
+    assert quote["best_ask"] == "101"
+    assert quote["depth_complete"] is True
+    assert quote["estimated_filled_quantity"] == "2"
+    assert quote["estimated_unfilled_quantity"] == "0"
+    assert quote["execution_authorized"] is False
+    assert quote["live_order_submitted"] is False
+    assert after.status == "open"
+    assert after.state_json == before_state
+
+
+def test_close_preview_reports_partial_available_depth(close_db, monkeypatch):
+    _snapshot(monkeypatch, bid_quantity="0.5")
+    _, position_id = _seed_open_position(close_db, side="long", quantity="2")
+    quote = preview_paper_position_close(
+        close_db, user_id=921, position_id=position_id
+    )
+    assert quote["depth_complete"] is False
+    assert quote["estimated_filled_quantity"] == "0.5"
+    assert quote["estimated_unfilled_quantity"] == "1.5"
 
 
 def test_manual_close_uses_depth_and_closes_paper_position(close_db, monkeypatch):

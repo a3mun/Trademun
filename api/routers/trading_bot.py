@@ -5,7 +5,6 @@ import logging
 import json
 
 import requests
-import requests
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from typing import Any, Literal
@@ -52,6 +51,7 @@ from services.trading_bot_paper_entry import (
 from services.trading_bot_paper_close import (
     PaperCloseError,
     close_paper_position_manually,
+    preview_paper_position_close,
 )
 from services.trading_bot_paper_entry_guard import PaperEntryGuardError
 from services.trading_bot_paper_engine import PaperTradeError
@@ -859,9 +859,24 @@ def get_paper_session(
         .order_by(TradingBotPaperSession.started_at.desc())
         .limit(1)
     ).first()
+    session_payload = _paper_session_payload(row) if row else None
+    if row is not None and session_payload is not None:
+        session_payload["open_positions_count"] = len(session.exec(
+            _select(TradingBotPaperPosition.id).where(
+                TradingBotPaperPosition.user_id == user.id,
+                TradingBotPaperPosition.session_id == row.id,
+                TradingBotPaperPosition.status == "open",
+            )
+        ).all())
+        session_payload["paper_position_worker_enabled"] = bool(
+            settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED
+        )
+        session_payload["paper_auto_entry_worker_enabled"] = bool(
+            settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED
+        )
     return {
         "ok": True,
-        "session": _paper_session_payload(row) if row else None,
+        "session": session_payload,
         "execution_authorized": False,
     }
 
@@ -1612,9 +1627,11 @@ def get_paper_opportunities(
                 cached_payload.get("analysis_configuration", {}).get("symbols", [])
             )
             cache_ttl = 660 if cached_payload.get("scan_source") == "background" else 65
+            if cached_payload.get("analysis_errors"):
+                cache_ttl = min(cache_ttl, 5)
             if (
                 0 <= cache_age < cache_ttl
-                and cached_payload.get("scan_cache_version") == 6
+                and cached_payload.get("scan_cache_version") == 8
                 and cached_symbols == expected_symbols
                 and cached_payload.get("analysis_configuration", {}).get("analyzer_timeframes") == preferences["timeframes"]
                 and cached_payload.get("analysis_configuration", {}).get("direction_filter") == preferences["direction"]
@@ -1645,9 +1662,6 @@ def get_paper_opportunities(
         except (TypeError, ValueError, json.JSONDecodeError):
             logger.warning("[TradingBot] Cached opportunity scan could not be decoded (user_id=%s)", user.id)
 
-    rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=6, window_sec=3600)
-    rate_limit(f"trading_bot_paper_opportunities_user:{user.id}", limit=1, window_sec=60)
-
     # Scan only the user's validated selection using Trademun's internal tickers.
     symbols = {
         row["ticker"]: row["symbol"]
@@ -1658,61 +1672,104 @@ def get_paper_opportunities(
     from services.trading_bot_signal_provider import analyze_bot_symbol
     from services.trading_bot_signal_benchmark import load_opportunity_signal_report
     from services.trading_bot_opportunity_selector import rank_opportunity_candidates
+    from services.trading_bot_shared_analysis_cache import (
+        get_or_compute_shared_analysis,
+        shared_analysis_cache_key,
+    )
 
-    candidates: list[dict[str, Any]] = []
-    analysis_errors: list[dict[str, str]] = []
-    analysis_diagnostics: list[dict[str, Any]] = []
-    for analyzer_ticker, market_symbol in symbols.items():
-        try:
-            result = analyze_bot_symbol(
-                analyzer_ticker,
-                timeframes=timeframes,
-                risk_profile=engine_risk_profile,
-                strategy="swing",
-            )
-            rows = result.get("candidates", [])
-            if isinstance(rows, list):
-                for row in rows:
-                    if (
-                        isinstance(row, dict)
-                        and row.get("ticker") == analyzer_ticker
-                        and row.get("source") == "nobitex"
-                        and row.get("market_type") == "futures"
-                        and row.get("execution_authorized") is False
-                    ):
-                        candidates.append({**row, "market_symbol": market_symbol})
+    cache_key = shared_analysis_cache_key(
+        provider="nobitex",
+        market_type="futures",
+        symbols=list(symbols.values()),
+        timeframes=list(timeframes),
+        risk_profile=engine_risk_profile,
+        strategy="swing",
+    )
 
-            rejected_rows = result.get("rejected", [])
-            if isinstance(rejected_rows, list):
-                for rejected in rejected_rows:
-                    if not isinstance(rejected, dict):
-                        continue
-                    timeframe = rejected.get("timeframe")
-                    reason = rejected.get("reason")
-                    if timeframe in timeframes and isinstance(reason, str) and reason:
-                        diagnostic: dict[str, Any] = {
-                            "symbol": market_symbol,
-                            "timeframe": timeframe,
-                            "reason": reason[:80],
-                        }
-                        engine = rejected.get("engine")
-                        if isinstance(engine, dict):
-                            diagnostic["engine"] = engine
-                        analysis_diagnostics.append(diagnostic)
+    def compute_market_analysis() -> dict[str, Any]:
+        # Only a cache miss consumes the expensive-analysis rate limit.
+        rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=6, window_sec=3600)
+        rate_limit(f"trading_bot_paper_opportunities_user:{user.id}", limit=1, window_sec=60)
+        found: list[dict[str, Any]] = []
+        errors: list[dict[str, str]] = []
+        diagnostics: list[dict[str, Any]] = []
+        for analyzer_ticker, market_symbol in symbols.items():
+            try:
+                result = analyze_bot_symbol(
+                    analyzer_ticker,
+                    timeframes=timeframes,
+                    risk_profile=engine_risk_profile,
+                    strategy="swing",
+                )
+                rows = result.get("candidates", [])
+                if isinstance(rows, list):
+                    for candidate in rows:
+                        if (
+                            isinstance(candidate, dict)
+                            and candidate.get("ticker") == analyzer_ticker
+                            and candidate.get("source") == "nobitex"
+                            and candidate.get("market_type") == "futures"
+                            and candidate.get("execution_authorized") is False
+                        ):
+                            found.append({**candidate, "market_symbol": market_symbol})
+                rejected_rows = result.get("rejected", [])
+                if isinstance(rejected_rows, list):
+                    for rejected in rejected_rows:
+                        if not isinstance(rejected, dict):
+                            continue
+                        rejected_timeframe = rejected.get("timeframe")
+                        reason = rejected.get("reason")
+                        if rejected_timeframe in timeframes and isinstance(reason, str) and reason:
+                            diagnostic: dict[str, Any] = {
+                                "symbol": market_symbol,
+                                "timeframe": rejected_timeframe,
+                                "reason": reason[:80],
+                            }
+                            engine = rejected.get("engine")
+                            if isinstance(engine, dict):
+                                diagnostic["engine"] = engine
+                            diagnostics.append(diagnostic)
+            except Exception as exc:
+                logger.warning(
+                    "[TradingBot] Paper opportunity analysis failed (symbol=%s, error=%s)",
+                    market_symbol, type(exc).__name__,
+                )
+                errors.append({"symbol": market_symbol, "reason": "analysis_unavailable"})
+                diagnostics.extend({
+                    "symbol": market_symbol,
+                    "timeframe": timeframe,
+                    "reason": "analysis_unavailable",
+                } for timeframe in timeframes)
+        return {
+            "candidates": found,
+            "analysis_errors": errors,
+            "analysis_diagnostics": diagnostics,
+        }
 
-        except Exception as exc:
-            logger.warning(
-                "[TradingBot] Paper opportunity analysis failed (symbol=%s, error=%s)",
-                market_symbol, type(exc).__name__,
-            )
-            analysis_errors.append({"symbol": market_symbol, "reason": "analysis_unavailable"})
-            analysis_diagnostics.extend({
-                "symbol": market_symbol,
-                "timeframe": timeframe,
-                "reason": "analysis_unavailable",
-            } for timeframe in timeframes)
-
-    candidates = filter_candidate_directions(candidates, preferences["direction"])
+    market_analysis, shared_analysis_cached = get_or_compute_shared_analysis(
+        session,
+        user_id=user.id,
+        session_id=active_session.id,
+        cache_key=cache_key,
+        compute=compute_market_analysis,
+        ttl_seconds=60,
+    )
+    market_by_symbol = {str(item.get("symbol") or "").upper(): item for item in available_markets}
+    annotated_candidates: list[dict[str, Any]] = []
+    for candidate in market_analysis["candidates"]:
+        market_symbol = str(candidate.get("market_symbol") or "").upper()
+        market_info = market_by_symbol.get(market_symbol)
+        direction = str(candidate.get("direction") or "").lower()
+        side_key = "buy_enabled" if direction == "long" else "sell_enabled" if direction == "short" else ""
+        side_enabled = bool(market_info and side_key and market_info.get(side_key) is True)
+        annotated_candidates.append({
+            **candidate,
+            "market_side_enabled": side_enabled,
+            "market_side_reason": None if side_enabled else "market_side_disabled",
+        })
+    candidates = filter_candidate_directions(annotated_candidates, preferences["direction"])
+    analysis_errors = market_analysis["analysis_errors"]
+    analysis_diagnostics = market_analysis["analysis_diagnostics"]
 
     signal_report, historical_benchmark_source = load_opportunity_signal_report(
         session,
@@ -1757,10 +1814,11 @@ def get_paper_opportunities(
                 "screening_reasons": list(item.get("screening_reasons") or []) + ["stop_loss_geometry_invalid"],
             })
     filtered_candidate_count = len(ranked_candidates)
+    market_side_blocked_count = sum(1 for item in ranked_candidates if item.get("market_side_enabled") is False)
     scan_time = datetime.now(timezone.utc)
     scan_event_key = f"opportunity-scan:{active_session.id}:{int(scan_time.timestamp() * 1000)}"
     scan_payload = {
-        "scan_cache_version": 6,
+        "scan_cache_version": 8,
         "risk_profile": engine_risk_profile,
         "analysis_configuration": {
             "provider": "nobitex",
@@ -1779,9 +1837,11 @@ def get_paper_opportunities(
         "timeframes": list(timeframes),
         "candidate_count": ranked["candidate_count"],
         "screenable_count": filtered_candidate_count,
+        "market_side_blocked_count": market_side_blocked_count,
         "blocked_count": ranked["blocked_count"] + len(invalid_geometry_candidates) + len(active_market_candidates),
         "analysis_error_count": len(analysis_errors),
-        "analysis_attempt_count": len(symbols) * len(timeframes),
+        "analysis_attempt_count": 0 if shared_analysis_cached else len(symbols) * len(timeframes),
+        "shared_analysis_cached": shared_analysis_cached,
         "opportunity_preferences": preferences,
         "historical_sample_size": historical_sample_size,
         "historical_requested_sample_size": historical_requested_sample_size,
@@ -1819,14 +1879,15 @@ def get_paper_opportunities(
         "active_position_symbols": sorted(active_symbols),
         "candidate_count": ranked["candidate_count"],
         "screenable_count": filtered_candidate_count,
+        "market_side_blocked_count": market_side_blocked_count,
         "blocked_count": ranked["blocked_count"] + len(invalid_geometry_candidates) + len(active_market_candidates),
         "analysis_errors": analysis_errors,
-        "analysis_attempt_count": len(symbols) * len(timeframes),
+        "analysis_attempt_count": 0 if shared_analysis_cached else len(symbols) * len(timeframes),
         "historical_sample_size": historical_sample_size,
         "historical_requested_sample_size": historical_requested_sample_size,
         "historical_benchmark_source": historical_benchmark_source,
         "analysis_diagnostics": analysis_diagnostics,
-        "cached": False,
+        "cached": shared_analysis_cached,
         "scan_at": scan_time.isoformat(),
         "execution_authorized": False,
         "note": (
@@ -1942,9 +2003,9 @@ def get_paper_risk_settings(
                 "max_margin_per_trade_usdt": format(equity * Decimal("0.10"), "f"),
                 "max_margin_per_trade_pct": "10",
                 "max_margin_per_trade_mode": "percentage",
-                "risk_per_trade_pct": "0.5",
+                "risk_per_trade_pct": "1",
                 "max_daily_loss_pct": "3",
-                "max_concurrent_positions": 5,
+                "max_concurrent_positions": 2,
                 "max_daily_trades": 5,
                 "max_leverage": 3,
                 "risk_acknowledged": False,
@@ -2084,9 +2145,19 @@ def preview_paper_position_size(
         settings = config.get("risk_settings") if isinstance(config, dict) else None
         if not isinstance(settings, dict):
             raise HTTPException(status_code=409, detail="paper_risk_settings_required")
+        from services.trading_bot_paper_entry import get_paper_open_position_totals
+
+        _open_count, _trades_today, committed_margin = get_paper_open_position_totals(
+            session,
+            user_id=user.id,
+            session_id=row.id,
+            now=datetime.now(timezone.utc),
+        )
         preview = calculate_paper_position_size(
             settings,
-            initial_equity=row.initial_equity,
+            initial_equity=row.current_equity,
+            allocation_equity=row.initial_equity,
+            committed_margin=committed_margin,
             entry_price=body.entry_price,
             stop_loss=body.stop_loss,
             side=body.side,
@@ -2102,6 +2173,42 @@ def preview_paper_position_size(
         "preview": preview,
         "execution_authorized": False,
     }
+
+
+@router.get("/paper/positions/{position_id}/close-preview")
+def preview_paper_position_close_quote(
+    position_id: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return a read-only estimate from fresh visible order-book depth."""
+    rate_limit_for(request, "trading_bot_paper_close_preview_ip", limit=60, window_sec=3600)
+    rate_limit(f"trading_bot_paper_close_preview_user:{user.id}", limit=20, window_sec=60)
+    try:
+        quote = preview_paper_position_close(
+            session,
+            user_id=user.id,
+            position_id=position_id,
+        )
+        return {"ok": True, "quote": quote, "execution_authorized": False}
+    except PaperCloseError as exc:
+        code = str(exc)
+        if code in {
+            "paper_position_not_found",
+            "active_paper_session_required",
+            "paper_execution_cost_profile_required",
+            "paper_orderbook_snapshot_stale",
+            "paper_close_orderbook_depth_unavailable",
+        }:
+            raise HTTPException(status_code=409, detail=code) from None
+        raise HTTPException(status_code=422, detail=code) from None
+    except PaperPersistenceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except PaperTradeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except PaperOrderBookError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
 
 
 @router.post("/paper/positions/{position_id}/close")

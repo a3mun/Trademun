@@ -285,7 +285,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
                   {!marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">برای کوتاه ماندن این بخش، نمادها فقط پس از جست‌وجو نمایش داده می‌شوند.</p>}
                   <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {markets
-                      .filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT")
+                      .filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT" && item.symbol !== "TONUSDT")
                       .filter((item) => {
                         const query = marketSearch.trim().toUpperCase();
                         return !query || item.symbol.includes(query) || item.ticker.toUpperCase().includes(query);
@@ -305,7 +305,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
                         );
                       })}
                   </div>
-                  {markets.filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT").filter((item) => {
+                  {markets.filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT" && item.symbol !== "TONUSDT").filter((item) => {
                     const query = marketSearch.trim().toUpperCase();
                     return query && (item.symbol.includes(query) || item.ticker.toUpperCase().includes(query));
                   }).length === 0 && marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">نمادی با این عبارت در بازارهای تعهدی قابل بررسی پیدا نشد.</p>}

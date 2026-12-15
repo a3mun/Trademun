@@ -14,6 +14,8 @@ import {
   HelpCircle,
   Phone,
   Ticket,
+  Home,
+  Bot,
   X,
 } from "lucide-react";
 
@@ -22,6 +24,8 @@ const DEFAULT_UPDATE_DATE = "۱۴۰۵/۰۹/۱۸";
 const DISCLAIMER_KEY = "trademun_disclaimer_seen";
 
 const quickLinks = [
+  { href: "/", label: "صفحه اصلی", icon: Home },
+  { href: "/trading-bot", label: "ربات معامله‌گر", icon: Bot },
   { href: "/about", label: "درباره ما", icon: Info },
   { href: "/contact", label: "تماس با ما", icon: Phone },
   { href: "/faq", label: "سوالات متداول", icon: HelpCircle },

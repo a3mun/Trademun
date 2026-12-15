@@ -22,18 +22,24 @@ from services.trading_bot_opportunity_selector import rank_opportunity_candidate
 from services.trading_bot_signal_analytics import load_recent_verified_signal_report
 from services.trading_bot_signal_provider import analyze_bot_symbol
 from services.subscription_service import get_current_bot_subscription
-from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
+from services.trading_bot_opportunity_preferences import (
+    MAX_SELECTED_SYMBOLS,
+    REQUIRED_SYMBOLS,
+)
+from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map
 
 logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
+_MAX_ANALYSIS_ATTEMPTS_PER_CYCLE = 60
 
 
 def _candidate_cache_for_profiles(
     profiles: set[str],
     symbols_by_profile: dict[str, set[str]] | None = None,
     timeframes_by_profile: dict[str, set[str]] | None = None,
+    errors_by_profile: dict[str, list[dict[str, str]]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Analyze only selected, mapped Nobitex symbols using the canonical engine profile."""
     symbol_map = {
@@ -55,8 +61,8 @@ def _candidate_cache_for_profiles(
                 result = analyze_bot_symbol(
                     ticker,
                     timeframes=sorted(selected_timeframes),
-                    # Signal generation is fixed to the canonical aggressive Swing engine;
-                    # user risk profile is applied only by sizing and entry guards.
+                    # Keep signal generation on Trademun's canonical aggressive Swing engine;
+                    # the user's risk profile is applied only by sizing and entry guards.
                     risk_profile="aggressive",
                     strategy="swing",
                 )
@@ -78,6 +84,11 @@ def _candidate_cache_for_profiles(
                     "[PaperAutoEntry] analysis unavailable symbol=%s profile=%s error=%s",
                     market_symbol, profile, type(exc).__name__,
                 )
+                if errors_by_profile is not None:
+                    errors_by_profile.setdefault(profile, []).append({
+                        "symbol": market_symbol,
+                        "reason": "analysis_unavailable",
+                    })
         cache[profile] = candidates
     return cache
 
@@ -95,7 +106,7 @@ def process_paper_auto_entries(
     current = current.astimezone(timezone.utc)
     stats: dict[str, Any] = {
         "sessions_seen": 0, "enabled": 0, "created": 0,
-        "duplicates": 0, "blocked": 0, "errors": 0,
+        "duplicates": 0, "blocked": 0, "errors": 0, "deferred": 0,
     }
 
     sessions = db.exec(
@@ -113,9 +124,6 @@ def process_paper_auto_entries(
         .limit(500)
     ).all()
     enabled_sessions: list[tuple[TradingBotPaperSession, dict[str, Any], str, str]] = []
-    profiles: set[str] = set()
-    symbols_by_profile: dict[str, set[str]] = {}
-    timeframes_by_profile: dict[str, set[str]] = {}
     rotated_sessions = 0
     for row in sessions:
         stats["sessions_seen"] += 1
@@ -166,7 +174,6 @@ def process_paper_auto_entries(
             costs = config.get("paper_execution_costs")
             if (
                 config.get("mode") != "paper"
-                or config.get("selected_account_mode", "paper") != "paper"
                 or config.get("execution_authorized") is not False
                 or not isinstance(risk, dict)
                 or not isinstance(costs, dict)
@@ -199,17 +206,20 @@ def process_paper_auto_entries(
                 continue
             selected_symbols = {str(value).upper() for value in preferences["symbols"] if isinstance(value, str)}
             selected_timeframes = {str(value) for value in preferences["timeframes"] if isinstance(value, str)}
-            if not selected_symbols or not selected_timeframes:
+            if (
+                not 1 <= len(selected_symbols) <= MAX_SELECTED_SYMBOLS
+                or not 1 <= len(selected_timeframes) <= len(TIMEFRAME_SPECS)
+                or any(timeframe not in TIMEFRAME_SPECS for timeframe in selected_timeframes)
+                or len(selected_symbols) != len(preferences["symbols"])
+                or len(selected_timeframes) != len(preferences["timeframes"])
+            ):
                 stats["blocked"] += 1
                 row.updated_at = current
                 db.add(row)
                 rotated_sessions += 1
                 continue
-            symbols_by_profile.setdefault(profile, set()).update(selected_symbols)
-            timeframes_by_profile.setdefault(profile, set()).update(selected_timeframes)
             last_scan = str(config.get("paper_auto_entry_last_scan_at") or "")
             enabled_sessions.append((row, config, profile, last_scan))
-            profiles.add(profile)
             stats["enabled"] += 1
         except (TypeError, ValueError, json.JSONDecodeError):
             stats["blocked"] += 1
@@ -224,15 +234,99 @@ def process_paper_auto_entries(
 
     # Persistent round-robin ordering prevents the oldest user IDs from
     # monopolizing the bounded worker batch.
-    enabled_sessions.sort(key=lambda item: (item[3], item[0].id))
-    enabled_sessions = enabled_sessions[: max(1, min(int(max_sessions), 50))]
+    enabled_sessions.sort(key=lambda item: (
+        item[3],
+        item[0].updated_at.isoformat() if item[0].updated_at else "",
+        item[0].id or 0,
+    ))
+    session_limit = max(1, min(int(max_sessions), 50))
+    selected_sessions: list[tuple[TradingBotPaperSession, dict[str, Any], str, str]] = []
+    profiles = set()
+    symbols_by_profile: dict[str, set[str]] = {}
+    timeframes_by_profile: dict[str, set[str]] = {}
+    deferred_sessions = 0
+    for item in enabled_sessions:
+        row, config, profile, _last_scan = item
+        preferences = config.get("opportunity_preferences") or {}
+        session_symbols = {str(value).upper() for value in preferences.get("symbols", [])}
+        session_timeframes = set(preferences.get("timeframes", []))
+        next_symbols = symbols_by_profile.get(profile, set()) | session_symbols
+        next_timeframes = timeframes_by_profile.get(profile, set()) | session_timeframes
+        projected_attempts = sum(
+            len(next_symbols if key == profile else values)
+            * len(next_timeframes if key == profile else timeframes_by_profile.get(key, set()))
+            for key, values in {**symbols_by_profile, profile: next_symbols}.items()
+        )
+        if len(selected_sessions) >= session_limit or projected_attempts > _MAX_ANALYSIS_ATTEMPTS_PER_CYCLE:
+            # Rotate the DB batch cursor, but keep the actual scan watermark
+            # unchanged so this user is prioritized in a later analysis cycle.
+            row.updated_at = current
+            db.add(row)
+            deferred_sessions += 1
+            continue
+        selected_sessions.append(item)
+        profiles.add(profile)
+        symbols_by_profile[profile] = next_symbols
+        timeframes_by_profile[profile] = next_timeframes
+    if deferred_sessions:
+        stats["deferred"] = deferred_sessions
+        db.commit()
+    enabled_sessions = selected_sessions
 
     if not enabled_sessions:
         return stats
 
-    candidates_by_profile = _candidate_cache_for_profiles(
-        profiles, symbols_by_profile, timeframes_by_profile
+    from services.trading_bot_shared_analysis_cache import (
+        get_or_compute_shared_analysis,
+        shared_analysis_cache_key,
     )
+    candidates_by_profile: dict[str, list[dict[str, Any]]] = {}
+    analysis_errors_by_profile: dict[str, list[dict[str, str]]] = {}
+    for profile in sorted(profiles):
+        owner_session = next(
+            (item[0] for item in enabled_sessions if item[2] == profile),
+            None,
+        )
+        if owner_session is None:
+            continue
+        selected_symbols = symbols_by_profile.get(profile, set())
+        selected_timeframes = timeframes_by_profile.get(profile, set())
+        cache_key = shared_analysis_cache_key(
+            provider="nobitex",
+            market_type="futures",
+            symbols=sorted(selected_symbols),
+            timeframes=sorted(selected_timeframes),
+            risk_profile="aggressive",
+            strategy="swing",
+        )
+        def compute_profile_analysis(
+            profile: str = profile,
+            selected_symbols: set[str] = selected_symbols,
+            selected_timeframes: set[str] = selected_timeframes,
+        ) -> dict[str, Any]:
+            errors: dict[str, list[dict[str, str]]] = {}
+            candidates = _candidate_cache_for_profiles(
+                {profile},
+                {profile: selected_symbols},
+                {profile: selected_timeframes},
+                errors,
+            )
+            return {
+                "candidates": candidates.get(profile, []),
+                "analysis_errors": errors.get(profile, []),
+            }
+
+        shared_payload, _cache_hit = get_or_compute_shared_analysis(
+            db,
+            user_id=owner_session.user_id,
+            session_id=owner_session.id,
+            cache_key=cache_key,
+            compute=compute_profile_analysis,
+            ttl_seconds=60,
+        )
+        candidates_by_profile[profile] = shared_payload.get("candidates", [])
+        analysis_errors_by_profile[profile] = shared_payload.get("analysis_errors", [])
+        stats["errors"] += len(analysis_errors_by_profile[profile])
     try:
         evidence = load_recent_verified_signal_report(
             db, sample_size=500, min_group_samples=20
@@ -289,20 +383,37 @@ def process_paper_auto_entries(
             selected_symbols = {str(value).upper() for value in preferences.get("symbols", []) if isinstance(value, str)}
             selected_timeframes = {str(value) for value in preferences.get("timeframes", []) if isinstance(value, str)}
             selected_direction = preferences.get("direction", "both")
-            candidates = [
+            symbol_matched = [
                 candidate for candidate in ranked
                 if str(candidate.get("market_symbol") or "").upper() in selected_symbols
-                and str(candidate.get("timeframe") or "") in selected_timeframes
-                and (selected_direction == "both" or candidate.get("direction") == selected_direction)
-                and str(candidate.get("market_symbol") or "").upper() not in open_markets
             ]
+            timeframe_matched = [
+                candidate for candidate in symbol_matched
+                if str(candidate.get("timeframe") or "") in selected_timeframes
+            ]
+            direction_matched = [
+                candidate for candidate in timeframe_matched
+                if selected_direction == "both" or candidate.get("direction") == selected_direction
+            ]
+            candidates = [
+                candidate for candidate in direction_matched
+                if str(candidate.get("market_symbol") or "").upper() not in open_markets
+            ]
+            filter_counts = {
+                "symbol_not_selected": len(ranked) - len(symbol_matched),
+                "timeframe_not_selected": len(symbol_matched) - len(timeframe_matched),
+                "direction_not_selected": len(timeframe_matched) - len(direction_matched),
+                "market_already_open": len(direction_matched) - len(candidates),
+                "eligible": len(candidates),
+            }
             session_created = False
             session_duplicate = False
             blocked_reasons: list[str] = []
             error_code = ""
+            analysis_errors = analysis_errors_by_profile.get(profile, [])
             if not candidates:
                 stats["blocked"] += 1
-                error_code = "paper_auto_entry_no_candidate"
+                error_code = "paper_auto_entry_analysis_unavailable" if analysis_errors else "paper_auto_entry_no_candidate"
 
             for candidate in candidates[:3]:
                 fingerprint = str(candidate.get("analysis_fingerprint") or "")
@@ -371,6 +482,9 @@ def process_paper_auto_entries(
                     payload_json=json.dumps({
                         "candidate_count": len(candidates),
                         "screenable_count": len(ranked),
+                        "filter_counts": filter_counts,
+                        "analysis_error_count": len(analysis_errors),
+                        "analysis_errors": analysis_errors[:5],
                         "created": session_created,
                         "duplicate": session_duplicate,
                         "error_code": error_code,

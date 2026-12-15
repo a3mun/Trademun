@@ -138,6 +138,10 @@ def _open_position_totals(
     return len(open_rows), trades_today, committed
 
 
+# Public read-only helper for API previews; keep the private name for existing tests.
+get_paper_open_position_totals = _open_position_totals
+
+
 def create_confirmed_paper_entry(
     db: Session,
     *,
@@ -265,6 +269,11 @@ def create_confirmed_paper_entry(
     db.refresh(paper_session)
     current_equity = _decimal(paper_session.current_equity, "current_equity", positive=True)
     daily_start = _decimal(baseline["daily_start_equity_usdt"], "daily_start_equity", positive=True)
+    # Reserve the already committed margin before calculating another entry.
+    # The session row is locked, so concurrent entries see the latest totals.
+    open_positions, trades_today, committed_margin = get_paper_open_position_totals(
+        db, user_id=user_id, session_id=paper_session.id, now=current
+    )
 
     # Re-run the existing analyzer; never trust client-provided prices or levels.
     analysis = analyze_bot_symbol(
@@ -305,7 +314,7 @@ def create_confirmed_paper_entry(
     with requests.Session() as public_session:
         catalog = fetch_public_margin_market_catalog(
             session=public_session,
-            cache_key="paper-public",
+            cache_key="public",
         )
     markets = catalog.get("markets") if isinstance(catalog, dict) else None
     market = next(
@@ -345,6 +354,7 @@ def create_confirmed_paper_entry(
         policy,
         initial_equity=current_equity,
         allocation_equity=paper_session.initial_equity,
+        committed_margin=committed_margin,
         entry_price=mid,
         stop_loss=stop_loss,
         side=direction,
@@ -361,6 +371,7 @@ def create_confirmed_paper_entry(
         policy,
         initial_equity=current_equity,
         allocation_equity=paper_session.initial_equity,
+        committed_margin=committed_margin,
         entry_price=depth_fill.average_price,
         stop_loss=stop_loss,
         side=direction,
@@ -383,9 +394,6 @@ def create_confirmed_paper_entry(
     if duplicate_open is not None:
         raise PaperEntryError("paper_position_already_open")
 
-    open_positions, trades_today, committed_margin = _open_position_totals(
-        db, user_id=user_id, session_id=paper_session.id, now=current
-    )
     guard = evaluate_paper_entry_guard(
         policy,
         initial_equity=paper_session.initial_equity,

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from concurrent.futures import Future
 import time
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -28,6 +29,7 @@ MAX_NOBITEX_MARGIN_LEVERAGE = Decimal("10")
 
 _cache_lock = threading.Lock()
 _cache: dict[str, dict[str, Any]] = {}
+_cache_inflight: dict[str, Future[dict[str, Any]]] = {}
 
 
 class NobitexMarketDataError(RuntimeError):
@@ -430,7 +432,7 @@ def fetch_public_margin_market_catalog(
     session: requests.Session | None = None,
     force_refresh: bool = False,
 ) -> dict[str, Any]:
-    """Fetch and cache market metadata; runtime callers supply a user READ client."""
+    """Fetch metadata once per cache key, coalescing concurrent cold-cache callers."""
     normalized_cache_key = str(cache_key or "public")
     now = time.monotonic()
     with _cache_lock:
@@ -442,46 +444,67 @@ def fetch_public_margin_market_catalog(
             and cached.get("expires_at", 0.0) > now
         ):
             return cached["payload"]
+        pending = _cache_inflight.get(normalized_cache_key)
+        if pending is None:
+            pending = Future()
+            _cache_inflight[normalized_cache_key] = pending
+            is_fetch_owner = True
+        else:
+            is_fetch_owner = False
+
+    # Concurrent requests for the same key wait for the in-flight fetch instead
+    # of issuing duplicate market and liquidity-pool requests to Nobitex.
+    if not is_fetch_owner:
+        return pending.result()
 
     try:
-        client = session or requests
-        if api_client is not None:
-            markets_payload = api_client.get_margin_markets()
-        elif session is not None:
-            response = client.get(
-                f"{NOBITEX_BASE_URL}{MARKETS_PATH}",
+        try:
+            client = session or requests
+            if api_client is not None:
+                markets_payload = api_client.get_margin_markets()
+            elif session is not None:
+                response = client.get(
+                    f"{NOBITEX_BASE_URL}{MARKETS_PATH}",
+                    headers={"Accept": "application/json", "User-Agent": "Trademun-TradingBot/1.0"},
+                    timeout=HTTP_TIMEOUT_SECONDS,
+                )
+                response.raise_for_status()
+                markets_payload = response.json()
+            else:
+                raise NobitexMarketDataError("nobitex_read_connection_required")
+        except (requests.RequestException, NobitexApiKeyError, ValueError, TypeError) as exc:
+            logger.warning("Nobitex margin metadata unavailable: %s", type(exc).__name__)
+            raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
+
+        # Pool endpoint is a separate public snapshot. Failure degrades only pool
+        # display; it must not hide supported markets or block paper analysis.
+        pools_payload = None
+        try:
+            pool_response = client.get(
+                f"{NOBITEX_BASE_URL}{POOLS_PATH}",
                 headers={"Accept": "application/json", "User-Agent": "Trademun-TradingBot/1.0"},
                 timeout=HTTP_TIMEOUT_SECONDS,
             )
-            response.raise_for_status()
-            markets_payload = response.json()
-        else:
-            raise NobitexMarketDataError("nobitex_read_connection_required")
-    except (requests.RequestException, NobitexApiKeyError, ValueError, TypeError) as exc:
-        logger.warning("Nobitex margin metadata unavailable: %s", type(exc).__name__)
-        raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
+            pool_response.raise_for_status()
+            pools_payload = pool_response.json()
+        except (requests.RequestException, ValueError, TypeError):
+            logger.warning("Nobitex liquidity pool metadata unavailable")
 
-    # Pool endpoint is a separate public snapshot. Failure degrades only pool
-    # display; it must not hide supported markets or block paper analysis.
-    pools_payload = None
-    try:
-        pool_response = client.get(
-            f"{NOBITEX_BASE_URL}{POOLS_PATH}",
-            headers={"Accept": "application/json", "User-Agent": "Trademun-TradingBot/1.0"},
-            timeout=HTTP_TIMEOUT_SECONDS,
-        )
-        pool_response.raise_for_status()
-        pools_payload = pool_response.json()
-    except (requests.RequestException, ValueError, TypeError):
-        logger.warning("Nobitex liquidity pool metadata unavailable")
-
-    catalog = build_margin_market_catalog(markets_payload, pools_payload)
-    with _cache_lock:
-        _cache[normalized_cache_key] = {
-            "payload": catalog,
-            "expires_at": time.monotonic() + CACHE_TTL_SECONDS,
-        }
-    return catalog
+        catalog = build_margin_market_catalog(markets_payload, pools_payload)
+        with _cache_lock:
+            _cache[normalized_cache_key] = {
+                "payload": catalog,
+                "expires_at": time.monotonic() + CACHE_TTL_SECONDS,
+            }
+        pending.set_result(catalog)
+        return catalog
+    except BaseException as exc:
+        pending.set_exception(exc)
+        raise
+    finally:
+        with _cache_lock:
+            if _cache_inflight.get(normalized_cache_key) is pending:
+                _cache_inflight.pop(normalized_cache_key, None)
 
 
 def clear_market_catalog_cache(cache_key: str | None = None) -> None:
