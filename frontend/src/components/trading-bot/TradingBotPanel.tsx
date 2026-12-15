@@ -1322,8 +1322,20 @@ export function TradingBotPanel() {
 
   useEffect(() => {
     if (!paperSessionId) return;
-    const timer = window.setInterval(() => { void loadPaperEvents(); void loadPaperCostEvents(); }, 15000);
-    return () => window.clearInterval(timer);
+    // Do not poll event history while the tab is hidden; refresh immediately
+    // when the user returns so the visible audit trail stays current.
+    const refreshVisibleEvents = () => {
+      if (document.visibilityState === "visible") {
+        void loadPaperEvents();
+        void loadPaperCostEvents();
+      }
+    };
+    const timer = window.setInterval(refreshVisibleEvents, 15000);
+    document.addEventListener("visibilitychange", refreshVisibleEvents);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisibleEvents);
+    };
   }, [paperSessionId, loadPaperEvents, loadPaperCostEvents]);
 
   // Refresh marks only while the page is visible; a 10-second cadence avoids unnecessary background API traffic.
