@@ -449,6 +449,7 @@ def create_confirmed_paper_entry(
         event_key=event_key,
         candle_timestamp=current,
         entry_fill=entry_fill,
+        entry_mode="automatic" if auto_entry else "manual",
     )
     return {
         "created": bool(saved["processed"]),
