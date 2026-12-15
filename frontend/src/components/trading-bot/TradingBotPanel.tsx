@@ -1971,7 +1971,7 @@ export function TradingBotPanel() {
                   </div>
                   <p className="mt-1 flex items-center gap-2 text-[11px] text-slate-400"><span>{item.timeframe}</span><span className={item.side === "long" ? "rounded-md bg-emerald-500/10 px-2 py-0.5 font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-0.5 font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span></p>
                   <p className="mt-2 text-[11px] text-slate-400">سود و زیان خالص</p>
-                  <p className={`font-mono tabular-nums text-sm font-bold ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p>
+                  <p className={`font-mono tabular-nums text-sm font-bold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p>
                 </div>
               ))}
             </div>
@@ -2875,7 +2875,7 @@ export function TradingBotPanel() {
                       <div className="mt-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] text-slate-400">{activeBotView === "reports" ? "سود/زیان خالص نهایی" : item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</span>
-                          <span className={`font-mono text-base font-bold tabular-nums ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
+                          <span className={`font-mono text-base font-bold tabular-nums ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
                         </div>
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
