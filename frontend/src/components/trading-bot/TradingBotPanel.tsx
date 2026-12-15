@@ -2329,57 +2329,83 @@ export function TradingBotPanel() {
         </section>
       )}
       {activeBotView === "main" && (
-        <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4 sm:p-5" aria-labelledby="bot-main-locked-title">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/[0.06] text-amber-200"><LockKeyhole className="h-5 w-5" /></span>
-              <div>
-                <h3 id="bot-main-locked-title" className="text-sm font-bold text-white">معاملات اصلی · پیش‌نمایش محیط اجرا</h3>
-                <p className="mt-1 text-xs leading-6 text-slate-300">ساختار این بخش با معاملات دمو یکسان نگه داشته شده تا کار با آن آشنا باشد؛ اما تا تکمیل آزمون‌های فنی، امنیتی و تأیید مجوزها، هیچ سفارش واقعی قابل ثبت نیست.</p>
+        <section className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#182a3b] p-3 sm:p-4" aria-labelledby="bot-main-locked-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/[0.06] text-amber-200"><Wallet className="h-4 w-4" /></span>
+              <div className="min-w-0">
+                <h3 id="bot-main-locked-title" className="text-sm font-bold text-white">حساب اصلی نوبیتکس</h3>
+                <p className="mt-0.5 text-[10px] text-slate-400">اطلاعات زنده حساب و موقعیت‌های واقعی · فقط‌خواندنی</p>
               </div>
             </div>
-            <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-3 py-1.5 text-[11px] font-bold text-amber-200">قفل ایمنی فعال</span>
+            <span className={`rounded-md border px-2 py-1 text-[10px] font-bold ${connection?.connected ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300" : "border-amber-500/20 bg-amber-500/[0.06] text-amber-200"}`}>
+              {connection?.connected ? "اتصال برقرار" : "اتصال برقرار نیست"}
+            </span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
-              <h4 className="text-xs font-bold text-white">حالت اجرای معامله</h4>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" disabled aria-disabled="true" className="h-9 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-bold text-slate-400 disabled:cursor-not-allowed disabled:opacity-60">ورود دستی · غیرفعال</button>
-                <button type="button" disabled aria-disabled="true" className="h-9 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-bold text-slate-400 disabled:cursor-not-allowed disabled:opacity-60">ورود خودکار · غیرفعال</button>
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: "ارزش کل دارایی", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
+              { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt, suffix: "USDT" },
+              { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt, suffix: "USDT" },
+              { label: "موقعیت‌های باز", value: String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "" },
+            ].map((item) => (
+              <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
+                <p className="truncate text-[10px] text-slate-400">{item.label}</p>
+                <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">
+                  {walletLoading && item.label !== "موقعیت‌های باز" ? "—" : item.value == null ? "—" : displayAmount(String(item.value), 3)}
+                  {item.suffix ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">{item.suffix}</span> : null}
+                </p>
               </div>
-              <p className="mt-2 text-[11px] leading-5 text-slate-400">در نسخه اصلی، انتخاب دستی یا خودکار در همین محل قرار می‌گیرد؛ فعلاً هیچ‌کدام اجازه ارسال سفارش ندارند.</p>
+            ))}
+          </div>
+
+          <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h4 className="text-xs font-bold text-white">موقعیت‌های باز نوبیتکس</h4>
+              <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
             </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
-              <h4 className="text-xs font-bold text-white">کنترل‌های ایمنی</h4>
-              <ul className="mt-2 space-y-1 text-[11px] leading-5 text-slate-400">
-                <li>مجوز سفارش واقعی: قفل</li>
-                <li>برداشت و انتقال وجه: غیرفعال</li>
-                <li>تأیید مجدد پیش از هر اقدام حساس: الزامی</li>
-              </ul>
-            </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
-              <h4 className="text-xs font-bold text-white">پایش بازار و فرصت‌ها</h4>
-              <p className="mt-2 text-[11px] leading-5 text-slate-400">چیدمان نمادها، تایم‌فریم‌ها، جهت معامله و فهرست فرصت‌ها مطابق نسخه دمو خواهد بود. داده بازار به‌تنهایی مجوز ورود نیست.</p>
-            </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
-              <h4 className="text-xs font-bold text-white">سرمایه، حجم و مدیریت ریسک</h4>
-              <p className="mt-2 text-[11px] leading-5 text-slate-400">بودجه، مارجین هر موقعیت، اهرم، حد زیان روزانه و سقف موقعیت‌های هم‌زمان با همان منطق دمو نمایش داده می‌شوند؛ مقادیر این پیش‌نمایش قابل ذخیره یا اجرا نیستند.</p>
-            </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 sm:col-span-2">
-              <h4 className="text-xs font-bold text-white">موقعیت‌ها، سود و زیان و گزارش‌ها</h4>
-              <p className="mt-2 text-[11px] leading-5 text-slate-400">فهرست موقعیت‌های باز و بسته، قیمت زنده، سود و زیان سبز/قرمز، هزینه‌ها و گزارش عملکرد با همان قالب معاملات دمو ارائه خواهد شد. در حال حاضر داده‌ای در این بخش ثبت نمی‌شود.</p>
-            </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 sm:col-span-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-bold text-white">معاملات اسپات</h4>
-                <span className="rounded-full border border-sky-300/20 bg-sky-300/[0.05] px-2.5 py-1 text-[10px] font-bold text-sky-200">به‌زودی · در حال توسعه</span>
+            {!connection?.connected ? (
+              <p className="rounded-lg bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-400">برای مشاهده موقعیت‌های واقعی، ابتدا اتصال نوبیتکس را برقرار کنید.</p>
+            ) : positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length === 0 ? (
+              <p className="rounded-lg border border-dashed border-white/10 p-3 text-[11px] leading-5 text-slate-400">در حال حاضر موقعیت تعهدی بازی در حساب نوبیتکس دریافت نشد.</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).map((item) => (
+                  <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#101d2a] p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b>
+                      <span className={String(item.side).toLowerCase().includes("short") ? "rounded-md bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300" : "rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300"}>{String(item.side).toLowerCase().includes("short") ? "فروش" : "خرید"}</span>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-slate-400">
+                      <span>وثیقه: <b className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</b></span>
+                      <span>اهرم: <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></span>
+                      <span>قیمت ورود: <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></span>
+                      <span>قیمت بازار: <b className="font-mono text-slate-200" dir="ltr">{item.markPrice ?? "—"}</b></span>
+                    </div>
+                    <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} USDT</p>
+                  </div>
+                ))}
               </div>
-              <p className="mt-2 text-[11px] leading-5 text-slate-400">در نسخه فعلی، ارزیابی فرصت‌ها و معاملات شبیه‌سازی‌شده فقط برای بازار تعهدی انجام می‌شود؛ ثبت معاملات اسپات هنوز در دسترس نیست.</p>
+            )}
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-xl border border-amber-500/15 bg-amber-500/[0.04] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-amber-100">ثبت سفارش آزمایشی دستی</h4>
+                <span className="rounded-md border border-amber-400/20 px-2 py-1 text-[9px] font-bold text-amber-200">فعلاً قفل</span>
+              </div>
+              <p className="mt-2 text-[10px] leading-5 text-slate-300">برای آزمون واقعی API باید مسیر ثبت و لغو سفارش، مجوز TRADE، سقف مبلغ و تأیید جداگانه هر سفارش آماده و تست شود. فعلاً هیچ سفارشی ارسال نمی‌شود.</p>
+              <Button type="button" disabled className="mt-2 h-9 w-full cursor-not-allowed bg-white/[0.06] text-[10px] text-slate-500">ثبت سفارش آزمایشی · غیرفعال</Button>
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
+              <h4 className="text-xs font-bold text-white">انتقال داخلی کیف‌پول</h4>
+              <p className="mt-2 text-[10px] leading-5 text-slate-400">{hasWalletTransferPermission && transferEnabled ? "مجوز انتقال موجود است؛ فرم انتقال با تأیید مستقل در بخش کیف‌پول‌ها قرار دارد." : "انتقال فقط پس از اتصال مجدد با مجوز WALLET_TRANSFER و فعال‌سازی کنترل‌شده سمت سرور ممکن است."}</p>
+              <Button type="button" variant="outline" onClick={() => setActiveBotView("dashboard")} className="mt-2 h-9 w-full border-white/10 text-[10px] text-slate-200">رفتن به کیف‌پول‌ها</Button>
             </div>
           </div>
-          <div className="rounded-xl border border-amber-500/15 bg-amber-500/[0.04] p-3 text-xs leading-6 text-amber-100/90">
-            با انتخاب معاملات اصلی، ورود خودکار دمو متوقف می‌شود. موقعیت‌های باز دمو در دفتر مستقل باقی می‌مانند و پایش آن‌ها ادامه دارد؛ برای مشاهده یا بستن آن‌ها دوباره به «معاملات دمو» بروید. قفل این بخش عمداً حفظ شده و با تغییر ظاهری رابط، سفارش واقعی فعال نمی‌شود.
-          </div>
+          <p className="text-[10px] leading-5 text-slate-500">نمایش موجودی و موقعیت‌ها فقط‌خواندنی است. سفارش واقعی، بستن موقعیت از طریق ربات و برداشت تا تکمیل آزمون مستقل غیرفعال می‌ماند.</p>
         </section>
       )}
       {activeBotView === "settings" && !paperSession && (
