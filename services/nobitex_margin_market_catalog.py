@@ -435,41 +435,44 @@ def fetch_public_margin_market_catalog(
     force_refresh: bool = False,
 ) -> dict[str, Any]:
     """Fetch and cache public markets and active liquidity pools for 60 seconds."""
-    now = time.monotonic()
+    # Keep the lock through the network fetch: a cache check followed by an
+    # unlocked fetch lets simultaneous workers all hit Nobitex on a cold cache.
+    # This process-wide single-flight is intentionally separate from the
+    # PostgreSQL analysis cache, which coordinates work across processes.
     with _cache_lock:
+        now = time.monotonic()
         if not force_refresh and _cache["payload"] is not None and _cache["expires_at"] > now:
             return _cache["payload"]
 
-    client = session or requests
-    headers = {
-        "Accept": "application/json",
-        "User-Agent": "Trademun-TradingBot/1.0",
-    }
-    try:
-        markets_response = client.get(
-            f"{NOBITEX_BASE_URL}{MARKETS_PATH}",
-            headers=headers,
-            timeout=HTTP_TIMEOUT_SECONDS,
-        )
-        markets_response.raise_for_status()
-        markets_payload = markets_response.json()
+        client = session or requests
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": "Trademun-TradingBot/1.0",
+        }
+        try:
+            markets_response = client.get(
+                f"{NOBITEX_BASE_URL}{MARKETS_PATH}",
+                headers=headers,
+                timeout=HTTP_TIMEOUT_SECONDS,
+            )
+            markets_response.raise_for_status()
+            markets_payload = markets_response.json()
 
-        pools_response = client.get(
-            f"{NOBITEX_BASE_URL}{POOLS_PATH}",
-            headers=headers,
-            timeout=HTTP_TIMEOUT_SECONDS,
-        )
-        pools_response.raise_for_status()
-        pools_payload = pools_response.json()
-    except (requests.RequestException, ValueError) as exc:
-        logger.warning("Nobitex public margin metadata unavailable: %s", type(exc).__name__)
-        raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
+            pools_response = client.get(
+                f"{NOBITEX_BASE_URL}{POOLS_PATH}",
+                headers=headers,
+                timeout=HTTP_TIMEOUT_SECONDS,
+            )
+            pools_response.raise_for_status()
+            pools_payload = pools_response.json()
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("Nobitex public margin metadata unavailable: %s", type(exc).__name__)
+            raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
 
-    catalog = build_margin_market_catalog(markets_payload, pools_payload)
-    with _cache_lock:
+        catalog = build_margin_market_catalog(markets_payload, pools_payload)
         _cache["payload"] = catalog
         _cache["expires_at"] = time.monotonic() + CACHE_TTL_SECONDS
-    return catalog
+        return catalog
 
 
 
