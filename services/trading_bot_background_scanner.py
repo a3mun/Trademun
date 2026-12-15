@@ -161,7 +161,7 @@ def process_background_opportunity_scans(
             attempts = len(selected) * len(preferences["timeframes"])
             if attempts > MAX_ANALYSIS_ATTEMPTS_PER_SESSION:
                 raise OpportunityPreferencesError("analysis_workload_limit_exceeded")
-            selected_profiles[row.id] = (selected, list(preferences["timeframes"]), preferences["direction"], preferences["analysis_risk_profile"])
+            selected_profiles[row.id] = (selected, list(preferences["timeframes"]), preferences["direction"], preferences.get("analysis_risk_profile", "aggressive"))
         except Exception as exc:
             stats["errors"] += 1
             _persist_scan_failure(db, row, config, current, str(exc)[:100])
