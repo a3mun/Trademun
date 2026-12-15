@@ -1365,6 +1365,15 @@ def get_paper_opportunity_preferences(
         markets = available_nobitex_margin_symbols(_margin_market_catalog_for_user(session, user.id))
         config = json.loads(row.config_json or "{}")
         saved = config.get("opportunity_preferences") if isinstance(config, dict) else None
+        if isinstance(saved, dict):
+            # Upgrade only the untouched six-symbol default watchlist. Preserve
+            # any custom user selection while adding Tether Gold to defaults.
+            legacy_default_symbols = [
+                "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"
+            ]
+            available_symbols = {item["symbol"] for item in markets}
+            if saved.get("symbols") == legacy_default_symbols and "XAUTUSDT" in available_symbols:
+                saved = {**saved, "symbols": [*legacy_default_symbols, "XAUTUSDT"]}
         preferences = (
             validate_opportunity_preferences(saved, available_symbols=markets, allow_legacy=True)
             if isinstance(saved, dict)
