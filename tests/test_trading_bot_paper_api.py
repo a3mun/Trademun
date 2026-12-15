@@ -331,7 +331,7 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     assert initial.json()["background_scan_last_scan_at"] is None
     assert initial.json()["background_scan_last_scan_status"] is None
     assert initial.json()["preferences"]["symbols"] == [
-        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"
+        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT"
     ]
 
     saved = client.put(
@@ -384,7 +384,7 @@ def test_paper_opportunities_isolates_per_symbol_analysis_errors(monkeypatch):
     assert payload["candidate_count"] == 0
     assert len(payload["analysis_errors"]) == 7
     assert {item["symbol"] for item in payload["analysis_errors"]} == {
-        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"
+        "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT"
     }
     assert payload["execution_authorized"] is False
     db.close()
