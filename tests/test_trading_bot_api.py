@@ -1003,7 +1003,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert len(calls) == 6  # one canonical engine call per pinned symbol; cached request adds no calls
     assert {call[2] for call in calls} == {"aggressive"}  # execution profile never changes engine analysis
     assert len(rate_limit_calls) == 1
-    assert len(payload["analysis_diagnostics"]) == 12
+    assert len(payload["analysis_diagnostics"]) == 18
     assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
     assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
     assert len(calls) == 6
@@ -1012,7 +1012,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
             trading_bot.TradingBotPaperEvent.event_type == "opportunity_scan"
         )
     ).one()
-    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 12
+    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 18
     assert payload["execution_authorized"] is False
     session.close()
 
