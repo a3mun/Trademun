@@ -142,6 +142,10 @@ Trademun has been independently designed and developed by **Mohammad Mahdi Mazin
 
 The development approach combines product thinking and human technical ownership with AI-assisted research, implementation, review, testing, debugging, and iteration. AI tools support the workflow; product decisions, validation, and responsibility for delivery remain human-led.
 
+## Engineering map and AI handoff
+
+For contributors and AI coding agents, start with the repository instructions in [AGENTS.md](AGENTS.md) and the [English AI context map](AI_CONTEXT.md). The detailed Persian handoff is available in [docs/AI_HANDOFF_CONTEXT_FA.md](docs/AI_HANDOFF_CONTEXT_FA.md). For the bot, use the [architecture map](docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md) and [living roadmap](docs/TRADING_BOT_ROADMAP_FA.md).
+
 ## Product builder
 
 **Mohammad Mahdi Mazinani — AI Product Builder & Product Architect**
