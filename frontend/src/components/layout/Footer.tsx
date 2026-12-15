@@ -257,8 +257,8 @@ export function Footer() {
 
         <div className="container relative z-10 mx-auto px-4 py-4 md:py-5">
           {/* ═══════ موبایل ═══════ */}
-          <div className="flex flex-col items-center gap-3 text-center md:hidden">
-            <Link href="/" className="block">
+          <div className="grid w-full grid-cols-2 items-start gap-x-3 gap-y-3 text-center md:hidden">
+            <Link href="/" className="col-span-2 block">
               <AnimatedLogo
                 width={116}
                 height={72}
@@ -267,7 +267,7 @@ export function Footer() {
               />
             </Link>
 
-            <p className="text-[11px] font-medium leading-relaxed">
+            <p className="col-span-2 text-[11px] font-medium leading-relaxed">
               <span className="text-white/90">
                 معامله هوشمند، از اینجا شروع می‌شه!
               </span>{" "}
@@ -275,7 +275,9 @@ export function Footer() {
             </p>
 
             {/* دسترسی سریع */}
-            <div className="grid w-full max-w-sm grid-cols-2 gap-2">
+            <div className="min-w-0 w-full max-w-sm justify-self-center">
+              <h4 className="mb-2 text-[10px] font-bold text-[#d6ad60]">دسترسی سریع</h4>
+              <div className="grid grid-cols-1 gap-2">
               {quickLinks.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
@@ -286,10 +288,13 @@ export function Footer() {
                   {label}
                 </Link>
               ))}
+              </div>
             </div>
 
             {/* شبکه‌های اجتماعی */}
-            <div className="flex w-full max-w-sm gap-2">
+            <div className="min-w-0 w-full max-w-sm justify-self-center">
+              <h4 className="mb-2 text-[10px] font-bold text-[#d6ad60]">شبکه‌های اجتماعی</h4>
+              <div className="flex flex-col gap-2">
               {socialLinks.map(({ href, label, icon: Icon }) => (
                 <a
                   key={href}
@@ -302,10 +307,11 @@ export function Footer() {
                   {label}
                 </a>
               ))}
+              </div>
             </div>
 
-            {/* 🔴 نمادهای اعتماد */}
-            <TrustBadges />
+            {/* نمادهای اعتماد */}
+            <div className="col-span-2 flex w-full justify-center"><TrustBadges /></div>
           </div>
 
           {/* ═══════ دسکتاپ ═══════ */}
