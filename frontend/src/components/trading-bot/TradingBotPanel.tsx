@@ -474,7 +474,7 @@ function errorText(detail: unknown): string {
     paper_bot_subscription_inactive: "اشتراک ربات فعال نیست؛ ورود خودکار برای این حساب متوقف شده است.",
     paper_position_worker_not_enabled: "سرویس مدیریت موقعیت‌های دمو در سرور فعال نیست.",
     paper_auto_entry_worker_not_enabled: "سرویس ورود خودکار دمو در سرور فعال نیست.",
-    paper_opportunity_scan_worker_not_enabled: "سرویس پایش خودکار فرصت‌ها در این محیط فعال نیست؛ برای فعال‌سازی باید Worker پایش سرور روشن باشد.",
+    
     paper_kill_switch_active: "ابتدا کلید توقف ورودهای جدید را بردارید.",
     paper_auto_entry_prerequisites_invalid: "تنظیمات ریسک، هزینه یا فهرست نمادهای مجاز کامل و معتبر نیست.",
     paper_position_already_open: "برای این نماد یک موقعیت دمو باز دارید؛ ابتدا همان موقعیت را ببندید.",
@@ -678,8 +678,6 @@ export function TradingBotPanel() {
   const [paperCostSummary, setPaperCostSummary] = useState<PaperCostLedgerSummary | null>(null);
   const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
   const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
-  const [paperBackgroundScanEnabled, setPaperBackgroundScanEnabled] = useState(false);
-  const [paperBackgroundScanWorkerEnabled, setPaperBackgroundScanWorkerEnabled] = useState(false);
   const paperOpportunityScanAt = useRef<string | null>(null);
   const [paperOpportunityLoading, setPaperOpportunityLoading] = useState(false);
   const paperOpportunityRequest = useRef(false);
@@ -708,7 +706,7 @@ export function TradingBotPanel() {
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
     risk_profile: "conservative", allocation_usdt: "1000", max_margin_per_trade_usdt: "100", max_margin_per_trade_pct: "10", max_margin_per_trade_mode: "percentage",
     risk_per_trade_pct: "1", max_daily_loss_pct: "3", max_concurrent_positions: 2,
-    max_daily_trades: 5, max_leverage: 3, risk_acknowledged: false, risk_disclaimer_accepted: false, move_stop_to_breakeven_after_tp1: true,
+    max_daily_trades: 10, max_leverage: 3, risk_acknowledged: false, risk_disclaimer_accepted: false, move_stop_to_breakeven_after_tp1: true,
   });
   const [paperRiskSaving, setPaperRiskSaving] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
@@ -1076,10 +1074,6 @@ export function TradingBotPanel() {
 
   const registerOpportunitySave = useCallback((save: () => Promise<boolean>, reset: () => void, dirty: boolean, valid: boolean) => {
     setOpportunitySave((current) => current?.save === save && current.reset === reset && current.dirty === dirty && current.valid === valid ? current : { save, reset, dirty, valid });
-  }, []);
-  const registerBackgroundScanState = useCallback((enabled: boolean, workerEnabled: boolean) => {
-    setPaperBackgroundScanEnabled(enabled);
-    setPaperBackgroundScanWorkerEnabled(workerEnabled);
   }, []);
 
   const paperExecutionCostDraftDirty = !paperExecutionCosts
@@ -2653,10 +2647,10 @@ export function TradingBotPanel() {
 </div>
 <section data-bot-section="preferences" data-bot-settings="true" className="mt-4 overflow-hidden rounded-xl border border-white/[0.08] bg-[#182a3b] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.12)]">
           <div className="border-b border-white/[0.06] p-4">
-            <h3 className="text-sm font-bold text-white">پایش بازار و انتخاب نمادها</h3>
+            <h3 className="text-sm font-bold text-white">موتور تحلیل و انتخاب نمادها</h3>
             <p className="mt-1 text-[11px] leading-5 text-slate-400">نمادها، تایم‌فریم‌ها و جهت‌های مجاز برای بررسی فرصت‌ها.</p>
           </div>
-          <div className="p-3"><NobitexOpportunityPreferences sessionId={paperSession?.status === "active" ? paperSession.id : null} onRegisterSave={registerOpportunitySave} onBackgroundScanStateChange={registerBackgroundScanState} /></div>
+          <div className="p-3"><NobitexOpportunityPreferences sessionId={paperSession?.status === "active" ? paperSession.id : null} onRegisterSave={registerOpportunitySave} /></div>
         </section>
         {paperLoading && !paperSession ? (
           <div className="mt-4 flex min-h-16 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" /></div>
@@ -3018,10 +3012,10 @@ export function TradingBotPanel() {
                       const title = event.event_type === "candle_update" ? "به‌روزرسانی قیمت"
                         : event.event_type === "paper_entry" ? "ورود دمو"
                         : event.event_type === "paper_manual_close" ? "بستن دستی دمو"
-                        : event.event_type === "opportunity_scan" ? "پایش خودکار بازار"
+                        : event.event_type === "opportunity_scan" ? "اسکن پس‌زمینه ثبت‌شده" 
                         : event.event_type === "opportunity_detected" ? "فرصت تازه شناسایی شد"
                         : event.event_type === "opportunity_scan_error" ? "خطا در بررسی فرصت‌ها"
-                        : event.event_type === "opportunity_scan_toggled" ? "تغییر پایش خودکار"
+                        : event.event_type === "opportunity_scan_toggled" ? "تغییر وضعیت اسکن پس‌زمینه" 
                         : event.event_type === "paper_entry_rejected" ? "ورود مسدودشده"
                         : event.event_type === "worker_error" ? "خطا در بررسی خودکار"
                         : event.event_type === "worker_blocked" ? "توقف ایمن بررسی"
@@ -3048,7 +3042,7 @@ export function TradingBotPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 id="bot-opportunities" className="text-xs font-bold text-slate-200">فرصت‌های معاملاتی نوبیتکس</h4>
-                  <p className="mt-1 text-xs text-slate-400">نمادها و بازه‌های انتخابی بررسی می‌شوند؛ {paperBackgroundScanEnabled && paperBackgroundScanWorkerEnabled ? "پایش خودکار فعال است و نتیجه‌ها بدون سفارش واقعی به‌روزرسانی می‌شوند." : paperBackgroundScanEnabled ? "درخواست پایش ذخیره شده، اما Worker خاموش است و نتیجه‌ها خودکار به‌روزرسانی نمی‌شوند." : paperBackgroundScanWorkerEnabled ? "پایش خودکار خاموش است؛ برای بررسی فوری از دکمه زیر استفاده کنید." : "سرویس پایش خودکار در این محیط فعال نیست؛ بررسی فوری همچنان در دسترس است."} ثبت هر موقعیت فقط با تأیید شما انجام می‌شود.</p>
+                  <p className="mt-1 text-xs text-slate-400">بازار فقط با درخواست شما و بر اساس تنظیمات ذخیره‌شده بررسی می‌شود؛ محاسبه حجم و ریسک خودکار است و ثبت هر موقعیت همچنان به تأیید شما نیاز دارد.</p>
                   <p className="mt-1 text-[11px] leading-5 text-slate-400">«بررسی فرصت‌ها» فقط تحلیل را اجرا می‌کند. پس از آن، مبلغ واقعی پیشنهادی را ببینید و برای ثبت موقعیت دمو جداگانه تأیید کنید.</p>
                 </div>
                 <button type="button" onClick={(event) => { event.preventDefault(); void loadPaperOpportunities(); }} disabled={paperOpportunityLoading || paperSession.status !== "active"} className="inline-flex h-10 min-w-[170px] items-center justify-center gap-2 rounded-xl bg-[#d6ad60] px-4 text-sm font-black text-[#111720] shadow-[0_6px_18px_rgba(0,0,0,0.16)] transition-all hover:-translate-y-0.5 hover:bg-[#e2c17e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e2c17e] disabled:cursor-not-allowed disabled:opacity-50">
