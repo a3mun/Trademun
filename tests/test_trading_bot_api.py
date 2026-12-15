@@ -830,29 +830,29 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert response.status_code == 200
     payload = response.json()
     assert payload["candidate_count"] == 0
-    assert payload["analysis_attempt_count"] == 12
+    assert payload["analysis_attempt_count"] == 21
     assert payload["historical_sample_size"] == 0
     assert payload["historical_requested_sample_size"] == 500
     assert payload["analysis_configuration"]["requested_source"] == "nobitex"
     assert payload["analysis_configuration"]["market_type"] == "futures"
-    assert payload["analysis_configuration"]["risk_profile"] == "aggressive"
+    assert payload["analysis_configuration"]["risk_profile"] == "conservative"
     assert payload["analysis_configuration"]["strategy"] == "swing"
     assert payload["cached"] is False
     assert cached_response.status_code == 200
     assert cached_response.json()["cached"] is True
     assert cached_response.json()["analysis_diagnostics"] == payload["analysis_diagnostics"]
-    assert len(calls) == 6  # one canonical engine call per pinned symbol; cached request adds no calls
-    assert {call[2] for call in calls} == {"aggressive"}  # execution profile never changes engine analysis
+    assert len(calls) == 7  # one canonical engine call per default market; cached request adds no calls
+    assert {call[2] for call in calls} == {"conservative"}  # selected account profile drives engine analysis
     assert len(rate_limit_calls) == 1
-    assert len(payload["analysis_diagnostics"]) == 12
-    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
+    assert len(payload["analysis_diagnostics"]) == 21
+    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۳۰ دقیقه", "۱ ساعت", "روزانه"}
     assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
-    assert len(calls) == 6
+    assert len(calls) == 7
     event = session.exec(
         select(trading_bot.TradingBotPaperEvent).where(
             trading_bot.TradingBotPaperEvent.event_type == "opportunity_scan"
         )
     ).one()
-    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 12
+    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 21
     assert payload["execution_authorized"] is False
     session.close()
