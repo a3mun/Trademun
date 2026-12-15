@@ -76,20 +76,22 @@ def test_preferences_validate_available_core_symbols_three_customs_and_workload(
     assert result["symbols"][:7] == list(REQUIRED_SYMBOLS)
     assert result["strategy"] == "swing"
     assert result["analysis_risk_profile"] == "conservative"
+    assert result["preferences_version"] == 2
     assert result["execution_authorized"] is False
 
     partial = validate_opportunity_preferences(
         {
-            "symbols": list(REQUIRED_SYMBOLS[:-1]),
-            "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+            "preferences_version": 2,
+            "symbols": ["BTCUSDT"],
+            "timeframes": ["۳۰ دقیقه"],
             "direction": "both",
         },
-        available_symbols=[row for row in available if row["symbol"] != REQUIRED_SYMBOLS[-1]],
+        available_symbols=available,
     )
-    assert partial["symbols"] == list(REQUIRED_SYMBOLS[:-1])
+    assert partial["symbols"] == ["BTCUSDT"]
 
     for bad in (
-        {**base, "symbols": [*REQUIRED_SYMBOLS[:-1], "ADAUSDT"]},
+        {**base, "symbols": []},
         {**base, "symbols": [*REQUIRED_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]},
         {**base, "symbols": [*REQUIRED_SYMBOLS, "NOTREALUSDT"]},
         {**base, "symbols": [*REQUIRED_SYMBOLS, "TONUSDT"]},
@@ -110,6 +112,7 @@ def test_legacy_preferences_are_migrated_to_required_symbols_and_three_customs()
     }
     migrated = validate_opportunity_preferences(legacy, available_symbols=available, allow_legacy=True)
     assert migrated["symbols"] == list(REQUIRED_SYMBOLS)
+    assert migrated["preferences_version"] == 2
 
 
 def test_direction_preference_filters_only_candidates_not_signal_generation():
