@@ -27,7 +27,7 @@ from core.nobitex_fetcher import get_nobitex_symbols_map
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
+_DEFAULT_TIMEFRAMES = ("۳۰ دقیقه", "۱ ساعت", "روزانه")
 
 
 def _candidate_cache_for_profiles(
