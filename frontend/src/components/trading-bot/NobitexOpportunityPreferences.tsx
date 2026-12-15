@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 
 type Market = { symbol: string; ticker: string };
-const DEFAULT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"] as const;
+const DEFAULT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT"] as const;
 const MAX_SYMBOLS = 10;
 const MAX_TIMEFRAMES = 3;
 const MAX_ANALYSIS_ATTEMPTS = MAX_SYMBOLS * MAX_TIMEFRAMES;
@@ -240,7 +240,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
               <p className="text-sm font-bold text-white">نمادهای منتخب</p>
               <span className="font-mono text-xs text-slate-400" dir="ltr">{preferences.symbols.length} / {maxSelectableSymbols}</span>
             </div>
-            <p className="mb-2 text-[10px] leading-5 text-slate-400">حداقل 1 و حداکثر 10 نماد. شش نماد فعلی تریدمون به‌صورت پیش‌فرض انتخاب شده‌اند؛ XAUTUSDT در صورت فعال‌بودن بازار تعهدی نوبیتکس و سایر نمادهای پشتیبانی‌شده قابل افزودن هستند.</p>
+            <p className="mb-2 text-[10px] leading-5 text-slate-400">حداقل 1 و حداکثر 10 نماد. هفت نماد منتخب تریدمون، از جمله تترگلد (XAUTUSDT)، به‌صورت پیش‌فرض انتخاب شده‌اند؛ انتخاب هر نماد به فعال‌بودن بازار تعهدی آن در نوبیتکس بستگی دارد.</p>
             <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {defaultSymbols.map((symbol) => {
                 const available = availableSymbols.has(symbol);
