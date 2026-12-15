@@ -119,6 +119,20 @@ def test_legacy_preferences_preserve_available_user_selection_and_drop_retired_m
     assert migrated["analysis_risk_profile"] == "aggressive"
 
 
+def test_legacy_preferences_are_trimmed_to_new_symbol_and_timeframe_limits():
+    symbols = [*DEFAULT_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT"]
+    available = rows(*symbols)
+    legacy = {
+        "symbols": symbols,
+        "timeframes": ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"],
+        "direction": "both",
+    }
+    migrated = validate_opportunity_preferences(legacy, available_symbols=available, allow_legacy=True)
+    assert migrated["symbols"] == symbols[:10]
+    assert migrated["timeframes"] == ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه"]
+    assert migrated["analysis_risk_profile"] == "aggressive"
+
+
 def test_direction_preference_filters_only_candidates_not_signal_generation():
     rows_to_filter = [{"direction": "long"}, {"direction": "short"}, {"direction": "neutral"}]
     assert filter_candidate_directions(rows_to_filter, "long") == [rows_to_filter[0]]
