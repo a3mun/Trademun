@@ -989,7 +989,14 @@ export function TradingBotPanel() {
     const key = `${item.market_symbol}-${item.timeframe}`;
     if (paperEntryRequests.current.has(key)) return;
     if (!confirmed) {
-      setConfirmation({ title: "تأیید ثبت معامله آزمایشی", description: `${item.market_symbol} · ${item.timeframe} · ${item.direction === "long" ? "خرید (Long)" : "فروش (Short)"} · اهرم ${paperRiskSettings.max_leverage}x. قیمت تحلیلی: ${displayAmount(String(item.price), 4)} · حد ضرر: ${displayAmount(String(item.stop_loss), 4)} · هدف: ${displayAmount(String(item.take_profit), 4)}. مارجین سقف هر معامله: ${paperRiskSettings.max_margin_per_trade_pct}٪ سرمایه اختصاصی (حداکثر ${displayAmount(paperRiskSettings.max_margin_per_trade_usdt, 4)} USDT) · بودجه ریسک: ${paperRiskSettings.risk_per_trade_pct}٪ · موقعیت‌های باز: ${paperPositions.filter((position) => position.status === "open").length} از ${paperRiskSettings.max_concurrent_positions}. سرور پیش از ثبت، اعتبار سیگنال، ظرفیت، ریسک و عمق بازار را دوباره کنترل می‌کند. فقط شبیه‌سازی است؛ هیچ سفارش یا انتقال واقعی ارسال نمی‌شود.`, confirmLabel: "تأیید و ثبت آزمایشی", onConfirm: async () => { setConfirmation(null); await openPaperOpportunity(item, true); } });
+      const sizing = await previewPaperOpportunity(item);
+      if (!sizing) return;
+      setConfirmation({
+        title: "تأیید ثبت معامله آزمایشی",
+        description: `${item.market_symbol} · ${item.timeframe} · ${item.direction === "long" ? "خرید (Long)" : "فروش (Short)"} · اهرم ${paperRiskSettings.max_leverage}x. قیمت تحلیلی: ${displayAmount(String(item.price), 4)} · حد ضرر: ${displayAmount(String(item.stop_loss), 4)} · هدف: ${displayAmount(String(item.take_profit), 4)}. حجم اسمی محاسبه‌شده: ${displayAmount(sizing.notional_usdt, 4)} USDT · مارجین تخمینی درگیر: ${displayAmount(sizing.margin_required_usdt, 4)} USDT (سقف مارجین: ${displayAmount(paperRiskSettings.max_margin_per_trade_usdt, 4)} USDT) · بودجه زیان تا حد ضرر: ${displayAmount(sizing.risk_budget_usdt, 4)} USDT. سقف مارجین هدف تضمین‌شده نیست؛ اگر حد ضرر دورتر باشد، حجم برای رعایت سقف ریسک کاهش می‌یابد. سرور هنگام ثبت، قیمت/عمق بازار و حجم نهایی را دوباره محاسبه می‌کند؛ مقدار نهایی ممکن است تغییر کند. فقط شبیه‌سازی است؛ هیچ سفارش یا انتقال واقعی ارسال نمی‌شود.`,
+        confirmLabel: "تأیید و ثبت آزمایشی",
+        onConfirm: async () => { setConfirmation(null); await openPaperOpportunity(item, true); },
+      });
       return;
     }
     paperEntryRequests.current.add(key);
@@ -1027,8 +1034,8 @@ export function TradingBotPanel() {
     }
   };
 
-  const previewPaperOpportunity = async (item: PaperOpportunity) => {
-    if (!token || !paperSession || !paperRiskSettings || paperRiskPreviewLoading) return;
+  const previewPaperOpportunity = async (item: PaperOpportunity): Promise<PaperRiskPreview | null> => {
+    if (!token || !paperSession || !paperRiskSettings || paperRiskPreviewLoading) return null;
     const key = `${item.market_symbol}-${item.timeframe}`;
     setPaperRiskPreviewLoading(key);
     setError("");
@@ -1040,9 +1047,12 @@ export function TradingBotPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setPaperRiskPreview({ key, data: payload.preview as PaperRiskPreview });
+      const preview = payload.preview as PaperRiskPreview;
+      setPaperRiskPreview({ key, data: preview });
+      return preview;
     } catch (err) {
       setError(err instanceof Error ? err.message : "محاسبه حجم آزمایشی انجام نشد.");
+      return null;
     } finally { setPaperRiskPreviewLoading(null); }
   };
 
@@ -2174,8 +2184,8 @@ export function TradingBotPanel() {
                     <select value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">{(paperRiskDraft.risk_profile === "conservative" ? [1,2,3] : [3,4,5]).map((v) => <option key={v} value={v}>{v}x</option>)}</select>
                   </label>
                   <div className="rounded-lg border border-slate-700/70 bg-[#0b1520] p-2.5"><p className="text-[9px] text-slate-400">بودجه کل معاملات (USDT)</p><p className="mt-1 font-mono text-sm font-bold text-white" dir="ltr">{paperSession ? displayAmount(paperSession.initial_equity, 4) : "—"}</p><p className="mt-1 text-[9px] leading-5 text-slate-500">کل سرمایه اولیه حساب؛ به‌صورت خودکار مدیریت می‌شود و قابل افزایش نیست.</p></div>
-                  <label className="text-[9px] text-slate-400">سهم سرمایه هر معامله (%)<Input value={paperRiskDraft.max_margin_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[9px] text-slate-500">معادل {Number.isFinite(Number(paperRiskDraft.allocation_usdt)) && Number.isFinite(Number(paperRiskDraft.max_margin_per_trade_pct)) ? displayAmount(String(Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100), 4) : "—"} USDT</span></label>
-                  <label className="text-[9px] text-slate-400">بودجه ریسک هر معامله (% سرمایه)<Input value={paperRiskDraft.risk_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[9px] leading-5 text-slate-500">اگر حد ضرر فعال شود، زیان برآوردی پیش از کارمزد و لغزش حداکثر تا این درصد سرمایه است؛ این عدد سهم مارجین نیست. سقف سامانه ۲٪ است.</span></label>
+                  <label className="text-[9px] text-slate-400">حداکثر مارجین هر معامله (%)<Input value={paperRiskDraft.max_margin_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[9px] text-slate-500">سقف {Number.isFinite(Number(paperRiskDraft.allocation_usdt)) && Number.isFinite(Number(paperRiskDraft.max_margin_per_trade_pct)) ? displayAmount(String(Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100), 4) : "—"} USDT؛ حجم نهایی ممکن است به‌دلیل حد ضرر و سقف ریسک کمتر باشد.</span></label>
+                  <label className="text-[9px] text-slate-400">بودجه ریسک هر معامله (% سرمایه)<Input value={paperRiskDraft.risk_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[9px] leading-5 text-slate-500">اگر حد ضرر فعال شود، زیان برآوردی پیش از کارمزد و لغزش حداکثر تا این درصد سرمایه است؛ این عدد سهم مارجین نیست. برای مثال ۰٫۵٪ از حساب ۱۰ تتر برابر ۰٫۰۵ تتر ریسک است. سقف سامانه ۲٪ است.</span></label>
                   <label className="text-[9px] text-slate-400">حداکثر زیان روزانه (%)<Input value={paperRiskDraft.max_daily_loss_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_loss_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[9px] text-slate-400">حداکثر معاملات باز<Input type="number" min={1} max={5} value={paperRiskDraft.max_concurrent_positions} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_concurrent_positions: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[9px] text-slate-400">حداکثر شروع معامله در روز (بستن معامله محاسبه نمی‌شود)<Input type="number" min={1} max={20} value={paperRiskDraft.max_daily_trades} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_trades: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
@@ -2193,7 +2203,7 @@ export function TradingBotPanel() {
                   </span>
                 </label>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[9px] text-slate-500">{paperRiskDraftDirty ? "پس از تغییر، تنظیمات را ذخیره کنید تا پیش‌نمایش فعال شود." : "زیان احتمالی هر معامله حداکثر ۲٪ · زیان روزانه ۰٫۵ تا ۱۰٪ · حداکثر ۵ موقعیت هم‌زمان · حداکثر ۲۰ ورود روزانه؛ بستن موقعیت از سهمیه ورود کم نمی‌کند. مجموع بودجه ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود."}</p><Button type="button" onClick={() => void savePaperRiskSettings()} disabled={paperRiskSaving} className="h-9 bg-[#c6a15b] text-[10px] font-bold text-[#030712] hover:bg-[#d0ad6c]">{paperRiskSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ذخیره محدودیت‌ها</Button></div>
-                {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-[10px]"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">مبلغ معامله: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">سرمایه درگیر: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">زیان احتمالی تا حد ضرر: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
+                {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-[10px]"><p className="font-bold text-sky-200">آخرین محاسبه حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">مبلغ معامله: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">مارجین درگیر: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">سقف زیان محاسباتی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.risk_budget_usdt, 3)} USDT</b></span><span className="text-slate-400">زیان احتمالی تا حد ضرر: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
               </div>
             <div data-bot-section="costs" className="rounded-xl border border-slate-700/70 bg-[#121e29] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
