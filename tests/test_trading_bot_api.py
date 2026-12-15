@@ -17,7 +17,7 @@ from api.auth import get_current_user
 from api.database import get_session
 from api.models import User, Subscription, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
 from api.routers import trading_bot
-from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
+from services.trading_bot_opportunity_preferences import DEFAULT_SYMBOLS
 
 
 def build_test_client(monkeypatch):
@@ -52,7 +52,7 @@ def mock_required_margin_markets(monkeypatch):
         lambda session, user_id: {
             "markets": [
                 {"symbol": symbol, "market_active": True, "market_supported": True, "buy_enabled": True, "sell_enabled": True, "public_market_gate_passed": True}
-                for symbol in REQUIRED_SYMBOLS
+                for symbol in DEFAULT_SYMBOLS
             ]
         },
     )
@@ -758,7 +758,7 @@ def test_paper_opportunities_keeps_signal_and_marks_disabled_exchange_side(monke
                 "sell_enabled": True,
                 "public_market_gate_passed": True,
             }
-            for symbol in REQUIRED_SYMBOLS
+            for symbol in DEFAULT_SYMBOLS
         ]
     }
     monkeypatch.setattr(
@@ -837,7 +837,7 @@ def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(mo
     client, session, engine, user = build_test_client(monkeypatch)
     mock_required_margin_markets(monkeypatch)
     preferences = {
-        "symbols": list(REQUIRED_SYMBOLS),
+        "symbols": list(DEFAULT_SYMBOLS),
         "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
         "direction": "both",
     }
@@ -869,7 +869,7 @@ def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(mo
             "market_type": "futures",
             "risk_profile": "aggressive",
             "strategy": "swing",
-            "symbols": list(REQUIRED_SYMBOLS),
+            "symbols": list(DEFAULT_SYMBOLS),
             "analyzer_timeframes": preferences["timeframes"],
             "direction_filter": "both",
             "execution_mode": "paper_only",
@@ -1029,7 +1029,7 @@ def test_new_paper_session_uses_user_default_risk_limits(monkeypatch):
     assert payload["risk_per_trade_pct"] == "1"
     assert payload["max_daily_loss_pct"] == "3"
     assert payload["max_concurrent_positions"] == 2
-    assert payload["max_daily_trades"] == 5
+    assert payload["max_daily_trades"] == 10
     assert payload["max_leverage"] == 3
     assert payload["move_stop_to_breakeven_after_tp1"] is True
     assert payload["execution_authorized"] is False
