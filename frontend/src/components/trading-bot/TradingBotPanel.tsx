@@ -199,6 +199,24 @@ type PaperRiskPreview = {
   execution_authorized: false;
 };
 
+type PaperCloseQuote = {
+  best_bid: string;
+  best_ask: string;
+  mid_price: string;
+  estimated_average_exit_price: string;
+  requested_quantity: string;
+  estimated_filled_quantity: string;
+  estimated_unfilled_quantity: string;
+  depth_complete: boolean;
+  estimated_net_realized_pnl_usdt: string;
+  estimated_exit_fee_usdt: string;
+  estimated_exit_slippage_usdt: string;
+  observed_at: string;
+  quote_max_age_seconds: number;
+  execution_authorized: false;
+  live_order_submitted: false;
+};
+
 type PaperReport = {
   closed_trades: number;
   open_positions: number;
@@ -937,7 +955,36 @@ export function TradingBotPanel() {
     if (!token || !paperSession || paperSession.status !== "active" || item.status !== "open" || paperCloseLoading !== null) return;
     if (paperCloseRequests.current.has(item.id)) return;
     if (!confirmed) {
-      setConfirmation({ title: "بستن معامله آزمایشی", description: `معامله ${item.symbol} در بازه ${item.timeframe} بسته می‌شود. این اقدام فقط در حساب آزمایشی تریدمون ثبت می‌شود و هیچ سفارش واقعی به نوبیتکس نمی‌فرستد. اگر تعداد سفارش‌های موجود در بازار کافی نباشد، ممکن است بخشی از معامله باز بماند.`, confirmLabel: "بستن معامله", onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); } });
+      paperCloseRequests.current.add(item.id);
+      setPaperCloseLoading(item.id);
+      setError("");
+      try {
+        const response = await fetch(`${API_URL}/trading-bot/paper/positions/${item.id}/close-preview`, {
+          method: "GET",
+          headers: authHeaders,
+          cache: "no-store",
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(errorText(payload.detail));
+        const quote = payload.quote as PaperCloseQuote;
+        const pnl = Number(quote.estimated_net_realized_pnl_usdt);
+        const pnlText = `${pnl >= 0 ? "+" : ""}${displayAmount(quote.estimated_net_realized_pnl_usdt, 4)} USDT`;
+        const fillText = quote.depth_complete
+          ? `کل حجم باقی‌مانده (${displayAmount(quote.estimated_filled_quantity, 6)}) در عمق فعلی قابل اجراست.`
+          : `عمق فعلی فقط ${displayAmount(quote.estimated_filled_quantity, 6)} از ${displayAmount(quote.requested_quantity, 6)} را پوشش می‌دهد؛ ${displayAmount(quote.estimated_unfilled_quantity, 6)} باقی می‌ماند.`;
+        const observed = new Date(quote.observed_at).toLocaleTimeString("fa-IR");
+        setConfirmation({
+          title: "برآورد قیمت بستن موقعیت دمو",
+          description: `برای ${item.symbol} · ${item.timeframe}، قیمت میانگین تخمینی اجرای فوری بر اساس عمق دفتر سفارش: ${displayAmount(quote.estimated_average_exit_price, 6)} USDT. بهترین قیمت خرید/فروش بازار: ${displayAmount(quote.best_bid, 6)} / ${displayAmount(quote.best_ask, 6)} · قیمت میانی: ${displayAmount(quote.mid_price, 6)}. سود/زیان خالص تخمینی پس از بستن مقدار قابل اجرا: ${pnlText}. کارمزد خروج: ${displayAmount(quote.estimated_exit_fee_usdt, 5)} USDT · لغزش تخمینی: ${displayAmount(quote.estimated_exit_slippage_usdt, 5)} USDT. ${fillText} قیمت برآورد در ${observed} دریافت شده و تضمین قیمت نیست؛ هنگام تأیید، دفتر سفارش دوباره خوانده می‌شود و قیمت نهایی ممکن است تغییر کند. این دکمه اجرای فوری شبیه‌سازی‌شده در عمق بازار است، نه سفارش Limit با قیمت ثابت؛ هیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود.`,
+          confirmLabel: "تأیید بستن در قیمت بازار",
+          onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); },
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "دریافت برآورد قیمت بستن موقعیت انجام نشد.");
+      } finally {
+        paperCloseRequests.current.delete(item.id);
+        setPaperCloseLoading(null);
+      }
       return;
     }
     paperCloseRequests.current.add(item.id);
