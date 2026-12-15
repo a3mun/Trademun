@@ -8,7 +8,8 @@
 ## منابع معتبر
 - راهنمای جامع: [PRODUCTION_DEPLOYMENT_FA.md](./PRODUCTION_DEPLOYMENT_FA.md)
 - ممیزی فقط‌خواندنی: [scripts/deploy_audit.sh](../scripts/deploy_audit.sh)
-- اسکریپت عمومی موجود deploy.sh یک به‌روزرسانی Fast-forward مبتنی بر upstream است؛ به‌تنهایی جایگزین اسکریپت Guarded Production Deploy نیست و نباید بدون تکمیل بکاپ، Migration gate، Rollback و گزارش ممیزی به‌عنوان مسیر انتشار کامل استفاده شود.
+- اسکریپت استاندارد جدید: [scripts/safe_production_deploy.sh](../scripts/safe_production_deploy.sh)
+- `deploy.sh` قدیمی است و نباید برای انتشار Production استفاده شود؛ مسیر استاندارد، اسکریپت SHA-pinned جدید است.
 
 ## قواعد ثابت
 1. انتشار فقط با SHA کامل Commit تأییدشده همان انتشار انجام شود.
@@ -34,14 +35,27 @@
 - وضعیت API/Scheduler، فضای دیسک، Maintenance Flag، فلگ‌های Worker و بکاپ‌های قبلی را بررسی کنید.
 - فلگ‌های Paper automation فقط مطابق تأیید صریح همان انتشار حفظ شوند. مجوز READ، TRADE، WITHDRAW و Internal Transfer مستقل‌اند. هیچ انتشار UI یا Backend مجوز معامله واقعی ایجاد نمی‌کند.
 
-### B. اجرای مستقل از لپ‌تاپ
-پس از تأیید Preflight و وجود اسکریپت Guarded Deploy معتبر روی سرور، اجرا را با nohup و لاگ مستقل آغاز کنید:
+### B. اجرای استاندارد و مستقل از لپ‌تاپ
 
-    nohup /root/trademun-safe-deploy.sh \
+پس از Merge شدن اسکریپت نسخه‌بندی‌شده به `main` و به‌روزرسانی آن روی سرور، همیشه فقط از این مسیر استفاده کنید. اسکریپت فعلی روی شاخه مستندات قرار دارد و تا Merge و انتقال کنترل‌شده به سرور، نباید به‌عنوان فایل اجرایی Production استفاده شود.
+
+ابتدا SHA دقیق `origin/main` را دریافت و حالت فقط‌خواندنی را اجرا کنید:
+
+    cd /opt/trademun
+    git fetch --no-tags origin main
+    TARGET_SHA="$(git rev-parse origin/main)"
+    bash scripts/safe_production_deploy.sh --check "$TARGET_SHA"
+
+پس از تأیید CI سبز برای همان SHA و بازبینی تغییرات، اجرا را از ترمینال مستقل سرور آغاز کنید:
+
+    nohup env TRADEMUN_CI_APPROVED_SHA="$TARGET_SHA" \
+      bash scripts/safe_production_deploy.sh --apply "$TARGET_SHA" \
       </dev/null >/var/log/trademun-deploy-launch.log 2>&1 &
     DEPLOY_PID=$!
 
-این الگو اتصال ترمینال را جدا می‌کند؛ پایداری در برابر Restart یا خاموش‌شدن خود سرور را تضمین نمی‌کند. قبل از بستن لپ‌تاپ، وجود PID، درخت فرایند، نادیده‌گرفتن SIGHUP و پیشرفت لاگ را بررسی کنید. اجرای مجدد اسکریپت یا Restart دستی کانتینرها هنگام انتشار ممنوع است.
+اسکریپت خودش Lock، لاگ زمان‌دار با دسترسی محدود، بکاپ PostgreSQL و runtime/env، Git bundle، baseline تاریخچه سیگنال‌ها، checksum، Fast-forward دقیق، Build ترتیبی، بررسی Health و ممیزی نهایی را انجام می‌دهد. مقدار `TRADEMUN_CI_APPROVED_SHA` باید فقط پس از بررسی موفق CI همان SHA تنظیم شود؛ اسکریپت آن را با SHA مقصد تطبیق می‌دهد و مقصد را نیز با HEAD فعلی `origin/main` برابر می‌خواهد.
+
+حالت `--check` هیچ Fetch، Backup، تغییر Git، Build یا Restart انجام نمی‌دهد؛ بنابراین پیش از آن Fetch را جداگانه اجرا کنید. اسکریپت در تغییرات Schema/Migration، Compose یا Caddy عمداً متوقف می‌شود تا طرح جداگانه و تأییدشده اجرا شود. هیچ Rollback خودکاری ندارد. اجرای nohup اتصال SSH را جدا می‌کند، اما پایداری در برابر Restart یا خاموش‌شدن خود سرور را تضمین نمی‌کند. قبل از بستن لپ‌تاپ، PID و لاگ مستقل را بررسی کنید.
 
 ### C. پایش
 - لاگ اختصاصی همان اجرای انتشار را دنبال کنید؛ در صورت وجود چند Deploy، لاگ را تصادفی انتخاب نکنید.
@@ -94,13 +108,13 @@
 - **وضعیت:** استقرار فنی موفق و شواهد سرور تأیید شده است. Smoke Test دستی UI دسکتاپ/موبایل هنوز انجام‌نشده و باید جداگانه ثبت شود. قابلیت معامله واقعی، برداشت و انتقال وجه فعال یا مجاز نشده‌اند.
 
 ## کارهای مهندسی لازم برای ساده‌سازی دائمی
-- [ ] انتقال منطق Guarded Deploy از اسکریپت عملیاتی /root/trademun-safe-deploy.sh به اسکریپت نسخه‌بندی‌شده در مخزن، پس از بازبینی کامل؛ هیچ Secret یا مقدار مختص محیط در آن قرار نگیرد.
-- [ ] استفاده از ورودی واحد با SHA اجباری؛ عدم استفاده از git pull بدون قفل‌کردن مقصد دقیق.
+- [x] انتقال منطق اصلی Guarded Deploy به اسکریپت نسخه‌بندی‌شده `scripts/safe_production_deploy.sh`؛ انتقال به Production فقط پس از Merge و تست انجام شود.
+- [x] ورودی واحد با SHA کامل اجباری؛ مقصد باید دقیقاً HEAD فعلی `origin/main` باشد و از `git merge --ff-only` استفاده می‌شود.
 - [ ] یکپارچه‌سازی Preflight، Backup، Migration gate، Build، Rollout، Health Check، Audit و گزارش خروجی.
 - [ ] تست خودکار Bash syntax، ShellCheck و تست‌های ایزوله گاردها؛ تست‌ها نباید به Production وصل شوند.
-- [ ] حالت --check فقط‌خواندنی و حالت اجرای صریح با SHA تأییدشده.
-- [ ] گزارش خلاصه شامل مسیر لاگ و Backup، SHA، مراحل موفق/ناموفق و وضعیت سرویس‌ها.
-- [ ] Lock با flock و قابلیت اجرا مستقل از SSH.
+- [x] حالت `--check` فقط‌خواندنی و حالت `--apply` با SHA تأییدشده CI.
+- [x] گزارش شامل مسیر لاگ و Backup، SHA، مراحل اجرا و خروجی ممیزی.
+- [x] Lock با `flock` و اجرای مستقل از SSH؛ Restart خود سرور همچنان خارج از تضمین است.
 - [ ] Smoke Test مرورگر به‌عنوان تأیید محصول؛ Health Check به‌تنهایی کافی نیست.
 
 **قاعده:** تا تکمیل کارهای بالا و اعتبارسنجی CI، اسکریپت موجود سرور «استاندارد نهایی و دائمی» محسوب نمی‌شود.
