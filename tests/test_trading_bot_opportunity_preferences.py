@@ -55,7 +55,7 @@ def test_default_preferences_include_tether_gold_and_requested_timeframes():
 
 
 def test_default_preferences_fall_back_to_one_available_market_when_favourites_are_unavailable():
-    prefs = default_opportunity_preferences(rows("XAUTUSDT", "ADAUSDT"))
+    prefs = default_opportunity_preferences(rows("ADAUSDT", "AVAXUSDT"))
     assert prefs["symbols"] == ["ADAUSDT"]
     assert prefs["execution_authorized"] is False
 
@@ -94,7 +94,7 @@ def test_preferences_reject_out_of_range_symbols_timeframes_and_profiles():
     }
     invalid = [
         {**base, "symbols": []},
-        {**base, "symbols": [*DEFAULT_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]},
+        {**base, "symbols": [*DEFAULT_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]},
         {**base, "symbols": ["NOTREALUSDT"]},
         {**base, "symbols": ["TONUSDT"]},
         {**base, "timeframes": []},
