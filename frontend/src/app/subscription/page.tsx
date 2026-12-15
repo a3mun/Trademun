@@ -1110,7 +1110,7 @@ export default function SubscriptionPage() {
                       type="button"
                       aria-pressed={paymentMethod === "card"}
                       onClick={() => setPaymentMethod("card")}
-                      className={`relative flex items-center gap-3 rounded-xl border p-4 text-right transition ${
+                      className={`relative flex min-h-[112px] items-start gap-3 rounded-xl border px-4 pb-3 pt-10 text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${
                         paymentMethod === "card"
                           ? "border-[#d6ad60]/70 bg-[#d6ad60]/[0.07] ring-1 ring-[#d6ad60]/20"
                           : "border-white/[0.07] bg-black/20 hover:border-white/15"
