@@ -84,6 +84,7 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
         entry, "fetch_public_margin_market_catalog",
         lambda: {"markets": [{
             "symbol": "BTCUSDT",
+            "market_active": True,
             "public_market_gate_passed": True,
             "buy_enabled": True,
             "sell_enabled": True,
@@ -155,7 +156,7 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert result["created"] is True
     assert analyzer_calls == [{
         "timeframes": ["۱۵ دقیقه"],
-        "risk_profile": "aggressive",
+        "risk_profile": "conservative",
         "strategy": "swing",
     }]
     assert result["execution_authorized"] is False
