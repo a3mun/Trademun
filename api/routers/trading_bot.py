@@ -1637,6 +1637,7 @@ def get_paper_opportunities(
                 and cached_symbols == expected_symbols
                 and cached_payload.get("analysis_configuration", {}).get("analyzer_timeframes") == preferences["timeframes"]
                 and cached_payload.get("analysis_configuration", {}).get("direction_filter") == preferences["direction"]
+                and cached_payload.get("analysis_configuration", {}).get("risk_profile") == engine_risk_profile
                 and isinstance(cached_payload.get("ranked_candidates"), list)
                 and isinstance(cached_payload.get("blocked_candidates"), list)
             ):
