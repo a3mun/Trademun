@@ -24,6 +24,7 @@ def test_market_universe_requires_listed_margin_market_and_analyzer_mapping():
         "markets": [
             market("BTCUSDT"),
             market("ETHUSDT", gate=False, pool_status="exhausted"),
+            market("XAUTUSDT"),
             market("BTCIRT"),
             market("XRPUSDT", active=False),
             market("PAXGUSDT"),
@@ -33,6 +34,7 @@ def test_market_universe_requires_listed_margin_market_and_analyzer_mapping():
     assert rows == [
         {"symbol": "BTCUSDT", "ticker": "BTC-USD"},
         {"symbol": "ETHUSDT", "ticker": "ETH-USD"},
+        {"symbol": "XAUTUSDT", "ticker": "XAUT-USD"},
     ]
     # A pool/public execution gate does not suppress analysis, but an inactive
     # margin market must not enter the scanner universe.
@@ -45,7 +47,7 @@ def test_default_preferences_keep_existing_nobitex_watchlist_and_paper_mode():
     ]
     prefs = default_opportunity_preferences(available)
     assert prefs["symbols"] == list(REQUIRED_SYMBOLS)
-    assert prefs["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
+    assert prefs["timeframes"] == ["۳۰ دقیقه", "۱ ساعت", "روزانه"]
     assert prefs["direction"] == "both"
     assert prefs["mode"] == "paper"
     assert prefs["execution_authorized"] is False
@@ -62,37 +64,37 @@ def test_default_preferences_skip_only_the_core_market_that_is_unavailable():
 
 
 def test_preferences_validate_available_core_symbols_three_customs_and_workload():
-    available_symbols = [*REQUIRED_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]
+    available_symbols = [*REQUIRED_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]
     available = [{"symbol": item, "ticker": item.replace("USDT", "-USD")} for item in available_symbols]
     base = {
-        "symbols": [*REQUIRED_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT"],
-        "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+        "symbols": [*REQUIRED_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT"],
+        "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
         "direction": "short",
     }
     result = validate_opportunity_preferences(base, available_symbols=available)
-    assert len(result["symbols"]) == 9
-    assert result["symbols"][:6] == list(REQUIRED_SYMBOLS)
+    assert len(result["symbols"]) == 10
+    assert result["symbols"][:7] == list(REQUIRED_SYMBOLS)
     assert result["strategy"] == "swing"
-    assert result["analysis_risk_profile"] == "aggressive"
+    assert result["analysis_risk_profile"] == "conservative"
     assert result["execution_authorized"] is False
 
     partial = validate_opportunity_preferences(
         {
-            "symbols": [*REQUIRED_SYMBOLS[:-1], "XAUTUSDT"],
-            "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+            "symbols": list(REQUIRED_SYMBOLS[:-1]),
+            "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
             "direction": "both",
         },
         available_symbols=[row for row in available if row["symbol"] != REQUIRED_SYMBOLS[-1]],
     )
-    assert partial["symbols"] == [*REQUIRED_SYMBOLS[:-1], "XAUTUSDT"]
+    assert partial["symbols"] == list(REQUIRED_SYMBOLS[:-1])
 
     for bad in (
-        {**base, "symbols": [*REQUIRED_SYMBOLS[:-1], "XAUTUSDT"]},
-        {**base, "symbols": [*REQUIRED_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT"]},
+        {**base, "symbols": [*REQUIRED_SYMBOLS[:-1], "ADAUSDT"]},
+        {**base, "symbols": [*REQUIRED_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]},
         {**base, "symbols": [*REQUIRED_SYMBOLS, "NOTREALUSDT"]},
         {**base, "symbols": [*REQUIRED_SYMBOLS, "TONUSDT"]},
         {**base, "timeframes": ["۲ ساعت"]},
-        {**base, "symbols": [*REQUIRED_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT"], "timeframes": ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"]},
+        {**base, "timeframes": ["۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"]},
         {**base, "direction": "buy"},
     ):
         with pytest.raises(OpportunityPreferencesError):
@@ -100,14 +102,14 @@ def test_preferences_validate_available_core_symbols_three_customs_and_workload(
 
 
 def test_legacy_preferences_are_migrated_to_required_symbols_and_three_customs():
-    available = [{"symbol": item, "ticker": item.replace("USDT", "-USD")} for item in (*REQUIRED_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT")]
+    available = [{"symbol": item, "ticker": item.replace("USDT", "-USD")} for item in (*REQUIRED_SYMBOLS, "ADAUSDT", "AVAXUSDT")]
     legacy = {
         "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUTUSDT", "PAXGUSDT"],
         "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
         "direction": "both",
     }
     migrated = validate_opportunity_preferences(legacy, available_symbols=available, allow_legacy=True)
-    assert migrated["symbols"] == [*REQUIRED_SYMBOLS, "XAUTUSDT"]
+    assert migrated["symbols"] == list(REQUIRED_SYMBOLS)
 
 
 def test_direction_preference_filters_only_candidates_not_signal_generation():
