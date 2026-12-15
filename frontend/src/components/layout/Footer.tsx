@@ -344,7 +344,7 @@ export function Footer() {
                 <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                   راهنما و ارتباط
                 </h4>
-                {quickLinks.slice(3, 5).map(({ href, label, icon: Icon }) => (
+                {quickLinks.slice(3, 6).map(({ href, label, icon: Icon }) => (
                   <Link
                     key={href}
                     href={href}
@@ -374,13 +374,6 @@ export function Footer() {
                   <span>کانال {label}</span>
                 </a>
               ))}
-              <Link
-                href="/dashboard/tickets"
-                className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
-              >
-                <Ticket className="h-3.5 w-3.5 text-[#d6ad60]/70" />
-                <span>ثبت تیکت پشتیبانی</span>
-              </Link>
             </div>
 
             {/* ستون ۴: نمادهای اعتماد */}
