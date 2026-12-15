@@ -1,7 +1,7 @@
 """Per-session Nobitex opportunity scan preferences.
 
-These preferences filter the canonical Trademun analyzer output; they never
-change analyzer strategy, confidence thresholds, risk profile, or signal rules.
+These preferences bound symbols/timeframes for the canonical Trademun Swing
+analyzer. Account risk settings select conservative/aggressive analysis.
 """
 from __future__ import annotations
 
@@ -11,15 +11,16 @@ from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
 from core.strategies import get_strategy
 
-# Six supported Trademun crypto favourites are pinned for every bot user.
-# PAXG is excluded because Nobitex does not offer it in the target margin market.
-REQUIRED_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT")
-RETIRED_SYMBOLS = frozenset({"TONUSDT"})
+# Seven pinned markets: the six established crypto favourites plus XAUT/USDT.
+# PAXG remains excluded; XAUT is the supported gold-backed USDT market.
+REQUIRED_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT")
+RETIRED_SYMBOLS = frozenset({"TONUSDT", "PAXGUSDT"})
 DEFAULT_SYMBOLS = REQUIRED_SYMBOLS
-DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
+DEFAULT_TIMEFRAMES = ("۳۰ دقیقه", "۱ ساعت", "روزانه")
 MAX_CUSTOM_SYMBOLS = 3
 MAX_SELECTED_SYMBOLS = len(REQUIRED_SYMBOLS) + MAX_CUSTOM_SYMBOLS
-MAX_ANALYSIS_ATTEMPTS = 40
+MAX_SELECTED_TIMEFRAMES = 3
+MAX_ANALYSIS_ATTEMPTS = MAX_SELECTED_SYMBOLS * MAX_SELECTED_TIMEFRAMES
 VALID_DIRECTIONS = frozenset({"long", "short", "both"})
 
 
@@ -118,7 +119,7 @@ def validate_opportunity_preferences(
     if (
         not isinstance(timeframes, list)
         or not timeframes
-        or len(timeframes) > len(TIMEFRAME_SPECS)
+        or len(timeframes) > MAX_SELECTED_TIMEFRAMES
         or any(not isinstance(item, str) or item not in TIMEFRAME_SPECS for item in timeframes)
         or len(set(timeframes)) != len(timeframes)
         or any(item not in swing_tfs for item in timeframes)
@@ -134,9 +135,9 @@ def validate_opportunity_preferences(
         "symbols": normalized_symbols,
         "timeframes": timeframes,
         "direction": direction,
-        # These are intentionally fixed: UI preferences cannot rewrite the analyzer.
+        # Account risk settings select conservative/aggressive analysis.
         "strategy": "swing",
-        "analysis_risk_profile": "aggressive",
+        "analysis_risk_profile": "conservative",
         "execution_authorized": False,
     }
 
