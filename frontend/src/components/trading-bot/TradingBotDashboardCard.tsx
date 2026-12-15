@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Activity, ArrowLeft, Bot, Layers3, RefreshCw, ShieldCheck } from "lucide-react";
+
+import { ArrowLeft, Bot, Layers3 } from "lucide-react";
 import { getToken } from "@/lib/auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -22,6 +22,7 @@ type Props = {
   subscriptionReserved?: boolean;
   subscriptionStatus?: string | null;
   subscriptionEndDate?: string | null;
+  onOpen: () => void;
 };
 
 export function TradingBotDashboardCard({
@@ -30,6 +31,7 @@ export function TradingBotDashboardCard({
   subscriptionReserved = false,
   subscriptionStatus = null,
   subscriptionEndDate = null,
+  onOpen,
 }: Props) {
   const [paperSession, setPaperSession] = useState<PaperSessionSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -97,26 +99,6 @@ export function TradingBotDashboardCard({
           ? "حساب دمو در حال اجرا"
           : "حساب دمو متوقف است";
 
-  const autoEntryLabel = error
-    ? "نامشخص"
-    : !paperSession
-      ? "—"
-    : selectedMain
-      ? "غیرفعال · حساب اصلی قفل است"
-      : paperSession.paper_auto_entry_enabled
-        ? paperSession.paper_auto_entry_worker_enabled
-          ? "ورود خودکار دمو فعال"
-          : "تنظیم کاربر روشن؛ Worker سرور خاموش"
-        : "ورود با تأیید شما";
-
-  const positionWorkerLabel = error
-    ? "وضعیت نامشخص"
-    : !paperSession
-      ? "—"
-    : paperSession.paper_position_worker_enabled
-      ? "مدیریت موقعیت دمو فعال"
-      : "مدیریت موقعیت دمو خاموش";
-
   const subscriptionLabel = !subscriptionLoaded
     ? "در حال بررسی..."
     : subscriptionActive
@@ -126,48 +108,27 @@ export function TradingBotDashboardCard({
         : "غیرفعال";
 
   return (
-    <section className="rounded-2xl border border-[#d6ad60]/20 bg-[#08151f] p-4 sm:p-5" aria-labelledby="dashboard-bot-summary">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <button type="button" onClick={onOpen} aria-label="رفتن به تب ربات معامله‌گر"
+      className="group w-full rounded-2xl border border-[#d6ad60]/20 bg-[#08151f] p-4 text-right transition-colors hover:border-[#d6ad60]/40 hover:bg-[#0b1b27] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] text-[#e2c17e]">
-            <Bot className="h-5 w-5" />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] text-[#e2c17e]"><Bot className="h-5 w-5" /></span>
+          <span className="min-w-0">
+            <span className="block text-sm font-bold text-white">ربات معامله‌گر</span>
+            <span className="mt-1 block text-xs leading-5 text-slate-400">{executionLabel}</span>
           </span>
-          <div className="min-w-0">
-            <h3 id="dashboard-bot-summary" className="text-sm font-bold text-white">مرکز ربات معامله‌گر</h3>
-            <p className="mt-1 text-xs text-slate-400">وضعیت اشتراک، اجرای دمو و موقعیت‌های باز</p>
-          </div>
         </div>
-        <Link href="/trading-bot" className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#c6a15b] px-4 text-xs font-bold text-[#101827] transition-colors hover:bg-[#d6ad60] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
-          ورود به ربات <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <span className="flex shrink-0 items-center gap-3">
+          <span className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold ${subscriptionActive ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300" : subscriptionReserved ? "border-amber-400/20 bg-amber-400/10 text-amber-200" : "border-white/10 bg-white/[0.04] text-slate-300"}`}>اشتراک {subscriptionLabel}</span>
+          <ArrowLeft className="h-4 w-4 text-slate-500 transition-transform group-hover:-translate-x-1" />
+        </span>
       </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-          <p className="text-[10px] text-slate-400">اشتراک ربات</p>
-          <p className={`mt-1 text-sm font-bold ${subscriptionActive ? "text-emerald-300" : subscriptionReserved ? "text-amber-200" : "text-slate-200"}`}>{subscriptionLabel}</p>
-          {subscriptionEndDate && subscriptionActive && <p className="mt-1 text-[9px] text-slate-500">تا {new Date(subscriptionEndDate).toLocaleDateString("fa-IR-u-nu-latn")}</p>}
-        </div>
-        <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-          <p className="flex items-center gap-1 text-[10px] text-slate-400"><Activity className="h-3 w-3" /> اجرای فعلی</p>
-          <p className="mt-1 text-xs font-bold leading-5 text-white">{executionLabel}</p>
-        </div>
-        <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-          <p className="flex items-center gap-1 text-[10px] text-slate-400"><Layers3 className="h-3 w-3" /> موقعیت‌های باز دمو</p>
-          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-white" dir="ltr">{loading || error ? "—" : paperSession?.open_positions_count ?? 0}</p>
-        </div>
-        <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-          <p className="flex items-center gap-1 text-[10px] text-slate-400"><ShieldCheck className="h-3 w-3" /> شیوه فعالیت</p>
-          <p className="mt-1 text-xs font-bold leading-5 text-white">{autoEntryLabel}</p>
-          <p className="mt-1 text-[9px] text-slate-500">{positionWorkerLabel}</p>
-        </div>
+      <div className="mt-3 flex items-center gap-2 border-t border-white/[0.07] pt-3 text-xs text-slate-400">
+        <Layers3 className="h-3.5 w-3.5 text-[#d6ad60]" /><span>موقعیت‌های باز دمو:</span>
+        <b className="font-mono tabular-nums text-white" dir="ltr">{loading || error ? "—" : paperSession?.open_positions_count ?? 0}</b>
+        <span className="mr-auto text-[10px] text-slate-500">مشاهده جزئیات ربات</span>
       </div>
-
-      {error && <p role="status" className="mt-3 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-200">{error}</p>}
-      <p className="mt-3 flex items-center gap-1.5 text-[10px] leading-5 text-slate-500">
-        <RefreshCw className="h-3 w-3 shrink-0" />
-        وضعیت هر ۶۰ ثانیه تازه می‌شود. موقعیت‌های باز فقط در دفتر دمو ثبت می‌شوند؛ هیچ سفارش واقعی به نوبیتکس ارسال نشده است.
-      </p>
-    </section>
+      {error && <span role="status" className="mt-2 block text-[10px] leading-5 text-amber-200">{error}</span>}
+    </button>
   );
 }
