@@ -180,6 +180,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
   }, [onRegisterSave, save, reset, preferencesDirty, preferencesValid]);
 
   const toggleDisabled = (symbol: string) => !preferences
+    || (preferences.symbols.includes(symbol) && preferences.symbols.length <= 1)
     || (!preferences.symbols.includes(symbol) && preferences.symbols.length >= maxSelectableSymbols);
 
   return (
@@ -223,7 +224,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
             <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
               {TIMEFRAMES.map((tf) => {
                 const checked = preferences.timeframes.includes(tf.value);
-                const disabled = !checked && timeframeLimitReached;
+                const disabled = (checked && preferences.timeframes.length <= 1) || (!checked && timeframeLimitReached);
                 return (
                   <button key={tf.value} type="button" onClick={() => toggleTimeframe(tf.value)} disabled={disabled}
                     className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
@@ -277,7 +278,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
                   .slice(0, 12)
                   .map((market) => {
                     const checked = preferences.symbols.includes(market.symbol);
-                    const disabled = !checked && preferences.symbols.length >= maxSelectableSymbols;
+                    const disabled = (checked && preferences.symbols.length <= 1) || (!checked && preferences.symbols.length >= maxSelectableSymbols);
                     return (
                       <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)} disabled={disabled}
                         className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition disabled:cursor-not-allowed ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"} ${disabled ? "opacity-40" : ""}`}
