@@ -121,7 +121,7 @@ def test_legacy_preferences_preserve_available_user_selection_and_drop_retired_m
 
 
 def test_legacy_preferences_are_trimmed_to_new_symbol_and_timeframe_limits():
-    symbols = [*DEFAULT_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT"]
+    symbols = [*DEFAULT_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT"]
     available = rows(*symbols)
     legacy = {
         "symbols": symbols,
