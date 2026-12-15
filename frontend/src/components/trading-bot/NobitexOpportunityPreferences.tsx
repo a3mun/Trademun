@@ -9,7 +9,6 @@ import { getToken } from "@/lib/auth";
 type Market = { symbol: string; ticker: string };
 const CORE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT"] as const;
 const MAX_SYMBOLS = 10;
-const MAX_CUSTOM_SYMBOLS = 3;
 const MAX_TIMEFRAMES = 3;
 
 type Preferences = {
@@ -18,7 +17,7 @@ type Preferences = {
   timeframes: string[];
   direction: "long" | "short" | "both";
   strategy: "swing";
-  analysis_risk_profile: "aggressive";
+  analysis_risk_profile: "conservative" | "aggressive";
   execution_authorized: false;
 };
 
@@ -66,7 +65,7 @@ export function NobitexOpportunityPreferences() {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) {
           const detail = payload.detail;
-          if (detail === "no_required_favourite_margin_markets_available") {
+          if (detail === "no_active_margin_markets_available") {
             throw new Error("در حال حاضر هیچ‌یک از نمادهای اصلی تریدمون در بازار تعهدی فعال و قابل تحلیل نوبیتکس نیست.");
           }
           throw new Error(detail || "دریافت فهرست بازارهای تعهدی ناموفق بود.");
@@ -98,12 +97,10 @@ export function NobitexOpportunityPreferences() {
   const toggleSymbol = (symbol: string) => {
     setPreferences((current) => {
       if (!current) return current;
-      if (requiredSymbols.includes(symbol)) return current;
       const selected = current.symbols.includes(symbol)
         ? current.symbols.filter((item) => item !== symbol)
         : [...current.symbols, symbol];
-      const customCount = selected.filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item)).length;
-      if (selected.length > MAX_SYMBOLS || customCount > MAX_CUSTOM_SYMBOLS) return current;
+      if (selected.length < 1 || selected.length > MAX_SYMBOLS) return current;
       return { ...current, symbols: selected };
     });
   };
@@ -214,26 +211,29 @@ export function NobitexOpportunityPreferences() {
             </div>
             {markets.length ? (
               <>
-                <p className="mb-2 text-[10px] font-semibold text-slate-400">نمادهای اصلی تریدمون · بازارهای فهرست‌شده و قابل تحلیل</p>
+                <p className="mb-2 text-[10px] font-semibold text-slate-400">۷ نماد پیش‌فرض · قابل انتخاب و حذف</p>
                 <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {CORE_SYMBOLS.map((symbol) => {
-                    const active = requiredSymbols.includes(symbol);
+                    const active = preferences.symbols.includes(symbol);
+                    const unavailable = !markets.some((market) => market.symbol === symbol);
+                    const disabled = unavailable || (active ? preferences.symbols.length <= 1 : preferences.symbols.length >= MAX_SYMBOLS);
                     return (
-                      <div key={symbol} className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 font-mono text-xs ${active ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-amber-500/20 bg-amber-500/[0.04] text-amber-200"}`} dir="ltr">
-                        <span>{symbol}</span>{active ? <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" /> : <span className="text-[9px]">تأییدنشده</span>}
-                      </div>
+                      <button key={symbol} type="button" onClick={() => toggleSymbol(symbol)} disabled={disabled}
+                        className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 font-mono text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${active ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"}`} dir="ltr" aria-pressed={active}>
+                        <span>{symbol}</span>{active ? <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" /> : <span className="text-[9px] text-slate-500">افزودن</span>}
+                      </button>
                     );
                   })}
                 </div>
                 {unavailableRequiredSymbols.length > 0 && (
                   <p className="mb-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-200">
-                    فعلاً {unavailableRequiredSymbols.join("، ")} در فهرست بازارهای تعهدی قابل تأیید نیستند؛ فعلاً از اسکن کنار گذاشته شده‌اند و سایر نمادهای فهرست‌شده بررسی می‌شوند.
+                    فعلاً {unavailableRequiredSymbols.join("، ")} در فهرست بازارهای تعهدی فعال نیستند؛ می‌توانید از میان سایر بازارهای فعال انتخاب کنید.
                   </p>
                 )}
                 <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[11px] font-bold text-slate-200">افزودن نماد دلخواه</p>
-                    <span className="font-mono text-[10px] text-slate-400" dir="ltr">{customSymbolCount} / {MAX_CUSTOM_SYMBOLS}</span>
+                    <span className="font-mono text-[10px] text-slate-400" dir="ltr">{preferences.symbols.length} / {MAX_SYMBOLS}</span>
                   </div>
                   <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل ADAUSDT" aria-label="جست‌وجوی نمادهای قابل افزودن" dir="ltr" className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
                   {!marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">برای کوتاه ماندن این بخش، نمادها فقط پس از جست‌وجو نمایش داده می‌شوند.</p>}
@@ -248,7 +248,7 @@ export function NobitexOpportunityPreferences() {
                       .slice(0, marketSearch.trim() ? 12 : 0)
                       .map((market) => {
                         const checked = preferences.symbols.includes(market.symbol);
-                        const customLimitReached = !checked && customSymbolCount >= MAX_CUSTOM_SYMBOLS;
+                        const customLimitReached = !checked && preferences.symbols.length >= MAX_SYMBOLS;
                         return (
                           <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)} disabled={customLimitReached}
                             className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition disabled:cursor-not-allowed ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"} ${customLimitReached ? "opacity-40" : ""}`}
@@ -308,7 +308,7 @@ export function NobitexOpportunityPreferences() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
             <p className="text-[11px] text-slate-400">دمو · Swing · پروفایل از مدیریت ریسک · بدون سفارش واقعی</p>
-            <Button type="button" onClick={() => void save()} disabled={saving || preferences.symbols.length < requiredSymbols.length || preferences.symbols.length > MAX_SYMBOLS || customSymbolCount > MAX_CUSTOM_SYMBOLS || requiredSymbols.some((symbol) => !preferences.symbols.includes(symbol)) || preferences.timeframes.length < 1 || workloadExceeded || markets.length === 0}
+            <Button type="button" onClick={() => void save()} disabled={saving || preferences.symbols.length < 1 || preferences.symbols.length > MAX_SYMBOLS || preferences.timeframes.length < 1 || preferences.timeframes.length > MAX_TIMEFRAMES || workloadExceeded || markets.length === 0}
               className="h-8 bg-[#d6ad60] text-xs font-bold text-[#17212b] hover:bg-[#e2c17e]">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               ذخیره تنظیمات
