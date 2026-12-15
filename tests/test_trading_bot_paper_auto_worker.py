@@ -53,6 +53,7 @@ def _config(enabled):
             "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"],
             "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
             "direction": "both",
+            "analysis_risk_profile": "aggressive",
         },
     }
 
@@ -88,7 +89,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     }
     monkeypatch.setattr(
         worker, "_candidate_cache_for_profiles",
-        lambda profiles, *_args: {"conservative": [candidate]},
+        lambda profiles, *_args: {"aggressive": [candidate]},
     )
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(
@@ -153,7 +154,7 @@ def test_auto_worker_skips_existing_market_and_tries_next_ranked_candidate(auto_
         {"ticker": "BTC-USD", "market_symbol": "BTCUSDT", "timeframe": "۱ ساعت", "direction": "long", "analysis_fingerprint": "btc-1h"},
         {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "analysis_fingerprint": "eth"},
     ]
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": candidates})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": candidates})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -231,7 +232,7 @@ def test_auto_worker_round_robins_sessions_when_first_has_no_candidate(auto_db, 
         "direction": "long",
         "analysis_fingerprint": "round-robin",
     }
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": [candidate]})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -295,7 +296,7 @@ def test_auto_worker_rotates_past_first_500_disabled_sessions(auto_db, monkeypat
         "direction": "long",
         "analysis_fingerprint": "after-500-disabled",
     }
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": [candidate]})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -365,7 +366,7 @@ def test_auto_worker_rotates_past_first_500_blocked_enabled_sessions(auto_db, mo
         "direction": "long",
         "analysis_fingerprint": "after-500-blocked",
     }
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": [candidate]})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -429,7 +430,7 @@ def test_auto_worker_filters_to_saved_symbols_timeframes_and_direction(auto_db, 
         {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱ ساعت", "direction": "long", "analysis_fingerprint": "eth-long"},
         {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱ ساعت", "direction": "short", "analysis_fingerprint": "eth-valid"},
     ]
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": candidates})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": candidates})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -455,7 +456,7 @@ def test_auto_worker_filters_to_saved_symbols_timeframes_and_direction(auto_db, 
     assert payload["execution_authorized"] is False
 
 
-def test_candidate_cache_uses_supported_mapping_and_canonical_aggressive_engine(monkeypatch):
+def test_candidate_cache_uses_supported_mapping_and_selected_analysis_profile(monkeypatch):
     import services.trading_bot_paper_auto_worker as worker
     monkeypatch.setattr(worker, "get_nobitex_symbols_map", lambda: {
         "BTC-USD": "BTCUSDT", "BNB-USD": "BNBUSDT", "PAXG-USD": "PAXGUSDT"
@@ -474,7 +475,7 @@ def test_candidate_cache_uses_supported_mapping_and_canonical_aggressive_engine(
         {"conservative": {"۱۵ دقیقه"}},
     )
     assert [ticker for ticker, _ in calls] == ["BNB-USD", "BTC-USD"]
-    assert all(kwargs["risk_profile"] == "aggressive" for _, kwargs in calls)
+    assert all(kwargs["risk_profile"] == "conservative" for _, kwargs in calls)
     assert all(kwargs["strategy"] == "swing" for _, kwargs in calls)
     assert {row["market_symbol"] for row in result["conservative"]} == {"BTCUSDT", "BNBUSDT"}
 
@@ -543,7 +544,7 @@ def test_auto_worker_accepts_non_admin_with_active_bot_entitlement(auto_db, monk
     }
     monkeypatch.setattr(
         worker, "_candidate_cache_for_profiles",
-        lambda profiles, *_args: {"conservative": [candidate]},
+        lambda profiles, *_args: {"aggressive": [candidate]},
     )
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(
