@@ -100,6 +100,18 @@ const PENDING_KEY = "trademun_pending_request";
 const EXTENSION_VERSION = "7.5.0";
 const EXTENSION_UPDATED_AT = "1405/09/12";
 
+function localizedDashboardError(detail: unknown, fallback: string): string {
+  if (typeof detail === "string" && /[آ-ی]/.test(detail)) return detail;
+  const code = typeof detail === "string" ? detail.toLowerCase() : "";
+  if (code.includes("not authenticated") || code.includes("unauthorized") || code.includes("token")) {
+    return "برای ادامه وارد حساب کاربری شوید.";
+  }
+  if (code.includes("network") || code.includes("connection") || code.includes("timeout")) {
+    return "ارتباط با سرور برقرار نشد؛ اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
+  }
+  return fallback;
+}
+
 type TabKey = "dashboard" | "bot" | "financial" | "account" | "extensions";
 
 export default function DashboardPage() {
@@ -330,7 +342,7 @@ export default function DashboardPage() {
       if (!res.ok) {
         const data = await res.json();
         setDownloadError(
-          data.detail || "برای دانلود افزونه، نیاز به اشتراک حرفه‌ای (Pro) دارید."
+          localizedDashboardError(data.detail, "برای دانلود افزونه، اشتراک حرفه‌ای (Pro) لازم است.")
         );
         return;
       }
@@ -383,7 +395,7 @@ export default function DashboardPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.detail || "خطا در ذخیره");
+        throw new Error(localizedDashboardError(data.detail, "ذخیره اطلاعات انجام نشد؛ دوباره تلاش کنید."));
       }
 
       setUser(data.user);
@@ -413,7 +425,7 @@ export default function DashboardPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.detail || "حذف رمز عبور انجام نشد");
+        throw new Error(localizedDashboardError(data.detail, "حذف رمز عبور انجام نشد؛ دوباره تلاش کنید."));
       }
 
       setHasPassword(false);
