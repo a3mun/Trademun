@@ -21,7 +21,6 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
 import { TradingBotDashboardCard } from "@/components/trading-bot/TradingBotDashboardCard";
-import { TradingBotAccessGate } from "@/components/trading-bot/TradingBotAccessGate";
 import { TradingBotOverview } from "@/components/trading-bot/TradingBotOverview";
 
 
