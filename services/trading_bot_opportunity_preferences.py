@@ -18,6 +18,9 @@ REQUIRED_SYMBOLS = DEFAULT_SYMBOLS  # Backward-compatible name for the default w
 RETIRED_SYMBOLS = frozenset({"TONUSDT", "PAXGUSDT"})
 DEFAULT_TIMEFRAMES = ("۳۰ دقیقه", "۱ ساعت", "روزانه")
 MAX_SELECTED_SYMBOLS = 10
+# Compatibility/display value: three additions when all seven defaults are selected.
+# The validator now enforces the total 1–10 limit, not a separate custom-symbol cap.
+MAX_CUSTOM_SYMBOLS = MAX_SELECTED_SYMBOLS - len(DEFAULT_SYMBOLS)
 MAX_SELECTED_TIMEFRAMES = 3
 MAX_ANALYSIS_ATTEMPTS = MAX_SELECTED_SYMBOLS * MAX_SELECTED_TIMEFRAMES
 VALID_DIRECTIONS = frozenset({"long", "short", "both"})
