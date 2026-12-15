@@ -1883,7 +1883,24 @@ export function TradingBotPanel() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-black text-white sm:text-lg">ربات معامله‌گر تریدمون</h2>
-              <span className={`rounded-full border px-2 py-1 text-[10px] font-bold ${activeAccountMode === "paper" ? "border-sky-400/20 bg-sky-400/10 text-sky-300" : "border-amber-400/20 bg-amber-400/10 text-amber-200"}`}>{activeAccountMode === "paper" ? "دمو · بدون سفارش واقعی" : "اصلی · فقط‌خواندنی"}</span>
+              <span className={`rounded-full border px-2 py-1 text-[10px] font-bold ${activeAccountMode === "paper" ? "border-sky-400/25 bg-sky-400/10 text-sky-200" : "border-amber-400/25 bg-amber-400/10 text-amber-200"}`}>{activeAccountMode === "paper" ? "حساب دمو" : "حساب اصلی"}</span>
+              <span className={`rounded-full border px-2 py-1 text-[10px] font-bold ${
+                activeAccountMode === "main"
+                  ? "border-amber-400/25 bg-amber-400/10 text-amber-200"
+                  : paperDailyRisk?.paper_auto_entry_enabled
+                    ? paperDailyRisk.paper_position_worker_enabled && paperDailyRisk.paper_auto_entry_worker_enabled && !paperDailyRisk.paper_kill_switch_active
+                      ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-200"
+                      : "border-amber-400/25 bg-amber-400/10 text-amber-200"
+                    : "border-sky-400/25 bg-sky-400/10 text-sky-200"
+              }`}>
+                {activeAccountMode === "main"
+                  ? "اجرای واقعی غیرفعال"
+                  : paperDailyRisk?.paper_auto_entry_enabled
+                    ? paperDailyRisk.paper_position_worker_enabled && paperDailyRisk.paper_auto_entry_worker_enabled && !paperDailyRisk.paper_kill_switch_active
+                      ? "معاملات خودکار فعال"
+                      : "خودکار · متوقف"
+                    : "معاملات نیمه‌خودکار"}
+              </span>
             </div>
             <p className="mt-2 max-w-3xl text-xs leading-6 text-slate-300 sm:text-xs">
               موجودی، فرصت‌ها، ریسک و عملکرد معاملات را مدیریت کنید.
@@ -2791,9 +2808,11 @@ export function TradingBotPanel() {
                   {paperRiskSettings && <span className="text-[11px] text-emerald-300">ذخیره‌شده · فقط دمو</span>}
                   <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[11px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                   {paperDailyRisk?.paper_auto_entry_enabled ? (
-                    <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(false)} disabled={paperAutoEntrySaving} className="h-8 border-red-500/30 bg-red-500/10 px-2 text-[11px] text-red-200">توقف ورود خودکار</Button>
+                    <span className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2 py-1.5 text-[10px] font-bold text-emerald-200">معاملات خودکار فعال</span>
+                    <Button type="button" variant="outline" onClick={() => void setPaperAutoEntry(false)} disabled={paperAutoEntrySaving} className="h-9 border-red-500/40 bg-red-500/15 px-3 text-[11px] font-bold text-red-100 hover:bg-red-500/25">توقف معاملات خودکار</Button>
                   ) : (
-                    <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-8 bg-[#c6a15b] px-2 text-[11px] font-bold text-[#111720]">فعال‌سازی ورود خودکار Paper</Button>
+                    <span className="rounded-lg border border-sky-400/30 bg-sky-400/10 px-2 py-1.5 text-[10px] font-bold text-sky-200">حالت نیمه‌خودکار · تأیید هر ورود</span>
+                    <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-9 border border-emerald-300/40 bg-emerald-500 px-3 text-[11px] font-black text-[#04140d] shadow-[0_3px_12px_rgba(16,185,129,.18)] hover:bg-emerald-400 disabled:border-white/10 disabled:bg-white/10 disabled:text-slate-500">فعال‌سازی معاملات خودکار</Button>
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 text-[10px]" aria-live="polite">
@@ -3036,6 +3055,9 @@ export function TradingBotPanel() {
                       const errorCode = typeof payload.error_code === "string" ? payload.error_code : "";
                       const activeState = typeof payload.active === "boolean" ? payload.active : null;
                       const autoEntryCreated = typeof payload.created === "boolean" ? payload.created : null;
+                      const entryMode = payload.entry_mode === "automatic" ? "automatic" : payload.entry_mode === "manual" ? "manual" : null;
+                      const candleFills = Array.isArray(payload.fills) ? payload.fills as Array<Record<string, unknown>> : [];
+                      const candleClosed = payload.closed === true;
                       const stopLoss = typeof payload.stop_loss === "string" ? payload.stop_loss : "";
                       const breakevenActivated = payload.breakeven_activated === true;
                       const riskSettings = payload.risk_settings && typeof payload.risk_settings === "object"
@@ -3062,9 +3084,9 @@ export function TradingBotPanel() {
                       const blockedReasons = Array.isArray(payload.screening_reasons ?? payload.blocked_reasons)
                         ? ((payload.screening_reasons ?? payload.blocked_reasons) as unknown[]).filter((item): item is string => typeof item === "string").slice(0, 5)
                         : [];
-                      const title = event.event_type === "candle_update" ? "به‌روزرسانی قیمت"
-                        : event.event_type === "paper_entry" ? "ورود دمو"
-                        : event.event_type === "paper_manual_close" ? "بستن دستی دمو"
+                      const title = event.event_type === "candle_update" ? (candleClosed ? "بستن خودکار موقعیت دمو" : candleFills.length ? "مدیریت خودکار موقعیت دمو" : "به‌روزرسانی قیمت")
+                        : event.event_type === "paper_entry" ? (entryMode === "automatic" ? "ورود خودکار دمو" : entryMode === "manual" ? "ورود دمو با تأیید شما" : "ورود دمو · نوع ثبت نامشخص")
+                        : event.event_type === "paper_manual_close" ? "بستن دمو با تأیید شما"
                         : event.event_type === "opportunity_scan" ? "اسکن پس‌زمینه ثبت‌شده" 
                         : event.event_type === "opportunity_detected" ? "فرصت تازه شناسایی شد"
                         : event.event_type === "opportunity_scan_error" ? "خطا در بررسی فرصت‌ها"
