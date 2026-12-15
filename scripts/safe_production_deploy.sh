@@ -147,7 +147,8 @@ fi
 # Create and validate backups before moving Git or rebuilding any image.
 STAMP="$(date -u '+%Y%m%d-%H%M%S')"
 BACKUP_DIR="$APP_DIR/backups/$STAMP"
-mkdir -m 700 -p "$BACKUP_DIR"
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 
 log "Creating PostgreSQL custom-format backup."
 docker compose exec -T postgres pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc > "$BACKUP_DIR/postgres.dump"
