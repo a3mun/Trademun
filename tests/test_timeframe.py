@@ -491,50 +491,7 @@ class TestRequestedTfMatchesReturnedCandles:
         assert called["n"] == 0, "برای TF پشتیبانی‌نشده نباید درخواست بفرستد"
 
 
-# ═══════════════════════════════════════════════════════════
-# ۷. تست live (اختیاری)
-# ═══════════════════════════════════════════════════════════
-import sys
-
-
-@pytest.mark.skipif("--live" not in sys.argv, reason="با --live اجرا می‌شود")
-class TestLiveTimeframes:
-    @pytest.mark.parametrize(
-        "tf,expected_sec",
-        [
-            ("۵ دقیقه", 300),
-            ("۱۵ دقیقه", 900),
-            ("۱ ساعت", 3600),
-            ("روزانه", 86400),
-        ],
-    )
-    def test_bitpin_live_delta(self, tf, expected_sec):
-        from core.bitpin_fetcher import fetch_bitpin_candles
-
-        df = fetch_bitpin_candles("BTC-USD", tf)
-        if df is None or len(df) < 3:
-            pytest.skip("دیتای زنده نیامد")
-
-        deltas = df.index.to_series().diff().dropna().dt.total_seconds()
-        mode = deltas.mode().iloc[0]
-        assert mode == expected_sec, f"{tf}: بازه‌ی غالب {mode}s (انتظار {expected_sec}s)"
-
-    def test_wallex_live_1h_delta(self):
-        from core.wallex_fetcher import fetch_wallex_candles
-
-        df = fetch_wallex_candles("BTC-USD", "۱ ساعت")
-        if df is None or len(df) < 3:
-            pytest.skip("دیتای زنده نیامد")
-
-        deltas = df.index.to_series().diff().dropna().dt.total_seconds()
-        assert deltas.mode().iloc[0] == 3600
-
-    def test_wallex_live_5m_is_none(self):
-        """والکس ۵ دقیقه ندارد — باید None بدهد"""
-        from core.wallex_fetcher import fetch_wallex_candles
-
-        assert fetch_wallex_candles("BTC-USD", "۵ دقیقه") is None
-
+# Live exchange smoke checks are intentionally run manually, not in the deterministic CI suite.
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v", "--tb=short"] + sys.argv[1:]))

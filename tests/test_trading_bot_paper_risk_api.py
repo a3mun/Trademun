@@ -1,0 +1,236 @@
+from decimal import Decimal
+from services.trading_bot_paper_persistence import create_paper_session
+from tests.test_trading_bot_api import build_test_client
+
+
+def allow_requests(monkeypatch):
+    from api.routers import trading_bot
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+
+def settings_payload(**updates):
+    return {
+        "risk_profile": "conservative",
+        "allocation_usdt": "700",
+        "max_margin_per_trade_usdt": "100",
+        "risk_per_trade_pct": "1",
+        "max_daily_loss_pct": "3",
+        "max_concurrent_positions": 2,
+        "max_daily_trades": 5,
+        "max_leverage": 3,
+        "risk_disclaimer_accepted": True,
+        **updates,
+    }
+
+
+def test_risk_settings_defaults_are_safe_and_tenant_scoped(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    response = client.get("/trading-bot/paper/risk-settings")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["session_id"] == paper.id
+    assert payload["risk_settings"]["max_leverage"] == 3
+    assert payload["risk_settings"]["risk_per_trade_pct"] == "0.5"
+    assert payload["risk_settings"]["max_concurrent_positions"] == 5
+    assert payload["risk_settings"]["enabled"] is False
+    assert payload["persisted"] is False
+    assert payload["automation_enabled"] is False
+    assert payload["execution_authorized"] is False
+    db.close()
+    engine.dispose()
+
+
+def test_user_can_save_and_read_paper_risk_settings(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    saved = client.put("/trading-bot/paper/risk-settings", json=settings_payload())
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["risk_settings"]["allocation_usdt"] == "700"
+    assert saved.json()["execution_authorized"] is False
+    assert saved.json()["automation_enabled"] is False
+    fetched = client.get("/trading-bot/paper/risk-settings")
+    assert fetched.status_code == 200
+    assert Decimal(fetched.json()["risk_settings"]["max_margin_per_trade_usdt"]) == Decimal("100")
+    assert fetched.json()["persisted"] is True
+
+    import json
+    from sqlmodel import select
+    from api.models import TradingBotPaperEvent
+
+    audit = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.event_type == "risk_settings_updated",
+        )
+    ).one()
+    audit_payload = json.loads(audit.payload_json)
+    assert audit_payload["risk_settings"]["max_concurrent_positions"] == 2
+    assert audit_payload["execution_authorized"] is False
+    db.close()
+    engine.dispose()
+
+
+def test_risk_settings_reject_excess_capital_and_unsupported_leverage(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    too_much = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(allocation_usdt="1001"),
+    )
+    assert too_much.status_code == 422
+    too_high = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(max_leverage=4),
+    )
+    assert too_high.status_code == 422
+    db.close()
+    engine.dispose()
+
+
+def test_position_size_preview_never_creates_position_or_authorizes_execution(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    saved = client.put("/trading-bot/paper/risk-settings", json=settings_payload())
+    assert saved.status_code == 200
+    preview = client.post(
+        "/trading-bot/paper/risk-preview",
+        json={"side": "long", "entry_price": "100", "stop_loss": "95", "leverage": 3},
+    )
+    assert preview.status_code == 200, preview.text
+    result = preview.json()["preview"]
+    assert result["position_created"] is False
+    assert result["execution_ready"] is False
+    assert result["execution_authorized"] is False
+    assert float(result["margin_required_usdt"]) <= 100
+    db.close()
+    engine.dispose()
+
+
+def test_position_size_preview_accepts_scientific_notation_prices(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    client.put("/trading-bot/paper/risk-settings", json=settings_payload())
+    response = client.post(
+        "/trading-bot/paper/risk-preview",
+        json={"side": "long", "entry_price": "1e-8", "stop_loss": "9e-9", "leverage": 3},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["preview"]["position_created"] is False
+    db.close()
+    engine.dispose()
+
+
+def test_position_size_preview_rejects_invalid_stop_geometry(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    client.put("/trading-bot/paper/risk-settings", json=settings_payload())
+    response = client.post(
+        "/trading-bot/paper/risk-preview",
+        json={"side": "long", "entry_price": "100", "stop_loss": "105", "leverage": 3},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "stop_loss_geometry_invalid"
+    db.close()
+    engine.dispose()
+
+
+def test_position_preview_rejects_leverage_above_saved_policy(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    client.put("/trading-bot/paper/risk-settings", json=settings_payload())
+    response = client.post(
+        "/trading-bot/paper/risk-preview",
+        json={"side": "long", "entry_price": "100", "stop_loss": "95", "leverage": 4},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "requested_leverage_exceeds_user_limit"
+    db.close()
+    engine.dispose()
+
+
+def test_risk_settings_require_active_session(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    response = client.get("/trading-bot/paper/risk-settings")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "active_paper_session_required"
+    db.close()
+    engine.dispose()
+
+
+def test_auto_entry_and_kill_switch_changes_are_audited(monkeypatch):
+    import json
+    from sqlmodel import select
+    from api.models import TradingBotPaperEvent
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+
+    auto_entry = client.put(
+        "/trading-bot/paper/auto-entry",
+        json={"active": False},
+    )
+    assert auto_entry.status_code == 200
+    kill_switch = client.put(
+        "/trading-bot/paper/kill-switch",
+        json={"active": True},
+    )
+    assert kill_switch.status_code == 200
+
+    events = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.event_type.in_([
+                "paper_auto_entry_toggled",
+                "paper_kill_switch_toggled",
+            ]),
+        )
+    ).all()
+    payloads = {event.event_type: json.loads(event.payload_json) for event in events}
+    assert payloads["paper_auto_entry_toggled"]["active"] is False
+    assert payloads["paper_kill_switch_toggled"]["active"] is True
+    assert payloads["paper_kill_switch_toggled"]["execution_authorized"] is False
+    db.close()
+    engine.dispose()
+
+
+
+def test_api_persists_margin_percentage_and_enforces_five_position_cap(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    saved = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(
+            allocation_usdt="700",
+            max_margin_per_trade_pct="10",
+            max_concurrent_positions=2,
+        ),
+    )
+    assert saved.status_code == 200, saved.text
+    settings = saved.json()["risk_settings"]
+    assert settings["max_margin_per_trade_pct"] == "10"
+    assert Decimal(settings["max_margin_per_trade_usdt"]) == Decimal("70")
+
+    accepted = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(max_concurrent_positions=5, risk_per_trade_pct="0.5"),
+    )
+    assert accepted.status_code == 200, accepted.text
+    rejected = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(max_concurrent_positions=6),
+    )
+    assert rejected.status_code == 422
+    db.close()
+    engine.dispose()

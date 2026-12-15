@@ -14,6 +14,7 @@ import {
   LogOut,
   Home,
   Clock,
+  Bot,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -440,6 +441,15 @@ export function BottomNav() {
                     </Button>
 
                     <Button
+                      onClick={() => { close(); router.push("/trading-bot"); }}
+                      variant="outline"
+                      className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] transition-all hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                    >
+                      <Bot className="h-5 w-5" />
+                      مرکز ربات معامله‌گر
+                    </Button>
+
+                    <Button
                       onClick={handleGoHome}
                       variant="outline"
                       className="h-12 w-full justify-center gap-2 rounded-xl border-white/10 bg-white/[0.03] text-sm font-bold text-gray-200 transition-all hover:bg-white/[0.08] hover:text-white active:scale-[0.98]"
@@ -491,6 +501,15 @@ export function BottomNav() {
                   >
                     <LogIn className="h-5 w-5" />
                     ورود / ثبت‌نام
+                  </Button>
+
+                  <Button
+                    onClick={() => { close(); router.push("/trading-bot"); }}
+                    variant="outline"
+                    className="h-12 w-full justify-center gap-2 rounded-xl border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] text-sm font-bold text-[#e2c17e] hover:bg-[#d6ad60]/10 active:scale-[0.98]"
+                  >
+                    <Bot className="h-5 w-5" />
+                    معرفی ربات معامله‌گر
                   </Button>
                 </div>
               )}

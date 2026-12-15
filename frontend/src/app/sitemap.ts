@@ -15,11 +15,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
-      url: `${SITE_URL}/login`,
-      changeFrequency: "yearly",
-      priority: 0.7,
-    },
-    {
       url: `${SITE_URL}/about`,
       changeFrequency: "monthly",
       priority: 0.6,
@@ -43,6 +38,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${SITE_URL}/extension/guide`,
       changeFrequency: "monthly",
       priority: 0.8,
+    },
+    {
+      url: `${SITE_URL}/trading-bot`,
+      changeFrequency: "weekly",
+      priority: 0.9,
     },
   ];
 }

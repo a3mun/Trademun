@@ -105,7 +105,7 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
         )
         df = df.sort_index()
 
-    # ─── ۴. حذف کندل‌های با حجم صفر یا منفی (فقط اگه ستون volume موجود باشه) ───
+    # ─── ۴. قرارداد سازگار با main: فقط کندل‌های دارای حجم مثبت وارد تحلیل شوند ───
     if "volume" in df.columns:
         df = df[df["volume"] > 0]
 

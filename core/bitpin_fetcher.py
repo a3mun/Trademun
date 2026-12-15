@@ -150,7 +150,7 @@ def fetch_bitpin_candles(ticker: str, tf_name: str = "۵ دقیقه") -> pd.Data
         # محلی سرور تفسیر می‌کند و مقایسه با timestampهای UTC
         # در backtest_service ۳:۳۰ ساعت شیفت می‌خورد.
         df["time"] = pd.to_datetime(df["ts"], unit="s", utc=True)
-        df.set_index("time", inplace=True)
+        df = df.set_index("time")
 
         # ─── تبدیل نوع (open/close عدد، low/high/volume رشته) ───
         for col in ["open", "close", "low", "high", "volume"]:
@@ -158,9 +158,9 @@ def fetch_bitpin_candles(ticker: str, tf_name: str = "۵ دقیقه") -> pd.Data
                 df[col] = pd.to_numeric(df[col], errors="coerce")
 
         df = df[["open", "high", "low", "close", "volume"]].copy()
-        df.dropna(inplace=True)
+        df = df.dropna()
         df = df[~df.index.duplicated(keep="last")]
-        df.sort_index(inplace=True)
+        df = df.sort_index()
 
         # ─── تضمین نهایی UTC-aware ───
         df = ensure_utc_index(df)

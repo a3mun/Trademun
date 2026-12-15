@@ -7,7 +7,7 @@ import uuid
 import math
 import re
 
-from api.plans import PLANS, calculate_new_end_date
+from api.plans import BOT_ADDON_PLAN_ID, BOT_BUNDLE_PLAN_MAP, PLANS, calculate_new_end_date
 from api.database import get_session
 from api.auth import get_current_user
 from api.models import (
@@ -16,6 +16,7 @@ from api.models import (
     PaymentRequest,
     SubscriptionLog,
     PricingSettings,
+    SiteSetting,
 )
 from api.schemas import PaymentRequestCreate
 from api.config import settings
@@ -24,12 +25,78 @@ from services.payment_zibal import (
     create_payment_request as zibal_create_request,
     verify_payment as zibal_verify_payment,
 )
-from services.subscription_service import activate_or_reserve_subscription, sync_subscription_status, get_current_paid_subscription
+from services.subscription_service import activate_or_reserve_subscription, sync_subscription_status, get_current_paid_subscription, get_current_bot_subscription
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/subscription", tags=["Subscription"])
 
 FRONTEND_URL = getattr(settings, "FRONTEND_URL", "http://localhost:3000")
+
+
+SUBSCRIPTION_SALES_DEFAULTS = {
+    "new_customer_purchases_enabled": "true",
+    "bot_addon_sales_enabled": "true",
+}
+
+
+def _read_subscription_sales_settings(session: Session) -> dict[str, bool]:
+    rows = session.exec(
+        select(SiteSetting).where(SiteSetting.key.in_(SUBSCRIPTION_SALES_DEFAULTS.keys()))
+    ).all()
+    stored = {row.key: row.value for row in rows}
+    # Preserve the previous single bot-sales switch on first read after upgrade.
+    if "bot_addon_sales_enabled" not in stored:
+        legacy = session.exec(
+            select(SiteSetting).where(SiteSetting.key == "trading_bot_sales_enabled")
+        ).first()
+        if legacy is not None:
+            stored["bot_addon_sales_enabled"] = legacy.value
+    return {
+        key: stored.get(key, default).strip().lower() not in {"false", "0", "off", "no"}
+        for key, default in SUBSCRIPTION_SALES_DEFAULTS.items()
+    }
+
+
+def _has_paid_subscription_history(session: Session, user_id: int) -> bool:
+    previous = session.exec(
+        select(Subscription.id)
+        .where(Subscription.user_id == user_id)
+        .where(Subscription.plan.notin_({"free", BOT_ADDON_PLAN_ID}))
+        .limit(1)
+    ).first()
+    return previous is not None
+
+
+def _ensure_public_purchase_allowed(session: Session, user: User, plan: str) -> None:
+    if user.is_admin or plan == "free":
+        return
+    sales = _read_subscription_sales_settings(session)
+    is_bot_purchase = plan == BOT_ADDON_PLAN_ID or plan in BOT_BUNDLE_PLAN_MAP
+    if is_bot_purchase and not sales["bot_addon_sales_enabled"]:
+        existing_bot_customer = session.exec(
+            select(Subscription.id)
+            .where(Subscription.user_id == user.id)
+            .where(Subscription.plan == BOT_ADDON_PLAN_ID)
+            .limit(1)
+        ).first()
+        if existing_bot_customer is None:
+            raise HTTPException(status_code=403, detail="bot_addon_sales_paused")
+    if not sales["new_customer_purchases_enabled"] and not _has_paid_subscription_history(session, user.id):
+        raise HTTPException(status_code=403, detail="new_customer_purchases_paused")
+
+
+def _ensure_bot_sales_enabled(session: Session, plan: str, user_id: int) -> None:
+    """Backward-compatible internal helper used by existing service tests."""
+    user = session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="user_not_found")
+    _ensure_public_purchase_allowed(session, user, plan)
+
+
+@router.get("/sales-status")
+def get_public_subscription_sales_status(session: Session = Depends(get_session)):
+    """Public checkout availability; does not expose account or payment information."""
+    return {"ok": True, **_read_subscription_sales_settings(session)}
 
 
 def _get_server_price(session: Session, plan: str) -> int:
@@ -38,13 +105,17 @@ def _get_server_price(session: Session, plan: str) -> int:
     اولویت: جدول PricingSettings (قابل ویرایش توسط ادمین) و سپس PLANS.
     مبلغ ارسالی از سمت کلاینت هرگز مورد اعتماد نیست.
     """
+    if plan in BOT_BUNDLE_PLAN_MAP:
+        base_plan_id = BOT_BUNDLE_PLAN_MAP[plan]
+        # Bot add-on always covers exactly 30 days, even with a longer base plan.
+        return _get_server_price(session, base_plan_id) + _get_server_price(session, BOT_ADDON_PLAN_ID)
     if plan not in PLANS or plan == "free":
         raise HTTPException(status_code=400, detail="پلن نامعتبر است")
     row = session.exec(
         select(PricingSettings).where(PricingSettings.plan_id == plan)
     ).first()
-    price = int(row.price) if row and row.price else int(PLANS[plan]["price"])
-    if price <= 0:
+    price = int(row.price) if row is not None else int(PLANS[plan]["price"])
+    if price < 0:
         raise HTTPException(status_code=400, detail="قیمت پلن نامعتبر است")
     return price
 
@@ -72,14 +143,15 @@ async def get_my_subscription(
             return None
         return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
+    base_rows = [item for item in rows if item.plan != BOT_ADDON_PLAN_ID]
     active_rows = [
-        item for item in rows
+        item for item in base_rows
         if item.status == "active"
         and (as_utc(item.start_date) is None or as_utc(item.start_date) <= now)
         and (as_utc(item.end_date) is None or as_utc(item.end_date) > now)
     ]
     reserved_rows = [
-        item for item in rows
+        item for item in base_rows
         if item.status == "reserved"
         and (as_utc(item.start_date) is None or as_utc(item.start_date) > now)
         and (as_utc(item.end_date) is None or as_utc(item.end_date) > now)
@@ -93,8 +165,8 @@ async def get_my_subscription(
         sub = max(active_rows, key=lambda item: (as_utc(item.start_date) or now, item.id or 0))
     elif reserved_rows:
         sub = min(reserved_rows, key=lambda item: (as_utc(item.start_date) or now, item.id or 0))
-    elif rows:
-        sub = rows[0]
+    elif base_rows:
+        sub = base_rows[0]
     else:
         sub = Subscription(
             user_id=user.id,
@@ -107,8 +179,26 @@ async def get_my_subscription(
         session.commit()
         session.refresh(sub)
 
+    bot_sub = get_current_bot_subscription(session, user.id, now)
+    bot_latest = session.exec(
+        select(Subscription)
+        .where(Subscription.user_id == user.id)
+        .where(Subscription.plan == BOT_ADDON_PLAN_ID)
+        .order_by(Subscription.created_at.desc())
+    ).first()
+    bot_sub = bot_sub or bot_latest
+    bot_active = bool(
+        user.is_admin or (
+            bot_sub and bot_sub.status == "active"
+            and (as_utc(bot_sub.start_date) is None or as_utc(bot_sub.start_date) <= now)
+            and as_utc(bot_sub.end_date) is not None and as_utc(bot_sub.end_date) > now
+        )
+    )
+    bot_status = "admin" if user.is_admin else bot_sub.status if bot_sub else "not_purchased"
     return {
         "ok": True,
+        "is_admin": bool(user.is_admin),
+        "has_paid_subscription_history": _has_paid_subscription_history(session, user.id),
         "subscription": {
             "id": sub.id,
             "plan": sub.plan,
@@ -116,6 +206,88 @@ async def get_my_subscription(
             "end_date": sub.end_date.isoformat() if sub.end_date else None,
             "status": sub.status,
         },
+        "trading_bot_subscription": {
+            "id": bot_sub.id if bot_sub else None,
+            "plan": BOT_ADDON_PLAN_ID,
+            "start_date": bot_sub.start_date.isoformat() if bot_sub and bot_sub.start_date else None,
+            "end_date": bot_sub.end_date.isoformat() if bot_sub and bot_sub.end_date else None,
+            "status": bot_status,
+            "active": bot_active,
+            "has_history": bot_latest is not None,
+            "unlimited": bool(user.is_admin),
+        },
+    }
+
+
+
+@router.post("/activate-free")
+async def activate_zero_price_plan(
+    req: PaymentRequestCreate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Activate a genuinely zero-priced plan without creating a payment-gateway request."""
+    if sync_subscription_status(session, user.id):
+        session.commit()
+    _ensure_public_purchase_allowed(session, user, req.plan)
+    server_price = _get_server_price(session, req.plan)
+    if req.plan in BOT_BUNDLE_PLAN_MAP and get_current_paid_subscription(session, user.id) is not None:
+        raise HTTPException(status_code=409, detail="bundle_requires_new_base_subscription")
+    if server_price != 0:
+        raise HTTPException(status_code=409, detail="plan_requires_payment")
+    if req.plan == BOT_ADDON_PLAN_ID:
+        if get_current_paid_subscription(session, user.id) is None:
+            raise HTTPException(status_code=403, detail="base_subscription_required")
+        if get_current_bot_subscription(session, user.id) is not None:
+            raise HTTPException(status_code=409, detail="bot_subscription_already_active")
+
+    pending = session.exec(
+        select(PaymentRequest)
+        .where(PaymentRequest.user_id == user.id)
+        .where(PaymentRequest.status == "pending")
+    ).first()
+    if pending:
+        raise HTTPException(status_code=409, detail="pending_payment_request_exists")
+
+    payment = PaymentRequest(
+        user_id=user.id,
+        plan=req.plan,
+        amount=0,
+        plan_price_at_purchase=0,
+        payment_method="free",
+        status="approved",
+        receipt_note="فعال‌سازی خودکار پلن با قیمت صفر",
+        payment_time="free",
+        reviewed_by="system_free",
+        reviewed_at=datetime.now(timezone.utc),
+    )
+    session.add(payment)
+    session.flush()
+    activation = activate_or_reserve_subscription(session, user.id, req.plan)
+    if not activation.get("ok"):
+        session.rollback()
+        # Never expose internal service reason codes to customers.
+        # The service already provides the localized explanation.
+        raise HTTPException(
+            status_code=409,
+            detail=activation.get("error") or "امکان ثبت این اشتراک وجود ندارد. وضعیت رزروهای خود را در بخش مالی بررسی کنید.",
+        )
+    session.add(payment)
+    session.commit()
+    return {
+        "ok": True,
+        "free": True,
+        "plan": req.plan,
+        "is_reserved": bool(activation.get("is_reserved")),
+        "end_date": activation["new_sub_end"].isoformat()
+        if activation.get("new_sub_end") else None,
+        "subscription_id": activation.get("subscription_id"),
+        "bot_subscription_id": activation.get("bot_subscription_id")
+            or (activation.get("subscription_id") if req.plan == BOT_ADDON_PLAN_ID else None),
+        "bot_subscription_end": activation.get("bot_subscription_end")
+            or (activation.get("new_sub_end") if req.plan == BOT_ADDON_PLAN_ID else None),
+        "bot_is_reserved": bool(activation.get("bot_is_reserved", activation.get("is_reserved", False)))
+            if req.plan in BOT_BUNDLE_PLAN_MAP or req.plan == BOT_ADDON_PLAN_ID else False,
     }
 
 
@@ -230,6 +402,7 @@ async def get_my_subscriptions_history(
         .where(PaymentRequest.payment_method != "refund")
     ).all()
     matched_payment_ids: set[int] = set()
+    matched_bundle_pairs: set[tuple[int, str]] = set()
 
     def as_utc(value):
         if value is None:
@@ -247,9 +420,14 @@ async def get_my_subscriptions_history(
         matching_payments = []
         if sub_created_at:
             for payment in approved_payments:
+                is_bundle_match = (
+                    payment.plan in BOT_BUNDLE_PLAN_MAP
+                    and sub.plan in {BOT_BUNDLE_PLAN_MAP[payment.plan], BOT_ADDON_PLAN_ID}
+                )
                 if (
-                    payment.id in matched_payment_ids
-                    or payment.plan != sub.plan
+                    (payment.id in matched_payment_ids and payment.plan not in BOT_BUNDLE_PLAN_MAP)
+                    or (payment.plan != sub.plan and not is_bundle_match)
+                    or (payment.plan in BOT_BUNDLE_PLAN_MAP and (payment.id, sub.plan) in matched_bundle_pairs)
                     or not payment.reviewed_at
                 ):
                     continue
@@ -262,7 +440,10 @@ async def get_my_subscriptions_history(
         is_paid = False
         if matching_payments:
             _, matched_payment = min(matching_payments, key=lambda item: item[0])
-            matched_payment_ids.add(matched_payment.id)
+            if matched_payment.plan in BOT_BUNDLE_PLAN_MAP:
+                matched_bundle_pairs.add((matched_payment.id, sub.plan))
+            else:
+                matched_payment_ids.add(matched_payment.id)
             is_paid = True
         start = sub.start_date
         end = sub.end_date
@@ -309,11 +490,22 @@ async def pay_with_zibal(
     if sync_subscription_status(session, user.id):
         session.commit()
 
+    _ensure_public_purchase_allowed(session, user, req.plan)
+    server_price = _get_server_price(session, req.plan)
+    if server_price == 0:
+        raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
+    if req.plan == BOT_ADDON_PLAN_ID and get_current_paid_subscription(session, user.id) is None:
+        raise HTTPException(status_code=403, detail="base_subscription_required")
+
+    if req.plan in BOT_BUNDLE_PLAN_MAP and get_current_paid_subscription(session, user.id) is not None:
+        raise HTTPException(status_code=409, detail="bundle_requires_new_base_subscription")
+
     # 🔴 ۱. چک رزرو قبلی (قبل از رفتن به درگاه)
     existing_reserved = session.exec(
         select(Subscription)
         .where(Subscription.user_id == user.id)
         .where(Subscription.status == "reserved")
+        .where(Subscription.plan != BOT_ADDON_PLAN_ID)
     ).first()
 
     if existing_reserved:
@@ -325,7 +517,7 @@ async def pay_with_zibal(
     # 🔴 ۲. چک سقف ۳۶۵ روز
     current_sub = get_current_paid_subscription(session, user.id)
 
-    if current_sub and current_sub.end_date and current_sub.plan != "free":
+    if req.plan != BOT_ADDON_PLAN_ID and current_sub and current_sub.end_date and current_sub.plan != "free":
         now = datetime.now(timezone.utc)
         end = current_sub.end_date
         if end.tzinfo is None:
@@ -353,7 +545,6 @@ async def pay_with_zibal(
         )
 
     # 🔴 ۴. ثبت درخواست و هدایت به درگاه (مبلغ فقط از سرور)
-    server_price = _get_server_price(session, req.plan)
     pr = PaymentRequest(
         user_id=user.id,
         plan=req.plan,
@@ -554,11 +745,22 @@ async def create_manual_payment_request(
     if sync_subscription_status(session, user.id):
         session.commit()
 
+    _ensure_public_purchase_allowed(session, user, req.plan)
+    server_price = _get_server_price(session, req.plan)
+    if server_price == 0:
+        raise HTTPException(status_code=409, detail="free_plan_use_activation_endpoint")
+    if req.plan == BOT_ADDON_PLAN_ID and get_current_paid_subscription(session, user.id) is None:
+        raise HTTPException(status_code=403, detail="base_subscription_required")
+
+    if req.plan in BOT_BUNDLE_PLAN_MAP and get_current_paid_subscription(session, user.id) is not None:
+        raise HTTPException(status_code=409, detail="bundle_requires_new_base_subscription")
+
     # 🔴 چک: کاربر از قبل رزرو داره؟
     existing_reserved = session.exec(
         select(Subscription)
         .where(Subscription.user_id == user.id)
         .where(Subscription.status == "reserved")
+        .where(Subscription.plan != BOT_ADDON_PLAN_ID)
     ).first()
 
     if existing_reserved:
@@ -570,7 +772,7 @@ async def create_manual_payment_request(
     # 🔴 چک سقف ۳۶۵ روز
     current_sub = get_current_paid_subscription(session, user.id)
 
-    if current_sub and current_sub.end_date and current_sub.plan != "free":
+    if req.plan != BOT_ADDON_PLAN_ID and current_sub and current_sub.end_date and current_sub.plan != "free":
         now = datetime.now(timezone.utc)
         end = current_sub.end_date
         if end.tzinfo is None:
@@ -597,7 +799,6 @@ async def create_manual_payment_request(
     ip = request.client.host if request.client else "نامشخص"
     user_agent = request.headers.get("user-agent", "نامشخص")
 
-    server_price = _get_server_price(session, req.plan)
     pr = PaymentRequest(
         user_id=user.id,
         plan=req.plan,

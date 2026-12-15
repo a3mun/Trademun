@@ -20,6 +20,7 @@ tests/test_event_loop.py
 import asyncio
 import inspect
 import time
+import threading
 from unittest.mock import patch
 
 import httpx
@@ -192,35 +193,36 @@ class TestHealthDuringScan:
 # ۲. throughput — اثبات موازی‌سازی
 # ═══════════════════════════════════════════════════════════
 class TestScanThroughput:
-    @pytest.mark.skip(reason="timing-based test — شکننده روی ویندوز و VPS کند")
     @pytest.mark.anyio
-    async def test_scan_is_parallel_not_serial(self, client):
-        """
-        با ۱۲ نماد و MAX_CONCURRENT=6، اسکن باید حدود ۲ نوبت
-        طول بکشد (≈ 2×BLOCKING_SEC)، نه ۱۲ نوبت.
-
-        اگر سریال بود: 12 × 0.3 = 3.6s
-        اگر موازی با سقف ۶: ~0.6s
-        """
+    async def test_scan_runs_multiple_analyses_concurrently(self, client):
+        """Assert observed overlap directly; do not rely on wall-clock thresholds."""
         from api.routers import scan as scan_module
 
+        lock = threading.Lock()
+        active = 0
+        max_active = 0
+
+        def tracked_analyze(*args, **kwargs):
+            nonlocal active, max_active
+            with lock:
+                active += 1
+                max_active = max(max_active, active)
+            try:
+                return _blocking_analyze(*args, **kwargs)
+            finally:
+                with lock:
+                    active -= 1
+
         async with client as c:
-            with patch.object(scan_module, "analyze", _blocking_analyze):
-                t0 = time.perf_counter()
-                r = await c.post(
+            with patch.object(scan_module, "analyze", tracked_analyze):
+                response = await c.post(
                     "/scan",
                     json={"category": "crypto", "limit": 12},
                     timeout=60,
                 )
-                elapsed = time.perf_counter() - t0
 
-        assert r.status_code == 200
-        serial_estimate = 12 * BLOCKING_SEC
-        # ─── آستانه‌ی محافظه‌کارانه: نصف حالت سریال ───
-        assert elapsed < serial_estimate * 0.5, (
-            f"اسکن {elapsed:.2f}s طول کشید؛ حالت سریال ≈ {serial_estimate:.2f}s. "
-            f"موازی‌سازی کار نمی‌کند."
-        )
+        assert response.status_code == 200
+        assert max_active > 1, f"تحلیل‌ها هم‌زمان اجرا نشدند؛ بیشینه هم‌زمانی: {max_active}"
 
 
 # ═══════════════════════════════════════════════════════════
@@ -723,7 +725,16 @@ class TestScanBudget:
         اسکن نباید بیش از ~۴ ثانیه طول بکشد.
         """
         from api.routers import scan as scan_module
+        from core import market_lists
 
+        # Keep this timing test deterministic: symbol discovery must not wait
+        # on live exchange APIs, otherwise network timeouts dominate the budget.
+        monkeypatch.setattr(
+            market_lists,
+            "get_top_symbols_by_volume",
+            lambda source, limit=50: [(f"TEST-{index}", f"Test {index}") for index in range(10)],
+        )
+        monkeypatch.setattr(scan_module.data_cache, "get", lambda *args, **kwargs: None)
         monkeypatch.setattr(scan_module, "SCAN_BUDGET_SEC", 2.0)
 
         def very_slow(*args, **kwargs):

@@ -35,6 +35,9 @@ def calculate_new_end_date(
     return new_end
 
 
+BOT_ADDON_PLAN_ID = "trading_bot_1_month"
+
+
 PLANS = {
     # 🔴 پلن رایگان ۳ روزه (برای ادمین)
     "free": {
@@ -72,4 +75,36 @@ PLANS = {
         "old_price": 7080000,
         "days": 365,
     },
+    BOT_ADDON_PLAN_ID: {
+        "id": BOT_ADDON_PLAN_ID,
+        "title": "اشتراک یک‌ماهه ربات معامله‌گر",
+        "price": 0,
+        "old_price": 550000,
+        "discount": 100,
+        "days": 30,
+        "requires_base_subscription": True,
+        "is_addon": True,
+    },
 }
+
+
+# Bundles are checkout identifiers only; they are not editable catalog products.
+BOT_BUNDLE_PLAN_MAP = {
+    "bundle_1_month_bot": "1_month",
+    "bundle_3_months_bot": "3_months",
+    "bundle_6_months_bot": "6_months",
+    "bundle_12_months_bot": "12_months",
+}
+for bundle_id, base_plan_id in BOT_BUNDLE_PLAN_MAP.items():
+    base_plan = PLANS[base_plan_id]
+    bot_plan = PLANS[BOT_ADDON_PLAN_ID]
+    PLANS[bundle_id] = {
+        "id": bundle_id,
+        "title": f"{base_plan['title']} + ربات معامله‌گر",
+        "price": int(base_plan["price"]) + int(bot_plan["price"]),
+        "old_price": int(base_plan["old_price"]) + int(bot_plan["old_price"]),
+        "days": int(base_plan["days"]),
+        "is_bundle": True,
+        "base_plan_id": base_plan_id,
+        "includes_bot_addon": True,
+    }

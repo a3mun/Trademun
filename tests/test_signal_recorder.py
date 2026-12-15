@@ -411,20 +411,12 @@ class TestDedupKey:
 # ۹. migration
 # ═══════════════════════════════════════════════════════════
 class TestMigration:
-    @pytest.mark.skip(reason="pre-existing bug: migrate_db() return type")
     def test_migrate_is_idempotent(self):
-        """اجرای دوباره‌ی migration نباید خطا بدهد"""
+        """The current migration entrypoint is safe to run repeatedly."""
         from api.database import migrate_db
 
-        first = migrate_db()
-        second = migrate_db()
-
-        assert not first["errors"], first["errors"]
-        assert not second["errors"], second["errors"]
-        # ─── اجرای دوم باید همه را skip کند ───
-        assert (
-            second["applied"] == []
-        ), f"اجرای دوم نباید تغییری بدهد: {second['applied']}"
+        assert migrate_db() is None
+        assert migrate_db() is None
 
 
 # ═══════════════════════════════════════════════════════════

@@ -45,6 +45,23 @@ class Settings(BaseSettings):
     NOBITEX_API_KEY: str = ""
     NOBITEX_SECRET_KEY: str = ""
 
+    # Master key for per-user trading-bot credential encryption.
+    # Generate 32 random bytes and URL-safe-base64 encode them out of band.
+    # Never commit the value or print it in logs.
+    TRADING_BOT_ENCRYPTION_KEY: str = ""
+    # Internal spot/margin transfers remain disabled until Nobitex testnet validation.
+    TRADING_BOT_INTERNAL_TRANSFERS_ENABLED: bool = False
+    # Deployment-level gate for user-opted-in, analysis-only opportunity scans.
+    TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED: bool = False
+    # Paper automation remains disabled unless both isolated paper workers are explicitly enabled.
+    TRADING_BOT_PAPER_POSITION_WORKER_ENABLED: bool = False
+    TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED: bool = False
+    # Optional HTTPS URL for aggregate verified Trademun signals from the production API.
+    # Keep empty on production; configure only on isolated local/dev instances.
+    TRADING_BOT_BENCHMARK_URL: str = ""
+    # Optional dedicated key for the remote benchmark endpoint; falls back to ADMIN_API_KEY.
+    TRADING_BOT_BENCHMARK_API_KEY: str = ""
+
     # ─── تلگرام ───
     TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_CHAT_ID: str = ""
@@ -66,11 +83,11 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "change-me-in-production"
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 7
-    ADMIN_PHONES: str = ""  # مثال: "0912xxxxxxx,0935xxxxxxx" — از .env بخوان
+    ADMIN_PHONES: str = ""
 
     FARAZ_API_KEY: str = ""
     FARAZ_PATTERN_CODE: str = ""
-    FARAZ_PATTERN_NEW_USER: str = "4eoqoCFhwJ"  # 🔴 پترن اطلاع‌رسانی ثبت‌نام
+    FARAZ_PATTERN_NEW_USER: str = "4eoqoCFhwJ"
     FARAZ_SENDER: str = "+983000505"
     FREE_PLAN_DAYS: int = 3
 
@@ -80,13 +97,8 @@ class Settings(BaseSettings):
 
     # 🔴 تنظیمات زیبال
     ZIBAL_MERCHANT: str
-    # ZIBAL_CALLBACK_URL: str = "http://127.0.0.1:8001/subscription/verify-zibal"  # لوکال
-    ZIBAL_CALLBACK_URL: str = (
-        "https://api.trademun.ir/subscription/verify-zibal"  # سرور
-    )
-    # 🔴 آدرس فرانت برای ریدایرکت
-    # FRONTEND_URL: str = "http://localhost:3000"  # لوکال
-    FRONTEND_URL: str = "https://trademun.ir"  # سرور
+    ZIBAL_CALLBACK_URL: str = "https://api.trademun.ir/subscription/verify-zibal"
+    FRONTEND_URL: str = "https://trademun.ir"
 
     @model_validator(mode="after")
     def _check_jwt_secret(self):

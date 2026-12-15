@@ -456,29 +456,7 @@ class TestBacktestServiceTz:
         assert bs._check_one(log) == "win"
 
 
-# ═══════════════════════════════════════════════════════════
-# ۵. تست live (اختیاری)
-# ═══════════════════════════════════════════════════════════
-@pytest.mark.skipif("--live" not in sys.argv, reason="با --live اجرا می‌شود")
-class TestLiveSources:
-    def test_bitpin_live_index_is_utc_and_recent(self):
-        from core.bitpin_fetcher import fetch_bitpin_candles
-
-        df = fetch_bitpin_candles("BTC-USD", "۱ ساعت")
-        assert df is not None and not df.empty
-        assert is_utc_aware(df)
-        age_min = (utc_now() - df.index[-1]).total_seconds() / 60
-        assert 0 <= age_min < 180, f"کندل آخر {age_min:.0f} دقیقه قدیمی است"
-
-    def test_wallex_live_index_is_utc_and_recent(self):
-        from core.wallex_fetcher import fetch_wallex_candles
-
-        df = fetch_wallex_candles("BTC-USD", "۱ ساعت")
-        assert df is not None and not df.empty
-        assert is_utc_aware(df)
-        age_min = (utc_now() - df.index[-1]).total_seconds() / 60
-        assert 0 <= age_min < 180, f"کندل آخر {age_min:.0f} دقیقه قدیمی است"
-
+# Live exchange timestamp smoke checks are run manually, outside deterministic CI.
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v", "--tb=short"] + sys.argv[1:]))

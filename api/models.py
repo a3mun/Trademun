@@ -13,7 +13,7 @@ api/models.py
 from datetime import datetime, timezone, date
 from typing import Optional
 from sqlmodel import Field, SQLModel
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import UniqueConstraint, event
 from datetime import datetime, timezone
 
 
@@ -108,6 +108,67 @@ class User(SQLModel, table=True):
     last_seen_at: Optional[datetime] = None  # 🔴 فیلد جدید برای آنلاین بودن
 
  
+class TradingBotCredential(SQLModel, table=True):
+    """One encrypted exchange credential per user/provider; no secret readback."""
+    __tablename__ = "trading_bot_credentials"
+    __table_args__ = (
+        UniqueConstraint("user_id", "provider", name="uq_bot_credential_user_provider"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    provider: str = Field(default="nobitex", max_length=32, index=True)
+    public_key: str = Field(max_length=512)
+    encrypted_private_key: str = Field(max_length=8192)
+    key_fingerprint: Optional[str] = Field(default=None, max_length=128)
+    permissions_json: str = Field(default="[]", max_length=512)
+    status: str = Field(default="pending", max_length=24, index=True)
+    last_verified_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=_utcnow)
+    updated_at: datetime = Field(default_factory=_utcnow)
+    revoked_at: Optional[datetime] = None
+
+
+class TradingBotWalletTransfer(SQLModel, table=True):
+    """Idempotent audit ledger for user-confirmed spot/margin transfers only."""
+    __tablename__ = "trading_bot_wallet_transfers"
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_key", name="uq_bot_wallet_transfer_user_key"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    event_key: str = Field(max_length=128)
+    currency: str = Field(max_length=16)
+    amount: str = Field(max_length=48)
+    source_wallet: str = Field(max_length=16)
+    destination_wallet: str = Field(max_length=16)
+    status: str = Field(default="pending", max_length=32, index=True)
+    error_code: Optional[str] = Field(default=None, max_length=96)
+    exchange_transfer_id: Optional[str] = Field(default=None, max_length=96)
+    source_balance_before: Optional[str] = Field(default=None, max_length=48)
+    source_balance_after: Optional[str] = Field(default=None, max_length=48)
+    destination_balance_before: Optional[str] = Field(default=None, max_length=48)
+    destination_balance_after: Optional[str] = Field(default=None, max_length=48)
+    reconciled: bool = Field(default=False, index=True)
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class TradingBotEquitySnapshot(SQLModel, table=True):
+    """Periodic read-only wallet equity snapshots for daily account-value tracking."""
+    __tablename__ = "trading_bot_equity_snapshots"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    captured_at: datetime = Field(default_factory=_utcnow, index=True)
+    tehran_date: str = Field(max_length=10, index=True)
+    spot_toman: str = Field(max_length=48)
+    margin_toman: str = Field(max_length=48)
+    total_toman: str = Field(max_length=48)
+    valuation_complete: bool = Field(default=False, index=True)
+
+
 class SiteSetting(SQLModel, table=True):
     """Small persistent key/value settings managed by administrators."""
     __tablename__ = "site_settings"
@@ -298,3 +359,116 @@ class NotificationRead(SQLModel, table=True):
     notification_id: int = Field(foreign_key="notifications.id", index=True)
     user_id: int = Field(foreign_key="users.id", index=True)
     read_at: datetime = Field(default_factory=_utcnow)
+
+class TradingBotPaperSession(SQLModel, table=True):
+    """User-isolated paper-trading account/session; never connected to live orders."""
+    __tablename__ = "trading_bot_paper_sessions"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    provider: str = Field(default="nobitex", max_length=32, index=True)
+    status: str = Field(default="active", max_length=16, index=True)
+    initial_equity: str = Field(max_length=48)
+    current_equity: str = Field(max_length=48)
+    realized_pnl: str = Field(default="0", max_length=48)
+    unrealized_pnl: str = Field(default="0", max_length=48)
+    config_json: str = Field(default="{}")
+    started_at: datetime = Field(default_factory=_utcnow, index=True)
+    stopped_at: Optional[datetime] = None
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class TradingBotPaperPosition(SQLModel, table=True):
+    """Serialized deterministic paper-engine state, scoped to its owner."""
+    __tablename__ = "trading_bot_paper_positions"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    session_id: int = Field(foreign_key="trading_bot_paper_sessions.id", index=True)
+    symbol: str = Field(max_length=32, index=True)
+    timeframe: str = Field(default="5m", max_length=16)
+    side: str = Field(max_length=8)
+    status: str = Field(default="open", max_length=16, index=True)
+    state_json: str
+    realized_pnl: str = Field(default="0", max_length=48)
+    unrealized_pnl: str = Field(default="0", max_length=48)
+    net_equity_pnl: str = Field(default="0", max_length=48)
+    opened_at: datetime = Field(default_factory=_utcnow, index=True)
+    updated_at: datetime = Field(default_factory=_utcnow)
+    closed_at: Optional[datetime] = None
+
+
+class TradingBotPaperFill(SQLModel, table=True):
+    """Immutable simulated fills; unique per position and source event."""
+    __tablename__ = "trading_bot_paper_fills"
+    __table_args__ = (
+        UniqueConstraint("position_id", "event_key", name="uq_paper_fill_position_event"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    session_id: int = Field(foreign_key="trading_bot_paper_sessions.id", index=True)
+    position_id: int = Field(foreign_key="trading_bot_paper_positions.id", index=True)
+    event_key: str = Field(max_length=180)
+    reason: str = Field(max_length=24)
+    price: str = Field(max_length=48)
+    quantity: str = Field(max_length=48)
+    fee: str = Field(max_length=48)
+    slippage: str = Field(max_length=48)
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+
+
+class TradingBotPaperEvent(SQLModel, table=True):
+    """Idempotent paper-engine event ledger, isolated by user."""
+    __tablename__ = "trading_bot_paper_events"
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_key", name="uq_paper_event_user_key"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    session_id: int = Field(foreign_key="trading_bot_paper_sessions.id", index=True)
+    position_id: Optional[int] = Field(default=None, foreign_key="trading_bot_paper_positions.id", index=True)
+    event_key: str = Field(max_length=180)
+    event_type: str = Field(max_length=32, index=True)
+    payload_json: str
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+
+
+
+
+class TradingBotPaperCostEvent(SQLModel, table=True):
+    """Append-only evidence/verified-charge ledger; never mutates paper PnL by itself."""
+    __tablename__ = "trading_bot_paper_cost_events"
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_paper_cost_user_key"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    session_id: int = Field(foreign_key="trading_bot_paper_sessions.id", index=True)
+    position_id: Optional[int] = Field(
+        default=None, foreign_key="trading_bot_paper_positions.id", index=True
+    )
+    idempotency_key: str = Field(max_length=180)
+    event_kind: str = Field(max_length=24, index=True)
+    cost_type: str = Field(max_length=32, index=True)
+    amount: Optional[str] = Field(default=None, max_length=48)
+    currency: Optional[str] = Field(default=None, max_length=16)
+    source: str = Field(max_length=64)
+    verification_reference: Optional[str] = Field(default=None, max_length=180)
+    occurred_at: Optional[datetime] = None
+    observed_at: datetime = Field(index=True)
+    evidence_json: str
+    payload_sha256: str = Field(max_length=64)
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+
+
+@event.listens_for(TradingBotPaperCostEvent, "before_update")
+def _reject_paper_cost_event_update(mapper, connection, target):
+    raise ValueError("paper_cost_events_are_immutable")
+
+
+@event.listens_for(TradingBotPaperCostEvent, "before_delete")
+def _reject_paper_cost_event_delete(mapper, connection, target):
+    raise ValueError("paper_cost_events_are_immutable")

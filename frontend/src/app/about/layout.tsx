@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 
+const title = "درباره تریدمون | تحلیل بازار و ربات معامله‌گر";
+const description = "آشنایی با تریدمون؛ پلتفرم تحلیل بازارهای مالی، پایش سیگنال‌ها و ربات معامله‌گر نوبیتکس با مدیریت ریسک و امکان بررسی معاملات آزمایشی.";
+
 export const metadata: Metadata = {
-  title: "درباره تریدمون",
-  description: "با تریدمون و ابزارهای تحلیل بازارهای رمزارز، فارکس، طلا و بورس تهران آشنا شوید؛ قیمت لحظه‌ای و امکانات عمومی بدون ورود در دسترس هستند.",
+  title,
+  description,
+  keywords: ["تریدمون", "تحلیل بازار", "ربات معامله‌گر نوبیتکس", "مدیریت ریسک", "سیگنال رمزارز"],
   alternates: { canonical: "/about" },
-  openGraph: { title: "درباره تریدمون", description: "معرفی پلتفرم تحلیل و پایش بازارهای مالی تریدمون.", url: "/about", type: "website" },
+  openGraph: { title, description, url: "/about", type: "website", locale: "fa_IR", siteName: "تریدمون" },
 };
 
 export default function AboutLayout({ children }: Readonly<{ children: React.ReactNode }>) {

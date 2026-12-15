@@ -1,0 +1,96 @@
+name: Trading bot foundation validation
+
+on:
+  push:
+    branches:
+      - feature/trading-bot-ux-account-modes-20261214
+  pull_request:
+    branches:
+      - main
+      - feature/trading-bot-ux-account-modes-20261214
+
+permissions:
+  contents: read
+
+jobs:
+  signal-analytics-tests:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:///data/trademun.db
+      ZIBAL_MERCHANT: ci-placeholder
+      JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
+      DISABLE_NOTIFICATIONS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run trading bot analytics tests
+        run: |
+          python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
+          pytest tests/test_trading_bot_signal_analytics.py tests/test_trading_bot_signal_benchmark.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_nobitex_margin_market_catalog.py tests/test_trading_bot_credential_crypto.py tests/test_nobitex_api_key_client.py tests/test_trading_bot_credentials.py tests/test_trading_bot_api.py tests/test_trading_bot_paper_engine.py tests/test_trading_bot_paper_persistence.py tests/test_trading_bot_paper_market_data.py tests/test_trading_bot_paper_api.py tests/test_trading_bot_paper_analytics.py tests/test_nobitex_wallet_valuation.py tests/test_trading_bot_equity_snapshots.py tests/test_trading_bot_provider_registry.py tests/test_trading_bot_paper_worker.py tests/test_trading_bot_paper_orderbook.py tests/test_trading_bot_paper_daily_risk.py tests/test_trading_bot_paper_costs.py tests/test_trading_bot_paper_entry.py tests/test_trading_bot_paper_close.py tests/test_trading_bot_paper_auto_worker.py tests/test_trading_bot_paper_worker_process.py tests/test_trading_bot_paper_risk.py tests/test_trading_bot_paper_risk_api.py tests/test_trading_bot_paper_entry_guard.py tests/test_trading_bot_paper_cost_ledger.py -q
+
+
+      - name: Run paper cost ledger tests
+        run: pytest tests/test_trading_bot_paper_cost_ledger.py -q
+
+  full-backend-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      DATABASE_URL: sqlite:///data/trademun.db
+      ZIBAL_MERCHANT: ci-placeholder
+      JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
+      DISABLE_NOTIFICATIONS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run complete tracked backend test suite
+        run: |
+          python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
+          pytest tests/ -q -rs
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Lint trading bot panel
+        working-directory: frontend
+        run: npx eslint src/components/trading-bot/TradingBotPanel.tsx src/components/trading-bot/NobitexOpportunityPreferences.tsx
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: https://api.example.invalid
+        run: npm run build
+
+  deployment-audit-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate read-only deployment audit script syntax
+        run: bash -n scripts/deploy_audit.sh

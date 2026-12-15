@@ -11,7 +11,7 @@ from datetime import datetime, timezone, timedelta
 from sqlmodel import Session, select
 
 from api.models import Subscription, User
-from api.plans import PLANS
+from api.plans import BOT_ADDON_PLAN_ID, BOT_BUNDLE_PLAN_MAP, PLANS
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +71,8 @@ def sync_subscription_status(
 
     active = [
         s for s in rows
-        if s.status == "active"
+        if s.plan != BOT_ADDON_PLAN_ID
+        and s.status == "active"
         and (_utc(s.start_date) is None or _utc(s.start_date) <= now)
         and (_utc(s.end_date) is None or _utc(s.end_date) > now)
     ]
@@ -79,7 +80,8 @@ def sync_subscription_status(
     if not active:
         recoverable_expired = [
             s for s in rows
-            if s.status == "expired"
+            if s.plan != BOT_ADDON_PLAN_ID
+            and s.status == "expired"
             and (_utc(s.start_date) is None or _utc(s.start_date) <= now)
             and _utc(s.end_date) is not None
             and _utc(s.end_date) > now
@@ -98,7 +100,8 @@ def sync_subscription_status(
         else:
             due_reserved = [
                 s for s in rows
-                if s.status == "reserved"
+                if s.plan != BOT_ADDON_PLAN_ID
+                and s.status == "reserved"
                 and (_utc(s.start_date) is None or _utc(s.start_date) <= now)
                 and (_utc(s.end_date) is None or _utc(s.end_date) > now)
             ]
@@ -108,6 +111,18 @@ def sync_subscription_status(
                 )
                 due_reserved[0].status = "active"
                 changed = True
+
+    due_bot_reserved = [
+        sub for sub in rows
+        if sub.plan == BOT_ADDON_PLAN_ID
+        and sub.status == "reserved"
+        and (_utc(sub.start_date) is None or _utc(sub.start_date) <= now)
+        and (_utc(sub.end_date) is None or _utc(sub.end_date) > now)
+    ]
+    if due_bot_reserved:
+        due_bot_reserved.sort(key=lambda sub: (_utc(sub.start_date) or now, sub.id or 0))
+        due_bot_reserved[0].status = "active"
+        changed = True
 
     if changed:
         session.add_all(rows)
@@ -129,12 +144,146 @@ def get_current_paid_subscription(
     ).all()
     candidates = [
         sub for sub in rows
-        if sub.plan != "free"
+        if sub.plan not in {"free", BOT_ADDON_PLAN_ID}
         and sub.end_date is not None
         and (_utc(sub.start_date) is None or _utc(sub.start_date) <= now)
         and _utc(sub.end_date) > now
     ]
     return max(candidates, key=lambda sub: _utc(sub.end_date)) if candidates else None
+
+
+def get_current_bot_subscription(
+    session: Session,
+    user_id: int,
+    now: datetime | None = None,
+    *,
+    commit: bool = False,
+) -> Subscription | None:
+    """Return the active bot add-on entitlement, independent of base-plan expiry."""
+    now = _utc(now or datetime.now(timezone.utc))
+    rows = session.exec(
+        select(Subscription)
+        .where(Subscription.user_id == user_id)
+        .where(Subscription.plan == BOT_ADDON_PLAN_ID)
+        .where(Subscription.status.in_(["active", "reserved"]))
+        .order_by(Subscription.start_date.asc(), Subscription.created_at.asc())
+    ).all()
+    changed = False
+    for sub in rows:
+        start = _utc(sub.start_date)
+        end = _utc(sub.end_date)
+        if sub.status == "active" and start is not None and start > now:
+            sub.status = "reserved"
+            changed = True
+        elif sub.status == "active" and (end is None or end <= now):
+            sub.status = "expired"
+            changed = True
+
+    active = [
+        sub for sub in rows
+        if sub.status == "active"
+        and sub.end_date is not None
+        and (_utc(sub.start_date) is None or _utc(sub.start_date) <= now)
+        and _utc(sub.end_date) > now
+    ]
+    current = max(active, key=lambda sub: _utc(sub.end_date)) if active else None
+    if current is None:
+        due = [
+            sub for sub in rows
+            if sub.status == "reserved"
+            and sub.end_date is not None
+            and (_utc(sub.start_date) is None or _utc(sub.start_date) <= now)
+            and _utc(sub.end_date) > now
+        ]
+        if due:
+            due.sort(key=lambda sub: (_utc(sub.start_date) or now, sub.id or 0))
+            current = due[0]
+            current.status = "active"
+            changed = True
+
+    if changed:
+        session.flush()
+        if commit:
+            session.commit()
+    return current
+
+
+def activate_or_reserve_bot_subscription(
+    session: Session,
+    user_id: int,
+    *,
+    days: int | None = None,
+) -> dict:
+    """Activate or queue bot access for the selected term; a valid base subscription is required."""
+    plan_info = PLANS[BOT_ADDON_PLAN_ID]
+    user = session.exec(
+        select(User).where(User.id == user_id).with_for_update()
+    ).first()
+    if not user:
+        return {"ok": False, "error": "کاربر یافت نشد", "reason": "user_not_found"}
+
+    now = datetime.now(timezone.utc)
+    sync_subscription_status(session, user_id, now)
+    if get_current_paid_subscription(session, user_id, now) is None:
+        return {
+            "ok": False,
+            "error": "برای فعال‌سازی یا تمدید ربات، اشتراک حرفه‌ای فعال لازم است.",
+            "reason": "base_subscription_required",
+        }
+
+    rows = session.exec(
+        select(Subscription)
+        .where(Subscription.user_id == user_id)
+        .where(Subscription.plan == BOT_ADDON_PLAN_ID)
+        .order_by(Subscription.start_date.asc(), Subscription.created_at.asc())
+    ).all()
+    existing_reserved = next(
+        (
+            sub for sub in rows
+            if sub.status == "reserved"
+            and (_utc(sub.end_date) is None or _utc(sub.end_date) > now)
+        ),
+        None,
+    )
+    if existing_reserved:
+        return {
+            "ok": False,
+            "error": "تمدید ربات از قبل ثبت شده است.",
+            "reason": "bot_subscription_already_reserved",
+        }
+
+    current = get_current_bot_subscription(session, user_id, now)
+    is_reserved = current is not None
+    start = _utc(current.end_date) if current is not None else now
+    # Bot access is always a separate 30-day entitlement, regardless of the base plan term.
+    plan_days = 30
+    new_end = (start + timedelta(days=plan_days)).replace(
+        hour=23, minute=59, second=59, microsecond=0
+    )
+    if (new_end - now).total_seconds() > 365 * 86400:
+        return {
+            "ok": False,
+            "error": "مدت دسترسی ربات نمی‌تواند بیش از یک سال تمدید شود.",
+            "reason": "bot_subscription_365_limit",
+        }
+
+    new_sub = Subscription(
+        user_id=user_id,
+        plan=BOT_ADDON_PLAN_ID,
+        start_date=start,
+        end_date=new_end,
+        status="reserved" if is_reserved else "active",
+    )
+    session.add(new_sub)
+    session.flush()
+    return {
+        "ok": True,
+        "new_sub_end": new_end,
+        "is_reserved": is_reserved,
+        "plan_info": plan_info,
+        "subscription_id": new_sub.id,
+    }
+
 
 def activate_or_reserve_subscription(
     session: Session,
@@ -154,6 +303,33 @@ def activate_or_reserve_subscription(
     plan_info = PLANS.get(plan)
     if not plan_info:
         return {"ok": False, "error": "پلن نامعتبر است", "reason": "invalid_plan"}
+    if plan in BOT_BUNDLE_PLAN_MAP:
+        if get_current_paid_subscription(session, user_id) is not None:
+            return {
+                "ok": False,
+                "error": "برای افزودن ربات به اشتراک فعال، گزینه دسترسی دمو را جداگانه انتخاب کنید.",
+                "reason": "bundle_requires_new_base_subscription",
+            }
+        base_plan_id = BOT_BUNDLE_PLAN_MAP[plan]
+        base_activation = activate_or_reserve_subscription(session, user_id, base_plan_id)
+        if not base_activation.get("ok"):
+            return base_activation
+        bot_activation = activate_or_reserve_bot_subscription(session, user_id)
+        if not bot_activation.get("ok"):
+            session.rollback()
+            return bot_activation
+        return {
+            "ok": True,
+            "new_sub_end": base_activation.get("new_sub_end"),
+            "is_reserved": bool(base_activation.get("is_reserved")),
+            "plan_info": plan_info,
+            "subscription_id": base_activation.get("subscription_id"),
+            "bot_subscription_id": bot_activation.get("subscription_id"),
+            "bot_subscription_end": bot_activation.get("new_sub_end"),
+            "bot_is_reserved": bool(bot_activation.get("is_reserved")),
+        }
+    if plan == BOT_ADDON_PLAN_ID:
+        return activate_or_reserve_bot_subscription(session, user_id)
 
     # Serialize concurrent approvals for the same account on PostgreSQL.
     user = session.exec(
@@ -174,7 +350,8 @@ def activate_or_reserve_subscription(
     existing_reserved = next(
         (
             s for s in rows
-            if s.status == "reserved"
+            if s.plan != BOT_ADDON_PLAN_ID
+            and s.status == "reserved"
             and (_utc(s.end_date) is None or _utc(s.end_date) > now)
         ),
         None,

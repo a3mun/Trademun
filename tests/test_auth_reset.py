@@ -43,9 +43,13 @@ def client():
 @pytest.fixture
 def seeded():
     with Session(engine) as session:
+        # Fixed UTC timestamps keep SQLite comparisons deterministic on Windows
+        # and Linux; the endpoint's count-confirmation behavior is unchanged.
+        fixed_timestamp = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
         for i in range(3):
             session.add(
                 SignalLog(
+                    timestamp=fixed_timestamp,
                     ticker=f"TST{i}-USD",
                     name=f"Test {i}",
                     signal="LONG",
@@ -62,10 +66,10 @@ def seeded():
 
 
 def reset_params(expected_count: int) -> dict[str, str | int]:
-    end_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    # Keep the test range fixed and safely after the seeded fixture timestamp.
     return {
         "start_at": "2026-12-02T00:00:00Z",
-        "end_at": end_at,
+        "end_at": "2026-12-11T00:00:00Z",
         "expected_count": expected_count,
     }
 

@@ -131,13 +131,14 @@ Trademun has been independently designed and developed by **Mohammad Mahdi Mazin
 - Improved the layout of alerts and popular symbols.
 - Continued responsive refinements across mobile and desktop layouts.
 
-### Phase 2 — Trader bot (planned next phase)
+### Phase 2 — Trader bot (in development)
 
-- This is the next planned product-development phase.
-- Secure Nobitex API integration and a dedicated bot dashboard will be designed after the main branch is stabilized.
-- Access controls, explicit user confirmation, and risk-management rules will be defined and validated before any order execution is considered.
+- A dedicated Nobitex dashboard and encrypted, user-scoped API credential flow have been implemented on the development branch.
+- The current release candidate is limited to read-only account access and **Paper Trading**: opportunity screening, risk-based sizing, depth-aware simulated fills, stop-loss and staged take-profits, manual/partial simulated closes, daily-loss controls, and opt-in automatic simulated entries.
+- Automated Paper workers are disabled by default and require explicit environment and per-user opt-in.
+- The implementation is undergoing local acceptance testing and security review before any release decision.
 
-**Trading bot status:** Development has not started and the feature is not available. No trading API connection or live order execution is active. The capability will only be announced after implementation, testing, and an explicit release.
+**Trading bot status:** In development; not yet released or enabled in Production. The current implementation does not submit live trading orders, withdrawals, or user-facing funds transfers. Paper results are simulations and do not predict live execution or returns.
 
 The development approach combines product thinking and human technical ownership with AI-assisted research, implementation, review, testing, debugging, and iteration. AI tools support the workflow; product decisions, validation, and responsibility for delivery remain human-led.
 

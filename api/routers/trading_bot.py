@@ -1,0 +1,2475 @@
+"""Authenticated user endpoints for secure Nobitex connection management."""
+from __future__ import annotations
+
+import logging
+import json
+
+import requests
+import requests
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
+from typing import Any, Literal
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from sqlmodel import Session
+
+from api.auth import get_current_user
+from api.config import settings
+from api.database import get_session
+from api.deps import rate_limit, rate_limit_for, require_admin
+from api.models import User
+from services.nobitex_api_key_client import NobitexApiKeyError, NobitexTransferOutcomeUnknown
+from services.trading_bot_credential_crypto import CredentialEncryptionError
+from services.nobitex_margin_market_catalog import (
+    NobitexMarketDataError,
+    fetch_public_margin_market_catalog,
+)
+from services.nobitex_wallet_valuation import value_wallet_snapshot
+from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
+from services.trading_bot_credentials import (
+    TradingBotCredentialError,
+    credential_status,
+    get_nobitex_credential,
+    mark_nobitex_verified,
+    register_nobitex_credential,
+    revoke_nobitex_credential,
+)
+from services.trading_bot_provider_registry import build_exchange_client_for_user
+from services.trading_bot_paper_daily_risk import (
+    PaperDailyRiskError,
+    read_daily_paper_baseline,
+)
+from services.trading_bot_paper_costs import (
+    PaperExecutionCostError,
+    validate_paper_execution_costs,
+)
+from services.trading_bot_paper_entry import (
+    PaperEntryError,
+    create_confirmed_paper_entry,
+)
+from services.trading_bot_paper_close import (
+    PaperCloseError,
+    close_paper_position_manually,
+)
+from services.trading_bot_paper_entry_guard import PaperEntryGuardError
+from services.trading_bot_paper_engine import PaperTradeError
+from services.trading_bot_paper_orderbook import PaperOrderBookError
+from services.subscription_service import get_current_bot_subscription, sync_subscription_status
+from services.trading_bot_opportunity_preferences import (
+    MAX_CUSTOM_SYMBOLS,
+    MAX_SELECTED_SYMBOLS,
+    REQUIRED_SYMBOLS,
+    OpportunityPreferencesError,
+    available_nobitex_margin_symbols,
+    default_opportunity_preferences,
+    filter_candidate_directions,
+    validate_opportunity_preferences,
+)
+
+logger = logging.getLogger(__name__)
+
+
+def require_bot_subscription(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> User:
+    """Require the independent bot add-on entitlement; base-plan expiry does not revoke it."""
+    if user.is_admin:
+        return user
+    if sync_subscription_status(session, user.id):
+        session.commit()
+    if get_current_bot_subscription(session, user.id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="trading_bot_addon_required",
+        )
+    return user
+
+
+router = APIRouter(
+    prefix="/trading-bot",
+    tags=["Trading Bot"],
+    dependencies=[Depends(require_bot_subscription)],
+)
+
+
+class NobitexConnectionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    public_key: str = Field(min_length=4, max_length=512)
+    private_key: SecretStr
+    permissions: list[str] = Field(default_factory=lambda: ["READ"], max_length=2)
+
+
+class NobitexWalletTransferRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    currency: str = Field(default="usdt", min_length=2, max_length=16)
+    amount: str = Field(min_length=1, max_length=48, pattern=r"^\d{1,16}(\.\d{1,8})?$")
+    source_wallet: Literal["spot", "margin"]
+    destination_wallet: Literal["spot", "margin"]
+    idempotency_key: str = Field(min_length=16, max_length=128)
+    confirmed: bool = False
+    confirmation_phrase: str = Field(default="", max_length=32)
+
+
+def _safe_wallet_value(value: Any) -> str | None:
+    if value is None:
+        return None
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if not number.is_finite():
+        return None
+    return format(number, "f")
+
+
+def _wallet_snapshot(payload: dict[str, Any], wallet_type: str) -> list[dict[str, Any]]:
+    wallets = payload.get("wallets")
+    if not isinstance(wallets, list):
+        raise TradingBotCredentialError("wallet_response_unavailable")
+    result = []
+    for wallet in wallets:
+        if not isinstance(wallet, dict):
+            continue
+        currency = str(wallet.get("currency") or "").strip().lower()
+        if not currency or len(currency) > 16:
+            continue
+        result.append({
+            "currency": currency,
+            "type": wallet_type,
+            "active_balance": _safe_wallet_value(wallet.get("activeBalance")),
+            "blocked_balance": _safe_wallet_value(wallet.get("blockedBalance")),
+            "total_balance": _safe_wallet_value(wallet.get("balance")),
+        })
+    return result
+
+
+def _margin_market_catalog_for_user(session: Session, user_id: int) -> dict[str, Any]:
+    """Load the public Nobitex margin-market list for demo screening.
+
+    Paper simulation is virtual: market discovery must not depend on the user's
+    wallet, personal delegation capacity, or private-pool entitlements. Those
+    account-specific checks belong to a future live-order path only.
+    """
+    del session, user_id
+    try:
+        with requests.Session() as public_session:
+            return fetch_public_margin_market_catalog(
+                session=public_session,
+                cache_key="public",
+            )
+    except NobitexMarketDataError:
+        raise
+    except Exception as exc:
+        raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
+
+def _raise_credential_error(exc: Exception) -> None:
+    code = str(exc)
+    if code in {
+        "nobitex_not_connected",
+        "invalid_permissions",
+        "read_permission_required",
+        "unsupported_permission_requested",
+        "invalid_public_key",
+        "private_key_required",
+        "nobitex_private_key_missing",
+        "nobitex_private_key_invalid",
+        "nobitex_ed25519_private_key_must_be_32_bytes",
+    }:
+        raise HTTPException(status_code=400, detail=code) from None
+    if code == "trading_bot_encryption_key_not_configured":
+        raise HTTPException(
+            status_code=503, detail="credential_encryption_not_configured"
+        ) from None
+    if isinstance(exc, CredentialEncryptionError):
+        raise HTTPException(status_code=503, detail="credential_encryption_unavailable") from None
+    if isinstance(exc, NobitexApiKeyError):
+        raise HTTPException(status_code=502, detail=code) from None
+    if isinstance(exc, TradingBotCredentialError):
+        raise HTTPException(status_code=502, detail=code) from None
+    raise HTTPException(status_code=502, detail="nobitex_connection_failed") from None
+
+
+@router.get("/connection")
+def get_connection_status(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = get_nobitex_credential(session, user_id=user.id)
+    return {"ok": True, "connection": credential_status(row)}
+
+
+@router.put("/connection")
+def connect_nobitex(
+    body: NobitexConnectionRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_credential_write_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_credential_write_user:{user.id}", limit=4, window_sec=3600)
+    try:
+        connection = register_nobitex_credential(
+            session,
+            user_id=user.id,
+            public_key=body.public_key,
+            private_key=body.private_key.get_secret_value(),
+            permissions=body.permissions,
+        )
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except Exception:
+        # Do not log request bodies or exception text: the request contains a private key.
+        logger.error("[TradingBot] Nobitex credential registration failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=500, detail="credential_registration_failed") from None
+    return {"ok": True, "connection": connection}
+
+
+@router.get("/account/wallets")
+def get_wallet_snapshot(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    # Two private wallet-list requests per refresh; stay below Nobitex's
+    # documented per-account wallet-list rate limit.
+    rate_limit_for(request, "trading_bot_wallets_ip", limit=12, window_sec=120)
+    rate_limit(f"trading_bot_wallets_user:{user.id}", limit=8, window_sec=120)
+    try:
+        client = build_exchange_client_for_user(session, user_id=user.id)
+        spot_payload = client.list_wallets("spot")
+        margin_payload = client.list_wallets("margin")
+        raw_wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
+        wallets, wallet_totals_toman = value_wallet_snapshot(raw_wallets)
+        mark_nobitex_verified(session, user_id=user.id)
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except Exception:
+        logger.error("[TradingBot] Nobitex wallet snapshot failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=502, detail="wallet_snapshot_unavailable") from None
+    account_value_change = record_wallet_equity_snapshot(
+        session,
+        user_id=user.id,
+        totals=wallet_totals_toman,
+    )
+    return {
+        "ok": True,
+        "provider": "nobitex",
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "wallets": wallets,
+        "wallet_totals_toman": wallet_totals_toman,
+        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("spot_usdt", "margin_usdt", "total_usdt", "spot_active_usdt", "margin_active_usdt", "total_active_usdt", "margin_usdt_valuation_complete", "usdt_valuation_complete")},
+        "account_value_change_today": account_value_change,
+        "minimum_visible_value_toman": "1000",
+    }
+
+
+@router.get("/account/positions")
+def get_active_margin_positions(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return the authenticated user's active margin positions (read-only)."""
+    rate_limit_for(request, "trading_bot_positions_ip", limit=12, window_sec=3600)
+    rate_limit(f"trading_bot_positions_user:{user.id}", limit=6, window_sec=60)
+    try:
+        client = build_exchange_client_for_user(session, user_id=user.id)
+        payload = client.list_positions()
+        positions = payload.get("positions")
+        if not isinstance(positions, list):
+            raise TradingBotCredentialError("position_response_unavailable")
+        safe_fields = (
+            "id", "srcCurrency", "dstCurrency", "side", "status", "marginType",
+            "collateral", "leverage", "openedAt", "liquidationPrice", "entryPrice",
+            "delegatedAmount", "liability", "totalAsset", "marginRatio",
+            "unrealizedPNL", "unrealizedPNLPercent", "expirationDate",
+            "extensionFee", "markPrice",
+        )
+        normalized = []
+        for item in positions:
+            if not isinstance(item, dict):
+                continue
+            row = {key: item.get(key) for key in safe_fields if key in item}
+            row["id"] = str(row.get("id") or "")
+            row["srcCurrency"] = str(row.get("srcCurrency") or "").upper()
+            row["dstCurrency"] = str(row.get("dstCurrency") or "").upper()
+            row["side"] = str(row.get("side") or "").lower()
+            row["status"] = str(row.get("status") or "")
+            for key in (
+                "collateral", "leverage", "liquidationPrice", "entryPrice",
+                "delegatedAmount", "liability", "totalAsset", "marginRatio",
+                "unrealizedPNL", "unrealizedPNLPercent", "extensionFee", "markPrice",
+            ):
+                if key in row:
+                    row[key] = _safe_wallet_value(row[key])
+            normalized.append(row)
+        mark_nobitex_verified(session, user_id=user.id)
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except Exception:
+        logger.error("[TradingBot] Active position read failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=502, detail="position_snapshot_unavailable") from None
+    return {
+        "ok": True,
+        "provider": "nobitex",
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "positions": normalized,
+        "has_next": bool(payload.get("hasNext", False)),
+        "execution_authorized": False,
+    }
+
+
+@router.get("/account/transfers")
+def get_wallet_transfer_history(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return only this user's internal spot/margin transfer audit records."""
+    rate_limit_for(request, "trading_bot_transfer_history_ip", limit=12, window_sec=3600)
+    rate_limit(f"trading_bot_transfer_history_user:{user.id}", limit=6, window_sec=60)
+    rows = session.exec(
+        _select(TradingBotWalletTransfer)
+        .where(TradingBotWalletTransfer.user_id == user.id)
+        .order_by(TradingBotWalletTransfer.id.desc())
+        .limit(50)
+    ).all()
+    return {
+        "ok": True,
+        "enabled": settings.TRADING_BOT_INTERNAL_TRANSFERS_ENABLED is True,
+        "transfers": [{
+            "id": row.id,
+            "currency": row.currency.upper(),
+            "amount": row.amount,
+            "source_wallet": row.source_wallet,
+            "destination_wallet": row.destination_wallet,
+            "status": row.status,
+            "error_code": row.error_code,
+            "exchange_transfer_id": row.exchange_transfer_id,
+            "reconciled": row.reconciled,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        } for row in rows],
+    }
+
+
+@router.post("/account/transfers")
+def create_internal_wallet_transfer(
+    body: NobitexWalletTransferRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Execute one explicitly confirmed, idempotent USDT transfer between own wallets."""
+    rate_limit_for(request, "trading_bot_transfer_ip", limit=3, window_sec=3600)
+    rate_limit(f"trading_bot_transfer_user:{user.id}", limit=2, window_sec=3600)
+
+    if settings.TRADING_BOT_INTERNAL_TRANSFERS_ENABLED is not True:
+        raise HTTPException(status_code=503, detail="internal_wallet_transfers_not_enabled")
+    if body.confirmed is not True or body.confirmation_phrase != "انتقال داخلی":
+        raise HTTPException(status_code=422, detail="explicit_transfer_confirmation_required")
+    if body.currency.strip().lower() != "usdt":
+        raise HTTPException(status_code=422, detail="only_usdt_internal_transfer_supported")
+    if body.source_wallet == body.destination_wallet:
+        raise HTTPException(status_code=422, detail="same_wallet_transfer_not_allowed")
+    if not all(char.isalnum() or char in "-_." for char in body.idempotency_key):
+        raise HTTPException(status_code=422, detail="invalid_idempotency_key")
+    try:
+        amount = Decimal(body.amount)
+    except (InvalidOperation, TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="invalid_transfer_amount") from None
+    if not amount.is_finite() or amount <= 0:
+        raise HTTPException(status_code=422, detail="invalid_transfer_amount")
+    normalized_amount = format(amount.normalize(), "f")
+
+    existing = session.exec(
+        _select(TradingBotWalletTransfer).where(
+            TradingBotWalletTransfer.user_id == user.id,
+            TradingBotWalletTransfer.event_key == body.idempotency_key,
+        )
+    ).first()
+    if existing is not None:
+        if (
+            existing.currency != "usdt"
+            or existing.amount != normalized_amount
+            or existing.source_wallet != body.source_wallet
+            or existing.destination_wallet != body.destination_wallet
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="idempotency_key_reused_with_different_request",
+            )
+        if existing.status == "completed":
+            return {
+                "ok": True,
+                "duplicate": True,
+                "transfer": {
+                    "id": existing.id,
+                    "status": existing.status,
+                    "currency": existing.currency.upper(),
+                    "amount": existing.amount,
+                    "source_wallet": existing.source_wallet,
+                    "destination_wallet": existing.destination_wallet,
+                    "exchange_transfer_id": existing.exchange_transfer_id,
+                    "reconciled": existing.reconciled,
+                },
+            }
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_requires_reconciliation",
+                "status": existing.status,
+                "transfer_id": existing.id,
+                "error_code": existing.error_code,
+                "retry_allowed": False,
+            },
+        )
+
+    # Serialize transfer creation per user on databases supporting row locks.
+    session.exec(
+        _select(User).where(User.id == user.id).with_for_update()
+    ).first()
+    raced_existing = session.exec(
+        _select(TradingBotWalletTransfer).where(
+            TradingBotWalletTransfer.user_id == user.id,
+            TradingBotWalletTransfer.event_key == body.idempotency_key,
+        )
+    ).first()
+    if raced_existing is not None:
+        if (
+            raced_existing.currency != "usdt"
+            or raced_existing.amount != normalized_amount
+            or raced_existing.source_wallet != body.source_wallet
+            or raced_existing.destination_wallet != body.destination_wallet
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="idempotency_key_reused_with_different_request",
+            )
+        if raced_existing.status == "completed":
+            return {
+                "ok": True,
+                "duplicate": True,
+                "transfer": {
+                    "id": raced_existing.id,
+                    "status": raced_existing.status,
+                    "currency": raced_existing.currency.upper(),
+                    "amount": raced_existing.amount,
+                    "source_wallet": raced_existing.source_wallet,
+                    "destination_wallet": raced_existing.destination_wallet,
+                    "exchange_transfer_id": raced_existing.exchange_transfer_id,
+                    "reconciled": raced_existing.reconciled,
+                },
+            }
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_requires_reconciliation",
+                "status": raced_existing.status,
+                "transfer_id": raced_existing.id,
+                "error_code": raced_existing.error_code,
+                "retry_allowed": False,
+            },
+        )
+    unresolved = session.exec(
+        _select(TradingBotWalletTransfer)
+        .where(
+            TradingBotWalletTransfer.user_id == user.id,
+            TradingBotWalletTransfer.status.in_(["pending", "unknown"]),
+        )
+        .order_by(TradingBotWalletTransfer.id.desc())
+        .limit(1)
+    ).first()
+    if unresolved is not None:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_requires_reconciliation",
+                "status": unresolved.status,
+                "transfer_id": unresolved.id,
+                "error_code": unresolved.error_code,
+                "retry_allowed": False,
+            },
+        )
+
+    row = TradingBotWalletTransfer(
+        user_id=user.id,
+        event_key=body.idempotency_key,
+        currency="usdt",
+        amount=normalized_amount,
+        source_wallet=body.source_wallet,
+        destination_wallet=body.destination_wallet,
+        status="pending",
+        reconciled=False,
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+
+    try:
+        client = build_exchange_client_for_user(session, user_id=user.id)
+        exchange_result = client.transfer_between_wallets(
+            currency="usdt",
+            amount=normalized_amount,
+            source=body.source_wallet,
+            destination=body.destination_wallet,
+            confirmed=True,
+        )
+    except NobitexTransferOutcomeUnknown as exc:
+        row.status = "unknown"
+        row.error_code = str(exc)[:96]
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_outcome_unknown_reconcile_before_retry",
+                "transfer_id": row.id,
+                "retry_allowed": False,
+            },
+        ) from None
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        row.status = "failed"
+        row.error_code = str(exc)[:96]
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        _raise_credential_error(exc)
+    except Exception:
+        row.status = "unknown"
+        row.error_code = "transfer_outcome_unknown_reconcile_before_retry"
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        logger.error(
+            "[TradingBot] Internal transfer outcome unknown (user_id=%s, transfer_id=%s)",
+            user.id, row.id,
+        )
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "transfer_outcome_unknown_reconcile_before_retry",
+                "transfer_id": row.id,
+                "retry_allowed": False,
+            },
+        ) from None
+
+    exchange_id = exchange_result.get("id", exchange_result.get("transferId"))
+    row.status = "completed"
+    row.error_code = None
+    row.exchange_transfer_id = (
+        str(exchange_id)[:96] if exchange_id is not None else None
+    )
+    row.updated_at = datetime.now(timezone.utc)
+    session.add(row)
+    session.commit()
+    mark_nobitex_verified(session, user_id=user.id)
+    return {
+        "ok": True,
+        "duplicate": False,
+        "transfer": {
+            "id": row.id,
+            "status": row.status,
+            "currency": row.currency.upper(),
+            "amount": row.amount,
+            "source_wallet": row.source_wallet,
+            "destination_wallet": row.destination_wallet,
+            "exchange_transfer_id": row.exchange_transfer_id,
+            "reconciled": row.reconciled,
+            "reconciliation_required": True,
+        },
+    }
+
+
+@router.get("/account/margin-markets")
+def get_margin_market_capabilities(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return public USDT margin markets for paper mode; no personal delegation gate is applied."""
+    rate_limit_for(request, "trading_bot_margin_markets_ip", limit=6, window_sec=3600)
+    rate_limit(f"trading_bot_margin_markets_user:{user.id}", limit=1, window_sec=60)
+
+    try:
+        catalog = _margin_market_catalog_for_user(session, user.id)
+        market_rows = catalog.get("markets")
+        if not isinstance(market_rows, list):
+            raise NobitexMarketDataError("nobitex_market_metadata_unavailable")
+        by_symbol = {
+            str(row.get("symbol") or "").upper(): row
+            for row in market_rows
+            if isinstance(row, dict) and row.get("symbol")
+        }
+        supported = available_nobitex_margin_symbols(catalog)
+        result = []
+        for item in supported:
+            symbol = item["symbol"]
+            public_market = by_symbol.get(symbol)
+            if public_market is None:
+                continue
+            result.append({
+                **public_market,
+                "symbol": symbol,
+                "market_supported": True,
+                # Personal delegation is not a paper-mode gate; live execution is separate.
+                "user_delegation_verified": False,
+                "user_tradeable": None,
+                "user_tradeable_sides": [],
+                "user_max_leverage_by_side": {"buy": None, "sell": None},
+                "delegation_status": "not_required_for_paper",
+                "execution_authorized": False,
+            })
+    except (NobitexMarketDataError, OpportunityPreferencesError):
+        raise HTTPException(status_code=502, detail="margin_market_catalog_unavailable") from None
+    except Exception:
+        logger.error("[TradingBot] Margin market catalog read failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=502, detail="margin_market_capabilities_unavailable") from None
+
+    return {
+        "ok": True,
+        "provider": "nobitex",
+        "quote_currency": catalog.get("quote_currency", "USDT"),
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "markets": result,
+        "pools": catalog.get("pools", []),
+        "pools_count": catalog.get("pools_count", 0),
+        "active_pools_count": catalog.get("active_pools_count", 0),
+        "pool_snapshot_available": bool(catalog.get("pools")),
+        "account_limits_checked_at_entry": False,
+        "account_delegation_required_for_paper": False,
+        "execution_authorized": False,
+    }
+
+
+@router.delete("/connection")
+def disconnect_nobitex(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_credential_revoke_ip", limit=10, window_sec=3600)
+    try:
+        connection = revoke_nobitex_credential(session, user_id=user.id)
+    except Exception:
+        logger.error("[TradingBot] Nobitex credential revocation failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=500, detail="credential_revocation_failed") from None
+    return {"ok": True, "connection": connection}
+
+
+# ── Paper Trading session controls (simulation only; no exchange order path) ──
+
+from sqlmodel import select as _select
+from api.models import TradingBotPaperFill, TradingBotPaperSession, TradingBotPaperPosition, TradingBotPaperEvent, TradingBotWalletTransfer, TradingBotPaperCostEvent
+from services.trading_bot_paper_cost_ledger import list_user_paper_cost_events
+from services.trading_bot_paper_persistence import (
+    PaperPersistenceError,
+    create_paper_session,
+    list_user_paper_positions,
+    stop_paper_session,
+)
+from services.trading_bot_paper_analytics import build_paper_performance_report
+from services.trading_bot_paper_risk import (
+    PaperRiskError,
+    calculate_paper_position_size,
+    validate_paper_risk_settings,
+)
+
+
+def _record_paper_api_event(
+    db: Session,
+    *,
+    user_id: int,
+    event_type: str,
+    payload: dict[str, Any],
+    session_id: int | None = None,
+) -> None:
+    """Best-effort audit for paper lifecycle, configuration and rejected actions; never stores secrets."""
+    try:
+        db.rollback()
+        if session_id is not None:
+            active = db.exec(
+                _select(TradingBotPaperSession).where(
+                    TradingBotPaperSession.id == session_id,
+                    TradingBotPaperSession.user_id == user_id,
+                ).limit(1)
+            ).first()
+        else:
+            active = db.exec(
+                _select(TradingBotPaperSession).where(
+                    TradingBotPaperSession.user_id == user_id,
+                    TradingBotPaperSession.status == "active",
+                ).limit(1)
+            ).first()
+        if active is None:
+            return
+        now = datetime.now(timezone.utc)
+        event_key = f"api-audit:{event_type}:{active.id}:{uuid4().hex}"
+        db.add(TradingBotPaperEvent(
+            user_id=user_id,
+            session_id=active.id,
+            position_id=None,
+            event_key=event_key,
+            event_type=event_type,
+            payload_json=json.dumps(payload, separators=(",", ":"), sort_keys=True),
+            created_at=now,
+        ))
+        db.commit()
+    except Exception as audit_exc:
+        db.rollback()
+        logger.error(
+            "[TradingBot] Paper API audit write failed (user_id=%s, event_type=%s, error=%s)",
+            user_id, event_type, type(audit_exc).__name__,
+        )
+
+
+class PaperOpportunityPreferencesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbols: list[str] = Field(min_length=1, max_length=10)
+    timeframes: list[str] = Field(min_length=1, max_length=6)
+    direction: Literal["long", "short", "both"] = "both"
+
+class PaperOpportunityScanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool
+
+
+class PaperAccountModeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["paper", "main"]
+
+
+class PaperSessionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    initial_equity: str | None = Field(default=None, min_length=1, max_length=19, pattern=r"^\d{1,12}(\.\d{1,6})?$")
+    initial_equity_mode: Literal["fixed", "wallet_pct"] = "fixed"
+    wallet_percentage: str | None = Field(default=None, min_length=1, max_length=8, pattern=r"^\d{1,3}(\.\d{1,4})?$")
+    equity_currency: str = Field(default="USDT", pattern="^USDT$")
+
+
+class PaperCloseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    idempotency_key: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
+
+
+class PaperAutoEntryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool
+
+
+class PaperKillSwitchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool
+
+
+class PaperEntryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_symbol: str = Field(min_length=6, max_length=24, pattern=r"^[A-Z0-9_]{2,20}USDT$")
+    timeframe: str = Field(pattern=r"^(۱ دقیقه|۵ دقیقه|۱۵ دقیقه|۳۰ دقیقه|۱ ساعت|روزانه)$")
+    leverage: int = Field(ge=1, le=10)
+    idempotency_key: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
+
+
+class PaperExecutionCostRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fee_rate: str = Field(min_length=1, max_length=16, pattern=r"^\d{1,2}(\.\d{1,8})?$")
+    exit_slippage_rate: str = Field(min_length=1, max_length=16, pattern=r"^\d{1,2}(\.\d{1,8})?$")
+
+
+class PaperRiskSettingsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    risk_profile: str = Field(pattern="^(conservative|aggressive|high_leverage)$")
+    allocation_usdt: str = Field(min_length=1, max_length=24, pattern=r"^\d{1,16}(\.\d{1,8})?$")
+    max_margin_per_trade_usdt: str = Field(min_length=1, max_length=24, pattern=r"^\d{1,16}(\.\d{1,8})?$")
+    max_margin_per_trade_pct: str | None = Field(default=None, min_length=1, max_length=8, pattern=r"^\d{1,3}(\.\d{1,4})?$")
+    max_margin_per_trade_mode: Literal["percentage", "fixed"] | None = None
+    risk_per_trade_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
+    max_daily_loss_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
+    max_concurrent_positions: int = Field(ge=1, le=5)
+    max_daily_trades: int = Field(ge=1, le=20)
+    max_leverage: int = Field(ge=1, le=10)
+    risk_acknowledged: bool = False
+    risk_disclaimer_accepted: bool = False
+    move_stop_to_breakeven_after_tp1: bool = True
+
+
+class PaperRiskPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    side: str = Field(pattern="^(long|short)$")
+    # Accept JSON number string representations including scientific notation; the
+    # Decimal sizing service performs finite/positive and geometry validation.
+    entry_price: str = Field(min_length=1, max_length=48)
+    stop_loss: str = Field(min_length=1, max_length=48)
+    leverage: int = Field(ge=1, le=10)
+
+
+def _paper_session_payload(row: TradingBotPaperSession) -> dict[str, Any]:
+    try:
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            config = {}
+        capital_source = config.get("capital_source")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        config = {}
+        capital_source = None
+    return {
+        "id": row.id,
+        "selected_account_mode": config.get("selected_account_mode", "paper"),
+        "paper_auto_entry_enabled": config.get("paper_auto_entry_enabled") is True,
+        "capital_source": capital_source if isinstance(capital_source, dict) else {"mode": "fixed"},
+        "provider": row.provider,
+        "status": row.status,
+        "initial_equity": row.initial_equity,
+        "current_equity": row.current_equity,
+        "realized_pnl": row.realized_pnl,
+        "unrealized_pnl": row.unrealized_pnl,
+        "equity_currency": "USDT",
+        "started_at": row.started_at.isoformat() if row.started_at else None,
+        "stopped_at": row.stopped_at.isoformat() if row.stopped_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/session")
+def get_paper_session(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = session.exec(
+        _select(TradingBotPaperSession)
+        .where(TradingBotPaperSession.user_id == user.id)
+        .order_by(TradingBotPaperSession.started_at.desc())
+        .limit(1)
+    ).first()
+    return {
+        "ok": True,
+        "session": _paper_session_payload(row) if row else None,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/account-mode")
+def update_paper_account_mode(
+    body: PaperAccountModeRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Select the visible paper/main workspace and stop paper auto-entry when main is selected."""
+    rate_limit_for(request, "trading_bot_account_mode_ip", limit=20, window_sec=3600)
+    rate_limit(f"trading_bot_account_mode_user:{user.id}", limit=10, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        return {
+            "ok": True,
+            "mode": body.mode,
+            "persisted": False,
+            "paper_auto_entry_enabled": False,
+            "execution_authorized": False,
+        }
+    try:
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        config["selected_account_mode"] = body.mode
+        if body.mode == "main":
+            config["paper_auto_entry_enabled"] = False
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except HTTPException:
+        session.rollback()
+        raise
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        session_id=row.id,
+        event_type="paper_account_mode_changed",
+        payload={
+            "selected_account_mode": body.mode,
+            "paper_auto_entry_enabled": config.get("paper_auto_entry_enabled") is True,
+            "execution_authorized": False,
+        },
+    )
+    return {
+        "ok": True,
+        "mode": body.mode,
+        "persisted": True,
+        "paper_auto_entry_enabled": config.get("paper_auto_entry_enabled") is True,
+        "execution_authorized": False,
+    }
+
+
+@router.post("/paper/session", status_code=status.HTTP_201_CREATED)
+def start_paper_session(
+    body: PaperSessionCreateRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_paper_session_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_session_user:{user.id}", limit=3, window_sec=3600)
+    capital_source: dict[str, Any] = {"mode": "fixed"}
+    initial_equity = body.initial_equity
+    if body.initial_equity_mode == "wallet_pct":
+        try:
+            percentage = Decimal(str(body.wallet_percentage))
+        except (InvalidOperation, TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="invalid_wallet_percentage") from None
+        if not percentage.is_finite() or not Decimal("0.1") <= percentage <= Decimal("100"):
+            raise HTTPException(status_code=422, detail="wallet_percentage_out_of_range")
+        try:
+            client = build_exchange_client_for_user(session, user_id=user.id)
+            margin_payload = client.list_wallets("margin")
+            raw_wallets = _wallet_snapshot(margin_payload, "margin")
+            _, wallet_totals = value_wallet_snapshot(raw_wallets)
+        except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+            _raise_credential_error(exc)
+        except Exception:
+            logger.error("[TradingBot] Paper capital wallet snapshot failed (user_id=%s)", user.id)
+            raise HTTPException(status_code=502, detail="wallet_snapshot_unavailable") from None
+        if wallet_totals.get("margin_usdt_valuation_complete") != "true" or wallet_totals.get("margin_active_usdt") is None:
+            raise HTTPException(status_code=409, detail="margin_wallet_usdt_valuation_incomplete")
+        wallet_active_usdt = Decimal(str(wallet_totals["margin_active_usdt"]))
+        calculated_equity = wallet_active_usdt * percentage / Decimal("100")
+        if not calculated_equity.is_finite() or calculated_equity <= 0:
+            raise HTTPException(status_code=409, detail="wallet_available_equity_zero")
+        if calculated_equity > Decimal("999999999999.999999"):
+            raise HTTPException(status_code=422, detail="wallet_equity_out_of_range")
+        calculated_equity = calculated_equity.quantize(Decimal("0.000001"), rounding=ROUND_DOWN)
+        if calculated_equity <= 0:
+            raise HTTPException(status_code=409, detail="wallet_available_equity_below_precision")
+        initial_equity = format(calculated_equity, "f")
+        capital_source = {
+            "mode": "wallet_pct",
+            "wallet_percentage": format(percentage, "f"),
+            "wallet_active_balance_usdt": format(wallet_active_usdt, "f"),
+            "margin_wallet_active_balance_usdt": format(wallet_active_usdt, "f"),
+            "snapshot_at": datetime.now(timezone.utc).isoformat(),
+            "valuation_source": "nobitex_read_only_wallet_snapshot",
+        }
+    else:
+        if not body.initial_equity:
+            raise HTTPException(status_code=422, detail="initial_equity_required")
+        capital_source = {"mode": "fixed"}
+    try:
+        row = create_paper_session(
+            session,
+            user_id=user.id,
+            provider="nobitex",
+            initial_equity=initial_equity,
+            config={
+                "equity_currency": body.equity_currency,
+                "capital_source": capital_source,
+                "mode": "paper",
+                "selected_account_mode": "paper",
+                "execution_authorized": False,
+            },
+        )
+    except PaperPersistenceError as exc:
+        code = str(exc)
+        if code == "active_paper_session_exists":
+            raise HTTPException(status_code=409, detail=code) from None
+        raise HTTPException(status_code=422, detail=code) from None
+    except Exception:
+        logger.error("[TradingBot] Paper session creation failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=500, detail="paper_session_creation_failed") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        session_id=row.id,
+        event_type="paper_session_started",
+        payload={
+            "initial_equity": row.initial_equity,
+            "capital_source": capital_source,
+            "equity_currency": body.equity_currency,
+            "mode": "paper",
+            "execution_authorized": False,
+        },
+    )
+    return {
+        "ok": True,
+        "session": _paper_session_payload(row),
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/positions")
+def get_paper_positions(
+    session_id: int,
+    status_filter: str | None = None,
+    limit: int = 100,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    if status_filter not in (None, "open", "closed"):
+        raise HTTPException(status_code=422, detail="invalid_position_status")
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=422, detail="invalid_limit")
+    owner_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user.id,
+        )
+    ).first()
+    if owner_session is None:
+        raise HTTPException(status_code=404, detail="paper_session_not_found")
+    rows = list_user_paper_positions(
+        session, user_id=user.id, session_id=session_id,
+        status=status_filter, limit=limit,
+    )
+    try:
+        session_config = json.loads(owner_session.config_json or "{}")
+        if not isinstance(session_config, dict):
+            session_config = {}
+    except (TypeError, ValueError, json.JSONDecodeError):
+        session_config = {}
+    positions = []
+    for row in rows:
+        try:
+            state = json.loads(row.state_json or "{}")
+            if not isinstance(state, dict):
+                state = {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            state = {}
+        take_profits = state.get("take_profits")
+        target_prices = (
+            [str(item[0]) for item in take_profits if isinstance(item, (list, tuple)) and len(item) >= 1]
+            if isinstance(take_profits, list) else []
+        )
+        live_mark_price = None
+        live_mark_at = None
+        live_unrealized_pnl_estimate = None
+        live_net_equity_pnl_estimate = None
+        if row.status == "open" and row.symbol.endswith("USDT"):
+            try:
+                from core.nobitex_ws import get_nobitex_price_snapshot
+
+                ticker = f"{row.symbol[:-4]}-USD"
+                mark_snapshot = get_nobitex_price_snapshot(ticker)
+                if isinstance(mark_snapshot, dict):
+                    mark = Decimal(str(mark_snapshot.get("price")))
+                    observed_at = datetime.fromisoformat(str(mark_snapshot.get("observed_at")).replace("Z", "+00:00"))
+                    age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+                    entry = Decimal(str(state["entry_price"]))
+                    remaining = Decimal(str(state["remaining_quantity"]))
+                    entry_fee_remaining = Decimal(str(state.get("entry_fee_remaining", "0")))
+                    costs = session_config.get("paper_execution_costs", {})
+                    fee_rate = Decimal(str(costs.get("fee_rate", "0")))
+                    slippage_rate = Decimal(str(costs.get("exit_slippage_rate", "0")))
+                    if (
+                        mark.is_finite() and mark > 0 and entry.is_finite() and entry > 0
+                        and remaining.is_finite() and remaining >= 0
+                        and entry_fee_remaining.is_finite() and entry_fee_remaining >= 0
+                        and fee_rate.is_finite() and fee_rate >= 0
+                        and slippage_rate.is_finite() and slippage_rate >= 0
+                        and observed_at.tzinfo is not None and observed_at.utcoffset() is not None
+                        and 0 <= age_seconds <= 15
+                    ):
+                        gross = (mark - entry) * remaining if row.side == "long" else (entry - mark) * remaining
+                        estimated_exit_fee = mark * remaining * fee_rate
+                        estimated_exit_slippage = mark * remaining * slippage_rate
+                        live_unrealized = gross - estimated_exit_fee - estimated_exit_slippage - entry_fee_remaining
+                        live_net = Decimal(str(row.realized_pnl or "0")) + live_unrealized
+                        live_mark_price = format(mark, "f")
+                        live_mark_at = observed_at.astimezone(timezone.utc).isoformat()
+                        live_unrealized_pnl_estimate = format(live_unrealized, "f")
+                        live_net_equity_pnl_estimate = format(live_net, "f")
+            except (ArithmeticError, KeyError, TypeError, ValueError, InvalidOperation):
+                # Live marks are supplemental; persisted candle accounting remains authoritative.
+                pass
+        positions.append({
+            "id": row.id,
+            "symbol": row.symbol,
+            "timeframe": row.timeframe,
+            "side": row.side,
+            "status": row.status,
+            "realized_pnl": row.realized_pnl,
+            "unrealized_pnl": row.unrealized_pnl,
+            "net_equity_pnl": row.net_equity_pnl,
+            "opened_at": row.opened_at.isoformat() if row.opened_at else None,
+            "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+            "entry_price": str(state.get("entry_price")) if state.get("entry_price") is not None else None,
+            "stop_loss": str(state.get("stop_loss")) if state.get("stop_loss") is not None else None,
+            "quantity": str(state.get("quantity")) if state.get("quantity") is not None else None,
+            "remaining_quantity": str(state.get("remaining_quantity")) if state.get("remaining_quantity") is not None else None,
+            "margin_usdt": str(state.get("margin_usdt")) if state.get("margin_usdt") is not None else None,
+            "leverage": str(state.get("leverage")) if state.get("leverage") is not None else None,
+            "take_profits": target_prices,
+            "breakeven_activated": state.get("breakeven_activated") is True,
+            "live_mark_price": live_mark_price,
+            "live_mark_at": live_mark_at,
+            "live_mark_source": "nobitex_websocket" if live_mark_price is not None else None,
+            "live_unrealized_pnl_estimate": live_unrealized_pnl_estimate,
+            "live_net_equity_pnl_estimate": live_net_equity_pnl_estimate,
+            "execution_authorized": False,
+        })
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "positions": positions,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/events")
+def get_paper_event_history(
+    session_id: int,
+    request: Request,
+    limit: int = 50,
+    before_id: int | None = None,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return a bounded, tenant-scoped, newest-first audit timeline for a paper session."""
+    rate_limit(f"trading_bot_paper_events_user:{user.id}", limit=30, window_sec=60)
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="invalid_limit")
+    if before_id is not None and before_id <= 0:
+        raise HTTPException(status_code=422, detail="invalid_before_id")
+
+    owner_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user.id,
+        )
+    ).first()
+    if owner_session is None:
+        raise HTTPException(status_code=404, detail="paper_session_not_found")
+
+    query = _select(TradingBotPaperEvent).where(
+        TradingBotPaperEvent.user_id == user.id,
+        TradingBotPaperEvent.session_id == session_id,
+    )
+    if before_id is not None:
+        query = query.where(TradingBotPaperEvent.id < before_id)
+    rows = session.exec(
+        query.order_by(
+            TradingBotPaperEvent.id.desc(),
+        ).limit(limit + 1)
+    ).all()
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    events = []
+    for row in rows:
+        try:
+            payload = json.loads(row.payload_json or "{}")
+            if not isinstance(payload, dict):
+                payload = {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            payload = {"payload_unavailable": True}
+        events.append({
+            "id": row.id,
+            "position_id": row.position_id,
+            "event_type": row.event_type,
+            "payload": payload,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+        })
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "events": events,
+        "has_more": has_more,
+        "next_before_id": rows[-1].id if has_more and rows else None,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/cost-events")
+def get_paper_cost_ledger(
+    session_id: int,
+    request: Request,
+    limit: int = 50,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return tenant-scoped immutable cost evidence; no PnL posting occurs here."""
+    rate_limit(f"trading_bot_paper_cost_events_user:{user.id}", limit=30, window_sec=60)
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="invalid_limit")
+
+    owner_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user.id,
+        )
+    ).first()
+    if owner_session is None:
+        raise HTTPException(status_code=404, detail="paper_session_not_found")
+
+    rows = list_user_paper_cost_events(
+        session, user_id=user.id, session_id=session_id, limit=limit
+    )
+    events = []
+    for row in rows:
+        try:
+            evidence = json.loads(row.evidence_json or "{}")
+            if not isinstance(evidence, dict):
+                evidence = {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            evidence = {"evidence_unavailable": True}
+        events.append({
+            "id": row.id,
+            "position_id": row.position_id,
+            "event_kind": row.event_kind,
+            "cost_type": row.cost_type,
+            "amount": row.amount,
+            "currency": row.currency,
+            "source": row.source,
+            "verification_reference": row.verification_reference,
+            "occurred_at": row.occurred_at.isoformat() if row.occurred_at else None,
+            "observed_at": row.observed_at.isoformat() if row.observed_at else None,
+            "evidence": evidence,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+        })
+
+    snapshots = sum(1 for row in rows if row.event_kind == "evidence_snapshot")
+    charges = sum(1 for row in rows if row.event_kind == "verified_charge")
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "events": events,
+        "summary": {
+            "returned_count": len(events),
+            "snapshot_count": snapshots,
+            "charge_count": charges,
+            "has_verified_charge_records": charges > 0,
+            "reconciliation_required": charges > 0,
+        },
+        "pnl_posting_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.post("/paper/session/{session_id}/stop")
+def stop_user_paper_session(
+    session_id: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_paper_stop_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_stop_user:{user.id}", limit=5, window_sec=3600)
+    try:
+        row = stop_paper_session(session, user_id=user.id, session_id=session_id)
+    except PaperPersistenceError as exc:
+        code = str(exc)
+        if code == "paper_session_not_found":
+            raise HTTPException(status_code=404, detail=code) from None
+        if code == "paper_session_has_open_positions":
+            raise HTTPException(status_code=409, detail=code) from None
+        raise HTTPException(status_code=422, detail=code) from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        session_id=row.id,
+        event_type="paper_session_stopped",
+        payload={"status": row.status, "execution_authorized": False},
+    )
+    return {
+        "ok": True,
+        "session": _paper_session_payload(row),
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/market-universe")
+def get_paper_market_universe(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return only active public Nobitex USDT margin markets supported by Trademun OHLCV."""
+    rate_limit_for(request, "trading_bot_market_universe_ip", limit=20, window_sec=3600)
+    rate_limit(f"trading_bot_market_universe_user:{user.id}", limit=10, window_sec=3600)
+    try:
+        catalog = _margin_market_catalog_for_user(session, user.id)
+        markets = available_nobitex_margin_symbols(catalog)
+    except (NobitexMarketDataError, OpportunityPreferencesError):
+        raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
+    return {
+        "ok": True,
+        "provider": "nobitex",
+        "quote_currency": "USDT",
+        "markets": markets,
+        "required_symbols": [row["symbol"] for row in markets if row["symbol"] in REQUIRED_SYMBOLS],
+        "unavailable_required_symbols": [symbol for symbol in REQUIRED_SYMBOLS if symbol not in {row["symbol"] for row in markets}],
+        "maximum_custom_symbols": MAX_CUSTOM_SYMBOLS,
+        "maximum_selected_symbols": MAX_SELECTED_SYMBOLS,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/opportunity-preferences")
+def get_paper_opportunity_preferences(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit(f"trading_bot_opportunity_preferences_user:{user.id}", limit=20, window_sec=60)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        markets = available_nobitex_margin_symbols(_margin_market_catalog_for_user(session, user.id))
+        config = json.loads(row.config_json or "{}")
+        saved = config.get("opportunity_preferences") if isinstance(config, dict) else None
+        preferences = (
+            validate_opportunity_preferences(saved, available_symbols=markets, allow_legacy=True)
+            if isinstance(saved, dict)
+            else default_opportunity_preferences(markets)
+        )
+    except OpportunityPreferencesError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (NobitexMarketDataError, ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "available_markets": markets,
+        "required_symbols": [symbol for symbol in REQUIRED_SYMBOLS if symbol in {row["symbol"] for row in markets}],
+        "unavailable_required_symbols": [symbol for symbol in REQUIRED_SYMBOLS if symbol not in {row["symbol"] for row in markets}],
+        "maximum_custom_symbols": MAX_CUSTOM_SYMBOLS,
+        "maximum_selected_symbols": MAX_SELECTED_SYMBOLS,
+        "preferences": preferences,
+        "background_scan_enabled": config.get("opportunity_background_scan_enabled") is True,
+        "background_scan_worker_enabled": settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED,
+        "background_scan_last_scan_at": config.get("opportunity_background_last_scan_at"),
+        "background_scan_last_scan_status": config.get("opportunity_background_last_scan_status"),
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/opportunity-preferences")
+def update_paper_opportunity_preferences(
+    body: PaperOpportunityPreferencesRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_opportunity_preferences_write_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_opportunity_preferences_write_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        markets = available_nobitex_margin_symbols(_margin_market_catalog_for_user(session, user.id))
+        preferences = validate_opportunity_preferences(body.model_dump(), available_symbols=markets)
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        config["opportunity_preferences"] = preferences
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except OpportunityPreferencesError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except NobitexMarketDataError:
+        session.rollback()
+        raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=422, detail="invalid_opportunity_preferences") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        session_id=row.id,
+        event_type="opportunity_preferences_updated",
+        payload={"preferences": preferences, "execution_authorized": False},
+    )
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "preferences": preferences,
+        "background_scan_enabled": config.get("opportunity_background_scan_enabled") is True,
+        "background_scan_worker_enabled": settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED,
+        "background_scan_last_scan_at": config.get("opportunity_background_last_scan_at"),
+        "background_scan_last_scan_status": config.get("opportunity_background_last_scan_status"),
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/opportunity-background-scan")
+def set_paper_opportunity_background_scan(
+    body: PaperOpportunityScanRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Enable or disable observation-only scheduled scans for the user's active paper session."""
+    rate_limit_for(request, "trading_bot_background_scan_write_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_background_scan_write_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        if config.get("mode") != "paper" or config.get("execution_authorized") is not False:
+            raise ValueError("paper_session_mode_not_safe")
+        config["opportunity_background_scan_enabled"] = body.active
+        if not body.active:
+            config["opportunity_background_scan_disabled_at"] = datetime.now(timezone.utc).isoformat()
+        else:
+            config.pop("opportunity_background_scan_disabled_at", None)
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        session_id=row.id,
+        event_type="opportunity_scan_toggled",
+        payload={
+            "active": body.active,
+            "scan_only": True,
+            "positions_created": 0,
+            "exchange_orders_submitted": 0,
+            "execution_authorized": False,
+        },
+    )
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "background_scan_enabled": body.active,
+        "background_scan_worker_enabled": settings.TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED,
+        "background_scan_last_scan_at": config.get("opportunity_background_last_scan_at"),
+        "background_scan_last_scan_status": config.get("opportunity_background_last_scan_status"),
+        "scan_interval_minutes": 10,
+        "maximum_sessions_per_cycle": 5,
+        "maximum_analysis_attempts_per_session": 40,
+        "paper_auto_entry_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/historical-benchmark")
+def get_historical_signal_benchmark(
+    request: Request,
+    response: Response,
+    _admin=Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Expose aggregate-only verified signal statistics to authenticated admins only."""
+    rate_limit_for(
+        request,
+        "trading_bot_historical_benchmark_ip",
+        limit=30,
+        window_sec=3600,
+    )
+    from services.trading_bot_signal_analytics import load_recent_verified_signal_report
+
+    report = load_recent_verified_signal_report(
+        session,
+        sample_size=500,
+        min_group_samples=20,
+    )
+    response.headers["Cache-Control"] = "private, max-age=300"
+    response.headers["X-Benchmark-Scope"] = "aggregate-only"
+    return {
+        "ok": True,
+        "report": report,
+        "aggregate_only": True,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/opportunities")
+def get_paper_opportunities(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Analyze a bounded Nobitex USDT shortlist for paper-only opportunity review."""
+    # Analysis always uses the canonical aggressive + swing engine.
+    # Paper risk settings are execution controls only and must not alter signal generation.
+    engine_risk_profile = "aggressive"
+
+    active_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if active_session is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+
+    try:
+        session_config = json.loads(active_session.config_json or "{}")
+        if not isinstance(session_config, dict) or session_config.get("selected_account_mode", "paper") != "paper":
+            raise HTTPException(status_code=409, detail="paper_account_mode_inactive")
+        available_markets = available_nobitex_margin_symbols(_margin_market_catalog_for_user(session, user.id))
+        config = json.loads(active_session.config_json or "{}")
+        saved_preferences = config.get("opportunity_preferences") if isinstance(config, dict) else None
+        preferences = (
+            validate_opportunity_preferences(saved_preferences, available_symbols=available_markets, allow_legacy=True)
+            if isinstance(saved_preferences, dict)
+            else default_opportunity_preferences(available_markets)
+        )
+    except OpportunityPreferencesError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (NobitexMarketDataError, ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
+
+    open_position_rows = session.exec(
+        _select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.user_id == user.id,
+            TradingBotPaperPosition.session_id == active_session.id,
+            TradingBotPaperPosition.status == "open",
+        )
+    ).all()
+    active_symbols = {
+        str(position.symbol).upper()
+        for position in open_position_rows
+        if getattr(position, "symbol", None)
+    }
+
+    # A completed scan is an immutable observation for this session/risk profile.
+    # Reuse it for 65 seconds so refreshes and repeated clicks do not consume the
+    # expensive-analysis quota or turn a successful result into a misleading 429.
+    latest_scan = session.exec(
+        _select(TradingBotPaperEvent)
+        .where(
+            TradingBotPaperEvent.user_id == user.id,
+            TradingBotPaperEvent.session_id == active_session.id,
+            TradingBotPaperEvent.event_type == "opportunity_scan",
+        )
+        .order_by(TradingBotPaperEvent.id.desc())
+        .limit(1)
+    ).first()
+    if latest_scan is not None:
+        try:
+            cached_payload = json.loads(latest_scan.payload_json or "{}")
+            scan_created_at = latest_scan.created_at
+            if scan_created_at is not None and scan_created_at.tzinfo is None:
+                scan_created_at = scan_created_at.replace(tzinfo=timezone.utc)
+            cache_age = (
+                (datetime.now(timezone.utc) - scan_created_at).total_seconds()
+                if scan_created_at is not None else -1
+            )
+            expected_symbols = sorted(
+                row["symbol"] for row in available_markets
+                if row["symbol"] in preferences["symbols"]
+            )
+            cached_symbols = sorted(
+                cached_payload.get("analysis_configuration", {}).get("symbols", [])
+            )
+            cache_ttl = 660 if cached_payload.get("scan_source") == "background" else 65
+            if (
+                0 <= cache_age < cache_ttl
+                and cached_payload.get("scan_cache_version") == 6
+                and cached_symbols == expected_symbols
+                and cached_payload.get("analysis_configuration", {}).get("analyzer_timeframes") == preferences["timeframes"]
+                and cached_payload.get("analysis_configuration", {}).get("direction_filter") == preferences["direction"]
+                and isinstance(cached_payload.get("ranked_candidates"), list)
+                and isinstance(cached_payload.get("blocked_candidates"), list)
+            ):
+                return {
+                    "ok": True,
+                    "session_id": active_session.id,
+                    "provider": "nobitex",
+                    "market_type": "futures",
+                    "quote_currency": "USDT",
+                    **cached_payload,
+                    "ranked_candidates": [
+                        item for item in cached_payload.get("ranked_candidates", [])
+                        if str(item.get("market_symbol") or "").upper() not in active_symbols
+                    ],
+                    "active_position_symbols": sorted(active_symbols),
+                    "screenable_count": sum(1 for item in cached_payload.get("ranked_candidates", []) if str(item.get("market_symbol") or "").upper() not in active_symbols),
+                    "cached": True,
+                    "scan_at": scan_created_at.isoformat(),
+                    "execution_authorized": False,
+                    "note": (
+                        "Cached analysis only. No exchange order, transfer, or paper "
+                        "position was created by this request."
+                    ),
+                }
+        except (TypeError, ValueError, json.JSONDecodeError):
+            logger.warning("[TradingBot] Cached opportunity scan could not be decoded (user_id=%s)", user.id)
+
+    rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=6, window_sec=3600)
+    rate_limit(f"trading_bot_paper_opportunities_user:{user.id}", limit=1, window_sec=60)
+
+    # Scan only the user's validated selection using Trademun's internal tickers.
+    symbols = {
+        row["ticker"]: row["symbol"]
+        for row in available_markets
+        if row["symbol"] in preferences["symbols"]
+    }
+    timeframes = tuple(preferences["timeframes"])
+    from services.trading_bot_signal_provider import analyze_bot_symbol
+    from services.trading_bot_signal_benchmark import load_opportunity_signal_report
+    from services.trading_bot_opportunity_selector import rank_opportunity_candidates
+
+    candidates: list[dict[str, Any]] = []
+    analysis_errors: list[dict[str, str]] = []
+    analysis_diagnostics: list[dict[str, Any]] = []
+    for analyzer_ticker, market_symbol in symbols.items():
+        try:
+            result = analyze_bot_symbol(
+                analyzer_ticker,
+                timeframes=timeframes,
+                risk_profile=engine_risk_profile,
+                strategy="swing",
+            )
+            rows = result.get("candidates", [])
+            if isinstance(rows, list):
+                for row in rows:
+                    if (
+                        isinstance(row, dict)
+                        and row.get("ticker") == analyzer_ticker
+                        and row.get("source") == "nobitex"
+                        and row.get("market_type") == "futures"
+                        and row.get("execution_authorized") is False
+                    ):
+                        candidates.append({**row, "market_symbol": market_symbol})
+
+            rejected_rows = result.get("rejected", [])
+            if isinstance(rejected_rows, list):
+                for rejected in rejected_rows:
+                    if not isinstance(rejected, dict):
+                        continue
+                    timeframe = rejected.get("timeframe")
+                    reason = rejected.get("reason")
+                    if timeframe in timeframes and isinstance(reason, str) and reason:
+                        diagnostic: dict[str, Any] = {
+                            "symbol": market_symbol,
+                            "timeframe": timeframe,
+                            "reason": reason[:80],
+                        }
+                        engine = rejected.get("engine")
+                        if isinstance(engine, dict):
+                            diagnostic["engine"] = engine
+                        analysis_diagnostics.append(diagnostic)
+
+        except Exception as exc:
+            logger.warning(
+                "[TradingBot] Paper opportunity analysis failed (symbol=%s, error=%s)",
+                market_symbol, type(exc).__name__,
+            )
+            analysis_errors.append({"symbol": market_symbol, "reason": "analysis_unavailable"})
+            analysis_diagnostics.extend({
+                "symbol": market_symbol,
+                "timeframe": timeframe,
+                "reason": "analysis_unavailable",
+            } for timeframe in timeframes)
+
+    candidates = filter_candidate_directions(candidates, preferences["direction"])
+
+    signal_report, historical_benchmark_source = load_opportunity_signal_report(
+        session,
+        remote_url=settings.TRADING_BOT_BENCHMARK_URL,
+        api_key=settings.TRADING_BOT_BENCHMARK_API_KEY or settings.ADMIN_API_KEY,
+    )
+    report_meta = signal_report.get("meta", {}) if isinstance(signal_report, dict) else {}
+    historical_sample_size = int(report_meta.get("sample_size") or 0)
+    historical_requested_sample_size = int(report_meta.get("requested_sample_size") or 500)
+    ranked = rank_opportunity_candidates(
+        candidates,
+        signal_report,
+        min_group_samples=20,
+    )
+    # Never offer another entry for an underlying market that already has an open
+    # paper position, regardless of timeframe or direction.
+    ranked_candidates: list[dict[str, Any]] = []
+    invalid_geometry_candidates: list[dict[str, Any]] = []
+    active_market_candidates: list[dict[str, Any]] = []
+    for item in ranked["ranked_candidates"]:
+        market_symbol = str(item.get("market_symbol") or "").upper()
+        if market_symbol in active_symbols:
+            active_market_candidates.append(item)
+            continue
+        try:
+            entry_price = Decimal(str(item.get("price")))
+            stop_price = Decimal(str(item.get("stop_loss")))
+            side = str(item.get("direction") or "").lower()
+            geometry_valid = (
+                entry_price.is_finite() and stop_price.is_finite()
+                and entry_price > 0 and stop_price > 0
+                and ((side == "long" and stop_price < entry_price)
+                     or (side == "short" and stop_price > entry_price))
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            geometry_valid = False
+        if geometry_valid:
+            ranked_candidates.append(item)
+        else:
+            invalid_geometry_candidates.append({
+                **item,
+                "screening_reasons": list(item.get("screening_reasons") or []) + ["stop_loss_geometry_invalid"],
+            })
+    filtered_candidate_count = len(ranked_candidates)
+    scan_time = datetime.now(timezone.utc)
+    scan_event_key = f"opportunity-scan:{active_session.id}:{int(scan_time.timestamp() * 1000)}"
+    scan_payload = {
+        "scan_cache_version": 6,
+        "risk_profile": engine_risk_profile,
+        "analysis_configuration": {
+            "provider": "nobitex",
+            "requested_source": "nobitex",
+            "market_type": "futures",
+            "risk_profile": engine_risk_profile,
+            "risk_profile_scope": "analysis_engine",
+            "strategy": "swing",
+            "symbols": list(symbols.values()),
+            "analyzer_timeframes": list(timeframes),
+            "direction_filter": preferences["direction"],
+            "selected_symbol_count": len(symbols),
+            "selected_timeframe_count": len(timeframes),
+            "execution_mode": "paper_only",
+        },
+        "timeframes": list(timeframes),
+        "candidate_count": ranked["candidate_count"],
+        "screenable_count": filtered_candidate_count,
+        "blocked_count": ranked["blocked_count"] + len(invalid_geometry_candidates) + len(active_market_candidates),
+        "analysis_error_count": len(analysis_errors),
+        "analysis_attempt_count": len(symbols) * len(timeframes),
+        "opportunity_preferences": preferences,
+        "historical_sample_size": historical_sample_size,
+        "historical_requested_sample_size": historical_requested_sample_size,
+        "historical_benchmark_source": historical_benchmark_source,
+        "analysis_diagnostics": analysis_diagnostics,
+        # Keep the complete, already-screened result in the audit event so the
+        # exact scan can be restored after a page refresh without re-analysis.
+        "ranked_candidates": ranked_candidates,
+        "blocked_candidates": ranked["blocked_candidates"] + invalid_geometry_candidates + active_market_candidates,
+        "active_position_symbols": sorted(active_symbols),
+        "analysis_errors": analysis_errors,
+        "execution_authorized": False,
+    }
+    session.add(TradingBotPaperEvent(
+        user_id=user.id,
+        session_id=active_session.id,
+        position_id=None,
+        event_key=scan_event_key,
+        event_type="opportunity_scan",
+        payload_json=json.dumps(scan_payload, separators=(",", ":"), sort_keys=True),
+        created_at=scan_time,
+    ))
+    session.commit()
+    return {
+        "ok": True,
+        "session_id": active_session.id,
+        "provider": "nobitex",
+        "market_type": "futures",
+        "quote_currency": "USDT",
+        "risk_profile": engine_risk_profile,
+        "analysis_configuration": scan_payload["analysis_configuration"],
+        "timeframes": list(timeframes),
+        "ranked_candidates": ranked_candidates,
+        "blocked_candidates": ranked["blocked_candidates"] + invalid_geometry_candidates + active_market_candidates,
+        "active_position_symbols": sorted(active_symbols),
+        "candidate_count": ranked["candidate_count"],
+        "screenable_count": filtered_candidate_count,
+        "blocked_count": ranked["blocked_count"] + len(invalid_geometry_candidates) + len(active_market_candidates),
+        "analysis_errors": analysis_errors,
+        "analysis_attempt_count": len(symbols) * len(timeframes),
+        "historical_sample_size": historical_sample_size,
+        "historical_requested_sample_size": historical_requested_sample_size,
+        "historical_benchmark_source": historical_benchmark_source,
+        "analysis_diagnostics": analysis_diagnostics,
+        "cached": False,
+        "scan_at": scan_time.isoformat(),
+        "execution_authorized": False,
+        "note": (
+            "Analysis and historical benchmark ranking only. This endpoint does not "
+            "verify current account delegation, order-book execution costs, or margin "
+            "capacity and cannot create a paper or live order."
+        ),
+    }
+
+
+
+@router.get("/paper/execution-costs")
+def get_paper_execution_costs(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        costs = config.get("paper_execution_costs") if isinstance(config, dict) else None
+        if not isinstance(costs, dict) or costs.get("cost_source") != "user_estimate":
+            costs = None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "execution_costs": costs,
+        "configured": costs is not None,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/execution-costs")
+def update_paper_execution_costs(
+    body: PaperExecutionCostRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rate_limit_for(request, "trading_bot_paper_costs_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_costs_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        costs = validate_paper_execution_costs(
+            fee_rate=body.fee_rate,
+            exit_slippage_rate=body.exit_slippage_rate,
+        )
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        costs["saved_at"] = datetime.now(timezone.utc).isoformat()
+        config["paper_execution_costs"] = costs
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except PaperExecutionCostError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=422, detail="invalid_paper_execution_costs") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "execution_costs": costs,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/risk-settings")
+def get_paper_risk_settings(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return the user's persisted paper-only risk limits."""
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        saved = config.get("risk_settings")
+        persisted = isinstance(saved, dict)
+        if not persisted:
+            equity = Decimal(row.initial_equity)
+            saved = {
+                "risk_profile": "conservative",
+                "allocation_usdt": format(equity, "f"),
+                "max_margin_per_trade_usdt": format(equity * Decimal("0.10"), "f"),
+                "max_margin_per_trade_pct": "10",
+                "max_margin_per_trade_mode": "percentage",
+                "risk_per_trade_pct": "0.5",
+                "max_daily_loss_pct": "3",
+                "max_concurrent_positions": 5,
+                "max_daily_trades": 5,
+                "max_leverage": 3,
+                "risk_acknowledged": False,
+            }
+        else:
+            saved = dict(saved)
+            legacy_positions = saved.get("max_concurrent_positions")
+            legacy_daily_trades = saved.get("max_daily_trades")
+            if isinstance(legacy_positions, int) and not isinstance(legacy_positions, bool):
+                saved["max_concurrent_positions"] = min(legacy_positions, 5)
+            if isinstance(legacy_daily_trades, int) and not isinstance(legacy_daily_trades, bool):
+                saved["max_daily_trades"] = min(legacy_daily_trades, 20)
+        normalized = validate_paper_risk_settings(saved, initial_equity=row.initial_equity, require_risk_acknowledgement=False)
+        if persisted:
+            normalized_config = {
+                key: value for key, value in normalized.items()
+                if key not in {"enabled", "execution_authorized"}
+            }
+            if any(saved.get(key) != value for key, value in normalized_config.items()):
+                config["risk_settings"] = normalized_config
+                row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+                row.updated_at = datetime.now(timezone.utc)
+                session.add(row)
+                session.commit()
+    except (ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=409, detail="paper_risk_settings_invalid") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "risk_settings": normalized,
+        "persisted": persisted,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/paper/risk-settings")
+def update_paper_risk_settings(
+    body: PaperRiskSettingsRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Persist validated paper risk limits; this does not enable automation."""
+    rate_limit_for(request, "trading_bot_paper_risk_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_risk_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        settings = validate_paper_risk_settings(body.model_dump(), initial_equity=row.initial_equity)
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        config["risk_settings"] = {key: value for key, value in settings.items() if key not in {"enabled", "execution_authorized"}}
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except PaperRiskError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=422, detail="invalid_paper_risk_settings") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        event_type="risk_settings_updated",
+        payload={"risk_settings": settings, "execution_authorized": False},
+    )
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "risk_settings": settings,
+        "automation_enabled": False,
+        "execution_authorized": False,
+    }
+
+
+@router.get("/paper/risk-status")
+def get_paper_daily_risk_status(
+    session_id: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Read the stored Tehran-day baseline used by the paper daily-loss guard."""
+    rate_limit(f"trading_bot_paper_risk_status_user:{user.id}", limit=30, window_sec=60)
+    try:
+        risk_status = read_daily_paper_baseline(
+            session, user_id=user.id, session_id=session_id
+        )
+    except PaperDailyRiskError as exc:
+        code = str(exc)
+        if code == "paper_session_not_found":
+            raise HTTPException(status_code=404, detail=code) from None
+        raise HTTPException(status_code=409, detail=code) from None
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "daily_risk": {
+            **risk_status,
+            "paper_position_worker_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED,
+            "paper_auto_entry_worker_enabled": settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED,
+        },
+        "execution_authorized": False,
+    }
+
+
+@router.post("/paper/risk-preview")
+def preview_paper_position_size(
+    body: PaperRiskPreviewRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Calculate a risk-capped size preview without reserving funds or opening a position."""
+    rate_limit(f"trading_bot_paper_preview_user:{user.id}", limit=20, window_sec=60)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        settings = config.get("risk_settings") if isinstance(config, dict) else None
+        if not isinstance(settings, dict):
+            raise HTTPException(status_code=409, detail="paper_risk_settings_required")
+        preview = calculate_paper_position_size(
+            settings,
+            initial_equity=row.initial_equity,
+            entry_price=body.entry_price,
+            stop_loss=body.stop_loss,
+            side=body.side,
+            leverage=body.leverage,
+        )
+    except PaperRiskError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except (ValueError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=409, detail="paper_risk_settings_invalid") from None
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "preview": preview,
+        "execution_authorized": False,
+    }
+
+
+@router.post("/paper/positions/{position_id}/close")
+def close_paper_position(
+    position_id: int,
+    body: PaperCloseRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Manually close all available paper depth; partial depth remains open explicitly."""
+    rate_limit_for(request, "trading_bot_paper_close_ip", limit=20, window_sec=3600)
+    rate_limit(f"trading_bot_paper_close_user:{user.id}", limit=10, window_sec=60)
+    active_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).limit(1)
+    ).first()
+    if active_session is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        active_config = json.loads(active_session.config_json or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    if not isinstance(active_config, dict) or active_config.get("selected_account_mode", "paper") != "paper":
+        raise HTTPException(status_code=409, detail="paper_account_mode_inactive")
+    try:
+        result = close_paper_position_manually(
+            session,
+            user_id=user.id,
+            position_id=position_id,
+            idempotency_key=body.idempotency_key,
+        )
+        return {"ok": True, **result}
+    except PaperCloseError as exc:
+        code = str(exc)
+        if code in {
+            "paper_position_not_found",
+            "paper_position_not_open",
+            "active_paper_session_required",
+            "paper_execution_cost_profile_required",
+            "paper_orderbook_snapshot_stale",
+            "paper_close_orderbook_depth_unavailable",
+        }:
+            raise HTTPException(status_code=409, detail=code) from None
+        raise HTTPException(status_code=422, detail=code) from None
+    except PaperPersistenceError as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "persistence"},
+        )
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except PaperOrderBookError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except PaperTradeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.put("/paper/auto-entry")
+def update_paper_auto_entry(
+    body: PaperAutoEntryRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Enable or disable scheduled paper entries; default is always disabled."""
+    rate_limit_for(request, "trading_bot_paper_auto_entry_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_auto_entry_user:{user.id}", limit=5, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        if body.active is True:
+            if config.get("selected_account_mode", "paper") != "paper":
+                raise HTTPException(status_code=409, detail="paper_account_mode_inactive")
+            risk = config.get("risk_settings")
+            costs = config.get("paper_execution_costs")
+            if not isinstance(risk, dict):
+                raise HTTPException(status_code=409, detail="paper_risk_settings_required")
+            if (
+                not isinstance(costs, dict)
+                or costs.get("cost_source") != "user_estimate"
+                or costs.get("user_confirmed") is not True
+            ):
+                raise HTTPException(status_code=409, detail="paper_execution_cost_profile_required")
+            try:
+                validate_paper_risk_settings(risk, initial_equity=row.initial_equity)
+                normalized_costs = validate_paper_execution_costs(
+                    fee_rate=costs.get("fee_rate"),
+                    exit_slippage_rate=costs.get("exit_slippage_rate"),
+                )
+                markets = available_nobitex_margin_symbols(_margin_market_catalog_for_user(session, user.id))
+                saved_preferences = config.get("opportunity_preferences")
+                preferences = (
+                    validate_opportunity_preferences(saved_preferences, available_symbols=markets, allow_legacy=True)
+                    if isinstance(saved_preferences, dict)
+                    else default_opportunity_preferences(markets)
+                )
+            except (PaperRiskError, PaperExecutionCostError, OpportunityPreferencesError, NobitexMarketDataError, ValueError, TypeError):
+                raise HTTPException(status_code=409, detail="paper_auto_entry_prerequisites_invalid") from None
+            if not settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED:
+                raise HTTPException(status_code=503, detail="paper_position_worker_not_enabled")
+            if not settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED:
+                raise HTTPException(status_code=503, detail="paper_auto_entry_worker_not_enabled")
+            if config.get("paper_kill_switch_active") is True:
+                raise HTTPException(status_code=409, detail="paper_kill_switch_active")
+            connection = credential_status(
+                get_nobitex_credential(session, user_id=user.id)
+            )
+            if connection.get("connected") is not True or "READ" not in connection.get("permissions", []):
+                raise HTTPException(status_code=409, detail="nobitex_read_connection_required")
+            config["paper_execution_costs"] = normalized_costs
+            config["opportunity_preferences"] = preferences
+        config["paper_auto_entry_enabled"] = body.active is True
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except HTTPException:
+        session.rollback()
+        raise
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        event_type="paper_auto_entry_toggled",
+        payload={"active": config["paper_auto_entry_enabled"], "execution_authorized": False},
+    )
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "paper_auto_entry_enabled": config["paper_auto_entry_enabled"],
+        "scheduler_worker_must_be_enabled": settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED,
+        "position_worker_must_be_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED,
+        "execution_authorized": False,
+        "live_order_submitted": False,
+    }
+
+
+@router.put("/paper/kill-switch")
+def update_paper_kill_switch(
+    body: PaperKillSwitchRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Stop or resume new paper entries; existing paper positions remain managed."""
+    rate_limit_for(request, "trading_bot_paper_kill_switch_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_kill_switch_user:{user.id}", limit=10, window_sec=3600)
+    row = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.user_id == user.id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update().limit(1)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=409, detail="active_paper_session_required")
+    try:
+        config = json.loads(row.config_json or "{}")
+        if not isinstance(config, dict):
+            raise ValueError("invalid_config")
+        config["paper_kill_switch_active"] = body.active is True
+        config["mode"] = "paper"
+        config["execution_authorized"] = False
+        row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+        row.updated_at = datetime.now(timezone.utc)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        session.rollback()
+        raise HTTPException(status_code=409, detail="paper_session_config_invalid") from None
+    _record_paper_api_event(
+        session,
+        user_id=user.id,
+        event_type="paper_kill_switch_toggled",
+        payload={"active": config["paper_kill_switch_active"], "execution_authorized": False},
+    )
+    return {
+        "ok": True,
+        "session_id": row.id,
+        "paper_kill_switch_active": config["paper_kill_switch_active"],
+        "new_entries_stopped": config["paper_kill_switch_active"],
+        "existing_positions_managed": True,
+        "execution_authorized": False,
+    }
+
+
+@router.post("/paper/positions/open")
+def open_confirmed_paper_position(
+    body: PaperEntryRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Open one explicitly confirmed paper position after fresh server-side checks."""
+    rate_limit_for(request, "trading_bot_paper_entry_ip", limit=10, window_sec=3600)
+    rate_limit(f"trading_bot_paper_entry_user:{user.id}", limit=5, window_sec=60)
+    try:
+        result = create_confirmed_paper_entry(
+            session,
+            user_id=user.id,
+            market_symbol=body.market_symbol,
+            timeframe=body.timeframe,
+            leverage=body.leverage,
+            idempotency_key=body.idempotency_key,
+        )
+        return {"ok": True, **result}
+    except PaperDailyRiskError as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "daily_risk"},
+        )
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except PaperEntryError as exc:
+        code = str(exc)
+        reason = code.split(":", 1)[0][:80]
+        blocked_reasons = (
+            [item[:80] for item in code.split(":", 1)[1].split(",") if item][:20]
+            if code.startswith("paper_entry_blocked:") else []
+        )
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": reason, "blocked_reasons": blocked_reasons,
+                     "market_symbol": body.market_symbol, "timeframe": body.timeframe,
+                     "leverage": body.leverage, "stage": "entry_validation"},
+        )
+        if code.startswith("paper_entry_blocked:"):
+            raise HTTPException(status_code=409, detail=code) from None
+        if code in {
+            "active_paper_session_required",
+            "paper_account_mode_inactive",
+            "paper_risk_settings_required",
+            "paper_execution_cost_profile_required",
+            "paper_candidate_not_available",
+            "paper_market_not_publicly_available",
+            "paper_orderbook_snapshot_stale",
+            "insufficient_orderbook_depth",
+            "existing_position_margin_unknown",
+            "paper_position_already_open",
+        }:
+            raise HTTPException(status_code=409, detail=code) from None
+        raise HTTPException(status_code=422, detail=code) from None
+    except NobitexApiKeyError as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "exchange_read"},
+        )
+        _raise_credential_error(exc)
+    except CredentialEncryptionError:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": "credential_encryption_error", "stage": "credential"},
+        )
+        raise HTTPException(status_code=503, detail="credential_encryption_error") from None
+    except (NobitexMarketDataError, PaperOrderBookError) as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "market_data"},
+        )
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except (PaperEntryGuardError, PaperRiskError, PaperTradeError) as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "risk_validation"},
+        )
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except PaperPersistenceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except TradingBotCredentialError as exc:
+        _record_paper_api_event(
+            session, user_id=user.id, event_type="paper_entry_rejected",
+            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
+                     "timeframe": body.timeframe, "stage": "credential"},
+        )
+        _raise_credential_error(exc)
+    except Exception as exc:
+        session.rollback()
+        error_reference = uuid4().hex[:12]
+        logger.exception(
+            "[TradingBot] Unexpected paper entry failure (reference=%s, user_id=%s, symbol=%s, timeframe=%s, error_type=%s)",
+            error_reference, user.id, body.market_symbol, body.timeframe, type(exc).__name__,
+        )
+        _record_paper_api_event(
+            session,
+            user_id=user.id,
+            event_type="paper_entry_rejected",
+            payload={
+                "error_code": type(exc).__name__[:80],
+                "error_reference": error_reference,
+                "market_symbol": body.market_symbol,
+                "timeframe": body.timeframe,
+                "stage": "unexpected",
+            },
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="paper_entry_unexpected_failure",
+            headers={"X-TradingBot-Error-Reference": error_reference},
+        ) from None
+
+
+@router.get("/paper/report")
+def get_paper_performance_report(
+    session_id: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return tenant-scoped simulated performance metrics for one paper session."""
+    rate_limit(f"trading_bot_paper_report_user:{user.id}", limit=30, window_sec=60)
+    owner_session = session.exec(
+        _select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == session_id,
+            TradingBotPaperSession.user_id == user.id,
+        )
+    ).first()
+    if owner_session is None:
+        raise HTTPException(status_code=404, detail="paper_session_not_found")
+
+    positions = session.exec(
+        _select(TradingBotPaperPosition)
+        .where(
+            TradingBotPaperPosition.user_id == user.id,
+            TradingBotPaperPosition.session_id == session_id,
+        )
+        .order_by(TradingBotPaperPosition.closed_at.asc())
+        .limit(5000)
+    ).all()
+    fills = session.exec(
+        _select(TradingBotPaperFill)
+        .where(
+            TradingBotPaperFill.user_id == user.id,
+            TradingBotPaperFill.session_id == session_id,
+        )
+        .order_by(TradingBotPaperFill.created_at.asc())
+        .limit(20000)
+    ).all()
+    report = build_paper_performance_report(
+        positions,
+        fills,
+        initial_equity=owner_session.initial_equity,
+        realized_pnl=owner_session.realized_pnl,
+        unrealized_pnl=owner_session.unrealized_pnl,
+        current_equity=owner_session.current_equity,
+    )
+    return {
+        "ok": True,
+        "session_id": session_id,
+        "report": report,
+        "execution_authorized": False,
+    }

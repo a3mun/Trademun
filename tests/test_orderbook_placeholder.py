@@ -227,13 +227,16 @@ class TestSignalLogOrderBookField:
         log = SignalLog(ticker="X", signal="LONG", price=1.0, tf="۵ دقیقه")
         assert log.orderbook_available is False
 
-    @pytest.mark.skip(reason="pre-existing bug: _MIGRATIONS removed in new database.py")
-    def test_migration_covers_field(self):
-        """migration باید ستون را اضافه کند"""
-        from api.database import _MIGRATIONS
+    def test_current_migration_entrypoint_keeps_orderbook_column(self):
+        """The current idempotent migration entrypoint preserves the column."""
+        from sqlalchemy import text
 
-        pairs = [(t, c) for t, c, _ in _MIGRATIONS]
-        assert ("signals_log", "orderbook_available") in pairs
+        from api.database import engine, migrate_db
+
+        migrate_db()
+        with engine.connect() as conn:
+            cols = [r[1] for r in conn.execute(text("PRAGMA table_info(signals_log)"))]
+        assert "orderbook_available" in cols
 
     def test_column_in_db(self):
         """ستون واقعاً در دیتابیس ساخته شده"""

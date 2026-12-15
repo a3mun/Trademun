@@ -1,0 +1,302 @@
+from dataclasses import replace
+from decimal import Decimal
+
+import pytest
+
+from services.trading_bot_paper_engine import (
+    PaperTradeError,
+    open_paper_position,
+    update_paper_position,
+)
+
+
+def position(side="long"):
+    if side == "long":
+        return open_paper_position(
+            side=side, entry_price="100", quantity="1", stop_loss="95",
+            take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
+            fee_rate=".001", margin_usdt="100",
+        )[0]
+    return open_paper_position(
+        side=side, entry_price="100", quantity="1", stop_loss="105",
+        take_profits=[("95", ".5"), ("90", ".3"), ("85", ".2")],
+        fee_rate=".001",
+    )[0]
+
+
+def test_long_partial_take_profit_uses_original_position_fractions():
+    result = update_paper_position(
+        position(), candle_high="111", candle_low="99", mark_price="108",
+        fee_rate=".001",
+    )
+    assert [fill.reason for fill in result.fills] == ["take_profit", "take_profit"]
+    assert [fill.quantity for fill in result.fills] == [Decimal(".5"), Decimal(".3")]
+    assert result.position.remaining_quantity == Decimal(".2")
+    assert result.position.margin_usdt == Decimal("20.0")
+    assert result.position.closed is False
+
+
+def test_take_profit_level_is_not_executed_again_on_later_candles():
+    opened = position()
+    first = update_paper_position(
+        opened, candle_high="106", candle_low="99", mark_price="104",
+        fee_rate=".001",
+    )
+    assert first.position.remaining_quantity == Decimal(".5")
+    assert first.position.executed_take_profits == (0,)
+
+    second = update_paper_position(
+        first.position, candle_high="106", candle_low="103", mark_price="105",
+        fee_rate=".001",
+    )
+    assert second.fills == ()
+    assert second.position.remaining_quantity == Decimal(".5")
+    assert second.position.executed_take_profits == (0,)
+
+
+def test_stop_loss_wins_if_stop_and_take_profit_touch_same_candle():
+    result = update_paper_position(
+        position(), candle_high="106", candle_low="94", mark_price="100",
+        fee_rate=".001",
+    )
+    assert len(result.fills) == 1
+    assert result.fills[0].reason == "stop_loss"
+    assert result.position.remaining_quantity == Decimal("0")
+    assert result.position.closed is True
+
+
+def test_short_position_uses_adverse_stop_and_favorable_targets():
+    result = update_paper_position(
+        position("short"), candle_high="101", candle_low="89", mark_price="92",
+        fee_rate=".001",
+    )
+    assert [fill.quantity for fill in result.fills] == [Decimal(".5"), Decimal(".3")]
+    assert result.position.remaining_quantity == Decimal(".2")
+
+
+def test_adverse_slippage_is_applied_to_entry_and_exit():
+    opened, entry = open_paper_position(
+        side="long", entry_price="100", quantity="2", stop_loss="95",
+        take_profits=[("110", "1")], fee_rate=".001",
+        entry_slippage_rate=".01",
+    )
+    assert opened.entry_price == Decimal("101.00")
+    assert entry.slippage == Decimal("2.00")
+    result = update_paper_position(
+        opened, candle_high="111", candle_low="100", mark_price="110",
+        fee_rate=".001", exit_slippage_rate=".01",
+    )
+    assert result.fills[0].price == Decimal("108.90")
+
+
+def test_exit_fill_fee_does_not_duplicate_entry_fee_in_fill_ledger():
+    opened, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="95",
+        take_profits=[("110", "0.5"), ("120", "0.5")], fee_rate="0.01",
+    )
+    result = update_paper_position(
+        opened, candle_high="111", candle_low="99", mark_price="110",
+        fee_rate="0.01",
+    )
+    assert entry_fill.fee == Decimal("1.00")
+    assert result.fills[0].fee == Decimal("0.55")
+    assert entry_fill.fee + sum((fill.fee for fill in result.fills), Decimal("0")) == Decimal("1.55")
+    assert result.position.realized_fees == Decimal("1.05")
+
+
+def test_open_position_equity_includes_unallocated_entry_fee():
+    opened, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="2", stop_loss="95",
+        take_profits=[("110", "1")], fee_rate="0.01",
+    )
+    assert entry_fill.fee == Decimal("2.00")
+    result = update_paper_position(
+        opened, candle_high="101", candle_low="99", mark_price="100",
+        fee_rate="0.01",
+    )
+    # Flat mark-to-market still has both the paid entry fee and estimated exit fee.
+    assert result.net_equity_pnl == Decimal("-4.0000")
+
+
+def test_renewal_fee_reduces_net_equity_not_gross_pnl():
+    result = update_paper_position(
+        position(), candle_high="101", candle_low="99", mark_price="100",
+        fee_rate=".001", renewal_fee="0.25",
+    )
+    assert result.position.renewal_fees == Decimal(".25")
+    assert result.net_equity_pnl < result.unrealized_gross_pnl
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("entry_price", Decimal("NaN")),
+        ("quantity", Decimal("Infinity")),
+        ("stop_loss", Decimal("-Infinity")),
+        ("entry_fee_remaining", Decimal("-0.01")),
+        ("realized_fees", Decimal("NaN")),
+        ("renewal_fees", Decimal("-1")),
+        ("margin_usdt", Decimal("Infinity")),
+        ("leverage", Decimal("NaN")),
+        ("closed", 1),
+        ("executed_take_profits", (True,)),
+        ("take_profits", ((Decimal("NaN"), Decimal("0.5")),)),
+    ],
+)
+def test_position_state_rejects_non_finite_or_invalid_persisted_values(field, value):
+    opened = position()
+    corrupted = replace(opened, **{field: value})
+    with pytest.raises(PaperTradeError):
+        update_paper_position(
+            corrupted, candle_high="101", candle_low="99", mark_price="100",
+        )
+
+
+def test_invalid_take_profit_fraction_is_rejected():
+    with pytest.raises(PaperTradeError):
+        open_paper_position(
+            side="long", entry_price="100", quantity="1", stop_loss="95",
+            take_profits=[("105", ".7"), ("110", ".5")],
+        )
+
+
+def test_market_update_rejects_impossible_ohlc():
+    with pytest.raises(PaperTradeError):
+        update_paper_position(
+            position(), candle_high="90", candle_low="95", mark_price="92",
+        )
+
+
+def test_closed_position_is_idempotent():
+    opened = position()
+    closed = update_paper_position(
+        opened, candle_high="101", candle_low="94", mark_price="95",
+    ).position
+    repeated = update_paper_position(
+        closed, candle_high="120", candle_low="90", mark_price="100",
+    )
+    assert repeated.fills == ()
+    assert repeated.position == closed
+
+
+def test_manual_close_closes_remaining_quantity_at_requested_mark():
+    position, _ = open_paper_position(
+        side="long", entry_price="100", quantity="2", stop_loss="90",
+        take_profits=[("110", "0.5"), ("120", "0.3"), ("130", "0.2")],
+        fee_rate="0.001",
+    )
+    result = update_paper_position(
+        position,
+        candle_high="105", candle_low="105", mark_price="105",
+        fee_rate="0.001", force_close=True,
+    )
+    assert result.position.closed is True
+    assert result.position.remaining_quantity == Decimal("0")
+    assert result.fills[-1].reason == "manual_close"
+    assert result.fills[-1].price == Decimal("105")
+
+
+def test_manual_close_supports_partial_depth_fill_and_preserves_position():
+    position, _ = open_paper_position(
+        side="short", entry_price="100", quantity="2", stop_loss="110",
+        take_profits=[("90", "0.5"), ("80", "0.3"), ("70", "0.2")],
+        margin_usdt="100",
+    )
+    result = update_paper_position(
+        position,
+        candle_high="98", candle_low="98", mark_price="98",
+        force_close=True, force_close_quantity="0.75",
+    )
+    assert result.position.closed is False
+    assert result.position.remaining_quantity == Decimal("1.25")
+    assert result.position.margin_usdt == Decimal("62.5")
+    assert result.fills[-1].reason == "manual_close"
+    assert result.fills[-1].quantity == Decimal("0.75")
+
+
+def test_manual_close_rejects_quantity_above_remaining():
+    position, _ = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="90",
+        take_profits=[("110", "0.5"), ("120", "0.3"), ("130", "0.2")],
+    )
+    with pytest.raises(PaperTradeError, match="invalid_force_close_quantity"):
+        update_paper_position(
+            position, candle_high="100", candle_low="100", mark_price="100",
+            force_close=True, force_close_quantity="1.1",
+        )
+
+
+def test_expired_position_closes_residual_after_stop_and_take_profit_processing():
+    opened = position()
+    result = update_paper_position(
+        opened, candle_high="111", candle_low="99", mark_price="108",
+        fee_rate=".001", force_close=True, force_close_reason="expired",
+    )
+    assert [fill.reason for fill in result.fills] == [
+        "take_profit", "take_profit", "expired"
+    ]
+    assert result.position.closed is True
+    assert result.position.remaining_quantity == Decimal("0")
+    assert result.position.margin_usdt == Decimal("0")
+
+
+def test_stop_loss_has_priority_over_expiry_on_same_candle():
+    result = update_paper_position(
+        position(), candle_high="106", candle_low="94", mark_price="100",
+        force_close=True, force_close_reason="expired",
+    )
+    assert [fill.reason for fill in result.fills] == ["stop_loss"]
+    assert result.position.closed is True
+
+
+def test_expiry_close_reason_requires_explicit_force_close():
+    with pytest.raises(PaperTradeError, match="force_close_reason_requires_force_close"):
+        update_paper_position(
+            position(), candle_high="101", candle_low="99", mark_price="100",
+            force_close_reason="expired",
+        )
+
+
+def test_long_stop_moves_to_fee_aware_breakeven_after_tp1_and_activates_next_candle():
+    opened = position()
+    first = update_paper_position(
+        opened, candle_high="106", candle_low="99", mark_price="104",
+        fee_rate=".001",
+    )
+    assert first.position.executed_take_profits == (0,)
+    assert first.position.breakeven_activated is True
+    assert first.position.stop_loss >= first.position.entry_price
+
+    second = update_paper_position(
+        first.position, candle_high="104", candle_low="99", mark_price="100",
+        fee_rate=".001",
+    )
+    assert second.fills[0].reason == "stop_loss"
+    assert second.fills[0].price == first.position.stop_loss
+    assert second.position.closed is True
+
+
+def test_short_stop_moves_to_breakeven_after_tp1():
+    opened = position("short")
+    result = update_paper_position(
+        opened, candle_high="101", candle_low="94", mark_price="96",
+        fee_rate=".001",
+    )
+    assert result.position.executed_take_profits == (0,)
+    assert result.position.breakeven_activated is True
+    assert result.position.stop_loss <= result.position.entry_price
+
+
+def test_breakeven_stop_can_be_disabled_per_position():
+    opened, _ = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="95",
+        take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
+        fee_rate=".001", move_stop_to_breakeven_after_tp1=False,
+    )
+    result = update_paper_position(
+        opened, candle_high="106", candle_low="99", mark_price="104",
+        fee_rate=".001",
+    )
+    assert result.position.executed_take_profits == (0,)
+    assert result.position.breakeven_activated is False
+    assert result.position.stop_loss == Decimal("95")

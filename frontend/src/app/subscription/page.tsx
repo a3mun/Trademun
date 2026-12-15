@@ -44,12 +44,12 @@ import {
   Ticket,
   LockKeyhole,
   ChevronLeft,
-  Star,
+  Bot,
 } from "lucide-react";
 
 import { Header } from "@/components/layout/Header";
 import { PublicFooter } from "@/components/layout/PublicFooter";
-import { getToken } from "@/lib/auth";
+import { getToken, getUser } from "@/lib/auth";
 
 const CARD_NUMBER = "5859-4710-1084-0910";
 const CARD_HOLDER = "";
@@ -65,6 +65,8 @@ type Plan = {
   discount: number;
   days: number;
   popular: boolean;
+  requiresBaseSubscription?: boolean;
+  isAddon?: boolean;
 };
 
 const PLAN_TITLES: Record<string, string> = {
@@ -73,6 +75,7 @@ const PLAN_TITLES: Record<string, string> = {
   "6_months": "شش‌ماهه",
   "12_months": "یک‌ساله",
   "1_year": "یک‌ساله",
+  "trading_bot_1_month": "ربات معامله‌گر · یک‌ماهه",
 };
 
 const PLAN_DAYS: Record<string, number> = {
@@ -81,6 +84,7 @@ const PLAN_DAYS: Record<string, number> = {
   "6_months": 180,
   "12_months": 365,
   "1_year": 365,
+  "trading_bot_1_month": 30,
 };
 
 const numberFormat = new Intl.NumberFormat("fa-IR");
@@ -93,6 +97,23 @@ function formatPrice(value: unknown) {
   }
 
   return numberFormat.format(number);
+}
+
+function getDiscountPercent(plan: Plan | undefined): number {
+  if (!plan) return 0;
+  const oldPrice = Number(plan.oldPrice);
+  const price = Number(plan.price);
+  if (Number.isFinite(oldPrice) && Number.isFinite(price) && oldPrice > 0) {
+    return oldPrice > price ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
+  }
+  const explicit = Number(plan.discount);
+  return Number.isFinite(explicit) ? Math.max(0, Math.min(100, Math.round(explicit))) : 0;
+}
+
+function formatPriceLabel(value: unknown): string {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return "—";
+  return amount === 0 ? "رایگان" : formatPrice(amount) + " تومان";
 }
 
 function getPlanTitle(id: string) {
@@ -114,6 +135,7 @@ const featureGroups = [
       "تحلیل تکنیکال بورس تهران",
       "مقایسه قیمت صرافی‌ها",
       "بررسی عمق بازار",
+      "تحلیل بنیادین بازار (به‌زودی)",
     ],
   },
   {
@@ -140,18 +162,25 @@ const featureGroups = [
       "کپی و دریافت داده‌های خام",
     ],
   },
-];
-
-const proFeatures = [
   {
-    icon: Puzzle,
-    title: "افزونه اختصاصی کروم",
-    description: "دریافت افزونه‌های مرتبط با دریا گلد و آلفا گلد",
+    title: "مرکز ربات معامله‌گر",
+    description: "پایش و ارزیابی فرصت‌های نوبیتکس",
+    icon: Bot,
+    features: [
+      "اتصال امن به حساب نوبیتکس",
+      "پایش فرصت‌ها با موتور تحلیل تریدمون",
+      "مدیریت سرمایه، حد سود، حد ضرر و کنترل ریسک",
+      "ثبت، پیگیری معاملات و گزارش عملکرد",
+    ],
   },
   {
-    icon: Ticket,
-    title: "درخواست افزونه سفارشی",
-    description: "ثبت درخواست از طریق تیکت پشتیبانی",
+    title: "افزونه‌ها و ابزارهای جانبی",
+    description: "ابزارهای تکمیلی در کنار امکانات تریدمون",
+    icon: Puzzle,
+    features: [
+      "افزونه کروم دریا گلد و آلفا گلد",
+      "ثبت درخواست افزونه سفارشی از طریق تیکت پشتیبانی",
+    ],
   },
 ];
 
@@ -174,6 +203,20 @@ export default function SubscriptionPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [plansLoading, setPlansLoading] = useState(true);
   const [plansError, setPlansError] = useState(false);
+  const [baseSubscriptionActive, setBaseSubscriptionActive] = useState(false);
+  const [subscriptionStatusLoading, setSubscriptionStatusLoading] = useState(true);
+  const [subscriptionStatusError, setSubscriptionStatusError] = useState(false);
+  const [botSubscriptionActive, setBotSubscriptionActive] = useState(false);
+  const [botSalesEnabled, setBotSalesEnabled] = useState(true);
+  const [newCustomerSalesEnabled, setNewCustomerSalesEnabled] = useState(true);
+  const [hasPaidSubscriptionHistory, setHasPaidSubscriptionHistory] = useState(false);
+  const [botCustomerHistory, setBotCustomerHistory] = useState(false);
+  const [botSubscriptionReserved, setBotSubscriptionReserved] = useState(false);
+  const [botSubscriptionStart, setBotSubscriptionStart] = useState<string | null>(null);
+  const [botSubscriptionEnd, setBotSubscriptionEnd] = useState<string | null>(null);
+  const [freeActivated, setFreeActivated] = useState(false);
+  const [includeBotAddon, setIncludeBotAddon] = useState(false);
+  const [freeActivatedBot, setFreeActivatedBot] = useState(false);
 
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -185,6 +228,12 @@ export default function SubscriptionPage() {
   const selectedPlanData = plans.find(
     (plan) => plan.id === selectedPlan
   );
+  const botAddonPlan = plans.find((plan) => plan.isAddon);
+  const isBundledSelection = Boolean(includeBotAddon && !baseSubscriptionActive && selectedPlanData && !selectedPlanData.isAddon);
+  const botTermMonths = 1;
+  const bundledBotPrice = Number(botAddonPlan?.price ?? 0) * botTermMonths;
+  const checkoutTotalPrice = Number(selectedPlanData?.price ?? 0) +
+    (isBundledSelection ? bundledBotPrice : 0);
 
   const loadPlans = useCallback(async () => {
     setPlansLoading(true);
@@ -200,6 +249,15 @@ export default function SubscriptionPage() {
       }
 
       const data = await response.json();
+      try {
+        const salesResponse = await fetch(`${apiUrl}/subscription/sales-status`, { cache: "no-store" });
+        const salesPayload = salesResponse.ok ? await salesResponse.json() : null;
+        setBotSalesEnabled(salesPayload?.bot_addon_sales_enabled !== false);
+        setNewCustomerSalesEnabled(salesPayload?.new_customer_purchases_enabled !== false);
+      } catch {
+        setBotSalesEnabled(true);
+        setNewCustomerSalesEnabled(true);
+      }
 
       if (!data || typeof data !== "object" || Array.isArray(data)) {
         throw new Error("ساختار اطلاعات قیمت‌گذاری معتبر نیست.");
@@ -214,6 +272,8 @@ export default function SubscriptionPage() {
           discount: Number(value?.discount ?? 0) || 0,
           days: getPlanDays(id),
           popular: Boolean(value?.popular),
+          requiresBaseSubscription: Boolean(value?.requires_base_subscription),
+          isAddon: Boolean(value?.is_addon),
         })
       );
 
@@ -247,14 +307,64 @@ export default function SubscriptionPage() {
       setSuccess(true);
     }
 
+    const searchParams = new URLSearchParams(window.location.search);
+    const requestedProduct = searchParams.get("product");
+    const requestedPlan = searchParams.get("plan");
     loadPlans();
+
+    const isAdmin = getUser()?.is_admin === true;
+    if (!token && requestedPlan && PLAN_DAYS[requestedPlan]) {
+      setSelectedPlan(requestedPlan);
+    }
+    if (requestedProduct === "trading_bot_1_month" && !token) {
+      if (!requestedPlan || !PLAN_DAYS[requestedPlan]) setSelectedPlan("1_month");
+      setIncludeBotAddon(true);
+    }
+    if (isAdmin) setBaseSubscriptionActive(true);
+    if (token) {
+      fetch(apiUrl + "/subscription/my", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) {
+            setSubscriptionStatusError(true);
+            return;
+          }
+          const payload = await response.json();
+          setHasPaidSubscriptionHistory(payload?.has_paid_subscription_history === true);
+          const base = payload?.subscription;
+          const now = Date.now();
+          const baseStart = base?.start_date ? new Date(base.start_date).getTime() : 0;
+          const baseEnd = base?.end_date ? new Date(base.end_date).getTime() : 0;
+          const baseActive = isAdmin || Boolean(base?.status === "active" && base?.plan !== "free" && (!baseStart || baseStart <= now) && baseEnd > now);
+          setBaseSubscriptionActive(baseActive);
+          const bot = payload?.trading_bot_subscription;
+          const botActive = bot?.active === true;
+          const botReserved = bot?.status === "reserved";
+          setBotSubscriptionActive(botActive);
+          setBotCustomerHistory(bot?.has_history === true);
+          setBotSubscriptionReserved(botReserved);
+          setBotSubscriptionStart(typeof bot?.start_date === "string" ? bot.start_date : null);
+          setBotSubscriptionEnd(typeof bot?.end_date === "string" ? bot.end_date : null);
+          if (requestedProduct === "trading_bot_1_month") {
+            if (baseActive && !botActive && !botReserved) {
+              setSelectedPlan("trading_bot_1_month");
+              setIncludeBotAddon(false);
+            } else if (!baseActive) {
+              setSelectedPlan(requestedPlan && PLAN_DAYS[requestedPlan] ? requestedPlan : "1_month");
+              setIncludeBotAddon(!botReserved);
+            }
+          }
+        }).catch(() => setSubscriptionStatusError(true))
+        .finally(() => setSubscriptionStatusLoading(false));
+    } else {
+      setSubscriptionStatusLoading(false);
+    }
 
     return () => {
       if (copyTimeoutRef.current) {
         clearTimeout(copyTimeoutRef.current);
       }
     };
-  }, [loadPlans]);
+  }, [loadPlans, token, apiUrl]);
 
   const showError = (message: string) => {
     setErrorMessage(message);
@@ -285,18 +395,49 @@ export default function SubscriptionPage() {
 
   const openConfirm = () => {
     if (!token) {
-      router.push("/login");
+      const returnParams = new URLSearchParams();
+      returnParams.set("plan", selectedPlan);
+      if (includeBotAddon || selectedPlanData?.isAddon) {
+        returnParams.set("product", "trading_bot_1_month");
+      }
+      const returnPath = "/subscription?" + returnParams.toString();
+      router.push("/login?next=" + encodeURIComponent(returnPath));
       return;
     }
 
     if (!selectedPlanData) {
-      showError("لطفاً ابتدا یک مدت اشتراک معتبر انتخاب کنید.");
+      showError("لطفاً ابتدا یک اشتراک معتبر انتخاب کنید.");
+      return;
+    }
+    if (selectedPlanData.requiresBaseSubscription && !baseSubscriptionActive) {
+      showError("برای فعال‌سازی ربات، ابتدا باید یکی از اشتراک‌های حرفه‌ای تریدمون را تهیه کنید.");
+      return;
+    }
+    const isBotPurchase = selectedPlanData.isAddon || isBundledSelection;
+    if (!newCustomerSalesEnabled && !hasPaidSubscriptionHistory && getUser()?.is_admin !== true) {
+      showError("ثبت خرید برای مشتریان جدید موقتاً متوقف شده است. این محدودیت روی اشتراک‌های فعال و تمدید مشتریان قبلی اعمال نمی‌شود.");
+      return;
+    }
+    if (isBotPurchase && !botSalesEnabled && !botCustomerHistory) {
+      showError("فروش افزونه ربات موقتاً متوقف شده است؛ دسترسی مشتریان فعلی حفظ می‌شود.");
+      return;
+    }
+    if ((selectedPlanData.requiresBaseSubscription || includeBotAddon) && botSubscriptionReserved) {
+      showError("تمدید ربات از قبل رزرو شده است و امکان ثبت سفارش تکراری وجود ندارد.");
+      return;
+    }
+    if (selectedPlanData.requiresBaseSubscription && botSubscriptionActive) {
+      showError("اشتراک ربات شما در حال حاضر فعال است.");
+      return;
+    }
+    if (includeBotAddon && (!botAddonPlan || selectedPlanData.isAddon)) {
+      showError("برای افزودن ربات، ابتدا یکی از پلن‌های حرفه‌ای را انتخاب کنید.");
       return;
     }
 
     if (
-      !Number.isFinite(Number(selectedPlanData.price)) ||
-      Number(selectedPlanData.price) <= 0
+      !Number.isFinite(checkoutTotalPrice) ||
+      checkoutTotalPrice < 0
     ) {
       showError(
         "قیمت این اشتراک در حال حاضر معتبر نیست. لطفاً کمی بعد دوباره تلاش کنید."
@@ -311,7 +452,12 @@ export default function SubscriptionPage() {
   const executePayment = async () => {
     setIsConfirmOpen(false);
 
-    if (paymentMethod === "card" && !paymentTime.trim()) {
+    const checkoutPlanId = isBundledSelection
+      ? `bundle_${selectedPlan}_bot`
+      : selectedPlan;
+    const checkoutPrice = checkoutTotalPrice;
+    const isZeroPrice = checkoutPrice === 0;
+    if (!isZeroPrice && paymentMethod === "card" && !paymentTime.trim()) {
       showError(
         "لطفاً زمان واریز را وارد کنید (مثال: 1404/10/25 - 16:42)"
       );
@@ -321,8 +467,9 @@ export default function SubscriptionPage() {
     setLoading(true);
 
     try {
-      const endpoint =
-        paymentMethod === "zibal"
+      const endpoint = isZeroPrice
+        ? "/subscription/activate-free"
+        : paymentMethod === "zibal"
           ? "/subscription/pay/zibal"
           : "/subscription/request";
 
@@ -333,32 +480,52 @@ export default function SubscriptionPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          plan: selectedPlan,
+          plan: checkoutPlanId,
           receipt_note: note,
           payment_time:
             paymentMethod === "zibal" ? "online" : paymentTime,
           payment_method: paymentMethod,
-          amount: selectedPlanData?.price,
-          plan_price_at_purchase: selectedPlanData?.price,
+          amount: checkoutPrice,
+          plan_price_at_purchase: checkoutPrice,
         }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(
-          data?.detail || "پرداخت یا ثبت درخواست با خطا مواجه شد."
-        );
+        const code = typeof data?.detail === "string" ? data.detail : "";
+        const paymentMessages: Record<string, string> = {
+          base_subscription_required: "برای فعال‌سازی ربات، ابتدا اشتراک حرفه‌ای تریدمون را تهیه کنید.",
+          bot_subscription_already_active: "اشتراک ربات شما در حال حاضر فعال است.",
+          bot_subscription_already_reserved: "تمدید اشتراک ربات از قبل ثبت شده است.",
+          already_reserved: "یک اشتراک رزروشده در حساب شما وجود دارد؛ پس از شروع یا پایان آن می‌توانید اشتراک جدید تهیه کنید.",
+          "365_limit": "با خرید این پلن، مجموع مدت اشتراک شما از سقف ۳۶۵ روز بیشتر می‌شود.",
+          bot_subscription_365_limit: "مدت دسترسی ربات از سقف مجاز تمدید بیشتر می‌شود.",
+          bundle_requires_new_base_subscription: "اشتراک حرفه‌ای شما فعال است؛ برای افزودن ربات، دسترسی ربات را جداگانه انتخاب کنید.",
+          pending_payment_request_exists: "یک درخواست پرداخت در حال بررسی دارید؛ ابتدا وضعیت همان درخواست را پیگیری کنید.",
+          new_customer_purchases_paused: "ثبت خرید برای مشتریان جدید موقتاً متوقف شده است؛ مشتریان دارای سابقه خرید می‌توانند تمدید کنند.",
+          bot_addon_sales_paused: "فروش افزونه ربات موقتاً متوقف شده است؛ دسترسی مشتریان فعلی حفظ می‌شود.",
+          plan_requires_payment: "قیمت این اشتراک تغییر کرده است؛ صفحه را تازه‌سازی کنید و روش پرداخت را انتخاب کنید.",
+          free_plan_use_activation_endpoint: "این اشتراک رایگان است و باید بدون ورود به درگاه فعال شود؛ صفحه را تازه‌سازی کنید.",
+        };
+        throw new Error(paymentMessages[code] || "ثبت درخواست انجام نشد. لطفاً وضعیت اشتراک و درخواست‌های قبلی خود را بررسی کنید.");
       }
 
-      if (paymentMethod === "zibal" && data.payment_url) {
+      if (!isZeroPrice && paymentMethod === "zibal" && data.payment_url) {
         window.location.href = data.payment_url;
       } else {
-        if (typeof window !== "undefined") {
+        if (!isZeroPrice && typeof window !== "undefined") {
           localStorage.setItem(PENDING_KEY, "true");
         }
-
+        setFreeActivated(isZeroPrice);
+        setFreeActivatedBot(isZeroPrice && (selectedPlanData?.requiresBaseSubscription || isBundledSelection));
         setSuccess(true);
+        if (isZeroPrice && (selectedPlanData?.requiresBaseSubscription || isBundledSelection)) {
+          setBotSubscriptionActive(true);
+          if (typeof data.bot_subscription_end === "string") setBotSubscriptionEnd(data.bot_subscription_end);
+          else if (typeof data.end_date === "string" && selectedPlanData?.requiresBaseSubscription) setBotSubscriptionEnd(data.end_date);
+        }
+        if (isZeroPrice && !selectedPlanData?.isAddon) setBaseSubscriptionActive(true);
       }
     } catch (err: any) {
       showError(
@@ -369,7 +536,7 @@ export default function SubscriptionPage() {
     }
   };
 
-  const isCardPayment = paymentMethod === "card";
+  const isCardPayment = paymentMethod === "card" && checkoutTotalPrice > 0;
 
   return (
     <div
@@ -380,11 +547,6 @@ export default function SubscriptionPage() {
       <Header />
 
       <main className="relative flex-1">
-        <section className="relative mx-auto mt-5 w-full max-w-6xl px-4">
-          <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] px-4 py-3 text-xs leading-7 text-slate-300">
-            دسترسی عمومی بدون ورود شامل قیمت‌های لحظه‌ای، انتخاب نماد، مقایسه قیمت، عمق بازار و ابزارهای عمومی است. مشاهده سیگنال‌ها، درصد اطمینان و تحلیل‌های اختصاصی پس از ورود فعال می‌شود؛ کاربران جدید ۳ روز دسترسی آزمایشی دریافت می‌کنند.
-          </div>
-        </section>
         {/* پس‌زمینه تزئینی */}
         <div
           aria-hidden="true"
@@ -393,6 +555,16 @@ export default function SubscriptionPage() {
         </div>
 
         <div className="relative mx-auto w-full max-w-6xl px-4 pb-16 pt-5 sm:px-6 sm:pt-8 lg:px-8">
+          {!newCustomerSalesEnabled && !hasPaidSubscriptionHistory && getUser()?.is_admin !== true && (
+            <div role="status" className="mb-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-3 text-xs leading-6 text-amber-100/90">
+              پذیرش مشتریان جدید موقتاً متوقف است. کاربران دارای سابقه اشتراک پولی می‌توانند تمدید کنند؛ اشتراک‌های فعال تحت تأثیر این تنظیم قرار نمی‌گیرند.
+            </div>
+          )}
+          {!botSalesEnabled && !botCustomerHistory && (
+            <div role="status" className="mb-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-3 text-xs leading-6 text-amber-100/90">
+              فروش افزونه ربات موقتاً متوقف است. این محدودیت دسترسی کاربران دارای اشتراک ربات را قطع نمی‌کند.
+            </div>
+          )}
           {/* بازگشت */}
           <div className="mb-7">
             <Link
@@ -463,7 +635,7 @@ export default function SubscriptionPage() {
                     <h2 className="text-sm font-bold text-white sm:text-base">
                       ۳ روز رایگان برای شروع
                     </h2>
-                    <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                    <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
                       بدون پرداخت اولیه
                     </span>
                   </div>
@@ -490,7 +662,7 @@ export default function SubscriptionPage() {
           <section className="mb-10">
             <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="mb-1 text-[10px] font-bold tracking-wider text-[#d6ad60]">
+                <p className="mb-1 text-[11px] font-bold tracking-wider text-[#d6ad60]">
                   امکانات تریدمون
                 </p>
                 <h2 className="text-lg font-extrabold text-white sm:text-xl">
@@ -503,7 +675,7 @@ export default function SubscriptionPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {featureGroups.map((group, index) => {
                 const Icon = group.icon;
 
@@ -524,7 +696,7 @@ export default function SubscriptionPage() {
                         <h3 className="text-sm font-bold text-white">
                           {group.title}
                         </h3>
-                        <p className="mt-1 text-[10px] text-gray-500">
+                        <p className="mt-1 text-[11px] text-gray-500">
                           {group.description}
                         </p>
                       </div>
@@ -546,62 +718,7 @@ export default function SubscriptionPage() {
               })}
             </div>
 
-            {/* موردی که هنوز عرضه نشده */}
-            <div className="mt-3 flex flex-col gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2.5">
-                <Globe2 className="h-4 w-4 text-gray-500" />
-                <span className="text-xs text-gray-400">
-                  تحلیل بنیادین بازار
-                </span>
-              </div>
-              <span className="w-fit rounded-full border border-amber-400/15 bg-amber-400/[0.06] px-2.5 py-1 text-[10px] font-medium text-amber-300">
-                به‌زودی
-              </span>
-            </div>
-          </section>
 
-          {/* امکانات تکمیلی اشتراک حرفه‌ای */}
-          <section className="mb-10 overflow-hidden rounded-2xl border border-[#d6ad60]/20 bg-[#0d1b2d] p-4 sm:p-5">
-            <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d6ad60]/10">
-                <Star className="h-5 w-5 text-[#d6ad60]" />
-              </div>
-
-              <div>
-                <h2 className="text-sm font-bold text-white">
-                  امکانات تکمیلی اشتراک حرفه‌ای
-                </h2>
-                <p className="mt-1 text-[10px] text-gray-500">
-                  ابزارها و خدمات اختصاصی برای کاربران حرفه‌ای
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {proFeatures.map((feature) => {
-                const Icon = feature.icon;
-
-                return (
-                  <div
-                    key={feature.title}
-                    className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-black/20 p-3.5"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#d6ad60]/10">
-                      <Icon className="h-4 w-4 text-[#d6ad60]" />
-                    </div>
-
-                    <div>
-                      <h3 className="text-xs font-bold text-gray-100">
-                        {feature.title}
-                      </h3>
-                      <p className="mt-1 text-[10px] leading-5 text-gray-500">
-                        {feature.description}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           </section>
 
           {/* انتخاب اشتراک */}
@@ -613,7 +730,7 @@ export default function SubscriptionPage() {
             id="subscription-plans"
           >
             <div className="mb-5 text-center">
-              <p className="mb-1 text-[10px] font-bold tracking-wider text-[#d6ad60]">
+              <p className="mb-1 text-[11px] font-bold tracking-wider text-[#d6ad60]">
                 اشتراک حرفه‌ای
               </p>
 
@@ -627,6 +744,9 @@ export default function SubscriptionPage() {
             </div>
 
             <div className="rounded-2xl border border-[#d6ad60]/30 bg-[#0d1b2d] p-4 sm:p-6">
+              <p className="mb-4 text-[11px] leading-6 text-gray-400">
+                اگر اشتراک حرفه‌ای فعال دارید، ربات را به‌تنهایی انتخاب کنید؛ اگر ندارید، ربات را به یکی از پلن‌های حرفه‌ای در همان سفارش اضافه کنید.
+              </p>
               <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/10">
@@ -637,18 +757,26 @@ export default function SubscriptionPage() {
                     <h3 className="text-base font-extrabold text-[#e5c786]">
                       اشتراک حرفه‌ای تریدمون
                     </h3>
-                    <p className="mt-1 text-[10px] text-gray-500">
+                    <p className="mt-1 text-[11px] text-gray-500">
                       دسترسی به امکانات حرفه‌ای در طول مدت اشتراک
                     </p>
                   </div>
                 </div>
 
-                <span className="flex w-fit items-center gap-1.5 rounded-full border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-1.5 text-[10px] font-bold text-[#e5c786]">
+                <span className="flex w-fit items-center gap-1.5 rounded-full border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-1.5 text-[11px] font-bold text-[#e5c786]">
                   <Sparkles className="h-3 w-3" />
-                  همه امکانات در یک پلن
+                  پلن اصلی و افزونه ربات
                 </span>
               </div>
 
+              {subscriptionStatusError && (
+                <div className="mb-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-3 text-xs text-amber-200">
+                  وضعیت اشتراک دریافت نشد؛ برای جلوگیری از ثبت سفارش اشتباه، خرید موقتاً غیرفعال است. صفحه را تازه‌سازی کنید.
+                </div>
+              )}
+              {subscriptionStatusLoading && (
+                <p className="mb-4 text-[11px] text-gray-500">در حال بررسی وضعیت اشتراک حساب...</p>
+              )}
               {plansLoading ? (
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                   {[1, 2, 3, 4].map((item) => (
@@ -682,39 +810,46 @@ export default function SubscriptionPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  {plans.map((plan) => {
+                  {plans.filter((plan) => !plan.isAddon || baseSubscriptionActive).map((plan) => {
                     const isSelected = selectedPlan === plan.id;
                     const hasDiscount =
                       Number(plan.discount) > 0;
                     const hasOldPrice =
                       Number(plan.oldPrice) > Number(plan.price);
+                    const isBotAddon = Boolean(plan.isAddon);
+                    const isBotLocked = isBotAddon && (botSubscriptionActive || botSubscriptionReserved || (!botSalesEnabled && !botCustomerHistory));
 
                     return (
                       <button
                         key={plan.id}
                         type="button"
                         aria-pressed={isSelected}
+                        disabled={isBotLocked}
                         onClick={() => setSelectedPlan(plan.id)}
-                        className={`relative flex min-h-[142px] flex-col rounded-xl p-3 text-right transition-all duration-200 sm:p-4 ${
+                        className={`relative flex min-h-[142px] flex-col items-center rounded-xl p-3 text-center transition-all duration-200 sm:items-stretch sm:p-4 sm:text-right ${
                           isSelected
                             ? "border border-[#d6ad60] bg-[#d6ad60]/[0.09] ring-1 ring-[#d6ad60]/20"
-                            : "border border-white/[0.07] bg-black/20 hover:border-[#d6ad60]/30 hover:bg-white/[0.035]"
+                            : isBotAddon
+                              ? "border border-[#d6ad60]/30 bg-[#d6ad60]/[0.045] hover:border-[#d6ad60]/60 hover:bg-[#d6ad60]/[0.08]"
+                              : "border border-white/[0.07] bg-black/20 hover:border-[#d6ad60]/30 hover:bg-white/[0.035]"
                         }`}
                       >
+                        {isBotAddon && (
+                          <span className="mb-2 flex w-fit items-center justify-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[10px] font-extrabold text-emerald-300">
+                            {!botSalesEnabled && !botCustomerHistory ? "جذب جدید متوقف است" : botSubscriptionActive ? "فعال" : botSubscriptionReserved ? "رزرو شده" : Number(plan.price) === 0 ? "۱۰۰٪ تخفیف · رایگان" : getDiscountPercent(plan) > 0 ? getDiscountPercent(plan) + "٪ تخفیف" : "۳۰ روز"}
+                          </span>
+                        )}
                         {plan.popular && (
-                          <span className="absolute -top-2.5 right-3 flex items-center gap-1 rounded-full bg-[#d6ad60] px-2.5 py-1 text-[9px] font-extrabold text-[#07111f] shadow-lg">
+                          <span className="absolute -top-2.5 right-3 flex items-center gap-1 rounded-full bg-[#d6ad60] px-2.5 py-1 text-[10px] font-extrabold text-[#07111f] shadow-lg">
                             <Sparkles className="h-2.5 w-2.5" />
                             پرفروش
                           </span>
                         )}
 
-                        <div className="mb-3 flex w-full items-center justify-between gap-1">
-                          <span
-                            className={`text-xs font-bold sm:text-sm ${
-                              isSelected ? "text-[#e5c786]" : "text-white"
-                            }`}
-                          >
-                            {plan.title}
+                        <div className="mb-3 flex w-full items-center justify-center gap-1 sm:justify-between">
+                          <span className="flex min-w-0 items-center gap-2">
+                            {isBotAddon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.09] text-[#e5c786]"><Bot className="h-4 w-4" /></span>}
+                            <span className={`text-xs font-bold sm:text-sm ${isSelected || isBotAddon ? "text-[#e5c786]" : "text-white"}`}>{plan.title}</span>
                           </span>
 
                           {isSelected && (
@@ -724,32 +859,80 @@ export default function SubscriptionPage() {
                           )}
                         </div>
 
+                        {isBotAddon && (
+                          <p className="mb-3 text-[11px] leading-5 text-slate-400">دسترسی به پایش فرصت‌های نوبیتکس، مدیریت سرمایه، کنترل ریسک و گزارش عملکرد معاملات.</p>
+                        )}
                         <div className="mt-auto">
-                          <div className="flex flex-wrap items-baseline gap-1">
+                          <div className="flex flex-wrap items-baseline justify-center gap-1 sm:justify-start">
                             <span className="text-base font-black text-white sm:text-lg">
-                              {formatPrice(plan.price)}
+                              {isBotAddon && Number(plan.price) === 0 ? "رایگان" : formatPrice(plan.price)}
                             </span>
-                            <span className="text-[9px] text-gray-500">
-                              تومان
+                            <span className="text-[10px] text-gray-500">
+                              {isBotAddon && Number(plan.price) === 0 ? "برای ۳۰ روز" : "تومان"}
                             </span>
                           </div>
 
                           {hasOldPrice && (
-                            <p className="mt-1 text-[10px] text-gray-500 line-through">
+                            <p className="mt-1 text-[11px] text-gray-500 line-through">
                               {formatPrice(plan.oldPrice)} تومان
                             </p>
                           )}
 
-                          {hasDiscount && (
-                            <span className="mt-2 inline-flex rounded-md border border-emerald-400/15 bg-emerald-400/[0.07] px-2 py-1 text-[9px] font-bold text-emerald-300">
+                          {hasDiscount && !isBotAddon && (
+                            <span className="mt-2 inline-flex rounded-md border border-emerald-400/15 bg-emerald-400/[0.07] px-2 py-1 text-[10px] font-bold text-emerald-300">
                               {formatPrice(plan.discount)}٪ تخفیف
                             </span>
+                          )}
+                          {isBotAddon && (
+                            <p className="mt-2 text-[10px] leading-5 text-emerald-200">
+                              {botSubscriptionActive
+                                ? botSubscriptionEnd ? "فعال تا " + new Date(botSubscriptionEnd).toLocaleDateString("fa-IR") : "دسترسی نامحدود مدیر"
+                                : botSubscriptionReserved
+                                  ? "رزرو شده از " + (botSubscriptionStart ? new Date(botSubscriptionStart).toLocaleDateString("fa-IR") : "تاریخ ثبت‌شده") + (botSubscriptionEnd ? " تا " + new Date(botSubscriptionEnd).toLocaleDateString("fa-IR") : "")
+                                  : "نیازمند اشتراک حرفه‌ای فعال"}
+                            </p>
                           )}
                         </div>
                       </button>
                     );
                   })}
                 </div>
+              )}
+
+              {!baseSubscriptionActive && botAddonPlan && !plansLoading && !plansError && (
+                <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.035] p-4">
+                  <input
+                    type="checkbox"
+                    checked={includeBotAddon}
+                    onChange={(event) => setIncludeBotAddon(event.target.checked)}
+                    disabled={(!botSalesEnabled && !botCustomerHistory) || subscriptionStatusLoading || subscriptionStatusError || botSubscriptionReserved}
+                    className="mt-1 h-4 w-4 accent-emerald-400"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2 text-xs font-bold text-white">
+                      افزودن دسترسی ربات · ۳۰ روز
+                      <span className="rounded-full bg-emerald-400/10 px-2 py-1 text-[10px] font-extrabold text-emerald-300">
+                        {!botSalesEnabled && !botCustomerHistory ? "جذب جدید متوقف است" : Number(botAddonPlan.price) === 0 ? "رایگان · ۱۰۰٪ تخفیف" : getDiscountPercent(botAddonPlan) > 0 ? getDiscountPercent(botAddonPlan) + "٪ تخفیف" : "۳۰ روز"}
+                      </span>
+                    </span>
+                    <span className="mt-1 block text-[11px] leading-6 text-gray-400">
+                      {(!botSalesEnabled && !botCustomerHistory)
+                        ? "خرید ربات برای کاربران جدید موقتاً متوقف شده است؛ کاربران دارای سابقه می‌توانند تمدید کنند."
+                        : botSubscriptionReserved
+                        ? "تمدید ربات قبلاً ثبت شده است و در تاریخ شروع رزروشده فعال می‌شود؛ امکان افزودن دوباره آن به سفارش وجود ندارد."
+                        : Number(botAddonPlan.price) === 0
+                          ? "دسترسی ربات برای ۳۰ روز فعال می‌شود؛ مستقل از مدت اشتراک حرفه‌ای."
+                          : "هزینه دسترسی ربات فقط برای ۳۰ روز محاسبه می‌شود."}
+                      {!botSubscriptionReserved && Number(botAddonPlan.oldPrice) > Number(botAddonPlan.price) && " قیمت قبلی " + formatPrice(botAddonPlan.oldPrice) + " تومان بود."}
+                      {!botSubscriptionReserved && " برای خرید این گزینه باید یکی از پلن‌های حرفه‌ای را هم انتخاب کنید."}
+                    </span>
+                    {botSubscriptionActive && botSubscriptionEnd && (
+                      <span className="mt-1 block text-[11px] text-amber-200">
+                        دسترسی فعلی ربات تا {new Date(botSubscriptionEnd).toLocaleDateString("fa-IR")} فعال است؛ حتی اگر اشتراک حرفه‌ای زودتر تمام شود، ربات تا پایان این ۳۰ روز کار می‌کند. برای تمدید بعدی، اشتراک حرفه‌ای فعال لازم است.
+                      </span>
+                    )}
+                  </span>
+                </label>
               )}
 
               {selectedPlanData && !plansLoading && !plansError && (
@@ -763,16 +946,16 @@ export default function SubscriptionPage() {
                   </div>
 
                   <div className="flex items-center justify-between gap-2 sm:justify-end">
-                    <span className="text-[10px] text-gray-500">
+                    <span className="text-[11px] text-gray-500">
                       مبلغ قابل پرداخت
                     </span>
                     <span className="text-sm font-extrabold text-[#e5c786]">
-                      {formatPrice(selectedPlanData.price)}
-                      <span className="mr-1 text-[10px] font-normal text-gray-400">
-                        تومان
-                      </span>
+                      {formatPriceLabel(checkoutTotalPrice)}
                     </span>
                   </div>
+                  {isBundledSelection && (
+                    <p className="text-[11px] text-emerald-200">دسترسی ربات برای ۳۰ روز به این سفارش افزوده می‌شود؛ مستقل از مدت اشتراک حرفه‌ای.</p>
+                  )}
                 </div>
               )}
             </div>
@@ -796,7 +979,7 @@ export default function SubscriptionPage() {
                   <h2 className="text-sm font-bold text-white">
                     تکمیل خرید اشتراک
                   </h2>
-                  <p className="mt-1 text-[10px] text-gray-500">
+                  <p className="mt-1 text-[11px] text-gray-500">
                     روش پرداخت موردنظر خود را انتخاب کنید.
                   </p>
                 </div>
@@ -812,28 +995,32 @@ export default function SubscriptionPage() {
 
                   <div className="max-w-md text-center">
                     <h3 className="text-base font-extrabold text-white">
-                      درخواست شما با موفقیت ثبت شد
+                      {freeActivated ? (selectedPlanData?.isAddon ? "اشتراک رایگان ربات فعال شد" : "اشتراک شما فعال شد") : "درخواست شما با موفقیت ثبت شد"}
                     </h3>
 
                     <p className="mt-2 text-xs leading-7 text-gray-400">
-                      درخواست شما برای بررسی ثبت شده است. پس از تأیید،
-                      اشتراک فعال می‌شود و از طریق داشبورد و پیامک
-                      مطلع خواهید شد.
+                      {freeActivated
+                        ? (selectedPlanData?.isAddon ? "دسترسی یک‌ماهه ربات برای حساب شما فعال شد. می‌توانید وارد مرکز ربات شوید." : "اشتراک انتخاب‌شده برای حساب شما فعال شد.")
+                        : isBundledSelection
+                          ? "درخواست پرداخت برای پلن حرفه‌ای و اشتراک ربات ثبت شد؛ پس از تأیید، هر دو دسترسی فعال می‌شوند."
+                          : selectedPlanData?.isAddon
+                            ? "درخواست اشتراک ربات ثبت شد؛ پس از تأیید پرداخت، دسترسی فعال می‌شود."
+                            : "درخواست شما برای بررسی ثبت شده است. پس از تأیید، اشتراک فعال می‌شود و از طریق داشبورد و پیامک مطلع خواهید شد."}
                     </p>
                   </div>
 
-                  <div className="w-full max-w-md rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.05] p-3 text-center">
-                    <p className="flex items-center justify-center gap-2 text-[10px] text-gray-400">
+                  {!freeActivated && <div className="w-full max-w-md rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.05] p-3 text-center">
+                    <p className="flex items-center justify-center gap-2 text-[11px] text-gray-400">
                       <Clock className="h-3.5 w-3.5 text-[#d6ad60]" />
                       زمان بررسی درخواست معمولاً کمتر از ۲۴ ساعت است.
                     </p>
-                  </div>
+                  </div>}
 
                   <div className="mt-2 flex w-full max-w-md flex-col gap-2 sm:flex-row">
-                    <Link href="/dashboard" className="flex-1">
+                    <Link href={freeActivatedBot ? "/trading-bot" : "/dashboard"} className="flex-1">
                       <Button className="h-11 w-full gap-2 bg-[#d6ad60] text-sm font-bold text-[#07111f] hover:opacity-90">
                         <LayoutDashboard className="h-4 w-4" />
-                        رفتن به داشبورد
+                        {freeActivatedBot ? "ورود به مرکز ربات" : "رفتن به داشبورد"}
                       </Button>
                     </Link>
 
@@ -883,14 +1070,14 @@ export default function SubscriptionPage() {
                 <>
                   <div className="mb-4">
                     <h3 className="mb-1 text-xs font-bold text-gray-200">
-                      روش پرداخت را انتخاب کنید
+                      {checkoutTotalPrice === 0 ? "فعال‌سازی بدون پرداخت" : "روش پرداخت را انتخاب کنید"}
                     </h3>
-                    <p className="text-[10px] text-gray-500">
-                      پس از انتخاب روش پرداخت، جزئیات سفارش را تأیید کنید.
+                    <p className="text-[11px] text-gray-500">
+                      {checkoutTotalPrice === 0 ? "برای این گزینه مبلغی دریافت نمی‌شود و به درگاه پرداخت منتقل نخواهید شد." : "پس از انتخاب روش پرداخت، جزئیات سفارش را تأیید کنید."}
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {checkoutTotalPrice > 0 && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button
                       type="button"
                       aria-pressed={paymentMethod === "zibal"}
@@ -905,16 +1092,17 @@ export default function SubscriptionPage() {
                         <Wallet className="h-5 w-5 text-[#d6ad60]" />
                       </div>
 
+                      <span className="absolute left-3 top-3 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[10px] font-bold text-emerald-300">فعال‌سازی آنی</span>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-white">
                           پرداخت آنلاین
                         </p>
-                        <p className="mt-1 text-[10px] text-gray-500">
+                        <p className="mt-1 text-[11px] text-gray-500">
                           از طریق درگاه زیبال
                         </p>
                       </div>
 
-                      {paymentMethod === "zibal" && (
+                      {checkoutTotalPrice > 0 && paymentMethod === "zibal" && (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d6ad60]" />
                       )}
                     </button>
@@ -933,57 +1121,57 @@ export default function SubscriptionPage() {
                         <CreditCard className="h-5 w-5 text-[#d6ad60]" />
                       </div>
 
+                      <span className="absolute left-3 top-3 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-[10px] font-bold text-amber-200">فعال‌سازی تا ۲۴ ساعت</span>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold text-white">
                           کارت‌به‌کارت
                         </p>
-                        <p className="mt-1 text-[10px] text-gray-500">
-                          ثبت درخواست و بررسی توسط پشتیبانی
+                        <p className="mt-1 text-[11px] text-gray-500">
+                          بررسی و فعال‌سازی حداکثر تا ۲۴ ساعت
                         </p>
                       </div>
 
-                      {paymentMethod === "card" && (
+                      {checkoutTotalPrice > 0 && paymentMethod === "card" && (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d6ad60]" />
                       )}
                     </button>
-                  </div>
+                  </div>}
 
                   <div className="mt-5 rounded-xl border border-white/[0.06] bg-black/20 p-4">
                     <div className="mb-3 flex items-center justify-between gap-2">
                       <span className="text-xs text-gray-400">
                         خلاصه سفارش
                       </span>
-                      <span className="rounded-full bg-[#d6ad60]/10 px-2.5 py-1 text-[9px] font-bold text-[#d6ad60]">
-                        اشتراک حرفه‌ای
+                      <span className="rounded-full bg-[#d6ad60]/10 px-2.5 py-1 text-[10px] font-bold text-[#d6ad60]">
+                        {isBundledSelection ? "اشتراک حرفه‌ای + ربات" : selectedPlanData?.isAddon ? "اشتراک ربات معامله‌گر" : "اشتراک حرفه‌ای"}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="text-gray-400">
-                        {selectedPlanData?.title || "مدت اشتراک"}
-                      </span>
-                      <span className="font-bold text-white">
-                        {selectedPlanData
-                          ? formatPrice(selectedPlanData.price)
-                          : "—"}{" "}
-                        تومان
-                      </span>
+                    <div className="space-y-2 text-xs">
+                      {isBundledSelection ? (
+                        <>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-gray-400">{selectedPlanData?.title || "اشتراک حرفه‌ای"}</span>
+                            <span className="font-bold text-white">{formatPriceLabel(selectedPlanData?.price)}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-gray-400">دسترسی ربات · ۳۰ روز</span>
+                            <span className="font-bold text-white">{formatPriceLabel(bundledBotPrice)}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-gray-400">{selectedPlanData?.title || "مدت اشتراک"}</span>
+                          <span className="font-bold text-white">{selectedPlanData ? formatPriceLabel(checkoutTotalPrice) : "—"}</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="my-3 border-t border-dashed border-white/[0.08]" />
 
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs font-bold text-gray-300">
-                        مبلغ نهایی
-                      </span>
-                      <span className="text-lg font-black text-[#e5c786]">
-                        {selectedPlanData
-                          ? formatPrice(selectedPlanData.price)
-                          : "—"}
-                        <span className="mr-1 text-[10px] font-normal text-gray-400">
-                          تومان
-                        </span>
-                      </span>
+                      <span className="text-xs font-bold text-gray-300">مبلغ نهایی</span>
+                      <span className="text-lg font-black text-[#e5c786]">{selectedPlanData ? formatPriceLabel(checkoutTotalPrice) : "—"}</span>
                     </div>
                   </div>
 
@@ -993,19 +1181,21 @@ export default function SubscriptionPage() {
                       loading ||
                       plansLoading ||
                       plansError ||
+                      subscriptionStatusLoading ||
+                      subscriptionStatusError ||
                       !selectedPlanData
                     }
                     className="mt-4 h-12 w-full bg-[#d6ad60] text-sm font-extrabold text-[#07111f]  transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {loading
                       ? "در حال پردازش..."
-                      : `ادامه و تأیید خرید ${selectedPlanData?.title || ""}`}
+                      : checkoutTotalPrice === 0 ? "فعال‌سازی رایگان اشتراک" : `ادامه و تأیید خرید ${selectedPlanData?.title || ""}`}
                     <ChevronLeft className="mr-2 h-4 w-4" />
                   </Button>
 
-                  <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[10px] text-gray-500">
+                  <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[11px] text-gray-500">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                    اطلاعات پرداخت شما از طریق مسیر امن پرداخت پردازش می‌شود.
+                    {checkoutTotalPrice === 0 ? "فعال‌سازی بدون پرداخت و بدون ورود به درگاه انجام می‌شود." : "اطلاعات پرداخت شما از طریق مسیر امن پرداخت پردازش می‌شود."}
                   </p>
                 </>
               )}
@@ -1053,18 +1243,15 @@ export default function SubscriptionPage() {
                 </p>
 
                 <p className="mt-1 text-lg font-extrabold text-white">
-                  {selectedPlanData.title}
+                  {isBundledSelection ? selectedPlanData.title + " + ربات معامله‌گر" : selectedPlanData.title}
                 </p>
 
                 <p className="mt-2 text-2xl font-black text-[#e5c786]">
-                  {formatPrice(selectedPlanData.price)}
-                  <span className="mr-1.5 text-xs font-normal text-gray-400">
-                    تومان
-                  </span>
+                  {formatPriceLabel(checkoutTotalPrice)}
                 </p>
               </div>
 
-              {paymentMethod === "zibal" && (
+              {checkoutTotalPrice > 0 && paymentMethod === "zibal" && (
                 <div className="space-y-2">
                   <div className="rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-3 text-[11px] leading-6 text-amber-200">
                     <div className="flex items-start gap-2">
@@ -1102,7 +1289,7 @@ export default function SubscriptionPage() {
               {isCardPayment && (
                 <div className="space-y-3">
                   <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.05] p-4">
-                    <p className="mb-2 text-center text-[10px] text-gray-400">
+                    <p className="mb-2 text-center text-[11px] text-gray-400">
                       اطلاعات کارت مقصد
                     </p>
 
@@ -1120,7 +1307,7 @@ export default function SubscriptionPage() {
                         variant="outline"
                         size="sm"
                         onClick={copyCard}
-                        className="h-8 gap-1.5 rounded-full border-white/10 px-4 text-[10px] text-[#e5c786] hover:bg-[#d6ad60]/10"
+                        className="h-8 gap-1.5 rounded-full border-white/10 px-4 text-[11px] text-[#e5c786] hover:bg-[#d6ad60]/10"
                       >
                         {copied ? (
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -1159,7 +1346,7 @@ export default function SubscriptionPage() {
                     />
                   </div>
 
-                  <p className="rounded-lg border border-blue-400/10 bg-blue-400/[0.04] p-3 text-[10px] leading-6 text-gray-400">
+                  <p className="rounded-lg border border-blue-400/10 bg-blue-400/[0.04] p-3 text-[11px] leading-6 text-gray-400">
                     پس از ثبت درخواست، اطلاعات واریز توسط پشتیبانی بررسی
                     می‌شود و پس از تأیید، اشتراک شما فعال خواهد شد.
                   </p>
