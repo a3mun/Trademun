@@ -101,6 +101,9 @@ def get_or_compute_shared_analysis(
                     and envelope.get("cache_key") == cache_key
                     and isinstance(payload, dict)
                 ):
+                    # Release the PostgreSQL advisory lock before caller-specific
+                    # ranking and audit persistence.
+                    session.commit()
                     return payload, True
             except (TypeError, ValueError, json.JSONDecodeError):
                 pass
