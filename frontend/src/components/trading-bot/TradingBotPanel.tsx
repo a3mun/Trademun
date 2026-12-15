@@ -1916,7 +1916,7 @@ export function TradingBotPanel() {
 
       <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="sticky top-[4.25rem] z-40 -mx-1 grid grid-cols-3 gap-1 rounded-xl border border-[#d6ad60]/15 bg-[#06121b] p-1.5 shadow-[0_8px_22px_rgba(0,0,0,.3)] sm:mx-0 sm:grid-cols-6 sm:gap-2">
         {([
-          { id: "dashboard", label: "داشبورد", icon: Wallet },
+          { id: "dashboard", label: "وضعیت ربات", icon: Wallet },
           { id: "settings", label: "تنظیمات ربات", icon: Settings2 },
           { id: "trading", label: "معاملات دمو", icon: Activity },
           { id: "main", label: "معاملات اصلی", icon: LockKeyhole },
