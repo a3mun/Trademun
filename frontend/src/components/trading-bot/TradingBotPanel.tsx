@@ -1924,7 +1924,7 @@ export function TradingBotPanel() {
                   <ShieldCheck className="h-3.5 w-3.5" /> دسترسی موردنیاز
                 </div>
                 مجوز <bdi className="font-mono text-white">READ</bdi> برای مشاهده موجودی و موقعیت‌ها لازم است. مجوز معامله و برداشت خارجی هرگز برای این اتصال درخواست نمی‌شود.
-                <span className="mt-1 block">انتقال وجه بین کیف‌پول‌ها نیز در این نسخه غیرفعال است.</span>
+                <span className="mt-1 block">انتقال داخلی به‌صورت پیش‌فرض غیرفعال است؛ فقط در صورت انتخاب مجوز اختیاری زیر، انتقال USDT بین کیف‌پول‌های داخلی با تأیید جداگانه شما ممکن می‌شود.</span>
                 <span className="mt-1 block">اگر هنگام اتصال با خطای محدودیت IP روبه‌رو شدید، راهنمای رسمی نوبیتکس را بررسی کنید یا با پشتیبانی تریدمون تماس بگیرید.</span>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">راهنمای رسمی ساخت API Key</a>
               </div>
