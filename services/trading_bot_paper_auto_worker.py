@@ -22,12 +22,18 @@ from services.trading_bot_opportunity_selector import rank_opportunity_candidate
 from services.trading_bot_signal_analytics import load_recent_verified_signal_report
 from services.trading_bot_signal_provider import analyze_bot_symbol
 from services.subscription_service import get_current_bot_subscription
-from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
+from services.trading_bot_opportunity_preferences import (
+    MAX_SELECTED_SYMBOLS,
+    MAX_SELECTED_TIMEFRAMES,
+    REQUIRED_SYMBOLS,
+)
+from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map
 
 logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEFRAMES = ("۳۰ دقیقه", "۱ ساعت", "روزانه")
+_MAX_ANALYSIS_ATTEMPTS_PER_CYCLE = 60
 
 
 def _candidate_cache_for_profiles(
@@ -198,17 +204,20 @@ def process_paper_auto_entries(
                 continue
             selected_symbols = {str(value).upper() for value in preferences["symbols"] if isinstance(value, str)}
             selected_timeframes = {str(value) for value in preferences["timeframes"] if isinstance(value, str)}
-            if not selected_symbols or not selected_timeframes:
+            if (
+                not 1 <= len(selected_symbols) <= MAX_SELECTED_SYMBOLS
+                or not 1 <= len(selected_timeframes) <= MAX_SELECTED_TIMEFRAMES
+                or any(timeframe not in TIMEFRAME_SPECS for timeframe in selected_timeframes)
+                or len(selected_symbols) != len(preferences["symbols"])
+                or len(selected_timeframes) != len(preferences["timeframes"])
+            ):
                 stats["blocked"] += 1
                 row.updated_at = current
                 db.add(row)
                 rotated_sessions += 1
                 continue
-            symbols_by_profile.setdefault(profile, set()).update(selected_symbols)
-            timeframes_by_profile.setdefault(profile, set()).update(selected_timeframes)
             last_scan = str(config.get("paper_auto_entry_last_scan_at") or "")
             enabled_sessions.append((row, config, profile, last_scan))
-            profiles.add(profile)
             stats["enabled"] += 1
         except (TypeError, ValueError, json.JSONDecodeError):
             stats["blocked"] += 1
@@ -224,7 +233,39 @@ def process_paper_auto_entries(
     # Persistent round-robin ordering prevents the oldest user IDs from
     # monopolizing the bounded worker batch.
     enabled_sessions.sort(key=lambda item: (item[3], item[0].id))
-    enabled_sessions = enabled_sessions[: max(1, min(int(max_sessions), 50))]
+    session_limit = max(1, min(int(max_sessions), 50))
+    selected_sessions: list[tuple[TradingBotPaperSession, dict[str, Any], str, str]] = []
+    profiles = set()
+    symbols_by_profile: dict[str, set[str]] = {}
+    timeframes_by_profile: dict[str, set[str]] = {}
+    deferred_sessions = 0
+    for item in enabled_sessions:
+        row, config, profile, _last_scan = item
+        preferences = config.get("opportunity_preferences") or {}
+        session_symbols = {str(value).upper() for value in preferences.get("symbols", [])}
+        session_timeframes = set(preferences.get("timeframes", []))
+        next_symbols = symbols_by_profile.get(profile, set()) | session_symbols
+        next_timeframes = timeframes_by_profile.get(profile, set()) | session_timeframes
+        projected_attempts = sum(
+            len(next_symbols if key == profile else values)
+            * len(next_timeframes if key == profile else timeframes_by_profile.get(key, set()))
+            for key, values in {**symbols_by_profile, profile: next_symbols}.items()
+        )
+        if len(selected_sessions) >= session_limit or projected_attempts > _MAX_ANALYSIS_ATTEMPTS_PER_CYCLE:
+            config["paper_auto_entry_last_scan_at"] = current.isoformat()
+            row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+            row.updated_at = current
+            db.add(row)
+            deferred_sessions += 1
+            continue
+        selected_sessions.append(item)
+        profiles.add(profile)
+        symbols_by_profile[profile] = next_symbols
+        timeframes_by_profile[profile] = next_timeframes
+    if deferred_sessions:
+        stats["deferred"] = deferred_sessions
+        db.commit()
+    enabled_sessions = selected_sessions
 
     if not enabled_sessions:
         return stats
