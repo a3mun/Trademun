@@ -150,6 +150,7 @@ def persist_paper_update(
     candle_timestamp: datetime, timeframe: str = "5m",
     position_id: int | None = None, entry_fill: PaperFill | None = None,
     expected_updated_at: datetime | None = None,
+    entry_mode: str | None = None,
 ) -> dict[str, Any]:
     """Atomically persist one candle result; duplicate user/event keys are no-ops."""
     key = str(event_key).strip()
@@ -322,6 +323,7 @@ def persist_paper_update(
         payload_json=json.dumps({
             "symbol": market,
             "timeframe": tf,
+            **({"entry_mode": entry_mode} if event_type == "paper_entry" and entry_mode in {"manual", "automatic"} else {}),
             "candle_timestamp": candle_timestamp.isoformat(),
             "processed_at": processed_at.isoformat(),
             "fill_count": len(event_fills),
