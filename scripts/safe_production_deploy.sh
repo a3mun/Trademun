@@ -127,7 +127,7 @@ log "Changed paths:"
 printf '%s\n' "$CHANGED"
 
 # These changes need a separately reviewed migration/infrastructure procedure.
-if printf '%s\n' "$CHANGED" | grep -Eq '(^|/)(alembic|migrations)/|^api/(models|database)\.py$|(^|/)docker-compose[^/]*\.ya?ml$|^compose\.ya?ml$|^Caddyfile$'; then
+if printf '%s\n' "$CHANGED" | grep -Eq '(^|/)(alembic|migrations)/|^alembic\.ini$|^api/(models|database|schema)\.py$|(^|/)[^/]*migration[^/]*\.(py|sql)$|(^|/)docker-compose[^/]*\.ya?ml$|^compose\.ya?ml$|^Caddyfile$'; then
   die "Schema, migration, Compose, or Caddy change detected. Manual review is required."
 fi
 
