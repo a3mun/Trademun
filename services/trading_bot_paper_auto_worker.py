@@ -57,7 +57,7 @@ def _candidate_cache_for_profiles(
                     timeframes=sorted(selected_timeframes),
                     # Signal generation is fixed to the canonical aggressive Swing engine;
                     # user risk profile is applied only by sizing and entry guards.
-                    risk_profile="aggressive",
+                    risk_profile=profile,
                     strategy="swing",
                 )
                 rows = result.get("candidates", [])
