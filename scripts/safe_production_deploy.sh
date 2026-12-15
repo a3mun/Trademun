@@ -41,9 +41,9 @@ TARGET="$2"
 TARGET="$(printf '%s' "$TARGET" | tr 'A-F' 'a-f')"
 
 [[ -d "$APP_DIR/.git" ]] || die "Git repository not found at $APP_DIR"
-cd "$APP_DIR"
+cd "$APP_DIR" || die "Cannot enter project directory: $APP_DIR"
 
-for cmd in git docker curl tar sha256sum flock date grep; do need "$cmd"; done
+for cmd in git docker curl tar sha256sum flock date grep find xargs head dirname tr id chmod touch tee sleep mkdir; do need "$cmd"; done
 docker compose version >/dev/null 2>&1 || die "Docker Compose is unavailable."
 
 if [[ "$MODE" == "--apply" ]]; then
@@ -170,6 +170,7 @@ grep -Eq '^[0-9]+[|]' "$BACKUP_DIR/signals-log-before-deploy.txt" || die "signal
 
 find "$BACKUP_DIR" -maxdepth 1 -type f ! -name SHA256SUMS -print0 | xargs -0 -r sha256sum > "$BACKUP_DIR/SHA256SUMS"
 [[ -s "$BACKUP_DIR/SHA256SUMS" ]] || die "Backup checksum manifest is empty."
+sha256sum -c "$BACKUP_DIR/SHA256SUMS" || die "Backup checksum verification failed."
 chmod -R go-rwx "$BACKUP_DIR"
 log "Backup completed and checksummed: $BACKUP_DIR"
 
