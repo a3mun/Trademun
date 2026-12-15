@@ -55,8 +55,8 @@ def _candidate_cache_for_profiles(
                 result = analyze_bot_symbol(
                     ticker,
                     timeframes=sorted(selected_timeframes),
-                    # Signal generation is fixed to the canonical aggressive Swing engine;
-                    # user risk profile is applied only by sizing and entry guards.
+                    # Apply the selected Swing risk profile in the canonical analyzer;
+                    # account-specific sizing and entry guards are revalidated per session.
                     risk_profile=profile,
                     strategy="swing",
                 )
