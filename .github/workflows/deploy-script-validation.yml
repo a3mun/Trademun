@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "deploy.sh"
+      - "scripts/safe_production_deploy.sh"
       - ".github/workflows/deploy-script-validation.yml"
   pull_request:
     paths:
@@ -21,12 +22,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate Bash syntax
-        run: bash -n deploy.sh
+        run: |
+          bash -n deploy.sh
+          bash -n scripts/safe_production_deploy.sh
 
       - name: Install ShellCheck
         run: |
           sudo apt-get update
           sudo apt-get install --yes shellcheck
 
-      - name: Lint deployment script
-        run: shellcheck --severity=style deploy.sh
+      - name: Lint deployment scripts
+        run: |
+          shellcheck --severity=style deploy.sh
+          shellcheck --severity=style scripts/safe_production_deploy.sh
