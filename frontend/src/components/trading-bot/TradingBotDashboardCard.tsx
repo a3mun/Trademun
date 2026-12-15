@@ -29,8 +29,6 @@ export function TradingBotDashboardCard({
   subscriptionLoaded,
   subscriptionActive,
   subscriptionReserved = false,
-  subscriptionStatus = null,
-  subscriptionEndDate = null,
   onOpen,
 }: Props) {
   const [paperSession, setPaperSession] = useState<PaperSessionSummary | null>(null);
