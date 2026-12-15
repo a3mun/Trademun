@@ -106,7 +106,7 @@ def validate_opportunity_preferences(
             and str(item).upper() in available
         ]
         if legacy_symbols:
-            symbols = legacy_symbols
+            symbols = legacy_symbols[:MAX_SELECTED_SYMBOLS]
         else:
             symbols = default_opportunity_preferences(available_symbols)["symbols"]
     if (
@@ -122,6 +122,12 @@ def validate_opportunity_preferences(
 
     timeframes = payload.get("timeframes")
     swing_tfs = set(get_strategy("swing").get("recommended_tfs", []))
+    if allow_legacy and isinstance(timeframes, list):
+        legacy_timeframes = list(dict.fromkeys(
+            item for item in timeframes
+            if isinstance(item, str) and item in swing_tfs
+        ))
+        timeframes = legacy_timeframes[:MAX_SELECTED_TIMEFRAMES] or list(DEFAULT_TIMEFRAMES)
     if (
         not isinstance(timeframes, list)
         or not 1 <= len(timeframes) <= MAX_SELECTED_TIMEFRAMES
