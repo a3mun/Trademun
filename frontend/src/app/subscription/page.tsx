@@ -164,14 +164,13 @@ const featureGroups = [
   },
   {
     title: "مرکز ربات معامله‌گر",
-    description: "بررسی فرصت‌های تعهدی نوبیتکس با درخواست کاربر و ارزیابی در حساب دمو",
+    description: "پایش فرصت‌های تعهدی نوبیتکس با موتور تحلیل تریدمون و مدیریت هوشمند موقعیت‌ها",
     icon: Bot,
     features: [
-      "اتصال فقط‌خواندنی (READ) به حساب نوبیتکس",
-      "بررسی دستی فرصت‌ها با همان موتور تحلیل تریدمون",
-      "محاسبه خودکار حجم، مارجین و ریسک در حساب دمو",
-      "ثبت و پیگیری موقعیت‌های شبیه‌سازی‌شده و گزارش عملکرد",
-      "بدون سفارش واقعی، برداشت یا انتقال وجه در نسخه فعلی",
+      "اتصال امن به حساب نوبیتکس و پایش اطلاعات بازار",
+      "شناسایی و رتبه‌بندی فرصت‌ها با موتور تحلیل تریدمون",
+      "محاسبه هوشمند حجم، مارجین و حدود ریسک",
+      "مدیریت موقعیت‌ها، پایش لحظه‌ای و گزارش عملکرد",
     ],
   },
   {
@@ -179,9 +178,8 @@ const featureGroups = [
     description: "ابزارهای تکمیلی در کنار امکانات تریدمون",
     icon: Puzzle,
     features: [
-      "پشتیبانی افزونه کروم از دریا گلد",
-      "پشتیبانی افزونه کروم از آلفا گلد",
-      "یک بسته نصب مشترک برای هر دو وب‌سایت",
+      "افزونه کروم دریا گلد",
+      "افزونه کروم آلفا گلد",
       "ثبت درخواست افزونه سفارشی از طریق تیکت پشتیبانی",
     ],
   },
@@ -1085,7 +1083,7 @@ export default function SubscriptionPage() {
                       type="button"
                       aria-pressed={paymentMethod === "zibal"}
                       onClick={() => setPaymentMethod("zibal")}
-                      className={`relative flex items-center gap-3 rounded-xl border p-4 text-right transition ${
+                      className={`relative flex min-h-[112px] items-start gap-3 rounded-xl border px-4 pb-3 pt-10 text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${
                         paymentMethod === "zibal"
                           ? "border-[#d6ad60]/70 bg-[#d6ad60]/[0.07] ring-1 ring-[#d6ad60]/20"
                           : "border-white/[0.07] bg-black/20 hover:border-white/15"
@@ -1105,9 +1103,7 @@ export default function SubscriptionPage() {
                         </p>
                       </div>
 
-                      {checkoutTotalPrice > 0 && paymentMethod === "zibal" && (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d6ad60]" />
-                      )}
+                      <span aria-hidden="true" className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition ${paymentMethod === "zibal" ? "border-[#d6ad60] bg-[#d6ad60] text-[#111720]" : "border-white/20 bg-black/20 text-transparent"}`}><Check className="h-3.5 w-3.5" /></span>
                     </button>
 
                     <button
@@ -1134,9 +1130,7 @@ export default function SubscriptionPage() {
                         </p>
                       </div>
 
-                      {checkoutTotalPrice > 0 && paymentMethod === "card" && (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d6ad60]" />
-                      )}
+                      <span aria-hidden="true" className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition ${paymentMethod === "card" ? "border-[#d6ad60] bg-[#d6ad60] text-[#111720]" : "border-white/20 bg-black/20 text-transparent"}`}><Check className="h-3.5 w-3.5" /></span>
                     </button>
                   </div>}
 
