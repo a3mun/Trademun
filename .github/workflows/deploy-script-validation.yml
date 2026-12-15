@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "deploy.sh"
+      - "scripts/safe_production_deploy.sh"
       - ".github/workflows/deploy-script-validation.yml"
 
 permissions:
