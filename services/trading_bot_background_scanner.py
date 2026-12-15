@@ -26,7 +26,7 @@ from services.trading_bot_signal_provider import analyze_bot_symbol
 
 logger = logging.getLogger(__name__)
 MAX_SESSIONS_PER_CYCLE = 5
-MAX_ANALYSIS_ATTEMPTS_PER_SESSION = 40
+MAX_ANALYSIS_ATTEMPTS_PER_SESSION = 30
 SESSION_LOOKBACK_LIMIT = 500
 
 
@@ -113,7 +113,7 @@ def process_background_opportunity_scans(
     if not batch:
         return stats
 
-    selected_profiles: dict[int, tuple[list[dict[str, Any]], list[str], str]] = {}
+    selected_profiles: dict[int, tuple[list[dict[str, Any]], list[str], str, str]] = {}
 
     for row, config, _last_scan in batch:
         try:
@@ -155,7 +155,11 @@ def process_background_opportunity_scans(
             attempts = len(selected) * len(preferences["timeframes"])
             if attempts > MAX_ANALYSIS_ATTEMPTS_PER_SESSION:
                 raise OpportunityPreferencesError("analysis_workload_limit_exceeded")
-            selected_profiles[row.id] = (selected, list(preferences["timeframes"]), preferences["direction"])
+            risk_settings = config.get("risk_settings") if isinstance(config.get("risk_settings"), dict) else {}
+            risk_profile = str(risk_settings.get("risk_profile") or "conservative").lower()
+            if risk_profile not in {"conservative", "aggressive"}:
+                raise OpportunityPreferencesError("invalid_risk_profile")
+            selected_profiles[row.id] = (selected, list(preferences["timeframes"]), preferences["direction"], risk_profile)
         except Exception as exc:
             stats["errors"] += 1
             _persist_scan_failure(db, row, config, current, str(exc)[:100])
@@ -178,7 +182,7 @@ def process_background_opportunity_scans(
     for row, config, _last_scan in batch:
         if row.id not in selected_profiles:
             continue
-        selected, timeframes, direction_filter = selected_profiles[row.id]
+        selected, timeframes, direction_filter, risk_profile = selected_profiles[row.id]
         candidates: list[dict[str, Any]] = []
         diagnostics: list[dict[str, Any]] = []
         errors: list[dict[str, str]] = []
@@ -190,7 +194,7 @@ def process_background_opportunity_scans(
                     result = analyze_bot_symbol(
                         ticker,
                         timeframes=timeframes,
-                        risk_profile="aggressive",
+                        risk_profile=risk_profile,
                         strategy="swing",
                     )
                     for candidate in result.get("candidates", []):
@@ -229,7 +233,7 @@ def process_background_opportunity_scans(
                     "provider": "nobitex",
                     "requested_source": "nobitex",
                     "market_type": "futures",
-                    "risk_profile": "aggressive",
+                    "risk_profile": risk_profile,
                     "risk_profile_scope": "analysis_engine",
                     "strategy": "swing",
                     "symbols": [market["symbol"] for market in selected],
