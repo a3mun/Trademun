@@ -82,7 +82,7 @@ PR #10 includes unique incremental changes to shared PostgreSQL analysis cache, 
 - After code changes: `graphify update .`.
 - Windows live watcher: `./scripts/dev/graphify-watch.ps1`.
 - Optional post-commit refresh: `graphify hook install`; inspect with `graphify hook status`.
-- `graphify-out/` is gitignored, so the complete graph is not automatically stored in Git. The updated Actions workflow uploads graph snapshots for 90 days; architecture and handoff docs remain versioned in Git. Permanent graph archiving requires a separate storage decision.
+- `graphify-out/` is gitignored, so the complete graph is not automatically stored in Git. The updated Actions workflow uploads graph snapshots for 90 days; the successful PR #12 map run is [here](https://github.com/a3mun/Trademun/actions/runs/49659122011) (artifact: about 887 KB, expiry 2027-03-15). Architecture and handoff docs remain versioned in Git. Permanent graph archiving requires a separate storage decision.
 - Do not install/run Graphify on the production server.
 
 ## Agent workflow
