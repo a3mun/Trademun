@@ -23,15 +23,17 @@ from services.trading_bot_signal_analytics import load_recent_verified_signal_re
 from services.trading_bot_signal_provider import analyze_bot_symbol
 from services.subscription_service import get_current_bot_subscription
 from services.trading_bot_opportunity_preferences import (
+    DEFAULT_SYMBOLS,
     MAX_SELECTED_SYMBOLS,
-    REQUIRED_SYMBOLS,
+    MAX_SELECTED_TIMEFRAMES,
+    RETIRED_SYMBOLS,
 )
 from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
+_DEFAULT_TIMEFRAMES = ("۳۰ دقیقه", "۱ ساعت", "روزانه")
 _MAX_ANALYSIS_ATTEMPTS_PER_CYCLE = 60
 
 
@@ -46,12 +48,12 @@ def _candidate_cache_for_profiles(
         str(market).upper(): str(ticker).upper()
         for ticker, market in get_nobitex_symbols_map().items()
         if isinstance(ticker, str) and isinstance(market, str)
-        and market.upper().endswith("USDT") and market.upper() != "PAXGUSDT"
+        and market.upper().endswith("USDT") and market.upper() not in RETIRED_SYMBOLS
     }
     cache: dict[str, list[dict[str, Any]]] = {}
     for profile in sorted(profiles):
         candidates: list[dict[str, Any]] = []
-        selected_symbols = (symbols_by_profile or {}).get(profile) or set(REQUIRED_SYMBOLS)
+        selected_symbols = (symbols_by_profile or {}).get(profile) or set(DEFAULT_SYMBOLS)
         selected_timeframes = (timeframes_by_profile or {}).get(profile) or set(_DEFAULT_TIMEFRAMES)
         for market_symbol in sorted(selected_symbols):
             ticker = symbol_map.get(str(market_symbol).upper())
@@ -61,9 +63,8 @@ def _candidate_cache_for_profiles(
                 result = analyze_bot_symbol(
                     ticker,
                     timeframes=sorted(selected_timeframes),
-                    # Keep signal generation on Trademun's canonical aggressive Swing engine;
-                    # the user's risk profile is applied only by sizing and entry guards.
-                    risk_profile="aggressive",
+                    # The analysis profile is user-selected and remains separate from execution risk.
+                    risk_profile=profile,
                     strategy="swing",
                 )
                 rows = result.get("candidates", [])
@@ -188,10 +189,12 @@ def process_paper_auto_entries(
                 db.add(row)
                 rotated_sessions += 1
                 continue
-            profile = str(risk.get("risk_profile") or "conservative").lower()
+            execution_risk_profile = str(risk.get("risk_profile") or "conservative").lower()
             preferences = config.get("opportunity_preferences")
+            analysis_profile = str(preferences.get("analysis_risk_profile", "aggressive")).lower() if isinstance(preferences, dict) else "aggressive"
             if (
-                profile not in {"conservative", "aggressive"}
+                execution_risk_profile not in {"conservative", "aggressive", "high_leverage"}
+                or analysis_profile not in {"conservative", "aggressive"}
                 or not isinstance(preferences, dict)
                 or not isinstance(preferences.get("symbols"), list)
                 or not preferences.get("symbols")
@@ -208,7 +211,7 @@ def process_paper_auto_entries(
             selected_timeframes = {str(value) for value in preferences["timeframes"] if isinstance(value, str)}
             if (
                 not 1 <= len(selected_symbols) <= MAX_SELECTED_SYMBOLS
-                or not 1 <= len(selected_timeframes) <= len(TIMEFRAME_SPECS)
+                or not 1 <= len(selected_timeframes) <= MAX_SELECTED_TIMEFRAMES
                 or any(timeframe not in TIMEFRAME_SPECS for timeframe in selected_timeframes)
                 or len(selected_symbols) != len(preferences["symbols"])
                 or len(selected_timeframes) != len(preferences["timeframes"])
@@ -219,7 +222,7 @@ def process_paper_auto_entries(
                 rotated_sessions += 1
                 continue
             last_scan = str(config.get("paper_auto_entry_last_scan_at") or "")
-            enabled_sessions.append((row, config, profile, last_scan))
+            enabled_sessions.append((row, config, analysis_profile, last_scan))
             stats["enabled"] += 1
         except (TypeError, ValueError, json.JSONDecodeError):
             stats["blocked"] += 1
@@ -296,7 +299,7 @@ def process_paper_auto_entries(
             market_type="futures",
             symbols=sorted(selected_symbols),
             timeframes=sorted(selected_timeframes),
-            risk_profile="aggressive",
+            risk_profile=profile,
             strategy="swing",
         )
         def compute_profile_analysis(
