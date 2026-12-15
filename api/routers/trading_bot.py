@@ -60,7 +60,7 @@ from services.subscription_service import get_current_bot_subscription, sync_sub
 from services.trading_bot_opportunity_preferences import (
     MAX_CUSTOM_SYMBOLS,
     MAX_SELECTED_SYMBOLS,
-    REQUIRED_SYMBOLS,
+    DEFAULT_SYMBOLS,
     OpportunityPreferencesError,
     available_nobitex_margin_symbols,
     default_opportunity_preferences,
@@ -733,8 +733,9 @@ class PaperOpportunityPreferencesRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     symbols: list[str] = Field(min_length=1, max_length=10)
-    timeframes: list[str] = Field(min_length=1, max_length=6)
+    timeframes: list[str] = Field(min_length=1, max_length=3)
     direction: Literal["long", "short", "both"] = "both"
+    analysis_risk_profile: Literal["aggressive", "conservative"] = "aggressive"
 
 class PaperOpportunityScanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -1337,8 +1338,8 @@ def get_paper_market_universe(
         "provider": "nobitex",
         "quote_currency": "USDT",
         "markets": markets,
-        "required_symbols": [row["symbol"] for row in markets if row["symbol"] in REQUIRED_SYMBOLS],
-        "unavailable_required_symbols": [symbol for symbol in REQUIRED_SYMBOLS if symbol not in {row["symbol"] for row in markets}],
+        "default_symbols": list(DEFAULT_SYMBOLS),
+        "unavailable_default_symbols": [symbol for symbol in DEFAULT_SYMBOLS if symbol not in {row["symbol"] for row in markets}],
         "maximum_custom_symbols": MAX_CUSTOM_SYMBOLS,
         "maximum_selected_symbols": MAX_SELECTED_SYMBOLS,
         "execution_authorized": False,
@@ -1377,8 +1378,8 @@ def get_paper_opportunity_preferences(
         "ok": True,
         "session_id": row.id,
         "available_markets": markets,
-        "required_symbols": [symbol for symbol in REQUIRED_SYMBOLS if symbol in {row["symbol"] for row in markets}],
-        "unavailable_required_symbols": [symbol for symbol in REQUIRED_SYMBOLS if symbol not in {row["symbol"] for row in markets}],
+        "default_symbols": list(DEFAULT_SYMBOLS),
+        "unavailable_default_symbols": [symbol for symbol in DEFAULT_SYMBOLS if symbol not in {row["symbol"] for row in markets}],
         "maximum_custom_symbols": MAX_CUSTOM_SYMBOLS,
         "maximum_selected_symbols": MAX_SELECTED_SYMBOLS,
         "preferences": preferences,
@@ -1553,8 +1554,7 @@ def get_paper_opportunities(
     session: Session = Depends(get_session),
 ):
     """Analyze a bounded Nobitex USDT shortlist for paper-only opportunity review."""
-    # Analysis always uses the canonical aggressive + swing engine.
-    # Paper risk settings are execution controls only and must not alter signal generation.
+    # Analysis profile is explicitly selected in general bot settings; execution risk remains separate.
     engine_risk_profile = "aggressive"
 
     active_session = session.exec(
@@ -1582,6 +1582,8 @@ def get_paper_opportunities(
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except (NobitexMarketDataError, ValueError, TypeError, json.JSONDecodeError):
         raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
+
+    engine_risk_profile = preferences["analysis_risk_profile"]
 
     open_position_rows = session.exec(
         _select(TradingBotPaperPosition).where(
@@ -2006,7 +2008,7 @@ def get_paper_risk_settings(
                 "risk_per_trade_pct": "1",
                 "max_daily_loss_pct": "3",
                 "max_concurrent_positions": 2,
-                "max_daily_trades": 5,
+                "max_daily_trades": 10,
                 "max_leverage": 3,
                 "risk_acknowledged": False,
             }
