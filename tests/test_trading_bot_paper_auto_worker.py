@@ -77,8 +77,10 @@ def test_auto_worker_does_nothing_without_explicit_user_opt_in(auto_db, monkeypa
 
 def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db, monkeypatch):
     import services.trading_bot_paper_auto_worker as worker
+    config = _config(True)
+    config["opportunity_preferences"]["analysis_risk_profile"] = "conservative"
     create_paper_session(
-        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+        auto_db, user_id=931, initial_equity="1000", config=config
     )
     candidate = {
         "ticker": "BTC-USD",
@@ -89,7 +91,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     }
     monkeypatch.setattr(
         worker, "_candidate_cache_for_profiles",
-        lambda profiles, *_args: {"aggressive": [candidate]},
+        lambda profiles, *_args: {"conservative": [candidate]},
     )
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(
