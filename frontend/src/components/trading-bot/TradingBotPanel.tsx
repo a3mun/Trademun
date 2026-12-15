@@ -2225,7 +2225,7 @@ export function TradingBotPanel() {
             <div data-bot-section="paper-positions" className="rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div><h4 id="bot-paper-positions" className="text-[11px] font-bold text-slate-200">موقعیت‌های ثبت‌شده در حساب دمو</h4><p className="mt-1 text-[9px] text-slate-500">ورودهای تأییدشده همراه شناسه، وضعیت و نتیجه در این فهرست نگهداری می‌شوند.</p></div><span className="text-[9px] text-slate-500">{paperPositions.length} مورد</span></div>
               {paperPositionsLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" /> : paperPositions.length === 0 ? <p className="text-[10px] text-slate-500">پس از تأیید ثبت، هر موقعیت در همین بخش با شناسه و وضعیت باز یا بسته نمایش داده می‌شود.</p> : <div className="space-y-2">{paperPositions.map((item) => (
-                <article key={item.id} className="rounded-xl border border-slate-700/70 bg-[#111c27] p-3 sm:p-4">
+                <article key={item.id} className="rounded-xl border border-white/[0.08] bg-[#101b26] p-3 sm:p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -2243,7 +2243,7 @@ export function TradingBotPanel() {
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <div className="rounded-lg bg-black/15 px-2.5 py-2"><p className="text-[9px] text-slate-500">قیمت ورود</p><p className="mt-1 font-mono text-[11px] text-slate-200" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</p></div>
+                    <div className="rounded-lg border border-white/[0.06] bg-[#0b1520] px-2.5 py-2.5"><p className="text-[9px] text-slate-500">قیمت ورود</p><p className="mt-1 font-mono text-[11px] text-slate-200" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</p></div>
                     <div className="rounded-lg bg-black/15 px-2.5 py-2"><p className="text-[9px] text-slate-500">قیمت فعلی</p><p className="mt-1 font-mono text-[11px] text-slate-200" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "—"}</p></div>
                     <div className="rounded-lg bg-black/15 px-2.5 py-2"><p className="text-[9px] text-slate-500">مارجین درگیر</p><p className="mt-1 font-mono text-[11px] text-slate-200" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</p></div>
                     <div className="rounded-lg bg-black/15 px-2.5 py-2"><p className="text-[9px] text-slate-500">اهرم</p><p className="mt-1 font-mono text-[11px] text-slate-200" dir="ltr">{item.leverage ?? "—"}x</p></div>
