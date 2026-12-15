@@ -229,9 +229,43 @@ def process_paper_auto_entries(
     if not enabled_sessions:
         return stats
 
-    candidates_by_profile = _candidate_cache_for_profiles(
-        profiles, symbols_by_profile, timeframes_by_profile
+    from services.trading_bot_shared_analysis_cache import (
+        get_or_compute_shared_analysis,
+        shared_analysis_cache_key,
     )
+    candidates_by_profile: dict[str, list[dict[str, Any]]] = {}
+    for profile in sorted(profiles):
+        owner_session = next(
+            (item[0] for item in enabled_sessions if item[2] == profile),
+            None,
+        )
+        if owner_session is None:
+            continue
+        selected_symbols = symbols_by_profile.get(profile, set())
+        selected_timeframes = timeframes_by_profile.get(profile, set())
+        cache_key = shared_analysis_cache_key(
+            provider="nobitex",
+            market_type="futures",
+            symbols=sorted(selected_symbols),
+            timeframes=sorted(selected_timeframes),
+            risk_profile=profile,
+            strategy="swing",
+        )
+        shared_payload, _cache_hit = get_or_compute_shared_analysis(
+            db,
+            user_id=owner_session.user_id,
+            session_id=owner_session.id,
+            cache_key=cache_key,
+            compute=lambda profile=profile: {
+                "candidates": _candidate_cache_for_profiles(
+                    {profile},
+                    {profile: selected_symbols},
+                    {profile: selected_timeframes},
+                ).get(profile, [])
+            },
+            ttl_seconds=60,
+        )
+        candidates_by_profile[profile] = shared_payload.get("candidates", [])
     try:
         evidence = load_recent_verified_signal_report(
             db, sample_size=500, min_group_samples=20
