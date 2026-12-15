@@ -989,7 +989,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert response.status_code == 200
     payload = response.json()
     assert payload["candidate_count"] == 0
-    assert payload["analysis_attempt_count"] == 12
+    assert payload["analysis_attempt_count"] == 18
     assert payload["historical_sample_size"] == 0
     assert payload["historical_requested_sample_size"] == 500
     assert payload["analysis_configuration"]["requested_source"] == "nobitex"
