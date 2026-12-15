@@ -1,4 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import threading
+import time
 
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
@@ -138,3 +141,63 @@ def test_shared_analysis_cache_recomputes_after_ttl_expiry():
         )
         assert cached is False
         assert payload == {"revision": 2}
+
+
+
+def test_simultaneous_users_share_one_inflight_analysis(tmp_path):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'shared-cache-concurrency.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as db:
+        users = [User(phone=f"0912000010{i}") for i in range(4)]
+        db.add_all(users)
+        db.commit()
+        sessions = [
+            TradingBotPaperSession(
+                user_id=user.id, initial_equity="100", current_equity="100"
+            )
+            for user in users
+        ]
+        db.add_all(sessions)
+        db.commit()
+        identities = [(user.id, paper.id) for user, paper in zip(users, sessions)]
+
+    key = shared_analysis_cache_key(
+        provider="nobitex",
+        market_type="futures",
+        symbols=["BTCUSDT", "ETHUSDT"],
+        timeframes=["۳۰ دقیقه", "۱ ساعت"],
+        risk_profile="aggressive",
+        strategy="swing",
+    )
+    compute_count = 0
+    compute_guard = threading.Lock()
+
+    def compute():
+        nonlocal compute_count
+        with compute_guard:
+            compute_count += 1
+        time.sleep(0.08)
+        return {"candidates": [{"market_symbol": "BTCUSDT"}]}
+
+    def request(identity):
+        with Session(engine) as db:
+            return get_or_compute_shared_analysis(
+                db,
+                user_id=identity[0],
+                session_id=identity[1],
+                cache_key=key,
+                compute=compute,
+                ttl_seconds=60,
+            )
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(request, identities))
+
+    assert compute_count == 1
+    assert sum(1 for _payload, cached in results if not cached) == 1
+    assert sum(1 for _payload, cached in results if cached) == 3
+    assert all(payload["candidates"][0]["market_symbol"] == "BTCUSDT" for payload, _ in results)
+    engine.dispose()
