@@ -2055,7 +2055,7 @@ export function TradingBotPanel() {
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${connection?.connected ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{connection?.connected ? <CheckCircle2 className="h-3.5 w-3.5" /> : "۱"}</span>
-              <div className="min-w-0"><p className="text-[10px] font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[9px] leading-4 text-slate-500">{connection?.connected ? "اتصال فقط‌خواندنی برقرار است." : "اتصال فقط برای مشاهده اطلاعات حساب است؛ امکان معامله یا برداشت وجود ندارد."}</p></div>
+              <div className="min-w-0"><p className="text-[10px] font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[9px] leading-4 text-slate-500">{connection?.connected ? (connection.permissions?.includes("WALLET_TRANSFER") ? "اتصال با مجوز مشاهده و انتقال داخلی برقرار است؛ انتقال فقط با تأیید جداگانه انجام می‌شود." : "اتصال فقط‌خواندنی برقرار است.") : "اتصال فقط برای مشاهده اطلاعات حساب است؛ امکان معامله یا برداشت وجود ندارد."}</p></div>
             </div>
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${paperSession ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{paperSession ? <CheckCircle2 className="h-3.5 w-3.5" /> : "۲"}</span>
@@ -2066,7 +2066,7 @@ export function TradingBotPanel() {
               <div className="min-w-0"><p className="text-[10px] font-bold text-white">هزینه و حد ریسک</p><p className="mt-1 text-[9px] leading-4 text-slate-500">{paperExecutionCosts && paperRiskSettings ? "فرض هزینه و محدودیت ریسک ذخیره شده است." : "تنظیمات اولیه را یک‌بار ذخیره کنید؛ در صورت نیاز می‌توانید بعداً جزئیات را تغییر دهید."}</p></div>
             </div>
           </div>
-          <p className="mt-2 text-[9px] leading-5 text-slate-500">مقادیر اولیه با محدودیت‌های محافظه‌کارانه تنظیم شده‌اند. ورود خودکار خاموش است و هر موقعیت فقط با تأیید شما ثبت می‌شود.</p>
+          <p className="mt-2 text-[9px] leading-5 text-slate-500">مقادیر اولیه با محدودیت‌های محافظه‌کارانه تنظیم شده‌اند. ورود خودکار به‌صورت پیش‌فرض خاموش است؛ در صورت آماده‌بودن Workerها می‌توانید آن را جداگانه برای حساب دمو فعال کنید.</p>
         </div>
         <div data-bot-section="preferences" data-bot-settings="true" className="mt-4 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
           <h4 className="mb-3 text-xs font-bold text-white">تنظیمات پایش و انتخاب نمادها</h4>
@@ -2719,7 +2719,7 @@ export function TradingBotPanel() {
 
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-[11px] leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">نکته مهم درباره امنیت حساب</p>
-        <p className="mt-1">در نسخه فعلی، ربات فقط معاملات آزمایشی را در تریدمون ثبت می‌کند و هیچ سفارش واقعی، برداشت وجه یا انتقال بین کیف‌پول‌ها انجام نمی‌دهد. هنگام ساخت کلید اتصال نوبیتکس، فقط دسترسی مشاهده اطلاعات را فعال کنید.</p>
+        <p className="mt-1">در نسخه فعلی، ربات فقط معاملات آزمایشی را در تریدمون ثبت می‌کند و هیچ سفارش واقعی، برداشت خارجی یا انتقال خودکار انجام نمی‌دهد. انتقال داخلی بین کیف‌پول‌های خودتان، در صورت فعال‌بودن مجوز جداگانه WALLET_TRANSFER، فقط با تأیید صریح شما ممکن است. برای اتصال صرفاً خواندنی، فقط مجوز READ را انتخاب کنید.</p>
       </div>
 
       <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !confirmationLoading) setConfirmation(null); }}>
