@@ -1103,6 +1103,7 @@ def get_paper_event_history(
     query = _select(TradingBotPaperEvent).where(
         TradingBotPaperEvent.user_id == user.id,
         TradingBotPaperEvent.session_id == session_id,
+        TradingBotPaperEvent.event_type != "opportunity_shared_cache",
     )
     if before_id is not None:
         query = query.where(TradingBotPaperEvent.id < before_id)
@@ -1719,12 +1720,14 @@ def get_paper_opportunities(
         "screenable_count": ranked["screenable_count"],
         "blocked_count": ranked["blocked_count"],
         "analysis_errors": analysis_errors,
-        "analysis_attempt_count": len(symbols) * len(timeframes),
+        "analysis_attempt_count": 0 if shared_analysis_cached else len(symbols) * len(timeframes),
+        "shared_analysis_cached": shared_analysis_cached,
         "historical_sample_size": historical_sample_size,
         "historical_requested_sample_size": historical_requested_sample_size,
         "historical_benchmark_source": historical_benchmark_source,
         "analysis_diagnostics": analysis_diagnostics,
-        "cached": False,
+        "cached": shared_analysis_cached,
+        "shared_analysis_cached": shared_analysis_cached,
         "scan_at": scan_time.isoformat(),
         "execution_authorized": False,
         "note": (
