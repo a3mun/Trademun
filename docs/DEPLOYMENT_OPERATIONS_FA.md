@@ -67,21 +67,31 @@
 ### مقصد انتشار
 - مخزن: a3mun/Trademun
 - شاخه مقصد: main
-- Commit مصوب: ff97d66b57cd58441d7644c7b08392cd08b42ff6
+- Commit مصوب و فعال روی Production: ff97d66b57cd58441d7644c7b08392cd08b42ff6
 - PR ادغام‌شده: [#11](https://github.com/a3mun/Trademun/pull/11)
-- CI: یازده بررسی موفق روی PR head؛ SHA نهایی مقصد باید جداگانه تطبیق داده شود.
+- CI: یازده بررسی موفق روی PR head؛ SHA نهایی مقصد نیز روی سرور با SHA مصوب تطبیق داده شد.
 
-### شواهد ثبت‌شده هنگام شروع
-- اجرای سرور با PID برابر 4006819 و لاگ /var/log/trademun-deploy-20261215-150730.log.
+### بکاپ و اجرای مستقل
+- اجرای مستقل سرور با PID برابر 4006819 و لاگ /var/log/trademun-deploy-20261215-150730.log؛ فرایند در نهایت با پیام DEPLOYMENT FINISHED خاتمه یافت.
 - اسکریپت Guarded روی سرور به Commit هدف ff97d66 اصلاح و Syntax آن بررسی شد.
-- فایل بکاپ محیط .env.backup-20261215-082922 به‌صورت موردی و با کنترل regular-file بودن حفظ شد؛ استثنای عمومی برای untrackedها ایجاد نشد.
-- بکاپ انتشار در /opt/trademun/backups/20261215-150733 ساخته و طبق لاگ اعتبارسنجی شد؛ شامل بکاپ PostgreSQL، runtime و Git bundle.
+- فایل بکاپ محیط .env.backup-20261215-082922 به‌صورت موردی حفظ شد؛ فایل همچنان untracked است و نباید حذف یا وارد Git شود.
+- بکاپ انتشار در /opt/trademun/backups/20261215-150733 ساخته شد؛ شامل بکاپ PostgreSQL، runtime و Git bundle.
 - Migration تاریخچه Refund قبلاً کامل اعمال شده بود و اجرای مجدد SQL انجام نشد.
-- نصب وابستگی‌های Python موفق شد و Export Image بک‌اند آغاز شد.
-- وضعیت Workerهای Paper در زمان Preflight: TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true و TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=true. این مقادیر صرفاً وضعیت همان محیط در زمان انتشارند و مجوز فعال‌سازی برای انتشارهای آینده نیستند.
 
-### وضعیت نهایی انتشار
-هنگام ثبت این سند، شواهد نهایی Rollout، Health Check، Image IDهای API/Scheduler، Frontend و ممیزی پس از انتشار هنوز دریافت نشده‌اند. بنابراین انتشار 2026-12-15 «در حال اجرا / نتیجه نهایی تأییدنشده» است. پس از دریافت خروجی نهایی، همین بخش فقط با شواهد واقعی تکمیل شود.
+### شواهد نهایی Production
+- Git HEAD سرور: ff97d66b57cd58441d7644c7b08392cd08b42ff6؛ شاخه main؛ هیچ تغییر tracked گزارش نشد.
+- API و Scheduler هر دو Running و Healthy بودن Image ID یکسان: sha256:a0188f4f8c53380c012be1bbb6f2dfa19ca332bbf752dee96772fe739599ff93.
+- Frontend Running با Image ID: sha256:ba654a1e9e869436dc76b40f644de5f636a4dd6578c3257a77eba82f7025d8f3.
+- PostgreSQL و API در وضعیت healthy؛ Caddy و Scheduler و Frontend در حال اجرا.
+- Public API health، وب‌سایت عمومی و Frontend محلی هر سه HTTP 200 برگرداندند؛ Cache policy خصوصی/no-store برای API نیز تأیید شد.
+- docker compose config و اعتبارسنجی Caddy موفق بود.
+- PostgreSQL قابل اتصال بود؛ جداول موردنیاز موجود بودند؛ duplicate open-signal dedup_key مشاهده نشد.
+- baseline تاریخچه signals_log تا ID برابر 46645 دقیقاً با داده پس از Deploy تطبیق داشت. Snapshot پس از Deploy: 995|21899|46687|47d888b2a2540ee4732b02aeac6f6780.
+- فضای دیسک 53% مصرف بود.
+- ممیزی خودکار: 30 PASS، 0 FAIL، 2 WARN. دو هشدار به فایل .env.backup-20261215-082922 و data/maintenance.flag اشاره داشتند. بررسی نهایی جداگانه نشان داد فایل maintenance.flag دیگر وجود ندارد؛ فایل بکاپ env باقی مانده و عمداً حفظ شده است. بنابراین این هشدارها نشان‌دهنده شکست استقرار نبودند.
+- فلگ‌های Worker در زمان بررسی نهایی: TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true و TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=true.
+- بررسی نهایی compose در مسیر /opt/trademun انجام شد و هر پنج سرویس فعال بودند.
+- **وضعیت:** استقرار فنی موفق و شواهد سرور تأیید شده است. Smoke Test دستی UI دسکتاپ/موبایل هنوز انجام‌نشده و باید جداگانه ثبت شود. قابلیت معامله واقعی، برداشت و انتقال وجه فعال یا مجاز نشده‌اند.
 
 ## کارهای مهندسی لازم برای ساده‌سازی دائمی
 - [ ] انتقال منطق Guarded Deploy از اسکریپت عملیاتی /root/trademun-safe-deploy.sh به اسکریپت نسخه‌بندی‌شده در مخزن، پس از بازبینی کامل؛ هیچ Secret یا مقدار مختص محیط در آن قرار نگیرد.
