@@ -118,6 +118,40 @@ def test_catchup_returns_all_consecutive_closed_candles_after_watermark(monkeypa
     assert [candle.closed_at.minute for candle in candles] == [10, 15]
 
 
+def test_catchup_uses_nobitex_exchange_grid_for_half_hour_offset_hourly_candles(monkeypatch):
+    idx = pd.to_datetime(
+        [
+            "2026-12-11T06:30:00Z",
+            "2026-12-11T07:30:00Z",
+            "2026-12-11T08:30:00Z",
+        ],
+        utc=True,
+    )
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    candles = market_data.get_closed_nobitex_candles_since(
+        "ETHUSDT",
+        "۱ ساعت",
+        since=datetime(2026, 12, 11, 7, 46, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 11, 9, 31, tzinfo=timezone.utc),
+    )
+    assert [candle.opened_at for candle in candles] == [
+        datetime(2026, 12, 11, 7, 30, tzinfo=timezone.utc),
+        datetime(2026, 12, 11, 8, 30, tzinfo=timezone.utc),
+    ]
+
+
+def test_catchup_still_fails_closed_for_missing_bar_on_offset_hourly_grid(monkeypatch):
+    idx = pd.to_datetime(["2026-12-11T08:30:00Z"], utc=True)
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    with pytest.raises(market_data.PaperMarketDataError, match="paper_market_data_gap_detected"):
+        market_data.get_closed_nobitex_candles_since(
+            "ETHUSDT",
+            "۱ ساعت",
+            since=datetime(2026, 12, 11, 7, 46, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 11, 9, 31, tzinfo=timezone.utc),
+        )
+
+
 def test_catchup_fails_closed_when_first_missing_candle_is_outside_cache(monkeypatch):
     idx = pd.to_datetime(
         ["2026-12-11T10:05:00Z", "2026-12-11T10:10:00Z"],

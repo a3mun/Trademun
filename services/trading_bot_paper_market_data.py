@@ -106,8 +106,20 @@ def get_closed_nobitex_candles_since(
     if frame is None or getattr(frame, "empty", True):
         raise PaperMarketDataError("paper_market_data_unavailable")
 
-    expected_open_ts = int(watermark.timestamp()) // interval * interval
-    expected_open = datetime.fromtimestamp(expected_open_ts, tz=timezone.utc)
+    # Nobitex UDF candles follow the venue's local chart grid. Hourly and
+    # daily bars can therefore be offset from UTC epoch boundaries (for
+    # example, hourly candles opening at :30 UTC). Anchor the expected
+    # catch-up sequence to the latest validated candle rather than flooring
+    # the persisted watermark against Unix time. This still fails closed if
+    # any candle in that exchange-aligned sequence is missing.
+    elapsed = latest.closed_at - watermark
+    if elapsed <= timedelta(0):
+        return []
+    steps_back = max(
+        0,
+        (elapsed - timedelta(microseconds=1)) // timedelta(seconds=interval),
+    )
+    expected_open = latest.opened_at - timedelta(seconds=steps_back * interval)
     candles: list[ClosedMarketCandle] = []
     for index, row in frame.iterrows():
         opened = index.to_pydatetime() if hasattr(index, "to_pydatetime") else index

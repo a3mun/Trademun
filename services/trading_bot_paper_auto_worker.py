@@ -288,13 +288,29 @@ def process_paper_auto_entries(
             selected_symbols = {str(value).upper() for value in preferences.get("symbols", []) if isinstance(value, str)}
             selected_timeframes = {str(value) for value in preferences.get("timeframes", []) if isinstance(value, str)}
             selected_direction = preferences.get("direction", "both")
-            candidates = [
+            symbol_matched = [
                 candidate for candidate in ranked
                 if str(candidate.get("market_symbol") or "").upper() in selected_symbols
-                and str(candidate.get("timeframe") or "") in selected_timeframes
-                and (selected_direction == "both" or candidate.get("direction") == selected_direction)
-                and str(candidate.get("market_symbol") or "").upper() not in open_markets
             ]
+            timeframe_matched = [
+                candidate for candidate in symbol_matched
+                if str(candidate.get("timeframe") or "") in selected_timeframes
+            ]
+            direction_matched = [
+                candidate for candidate in timeframe_matched
+                if selected_direction == "both" or candidate.get("direction") == selected_direction
+            ]
+            candidates = [
+                candidate for candidate in direction_matched
+                if str(candidate.get("market_symbol") or "").upper() not in open_markets
+            ]
+            filter_counts = {
+                "symbol_not_selected": len(ranked) - len(symbol_matched),
+                "timeframe_not_selected": len(symbol_matched) - len(timeframe_matched),
+                "direction_not_selected": len(timeframe_matched) - len(direction_matched),
+                "market_already_open": len(direction_matched) - len(candidates),
+                "eligible": len(candidates),
+            }
             session_created = False
             session_duplicate = False
             blocked_reasons: list[str] = []
@@ -370,6 +386,7 @@ def process_paper_auto_entries(
                     payload_json=json.dumps({
                         "candidate_count": len(candidates),
                         "screenable_count": len(ranked),
+                        "filter_counts": filter_counts,
                         "created": session_created,
                         "duplicate": session_duplicate,
                         "error_code": error_code,

@@ -168,6 +168,22 @@ def test_auto_worker_skips_existing_market_and_tries_next_ranked_candidate(auto_
     )
     assert calls == ["ETHUSDT"]
     assert stats["created"] == 1
+    from api.models import TradingBotPaperEvent
+    from sqlmodel import select
+    event = auto_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "paper_auto_entry_scan",
+        )
+    ).one()
+    payload = json.loads(event.payload_json)
+    assert payload["filter_counts"] == {
+        "symbol_not_selected": 0,
+        "timeframe_not_selected": 0,
+        "direction_not_selected": 0,
+        "market_already_open": 2,
+        "eligible": 1,
+    }
 
 
 def test_auto_worker_ignores_inactive_user(auto_db, monkeypatch):
