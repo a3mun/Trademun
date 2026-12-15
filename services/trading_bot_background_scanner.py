@@ -295,7 +295,7 @@ def process_background_opportunity_scans(
                     "provider": "nobitex",
                     "requested_source": "nobitex",
                     "market_type": "futures",
-                    "risk_profile": "aggressive",
+                    "risk_profile": analysis_risk_profile,
                     "risk_profile_scope": "analysis_engine",
                     "strategy": "swing",
                     "symbols": [market["symbol"] for market in selected],
