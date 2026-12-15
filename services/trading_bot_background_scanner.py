@@ -183,10 +183,23 @@ def process_background_opportunity_scans(
         if row.id not in selected_profiles:
             continue
         selected, timeframes, direction_filter, risk_profile = selected_profiles[row.id]
-        candidates: list[dict[str, Any]] = []
-        diagnostics: list[dict[str, Any]] = []
-        errors: list[dict[str, str]] = []
-        try:
+        from services.trading_bot_shared_analysis_cache import (
+            get_or_compute_shared_analysis,
+            shared_analysis_cache_key,
+        )
+        cache_key = shared_analysis_cache_key(
+            provider="nobitex",
+            market_type="futures",
+            symbols=[market["symbol"] for market in selected],
+            timeframes=timeframes,
+            risk_profile=risk_profile,
+            strategy="swing",
+        )
+
+        def compute_market_analysis() -> dict[str, Any]:
+            found: list[dict[str, Any]] = []
+            diagnostics: list[dict[str, Any]] = []
+            errors: list[dict[str, str]] = []
             for market in selected:
                 ticker = market["ticker"]
                 symbol = market["symbol"]
@@ -204,12 +217,8 @@ def process_background_opportunity_scans(
                             and candidate.get("source") == "nobitex"
                             and candidate.get("market_type") == "futures"
                             and candidate.get("execution_authorized") is False
-                            and (
-                                direction_filter == "both"
-                                or candidate.get("direction") == direction_filter
-                            )
                         ):
-                            candidates.append({**candidate, "market_symbol": symbol})
+                            found.append({**candidate, "market_symbol": symbol})
                     for rejected in result.get("rejected", []):
                         if isinstance(rejected, dict) and rejected.get("timeframe") in timeframes:
                             diagnostics.append({
@@ -223,6 +232,22 @@ def process_background_opportunity_scans(
                         row.id, symbol, type(exc).__name__,
                     )
                     errors.append({"symbol": symbol, "reason": "analysis_unavailable"})
+            return {"candidates": found, "diagnostics": diagnostics, "errors": errors}
+
+        market_analysis, shared_analysis_cached = get_or_compute_shared_analysis(
+            db,
+            user_id=row.user_id,
+            session_id=row.id,
+            cache_key=cache_key,
+            compute=compute_market_analysis,
+            ttl_seconds=60,
+        )
+        candidates = [
+            candidate for candidate in market_analysis["candidates"]
+            if direction_filter == "both" or candidate.get("direction") == direction_filter
+        ]
+        diagnostics = market_analysis["diagnostics"]
+        errors = market_analysis["errors"]
             ranked = rank_opportunity_candidates(candidates, evidence, min_group_samples=20)
             scan_payload = {
                 "scan_cache_version": 1,
@@ -246,7 +271,8 @@ def process_background_opportunity_scans(
                 "candidate_count": ranked["candidate_count"],
                 "screenable_count": ranked["screenable_count"],
                 "blocked_count": ranked["blocked_count"],
-                "analysis_attempt_count": len(selected) * len(timeframes),
+                "analysis_attempt_count": 0 if shared_analysis_cached else len(selected) * len(timeframes),
+                "shared_analysis_cached": shared_analysis_cached,
                 "analysis_error_count": len(errors),
                 "analysis_diagnostics": diagnostics,
                 "analysis_errors": errors,
