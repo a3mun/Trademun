@@ -269,6 +269,8 @@ def test_margin_market_capabilities_are_user_scoped_and_never_authorize_executio
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "get_nobitex_credential", lambda *args, **kwargs: object())
+    monkeypatch.setattr(trading_bot, "credential_status", lambda credential: {"connected": True})
     monkeypatch.setattr(
         trading_bot,
         "fetch_public_margin_market_catalog",
@@ -343,6 +345,8 @@ def test_margin_market_capabilities_fail_closed_when_user_delegation_read_fails(
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "get_nobitex_credential", lambda *args, **kwargs: object())
+    monkeypatch.setattr(trading_bot, "credential_status", lambda credential: {"connected": True})
     monkeypatch.setattr(
         trading_bot,
         "fetch_public_margin_market_catalog",
