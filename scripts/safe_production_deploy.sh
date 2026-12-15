@@ -158,6 +158,98 @@ docker compose exec -T postgres pg_restore --list < "$BACKUP_DIR/postgres.dump" 
 log "Creating protected runtime/env archive."
 tar --ignore-failed-read -czf "$BACKUP_DIR/runtime-env.tar.gz" .env Caddyfile data fonts 2>/dev/null
 [[ -s "$BACKUP_DIR/runtime-env.tar.gz" ]] || die "Runtime/env archive is empty."
+tar -tzf "$BACKUP_DIR/runtime-env.tar.gz" | grep -Eq '(^|/)\\.env
+
+log "Creating and validating Git bundle."
+git bundle create "$BACKUP_DIR/repository.bundle" --all
+git bundle verify "$BACKUP_DIR/repository.bundle" > "$BACKUP_DIR/repository-bundle.verify.txt" 2>&1
+
+log "Recording signals_log baseline."
+SIGNALS_SQL="SELECT COUNT(*) || '|' || COALESCE(MIN(id)::text,'') || '|' || COALESCE(MAX(id)::text,'') || '|' || MD5(COALESCE(STRING_AGG(id::text, ',' ORDER BY id),'')) FROM signals_log;"
+docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -Atc "$SIGNALS_SQL" > "$BACKUP_DIR/signals-log-before-deploy.txt"
+grep -Eq '^[0-9]+[|]' "$BACKUP_DIR/signals-log-before-deploy.txt" || die "signals_log baseline could not be validated."
+
+find "$BACKUP_DIR" -maxdepth 1 -type f ! -name SHA256SUMS -print0 | xargs -0 -r sha256sum > "$BACKUP_DIR/SHA256SUMS"
+[[ -s "$BACKUP_DIR/SHA256SUMS" ]] || die "Backup checksum manifest is empty."
+sha256sum -c "$BACKUP_DIR/SHA256SUMS" || die "Backup checksum verification failed."
+chmod -R go-rwx "$BACKUP_DIR"
+log "Backup completed and checksummed: $BACKUP_DIR"
+
+log "Fast-forwarding local main to the exact approved SHA."
+git merge --ff-only "$TARGET"
+[[ "$(git rev-parse HEAD)" == "$TARGET" ]] || die "Server HEAD does not equal the approved target after fast-forward."
+docker compose config --quiet || die "Compose configuration failed after fast-forward."
+
+if [[ "$NEED_BACKEND" == true ]]; then
+  if [[ "$NO_CACHE_BACKEND" == true ]]; then
+    log "Building shared backend image without cache."
+    docker compose build --no-cache api
+  else
+    log "Building shared backend image."
+    docker compose build api
+  fi
+  log "Updating API and Scheduler together from the same shared image."
+  docker compose up -d --no-deps api scheduler
+fi
+
+if [[ "$NEED_FRONTEND" == true ]]; then
+  log "Building and updating Frontend."
+  docker compose up -d --build --no-deps frontend
+fi
+
+log "Waiting for local API health endpoint."
+HEALTHY=false
+for ((attempt=1; attempt<=45; attempt++)); do
+  if curl --fail --silent --show-error --max-time 5 "$API_HEALTH_URL" >/dev/null 2>&1; then
+    HEALTHY=true
+    break
+  fi
+  sleep 2
+done
+[[ "$HEALTHY" == true ]] || {
+  docker compose ps
+  docker compose logs api --tail 100 || true
+  die "API health check did not pass within 90 seconds. No automatic rollback was attempted."
+}
+
+API_IMAGE="$(docker inspect --format '{{.Image}}' "$API_CONTAINER")"
+SCHED_IMAGE="$(docker inspect --format '{{.Image}}' "$SCHEDULER_CONTAINER")"
+[[ "$API_IMAGE" == "$SCHED_IMAGE" ]] || die "Post-deploy API/Scheduler Image IDs differ."
+
+for service in api scheduler frontend postgres caddy; do
+  cid="$(docker compose ps -q "$service" 2>/dev/null | head -n1)"
+  [[ -n "$cid" ]] || die "Post-deploy service '$service' has no container."
+  state="$(docker inspect --format '{{.State.Status}}' "$cid")"
+  [[ "$state" == "running" ]] || die "Post-deploy service '$service' is not running."
+done
+
+curl --fail --silent --show-error --max-time 20 "$PUBLIC_API_HEALTH_URL" >/dev/null || die "Public API health endpoint failed."
+curl --fail --silent --show-error --max-time 20 "$PUBLIC_WEB_URL" >/dev/null || die "Public website endpoint failed."
+curl --fail --silent --show-error --max-time 15 http://127.0.0.1:3000/ >/dev/null || die "Local Frontend endpoint failed."
+docker exec "$(docker compose ps -q caddy)" caddy validate --config /etc/caddy/Caddyfile >/dev/null || die "Caddy configuration validation failed."
+
+log "Running read-only deployment audit."
+AUDIT_FILE="$BACKUP_DIR/deploy-audit.txt"
+if ! TRADEMUN_EXPECTED_COMMIT="$TARGET" \
+     TRADEMUN_SIGNALS_BASELINE="$BACKUP_DIR/signals-log-before-deploy.txt" \
+     TRADEMUN_ROOT="$APP_DIR" \
+     TRADEMUN_DB_USER="$DB_USER" \
+     TRADEMUN_DB_NAME="$DB_NAME" \
+     bash scripts/deploy_audit.sh | tee "$AUDIT_FILE"; then
+  die "Deployment audit returned a failure. Review $AUDIT_FILE"
+fi
+if grep -Eq 'FAIL: [1-9][0-9]*([[:space:]]|$)' "$AUDIT_FILE"; then
+  die "Deployment audit reported FAIL items. Review $AUDIT_FILE"
+fi
+
+log "DEPLOYMENT COMPLETED."
+log "Commit: $TARGET"
+log "Backup: $BACKUP_DIR"
+log "Audit: $AUDIT_FILE"
+log "API/Scheduler image: $API_IMAGE"
+log "Manual desktop/mobile UI smoke tests are still required."
+log "No automatic rollback, image cleanup, volume cleanup, or live trading action was performed."
+ || die "Runtime/env archive does not contain .env."
 
 log "Creating and validating Git bundle."
 git bundle create "$BACKUP_DIR/repository.bundle" --all
