@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import Link from "next/link";
 import { TradingBotDashboardCard } from "@/components/trading-bot/TradingBotDashboardCard";
 import { TradingBotAccessGate } from "@/components/trading-bot/TradingBotAccessGate";
+import { TradingBotOverview } from "@/components/trading-bot/TradingBotOverview";
 
 
 const getPlanNameFa = (plan: string) => {
@@ -602,7 +603,7 @@ export default function DashboardPage() {
       Math.abs(deltaX) > deltaY * 1.5;
 
     if (isHorizontalSwipe) {
-      const tabs: TabKey[] = ["dashboard", "bot", "financial", "account", "extensions"];
+      const tabs: TabKey[] = ["dashboard", "financial", "account", "extensions", "bot"];
       const currentIndex = tabs.indexOf(activeTab);
 
       if (deltaX > 0 && currentIndex > 0) {
@@ -737,14 +738,14 @@ export default function DashboardPage() {
           <div className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-5 sm:grid-cols-5 sm:gap-2.5">
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
-            { id: "bot", label: "ربات", icon: Bot },
             { id: "financial", label: "مالی", icon: Receipt },
             { id: "account", label: "حساب کاربری", icon: UserCircle },
             { id: "extensions", label: "افزونه‌ها", icon: Puzzle },
+            { id: "bot", label: "ربات", icon: Bot },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            const tabsArr: TabKey[] = ["dashboard", "bot", "financial", "account", "extensions"];
+            const tabsArr: TabKey[] = ["dashboard", "financial", "account", "extensions", "bot"];
             const currentIndex = tabsArr.indexOf(activeTab);
             const tabIndex = tabsArr.indexOf(tab.id as TabKey);
 
@@ -804,7 +805,7 @@ export default function DashboardPage() {
                 className="space-y-4 sm:space-y-5"
               >
                 {/* خلاصه وضعیت و دسترسی‌های پرتکرار */}
-                <section aria-label="خلاصه حساب کاربری" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <section aria-label="خلاصه حساب کاربری" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <button type="button" onClick={() => { setSwipeDirection(1); setActiveTab("financial"); }} className="group flex min-h-[104px] w-full items-center gap-3 rounded-2xl border border-[#d6ad60]/15 bg-[#111a24] p-4 text-right transition-colors hover:border-[#d6ad60]/35 hover:bg-[#141f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d6ad60]/15 bg-[#d6ad60]/[0.07] text-[#d6ad60]"><Crown className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
@@ -846,15 +847,15 @@ export default function DashboardPage() {
                     </span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
                   </button>
-                </section>
 
-                <TradingBotDashboardCard
-                  subscriptionLoaded={botSubLoaded || user?.is_admin === true}
-                  subscriptionActive={user?.is_admin === true || botSub?.active === true}
-                  subscriptionReserved={botSub?.reserved === true || botSub?.status === "reserved"}
-                  subscriptionEndDate={botSub?.end_date ?? null}
-                  onOpen={() => { setSwipeDirection(1); setActiveTab("bot"); }}
-                />
+                  <TradingBotDashboardCard
+                    subscriptionLoaded={botSubLoaded || user?.is_admin === true}
+                    subscriptionActive={user?.is_admin === true || botSub?.active === true}
+                    subscriptionReserved={botSub?.reserved === true || botSub?.status === "reserved"}
+                    subscriptionEndDate={botSub?.end_date ?? null}
+                    onOpen={() => { setSwipeDirection(1); setActiveTab("bot"); }}
+                  />
+                </section>
 
                 {/* بنر اشتراک */}
                 {sub && (
@@ -949,7 +950,12 @@ export default function DashboardPage() {
 
             {activeTab === "bot" && (
               <motion.div role="tabpanel" id="dashboard-panel-bot" aria-labelledby="dashboard-tab-bot" tabIndex={0} key="bot" custom={swipeDirection} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={slideTransition} className="min-w-0 space-y-4">
-                <TradingBotAccessGate returnPath="/dashboard?tab=bot" />
+                <TradingBotOverview
+                  subscriptionActive={user?.is_admin === true || botSub?.active === true}
+                  subscriptionReserved={botSub?.reserved === true || botSub?.status === "reserved"}
+                  subscriptionEndDate={botSub?.end_date ?? null}
+                  isAdmin={user?.is_admin === true}
+                />
               </motion.div>
             )}
 
