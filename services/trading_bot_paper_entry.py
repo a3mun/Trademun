@@ -72,7 +72,7 @@ _SYMBOLS = {
 }
 _TIMEFRAMES = set(TIMEFRAME_SPECS)
 _LEGACY_SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"}
-_LEGACY_TIMEFRAMES = {"۱۵ دقیقه", "۱ ساعت"}
+_LEGACY_TIMEFRAMES = {"۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"}
 _TP_FRACTIONS = (Decimal("0.5"), Decimal("0.3"), Decimal("0.2"))
 
 
