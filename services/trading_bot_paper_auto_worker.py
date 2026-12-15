@@ -249,8 +249,10 @@ def process_paper_auto_entries(
             for key, values in {**symbols_by_profile, profile: next_symbols}.items()
         )
         if len(selected_sessions) >= session_limit or projected_attempts > _MAX_ANALYSIS_ATTEMPTS_PER_CYCLE:
-            # A deferred session was not scanned. Do not advance its watermark,
-            # otherwise it can tie with the scanned session and starve forever.
+            # Rotate the DB batch cursor, but keep the actual scan watermark
+            # unchanged so this user is prioritized in a later analysis cycle.
+            row.updated_at = current
+            db.add(row)
             deferred_sessions += 1
             continue
         selected_sessions.append(item)
@@ -259,6 +261,7 @@ def process_paper_auto_entries(
         timeframes_by_profile[profile] = next_timeframes
     if deferred_sessions:
         stats["deferred"] = deferred_sessions
+        db.commit()
     enabled_sessions = selected_sessions
 
     if not enabled_sessions:
