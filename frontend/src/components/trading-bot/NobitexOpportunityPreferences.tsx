@@ -33,7 +33,6 @@ const TIMEFRAMES = [
 
 export function NobitexOpportunityPreferences() {
   const [markets, setMarkets] = useState<Market[]>([]);
-  const [requiredSymbols, setRequiredSymbols] = useState<string[]>([...CORE_SYMBOLS]);
   const [unavailableRequiredSymbols, setUnavailableRequiredSymbols] = useState<string[]>([]);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [marketSearch, setMarketSearch] = useState("");
@@ -72,7 +71,6 @@ export function NobitexOpportunityPreferences() {
         }
         if (!cancelled) {
           setMarkets(Array.isArray(payload.available_markets) ? payload.available_markets : []);
-          setRequiredSymbols(Array.isArray(payload.required_symbols) ? payload.required_symbols : []);
           setUnavailableRequiredSymbols(Array.isArray(payload.unavailable_required_symbols) ? payload.unavailable_required_symbols : []);
           setPreferences(payload.preferences as Preferences);
           setBackgroundScanEnabled(payload.background_scan_enabled === true);
@@ -90,7 +88,6 @@ export function NobitexOpportunityPreferences() {
     return () => { cancelled = true; };
   }, [headers]);
 
-  const customSymbolCount = preferences?.symbols.filter((symbol) => !requiredSymbols.includes(symbol)).length || 0;
   const scanWorkload = (preferences?.symbols.length || 0) * (preferences?.timeframes.length || 0);
   const workloadExceeded = scanWorkload > 30;
 
