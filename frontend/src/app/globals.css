@@ -73,6 +73,16 @@ body {
   font-feature-settings: "ss01", "ss02";
 }
 
+/* Readable Persian copy: justified paragraphs and list text across pages and dialogs. */
+@layer base {
+  p:not(.text-center):not(.text-left):not(.text-right):not(.font-mono):not(.truncate),
+  li:not(.text-center):not(.text-left):not(.text-right):not(.font-mono):not(.truncate) {
+    text-align: justify;
+    text-align-last: start;
+    text-justify: inter-word;
+  }
+}
+
 /* ═══ Scrollbar ═══ */
 ::-webkit-scrollbar {
   width: 8px;
