@@ -1609,7 +1609,7 @@ export function TradingBotPanel() {
                     <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span>
                     <span className={item.status === "open" ? "rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300" : "rounded-full bg-white/[0.06] px-2 py-1 text-[9px] text-slate-400"}>{item.status === "open" ? "باز" : "بسته"}</span>
                   </div>
-                  <p className="mt-1 text-[9px] text-slate-500">{item.timeframe} · {item.side === "long" ? "خرید" : "فروش"}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5"><span className="text-[9px] text-slate-500">{item.timeframe}</span><span className={`rounded-md border px-2 py-0.5 text-[9px] font-bold ${item.side === "long" ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "border-rose-400/25 bg-rose-400/10 text-rose-300"}`}>{item.side === "long" ? "خرید" : "فروش"}</span></div>
                   <p className="mt-2 text-[9px] text-slate-500">سود و زیان خالص</p>
                   <p className="font-mono text-sm font-bold text-white" dir="ltr">{displayAmount(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p>
                 </div>
@@ -2231,7 +2231,7 @@ export function TradingBotPanel() {
                         <span className="font-mono text-xs font-bold text-white" dir="ltr">#{item.id} · {item.symbol}</span>
                         <span className="rounded-md border border-white/10 px-2 py-0.5 text-[9px] text-slate-300">{item.status === "open" ? "باز" : "بسته"}</span>
                       </div>
-                      <p className="mt-1 text-[10px] text-slate-400">{item.timeframe} · {item.side === "long" ? "خرید" : "فروش"}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5"><span className="text-[10px] text-slate-400">{item.timeframe}</span><span className={`rounded-md border px-2 py-0.5 text-[9px] font-bold ${item.side === "long" ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "border-rose-400/25 bg-rose-400/10 text-rose-300"}`}>{item.side === "long" ? "خرید" : "فروش"}</span></div>
                     </div>
                     <div className="min-w-[130px] text-left">
                       <p className="text-[9px] text-slate-500">{item.status === "open" ? "سود/زیان خالص تخمینی" : "سود/زیان خالص تحقق‌یافته"}</p>
@@ -2440,23 +2440,28 @@ export function TradingBotPanel() {
                   {paperOpportunities.ranked_candidates.length ? (
                     <div className="mt-3 space-y-2">
                       {paperOpportunities.ranked_candidates.map((item) => (
-                        <div key={`${item.ticker}-${item.timeframe}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.03] p-2">
+                        <div key={`${item.ticker}-${item.timeframe}`} className="rounded-xl border border-white/[0.08] bg-[#101b26] p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.market_symbol || item.ticker}</span>
-                            <span className="text-[10px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
-                            <span title="امتیاز رتبه‌بندی تاریخی از ۱۰۰ است؛ احتمال موفقیت یا درصد اطمینان سیگنال نیست." className="cursor-help text-[10px] text-emerald-300">امتیاز رتبه‌بندی: {item.screening_score ?? "—"} از ۱۰۰</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.market_symbol || item.ticker}</span>
+                              <span className="text-[10px] text-slate-500">{item.timeframe}</span>
+                              <span className={`rounded-md border px-2 py-0.5 text-[9px] font-bold ${item.direction === "long" ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "border-rose-400/25 bg-rose-400/10 text-rose-300"}`}>{item.direction === "long" ? "خرید" : "فروش"}</span>
+                            </div>
+                            <span title="امتیاز رتبه‌بندی تاریخی از ۱۰۰ است؛ احتمال موفقیت یا درصد اطمینان سیگنال نیست." className="cursor-help text-[10px] text-slate-300">امتیاز: {item.screening_score ?? "—"} / ۱۰۰</span>
                           </div>
                           <div className="mt-2 flex flex-wrap justify-end gap-2">
                             <Button type="button" variant="outline" onClick={() => void previewPaperOpportunity(item)} disabled={!paperRiskSettings || paperRiskDraftDirty || paperRiskPreviewLoading !== null} className="h-7 border-white/10 px-2 text-[10px] text-slate-200">{paperRiskPreviewLoading === `${item.market_symbol}-${item.timeframe}` ? <Loader2 className="h-3 w-3 animate-spin" /> : null} محاسبه مبلغ پیشنهادی</Button>
                             <button type="button" onClick={(event) => { event.preventDefault(); void openPaperOpportunity(item); }} disabled={!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_auto_entry_enabled || paperEntryLoading !== null || paperPositions.filter((position) => position.status === "open").length >= (paperRiskSettings?.max_concurrent_positions ?? 5)} className="inline-flex h-7 items-center gap-1 rounded-md bg-[#c6a15b] px-2 text-[10px] font-bold text-[#030712] transition-colors hover:bg-[#d0ad6c] disabled:cursor-not-allowed disabled:opacity-50">{paperEntryLoading === `${item.market_symbol}-${item.timeframe}` ? <><Loader2 className="h-3 w-3 animate-spin" /> در حال ثبت...</> : "ثبت در حساب دمو"}</button>
                           </div>
                           {paperRiskPreview?.key === `${item.market_symbol}-${item.timeframe}` && <p className="mt-1 text-right text-[10px] text-sky-200">پیش‌نمایش حجم در بخش مدیریت سرمایه نمایش داده شده است.</p>}
-                          <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
-                            <span className="text-slate-400">اطمینان: <b className="text-white">{item.confidence}٪</b></span>
-                            <span className="text-slate-400">RR خالص: <b className="text-white">{displayAmount(String(item.rr_net), 2)}</b></span>
-                            <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
-                            <span className="text-slate-400">{item.historical_evidence.match_level === "unavailable" ? "شواهد تاریخی هم‌گروه: در دسترس نیست" : <>نتایج قطعی: <b className="text-white">{item.historical_evidence.decided} از {item.historical_evidence.signals}</b> · داده خالص معتبر: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b> · {item.historical_evidence.sample_sufficient ? "نمونه کافی" : "نمونه محدود"}</>}</span>
+                          <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-5">
+                            <div className="rounded-lg border border-white/[0.06] bg-[#0b1520] p-2"><p className="text-slate-500">ورود تحلیلی</p><p className="mt-1 font-mono font-semibold text-white" dir="ltr">{displayAmount(String(item.price), 3)}</p></div>
+                            <div className="rounded-lg border border-rose-400/10 bg-[#0b1520] p-2"><p className="text-slate-500">حد ضرر</p><p className="mt-1 font-mono font-semibold text-rose-200" dir="ltr">{displayAmount(String(item.stop_loss), 3)}</p></div>
+                            <div className="rounded-lg border border-emerald-400/10 bg-[#0b1520] p-2"><p className="text-slate-500">هدف اول</p><p className="mt-1 font-mono font-semibold text-emerald-200" dir="ltr">{displayAmount(String(item.take_profit), 3)}</p></div>
+                            <div className="rounded-lg border border-white/[0.06] bg-[#0b1520] p-2"><p className="text-slate-500">اطمینان</p><p className="mt-1 font-semibold text-white">{item.confidence}٪</p></div>
+                            <div className="rounded-lg border border-white/[0.06] bg-[#0b1520] p-2"><p className="text-slate-500">RR خالص</p><p className="mt-1 font-mono font-semibold text-white" dir="ltr">{displayAmount(String(item.rr_net), 2)}</p></div>
                           </div>
+                          <p className="mt-2 text-[10px] leading-5 text-slate-500">{item.historical_evidence.match_level === "unavailable" ? "شواهد تاریخی هم‌گروه در دسترس نیست" : <>نتایج قطعی: <b className="text-slate-300">{item.historical_evidence.decided} از {item.historical_evidence.signals}</b> · داده خالص معتبر: <b className="text-slate-300">{item.historical_evidence.realized_net_r_sample}</b> · {item.historical_evidence.sample_sufficient ? "نمونه کافی" : "نمونه محدود"}</>}</p>
                           <details className="mt-2 rounded-lg border border-white/[0.06] bg-black/10 px-3 py-2">
                             <summary className="cursor-pointer text-[11px] font-medium text-slate-300">جزئیات سابقه و کیفیت آماری</summary>
                             <p className="mt-2 text-[11px] leading-6 text-slate-400">
