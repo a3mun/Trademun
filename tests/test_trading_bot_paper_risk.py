@@ -186,3 +186,40 @@ def test_margin_percentage_is_calculated_from_bot_allocation():
 def test_percentage_margin_and_product_caps_fail_closed(updates, expected):
     with pytest.raises(PaperRiskError, match=expected):
         validate_paper_risk_settings({**BASE, **updates}, initial_equity="1000")
+
+def test_small_account_position_size_respects_risk_before_margin_cap():
+    settings = {
+        **BASE,
+        "allocation_usdt": "10",
+        "max_margin_per_trade_usdt": "1",
+        "risk_per_trade_pct": "0.5",
+        "max_daily_loss_pct": "3",
+        "max_concurrent_positions": 5,
+        "max_leverage": 3,
+    }
+    tight_stop = calculate_paper_position_size(
+        settings,
+        initial_equity="10",
+        entry_price="100",
+        stop_loss="95",
+        side="long",
+        leverage=3,
+    )
+    wider_stop = calculate_paper_position_size(
+        settings,
+        initial_equity="10",
+        entry_price="100",
+        stop_loss="92.5",
+        side="long",
+        leverage=3,
+    )
+
+    # 0.5% of 10 USDT is 0.05 USDT risk. The risk cap, not the
+    # 1 USDT margin ceiling, determines the actual position size.
+    assert Decimal(tight_stop["risk_budget_usdt"]) == Decimal("0.05")
+    assert Decimal(tight_stop["notional_usdt"]) == Decimal("1")
+    assert Decimal(tight_stop["margin_required_usdt"]) == Decimal("0.3333333333333333333333333333")
+    assert Decimal(wider_stop["notional_usdt"]) == Decimal("0.6666666666666666666666666667")
+    assert Decimal(wider_stop["margin_required_usdt"]) < Decimal("0.23")
+    assert Decimal(tight_stop["estimated_stop_loss_usdt"]) <= Decimal("0.05")
+    assert Decimal(wider_stop["estimated_stop_loss_usdt"]) <= Decimal("0.05")
