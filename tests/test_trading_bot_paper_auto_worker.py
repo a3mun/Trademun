@@ -561,3 +561,46 @@ def test_auto_worker_accepts_non_admin_with_active_bot_entitlement(auto_db, monk
     assert stats["enabled"] == 1
     assert stats["created"] == 1
     assert calls == [user.id]
+
+
+def test_auto_worker_caps_aggregate_analysis_workload_per_cycle(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+
+    now = datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    for index in range(7):
+        config = _config(True)
+        config["opportunity_preferences"] = {
+            "symbols": [f"TEST{index}_{symbol}USDT" for symbol in range(10)],
+            "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+            "direction": "both",
+        }
+        create_paper_session(
+            auto_db,
+            user_id=931 if index % 2 == 0 else 932,
+            initial_equity="1000",
+            config=config,
+        )
+
+    analyzed = []
+
+    def fake_analysis(profiles, symbols_by_profile, timeframes_by_profile):
+        analyzed.append(
+            sum(
+                len(symbols_by_profile[profile]) * len(timeframes_by_profile[profile])
+                for profile in profiles
+            )
+        )
+        return {profile: [] for profile in profiles}
+
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", fake_analysis)
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(
+        worker, "rank_opportunity_candidates",
+        lambda candidates, evidence, **kwargs: {"ranked_candidates": []},
+    )
+
+    stats = process_paper_auto_entries(auto_db, now=now)
+
+    assert analyzed
+    assert max(analyzed) <= worker._MAX_ANALYSIS_ATTEMPTS_PER_CYCLE
+    assert stats["deferred"] >= 1
