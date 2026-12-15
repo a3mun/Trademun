@@ -1886,7 +1886,7 @@ export function TradingBotPanel() {
               <span className={`rounded-full border px-2 py-1 text-[10px] font-bold ${activeAccountMode === "paper" ? "border-sky-400/20 bg-sky-400/10 text-sky-300" : "border-amber-400/20 bg-amber-400/10 text-amber-200"}`}>{activeAccountMode === "paper" ? "دمو · بدون سفارش واقعی" : "اصلی · فقط‌خواندنی"}</span>
             </div>
             <p className="mt-2 max-w-3xl text-xs leading-6 text-slate-300 sm:text-xs">
-              موجودی حساب را ببینید، فرصت‌های تعهدی را با موتور تحلیل تریدمون بررسی کنید و موقعیت‌ها، ریسک و عملکرد معاملات را مدیریت کنید.
+              موجودی، فرصت‌ها، ریسک و عملکرد معاملات را مدیریت کنید.
             </p>
           </div>
         </div>
@@ -1937,7 +1937,7 @@ export function TradingBotPanel() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">موقعیت‌های باز دمو</h3>
-              <p className="mt-1 text-xs text-slate-400">نتایج این بخش فقط در حساب دمو ثبت می‌شوند و با معاملات واقعی صرافی تفاوت دارند.</p>
+              <p className="mt-1 text-xs text-slate-400">این آمار فقط مربوط به معاملات شبیه‌سازی‌شده است.</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-slate-400">{dashboardOpenPaperPositions.length} موقعیت باز</span>
@@ -2280,23 +2280,23 @@ export function TradingBotPanel() {
       {activeBotView === "settings" && settingsSubtab === "main" && (
         <section className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">ساختار همسان با دمو؛ مقادیر اجرایی پس از تکمیل ایمنی فعال می‌شوند.</p></div>
+            <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">تنظیمات اصلی مستقل از حساب دمو خواهند بود.</p></div>
             <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200">قفل ایمنی</span>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {[
-              {title:"سرمایه و بودجه",detail:"سرمایه مبنا، سهم قابل تخصیص و سقف مارجین هر موقعیت"},
-              {title:"ریسک و اهرم",detail:"پروفایل ریسک، ریسک هر معامله، زیان روزانه و اهرم مجاز"},
-              {title:"هزینه اجرا",detail:"کارمزد ورود و خروج، لغزش قیمت و هزینه تأمین مالی"},
-              {title:"پایش بازار",detail:"تایم‌فریم‌های تحلیل، جهت مجاز و نمادهای منتخب"},
-              {title:"بازارهای تعهدی نوبیتکس",detail:"وضعیت بازار، اهرم مجاز 5 یا 10 یا مقدار متغیر اعلامی صرافی"},
-            ].map((item) => <div key={item.title} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3"><div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-slate-200">{item.title}</h4><LockKeyhole className="h-3.5 w-3.5 text-amber-300" /></div><p className="mt-2 text-[11px] leading-5 text-slate-400">{item.detail}</p><div className="mt-3 h-9 rounded-lg border border-white/[0.06] bg-[#0b1620] px-3 py-2 text-[11px] text-slate-600">پس از فعال‌سازی معاملات اصلی قابل تنظیم است</div></div>)}
+              {title:"سرمایه و بودجه",detail:"بودجه و سقف مبلغ هر سفارش"},
+              {title:"ریسک و اهرم",detail:"ریسک هر سفارش، زیان روزانه و اهرم"},
+              {title:"هزینه اجرا",detail:"کارمزد و اختلاف احتمالی قیمت"},
+              {title:"پایش بازار",detail:"نمادها، بازه‌ها و جهت مجاز"},
+              {title:"بازارهای تعهدی نوبیتکس",detail:"وضعیت بازار و اهرم مجاز هر نماد"},
+            ].map((item) => <div key={item.title} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3"><div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-slate-200">{item.title}</h4><LockKeyhole className="h-3.5 w-3.5 text-amber-300" /></div><p className="mt-2 text-[11px] leading-5 text-slate-400">{item.detail}</p><div className="mt-3 h-9 rounded-lg border border-white/[0.06] bg-[#0b1620] px-3 py-2 text-[11px] text-slate-600">پس از تأیید مسیر سفارش فعال می‌شود</div></div>)}
           </div>
-          <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">این تنظیمات از حساب دمو جدا خواهند بود. تا زمان تأیید مجوزها و آزمون‌های عملیاتی، هیچ سفارش واقعی، برداشت یا انتقال خودکار انجام نمی‌شود.</p>
+          <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">تنظیمات اصلی جدا از دمو هستند. تا پایان آزمون API، سفارشی ارسال نمی‌شود.</p>
         </section>
       )}
       {activeBotView === "guide" && guideSubtab === "demo" && <section className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات دمو</h3><ol className="mt-3 list-decimal space-y-2 pr-5 text-xs leading-6 text-slate-300"><li>اتصال فقط‌خواندنی نوبیتکس را برقرار و حساب دمو را ایجاد کنید.</li><li>بودجه، مارجین هر موقعیت، ریسک هر معامله، زیان روزانه و سقف موقعیت‌های هم‌زمان را ذخیره کنید.</li><li>فرصت‌ها را بررسی کنید؛ ربات حجم و مارجین را خودکار محاسبه می‌کند.</li><li>پیش‌نمایش، زیان تا حد ضرر و هزینه‌ها را بررسی و ثبت دمو را تأیید کنید.</li><li>موقعیت‌ها را پایش و در صورت نیاز ببندید؛ سود و زیان دمو معادل نتیجه واقعی صرافی نیست.</li></ol></section>}
-      {activeBotView === "guide" && guideSubtab === "main" && <section className="rounded-2xl border border-amber-500/15 bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات اصلی</h3><p className="mt-2 text-xs leading-6 text-slate-300">این بخش فعلاً آموزشی و غیراجرایی است. اتصال فعلی فقط‌خواندنی است؛ سفارش واقعی، برداشت و انتقال خودکار فعال نیستند. پیش از عرضه باید آزمون مجوزها، تطبیق سفارش، توقف اضطراری و ثبت رویداد تکمیل شود.</p></section>}
+      {activeBotView === "guide" && guideSubtab === "main" && <section className="rounded-2xl border border-amber-500/15 bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات اصلی</h3><p className="mt-2 text-xs leading-6 text-slate-300">این بخش فعلاً فقط‌خواندنی است. سفارش واقعی پس از آزمون مجوزها، تطبیق سفارش و توقف اضطراری فعال می‌شود.</p></section>}
       <div id="bot-view-content" role="tabpanel" tabIndex={0} aria-labelledby={`bot-tab-${activeBotView}`}>
       {activeBotView === "guide" && guideSubtab === "general" && (
         <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4 sm:p-5" aria-labelledby="bot-guide-title">
