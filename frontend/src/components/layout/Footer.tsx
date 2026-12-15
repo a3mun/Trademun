@@ -14,6 +14,8 @@ import {
   HelpCircle,
   Phone,
   Ticket,
+  Home,
+  Bot,
   X,
 } from "lucide-react";
 
@@ -22,6 +24,8 @@ const DEFAULT_UPDATE_DATE = "۱۴۰۵/۰۹/۱۸";
 const DISCLAIMER_KEY = "trademun_disclaimer_seen";
 
 const quickLinks = [
+  { href: "/", label: "صفحه اصلی", icon: Home },
+  { href: "/trading-bot", label: "ربات معامله‌گر", icon: Bot },
   { href: "/about", label: "درباره ما", icon: Info },
   { href: "/contact", label: "تماس با ما", icon: Phone },
   { href: "/faq", label: "سوالات متداول", icon: HelpCircle },
@@ -47,12 +51,12 @@ function TrustBadges() {
         target="_blank"
         rel="noopener noreferrer"
         title="تأییدیه پرداخت زیبال"
-        className="flex h-14 w-24 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white p-1 transition-transform hover:scale-105"
+        className="flex h-10 w-16 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white p-1 transition-transform hover:scale-105 sm:h-14 sm:w-24 sm:rounded-xl"
         >
         <img
           src="/logos/zibal-logo.png"
           alt="زیبال"
-          className="max-h-10 max-w-full object-contain"
+          className="max-h-7 max-w-full object-contain sm:max-h-10"
         />
       </a>
 
@@ -63,14 +67,14 @@ function TrustBadges() {
         target="_blank"
         href="https://trustseal.enamad.ir/?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
         title="نماد اعتماد الکترونیکی"
-        className="flex h-14 w-24 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white p-2 transition-transform hover:scale-105"
+        className="flex h-10 w-16 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white p-1.5 transition-transform hover:scale-105 sm:h-14 sm:w-24 sm:rounded-xl sm:p-2"
       >
         <img
           referrerPolicy="origin"
           src="https://trustseal.enamad.ir/logo.aspx?id=8340385&Code=jUOINjWjTAjOBPnz52mIxW9RrL578POs"
           alt="نماد اعتماد الکترونیکی"
           style={{ cursor: "pointer" }}
-          className="max-h-10 max-w-full object-contain"
+          className="max-h-7 max-w-full object-contain sm:max-h-10"
           {...{ code: "jUOINjWjTAjOBPnz52mIxW9RrL578POs" }}
         />
       </a>
@@ -251,57 +255,51 @@ export function Footer() {
       {/* ═══════════════ فوتر ═══════════════ */}
       <footer className="tm-glass-footer tm-compact-footer relative isolate mt-6 overflow-hidden border-t">
 
-        <div className="container relative z-10 mx-auto px-4 py-4 md:py-5">
+        <div className="container relative z-10 mx-auto px-3 py-2.5 sm:px-4 sm:py-4 md:py-5">
           {/* ═══════ موبایل ═══════ */}
-          <div className="flex flex-col items-center gap-3 text-center md:hidden">
-            <Link href="/" className="block">
+          <div className="grid w-full grid-cols-4 items-stretch gap-1 text-center md:hidden">
+            <Link href="/" className="col-span-4 flex justify-center">
               <AnimatedLogo
-                width={116}
-                height={72}
-                imgWidth={102}
-                imgHeight={64}
+                width={100}
+                height={58}
+                imgWidth={90}
+                imgHeight={54}
               />
             </Link>
 
-            <p className="text-[11px] font-medium leading-relaxed">
+            <p className="col-span-4 w-full text-center text-[10px] font-medium leading-snug">
               <span className="text-white/90">
                 معامله هوشمند، از اینجا شروع می‌شه!
               </span>{" "}
               <span className="text-[#d6ad60]">تریدمون نشه؟</span>
             </p>
 
-            {/* دسترسی سریع */}
-            <div className="grid w-full max-w-sm grid-cols-2 gap-2">
-              {quickLinks.map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-2 py-2 text-[11px] text-gray-300 transition-colors hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/5 hover:text-[#d6ad60]"
-                >
-                  <Icon className="h-3.5 w-3.5 text-[#d6ad60]/80" />
-                  {label}
-                </Link>
-              ))}
-            </div>
+            {/* هشت لینک در دو ردیف چهار‌تایی */}
+            {quickLinks.map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className="flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border border-white/5 bg-white/[0.03] px-0.5 py-1 text-[8px] leading-3 text-gray-300 transition-colors hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/5 hover:text-[#d6ad60]"
+              >
+                <Icon className="h-3 w-3 shrink-0 text-[#d6ad60]/80" />
+                <span className="line-clamp-2">{label}</span>
+              </Link>
+            ))}
+            {socialLinks.map(({ href, label, icon: Icon }) => (
+              <a
+                key={href}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border border-white/5 bg-white/[0.03] px-0.5 py-1 text-[8px] leading-3 text-gray-300 transition-colors hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/5 hover:text-[#d6ad60]"
+              >
+                <Icon className="h-3 w-3 shrink-0 text-[#d6ad60]/80" />
+                <span className="line-clamp-2">{label}</span>
+              </a>
+            ))}
 
-            {/* شبکه‌های اجتماعی */}
-            <div className="flex w-full max-w-sm gap-2">
-              {socialLinks.map(({ href, label, icon: Icon }) => (
-                <a
-                  key={href}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2 text-[11px] text-gray-300 transition-colors hover:border-[#d6ad60]/40 hover:bg-[#d6ad60]/5 hover:text-[#d6ad60]"
-                >
-                  <Icon className="h-3.5 w-3.5 text-[#d6ad60]/80" />
-                  {label}
-                </a>
-              ))}
-            </div>
-
-            {/* 🔴 نمادهای اعتماد */}
-            <TrustBadges />
+            {/* نمادهای اعتماد */}
+            <div className="col-span-4 flex w-full justify-center"><TrustBadges /></div>
           </div>
 
           {/* ═══════ دسکتاپ ═══════ */}
@@ -325,25 +323,42 @@ export function Footer() {
               </p>
             </div>
 
-            {/* ستون ۲: دسترسی سریع */}
-            <div className="col-span-3 space-y-3 pt-3">
-              <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
-                دسترسی سریع
-              </h4>
-              {quickLinks.slice(0, 3).map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
-                >
-                  <Icon className="h-3.5 w-3.5 text-[#d6ad60]/70" />
-                  <span>{label}</span>
-                </Link>
-              ))}
+            {/* ستون ۲: دسترسی سریع در دو بخش کنار هم */}
+            <div className="col-span-4 grid grid-cols-2 gap-5 pt-3">
+              <div className="space-y-3">
+                <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
+                  دسترسی سریع
+                </h4>
+                {quickLinks.slice(0, 3).map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]/70" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+              </div>
+              <div className="space-y-3">
+                <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
+                  راهنما و ارتباط
+                </h4>
+                {quickLinks.slice(3, 6).map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]/70" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+              </div>
             </div>
 
             {/* ستون ۳: کانال‌ها و پشتیبانی */}
-            <div className="col-span-3 space-y-3 pt-3">
+            <div className="col-span-2 space-y-3 pt-3">
               <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                 کانال‌ها و پشتیبانی
               </h4>
@@ -359,13 +374,6 @@ export function Footer() {
                   <span>کانال {label}</span>
                 </a>
               ))}
-              <Link
-                href="/dashboard/tickets"
-                className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
-              >
-                <Ticket className="h-3.5 w-3.5 text-[#d6ad60]/70" />
-                <span>پشتیبانی (تیکت)</span>
-              </Link>
             </div>
 
             {/* ستون ۴: نمادهای اعتماد */}
@@ -375,7 +383,7 @@ export function Footer() {
           </div>
 
           {/* کپی‌رایت */}
-          <div className="mt-3 border-t border-white/5 pt-3">
+          <div className="mt-2 border-t border-white/5 pt-2 sm:mt-3 sm:pt-3">
             <CopyrightInfo year={year} version={footerSettings.version} updateDate={footerSettings.update_date} />
           </div>
         </div>

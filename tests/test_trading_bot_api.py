@@ -1,5 +1,6 @@
 import base64
 import json
+from decimal import Decimal
 
 import pytest
 from datetime import datetime, timedelta, timezone
@@ -16,7 +17,7 @@ from api.auth import get_current_user
 from api.database import get_session
 from api.models import User, Subscription, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
 from api.routers import trading_bot
-from services.trading_bot_opportunity_preferences import REQUIRED_SYMBOLS
+from services.trading_bot_opportunity_preferences import DEFAULT_SYMBOLS
 
 
 def build_test_client(monkeypatch):
@@ -50,8 +51,8 @@ def mock_required_margin_markets(monkeypatch):
         "_margin_market_catalog_for_user",
         lambda session, user_id: {
             "markets": [
-                {"symbol": symbol, "market_active": True, "public_market_gate_passed": True}
-                for symbol in REQUIRED_SYMBOLS
+                {"symbol": symbol, "market_active": True, "market_supported": True, "buy_enabled": True, "sell_enabled": True, "public_market_gate_passed": True}
+                for symbol in DEFAULT_SYMBOLS
             ]
         },
     )
@@ -715,6 +716,133 @@ def test_paper_opportunities_uses_configured_production_aggregate_benchmark(monk
 
 
 
+def test_paper_session_dashboard_summary_includes_open_positions_and_worker_flags(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="0",
+        unrealized_pnl="0",
+    )
+    session.add(paper)
+    session.commit()
+
+    response = client.get("/trading-bot/paper/session")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["session"]["id"] == paper.id
+    assert payload["session"]["status"] == "active"
+    assert payload["session"]["open_positions_count"] == 0
+    assert isinstance(payload["session"]["paper_position_worker_enabled"], bool)
+    assert isinstance(payload["session"]["paper_auto_entry_worker_enabled"], bool)
+    assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
+def test_paper_opportunities_keeps_signal_and_marks_disabled_exchange_side(monkeypatch):
+    from unittest.mock import patch
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    catalog = {
+        "markets": [
+            {
+                "symbol": symbol,
+                "market_active": True,
+                "market_supported": True,
+                "buy_enabled": symbol != "BTCUSDT",
+                "sell_enabled": True,
+                "public_market_gate_passed": True,
+            }
+            for symbol in DEFAULT_SYMBOLS
+        ]
+    }
+    monkeypatch.setattr(
+        trading_bot,
+        "_margin_market_catalog_for_user",
+        lambda session, user_id: catalog,
+    )
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="0",
+        unrealized_pnl="0",
+        config_json=json.dumps({
+            "mode": "paper",
+            "selected_account_mode": "paper",
+            "execution_authorized": False,
+            "opportunity_preferences": {
+                "symbols": list(DEFAULT_SYMBOLS),
+                "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+                "direction": "both",
+                "analysis_risk_profile": "conservative",
+            },
+        }),
+    )
+    session.add(paper)
+    session.commit()
+    candidate = {
+        "ticker": "BTC-USD",
+        "market_symbol": "BTCUSDT",
+        "source": "nobitex",
+        "market_type": "futures",
+        "execution_authorized": False,
+        "direction": "long",
+        "timeframe": "۳۰ دقیقه",
+        "price": "100",
+        "stop_loss": "95",
+        "take_profit": "110",
+        "rr_net": "2",
+        "confidence": 80,
+    }
+    ranked_result = {
+        "candidate_count": 1,
+        "ranked_candidates": [candidate],
+        "blocked_candidates": [],
+        "blocked_count": 0,
+    }
+    def rank_with_candidate_annotations(candidates, signal_report, **kwargs):
+        rows = list(candidates)
+        return {
+            **ranked_result,
+            "ranked_candidates": rows,
+            "candidate_count": len(rows),
+        }
+
+    with patch(
+        "services.trading_bot_signal_provider.analyze_bot_symbol",
+        return_value={"candidates": [candidate], "rejected": [], "execution_authorized": False},
+    ) as analyzer_mock, patch(
+        "services.trading_bot_signal_benchmark.load_opportunity_signal_report",
+        return_value=({"meta": {"sample_size": 500, "requested_sample_size": 500}, "overall": {}, "by": {}}, "production_server"),
+    ), patch(
+        "services.trading_bot_opportunity_selector.rank_opportunity_candidates",
+        side_effect=rank_with_candidate_annotations,
+    ):
+        response = client.get("/trading-bot/paper/opportunities")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["candidate_count"] == 1
+    assert payload["market_side_blocked_count"] == 1
+    assert payload["ranked_candidates"][0]["market_side_enabled"] is False
+    assert payload["ranked_candidates"][0]["market_side_reason"] == "market_side_disabled"
+    assert payload["analysis_configuration"]["risk_profile"] == "conservative"
+    assert analyzer_mock.call_args.kwargs["risk_profile"] == "conservative"
+    assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
 def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(monkeypatch):
     from datetime import datetime, timezone
     from unittest.mock import patch
@@ -722,7 +850,7 @@ def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(mo
     client, session, engine, user = build_test_client(monkeypatch)
     mock_required_margin_markets(monkeypatch)
     preferences = {
-        "symbols": list(REQUIRED_SYMBOLS),
+        "symbols": list(DEFAULT_SYMBOLS),
         "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
         "direction": "both",
     }
@@ -745,7 +873,7 @@ def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(mo
     session.commit()
     now = datetime.now(timezone.utc)
     background_payload = {
-        "scan_cache_version": 6,
+        "scan_cache_version": 8,
         "scan_source": "background",
         "scan_at": now.isoformat(),
         "analysis_configuration": {
@@ -754,13 +882,14 @@ def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(mo
             "market_type": "futures",
             "risk_profile": "aggressive",
             "strategy": "swing",
-            "symbols": list(REQUIRED_SYMBOLS),
+            "symbols": list(DEFAULT_SYMBOLS),
             "analyzer_timeframes": preferences["timeframes"],
             "direction_filter": "both",
             "execution_mode": "paper_only",
         },
         "candidate_count": 1,
         "screenable_count": 1,
+        "market_side_blocked_count": 0,
         "blocked_count": 0,
         "analysis_attempt_count": 12,
         "analysis_errors": [],
@@ -779,6 +908,8 @@ def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(mo
             "stop_loss": "95",
             "take_profit": "110",
             "execution_authorized": False,
+            "market_side_enabled": True,
+            "market_side_reason": None,
         }],
         "blocked_candidates": [],
         "execution_authorized": False,
@@ -858,7 +989,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert response.status_code == 200
     payload = response.json()
     assert payload["candidate_count"] == 0
-    assert payload["analysis_attempt_count"] == 12
+    assert payload["analysis_attempt_count"] == 21
     assert payload["historical_sample_size"] == 0
     assert payload["historical_requested_sample_size"] == 500
     assert payload["analysis_configuration"]["requested_source"] == "nobitex"
@@ -869,18 +1000,51 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert cached_response.status_code == 200
     assert cached_response.json()["cached"] is True
     assert cached_response.json()["analysis_diagnostics"] == payload["analysis_diagnostics"]
-    assert len(calls) == 6  # one canonical engine call per pinned symbol; cached request adds no calls
-    assert {call[2] for call in calls} == {"aggressive"}  # execution profile never changes engine analysis
+    assert len(calls) == 7  # one canonical engine call per default symbol; cached request adds no calls
+    assert {call[2] for call in calls} == {"aggressive"}  # default analysis profile; execution query does not override it
     assert len(rate_limit_calls) == 1
-    assert len(payload["analysis_diagnostics"]) == 12
-    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
+    assert len(payload["analysis_diagnostics"]) == 21
+    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۳۰ دقیقه", "۱ ساعت", "روزانه"}
     assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
-    assert len(calls) == 6
+    assert len(calls) == 7
     event = session.exec(
         select(trading_bot.TradingBotPaperEvent).where(
             trading_bot.TradingBotPaperEvent.event_type == "opportunity_scan"
         )
     ).one()
-    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 12
+    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 21
     assert payload["execution_authorized"] is False
     session.close()
+
+
+def test_new_paper_session_uses_user_default_risk_limits(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="0",
+        unrealized_pnl="0",
+        config_json='{"mode":"paper","execution_authorized":false}',
+    )
+    session.add(paper)
+    session.commit()
+
+    response = client.get("/trading-bot/paper/risk-settings")
+
+    assert response.status_code == 200
+    payload = response.json()["risk_settings"]
+    assert payload["allocation_usdt"] == "1000"
+    assert Decimal(payload["max_margin_per_trade_usdt"]) == Decimal("100")
+    assert payload["risk_per_trade_pct"] == "1"
+    assert payload["max_daily_loss_pct"] == "3"
+    assert payload["max_concurrent_positions"] == 2
+    assert payload["max_daily_trades"] == 10
+    assert payload["max_leverage"] == 3
+    assert payload["move_stop_to_breakeven_after_tp1"] is True
+    assert payload["execution_authorized"] is False
+    session.close()
+    engine.dispose()

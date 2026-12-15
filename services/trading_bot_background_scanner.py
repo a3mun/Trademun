@@ -28,7 +28,7 @@ from services.trading_bot_signal_provider import analyze_bot_symbol
 
 logger = logging.getLogger(__name__)
 MAX_SESSIONS_PER_CYCLE = 5
-MAX_ANALYSIS_ATTEMPTS_PER_SESSION = 40
+MAX_ANALYSIS_ATTEMPTS_PER_SESSION = 30
 SESSION_LOOKBACK_LIMIT = 500
 
 
@@ -66,13 +66,14 @@ def process_background_opportunity_scans(
     """Scan a bounded round-robin batch of explicitly enabled paper sessions."""
     current = now or datetime.now(timezone.utc)
     if current.tzinfo is None or current.utcoffset() is None:
-        return {"sessions_seen": 0, "enabled": 0, "scanned": 0, "candidates": 0, "new_opportunities": 0, "errors": 1}
+        return {"sessions_seen": 0, "enabled": 0, "scanned": 0, "candidates": 0, "market_side_blocked": 0, "new_opportunities": 0, "errors": 1}
     current = current.astimezone(timezone.utc)
     stats = {
         "sessions_seen": 0,
         "enabled": 0,
         "scanned": 0,
         "candidates": 0,
+        "market_side_blocked": 0,
         "new_opportunities": 0,
         "errors": 0,
     }
@@ -115,14 +116,14 @@ def process_background_opportunity_scans(
     if not batch:
         return stats
 
-    selected_profiles: dict[int, tuple[list[dict[str, Any]], list[str], str]] = {}
+    selected_profiles: dict[int, tuple[list[dict[str, Any]], list[str], str, str]] = {}
 
     for row, config, _last_scan in batch:
         try:
             with requests.Session() as public_session:
                 catalog = fetch_public_margin_market_catalog(
                     session=public_session,
-                    cache_key="paper-public",
+                    cache_key="public",
                 )
             markets = available_nobitex_margin_symbols(catalog)
             market_by_symbol = {
@@ -160,7 +161,7 @@ def process_background_opportunity_scans(
             attempts = len(selected) * len(preferences["timeframes"])
             if attempts > MAX_ANALYSIS_ATTEMPTS_PER_SESSION:
                 raise OpportunityPreferencesError("analysis_workload_limit_exceeded")
-            selected_profiles[row.id] = (selected, list(preferences["timeframes"]), preferences["direction"])
+            selected_profiles[row.id] = (selected, list(preferences["timeframes"]), preferences["direction"], preferences.get("analysis_risk_profile", "aggressive"))
         except Exception as exc:
             stats["errors"] += 1
             _persist_scan_failure(db, row, config, current, str(exc)[:100])
@@ -186,57 +187,107 @@ def process_background_opportunity_scans(
     for row, config, _last_scan in batch:
         if row.id not in selected_profiles:
             continue
-        selected, timeframes, direction_filter = selected_profiles[row.id]
-        candidates: list[dict[str, Any]] = []
-        diagnostics: list[dict[str, Any]] = []
-        errors: list[dict[str, str]] = []
+        selected, timeframes, direction_filter, analysis_risk_profile = selected_profiles[row.id]
+        from services.trading_bot_shared_analysis_cache import (
+            get_or_compute_shared_analysis,
+            shared_analysis_cache_key,
+        )
+
         try:
-            for market in selected:
-                ticker = market["ticker"]
-                symbol = market["symbol"]
-                try:
-                    result = analyze_bot_symbol(
-                        ticker,
-                        timeframes=timeframes,
-                        risk_profile="aggressive",
-                        strategy="swing",
-                    )
-                    for candidate in result.get("candidates", []):
-                        if (
-                            isinstance(candidate, dict)
-                            and candidate.get("ticker") == ticker
-                            and candidate.get("source") == "nobitex"
-                            and candidate.get("market_type") == "futures"
-                            and candidate.get("execution_authorized") is False
-                            and (
-                                direction_filter == "both"
-                                or candidate.get("direction") == direction_filter
-                            )
-                            and (
-                                market.get("buy_enabled") is True
-                                if candidate.get("direction") == "long"
-                                else market.get("sell_enabled") is True
-                                if candidate.get("direction") == "short"
-                                else False
-                            )
-                        ):
-                            candidates.append({**candidate, "market_symbol": symbol})
-                    for rejected in result.get("rejected", []):
-                        if isinstance(rejected, dict) and rejected.get("timeframe") in timeframes:
-                            diagnostics.append({
-                                "symbol": symbol,
-                                "timeframe": rejected.get("timeframe"),
-                                "reason": str(rejected.get("reason") or "analysis_rejected")[:80],
-                            })
-                except Exception as exc:
-                    logger.warning(
-                        "[OpportunityScanner] analysis failed session=%s symbol=%s error=%s",
-                        row.id, symbol, type(exc).__name__,
-                    )
-                    errors.append({"symbol": symbol, "reason": "analysis_unavailable"})
+            cache_key = shared_analysis_cache_key(
+                provider="nobitex",
+                market_type="futures",
+                symbols=[market["symbol"] for market in selected],
+                timeframes=timeframes,
+                risk_profile=analysis_risk_profile,
+                strategy="swing",
+            )
+
+            def compute_market_analysis() -> dict[str, Any]:
+                found: list[dict[str, Any]] = []
+                diagnostics: list[dict[str, Any]] = []
+                errors: list[dict[str, str]] = []
+                for market in selected:
+                    ticker = market["ticker"]
+                    symbol = market["symbol"]
+                    try:
+                        result = analyze_bot_symbol(
+                            ticker,
+                            timeframes=timeframes,
+                            risk_profile=analysis_risk_profile,
+                            strategy="swing",
+                        )
+                        for candidate in result.get("candidates", []):
+                            if (
+                                isinstance(candidate, dict)
+                                and candidate.get("ticker") == ticker
+                                and candidate.get("source") == "nobitex"
+                                and candidate.get("market_type") == "futures"
+                                and candidate.get("execution_authorized") is False
+                            ):
+                                # Discovery is analysis-only. Exchange-side availability
+                                # is checked by the entry guard, not used to erase a
+                                # valid Trademun signal from the scan result.
+                                found.append({**candidate, "market_symbol": symbol})
+                        for rejected in result.get("rejected", []):
+                            if isinstance(rejected, dict) and rejected.get("timeframe") in timeframes:
+                                diagnostics.append({
+                                    "symbol": symbol,
+                                    "timeframe": rejected.get("timeframe"),
+                                    "reason": str(rejected.get("reason") or "analysis_rejected")[:80],
+                                })
+                    except Exception as exc:
+                        logger.warning(
+                            "[OpportunityScanner] analysis failed session=%s symbol=%s error=%s",
+                            row.id, symbol, type(exc).__name__,
+                        )
+                        errors.append({"symbol": symbol, "reason": "analysis_unavailable"})
+                        diagnostics.extend({
+                            "symbol": symbol,
+                            "timeframe": timeframe,
+                            "reason": "analysis_unavailable",
+                        } for timeframe in timeframes)
+                return {
+                    "candidates": found,
+                    "analysis_diagnostics": diagnostics,
+                    "analysis_errors": errors,
+                }
+
+            market_analysis, shared_analysis_cached = get_or_compute_shared_analysis(
+                db,
+                user_id=row.user_id,
+                session_id=row.id,
+                cache_key=cache_key,
+                compute=compute_market_analysis,
+                ttl_seconds=60,
+            )
+            market_by_symbol = {str(item.get("symbol") or "").upper(): item for item in selected}
+            annotated_candidates: list[dict[str, Any]] = []
+            for candidate in market_analysis["candidates"]:
+                market_symbol = str(candidate.get("market_symbol") or "").upper()
+                market_info = market_by_symbol.get(market_symbol)
+                direction = str(candidate.get("direction") or "").lower()
+                side_key = "buy_enabled" if direction == "long" else "sell_enabled" if direction == "short" else ""
+                side_enabled = bool(market_info and side_key and market_info.get(side_key) is True)
+                annotated_candidates.append({
+                    **candidate,
+                    "market_side_enabled": side_enabled,
+                    "market_side_reason": None if side_enabled else "market_side_disabled",
+                })
+            candidates = [
+                candidate for candidate in annotated_candidates
+                if direction_filter == "both" or candidate.get("direction") == direction_filter
+            ]
+            diagnostics = market_analysis["analysis_diagnostics"]
+            errors = market_analysis["analysis_errors"]
+
             ranked = rank_opportunity_candidates(candidates, evidence, min_group_samples=20)
+            market_side_blocked_count = sum(
+                1 for item in ranked["ranked_candidates"]
+                if item.get("market_side_enabled") is False
+            )
             scan_payload = {
-                "scan_cache_version": 6,
+                "scan_cache_version": 8,
                 "scan_source": "background",
                 "provider": "nobitex",
                 "market_type": "futures",
@@ -244,7 +295,7 @@ def process_background_opportunity_scans(
                     "provider": "nobitex",
                     "requested_source": "nobitex",
                     "market_type": "futures",
-                    "risk_profile": "aggressive",
+                    "risk_profile": analysis_risk_profile,
                     "risk_profile_scope": "analysis_engine",
                     "strategy": "swing",
                     "symbols": [market["symbol"] for market in selected],
@@ -256,8 +307,10 @@ def process_background_opportunity_scans(
                 },
                 "candidate_count": ranked["candidate_count"],
                 "screenable_count": ranked["screenable_count"],
+                "market_side_blocked_count": market_side_blocked_count,
                 "blocked_count": ranked["blocked_count"],
-                "analysis_attempt_count": len(selected) * len(timeframes),
+                "analysis_attempt_count": 0 if shared_analysis_cached else len(selected) * len(timeframes),
+                "shared_analysis_cached": shared_analysis_cached,
                 "analysis_error_count": len(errors),
                 "analysis_diagnostics": diagnostics,
                 "analysis_errors": errors,
@@ -319,6 +372,7 @@ def process_background_opportunity_scans(
             db.commit()
             stats["scanned"] += 1
             stats["candidates"] += int(ranked["candidate_count"])
+            stats["market_side_blocked"] += market_side_blocked_count
         except Exception as exc:
             db.rollback()
             stats["errors"] += 1

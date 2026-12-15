@@ -164,12 +164,13 @@ docker system df
 
 ## ۱۱. راه‌اندازی مدیریت موقعیت‌های Paper
 
-- مقدار پیش‌فرض TRADING_BOT_PAPER_POSITION_WORKER_ENABLED در .env.example برابر false است. برای مدیریت خودکار حد ضرر، اهداف و بستن موقعیت‌های Paper، این متغیر را در محیط Production به true تغییر دهید.
+- مقدار پیش‌فرض `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED` و `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED` در کد و نمونه env برابر `false` است. این دو فلگ در Production نیز خاموش می‌مانند مگر آنکه مالک محصول جداگانه و صریحاً فعال‌سازی Paper automation را برای همان محیط تأیید کند؛ تأیید یک قابلیت یا Deploy به‌تنهایی مجوز تغییر این فلگ‌ها نیست.
 - این Worker باید فقط در سرویس Scheduler فعال شود؛ API و Scheduler از Image یکسان استفاده می‌کنند، اما فقط Scheduler باید job مربوط به مدیریت موقعیت را زمان‌بندی کند. api.paper_worker را هم‌زمان اجرا نکنید تا دو پردازش یک موقعیت را مدیریت نکنند.
 - چرخه مدیریت موقعیت در Scheduler هر ۱ دقیقه اجرا می‌شود. نمایش قیمت/PnL در UI از snapshot مشترک WebSocket و refresh پنج‌ثانیه‌ای استفاده می‌کند؛ این دو نرخ را با هم اشتباه نگیرید.
-- TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED باید false بماند. فعال‌کردن position worker به‌تنهایی فقط موقعیت‌های Paper موجود را مدیریت می‌کند و موقعیت جدید باز نمی‌کند.
-- TRADING_BOT_INTERNAL_TRANSFERS_ENABLED باید false بماند. مجوز TRADE و WITHDRAW نیز در این فاز فعال نمی‌شوند؛ دسترسی صرافی فقط READ است.
-- پس از تغییر env، فقط Scheduler را طبق runbook بازسازی/راه‌اندازی کنید، سپس لاگ آن را بررسی کنید و وجود پیام فعال‌شدن PaperWorker را تأیید کنید. اگر پیام disabled دیده شد، قبل از هر آزمون SL/TP وضعیت env و سرویس را بررسی کنید.
+- `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED` یک قابلیت مستقل برای اسکن/ثبت فرصت پس‌زمینه است و تا دریافت تأیید جداگانه فعال نشود؛ اسکن درخواستی API و AutoEntry مستقل از این فلگ هستند.
+- فعال‌بودن Worker به‌تنهایی برای بازکردن موقعیت کافی نیست: کاربر باید جداگانه `paper_auto_entry_enabled=true` را در حساب دمو انتخاب کرده باشد و اشتراک ربات معتبر داشته باشد. تنظیم پیش‌فرض هر کاربر خاموش است.
+- `TRADING_BOT_INTERNAL_TRANSFERS_ENABLED` باید false بماند. مجوزهای `TRADE` و `WITHDRAW` نیز در این فاز فعال نمی‌شوند؛ دسترسی صرافی فقط READ است. هیچ سفارش واقعی، برداشت یا انتقال وجه در این rollout مجاز نیست.
+- پس از Deploy تأییدشده، فقط Scheduler را طبق runbook بازسازی/راه‌اندازی کنید و در لاگ، وضعیت واقعی هر Worker را با فلگ‌های محیط تطبیق دهید. اگر فلگ‌ها خاموش‌اند، باید disabled گزارش شوند؛ آزمون خودکار SL/TP یا AutoEntry فقط در محیطی انجام شود که فعال‌سازی Paper automation صریحاً تأیید شده باشد.
 - تا پایان CI، Merge به main، backup، تطبیق Image ID و smoke test، هیچ تغییری روی Production انجام ندهید.
 
 

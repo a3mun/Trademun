@@ -17,7 +17,7 @@ def settings_payload(**updates):
         "risk_per_trade_pct": "1",
         "max_daily_loss_pct": "3",
         "max_concurrent_positions": 2,
-        "max_daily_trades": 5,
+        "max_daily_trades": 10,
         "max_leverage": 3,
         "risk_disclaimer_accepted": True,
         **updates,
@@ -33,8 +33,8 @@ def test_risk_settings_defaults_are_safe_and_tenant_scoped(monkeypatch):
     payload = response.json()
     assert payload["session_id"] == paper.id
     assert payload["risk_settings"]["max_leverage"] == 3
-    assert payload["risk_settings"]["risk_per_trade_pct"] == "0.5"
-    assert payload["risk_settings"]["max_concurrent_positions"] == 5
+    assert payload["risk_settings"]["risk_per_trade_pct"] == "1"
+    assert payload["risk_settings"]["max_concurrent_positions"] == 2
     assert payload["risk_settings"]["enabled"] is False
     assert payload["persisted"] is False
     assert payload["automation_enabled"] is False

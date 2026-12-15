@@ -1,4 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+import threading
+import time
 
 import pytest
 
@@ -346,3 +349,50 @@ def test_leverage_is_rejected_when_exchange_market_cap_is_unknown():
     assert result["valid"] is False
     assert result["reason"] == "market_leverage_unknown"
     assert result["execution_authorized"] is False
+
+
+def test_concurrent_cold_catalog_fetches_are_singleflight_per_cache_key():
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.payload
+
+    class Session:
+        def __init__(self):
+            self.calls = []
+            self.guard = threading.Lock()
+
+        def get(self, url, **kwargs):
+            with self.guard:
+                self.calls.append(url)
+            time.sleep(0.04)
+            if url.endswith("/margin/markets/list"):
+                return Response(market_payload())
+            if url.endswith("/liquidity-pools/list"):
+                return Response({"status": "ok", "pools": []})
+            raise AssertionError(f"unexpected endpoint: {url}")
+
+    clear_market_catalog_cache()
+    session = Session()
+    try:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(
+                lambda _index: fetch_public_margin_market_catalog(
+                    session=session,
+                    cache_key="shared-public",
+                ),
+                range(6),
+            ))
+
+        assert all(result is results[0] for result in results)
+        assert len(session.calls) == 2
+        assert session.calls.count("https://apiv2.nobitex.ir/margin/markets/list") == 1
+        assert session.calls.count("https://apiv2.nobitex.ir/liquidity-pools/list") == 1
+    finally:
+        clear_market_catalog_cache()
+

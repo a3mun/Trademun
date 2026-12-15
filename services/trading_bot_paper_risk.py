@@ -94,7 +94,7 @@ def validate_paper_risk_settings(
         raise PaperRiskError("daily_loss_limit_out_of_range")
 
     concurrent = _strict_int(settings.get("max_concurrent_positions", 1), "max_concurrent_positions", minimum=1, maximum=5)
-    daily_trades = _strict_int(settings.get("max_daily_trades", 5), "max_daily_trades", minimum=1, maximum=20)
+    daily_trades = _strict_int(settings.get("max_daily_trades", 10), "max_daily_trades", minimum=1, maximum=20)
     if risk_pct * Decimal(concurrent) > daily_loss_pct:
         raise PaperRiskError("aggregate_open_risk_exceeds_daily_loss_limit")
     risk_disclaimer_accepted = settings.get("risk_disclaimer_accepted", False)
@@ -137,6 +137,7 @@ def calculate_paper_position_size(
     side: str,
     leverage: Any,
     allocation_equity: Any | None = None,
+    committed_margin: Any = "0",
 ) -> dict[str, Any]:
     """Return a risk-capped sizing preview; no trade or reservation is created.
 
@@ -165,10 +166,16 @@ def calculate_paper_position_size(
     equity = _decimal(initial_equity, "initial_equity", positive=True)
     allocation = Decimal(policy["allocation_usdt"])
     margin_cap = Decimal(policy["max_margin_per_trade_usdt"])
+    committed = _decimal(committed_margin, "committed_margin")
+    if committed < ZERO:
+        raise PaperRiskError("invalid_committed_margin")
+    remaining_allocation = allocation - committed
+    if remaining_allocation <= ZERO:
+        raise PaperRiskError("paper_allocation_exhausted")
     risk_budget = equity * Decimal(policy["risk_per_trade_pct"]) / Decimal("100")
     stop_distance = abs(entry - stop) / entry
     risk_limited_notional = risk_budget / stop_distance
-    capital_limited_notional = min(allocation, margin_cap) * lev
+    capital_limited_notional = min(remaining_allocation, margin_cap) * lev
     notional = min(risk_limited_notional, capital_limited_notional)
     margin_required = notional / lev
     quantity = notional / entry
@@ -184,6 +191,8 @@ def calculate_paper_position_size(
         "quantity": format(quantity, "f"),
         "estimated_stop_loss_usdt": format(estimated_stop_loss, "f"),
         "allocation_usdt": policy["allocation_usdt"],
+        "committed_margin_usdt": format(committed, "f"),
+        "remaining_allocation_usdt": format(remaining_allocation, "f"),
         "execution_ready": False,
         "position_created": False,
         "execution_authorized": False,

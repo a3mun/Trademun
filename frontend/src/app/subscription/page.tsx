@@ -164,13 +164,13 @@ const featureGroups = [
   },
   {
     title: "مرکز ربات معامله‌گر",
-    description: "پایش و ارزیابی فرصت‌های نوبیتکس",
+    description: "پایش فرصت‌های تعهدی نوبیتکس با موتور تحلیل تریدمون و مدیریت هوشمند موقعیت‌ها",
     icon: Bot,
     features: [
-      "اتصال امن به حساب نوبیتکس",
-      "پایش فرصت‌ها با موتور تحلیل تریدمون",
-      "مدیریت سرمایه، حد سود، حد ضرر و کنترل ریسک",
-      "ثبت، پیگیری معاملات و گزارش عملکرد",
+      "اتصال امن به حساب نوبیتکس و پایش اطلاعات بازار",
+      "شناسایی و رتبه‌بندی فرصت‌ها با موتور تحلیل تریدمون",
+      "محاسبه هوشمند حجم، مارجین و حدود ریسک",
+      "مدیریت موقعیت‌ها، پایش لحظه‌ای و گزارش عملکرد",
     ],
   },
   {
@@ -178,7 +178,8 @@ const featureGroups = [
     description: "ابزارهای تکمیلی در کنار امکانات تریدمون",
     icon: Puzzle,
     features: [
-      "افزونه کروم دریا گلد و آلفا گلد",
+      "افزونه کروم دریا گلد",
+      "افزونه کروم آلفا گلد",
       "ثبت درخواست افزونه سفارشی از طریق تیکت پشتیبانی",
     ],
   },
@@ -860,7 +861,7 @@ export default function SubscriptionPage() {
                         </div>
 
                         {isBotAddon && (
-                          <p className="mb-3 text-[11px] leading-5 text-slate-400">دسترسی به پایش فرصت‌های نوبیتکس، مدیریت سرمایه، کنترل ریسک و گزارش عملکرد معاملات.</p>
+                          <p className="mb-3 text-[11px] leading-5 text-slate-400">دسترسی به بررسی فرصت‌های نوبیتکس، مدیریت سرمایه، کنترل ریسک و گزارش عملکرد معاملات.</p>
                         )}
                         <div className="mt-auto">
                           <div className="flex flex-wrap items-baseline justify-center gap-1 sm:justify-start">
@@ -1082,7 +1083,7 @@ export default function SubscriptionPage() {
                       type="button"
                       aria-pressed={paymentMethod === "zibal"}
                       onClick={() => setPaymentMethod("zibal")}
-                      className={`relative flex items-center gap-3 rounded-xl border p-4 text-right transition ${
+                      className={`relative flex min-h-[112px] items-start gap-3 rounded-xl border px-4 pb-3 pt-10 text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${
                         paymentMethod === "zibal"
                           ? "border-[#d6ad60]/70 bg-[#d6ad60]/[0.07] ring-1 ring-[#d6ad60]/20"
                           : "border-white/[0.07] bg-black/20 hover:border-white/15"
@@ -1102,16 +1103,14 @@ export default function SubscriptionPage() {
                         </p>
                       </div>
 
-                      {checkoutTotalPrice > 0 && paymentMethod === "zibal" && (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d6ad60]" />
-                      )}
+                      <span aria-hidden="true" className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition ${paymentMethod === "zibal" ? "border-[#d6ad60] bg-[#d6ad60] text-[#111720]" : "border-white/20 bg-black/20 text-transparent"}`}><Check className="h-3.5 w-3.5" /></span>
                     </button>
 
                     <button
                       type="button"
                       aria-pressed={paymentMethod === "card"}
                       onClick={() => setPaymentMethod("card")}
-                      className={`relative flex items-center gap-3 rounded-xl border p-4 text-right transition ${
+                      className={`relative flex min-h-[112px] items-start gap-3 rounded-xl border px-4 pb-3 pt-10 text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] ${
                         paymentMethod === "card"
                           ? "border-[#d6ad60]/70 bg-[#d6ad60]/[0.07] ring-1 ring-[#d6ad60]/20"
                           : "border-white/[0.07] bg-black/20 hover:border-white/15"
@@ -1131,9 +1130,7 @@ export default function SubscriptionPage() {
                         </p>
                       </div>
 
-                      {checkoutTotalPrice > 0 && paymentMethod === "card" && (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d6ad60]" />
-                      )}
+                      <span aria-hidden="true" className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition ${paymentMethod === "card" ? "border-[#d6ad60] bg-[#d6ad60] text-[#111720]" : "border-white/20 bg-black/20 text-transparent"}`}><Check className="h-3.5 w-3.5" /></span>
                     </button>
                   </div>}
 

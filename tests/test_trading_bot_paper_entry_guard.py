@@ -50,6 +50,49 @@ def test_all_pre_entry_checks_pass_without_authorizing_execution():
     assert result["position_created"] is False
 
 
+def test_second_entry_can_use_remaining_allocation_after_first_position():
+    first = evaluate(
+        committed_margin="0",
+        requested_margin="100",
+        open_positions=0,
+        trades_today=0,
+    )
+    second = evaluate(
+        committed_margin="100",
+        requested_margin="100",
+        open_positions=1,
+        trades_today=1,
+    )
+
+    assert first["paper_entry_gate_passed"] is True
+    assert first["remaining_allocation_usdt"] == "700"
+    assert second["paper_entry_gate_passed"] is True
+    assert second["remaining_allocation_usdt"] == "600"
+    assert second["execution_authorized"] is False
+
+
+def test_paper_entry_guard_accepts_margin_below_one_usdt():
+    result = evaluate_paper_entry_guard(
+        settings(allocation_usdt="10", max_margin_per_trade_usdt="1"),
+        initial_equity="10",
+        current_equity="10",
+        daily_start_equity="10",
+        committed_margin="0.05",
+        requested_margin="0.01",
+        requested_leverage=1,
+        open_positions=1,
+        trades_today=1,
+        has_stop_loss=True,
+        market_data_fresh=True,
+        market_enabled=True,
+        kill_switch_active=False,
+    )
+
+    assert result["paper_entry_gate_passed"] is True
+    assert result["remaining_allocation_usdt"] == "9.95"
+    assert result["execution_authorized"] is False
+
+
 @pytest.mark.parametrize(
     ("override", "reason"),
     [

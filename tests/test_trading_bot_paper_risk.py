@@ -185,6 +185,11 @@ def test_daily_trade_limit_can_be_configured_up_to_twenty():
     result = validate_paper_risk_settings({**BASE, "max_daily_trades": 20}, initial_equity="1000")
     assert result["max_daily_trades"] == 20
 
+def test_missing_daily_trade_limit_defaults_to_ten():
+    settings = {key: value for key, value in BASE.items() if key != "max_daily_trades"}
+    result = validate_paper_risk_settings(settings, initial_equity="1000")
+    assert result["max_daily_trades"] == 10
+
 
 def test_margin_percentage_is_calculated_from_bot_allocation():
     settings = {**BASE, "allocation_usdt": "1000", "max_margin_per_trade_pct": "10"}
@@ -290,3 +295,42 @@ def test_risk_budget_can_reduce_actual_margin_below_percentage_cap():
 def test_percentage_margin_and_product_caps_fail_closed(updates, expected):
     with pytest.raises(PaperRiskError, match=expected):
         validate_paper_risk_settings({**BASE, **updates}, initial_equity="1000")
+
+
+def test_position_sizing_uses_only_remaining_allocation_after_prior_entries():
+    settings = {
+        **BASE,
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "1000",
+        "max_margin_per_trade_mode": "fixed",
+        "max_margin_per_trade_pct": None,
+        "risk_per_trade_pct": "1",
+    }
+    preview = calculate_paper_position_size(
+        settings,
+        initial_equity="1000",
+        allocation_equity="1000",
+        committed_margin="900",
+        entry_price="100",
+        stop_loss="99",
+        side="long",
+        leverage=3,
+    )
+    assert Decimal(preview["remaining_allocation_usdt"]) == Decimal("100")
+    assert Decimal(preview["margin_required_usdt"]) <= Decimal("100")
+    assert Decimal(preview["committed_margin_usdt"]) == Decimal("900")
+    assert preview["execution_authorized"] is False
+
+
+def test_position_sizing_rejects_only_when_allocation_is_fully_committed():
+    with pytest.raises(PaperRiskError, match="paper_allocation_exhausted"):
+        calculate_paper_position_size(
+            BASE,
+            initial_equity="1000",
+            allocation_equity="1000",
+            committed_margin="700",
+            entry_price="100",
+            stop_loss="99",
+            side="long",
+            leverage=3,
+        )

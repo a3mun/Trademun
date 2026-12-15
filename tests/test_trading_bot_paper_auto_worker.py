@@ -47,13 +47,13 @@ def _config(enabled):
             "max_concurrent_positions": 2,
             "max_daily_trades": 5,
             "max_leverage": 3,
-            "risk_disclaimer_accepted": True,
             "move_stop_to_breakeven_after_tp1": True,
         },
         "opportunity_preferences": {
             "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"],
             "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
             "direction": "both",
+            "analysis_risk_profile": "aggressive",
         },
     }
 
@@ -77,8 +77,10 @@ def test_auto_worker_does_nothing_without_explicit_user_opt_in(auto_db, monkeypa
 
 def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db, monkeypatch):
     import services.trading_bot_paper_auto_worker as worker
+    config = _config(True)
+    config["opportunity_preferences"]["analysis_risk_profile"] = "conservative"
     create_paper_session(
-        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+        auto_db, user_id=931, initial_equity="1000", config=config
     )
     candidate = {
         "ticker": "BTC-USD",
@@ -154,7 +156,7 @@ def test_auto_worker_skips_existing_market_and_tries_next_ranked_candidate(auto_
         {"ticker": "BTC-USD", "market_symbol": "BTCUSDT", "timeframe": "۱ ساعت", "direction": "long", "analysis_fingerprint": "btc-1h"},
         {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "analysis_fingerprint": "eth"},
     ]
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": candidates})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": candidates})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -169,6 +171,22 @@ def test_auto_worker_skips_existing_market_and_tries_next_ranked_candidate(auto_
     )
     assert calls == ["ETHUSDT"]
     assert stats["created"] == 1
+    from api.models import TradingBotPaperEvent
+    from sqlmodel import select
+    event = auto_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "paper_auto_entry_scan",
+        )
+    ).one()
+    payload = json.loads(event.payload_json)
+    assert payload["filter_counts"] == {
+        "symbol_not_selected": 0,
+        "timeframe_not_selected": 0,
+        "direction_not_selected": 0,
+        "market_already_open": 2,
+        "eligible": 1,
+    }
 
 
 def test_auto_worker_ignores_inactive_user(auto_db, monkeypatch):
@@ -216,7 +234,7 @@ def test_auto_worker_round_robins_sessions_when_first_has_no_candidate(auto_db, 
         "direction": "long",
         "analysis_fingerprint": "round-robin",
     }
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": [candidate]})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -280,7 +298,7 @@ def test_auto_worker_rotates_past_first_500_disabled_sessions(auto_db, monkeypat
         "direction": "long",
         "analysis_fingerprint": "after-500-disabled",
     }
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": [candidate]})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -350,7 +368,7 @@ def test_auto_worker_rotates_past_first_500_blocked_enabled_sessions(auto_db, mo
         "direction": "long",
         "analysis_fingerprint": "after-500-blocked",
     }
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": [candidate]})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": [candidate]})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -414,7 +432,7 @@ def test_auto_worker_filters_to_saved_symbols_timeframes_and_direction(auto_db, 
         {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱ ساعت", "direction": "long", "analysis_fingerprint": "eth-long"},
         {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱ ساعت", "direction": "short", "analysis_fingerprint": "eth-valid"},
     ]
-    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"conservative": candidates})
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": candidates})
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
@@ -440,7 +458,7 @@ def test_auto_worker_filters_to_saved_symbols_timeframes_and_direction(auto_db, 
     assert payload["execution_authorized"] is False
 
 
-def test_candidate_cache_uses_supported_mapping_and_canonical_aggressive_engine(monkeypatch):
+def test_candidate_cache_uses_supported_mapping_and_selected_analysis_profile(monkeypatch):
     import services.trading_bot_paper_auto_worker as worker
     monkeypatch.setattr(worker, "get_nobitex_symbols_map", lambda: {
         "BTC-USD": "BTCUSDT", "BNB-USD": "BNBUSDT", "PAXG-USD": "PAXGUSDT"
@@ -459,7 +477,7 @@ def test_candidate_cache_uses_supported_mapping_and_canonical_aggressive_engine(
         {"conservative": {"۱۵ دقیقه"}},
     )
     assert [ticker for ticker, _ in calls] == ["BNB-USD", "BTC-USD"]
-    assert all(kwargs["risk_profile"] == "aggressive" for _, kwargs in calls)
+    assert all(kwargs["risk_profile"] == "conservative" for _, kwargs in calls)
     assert all(kwargs["strategy"] == "swing" for _, kwargs in calls)
     assert {row["market_symbol"] for row in result["conservative"]} == {"BTCUSDT", "BNBUSDT"}
 
@@ -528,7 +546,7 @@ def test_auto_worker_accepts_non_admin_with_active_bot_entitlement(auto_db, monk
     }
     monkeypatch.setattr(
         worker, "_candidate_cache_for_profiles",
-        lambda profiles, *_args: {"conservative": [candidate]},
+        lambda profiles, *_args: {"aggressive": [candidate]},
     )
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(
@@ -546,3 +564,94 @@ def test_auto_worker_accepts_non_admin_with_active_bot_entitlement(auto_db, monk
     assert stats["enabled"] == 1
     assert stats["created"] == 1
     assert calls == [user.id]
+
+
+def test_auto_worker_audits_transient_analyzer_failures(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+    from api.models import TradingBotPaperEvent
+    from sqlmodel import select
+
+    paper = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+    )
+
+    def failed_analysis(profiles, symbols_by_profile, timeframes_by_profile, errors_by_profile=None):
+        for profile in profiles:
+            if errors_by_profile is not None:
+                errors_by_profile[profile] = [
+                    {"symbol": "BTCUSDT", "reason": "analysis_unavailable"}
+                ]
+        return {profile: [] for profile in profiles}
+
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", failed_analysis)
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(
+        worker, "rank_opportunity_candidates",
+        lambda candidates, evidence, **kwargs: {"ranked_candidates": []},
+    )
+
+    stats = process_paper_auto_entries(
+        auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    )
+    event = auto_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "paper_auto_entry_scan",
+        )
+    ).one()
+    payload = json.loads(event.payload_json)
+
+    assert stats["errors"] == 1
+    assert payload["error_code"] == "paper_auto_entry_analysis_unavailable"
+    assert payload["analysis_error_count"] == 1
+    assert payload["analysis_errors"][0]["reason"] == "analysis_unavailable"
+    assert payload["execution_authorized"] is False
+
+
+def test_auto_worker_caps_aggregate_analysis_workload_per_cycle(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+
+    now = datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    users = [
+        User(id=940 + index, phone=f"0912000094{index}", is_active=True, is_admin=True)
+        for index in range(7)
+    ]
+    auto_db.add_all(users)
+    auto_db.commit()
+    for index, user in enumerate(users):
+        config = _config(True)
+        config["opportunity_preferences"] = {
+            "symbols": [f"TEST{index}_{symbol}USDT" for symbol in range(10)],
+            "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+            "direction": "both",
+        }
+        create_paper_session(
+            auto_db,
+            user_id=user.id,
+            initial_equity="1000",
+            config=config,
+        )
+
+    analyzed = []
+
+    def fake_analysis(profiles, symbols_by_profile, timeframes_by_profile, errors_by_profile=None):
+        analyzed.append(
+            sum(
+                len(symbols_by_profile[profile]) * len(timeframes_by_profile[profile])
+                for profile in profiles
+            )
+        )
+        return {profile: [] for profile in profiles}
+
+    monkeypatch.setattr(worker, "_candidate_cache_for_profiles", fake_analysis)
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(
+        worker, "rank_opportunity_candidates",
+        lambda candidates, evidence, **kwargs: {"ranked_candidates": []},
+    )
+
+    stats = process_paper_auto_entries(auto_db, now=now)
+
+    assert analyzed
+    assert max(analyzed) <= worker._MAX_ANALYSIS_ATTEMPTS_PER_CYCLE
+    assert stats["deferred"] >= 1

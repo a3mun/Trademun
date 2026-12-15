@@ -73,6 +73,16 @@ body {
   font-feature-settings: "ss01", "ss02";
 }
 
+/* Readable Persian copy: justified paragraphs and list text across pages and dialogs. */
+@layer base {
+  p:not(.text-center):not(.text-left):not(.text-right):not(.font-mono):not(.truncate),
+  li:not(.text-center):not(.text-left):not(.text-right):not(.font-mono):not(.truncate) {
+    text-align: justify;
+    text-align-last: start;
+    text-justify: inter-word;
+  }
+}
+
 /* ═══ Scrollbar ═══ */
 ::-webkit-scrollbar {
   width: 8px;
@@ -364,6 +374,30 @@ img.tm-market-symbol-icon {
 }
 
 @media (max-width: 380px) {
+  [data-trading-bot="true"] [role="tablist"] {
+    gap: .25rem;
+    padding: .3rem;
+  }
+  [data-trading-bot="true"] [role="tab"] {
+    min-height: 2.25rem;
+    gap: .25rem;
+    padding-inline: .2rem;
+    font-size: .62rem;
+    line-height: 1.25;
+  }
+  [data-trading-bot="true"] [data-bot-section],
+  [data-trading-bot="true"] [data-bot-section] > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  [data-trading-bot="true"] input,
+  [data-trading-bot="true"] button {
+    min-width: 0;
+  }
+  [data-trading-bot="true"] .grid-cols-2 > *,
+  [data-trading-bot="true"] .grid-cols-3 > * {
+    min-width: 0;
+  }
   [data-signal-card] {
     min-width: 0;
     max-width: 100%;
