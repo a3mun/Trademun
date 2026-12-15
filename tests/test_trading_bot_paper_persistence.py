@@ -264,6 +264,7 @@ def test_paper_execution_events_capture_entry_fills_and_net_accounting(paper_db)
         update=update,
         event_key="paper-entry:1:unique-entry-audit",
         candle_timestamp=created_at,
+        entry_mode="automatic",
     )
     event = paper_db.exec(
         select(TradingBotPaperEvent).where(
@@ -274,6 +275,7 @@ def test_paper_execution_events_capture_entry_fills_and_net_accounting(paper_db)
     payload = json.loads(event.payload_json)
     assert result["processed"] is True
     assert event.event_type == "paper_entry"
+    assert payload["entry_mode"] == "automatic"
     assert payload["candle_timestamp"] == created_at.isoformat()
     assert payload["processed_at"]
     assert event.created_at is not None
