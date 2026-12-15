@@ -74,7 +74,7 @@ type AccountValueChange = {
 type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
-  liquidationPrice?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null;
+  liquidationPrice?: string | null; markPrice?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null;
   extensionFee?: string | null; openedAt?: string | null; expirationDate?: string | null;
 };
 
