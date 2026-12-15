@@ -6,10 +6,10 @@ import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/auth";
 
 type Market = { symbol: string; ticker: string };
-const CORE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"] as const;
-const MAX_SYMBOLS = 40;
-const MAX_CUSTOM_SYMBOLS = 34;
-const MAX_ANALYSIS_ATTEMPTS = 40;
+const DEFAULT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"] as const;
+const MAX_SYMBOLS = 10;
+const MAX_TIMEFRAMES = 3;
+const MAX_ANALYSIS_ATTEMPTS = MAX_SYMBOLS * MAX_TIMEFRAMES;
 
 type Preferences = {
   mode: "paper";
@@ -17,7 +17,7 @@ type Preferences = {
   timeframes: string[];
   direction: "long" | "short" | "both";
   strategy: "swing";
-  analysis_risk_profile: "aggressive";
+  analysis_risk_profile: "aggressive" | "conservative";
   execution_authorized: false;
 };
 
@@ -31,12 +31,14 @@ const TIMEFRAMES = [
   { value: "روزانه", label: "روزانه" },
 ];
 
-type NobitexOpportunityPreferencesProps = { sessionId: number | null; onRegisterSave?: (save: () => Promise<boolean>, reset: () => void, dirty: boolean, valid: boolean) => void; onBackgroundScanStateChange?: (enabled: boolean, workerEnabled: boolean) => void };
+type Props = {
+  sessionId: number | null;
+  onRegisterSave?: (save: () => Promise<boolean>, reset: () => void, dirty: boolean, valid: boolean) => void;
+};
 
-export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBackgroundScanStateChange }: NobitexOpportunityPreferencesProps) {
+export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Props) {
   const [markets, setMarkets] = useState<Market[]>([]);
-  const [requiredSymbols, setRequiredSymbols] = useState<string[]>([...CORE_SYMBOLS]);
-  const [unavailableRequiredSymbols, setUnavailableRequiredSymbols] = useState<string[]>([]);
+  const [defaultSymbols, setDefaultSymbols] = useState<string[]>([...DEFAULT_SYMBOLS]);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [savedPreferences, setSavedPreferences] = useState<Preferences | null>(null);
   const [marketSearch, setMarketSearch] = useState("");
@@ -44,11 +46,6 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [backgroundScanEnabled, setBackgroundScanEnabled] = useState(false);
-  const [backgroundScanWorkerEnabled, setBackgroundScanWorkerEnabled] = useState(false);
-  const [backgroundScanLastAt, setBackgroundScanLastAt] = useState<string | null>(null);
-  const [backgroundScanLastStatus, setBackgroundScanLastStatus] = useState<string | null>(null);
-  const [backgroundScanSaving, setBackgroundScanSaving] = useState(false);
 
   const headers = useMemo(() => {
     const value = new Headers();
@@ -67,8 +64,6 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
         setLoading(false);
         setPreferences(null);
         setSavedPreferences(null);
-        setBackgroundScanEnabled(false);
-        setBackgroundScanWorkerEnabled(false);
         setError("");
         return;
       }
@@ -82,23 +77,13 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
       try {
         const response = await fetch(`${API_URL}/trading-bot/paper/opportunity-preferences`, { headers, cache: "no-store" });
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          const detail = payload.detail;
-          if (detail === "no_required_favourite_margin_markets_available") {
-            throw new Error("در حال حاضر هیچ‌یک از نمادهای اصلی تریدمون در بازار تعهدی فعال و قابل تحلیل نوبیتکس نیست.");
-          }
-          throw new Error(detail || "دریافت فهرست بازارهای تعهدی ناموفق بود.");
-        }
+        if (!response.ok) throw new Error(payload.detail || "دریافت فهرست بازارهای تعهدی ناموفق بود.");
         if (!cancelled) {
+          const loadedPreferences = payload.preferences as Preferences;
           setMarkets(Array.isArray(payload.available_markets) ? payload.available_markets : []);
-          setRequiredSymbols(Array.isArray(payload.required_symbols) ? payload.required_symbols : []);
-          setUnavailableRequiredSymbols(Array.isArray(payload.unavailable_required_symbols) ? payload.unavailable_required_symbols : []);
-          setPreferences(payload.preferences as Preferences);
-          setSavedPreferences(payload.preferences as Preferences);
-          setBackgroundScanEnabled(payload.background_scan_enabled === true);
-          setBackgroundScanWorkerEnabled(payload.background_scan_worker_enabled === true);
-          setBackgroundScanLastAt(typeof payload.background_scan_last_scan_at === "string" ? payload.background_scan_last_scan_at : null);
-          setBackgroundScanLastStatus(typeof payload.background_scan_last_scan_status === "string" ? payload.background_scan_last_scan_status : null);
+          setDefaultSymbols(Array.isArray(payload.default_symbols) ? payload.default_symbols : [...DEFAULT_SYMBOLS]);
+          setPreferences(loadedPreferences);
+          setSavedPreferences(loadedPreferences);
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "دریافت تنظیمات ناموفق بود.");
@@ -110,64 +95,29 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
     return () => { cancelled = true; };
   }, [headers, sessionId]);
 
-  useEffect(() => {
-    onBackgroundScanStateChange?.(backgroundScanEnabled, backgroundScanWorkerEnabled);
-  }, [backgroundScanEnabled, backgroundScanWorkerEnabled, onBackgroundScanStateChange]);
-
-  const toggleBackgroundScan = async () => {
-    setBackgroundScanSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      const nextActive = !backgroundScanEnabled;
-      const response = await fetch(`${API_URL}/trading-bot/paper/opportunity-background-scan`, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({ active: nextActive }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.detail || "تغییر وضعیت پایش خودکار انجام نشد.");
-      setBackgroundScanEnabled(payload.background_scan_enabled === true);
-      setBackgroundScanWorkerEnabled(payload.background_scan_worker_enabled === true);
-      setBackgroundScanLastAt(typeof payload.background_scan_last_scan_at === "string" ? payload.background_scan_last_scan_at : null);
-      setBackgroundScanLastStatus(typeof payload.background_scan_last_scan_status === "string" ? payload.background_scan_last_scan_status : null);
-      setNotice(nextActive
-        ? (payload.background_scan_worker_enabled === true
-          ? "پایش خودکار فرصت‌ها فعال شد؛ چرخه بعدی حداکثر تا 10 دقیقه دیگر اجرا می‌شود. هیچ موقعیتی خودکار ثبت نمی‌شود."
-          : "درخواست پایش ذخیره شد؛ اما Worker سرور خاموش است و تا زمان فعال‌شدن آن اسکن اجرا نمی‌شود.")
-        : "پایش خودکار فرصت‌ها متوقف شد.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "تغییر وضعیت پایش خودکار انجام نشد.");
-    } finally {
-      setBackgroundScanSaving(false);
-    }
-  };
-
-  const customSymbolCount = preferences?.symbols.filter((symbol) => !requiredSymbols.includes(symbol)).length || 0;
-  const scanWorkload = (preferences?.symbols.length || 0) * (preferences?.timeframes.length || 0);
-  const maxSelectableSymbols = Math.min(
-    MAX_SYMBOLS,
-    Math.floor(MAX_ANALYSIS_ATTEMPTS / Math.max(1, preferences?.timeframes.length || 1)),
-  );
+  const availableSymbols = useMemo(() => new Set(markets.map((market) => market.symbol.toUpperCase())), [markets]);
+  const selectedTimeframeCount = preferences?.timeframes.length || 0;
+  const scanWorkload = (preferences?.symbols.length || 0) * selectedTimeframeCount;
+  const maxSelectableSymbols = Math.min(MAX_SYMBOLS, Math.floor(MAX_ANALYSIS_ATTEMPTS / Math.max(1, selectedTimeframeCount)));
+  const timeframeLimitReached = selectedTimeframeCount >= MAX_TIMEFRAMES;
   const workloadExceeded = scanWorkload > MAX_ANALYSIS_ATTEMPTS;
+  const unavailableDefaultSymbols = defaultSymbols.filter((symbol) => !availableSymbols.has(symbol));
   const preferencesValid = Boolean(preferences
-    && preferences.symbols.length >= requiredSymbols.length
+    && preferences.symbols.length >= 1
     && preferences.symbols.length <= maxSelectableSymbols
-    && customSymbolCount <= MAX_CUSTOM_SYMBOLS
-    && requiredSymbols.every((symbol) => preferences.symbols.includes(symbol))
     && preferences.timeframes.length >= 1
+    && preferences.timeframes.length <= MAX_TIMEFRAMES
     && !workloadExceeded
     && markets.length > 0);
 
   const toggleSymbol = (symbol: string) => {
     setPreferences((current) => {
       if (!current) return current;
-      if (requiredSymbols.includes(symbol)) return current;
       const selected = current.symbols.includes(symbol)
         ? current.symbols.filter((item) => item !== symbol)
         : [...current.symbols, symbol];
-      const customCount = selected.filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item)).length;
-      if (selected.length > MAX_SYMBOLS || customCount > MAX_CUSTOM_SYMBOLS || selected.length > Math.floor(MAX_ANALYSIS_ATTEMPTS / Math.max(1, current.timeframes.length))) return current;
+      if (selected.length < 1 || selected.length > MAX_SYMBOLS
+        || selected.length > Math.floor(MAX_ANALYSIS_ATTEMPTS / Math.max(1, current.timeframes.length))) return current;
       return { ...current, symbols: selected };
     });
   };
@@ -178,11 +128,10 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
       const selected = current.timeframes.includes(timeframe)
         ? current.timeframes.filter((item) => item !== timeframe)
         : [...current.timeframes, timeframe];
-      return selected.length ? { ...current, timeframes: selected } : current;
+      if (selected.length < 1 || selected.length > MAX_TIMEFRAMES) return current;
+      return { ...current, timeframes: selected };
     });
   };
-
-
 
   const save = useCallback(async (): Promise<boolean> => {
     if (!preferences || !headers.get("Authorization")) return false;
@@ -193,13 +142,18 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
       const response = await fetch(`${API_URL}/trading-bot/paper/opportunity-preferences`, {
         method: "PUT",
         headers,
-        body: JSON.stringify({ symbols: preferences.symbols, timeframes: preferences.timeframes, direction: preferences.direction }),
+        body: JSON.stringify({
+          symbols: preferences.symbols,
+          timeframes: preferences.timeframes,
+          direction: preferences.direction,
+          analysis_risk_profile: preferences.analysis_risk_profile,
+        }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || "ذخیره تنظیمات انجام نشد.");
       setPreferences(payload.preferences as Preferences);
       setSavedPreferences(payload.preferences as Preferences);
-      setNotice("تنظیمات بازار ذخیره شد.");
+      setNotice("تنظیمات موتور تحلیل و نمادها ذخیره شد.");
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "ذخیره تنظیمات انجام نشد.");
@@ -210,140 +164,152 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave, onBac
   }, [preferences, headers]);
 
   const preferencesDirty = Boolean(preferences && savedPreferences && (
-    JSON.stringify(preferences.symbols) !== JSON.stringify(savedPreferences.symbols) ||
-    JSON.stringify(preferences.timeframes) !== JSON.stringify(savedPreferences.timeframes) ||
-    preferences.direction !== savedPreferences.direction
+    JSON.stringify(preferences.symbols) !== JSON.stringify(savedPreferences.symbols)
+    || JSON.stringify(preferences.timeframes) !== JSON.stringify(savedPreferences.timeframes)
+    || preferences.direction !== savedPreferences.direction
+    || preferences.analysis_risk_profile !== savedPreferences.analysis_risk_profile
   ));
+  const reset = useCallback(() => {
+    if (savedPreferences) setPreferences(savedPreferences);
+    setError("");
+    setNotice("");
+  }, [savedPreferences]);
 
-  const reset = useCallback(() => { if (savedPreferences) setPreferences(savedPreferences); setError(""); setNotice(""); }, [savedPreferences]);
-  useEffect(() => { onRegisterSave?.(save, reset, preferencesDirty, preferencesValid); }, [onRegisterSave, save, reset, preferencesDirty, preferencesValid]);
+  useEffect(() => {
+    onRegisterSave?.(save, reset, preferencesDirty, preferencesValid);
+  }, [onRegisterSave, save, reset, preferencesDirty, preferencesValid]);
+
+  const toggleDisabled = (symbol: string) => !preferences
+    || (!preferences.symbols.includes(symbol) && preferences.symbols.length >= maxSelectableSymbols);
 
   return (
     <div className="mt-3 rounded-xl border border-white/[0.08] bg-[#0a141e] p-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-bold text-white">تنظیمات اسکن</p>
-          <p className="mt-1 text-xs text-slate-400">انتخاب نمادها، بازه تحلیل و جهت‌های مجاز</p>
+          <p className="text-sm font-bold text-white">تنظیمات موتور تحلیل تریدمون</p>
+          <p className="mt-1 text-xs text-slate-400">انتخاب مبنای تحلیل، نمادها، بازه زمانی و جهت معامله</p>
         </div>
-        <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] font-bold text-emerald-300">نوبیتکس فعال</span>
-      </div>
-      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="صرافی‌های پشتیبانی‌شده">
-        <span className="rounded-lg border border-[#d6ad60]/30 bg-[#d6ad60]/10 px-3 py-2 text-xs font-bold text-[#e2c17e]" aria-current="true">نوبیتکس</span>
-        <span className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-xs text-slate-500" aria-disabled="true">والکس · به‌زودی</span>
-        <span className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-xs text-slate-500" aria-disabled="true">بیت‌پین · به‌زودی</span>
+        <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] font-bold text-emerald-300">نوبیتکس</span>
       </div>
       {loading ? (
         <div className="flex items-center gap-2 py-4 text-[11px] text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> دریافت بازارهای تعهدی فعال نوبیتکس...</div>
       ) : preferences ? (
         <>
           <div className="mb-3 rounded-lg border border-white/[0.07] bg-white/[0.025] px-3 py-2">
-            <p className="text-xs font-medium text-slate-200">در این چرخه: <b className="font-mono text-white" dir="ltr">{preferences.symbols.length}</b> نماد · <b className="font-mono text-white" dir="ltr">{preferences.timeframes.length}</b> تایم‌فریم · {preferences.direction === "both" ? "لانگ و شورت" : preferences.direction === "long" ? "فقط لانگ" : "فقط شورت"}</p>
+            <p className="text-xs font-medium text-slate-200">
+              در هر بررسی: <b className="font-mono text-white" dir="ltr">{preferences.symbols.length}</b> نماد · <b className="font-mono text-white" dir="ltr">{preferences.timeframes.length}</b> تایم‌فریم · {preferences.direction === "both" ? "خرید و فروش" : preferences.direction === "long" ? "فقط خرید" : "فقط فروش"}
+            </p>
           </div>
-          <div className="mb-4 rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.045] p-3">
+
+          <section className="mb-4 rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.045] p-3">
+            <p className="mb-2 text-sm font-bold text-white">مبنای تصمیم‌گیری موتور تحلیل</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                { value: "aggressive", label: "سوئینگ جسورانه", hint: "فرصت‌های بیشتر با آستانه پذیرش پایین‌تر" },
+                { value: "conservative", label: "سوئینگ محتاطانه", hint: "فیلتر سخت‌گیرانه‌تر و سیگنال‌های محدودتر" },
+              ] as const).map((item) => (
+                <button key={item.value} type="button" onClick={() => setPreferences((current) => current ? { ...current, analysis_risk_profile: item.value } : current)}
+                  aria-pressed={preferences.analysis_risk_profile === item.value}
+                  className={`min-h-16 rounded-lg border p-2 text-right transition-colors ${preferences.analysis_risk_profile === item.value ? "border-[#d6ad60]/40 bg-[#d6ad60]/10 text-[#e2c17e]" : "border-white/[0.07] text-slate-300 hover:bg-white/[0.03]"}`}>
+                  <span className="block text-xs font-bold">{item.label}</span>
+                  <span className="mt-1 block text-[10px] leading-4 text-slate-500">{item.hint}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="mb-4 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
             <p className="mb-2 text-sm font-bold text-white">تایم‌فریم تحلیل</p>
             <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
               {TIMEFRAMES.map((tf) => {
                 const checked = preferences.timeframes.includes(tf.value);
-                return <button key={tf.value} type="button" onClick={() => toggleTimeframe(tf.value)}
-                  className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
-                  aria-pressed={checked}>{tf.label}</button>;
+                const disabled = !checked && timeframeLimitReached;
+                return (
+                  <button key={tf.value} type="button" onClick={() => toggleTimeframe(tf.value)} disabled={disabled}
+                    className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
+                    aria-pressed={checked}>{tf.label}</button>
+                );
               })}
             </div>
-            <p className={`mt-2 text-[11px] ${workloadExceeded ? "text-amber-300" : "text-slate-500"}`}>
-              بار هر اسکن: <b className="font-mono" dir="ltr">{scanWorkload} / 40</b> بررسی؛ سقف برای کنترل فشار سرور اعمال شده است.
-            </p>
-          </div>
-          <div className="mb-3">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-bold text-slate-200">نمادهای منتخب</p>
+            <p className="mt-2 text-[11px] text-slate-500">حداقل 1 و حداکثر 3 تایم‌فریم هم‌زمان؛ پیش‌فرض: 30 دقیقه، 1 ساعت و روزانه.</p>
+          </section>
+
+          <section className="mb-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold text-white">نمادهای منتخب</p>
               <span className="font-mono text-xs text-slate-400" dir="ltr">{preferences.symbols.length} / {maxSelectableSymbols}</span>
             </div>
-            {markets.length ? (
-              <>
-                <p className="mb-2 text-[10px] font-semibold text-slate-400">نمادهای اصلی تریدمون · بازارهای فهرست‌شده و قابل تحلیل</p>
-                <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {CORE_SYMBOLS.map((symbol) => {
-                    const active = requiredSymbols.includes(symbol);
-                    return (
-                      <div key={symbol} className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 font-mono text-xs ${active ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-amber-500/20 bg-amber-500/[0.04] text-amber-200"}`} dir="ltr">
-                        <span>{symbol}</span>{active ? <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" /> : <span className="text-[9px]">تأییدنشده</span>}
-                      </div>
-                    );
-                  })}
-                </div>
-                {unavailableRequiredSymbols.length > 0 && (
-                  <p className="mb-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-200">
-                    فعلاً {unavailableRequiredSymbols.join("، ")} در فهرست بازارهای تعهدی قابل تأیید نیستند؛ فعلاً از اسکن کنار گذاشته شده‌اند و سایر نمادهای فهرست‌شده بررسی می‌شوند.
-                  </p>
-                )}
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] font-bold text-slate-200">افزودن نماد دلخواه</p>
-                    <span className="font-mono text-[10px] text-slate-400" dir="ltr">{customSymbolCount} / {MAX_CUSTOM_SYMBOLS}</span>
-                  </div>
-                  <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل ADAUSDT" aria-label="جست‌وجوی نمادهای قابل افزودن" dir="ltr" className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
-                  {!marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">برای کوتاه ماندن این بخش، نمادها فقط پس از جست‌وجو نمایش داده می‌شوند.</p>}
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {markets
-                      .filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT" && item.symbol !== "TONUSDT")
-                      .filter((item) => {
-                        const query = marketSearch.trim().toUpperCase();
-                        return !query || item.symbol.includes(query) || item.ticker.toUpperCase().includes(query);
-                      })
-                      .sort((a, b) => Number(preferences.symbols.includes(b.symbol)) - Number(preferences.symbols.includes(a.symbol)) || a.symbol.localeCompare(b.symbol))
-                      .slice(0, marketSearch.trim() ? 12 : 0)
-                      .map((market) => {
-                        const checked = preferences.symbols.includes(market.symbol);
-                        const customLimitReached = !checked && (customSymbolCount >= MAX_CUSTOM_SYMBOLS || preferences.symbols.length >= maxSelectableSymbols);
-                        return (
-                          <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)} disabled={customLimitReached}
-                            className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition disabled:cursor-not-allowed ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"} ${customLimitReached ? "opacity-40" : ""}`}
-                            aria-pressed={checked} dir="ltr">
-                            <span>{market.symbol}</span>
-                            {checked && <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" />}
-                          </button>
-                        );
-                      })}
-                  </div>
-                  {markets.filter((item) => !(CORE_SYMBOLS as readonly string[]).includes(item.symbol) && item.symbol !== "PAXGUSDT" && item.symbol !== "TONUSDT").filter((item) => {
+            <p className="mb-2 text-[10px] leading-5 text-slate-400">حداقل 1 و حداکثر 10 نماد. شش نماد فعلی تریدمون به‌صورت پیش‌فرض انتخاب شده‌اند؛ XAUTUSDT در صورت فعال‌بودن بازار تعهدی نوبیتکس و سایر نمادهای پشتیبانی‌شده قابل افزودن هستند.</p>
+            <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {defaultSymbols.map((symbol) => {
+                const available = availableSymbols.has(symbol);
+                const checked = preferences.symbols.includes(symbol);
+                return (
+                  <button key={symbol} type="button" onClick={() => toggleSymbol(symbol)} disabled={!available || toggleDisabled(symbol)}
+                    aria-pressed={checked}
+                    className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 font-mono text-xs transition disabled:cursor-not-allowed disabled:opacity-35 ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] text-slate-400"}`} dir="ltr">
+                    <span>{symbol}</span>
+                    {checked ? <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" /> : <span className="text-[9px] text-slate-500">{available ? "افزودن" : "غیرفعال"}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {unavailableDefaultSymbols.length > 0 && (
+              <p className="mb-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-200">
+                این نمادهای پیش‌فرض فعلاً در بازار تعهدی فعال نوبیتکس نیستند و قابل انتخاب نیستند: {unavailableDefaultSymbols.join("، ")}.
+              </p>
+            )}
+            <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-bold text-slate-200">افزودن نماد دیگر از بازارهای نوبیتکس</p>
+                <span className="font-mono text-[10px] text-slate-400" dir="ltr">{preferences.symbols.length} / 10</span>
+              </div>
+              <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل XAUTUSDT یا ADAUSDT" aria-label="جست‌وجوی نمادهای قابل افزودن" dir="ltr" className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
+              {!marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">برای کوتاه ماندن این بخش، نمادهای دیگر پس از جست‌وجو نمایش داده می‌شوند.</p>}
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {markets
+                  .filter((item) => !defaultSymbols.includes(item.symbol) && item.symbol !== "PAXGUSDT" && item.symbol !== "TONUSDT")
+                  .filter((item) => {
                     const query = marketSearch.trim().toUpperCase();
                     return query && (item.symbol.includes(query) || item.ticker.toUpperCase().includes(query));
-                  }).length === 0 && marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">نمادی با این عبارت در بازارهای تعهدی قابل بررسی پیدا نشد.</p>}
-                </div>
-              </>
-            ) : <p className="rounded-lg border border-amber-500/15 p-3 text-xs text-amber-200">در حال حاضر بازار تعهدی فهرست‌شده با نگاشت تحلیل تریدمون پیدا نشد.</p>}
-            <p className="mt-2 text-[11px] leading-5 text-slate-500">نمادهای اصلی قابل حذف نیستند؛ سایر نمادهای پشتیبانی‌شده را می‌توانید جست‌وجو و اضافه کنید.</p>
-            <p className="mt-1 text-[10px] leading-5 text-slate-500"></p>
-          </div>
-          <div className="mb-3">
+                  })
+                  .sort((a, b) => Number(preferences.symbols.includes(b.symbol)) - Number(preferences.symbols.includes(a.symbol)) || a.symbol.localeCompare(b.symbol))
+                  .slice(0, 12)
+                  .map((market) => {
+                    const checked = preferences.symbols.includes(market.symbol);
+                    const disabled = !checked && preferences.symbols.length >= maxSelectableSymbols;
+                    return (
+                      <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)} disabled={disabled}
+                        className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition disabled:cursor-not-allowed ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"} ${disabled ? "opacity-40" : ""}`}
+                        aria-pressed={checked} dir="ltr">
+                        <span>{market.symbol}</span>
+                        {checked && <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" />}
+                      </button>
+                    );
+                  })}
+              </div>
+              {marketSearch.trim() && !markets.some((item) => !defaultSymbols.includes(item.symbol) && item.symbol !== "PAXGUSDT" && item.symbol !== "TONUSDT" && (item.symbol.includes(marketSearch.trim().toUpperCase()) || item.ticker.toUpperCase().includes(marketSearch.trim().toUpperCase()))) && (
+                <p className="mt-2 text-[10px] text-slate-500">نمادی با این عبارت در بازارهای تعهدی قابل بررسی پیدا نشد.</p>
+              )}
+            </div>
+          </section>
+
+          <section className="mb-3">
             <p className="mb-2 text-xs font-bold text-slate-200">جهت مجاز فرصت‌ها</p>
             <div className="grid grid-cols-3 gap-2">
-              {([{ value: "both", label: "لانگ و شورت" }, { value: "long", label: "فقط لانگ" }, { value: "short", label: "فقط شورت" }] as const).map((item) => (
+              {([{ value: "both", label: "خرید و فروش" }, { value: "long", label: "فقط خرید" }, { value: "short", label: "فقط فروش" }] as const).map((item) => (
                 <button key={item.value} type="button" onClick={() => setPreferences((current) => current ? { ...current, direction: item.value } : current)}
                   className={`rounded-lg border px-2 py-2 text-xs ${preferences.direction === item.value ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
                   aria-pressed={preferences.direction === item.value}>{item.label}</button>
               ))}
             </div>
-          </div>
-          <div className="mb-3 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white">پایش خودکار فرصت‌ها</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-400">هر 10 دقیقه بازار را بررسی می‌کند؛ فقط فرصت را پیدا می‌کند و هیچ موقعیتی ثبت نمی‌کند.</p>
-              </div>
-              <button type="button" onClick={() => void toggleBackgroundScan()} disabled={backgroundScanSaving || loading} className={backgroundScanEnabled ? "min-h-9 rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 text-xs font-bold text-emerald-200 disabled:opacity-50" : "min-h-9 rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/10 px-3 text-xs font-bold text-[#e2c17e] disabled:opacity-50"}>
-                {backgroundScanSaving ? "در حال ذخیره…" : backgroundScanEnabled ? "توقف پایش" : "فعال‌سازی پایش"}
-              </button>
-            </div>
-            <p className="mt-2 text-[10px] leading-5 text-slate-500">
-              {!backgroundScanWorkerEnabled ? (backgroundScanEnabled ? "Worker سرور خاموش است؛ پایش اجرا نمی‌شود. برای پاک‌کردن وضعیت فعال، «توقف پایش» را بزنید." : "Worker سرور خاموش است؛ با روشن‌کردن آن، پایش اجرا می‌شود. می‌توانید درخواست فعال‌سازی را از قبل ذخیره کنید.") : backgroundScanEnabled ? "پایش فعال است؛ ثبت معامله همچنان فقط با تأیید شما انجام می‌شود." : "پایش خاموش است؛ برای بررسی فوری از دکمه «بررسی فرصت‌ها» استفاده کنید."}
-              {backgroundScanLastAt ? " · آخرین بررسی: " + new Date(backgroundScanLastAt).toLocaleString("fa-IR-u-nu-latn") : ""}
-              {backgroundScanLastStatus ? " · وضعیت: " + (backgroundScanLastStatus === "completed" ? "موفق" : backgroundScanLastStatus === "failed" ? "ناموفق" : backgroundScanLastStatus) : ""}
-            </p>
-          </div>
-          <p className="mb-3 rounded-lg border border-white/[0.06] bg-[#101d2a] px-3 py-2 text-[11px] leading-5 text-slate-400">پایش خودکار فقط تحلیل است؛ «ورود خودکار» گزینه‌ای جداگانه است و برای ثبت هر موقعیت همچنان می‌توانید تأیید دستی را نگه دارید.</p>
+          </section>
+
+          <p className="mb-3 rounded-lg border border-white/[0.06] bg-[#101d2a] px-3 py-2 text-[11px] leading-5 text-slate-400">
+            برای کنترل فشار سرور، حداکثر 30 بررسی در هر چرخه انجام می‌شود (10 نماد × 3 تایم‌فریم). تحلیل فقط با درخواست «بررسی فرصت‌ها» اجرا می‌شود.
+          </p>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-            <p className={`text-[11px] ${preferencesDirty ? "text-amber-200" : "text-slate-400"}`}>{preferencesDirty ? "تغییرات ذخیره‌نشده؛ از دکمه ذخیره همه تنظیمات استفاده کنید." : "تنظیمات پایش ذخیره شده است."}</p>
+            <p className={`text-[11px] ${preferencesDirty ? "text-amber-200" : "text-slate-400"}`}>{preferencesDirty ? "تغییرات ذخیره‌نشده؛ از دکمه ذخیره همه تنظیمات استفاده کنید." : "تنظیمات تحلیل ذخیره شده است."}</p>
             {saving && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" />}
           </div>
         </>
