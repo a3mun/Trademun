@@ -776,6 +776,17 @@ def test_paper_opportunities_keeps_signal_and_marks_disabled_exchange_side(monke
         current_equity="1000",
         realized_pnl="0",
         unrealized_pnl="0",
+        config_json=json.dumps({
+            "mode": "paper",
+            "selected_account_mode": "paper",
+            "execution_authorized": False,
+            "opportunity_preferences": {
+                "symbols": list(DEFAULT_SYMBOLS),
+                "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+                "direction": "both",
+                "analysis_risk_profile": "conservative",
+            },
+        }),
     )
     session.add(paper)
     session.commit()
@@ -810,7 +821,7 @@ def test_paper_opportunities_keeps_signal_and_marks_disabled_exchange_side(monke
     with patch(
         "services.trading_bot_signal_provider.analyze_bot_symbol",
         return_value={"candidates": [candidate], "rejected": [], "execution_authorized": False},
-    ), patch(
+    ) as analyzer_mock, patch(
         "services.trading_bot_signal_benchmark.load_opportunity_signal_report",
         return_value=({"meta": {"sample_size": 500, "requested_sample_size": 500}, "overall": {}, "by": {}}, "production_server"),
     ), patch(
@@ -825,6 +836,8 @@ def test_paper_opportunities_keeps_signal_and_marks_disabled_exchange_side(monke
     assert payload["market_side_blocked_count"] == 1
     assert payload["ranked_candidates"][0]["market_side_enabled"] is False
     assert payload["ranked_candidates"][0]["market_side_reason"] == "market_side_disabled"
+    assert payload["analysis_configuration"]["risk_profile"] == "conservative"
+    assert analyzer_mock.call_args.kwargs["risk_profile"] == "conservative"
     assert payload["execution_authorized"] is False
     session.close()
     engine.dispose()
