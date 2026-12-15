@@ -72,7 +72,7 @@ def default_opportunity_preferences(available_symbols: list[dict[str, str]]) -> 
         "timeframes": list(DEFAULT_TIMEFRAMES),
         "direction": "both",
         "strategy": "swing",
-        "analysis_risk_profile": "aggressive",
+        "analysis_risk_profile": "conservative",
         "execution_authorized": False,
     }
 
