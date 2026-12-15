@@ -267,7 +267,7 @@ export function Footer() {
               />
             </Link>
 
-            <p className="col-span-4 text-[10px] font-medium leading-snug">
+            <p className="col-span-4 w-full text-center text-[10px] font-medium leading-snug">
               <span className="text-white/90">
                 معامله هوشمند، از اینجا شروع می‌شه!
               </span>{" "}
@@ -344,7 +344,7 @@ export function Footer() {
                 <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                   راهنما و ارتباط
                 </h4>
-                {quickLinks.slice(3).map(({ href, label, icon: Icon }) => (
+                {quickLinks.slice(3, 5).map(({ href, label, icon: Icon }) => (
                   <Link
                     key={href}
                     href={href}
@@ -379,7 +379,7 @@ export function Footer() {
                 className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
               >
                 <Ticket className="h-3.5 w-3.5 text-[#d6ad60]/70" />
-                <span>پشتیبانی (تیکت)</span>
+                <span>ثبت تیکت پشتیبانی</span>
               </Link>
             </div>
 
