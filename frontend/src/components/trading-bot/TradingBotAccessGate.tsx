@@ -29,7 +29,7 @@ function isActiveSubscription(subscription: any): boolean {
   return (!start || start <= now) && end > now;
 }
 
-export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready: boolean, resolved: boolean) => void }) {
+export function TradingBotAccessGate({ onReadyChange, returnPath = "/trading-bot" }: { onReadyChange?: (ready: boolean, resolved: boolean) => void; returnPath?: string }) {
   const [state, setState] = useState<GateState>("loading");
   const [expiry, setExpiry] = useState<string | null>(null);
   const [baseActive, setBaseActive] = useState(false);
@@ -141,10 +141,10 @@ export function TradingBotAccessGate({ onReadyChange }: { onReadyChange?: (ready
       <h2 className="mt-4 text-lg font-black text-white">{title}</h2>
       <p className="mx-auto mt-2 max-w-xl text-xs leading-7 text-slate-400">{description}</p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-        {state === "guest" && <Link href="/login?next=%2Ftrading-bot" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">ورود یا ساخت حساب <ArrowLeft className="h-4 w-4" /></Link>}
+        {state === "guest" && <Link href={`/login?next=${encodeURIComponent(returnPath)}`} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">ورود یا ساخت حساب <ArrowLeft className="h-4 w-4" /></Link>}
         {(state === "base_required" || state === "addon_required") && <Link href="/subscription?product=trading_bot_1_month" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">{state === "base_required" ? "انتخاب پلن حرفه‌ای و دسترسی 30 روزه ربات" : "فعال‌سازی ربات · 30 روز"} <ArrowLeft className="h-4 w-4" /></Link>}
         {state === "error" && <button type="button" onClick={() => void checkAccess()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#c6a15b] px-5 text-xs font-bold text-[#101827] hover:bg-[#d6ad60]">تلاش دوباره <RefreshCw className="h-4 w-4" /></button>}
-        <Link href={state === "bot_reserved" ? "/subscription?product=trading_bot_1_month" : "/dashboard"} className="inline-flex h-10 items-center rounded-xl border border-white/10 px-5 text-xs font-bold text-slate-200 hover:bg-white/[0.05]">{state === "bot_reserved" ? "مشاهده وضعیت اشتراک" : "حساب کاربری"}</Link>
+        <Link href={state === "bot_reserved" ? "/subscription?product=trading_bot_1_month" : returnPath} className="inline-flex h-10 items-center rounded-xl border border-white/10 px-5 text-xs font-bold text-slate-200 hover:bg-white/[0.05]">{state === "bot_reserved" ? "مشاهده وضعیت اشتراک" : "حساب کاربری"}</Link>
       </div>
     </section>
   );
