@@ -67,23 +67,39 @@ cd ..
 
 ## ۵. اجرای Deploy
 
-اسکریپت `deploy.sh` برای اجرا روی میزبان Deploy طراحی شده است. این اسکریپت:
+**مسیر استاندارد Production:** پس از Merge شدن PR مربوط به اسکریپت Guarded Deploy و نصب نسخه همان Commit روی سرور، فقط از `scripts/safe_production_deploy.sh` استفاده کنید. فایل `deploy.sh` قدیمی است و مسیر استاندارد انتشار Production محسوب نمی‌شود.
 
-- شاخه جاری و upstream را بررسی می‌کند.
-- پیش از Fetch/Pull و هر تغییر روی فایل‌های سرور، شناسه Image فعلی API و Scheduler را می‌خواند و اگر یکسان نباشند، متوقف می‌شود.
-- اگر Working Tree تمیز نباشد، متوقف می‌شود.
-- فقط Fast-forward انجام می‌دهد و از Reset اجباری استفاده نمی‌کند.
-- تغییرات مدل/ساختار دیتابیس و فایل Compose را پیش از Pull کردن Commit جدید برای بازبینی دستی متوقف می‌کند.
-- پیکربندی Compose را اعتبارسنجی می‌کند.
-- برای تغییرات Backend، Image مشترک را Build و `api` و `scheduler` را با هم به‌روزرسانی می‌کند.
-- Workflow مستقل GitHub Actions، نحو Bash و قواعد ShellCheck اسکریپت Deploy را بررسی می‌کند.
-- شناسه Image دو کانتینر را مقایسه می‌کند و در صورت اختلاف، Scheduler را یک‌بار بازسازی اجباری می‌کند.
-- سلامت API را بررسی می‌کند.
-- Frontend و Caddy را فقط در صورت نیاز به‌روزرسانی می‌کند.
+ابتدا SHA دقیق `origin/main` را دریافت کنید و Preflight فقط‌خواندنی را اجرا کنید:
 
-اجرای اسکریپت، تأیید انتشار نیست. پیش از اجرا باید شاخه و Commit مقصد با نسخه تأییدشده انتشار تطبیق داده شوند و نتیجه بررسی Image ID فعلی API و Scheduler با کاربر تأیید شود. اسکریپت نیز در صورت اختلاف Image ID پیش از Pull متوقف می‌شود.
+```bash
+cd /opt/trademun
+git fetch --no-tags origin main
+TARGET_SHA="$(git rev-parse origin/main)"
+bash scripts/safe_production_deploy.sh --check "$TARGET_SHA"
+```
 
-پس از Deploy موفق و تکمیل تست‌های دود، ادغام شاخه انتشار با `main` در یک مرحله جداگانه و با تأیید کاربر انجام می‌شود؛ سپس شاخه کاری به `main` بازمی‌گردد. تا پیش از موفقیت تست‌های Production، PR نباید صرفاً برای تمیزکردن شاخه‌ها Merge شود.
+پس از تأیید سبز بودن تمام CIهای الزامی برای همان SHA و بازبینی تغییرات، Deploy را مستقل از SSH اجرا کنید:
+
+```bash
+nohup env TRADEMUN_CI_APPROVED_SHA="$TARGET_SHA" \
+  bash scripts/safe_production_deploy.sh --apply "$TARGET_SHA" \
+  </dev/null >/var/log/trademun-deploy-launch.log 2>&1 &
+DEPLOY_PID=$!
+```
+
+اسکریپت جدید:
+- فقط شاخه `main` را می‌پذیرد و SHA باید دقیقاً برابر HEAD فعلی `origin/main` باشد.
+- در `--check` فقط وضعیت را می‌خواند؛ Fetch، Backup، تغییر Git، Build یا Restart انجام نمی‌دهد.
+- در `--apply` به marker تأیید CI با همان SHA نیاز دارد، از `flock` برای جلوگیری از Deploy هم‌زمان استفاده می‌کند و لاگ مستقل می‌سازد.
+- قبل از تغییر Git یا Containerها، بکاپ PostgreSQL، runtime/env، Git bundle و baseline تاریخچه `signals_log` را می‌سازد و اعتبار آن‌ها را بررسی می‌کند.
+- API و Scheduler را از Image مشترک به‌روزرسانی می‌کند؛ Frontend فقط در صورت تغییر مرتبط Build می‌شود.
+- پس از Deploy، Health Checkها، Image IDها، endpointهای عمومی/محلی و ممیزی فقط‌خواندنی را بررسی می‌کند.
+- فایل‌های ناشناخته یا تغییرات محلی را حفظ می‌کند و متوقف می‌شود؛ هیچ `git reset --hard` یا پاک‌سازی داده/Volume اجرا نمی‌کند.
+- تغییرات Schema/Migration، Compose و Caddy را عمداً متوقف می‌کند تا طرح جداگانه و تأییدشده اجرا شود.
+
+این اسکریپت Rollback خودکار ندارد؛ تعویض Image بدون بررسی سازگاری Schema، Rollback کامل محسوب نمی‌شود. حالت `--check` فقط وقتی SHA محلی `origin/main` تازه باشد معتبر است؛ بنابراین Fetch باید پیش از آن جداگانه انجام شود. اجرای nohup اتصال SSH را جدا می‌کند، اما خاموش‌شدن یا Restart خود سرور را پوشش نمی‌دهد.
+
+تا زمانی که PR اسکریپت Merge نشده، CI آن سبز نشده و اولین `--check` روی سرور موفق نشده است، این فایل را روی Production اجرا نکنید.
 
 ## ۶. بررسی پس از Deploy
 
