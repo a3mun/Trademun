@@ -2035,6 +2035,8 @@ def preview_paper_position_close_quote(
         raise HTTPException(status_code=422, detail=code) from None
     except PaperPersistenceError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    except PaperTradeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
     except PaperOrderBookError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
 
