@@ -272,9 +272,8 @@ def create_confirmed_paper_entry(
     analysis = analyze_bot_symbol(
         _SYMBOLS[symbol],
         timeframes=[timeframe],
-        # Signal generation is fixed to Trademun's canonical aggressive Swing
-        # engine. The user's risk profile is applied only to sizing and guards.
-        risk_profile="aggressive",
+        # Revalidate with the same account-level profile used for sizing and guards.
+        risk_profile=policy["risk_profile"],
         strategy="swing",
     )
     candidate = next(
