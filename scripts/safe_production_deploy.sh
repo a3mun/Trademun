@@ -166,7 +166,7 @@ git bundle verify "$BACKUP_DIR/repository.bundle" > "$BACKUP_DIR/repository-bund
 log "Recording signals_log baseline."
 SIGNALS_SQL="SELECT COUNT(*) || '|' || COALESCE(MIN(id)::text,'') || '|' || COALESCE(MAX(id)::text,'') || '|' || MD5(COALESCE(STRING_AGG(id::text, ',' ORDER BY id),'')) FROM signals_log;"
 docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -Atc "$SIGNALS_SQL" > "$BACKUP_DIR/signals-log-before-deploy.txt"
-grep -Eq '^[0-9]+\|' "$BACKUP_DIR/signals-log-before-deploy.txt" || die "signals_log baseline could not be validated."
+grep -Eq '^[0-9]+[|]' "$BACKUP_DIR/signals-log-before-deploy.txt" || die "signals_log baseline could not be validated."
 
 find "$BACKUP_DIR" -maxdepth 1 -type f ! -name SHA256SUMS -print0 | xargs -0 -r sha256sum > "$BACKUP_DIR/SHA256SUMS"
 [[ -s "$BACKUP_DIR/SHA256SUMS" ]] || die "Backup checksum manifest is empty."
