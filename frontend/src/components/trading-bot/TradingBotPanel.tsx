@@ -3130,7 +3130,7 @@ export function TradingBotPanel() {
                       <div className="max-h-44 space-y-2 overflow-y-auto">
                         {paperOpportunities.blocked_candidates.map((item) => (
                           <div key={`${item.market_symbol}-${item.timeframe}`} className="border-b border-white/[0.05] pb-2 last:border-0 last:pb-0">
-                            <p className="font-mono text-xs text-slate-300" dir="ltr">{item.market_symbol || item.ticker} · {item.timeframe}</p>
+                            <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-mono text-xs text-slate-300" dir="ltr">{item.market_symbol || item.ticker} · {item.timeframe}</p>{item.direction && <span className={item.direction === "long" ? "rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-bold text-rose-300"}>{item.direction === "long" ? "خرید" : "فروش"}</span>}</div>
                             <p className="mt-1 text-xs leading-5 text-amber-100/70">{(item.screening_reasons || []).map(screeningReasonLabel).join("، ") || "از فیلتر نهایی عبور نکرد"}</p>
                           </div>
                         ))}
