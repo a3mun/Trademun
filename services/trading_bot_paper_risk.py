@@ -94,7 +94,7 @@ def validate_paper_risk_settings(
         raise PaperRiskError("daily_loss_limit_out_of_range")
 
     concurrent = _strict_int(settings.get("max_concurrent_positions", 1), "max_concurrent_positions", minimum=1, maximum=5)
-    daily_trades = _strict_int(settings.get("max_daily_trades", 5), "max_daily_trades", minimum=1, maximum=20)
+    daily_trades = _strict_int(settings.get("max_daily_trades", 10), "max_daily_trades", minimum=1, maximum=20)
     if risk_pct * Decimal(concurrent) > daily_loss_pct:
         raise PaperRiskError("aggregate_open_risk_exceeds_daily_loss_limit")
     risk_disclaimer_accepted = settings.get("risk_disclaimer_accepted", False)
