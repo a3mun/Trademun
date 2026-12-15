@@ -182,72 +182,73 @@ def process_background_opportunity_scans(
     for row, config, _last_scan in batch:
         if row.id not in selected_profiles:
             continue
-        selected, timeframes, direction_filter, risk_profile = selected_profiles[row.id]
-        from services.trading_bot_shared_analysis_cache import (
-            get_or_compute_shared_analysis,
-            shared_analysis_cache_key,
-        )
-        cache_key = shared_analysis_cache_key(
-            provider="nobitex",
-            market_type="futures",
-            symbols=[market["symbol"] for market in selected],
-            timeframes=timeframes,
-            risk_profile=risk_profile,
-            strategy="swing",
-        )
+        try:
+            selected, timeframes, direction_filter, risk_profile = selected_profiles[row.id]
+            from services.trading_bot_shared_analysis_cache import (
+                get_or_compute_shared_analysis,
+                shared_analysis_cache_key,
+            )
+            cache_key = shared_analysis_cache_key(
+                provider="nobitex",
+                market_type="futures",
+                symbols=[market["symbol"] for market in selected],
+                timeframes=timeframes,
+                risk_profile=risk_profile,
+                strategy="swing",
+            )
 
-        def compute_market_analysis() -> dict[str, Any]:
-            found: list[dict[str, Any]] = []
-            diagnostics: list[dict[str, Any]] = []
-            errors: list[dict[str, str]] = []
-            for market in selected:
-                ticker = market["ticker"]
-                symbol = market["symbol"]
-                try:
-                    result = analyze_bot_symbol(
-                        ticker,
-                        timeframes=timeframes,
-                        risk_profile=risk_profile,
-                        strategy="swing",
-                    )
-                    for candidate in result.get("candidates", []):
-                        if (
-                            isinstance(candidate, dict)
-                            and candidate.get("ticker") == ticker
-                            and candidate.get("source") == "nobitex"
-                            and candidate.get("market_type") == "futures"
-                            and candidate.get("execution_authorized") is False
-                        ):
-                            found.append({**candidate, "market_symbol": symbol})
-                    for rejected in result.get("rejected", []):
-                        if isinstance(rejected, dict) and rejected.get("timeframe") in timeframes:
-                            diagnostics.append({
-                                "symbol": symbol,
-                                "timeframe": rejected.get("timeframe"),
-                                "reason": str(rejected.get("reason") or "analysis_rejected")[:80],
-                            })
-                except Exception as exc:
-                    logger.warning(
-                        "[OpportunityScanner] analysis failed session=%s symbol=%s error=%s",
-                        row.id, symbol, type(exc).__name__,
-                    )
-                    errors.append({"symbol": symbol, "reason": "analysis_unavailable"})
-            return {"candidates": found, "diagnostics": diagnostics, "errors": errors}
+            def compute_market_analysis() -> dict[str, Any]:
+                found: list[dict[str, Any]] = []
+                diagnostics: list[dict[str, Any]] = []
+                errors: list[dict[str, str]] = []
+                for market in selected:
+                    ticker = market["ticker"]
+                    symbol = market["symbol"]
+                    try:
+                        result = analyze_bot_symbol(
+                            ticker,
+                            timeframes=timeframes,
+                            risk_profile=risk_profile,
+                            strategy="swing",
+                        )
+                        for candidate in result.get("candidates", []):
+                            if (
+                                isinstance(candidate, dict)
+                                and candidate.get("ticker") == ticker
+                                and candidate.get("source") == "nobitex"
+                                and candidate.get("market_type") == "futures"
+                                and candidate.get("execution_authorized") is False
+                            ):
+                                found.append({**candidate, "market_symbol": symbol})
+                        for rejected in result.get("rejected", []):
+                            if isinstance(rejected, dict) and rejected.get("timeframe") in timeframes:
+                                diagnostics.append({
+                                    "symbol": symbol,
+                                    "timeframe": rejected.get("timeframe"),
+                                    "reason": str(rejected.get("reason") or "analysis_rejected")[:80],
+                                })
+                    except Exception as exc:
+                        logger.warning(
+                            "[OpportunityScanner] analysis failed session=%s symbol=%s error=%s",
+                            row.id, symbol, type(exc).__name__,
+                        )
+                        errors.append({"symbol": symbol, "reason": "analysis_unavailable"})
+                return {"candidates": found, "diagnostics": diagnostics, "errors": errors}
 
-        market_analysis, shared_analysis_cached = get_or_compute_shared_analysis(
-            db,
-            user_id=row.user_id,
-            session_id=row.id,
-            cache_key=cache_key,
-            compute=compute_market_analysis,
-            ttl_seconds=60,
-        )
-        candidates = [
-            candidate for candidate in market_analysis["candidates"]
-            if direction_filter == "both" or candidate.get("direction") == direction_filter
-        ]
-        diagnostics = market_analysis["diagnostics"]
-        errors = market_analysis["errors"]
+            market_analysis, shared_analysis_cached = get_or_compute_shared_analysis(
+                db,
+                user_id=row.user_id,
+                session_id=row.id,
+                cache_key=cache_key,
+                compute=compute_market_analysis,
+                ttl_seconds=60,
+            )
+            candidates = [
+                candidate for candidate in market_analysis["candidates"]
+                if direction_filter == "both" or candidate.get("direction") == direction_filter
+            ]
+            diagnostics = market_analysis["diagnostics"]
+            errors = market_analysis["errors"]
             ranked = rank_opportunity_candidates(candidates, evidence, min_group_samples=20)
             scan_payload = {
                 "scan_cache_version": 1,
