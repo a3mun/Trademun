@@ -185,6 +185,11 @@ def test_daily_trade_limit_can_be_configured_up_to_twenty():
     result = validate_paper_risk_settings({**BASE, "max_daily_trades": 20}, initial_equity="1000")
     assert result["max_daily_trades"] == 20
 
+def test_missing_daily_trade_limit_defaults_to_ten():
+    settings = {key: value for key, value in BASE.items() if key != "max_daily_trades"}
+    result = validate_paper_risk_settings(settings, initial_equity="1000")
+    assert result["max_daily_trades"] == 10
+
 
 def test_margin_percentage_is_calculated_from_bot_allocation():
     settings = {**BASE, "allocation_usdt": "1000", "max_margin_per_trade_pct": "10"}
