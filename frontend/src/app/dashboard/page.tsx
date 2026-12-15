@@ -15,12 +15,13 @@ import {
   Home, Mail, Lock, User as UserIcon, Crown, Clock, Zap,
   Download, BookOpen, Gift, AlertTriangle, ArrowRight,
   Puzzle, Hourglass, Wallet, CreditCard, History, XCircle,
-  Receipt, LayoutDashboard, UserCircle, RefreshCw, Calendar,
+  Receipt, Bot, LayoutDashboard, UserCircle, RefreshCw, Calendar,
   TrendingUp, CalendarDays, Eye, EyeOff, Trash2
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
 import { TradingBotDashboardCard } from "@/components/trading-bot/TradingBotDashboardCard";
+import { TradingBotAccessGate } from "@/components/trading-bot/TradingBotAccessGate";
 
 
 const getPlanNameFa = (plan: string) => {
@@ -99,7 +100,7 @@ const PENDING_KEY = "trademun_pending_request";
 const EXTENSION_VERSION = "7.5.0";
 const EXTENSION_UPDATED_AT = "1405/09/12";
 
-type TabKey = "dashboard" | "financial" | "account" | "extensions";
+type TabKey = "dashboard" | "bot" | "financial" | "account" | "extensions";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -593,7 +594,7 @@ export default function DashboardPage() {
       Math.abs(deltaX) > deltaY * 1.5;
 
     if (isHorizontalSwipe) {
-      const tabs: TabKey[] = ["dashboard", "financial", "account", "extensions"];
+      const tabs: TabKey[] = ["dashboard", "bot", "financial", "account", "extensions"];
       const currentIndex = tabs.indexOf(activeTab);
 
       if (deltaX > 0 && currentIndex > 0) {
@@ -724,17 +725,18 @@ export default function DashboardPage() {
         </AnimatePresence>
 
         {/* تب‌ها */}
-        <div role="tablist" aria-label="بخش‌های داشبورد" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-4 sm:gap-2.5 sm:p-2.5">
-          <div className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-4 sm:grid-cols-4 sm:gap-2.5">
+        <div role="tablist" aria-label="بخش‌های داشبورد" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0c141e]/90 p-2 shadow-[0_5px_16px_rgba(0,0,0,0.16)] backdrop-blur-xl sm:grid-cols-5 sm:gap-2.5 sm:p-2.5">
+          <div className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-5 sm:grid-cols-5 sm:gap-2.5">
           {[
             { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
+            { id: "bot", label: "ربات", icon: Bot },
             { id: "financial", label: "مالی", icon: Receipt },
             { id: "account", label: "حساب کاربری", icon: UserCircle },
             { id: "extensions", label: "افزونه‌ها", icon: Puzzle },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            const tabsArr: TabKey[] = ["dashboard", "financial", "account", "extensions"];
+            const tabsArr: TabKey[] = ["dashboard", "bot", "financial", "account", "extensions"];
             const currentIndex = tabsArr.indexOf(activeTab);
             const tabIndex = tabsArr.indexOf(tab.id as TabKey);
 
@@ -843,6 +845,7 @@ export default function DashboardPage() {
                   subscriptionActive={user?.is_admin === true || botSub?.active === true}
                   subscriptionReserved={botSub?.reserved === true || botSub?.status === "reserved"}
                   subscriptionEndDate={botSub?.end_date ?? null}
+                  onOpen={() => { setSwipeDirection(1); setActiveTab("bot"); }}
                 />
 
                 {/* بنر اشتراک */}
@@ -933,6 +936,12 @@ export default function DashboardPage() {
 
                 {/* کارت نصب اپ */}
                 <InstallAppCard />
+              </motion.div>
+            )}
+
+            {activeTab === "bot" && (
+              <motion.div role="tabpanel" id="dashboard-panel-bot" aria-labelledby="dashboard-tab-bot" tabIndex={0} key="bot" custom={swipeDirection} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={slideTransition} className="min-w-0 space-y-4">
+                <TradingBotAccessGate />
               </motion.div>
             )}
 
