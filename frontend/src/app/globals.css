@@ -536,7 +536,18 @@ img.tm-market-symbol-icon {
 [data-trading-bot="true"] button {
   min-height: 2.35rem;
 }
+/* Keep compact card actions compact while preserving usable touch targets. */
+[data-trading-bot="true"] button[class*="h-7"] {
+  min-height: 2rem;
+}
+[data-trading-bot="true"] button[class*="h-8"] {
+  min-height: 2.25rem;
+}
 @media (max-width: 640px) {
+  [data-trading-bot="true"] [class~="text-[9px]"] {
+    font-size: 10px;
+    line-height: 1.55;
+  }
   [data-trading-bot="true"] { gap: .85rem; }
   [data-trading-bot="true"] .tm-bot-overview { border-radius: 1rem; padding: .9rem; }
   [data-trading-bot="true"] .tm-bot-overview-head { flex-direction: column; align-items: flex-start; }
