@@ -1585,6 +1585,13 @@ def get_paper_opportunities(
             if isinstance(saved_preferences, dict)
             else default_opportunity_preferences(available_markets)
         )
+        if not isinstance(config, dict):
+            config = {}
+        if config.get("opportunity_preferences") != preferences:
+            config["opportunity_preferences"] = preferences
+            active_session.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+            session.add(active_session)
+            session.commit()
     except OpportunityPreferencesError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except (NobitexMarketDataError, ValueError, TypeError, json.JSONDecodeError):
