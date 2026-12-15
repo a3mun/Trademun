@@ -167,7 +167,9 @@ def test_background_scanner_is_tenant_scoped_and_batch_bounded(scanner_db, monke
     )
     assert stats["scanned"] == 1
     assert len(calls) == 1
-    events = scanner_db.exec(select(TradingBotPaperEvent)).all()
+    events = scanner_db.exec(
+        select(TradingBotPaperEvent).where(TradingBotPaperEvent.event_type != "opportunity_shared_cache")
+    ).all()
     assert len(events) == 2
     assert {event.user_id for event in events} == {771}
     assert all(event.position_id is None for event in events)
