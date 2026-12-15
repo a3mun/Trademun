@@ -101,7 +101,7 @@ def process_paper_auto_entries(
     current = current.astimezone(timezone.utc)
     stats: dict[str, Any] = {
         "sessions_seen": 0, "enabled": 0, "created": 0,
-        "duplicates": 0, "blocked": 0, "errors": 0,
+        "duplicates": 0, "blocked": 0, "errors": 0, "deferred": 0,
     }
 
     sessions = db.exec(
@@ -119,9 +119,6 @@ def process_paper_auto_entries(
         .limit(500)
     ).all()
     enabled_sessions: list[tuple[TradingBotPaperSession, dict[str, Any], str, str]] = []
-    profiles: set[str] = set()
-    symbols_by_profile: dict[str, set[str]] = {}
-    timeframes_by_profile: dict[str, set[str]] = {}
     rotated_sessions = 0
     for row in sessions:
         stats["sessions_seen"] += 1
