@@ -17,6 +17,8 @@ type Props = {
 type Summary = {
   connection: "connected" | "disconnected" | "unknown";
   openPositions: number | null;
+  currentEquity: string | null;
+  realizedPnl: string | null;
   sessionStatus: string | null;
 };
 
@@ -36,6 +38,8 @@ export function TradingBotOverview({
   const [summary, setSummary] = useState<Summary>({
     connection: "unknown",
     openPositions: null,
+    currentEquity: null,
+    realizedPnl: null,
     sessionStatus: null,
   });
   const [loading, setLoading] = useState(true);
@@ -44,7 +48,7 @@ export function TradingBotOverview({
   const refresh = useCallback(async () => {
     const token = getToken();
     if (!token) {
-      setSummary({ connection: "disconnected", openPositions: null, sessionStatus: null });
+      setSummary({ connection: "disconnected", openPositions: null, currentEquity: null, realizedPnl: null, sessionStatus: null });
       setLoading(false);
       return;
     }
@@ -64,6 +68,8 @@ export function TradingBotOverview({
       setSummary({
         connection: connection?.connected === true ? "connected" : "disconnected",
         openPositions: typeof session?.open_positions_count === "number" ? session.open_positions_count : 0,
+        currentEquity: session?.current_equity != null ? String(session.current_equity) : null,
+        realizedPnl: session?.realized_pnl != null ? String(session.realized_pnl) : null,
         sessionStatus: typeof session?.status === "string" ? session.status : null,
       });
       setLoadError(false);
@@ -110,6 +116,11 @@ export function TradingBotOverview({
     : summary.connection === "disconnected"
       ? "text-amber-200"
       : "text-slate-400";
+  const formatUsdt = (value: string | null) => {
+    if (value === null || !Number.isFinite(Number(value))) return "—";
+    return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value));
+  };
+  const pnlTone = summary.realizedPnl === null ? "text-slate-400" : Number(summary.realizedPnl) > 0 ? "text-emerald-300" : Number(summary.realizedPnl) < 0 ? "text-red-300" : "text-white";
 
   return (
     <section className="mx-auto w-full max-w-4xl rounded-2xl border border-[#d6ad60]/20 bg-[#101923] p-4 text-right shadow-[0_8px_24px_rgba(0,0,0,0.16)] sm:p-6" dir="rtl">
@@ -128,7 +139,7 @@ export function TradingBotOverview({
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 py-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 py-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-xl border border-white/[0.07] bg-[#0b1520] p-3">
           <div className="flex items-center gap-2 text-[11px] text-slate-400"><Link2 className="h-4 w-4 text-[#d6ad60]" /> وضعیت اتصال نوبیتکس</div>
           <p className={`mt-2 text-sm font-bold ${connectionTone}`}>{connectionLabel}</p>
@@ -138,6 +149,16 @@ export function TradingBotOverview({
           <div className="flex items-center gap-2 text-[11px] text-slate-400"><Layers3 className="h-4 w-4 text-[#d6ad60]" /> موقعیت‌های باز دمو</div>
           <p className="mt-2 font-mono text-lg font-black tabular-nums text-white" dir="ltr">{loading || summary.openPositions === null ? "—" : summary.openPositions}</p>
           <p className="mt-1 text-[10px] leading-5 text-slate-500">{summary.sessionStatus === "active" ? "حساب دمو فعال است" : summary.sessionStatus === "stopped" ? "حساب دمو متوقف است" : "وضعیت حساب دمو"}</p>
+        </div>
+        <div className="rounded-xl border border-white/[0.07] bg-[#0b1520] p-3">
+          <div className="flex items-center gap-2 text-[11px] text-slate-400"><ShieldCheck className="h-4 w-4 text-[#d6ad60]" /> ارزش فعلی حساب دمو</div>
+          <p className="mt-2 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{loading ? "—" : formatUsdt(summary.currentEquity)} <span className="text-[10px] text-[#e2c17e]">USDT</span></p>
+          <p className="mt-1 text-[10px] leading-5 text-slate-500">بر اساس آخرین وضعیت ثبت‌شده حساب</p>
+        </div>
+        <div className="rounded-xl border border-white/[0.07] bg-[#0b1520] p-3">
+          <div className="flex items-center gap-2 text-[11px] text-slate-400"><Layers3 className="h-4 w-4 text-[#d6ad60]" /> سود/زیان تحقق‌یافته</div>
+          <p className={`mt-2 font-mono text-sm font-bold tabular-nums ${pnlTone}`} dir="ltr">{loading ? "—" : formatUsdt(summary.realizedPnl)} <span className="text-[10px] text-[#e2c17e]">USDT</span></p>
+          <p className="mt-1 text-[10px] leading-5 text-slate-500">نتیجه موقعیت‌های بسته‌شده دمو</p>
         </div>
         <div className="rounded-xl border border-white/[0.07] bg-[#0b1520] p-3">
           <div className="flex items-center gap-2 text-[11px] text-slate-400"><CalendarClock className="h-4 w-4 text-[#d6ad60]" /> زمان باقی‌مانده اشتراک ربات</div>
