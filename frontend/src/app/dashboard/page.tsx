@@ -119,6 +119,14 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
   const [swipeDirection, setSwipeDirection] = useState<1 | -1>(1);
 
+  useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    if (requestedTab === "bot") {
+      setSwipeDirection(1);
+      setActiveTab("bot");
+    }
+  }, []);
+
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -941,7 +949,7 @@ export default function DashboardPage() {
 
             {activeTab === "bot" && (
               <motion.div role="tabpanel" id="dashboard-panel-bot" aria-labelledby="dashboard-tab-bot" tabIndex={0} key="bot" custom={swipeDirection} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={slideTransition} className="min-w-0 space-y-4">
-                <TradingBotAccessGate />
+                <TradingBotAccessGate returnPath="/dashboard?tab=bot" />
               </motion.div>
             )}
 
