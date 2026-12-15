@@ -1883,7 +1883,7 @@ export function TradingBotPanel() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-black text-white sm:text-lg">ربات معامله‌گر تریدمون</h2>
-              <span className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[11px] font-bold text-sky-300">دمو · بدون سفارش واقعی</span>
+              <span className={`rounded-full border px-2 py-1 text-[10px] font-bold ${activeAccountMode === "paper" ? "border-sky-400/20 bg-sky-400/10 text-sky-300" : "border-amber-400/20 bg-amber-400/10 text-amber-200"}`}>{activeAccountMode === "paper" ? "دمو · بدون سفارش واقعی" : "اصلی · فقط‌خواندنی"}</span>
             </div>
             <p className="mt-2 max-w-3xl text-xs leading-6 text-slate-300 sm:text-xs">
               موجودی حساب را ببینید، فرصت‌های تعهدی را با موتور تحلیل تریدمون بررسی کنید و موقعیت‌ها، ریسک و عملکرد معاملات را مدیریت کنید.
@@ -1977,16 +1977,42 @@ export function TradingBotPanel() {
             </div>
           )}
         </section>
-        <section data-bot-section="main-summary" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-4" aria-labelledby="bot-recent-main-title">
+        <section data-bot-section="main-summary" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-3" aria-labelledby="bot-recent-main-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 id="bot-recent-main-title" className="text-sm font-bold text-white">آخرین معاملات اصلی</h3>
-              <p className="mt-1 text-xs text-slate-400">این بخش برای نمایش سوابق معاملات واقعی در آینده در نظر گرفته شده است.</p>
+            <div className="min-w-0">
+              <h3 id="bot-recent-main-title" className="text-sm font-bold text-white">خلاصه معاملات اصلی</h3>
+              <p className="mt-0.5 text-[10px] text-slate-400">موجودی و موقعیت‌های واقعی نوبیتکس · فقط‌خواندنی</p>
             </div>
-            <span className="rounded-full border border-amber-300/20 bg-amber-300/[0.06] px-2.5 py-1 text-[10px] font-bold text-amber-200">غیرفعال</span>
+            <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
           </div>
-          <p className="mt-3 rounded-lg border border-dashed border-white/10 bg-[#0b1822] p-3 text-xs leading-6 text-slate-400">معاملات اصلی هنوز فعال نیستند؛ هیچ سفارش واقعی از ربات ارسال نمی‌شود و سابقه‌ای برای نمایش وجود ندارد.</p>
-          <button type="button" onClick={() => setActiveBotView("main")} className="mt-3 min-h-9 rounded-lg border border-white/10 px-3 text-xs font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">مشاهده وضعیت معاملات اصلی</button>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {[
+              {label:"کل دارایی",value:walletTotalsUsdt?.total_active_usdt},
+              {label:"موجودی اسپات",value:walletTotalsUsdt?.spot_active_usdt},
+              {label:"موجودی تعهدی",value:walletTotalsUsdt?.margin_active_usdt},
+            ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2 py-2">
+              <p className="truncate text-[9px] text-slate-400">{item.label}</p>
+              <p className="mt-1 truncate font-mono text-xs font-bold tabular-nums text-white" dir="ltr">{item.value == null ? "—" : displayAmount(String(item.value), 3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p>
+            </div>)}
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[10px]">
+            <span className="text-slate-400">موقعیت تعهدی باز</span>
+            <b className="font-mono text-white" dir="ltr">{positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length}</b>
+            <span className="mr-auto text-amber-200">ثبت سفارش غیرفعال</span>
+          </div>
+          {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length > 0 ? (
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).slice(0, 2).map((item) => (
+                <div key={item.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-[#0b1822] px-2.5 py-2">
+                  <div className="min-w-0">
+                    <b className="block truncate font-mono text-[10px] text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b>
+                    <span className="text-[9px] text-slate-500">وثیقه {item.collateral ?? "—"} · اهرم {item.leverage ?? "—"}x</span>
+                  </div>
+                  <span className={`shrink-0 font-mono text-[10px] font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">{displayPnl(item.unrealizedPNL, 3)} USDT</span>
+                </div>
+              ))}
+            </div>
+          ) : <p className="mt-2 rounded-lg border border-dashed border-white/10 p-2.5 text-[10px] leading-5 text-slate-500">{connection?.connected ? "موقعیت باز تعهدی دریافت نشد." : "برای مشاهده اطلاعات حساب، اتصال نوبیتکس را برقرار کنید."}</p>}
         </section>
         <section data-bot-section="dashboard-activity" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-4" aria-labelledby="bot-dashboard-activity-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
