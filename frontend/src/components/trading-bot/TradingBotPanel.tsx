@@ -259,6 +259,7 @@ type PaperOpportunityResult = {
   historical_requested_sample_size: number;
   historical_benchmark_source: "production_server" | "local_database" | "local_fallback";
   cached?: boolean;
+  shared_analysis_cached?: boolean;
   scan_at?: string;
   analysis_configuration: {
     provider: string; requested_source: string; market_type: string;
@@ -2493,7 +2494,7 @@ export function TradingBotPanel() {
                   )}
                   {paperOpportunities.analysis_diagnostics.length > 0 && (
                     <details className="mt-3 rounded-lg border border-white/[0.07] bg-black/10 p-3">
-                      <summary className="cursor-pointer text-xs font-semibold text-slate-300">جزئیات بررسی سیگنال‌ها · {paperOpportunities.analysis_diagnostics.length} مورد از {paperOpportunities.analysis_attempt_count} بررسی</summary>
+                      <summary className="cursor-pointer text-xs font-semibold text-slate-300">جزئیات بررسی سیگنال‌ها · {paperOpportunities.analysis_diagnostics.length} مورد · {paperOpportunities.shared_analysis_cached ? "از کش مشترک" : `${paperOpportunities.analysis_attempt_count} بررسی تازه`}</summary>
                       <div className="max-h-52 space-y-1 overflow-y-auto">
                         {paperOpportunities.analysis_diagnostics.map((item, index) => (
                           <div key={`${item.symbol}-${item.timeframe}-${index}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/[0.04] py-1 last:border-0">
