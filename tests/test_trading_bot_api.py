@@ -797,7 +797,7 @@ def test_paper_opportunities_keeps_signal_and_marks_disabled_exchange_side(monke
         "market_type": "futures",
         "execution_authorized": False,
         "direction": "long",
-        "timeframe": "۱۵ دقیقه",
+        "timeframe": "۳۰ دقیقه",
         "price": "100",
         "stop_loss": "95",
         "take_profit": "110",
