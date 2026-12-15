@@ -40,6 +40,7 @@ export function TradingBotDashboardCard({
   onOpen,
 }: Props) {
   const [paperSession, setPaperSession] = useState<PaperSessionSummary | null>(null);
+  const [mainOpenPositions, setMainOpenPositions] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [guest, setGuest] = useState(false);
@@ -55,6 +56,7 @@ export function TradingBotDashboardCard({
       if (!token) {
         if (!cancelled) {
           setPaperSession(null);
+          setMainOpenPositions(null);
           setGuest(true);
           setError("");
           setLoading(false);
@@ -70,7 +72,23 @@ export function TradingBotDashboardCard({
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(localizedError(payload.detail, response.status));
         if (!cancelled) {
-          setPaperSession(payload.session ?? null);
+          const nextSession = payload.session ?? null;
+          setPaperSession(nextSession);
+          if (nextSession?.selected_account_mode === "main") {
+            const positionsResponse = await fetch(`${API_URL}/trading-bot/account/positions`, {
+              headers: { Authorization: `Bearer ${token}` },
+              cache: "no-store",
+            });
+            if (positionsResponse.ok) {
+              const positionsPayload = await positionsResponse.json().catch(() => ({}));
+              const rows = Array.isArray(positionsPayload.positions) ? positionsPayload.positions : [];
+              setMainOpenPositions(rows.filter((item: { status?: string }) => ["active", "open"].includes(String(item.status || "").toLowerCase())).length);
+            } else {
+              setMainOpenPositions(null);
+            }
+          } else {
+            setMainOpenPositions(null);
+          }
           setError("");
           setGuest(false);
         }
@@ -142,7 +160,7 @@ export function TradingBotDashboardCard({
         <span className="flex min-w-0 items-center gap-1.5 text-[10px] text-slate-400">
           <Layers3 className="h-3 w-3 shrink-0 text-[#d6ad60]" />
           <span className="truncate">{selectedMain ? "موقعیت‌های باز اصلی" : "موقعیت‌های باز دمو"}</span>
-          <b className="font-mono tabular-nums text-white" dir="ltr">{loading || guest || error ? "—" : paperSession?.open_positions_count ?? 0}</b>
+          <b className="font-mono tabular-nums text-white" dir="ltr">{loading || guest || error ? "—" : selectedMain ? mainOpenPositions ?? "—" : paperSession?.open_positions_count ?? 0}</b>
         </span>
         <span className={`shrink-0 rounded-md border px-2 py-1 text-[9px] font-bold ${subscriptionActive ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300" : subscriptionReserved ? "border-amber-400/20 bg-amber-400/10 text-amber-200" : "border-white/10 bg-white/[0.04] text-slate-300"}`}>
           {subscriptionLabel}
