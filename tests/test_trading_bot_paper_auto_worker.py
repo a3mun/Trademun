@@ -567,7 +567,13 @@ def test_auto_worker_caps_aggregate_analysis_workload_per_cycle(auto_db, monkeyp
     import services.trading_bot_paper_auto_worker as worker
 
     now = datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
-    for index in range(7):
+    users = [
+        User(id=940 + index, phone=f"0912000094{index}", is_active=True, is_admin=True)
+        for index in range(7)
+    ]
+    auto_db.add_all(users)
+    auto_db.commit()
+    for index, user in enumerate(users):
         config = _config(True)
         config["opportunity_preferences"] = {
             "symbols": [f"TEST{index}_{symbol}USDT" for symbol in range(10)],
@@ -576,7 +582,7 @@ def test_auto_worker_caps_aggregate_analysis_workload_per_cycle(auto_db, monkeyp
         }
         create_paper_session(
             auto_db,
-            user_id=931 if index % 2 == 0 else 932,
+            user_id=user.id,
             initial_equity="1000",
             config=config,
         )
