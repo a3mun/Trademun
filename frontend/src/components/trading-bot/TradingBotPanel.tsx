@@ -3097,7 +3097,7 @@ export function TradingBotPanel() {
                 ) : (
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                      {dashboardOpenPaperPositions.slice(0, 5).map((item) => (
+                      {dashboardOpenPaperPositions.slice(0, paperRiskSettings?.max_concurrent_positions ?? 5).map((item) => (
                         <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5">
                           <div className="flex items-center justify-between gap-1">
                             <span className="truncate font-mono text-[11px] font-bold text-white" dir="ltr">{item.symbol}</span>
