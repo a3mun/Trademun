@@ -146,4 +146,23 @@ set -e
 [[ "$status" -ne 0 && "$output" == *"Schema, migration, Compose, or Caddy change detected"* ]] || fail "schema gate: status=$status output=$output"
 pass "schema change gate"
 
+# Regression: archive validation must not pipe tar into grep -q under pipefail.
+ARCHIVE_ROOT="$(mktemp -d)"
+mkdir -p "$ARCHIVE_ROOT/data"
+printf 'APP_ENV=test\n' > "$ARCHIVE_ROOT/.env"
+for index in {1..20}; do
+  printf 'fixture %s\n' "$index" > "$ARCHIVE_ROOT/data/file-$index.txt"
+done
+tar -czf "$ARCHIVE_ROOT/runtime-env.tar.gz" -C "$ARCHIVE_ROOT" .env data
+tar -tzf "$ARCHIVE_ROOT/runtime-env.tar.gz" > "$ARCHIVE_ROOT/archive-entries.txt" ||
+  fail "runtime/env archive listing should succeed"
+grep -Eq '(^|/)\.env$' "$ARCHIVE_ROOT/archive-entries.txt" ||
+  fail "runtime/env archive should contain .env"
+grep -Fq 'ARCHIVE_ENTRIES=' "$SCRIPT_PATH" ||
+  fail "deployment script must materialize archive listing"
+grep -Fq 'runtime-env-entries.txt' "$SCRIPT_PATH" ||
+  fail "deployment script must validate .env from the listing file"
+rm -rf "$ARCHIVE_ROOT"
+pass "runtime/env archive validation avoids SIGPIPE"
+
 printf 'All safe deployment guard tests passed.\n'

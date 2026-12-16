@@ -159,7 +159,9 @@ docker compose exec -T postgres pg_restore --list < "$BACKUP_DIR/postgres.dump" 
 log "Creating protected runtime/env archive."
 tar --ignore-failed-read -czf "$BACKUP_DIR/runtime-env.tar.gz" .env Caddyfile data fonts 2>/dev/null
 [[ -s "$BACKUP_DIR/runtime-env.tar.gz" ]] || die "Runtime/env archive is empty."
-tar -tzf "$BACKUP_DIR/runtime-env.tar.gz" | grep -Eq '(^|/)\.env$' || die "Runtime/env archive does not contain .env."
+ARCHIVE_ENTRIES="$BACKUP_DIR/runtime-env-entries.txt"
+tar -tzf "$BACKUP_DIR/runtime-env.tar.gz" > "$ARCHIVE_ENTRIES" || die "Runtime/env archive listing failed."
+grep -Eq '(^|/)\.env$' "$ARCHIVE_ENTRIES" || die "Runtime/env archive does not contain .env."
 
 log "Creating and validating Git bundle."
 git bundle create "$BACKUP_DIR/repository.bundle" --all
