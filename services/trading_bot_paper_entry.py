@@ -454,6 +454,13 @@ def create_confirmed_paper_entry(
         candle_timestamp=current,
         entry_fill=entry_fill,
         entry_mode="automatic" if auto_entry else "manual",
+        cost_profile_snapshot={
+            "version": 1,
+            "fee_rate": str(fee_rate),
+            "exit_slippage_rate": str(exit_slippage_rate),
+            "captured_at": current.isoformat(),
+            "source": "confirmed_session_settings",
+        },
     )
     return {
         "created": bool(saved["processed"]),
