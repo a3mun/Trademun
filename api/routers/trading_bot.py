@@ -1207,6 +1207,15 @@ def get_paper_positions(
         )
         exit_reasons = [fill.reason for fill in position_fills if fill.reason != "entry"]
         close_reason = exit_reasons[-1] if row.status == "closed" and exit_reasons else None
+        opened_at_utc = row.opened_at
+        closed_at_utc = row.closed_at or datetime.now(timezone.utc)
+        if opened_at_utc is not None and opened_at_utc.tzinfo is None:
+            opened_at_utc = opened_at_utc.replace(tzinfo=timezone.utc)
+        if closed_at_utc.tzinfo is None:
+            closed_at_utc = closed_at_utc.replace(tzinfo=timezone.utc)
+        duration_seconds = max(0, int((closed_at_utc - opened_at_utc).total_seconds())) if opened_at_utc else None
+        duration_hours = (Decimal(duration_seconds) / Decimal("3600")) if duration_seconds is not None else None
+        renewal_periods_elapsed = int(duration_seconds // (8 * 3600)) if duration_seconds is not None else None
         positions.append({
             "id": row.id,
             "symbol": row.symbol,
@@ -1220,6 +1229,9 @@ def get_paper_positions(
             "paper_exit_slippage_rate": str((session_config.get("paper_execution_costs") or {}).get("exit_slippage_rate")) if isinstance(session_config.get("paper_execution_costs"), dict) and (session_config.get("paper_execution_costs") or {}).get("exit_slippage_rate") is not None else None,
             "opened_at": row.opened_at.isoformat() if row.opened_at else None,
             "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+            "duration_seconds": duration_seconds,
+            "duration_hours": format(duration_hours, ".2f") if duration_hours is not None else None,
+            "renewal_periods_elapsed": renewal_periods_elapsed,
             "entry_price": str(state.get("entry_price")) if state.get("entry_price") is not None else None,
             "exit_price": format(average_exit_price, "f") if average_exit_price is not None else None,
             "closed_quantity": format(closed_quantity, "f"),
