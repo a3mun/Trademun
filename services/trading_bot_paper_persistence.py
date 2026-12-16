@@ -153,6 +153,7 @@ def persist_paper_update(
     position_id: int | None = None, entry_fill: PaperFill | None = None,
     expected_updated_at: datetime | None = None,
     entry_mode: str | None = None,
+    cost_profile_snapshot: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Atomically persist one candle result; duplicate user/event keys are no-ops."""
     key = str(event_key).strip()
@@ -210,6 +211,20 @@ def persist_paper_update(
 
     now = datetime.now(timezone.utc)
     state = _position_payload(update.position)
+    # Keep immutable entry-time execution assumptions across every worker update.
+    if row is not None:
+        try:
+            previous_state = json.loads(row.state_json or "{}")
+        except (TypeError, json.JSONDecodeError):
+            raise PaperPersistenceError("position_state_json_invalid") from None
+        if isinstance(previous_state, dict):
+            for key in ("cost_profile_snapshot",):
+                if key in previous_state:
+                    state[key] = previous_state[key]
+    if cost_profile_snapshot is not None:
+        if not isinstance(cost_profile_snapshot, dict):
+            raise PaperPersistenceError("invalid_cost_profile_snapshot")
+        state["cost_profile_snapshot"] = cost_profile_snapshot
     state["last_candle_closed_at"] = candle_timestamp.isoformat()
     position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
     position_unrealized = _decimal(
