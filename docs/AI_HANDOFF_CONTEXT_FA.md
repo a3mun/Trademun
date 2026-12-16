@@ -76,7 +76,14 @@
 - ممنوع: `docker compose down --rmi all`، حذف Volume، `git reset --hard` روی سرور، پاک‌سازی runtime data، Deploy موازی یا Rollback دیتابیس بدون طرح.
 - بکاپ PostgreSQL و runtime/env باید پیش از تغییر ساخته و قابلیت خواندن/restore آن بررسی شود؛ Secretها هرگز وارد Git نشوند.
 
-## 8) Graphify؛ نقشه دانش زنده کد
+## 8) سیاست Cache و پهنای باند
+
+- Deploy عادی باید Docker layer cache را حفظ کند؛ اسکریپت جدید فقط با تغییر `Dockerfile` ریشه یا `requirements.txt` از `--no-cache` استفاده می‌کند.
+- Build فقط برای سرویس‌های تغییرکرده؛ پاک‌سازی خودکار Docker builder/image/system cache و Volume ممنوع.
+- Cache CDN/Arvan را بعد از هر Deploy سراسری Purge نکنید؛ فقط URLهای stale را پس از بررسی Headerها هدفمند پاک کنید. API خصوصی با `no-store` در Cache عمومی قرار نگیرد.
+- مصرف ۳۴/۱۰۰ گیگابایت ماهانه بدون گزارش تفکیکی علت مشخصی ندارد؛ سهم CDN/egress، Docker pulls، API/WebSocket و assetها باید جداگانه بررسی شود.
+
+## 9) Graphify؛ نقشه دانش زنده کد
 
 - ابزار نصب‌شده در پروژه **Graphify** است (پکیج `graphifyy`)، نه Grafana. Grafana k6 ابزار جداگانه تست بار است.
 - مهارت پروژه: `.codex/skills/graphify/SKILL.md`؛ دستورالعمل‌ها در `AGENTS.md`.
@@ -97,7 +104,7 @@
 - پوشه `graphify-out/` در `.gitignore` است؛ بنابراین خروجی کامل Graphify به‌طور خودکار داخل Git ذخیره نمی‌شود. Workflow گراف را به‌عنوان Artifact در GitHub Actions نگه می‌دارد (۹۰ روز). اجرای موفق PR #12: https://github.com/a3mun/Trademun/actions/runs/49659122011؛ Artifact حدود ۸۸۷ کیلوبایت و تاریخ انقضا ۲۰۲۷/۰۳/۱۵ دارد. مستندات معماری/تحویل در Git ماندگارند. برای نگهداری دائمی خروجی گراف، باید سیاست جداگانه نسخه‌بندی/آرشیو تصویب شود.
 - Graphify را روی Production server نصب یا اجرا نکنید؛ فقط محیط توسعه/CI.
 
-## 9) روش کار مورد انتظار از هر عامل هوش مصنوعی
+## 10) روش کار مورد انتظار از هر عامل هوش مصنوعی
 
 1. ابتدا `AGENTS.md` و این سند را بخوان؛ سپس Graphify را query کن (اگر graph موجود است).
 2. SHA و branch واقعی GitHub را بخوان؛ به خلاصه چت یا branch محلی قدیمی اعتماد نکن.
@@ -108,7 +115,7 @@
 7. ابتدا PR به `main`؛ Merge فقط پس از CI سبز و تأیید؛ Deploy Production فقط با مجوز جداگانه.
 8. هیچ Secret، داده شخصی کاربر یا محتوای `.env` را در مستندات/گزارش‌ها قرار نده.
 
-## 10) کار بعدی در شروع نشست بعد
+## 11) کار بعدی در شروع نشست بعد
 
 1. وضعیت PR #12 و CI آخرین SHA را بررسی کنید؛ اسکریپت Deploy را از نظر تست گاردها کامل کنید.
 2. تغییرات اختصاصی PR #10 را به‌صورت دقیق با محتوای `main` تطبیق دهید؛ بخش‌های تکراری squash‌شده را دوباره وارد نکنید.
