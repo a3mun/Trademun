@@ -51,7 +51,8 @@ def _strict_int(value: Any, field: str, *, minimum: int, maximum: int) -> int:
 
 
 def validate_paper_risk_settings(
-    settings: dict[str, Any], *, initial_equity: Any, require_risk_acknowledgement: bool = True
+    settings: dict[str, Any], *, initial_equity: Any, require_risk_acknowledgement: bool = True,
+    max_allowed_concurrent_positions: int = 5,
 ) -> dict[str, Any]:
     """Normalize user limits and reject values outside product policy."""
     if not isinstance(settings, dict):
@@ -93,7 +94,11 @@ def validate_paper_risk_settings(
     if not Decimal("0.5") <= daily_loss_pct <= Decimal("10"):
         raise PaperRiskError("daily_loss_limit_out_of_range")
 
-    concurrent = _strict_int(settings.get("max_concurrent_positions", 1), "max_concurrent_positions", minimum=1, maximum=5)
+    concurrent = _strict_int(
+        settings.get("max_concurrent_positions", 1),
+        "max_concurrent_positions", minimum=1,
+        maximum=max(1, min(int(max_allowed_concurrent_positions), 10)),
+    )
     daily_trades = _strict_int(settings.get("max_daily_trades", 10), "max_daily_trades", minimum=1, maximum=20)
     if risk_pct * Decimal(concurrent) > daily_loss_pct:
         raise PaperRiskError("aggregate_open_risk_exceeds_daily_loss_limit")
@@ -138,6 +143,7 @@ def calculate_paper_position_size(
     leverage: Any,
     allocation_equity: Any | None = None,
     committed_margin: Any = "0",
+    max_allowed_concurrent_positions: int = 5,
 ) -> dict[str, Any]:
     """Return a risk-capped sizing preview; no trade or reservation is created.
 
