@@ -386,8 +386,8 @@ def process_open_paper_positions(
                     occurred_at=current,
                 )
                 logger.warning(
-                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error=%s)",
-                    paper_session.id, row.id, type(exc).__name__,
+                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s)",
+                    paper_session.id, row.id, str(exc)[:80],
                 )
             except (PaperPersistenceError, ValueError) as exc:
                 stats["errors"] += 1
@@ -408,8 +408,8 @@ def process_open_paper_positions(
                     occurred_at=current,
                 )
                 logger.warning(
-                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error=%s)",
-                    paper_session.id, row.id, type(exc).__name__,
+                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s)",
+                    paper_session.id, row.id, str(exc)[:80],
                 )
             except Exception as exc:
                 stats["errors"] += 1
