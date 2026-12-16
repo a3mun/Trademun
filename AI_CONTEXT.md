@@ -73,6 +73,14 @@ PR #10 includes unique incremental changes to shared PostgreSQL analysis cache, 
 - Schema/migration, Compose, Dockerfile, Caddy, network and volume changes need a separate plan and verified backup.
 - Never run `docker compose down --rmi all`, remove volumes, `git reset --hard` on production, purge runtime data, run parallel deploys, or roll back a database without a plan.
 
+## Cache and bandwidth policy
+
+- Normal deployments preserve Docker layer cache. The guarded deploy script uses `--no-cache` only when the root `Dockerfile` or `requirements.txt` changes.
+- Build only changed services; API and Scheduler share one backend image.
+- Never prune Docker builder/image/system caches or volumes automatically after deployment.
+- Do not globally purge Arvan/CDN caches on every release. Keep hashed static assets cacheable; selectively purge only stale affected URLs. Private API responses remain `no-store`.
+- The reported 34/100 GB monthly traffic needs provider-side breakdown (CDN/egress, Docker pulls, API/WebSocket, static assets) before attributing it to deployments.
+
 ## Graphify knowledge map
 
 - The project-installed tool is **Graphify** (`graphifyy`); Grafana k6 is a separate load-testing tool.
