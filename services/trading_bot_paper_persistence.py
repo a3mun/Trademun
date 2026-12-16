@@ -68,6 +68,7 @@ def _position_payload(position: PaperPosition) -> dict[str, Any]:
         "closed": bool(position.closed),
         "executed_take_profits": list(position.executed_take_profits),
         "margin_usdt": str(position.margin_usdt),
+        "initial_margin_usdt": str(position.initial_margin_usdt or position.margin_usdt),
         "leverage": str(position.leverage),
         "risk_profile": position.risk_profile,
         "move_stop_to_breakeven_after_tp1": position.move_stop_to_breakeven_after_tp1,
@@ -399,6 +400,16 @@ def load_user_paper_position(
             closed=_strict_bool(payload, "closed"),
             executed_take_profits=_strict_indices(payload),
             margin_usdt=Decimal(payload.get("margin_usdt", "0")),
+            initial_margin_usdt=Decimal(
+                payload.get(
+                    "initial_margin_usdt",
+                    str(
+                        Decimal(payload.get("quantity", "0"))
+                        * Decimal(payload.get("entry_price", "0"))
+                        / Decimal(payload.get("leverage", "1"))
+                    ) if Decimal(payload.get("leverage", "1")) > 0 else "0",
+                )
+            ),
             leverage=Decimal(payload.get("leverage", "1")),
             risk_profile=str(payload.get("risk_profile", "conservative")),
             move_stop_to_breakeven_after_tp1=_strict_bool(payload, "move_stop_to_breakeven_after_tp1"),
