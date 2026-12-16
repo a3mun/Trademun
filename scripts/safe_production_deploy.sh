@@ -161,7 +161,7 @@ tar --ignore-failed-read -czf "$BACKUP_DIR/runtime-env.tar.gz" .env Caddyfile da
 [[ -s "$BACKUP_DIR/runtime-env.tar.gz" ]] || die "Runtime/env archive is empty."
 ARCHIVE_ENTRIES="$BACKUP_DIR/runtime-env-entries.txt"
 tar -tzf "$BACKUP_DIR/runtime-env.tar.gz" > "$ARCHIVE_ENTRIES" || die "Runtime/env archive listing failed."
-grep -Eq '(^|/)\.env
+grep -Eq '(^|/)\\.env$' "$ARCHIVE_ENTRIES" || die "Runtime/env archive does not contain .env."
 
 log "Creating and validating Git bundle."
 git bundle create "$BACKUP_DIR/repository.bundle" --all
