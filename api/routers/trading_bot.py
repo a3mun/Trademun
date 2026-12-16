@@ -803,7 +803,7 @@ class PaperRiskSettingsRequest(BaseModel):
     max_margin_per_trade_mode: Literal["percentage", "fixed"] | None = None
     risk_per_trade_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
     max_daily_loss_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
-    max_concurrent_positions: int = Field(ge=1, le=5)
+    max_concurrent_positions: int = Field(ge=1, le=10)
     max_daily_trades: int = Field(ge=1, le=20)
     max_leverage: int = Field(ge=1, le=10)
     risk_acknowledged: bool = False
@@ -2062,10 +2062,14 @@ def get_paper_risk_settings(
             legacy_positions = saved.get("max_concurrent_positions")
             legacy_daily_trades = saved.get("max_daily_trades")
             if isinstance(legacy_positions, int) and not isinstance(legacy_positions, bool):
-                saved["max_concurrent_positions"] = min(legacy_positions, 5)
+                saved["max_concurrent_positions"] = min(legacy_positions, 10 if user.is_admin else 5)
             if isinstance(legacy_daily_trades, int) and not isinstance(legacy_daily_trades, bool):
                 saved["max_daily_trades"] = min(legacy_daily_trades, 20)
-        normalized = validate_paper_risk_settings(saved, initial_equity=row.initial_equity, require_risk_acknowledgement=False)
+        normalized = validate_paper_risk_settings(
+            saved, initial_equity=row.initial_equity,
+            require_risk_acknowledgement=False,
+            max_allowed_concurrent_positions=10 if user.is_admin else 5,
+        )
         if persisted:
             normalized_config = {
                 key: value for key, value in normalized.items()
@@ -2108,7 +2112,10 @@ def update_paper_risk_settings(
     if row is None:
         raise HTTPException(status_code=409, detail="active_paper_session_required")
     try:
-        settings = validate_paper_risk_settings(body.model_dump(), initial_equity=row.initial_equity)
+        settings = validate_paper_risk_settings(
+            body.model_dump(), initial_equity=row.initial_equity,
+            max_allowed_concurrent_positions=10 if user.is_admin else 5,
+        )
         config = json.loads(row.config_json or "{}")
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
@@ -2352,7 +2359,10 @@ def update_paper_auto_entry(
             ):
                 raise HTTPException(status_code=409, detail="paper_execution_cost_profile_required")
             try:
-                validate_paper_risk_settings(risk, initial_equity=row.initial_equity)
+                validate_paper_risk_settings(
+                    risk, initial_equity=row.initial_equity,
+                    max_allowed_concurrent_positions=10 if user.is_admin else 5,
+                )
                 normalized_costs = validate_paper_execution_costs(
                     fee_rate=costs.get("fee_rate"),
                     exit_slippage_rate=costs.get("exit_slippage_rate"),
