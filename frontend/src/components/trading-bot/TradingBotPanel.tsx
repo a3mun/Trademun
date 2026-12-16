@@ -2141,7 +2141,7 @@ export function TradingBotPanel() {
               { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.spot_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
               { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
               { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length),  note: "موقعیت تعهدی" },
-              { label: "سود/زیان باز", value: !connection?.connected || walletLoading ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "برآورد نوبیتکس" },
+              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "فقط موقعیت‌های USDT" },
             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
               <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" && item.label !== "موقعیت‌های باز" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
@@ -2225,7 +2225,7 @@ export function TradingBotPanel() {
              <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز خارج از ربات <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length} موقعیت تعهدی</span></summary>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><p className="mb-2 text-[11px] font-semibold text-slate-300">تعهدی · {positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).length} موقعیت باز</p>
-                {positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).length ? <div className="space-y-2">{positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).slice(0,4).map((item) => <div key={item.id} className="rounded-lg border border-white/[0.06] bg-[#07131c] p-2"><div className="flex justify-between gap-2"><b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b><span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "text-rose-300" : "text-emerald-300"}>{item.side}</span></div><p className="mt-1 text-[10px] text-slate-400">وثیقه: <span className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</span> · اهرم: <span className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</span></p><p className={`mt-1 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL,4)} USDT</p></div>)}</div> : <p className="rounded-lg bg-[#07131c] p-2 text-[11px] text-slate-500">موقعیت تعهدی بازی دریافت نشد.</p>}
+                {positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).length ? <div className="space-y-2">{positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).slice(0,4).map((item) => <div key={item.id} className="rounded-lg border border-white/[0.06] bg-[#07131c] p-2"><div className="flex justify-between gap-2"><b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b><span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "text-rose-300" : "text-emerald-300"}>{item.side}</span></div><p className="mt-1 text-[10px] text-slate-400">وثیقه: <span className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</span> · اهرم: <span className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</span></p><p className={`mt-1 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL,4)} {String(item.dstCurrency || "").toUpperCase()}</p></div>)}</div> : <p className="rounded-lg bg-[#07131c] p-2 text-[11px] text-slate-500">موقعیت تعهدی بازی دریافت نشد.</p>}
               </div>
               <div><p className="mb-2 text-[11px] font-semibold text-slate-300">اسپات · دارایی‌های نگهداری‌شده</p>{groupedWallets.spot.filter((item) => Number(item.total_balance ?? 0) > 0).length ? <div className="space-y-1.5">{groupedWallets.spot.filter((item) => Number(item.total_balance ?? 0) > 0).slice(0,5).map((item) => <div key={item.currency} className="flex items-center justify-between gap-2 rounded-lg bg-[#07131c] px-2.5 py-2"><b className="font-mono text-xs text-white" dir="ltr">{item.currency}</b><span className="font-mono text-xs text-slate-300" dir="ltr">{displayAmount(item.display_total_balance ?? item.total_balance, item.currency === "RLS" ? 0 : 6)}</span></div>)}</div> : <p className="rounded-lg bg-[#07131c] p-2 text-[11px] text-slate-500">دارایی اسپات فعالی دریافت نشد.</p>}</div>
             </div>
@@ -2543,20 +2543,20 @@ export function TradingBotPanel() {
                         <span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "rounded-md bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300" : "rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300"}>{["short", "sell"].includes(String(item.side).toLowerCase()) ? "فروش" : "خرید"}</span>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">وثیقه <b className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</b></p>
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">وثیقه <b className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"} {String(item.dstCurrency || "").toUpperCase()}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت بازار <b className="font-mono text-slate-200" dir="ltr">{item.markPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
                       </div>
-                      <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} USDT <span className="mr-1 text-[10px] font-medium text-slate-400">{item.unrealizedPNLPercent ? `(${displayPnl(item.unrealizedPNLPercent, 2)}%)` : ""}</span></p>
+                      <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} {String(item.dstCurrency || "").toUpperCase()} <span className="mr-1 text-[10px] font-medium text-slate-400">{item.unrealizedPNLPercent ? `(${displayPnl(item.unrealizedPNLPercent, 2)}%)` : ""}</span></p>
                       <details className="mt-2 rounded-lg border border-white/[0.06] px-2.5 py-2">
                         <summary className="cursor-pointer text-[10px] text-slate-400">زمان و هزینه تمدید</summary>
                         <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-slate-400">
                           <p>شروع: <b className="font-mono text-slate-200" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</b></p>
                           <p>انقضا: <b className="font-mono text-slate-200" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</b></p>
-                          <p>هزینه تمدید: <b className="font-mono text-slate-200" dir="ltr">{item.extensionFee ?? "—"}</b></p>
+                          <p>هزینه تمدید: <b className="font-mono text-slate-200" dir="ltr">{item.extensionFee ?? "—"} {String(item.dstCurrency || "").toUpperCase()}</b></p>
                         </div>
                       </details>
                     </article>
@@ -2592,17 +2592,17 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.id}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</td>
                           <td className="whitespace-nowrap px-3 py-3">{["short", "sell"].includes(String(item.side).toLowerCase()) ? "فروش" : "خرید"}</td>
-                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.collateral ?? "—"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.collateral ?? "—"} {String(item.dstCurrency || "").toUpperCase()}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.liquidationPrice ?? "—"}</td>
-                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">{displayPnl(item.unrealizedPNL, 4)} USDT</td>
+                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">{displayPnl(item.unrealizedPNL, 4)} {String(item.dstCurrency || "").toUpperCase()}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.unrealizedPNLPercent ? displayPnl(item.unrealizedPNLPercent, 2) + "%" : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entryPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.markPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.marginRatio ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
-                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.extensionFee ?? "—"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.extensionFee ?? "—"} {String(item.dstCurrency || "").toUpperCase()}</td>
                         </tr>
                       ))}
                     </tbody>
