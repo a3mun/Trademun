@@ -120,7 +120,9 @@ def get_closed_nobitex_candles_since(
             raise PaperMarketDataError("timezone_aware_candle_timestamp_required")
         opened = opened.astimezone(timezone.utc)
         closed_at = opened + timedelta(seconds=interval)
-        if closed_at <= watermark or closed_at > current:
+        # Never replay the candle that was already in progress at entry: its
+        # high/low may have occurred before the position existed.
+        if opened < expected_open or closed_at > current:
             continue
         values = {
             name: _decimal_string(row[name], name, positive=(name != "volume"))
