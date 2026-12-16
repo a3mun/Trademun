@@ -110,6 +110,9 @@ type PaperPositionRow = {
   paper_exit_slippage_rate?: string | null;
   opened_at?: string | null;
   closed_at?: string | null;
+  duration_seconds?: number | null;
+  duration_hours?: string | null;
+  renewal_periods_elapsed?: number | null;
   entry_price?: string | null;
   exit_price?: string | null;
   closed_quantity?: string | null;
@@ -3048,6 +3051,7 @@ export function TradingBotPanel() {
                           <tr>
                             {([
                               ["id", "شماره معامله"], ["symbol", "نماد"], ["opened_at", "تاریخ و زمان ورود"],
+                              ["duration_hours", "مدت معامله (ساعت)"], ["renewal_periods_elapsed", "دوره‌های ۸ساعته سپری‌شده"],
                               ["closed_at", "تاریخ و زمان خروج"], ["side", "جهت"], ["entry_price", "قیمت ورود"],
                               ["exit_price", "میانگین قیمت خروج"], ["leverage", "اهرم"],
                               ["net_equity_pnl", "سود/زیان خالص نهایی"], ["closed_quantity", "حجم بسته"],
@@ -3077,6 +3081,8 @@ export function TradingBotPanel() {
                                 <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">#{item.id}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.opened_at)}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.duration_hours ?? "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.renewal_periods_elapsed ?? "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.closed_at)}</td>
                                 <td className="whitespace-nowrap px-3 py-3">{item.side === "long" ? "خرید" : "فروش"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
