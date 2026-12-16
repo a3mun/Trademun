@@ -123,7 +123,8 @@ def _safe_wallet_value(value: Any) -> str | None:
     if value is None:
         return None
     try:
-        number = Decimal(str(value))
+        normalized = str(value).strip().replace("−", "-").replace("–", "-").replace("—", "-")
+        number = Decimal(normalized)
     except (InvalidOperation, TypeError, ValueError):
         return None
     if not number.is_finite():
