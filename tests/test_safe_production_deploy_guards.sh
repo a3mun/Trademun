@@ -143,7 +143,7 @@ set +e
 output="$(env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" bash "$SCRIPT_PATH" --check "$TARGET" 2>&1)"
 status=$?
 set -e
-[[ "$status" -ne 0 && "$output" == *"Schema, migration, Compose, or Caddy change detected"* ]] || fail "schema gate"
+[[ "$status" -ne 0 && "$output" == *"Schema, migration, Compose, or Caddy change detected"* ]] || fail "schema gate: status=$status output=$output"
 pass "schema change gate"
 
 printf 'All safe deployment guard tests passed.\n'
