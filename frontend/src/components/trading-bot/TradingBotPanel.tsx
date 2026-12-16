@@ -3050,7 +3050,7 @@ export function TradingBotPanel() {
                     </div>
                   </div>
                 )
-              ) : (
+              ) : true ? (
                 dashboardOpenPaperPositions.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">در حال حاضر موقعیت باز دمو ندارید.</p>
                 ) : (
