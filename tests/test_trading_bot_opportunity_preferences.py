@@ -42,11 +42,11 @@ def test_market_universe_requires_active_listed_margin_market_and_analyzer_mappi
     assert next(row for row in available if row["symbol"] == "XAUTUSDT")["ticker"] == "XAUT-USD"
 
 
-def test_default_preferences_include_tether_gold_and_requested_timeframes():
+def test_default_preferences_use_six_core_markets_and_primary_timeframes():
     prefs = default_opportunity_preferences(rows(*DEFAULT_SYMBOLS))
     assert prefs["symbols"] == list(DEFAULT_SYMBOLS)
-    assert "XAUTUSDT" in prefs["symbols"]
-    assert prefs["timeframes"] == ["۳۰ دقیقه", "۱ ساعت", "روزانه"]
+    assert "XAUTUSDT" not in prefs["symbols"]
+    assert prefs["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
     assert prefs["direction"] == "both"
     assert prefs["analysis_risk_profile"] == "aggressive"
     assert prefs["strategy"] == "swing"
@@ -75,8 +75,8 @@ def test_user_can_select_one_to_ten_symbols_and_up_to_three_timeframes():
     assert selected["execution_authorized"] is False
 
     ten_symbols = validate_opportunity_preferences({
-        "symbols": [*DEFAULT_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT"],
-        "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+        "symbols": [*DEFAULT_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT"],
+        "timeframes": ["۱۵ دقیقه", "۱ ساعت", "روزانه"],
         "direction": "both",
         "analysis_risk_profile": "aggressive",
     }, available_symbols=available)
@@ -94,7 +94,7 @@ def test_preferences_reject_out_of_range_symbols_timeframes_and_profiles():
     }
     invalid = [
         {**base, "symbols": []},
-        {**base, "symbols": [*DEFAULT_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]},
+        {**base, "symbols": [*DEFAULT_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"]},
         {**base, "symbols": ["NOTREALUSDT"]},
         {**base, "symbols": ["TONUSDT"]},
         {**base, "timeframes": []},
