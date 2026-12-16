@@ -689,7 +689,7 @@ export function TradingBotPanel() {
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperExportLoading, setPaperExportLoading] = useState(false);
   const [paperClosedPage, setPaperClosedPage] = useState(0);
-  const [paperClosedSort, setPaperClosedSort] = useState<{ key: "symbol" | "opened_at" | "closed_at" | "side" | "entry_price" | "exit_price" | "leverage" | "net_equity_pnl" | "realized_pnl" | "remaining_quantity" | "closed_quantity" | "fill_fees_verified" | "paper_fee_rate" | "paper_exit_slippage_rate" | "stop_loss" | "take_profits" | "last_updated_at" | "entry_mode"; direction: "asc" | "desc" }>({ key: "closed_at", direction: "desc" });
+  const [paperClosedSort, setPaperClosedSort] = useState<{ key: "symbol" | "opened_at" | "closed_at" | "side" | "net_equity_pnl" | "realized_pnl" | "last_updated_at"; direction: "asc" | "desc" }>({ key: "closed_at", direction: "desc" });
   const [paperPositionCounts, setPaperPositionCounts] = useState<PaperPositionCounts>({ open: 0, closed: 0, total: 0 });
   const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
   const [newOpportunityAlert, setNewOpportunityAlert] = useState<string | null>(null);
@@ -1355,15 +1355,27 @@ export function TradingBotPanel() {
     if (!token || !paperSessionId) return;
     if (!silent) setPaperPositionsLoading(true);
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=200&offset=0`, { headers: authHeaders, cache: "no-store" });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(errorText(payload.detail));
-      setPaperPositions(Array.isArray(payload.positions) ? payload.positions : []);
-      if (payload.counts && typeof payload.counts === "object") {
+      const sortKey = paperClosedSort.key === "last_updated_at" ? "updated_at" : paperClosedSort.key;
+      const base = `${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=10`;
+      const [openResponse, closedResponse] = await Promise.all([
+        fetch(`${base}&status_filter=open&offset=0&sort_by=updated_at&sort_direction=desc`, { headers: authHeaders, cache: "no-store" }),
+        fetch(`${base}&status_filter=closed&offset=${paperClosedPage * 10}&sort_by=${sortKey}&sort_direction=${paperClosedSort.direction}`, { headers: authHeaders, cache: "no-store" }),
+      ]);
+      const [openPayload, closedPayload] = await Promise.all([
+        openResponse.json().catch(() => ({})),
+        closedResponse.json().catch(() => ({})),
+      ]);
+      if (!openResponse.ok) throw new Error(errorText(openPayload.detail));
+      if (!closedResponse.ok) throw new Error(errorText(closedPayload.detail));
+      const openRows = Array.isArray(openPayload.positions) ? openPayload.positions : [];
+      const closedRows = Array.isArray(closedPayload.positions) ? closedPayload.positions : [];
+      setPaperPositions([...openRows, ...closedRows]);
+      const counts = closedPayload.counts ?? openPayload.counts;
+      if (counts && typeof counts === "object") {
         setPaperPositionCounts({
-          open: Math.max(0, Number(payload.counts.open) || 0),
-          closed: Math.max(0, Number(payload.counts.closed) || 0),
-          total: Math.max(0, Number(payload.counts.total) || 0),
+          open: Math.max(0, Number(counts.open) || 0),
+          closed: Math.max(0, Number(counts.closed) || 0),
+          total: Math.max(0, Number(counts.total) || 0),
         });
       }
     } catch (err) {
@@ -1371,7 +1383,7 @@ export function TradingBotPanel() {
     } finally {
       if (!silent) setPaperPositionsLoading(false);
     }
-  }, [token, authHeaders, paperSessionId]);
+  }, [token, authHeaders, paperSessionId, paperClosedPage, paperClosedSort]);
 
   const loadPaperEvents = useCallback(async () => {
     if (!token || !paperSessionId) return;
@@ -1902,29 +1914,7 @@ export function TradingBotPanel() {
   const displayedPaperPositions = activeBotView === "reports"
     ? paperPositions.filter((item) => item.status === "closed")
     : dashboardOpenPaperPositions;
-  const sortedClosedPaperPositions = useMemo(() => {
-    const rows = paperPositions.filter((item) => item.status === "closed");
-    const { key, direction } = paperClosedSort;
-    return [...rows].sort((a, b) => {
-      const left = a[key];
-      const right = b[key];
-      let comparison = 0;
-      if (key === "symbol" || key === "side" || key === "entry_mode") {
-        comparison = String(left ?? "").localeCompare(String(right ?? ""));
-      } else if (key.endsWith("_at")) {
-        comparison = String(left ?? "").localeCompare(String(right ?? ""));
-      } else {
-        const leftNumber = Number(left);
-        const rightNumber = Number(right);
-        comparison = (Number.isFinite(leftNumber) ? leftNumber : Number.NEGATIVE_INFINITY)
-          - (Number.isFinite(rightNumber) ? rightNumber : Number.NEGATIVE_INFINITY);
-      }
-      return direction === "asc" ? comparison : -comparison;
-    });
-  }, [paperPositions, paperClosedSort]);
-  const pagedClosedPaperPositions = sortedClosedPaperPositions.slice(
-    paperClosedPage * 10, paperClosedPage * 10 + 10
-  );
+  const pagedClosedPaperPositions = paperPositions.filter((item) => item.status === "closed");
   const setClosedSort = (key: typeof paperClosedSort.key) => {
     setPaperClosedSort((current) => ({
       key,
@@ -3048,9 +3038,11 @@ export function TradingBotPanel() {
                               ["last_updated_at", "آخرین به‌روزرسانی"], ["entry_mode", "نوع ورود"],
                             ] as const).map(([key, label]) => (
                               <th key={key} className="whitespace-nowrap border-b border-white/[0.07] px-3 py-3 font-semibold">
-                                <button type="button" onClick={() => setClosedSort(key)} className="inline-flex items-center gap-1 hover:text-white">
-                                  {label}{paperClosedSort.key === key ? (paperClosedSort.direction === "asc" ? " ↑" : " ↓") : ""}
-                                </button>
+                                {(["symbol", "opened_at", "closed_at", "side", "net_equity_pnl", "realized_pnl"].includes(key) || key === "last_updated_at") ? (
+                                  <button type="button" onClick={() => setClosedSort(key as typeof paperClosedSort.key)} className="inline-flex items-center gap-1 hover:text-white">
+                                    {label}{paperClosedSort.key === key ? (paperClosedSort.direction === "asc" ? " ↑" : " ↓") : ""}
+                                  </button>
+                                ) : label}
                               </th>
                             ))}
                           </tr>
@@ -3091,10 +3083,10 @@ export function TradingBotPanel() {
                       </table>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                      <span>صفحه {paperClosedPage + 1} از {Math.max(1, Math.ceil(Math.min(paperPositionCounts.closed, 200) / 10))} · نمایش حداکثر 200 سابقه اخیر از {paperPositionCounts.closed} موقعیت بسته‌شده</span>
+                      <span>صفحه {paperClosedPage + 1} از {Math.max(1, Math.ceil(paperPositionCounts.closed / 10))} · نمایش {pagedClosedPaperPositions.length} مورد از {paperPositionCounts.closed} موقعیت بسته‌شده</span>
                       <div className="flex items-center gap-2">
                         <Button type="button" size="sm" variant="outline" disabled={paperClosedPage === 0} onClick={() => setPaperClosedPage((page) => Math.max(0, page - 1))} className="h-8 border-white/10 text-xs text-white">قبلی</Button>
-                        <Button type="button" size="sm" variant="outline" disabled={(paperClosedPage + 1) * 10 >= Math.min(paperPositionCounts.closed, 200)} onClick={() => setPaperClosedPage((page) => page + 1)} className="h-8 border-white/10 text-xs text-white">بعدی</Button>
+                        <Button type="button" size="sm" variant="outline" disabled={(paperClosedPage + 1) * 10 >= paperPositionCounts.closed} onClick={() => setPaperClosedPage((page) => page + 1)} className="h-8 border-white/10 text-xs text-white">بعدی</Button>
                       </div>
                     </div>
                   </div>
