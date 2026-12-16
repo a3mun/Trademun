@@ -54,9 +54,9 @@
 
 ## Branches and open PRs at handoff
 
-The last observed repository snapshot had 8 branches (main + 7 secondary). PR #12 contains the guarded deployment workflow. PR #10 is a Draft shared-scan/cache and demo-UX change based on the old `feature/trading-bot-nobitex-v1` branch.
+The last observed repository snapshot had 8 branches (main + 7 secondary). PR #12 contains the guarded deployment workflow. PR #10, an old shared-scan/cache and demo-UX change, has been closed without merging; its code is not part of `main`.
 
-PR #10 includes unique incremental changes to shared PostgreSQL analysis cache, scan/profile behavior, market catalog, paper workers, docs and tests. Do not delete its head/base or close it before reviewing its unique diff against `main`. A naive branch comparison shows a large historical delta because the previous release was squash-merged; do not blindly merge it.
+Do not port or cherry-pick the abandoned PR #10 implementation. Its potentially useful requirements (shared cache, TTL/invalidation, single-flight, scan correctness, worker concurrency, Paper accounting and load testing) are tracked for clean redesign in [Issue #14](https://github.com/a3mun/Trademun/issues/14). The old branches still exist and are scheduled for cleanup after PR #12 is finalized. Any future implementation starts from a fresh `feature/trading-bot-nobitex-v1` created from current `main`.
 
 Deferred for a future clean-branch review: [Issue #14](https://github.com/a3mun/Trademun/issues/14) tracks shared-cache correctness/TTL/invalidation, single-flight and provider load, 15m/1h scanner behavior, worker concurrency/idempotency, Paper cost/risk ledger, and multi-user load testing. None of the abandoned branch code is approved for direct merge/cherry-pick. Re-evaluate and redesign only after owner acceptance of the stable baseline, on a fresh `feature/trading-bot-nobitex-v1` created from current `main`. Paper-only and READ-only restrictions remain.
 
@@ -108,8 +108,8 @@ Deferred for a future clean-branch review: [Issue #14](https://github.com/a3mun/
 
 ## Next session checklist
 
-1. Check PR #12 latest SHA/workflows; finish isolated deploy-script guard tests.
-2. Review PR #10's unique delta against `main`; do not reintroduce squash-merged history.
+1. Check PR #12 latest SHA/workflows; finalize only after all checks pass.
+2. PR #10 is closed without merge; use Issue #14 as the future review brief, not its old code.
 3. Collect the owner's manual Production bot test results; do not deploy again yet.
-4. Delete secondary branches only after their unique commits are merged or explicitly discarded.
-5. Leave only `main`; create a fresh `feature/trading-bot-nobitex-v1` from current `main` when development resumes.
+4. Clean up secondary branches after PR #12 is finalized; keep `main`.
+5. Create a fresh `feature/trading-bot-nobitex-v1` from current `main` only when new bot development is approved to begin.
