@@ -1671,15 +1671,15 @@ export function TradingBotPanel() {
   }, [loadConnection, loadPaperSession]);
 
   useEffect(() => {
-    if (activeBotView === "reports" && paperSessionId) void loadPaperPositions();
-  }, [activeBotView, paperSessionId, loadPaperPositions]);
+    if (!paperSessionId) return;
+    void loadPaperPositions();
+  }, [paperSessionId, activeBotView, loadPaperPositions]);
 
   useEffect(() => {
     if (!paperSessionId) return;
     let cancelled = false;
     void Promise.resolve().then(() => {
       if (cancelled) return;
-      void loadPaperPositions();
       void loadPaperEvents();
       void loadPaperReport();
       void loadPaperRiskSettings();
@@ -1687,7 +1687,7 @@ export function TradingBotPanel() {
       void loadPaperDailyRisk();
     });
     return () => { cancelled = true; };
-  }, [paperSessionId, loadPaperPositions, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
+  }, [paperSessionId, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
 
   useEffect(() => {
     if (!paperSessionId || paperSession?.status !== "active") return;
