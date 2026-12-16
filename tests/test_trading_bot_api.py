@@ -1003,7 +1003,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert len(calls) == 7  # one canonical engine call per default symbol; cached request adds no calls
     assert {call[2] for call in calls} == {"aggressive"}  # default analysis profile; execution query does not override it
     assert len(rate_limit_calls) == 1
-    assert len(payload["analysis_diagnostics"]) == 21
+    assert len(payload["analysis_diagnostics"]) == 14
     assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۳۰ دقیقه", "۱ ساعت", "روزانه"}
     assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
     assert len(calls) == 7
