@@ -106,11 +106,14 @@ type PaperPositionRow = {
   realized_pnl: string;
   unrealized_pnl: string;
   net_equity_pnl: string;
+  paper_fee_rate?: string | null;
+  paper_exit_slippage_rate?: string | null;
   opened_at?: string | null;
   closed_at?: string | null;
   entry_price?: string | null;
   exit_price?: string | null;
   closed_quantity?: string | null;
+  quantity?: string | null;
   entry_fee_verified?: string | null;
   fill_fees_verified?: string | null;
   fill_count?: number;
