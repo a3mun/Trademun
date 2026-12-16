@@ -3050,6 +3050,63 @@ export function TradingBotPanel() {
                     </div>
                   </div>
                 )
+              ) : activeBotView !== "reports" ? (
+                dashboardOpenPaperPositions.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">در حال حاضر موقعیت باز دمو ندارید.</p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                      {dashboardOpenPaperPositions.slice(0, 5).map((item) => (
+                        <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="truncate font-mono text-[11px] font-bold text-white" dir="ltr">{item.symbol}</span>
+                            <span className={item.side === "long" ? "text-[10px] text-emerald-300" : "text-[10px] text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span>
+                          </div>
+                          <p className={`mt-2 truncate font-mono text-sm font-bold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">
+                            {displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT
+                          </p>
+                          <p className="mt-1 text-[10px] text-slate-500">{item.leverage ?? "—"}x · {item.timeframe}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
+                      <table className="w-full min-w-[900px] border-collapse text-right text-[11px]">
+                        <thead className="bg-[#0b1823] text-slate-400">
+                          <tr>
+                            <th className="px-3 py-3">نماد</th><th className="px-3 py-3">جهت</th>
+                            <th className="px-3 py-3">ورود</th><th className="px-3 py-3">قیمت لحظه‌ای</th>
+                            <th className="px-3 py-3">اهرم</th><th className="px-3 py-3">مارجین</th>
+                            <th className="px-3 py-3">حد ضرر</th><th className="px-3 py-3">سود/زیان تخمینی</th>
+                            <th className="px-3 py-3">آخرین قیمت</th><th className="px-3 py-3">عملیات</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dashboardOpenPaperPositions.map((item) => (
+                            <tr key={item.id} className="border-t border-white/[0.05] text-slate-200 hover:bg-white/[0.025]">
+                              <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
+                              <td className="whitespace-nowrap px-3 py-3">{item.side === "long" ? "خرید" : "فروش"}</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">
+                                <span className={pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}>{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 4)} USDT</span>
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.live_mark_at ? new Date(item.live_mark_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"}</td>
+                              <td className="whitespace-nowrap px-3 py-3">
+                                <Button type="button" size="sm" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[10px]">
+                                  {paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-[10px] leading-5 text-slate-500">سود/زیان زنده برآوردی است و فقط در صورت دریافت قیمت تازه نمایش داده می‌شود؛ مقدار ثبت‌شده در دفتر دمو مرجع حسابداری است.</p>
+                  </div>
+                )
               ) : displayedPaperPositions.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">
                   {activeBotView === "reports" ? "هنوز موقعیت بسته‌شده‌ای برای گزارش وجود ندارد." : "در حال حاضر موقعیت باز دمو ندارید."}
