@@ -408,6 +408,8 @@ def process_open_paper_positions(
             except (PaperPersistenceError, ValueError) as exc:
                 stats["errors"] += 1
                 db.rollback()
+                error_code = getattr(exc, "code", str(exc)[:80])
+                diagnostics = getattr(exc, "diagnostics", {})
                 _record_worker_event(
                     db,
                     user_id=paper_session.user_id,
@@ -419,13 +421,14 @@ def process_open_paper_positions(
                         "stage": "position_update",
                         "symbol": row.symbol,
                         "timeframe": row.timeframe,
-                        "error_code": str(exc)[:80],
+                        "error_code": str(error_code)[:80],
+                        "diagnostics": diagnostics if isinstance(diagnostics, dict) else {},
                     },
                     occurred_at=current,
                 )
                 logger.warning(
-                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s)",
-                    paper_session.id, row.id, str(exc)[:80],
+                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s, diagnostics=%s)",
+                    paper_session.id, row.id, str(error_code)[:80], diagnostics,
                 )
             except Exception as exc:
                 stats["errors"] += 1
