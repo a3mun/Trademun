@@ -437,15 +437,27 @@ def count_user_paper_positions(
 def list_user_paper_positions(
     db: Session, *, user_id: int, session_id: int,
     status: str | None = None, limit: int = 100, offset: int = 0,
+    sort_by: str = "updated_at", sort_direction: str = "desc",
 ) -> list[TradingBotPaperPosition]:
     bounded_limit = max(1, min(int(limit), 200))
     bounded_offset = max(0, min(int(offset), 1_000_000))
+    sort_columns = {
+        "updated_at": TradingBotPaperPosition.updated_at,
+        "opened_at": TradingBotPaperPosition.opened_at,
+        "closed_at": TradingBotPaperPosition.closed_at,
+        "symbol": TradingBotPaperPosition.symbol,
+        "side": TradingBotPaperPosition.side,
+        "realized_pnl": TradingBotPaperPosition.realized_pnl,
+        "net_equity_pnl": TradingBotPaperPosition.net_equity_pnl,
+    }
+    column = sort_columns.get(sort_by)
+    if column is None or sort_direction not in {"asc", "desc"}:
+        raise PaperPersistenceError("invalid_position_sort")
+    primary_order = column.asc() if sort_direction == "asc" else column.desc()
     query = _user_paper_positions_query(
         user_id=user_id, session_id=session_id, status=status
     )
     return db.exec(
-        query.order_by(
-            TradingBotPaperPosition.updated_at.desc(),
-            TradingBotPaperPosition.id.desc(),
-        ).offset(bounded_offset).limit(bounded_limit)
+        query.order_by(primary_order, TradingBotPaperPosition.id.desc())
+        .offset(bounded_offset).limit(bounded_limit)
     ).all()
