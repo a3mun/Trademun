@@ -11,6 +11,7 @@ on:
     paths:
       - "deploy.sh"
       - "scripts/safe_production_deploy.sh"
+      - "tests/test_safe_production_deploy_guards.sh"
       - ".github/workflows/deploy-script-validation.yml"
 
 permissions:
