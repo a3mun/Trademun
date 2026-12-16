@@ -374,7 +374,7 @@ def process_open_paper_positions(
                             "version": 1,
                             "fee_rate": str(fee_rate),
                             "exit_slippage_rate": str(exit_slippage),
-                            "captured_at": row.opened_at.isoformat(),
+                            "captured_at": current.isoformat(),
                             "source": "legacy_session_settings_fallback",
                         }
                     expires_at = row.opened_at.astimezone(timezone.utc) + timedelta(days=30)
