@@ -398,7 +398,7 @@ def process_open_paper_positions(
                     session_id=paper_session.id,
                     position_id=row.id,
                     event_type="worker_error",
-                    event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
                     payload={
                         "stage": "position_update",
                         "symbol": row.symbol,
@@ -420,7 +420,7 @@ def process_open_paper_positions(
                     session_id=paper_session.id,
                     position_id=row.id,
                     event_type="worker_error",
-                    event_key=f"paper-worker:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    event_key=f"paper-worker:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
                     payload={
                         "stage": "position_update",
                         "symbol": row.symbol,
