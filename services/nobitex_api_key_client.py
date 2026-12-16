@@ -240,7 +240,25 @@ class NobitexApiKeyClient:
         )
 
     def list_positions(self) -> dict[str, Any]:
-        return self.read("GET", "/positions/list", params={"status": "active"})
+        """Read all active margin positions across a bounded set of API pages."""
+        all_positions: list[dict[str, Any]] = []
+        last_payload: dict[str, Any] = {}
+        has_next = False
+        for page in range(1, 6):
+            payload = self.read(
+                "GET",
+                "/positions/list",
+                params={"status": "active", "page": page, "pageSize": 100},
+            )
+            rows = payload.get("positions")
+            if not isinstance(rows, list):
+                raise NobitexApiKeyError("invalid_position_list")
+            all_positions.extend(row for row in rows if isinstance(row, dict))
+            last_payload = payload
+            has_next = payload.get("hasNext") is True
+            if not has_next:
+                break
+        return {**last_payload, "positions": all_positions, "hasNext": has_next}
 
     def transfer_between_wallets(
         self,
