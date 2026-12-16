@@ -1201,6 +1201,8 @@ def get_paper_positions(
         average_exit_price = (
             exit_notional / closed_quantity if closed_quantity > 0 else None
         )
+        exit_reasons = [fill.reason for fill in position_fills if fill.reason != "entry"]
+        close_reason = exit_reasons[-1] if row.status == "closed" and exit_reasons else None
         positions.append({
             "id": row.id,
             "symbol": row.symbol,
@@ -1221,7 +1223,7 @@ def get_paper_positions(
             "fill_fees_verified": format(total_verified_fill_fees, "f"),
             "fill_count": len(position_fills),
             "entry_mode": entry_modes.get(row.id),
-            "last_updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            "close_reason": close_reason,
             "stop_loss": str(state.get("stop_loss")) if state.get("stop_loss") is not None else None,
             "quantity": str(state.get("quantity")) if state.get("quantity") is not None else None,
             "remaining_quantity": str(state.get("remaining_quantity")) if state.get("remaining_quantity") is not None else None,
@@ -1302,13 +1304,13 @@ def export_paper_positions_excel(
     sheet = workbook.active
     sheet.title = "Closed trades"
     headers = [
-        "نماد", "تایم‌فریم", "تاریخ ورود", "تاریخ خروج", "جهت",
+        "شماره معامله", "نماد", "تایم‌فریم", "تاریخ ورود", "تاریخ خروج", "جهت",
         "قیمت ورود", "میانگین قیمت خروج", "اهرم", "مارجین اولیه (USDT)", "مارجین باقی‌مانده (USDT)",
-        "سود/زیان خالص (USDT)", "سود قطعی (USDT)", "بازده نسبت به مارجین اولیه (%)",
+        "سود/زیان خالص نهایی (USDT)", "بازده نسبت به مارجین اولیه (%)",
         "حجم اولیه", "حجم بسته‌شده", "حجم باقی‌مانده",
         "کارمزد ثبت‌شده Fillها (USDT)", "نرخ کارمزد فرض‌شده (%)",
         "لغزش خروج فرض‌شده (%)", "حد ضرر", "اهداف سود",
-        "آخرین به‌روزرسانی", "نوع ورود", "تعداد Fill",
+        "دلیل بسته‌شدن", "نوع ورود", "تعداد Fill",
     ]
     sheet.append(headers)
     for cell in sheet[1]:
@@ -1316,7 +1318,7 @@ def export_paper_positions_excel(
         cell.fill = PatternFill("solid", fgColor="173047")
         cell.alignment = Alignment(horizontal="center", vertical="center")
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:X{max(1, len(rows) + 1)}"
+    sheet.auto_filter.ref = f"A1:W{max(1, len(rows) + 1)}"
     for item in rows:
         try:
             margin = Decimal(str(item.get("initial_margin_usdt") or item.get("margin_usdt") or "0"))
@@ -1331,6 +1333,7 @@ def export_paper_positions_excel(
             except (InvalidOperation, TypeError, ValueError):
                 return None
         sheet.append([
+            item.get("id"),
             item.get("symbol"),
             item.get("timeframe"),
             item.get("opened_at"),
@@ -1342,7 +1345,6 @@ def export_paper_positions_excel(
             numeric(item.get("initial_margin_usdt") or item.get("margin_usdt")),
             numeric(item.get("margin_usdt")),
             numeric(item.get("net_equity_pnl")),
-            numeric(item.get("realized_pnl")),
             float(pnl_pct) if pnl_pct is not None and pnl_pct.is_finite() else None,
             numeric(item.get("quantity")),
             numeric(item.get("closed_quantity")),
@@ -1352,7 +1354,7 @@ def export_paper_positions_excel(
             (numeric(item.get("paper_exit_slippage_rate")) * 100) if numeric(item.get("paper_exit_slippage_rate")) is not None else None,
             numeric(item.get("stop_loss")),
             " / ".join(str(value) for value in (item.get("take_profits") or [])),
-            item.get("last_updated_at"),
+            {"take_profit": "حد سود (TP)", "stop_loss": "حد ضرر (SL)", "manual_close": "بستن دستی", "expired": "پایان مهلت"}.get(item.get("close_reason"), "نامشخص"),
             "خودکار" if item.get("entry_mode") == "automatic" else (
                 "نیمه‌خودکار" if item.get("entry_mode") == "manual" else "نامشخص"
             ),
@@ -1361,7 +1363,7 @@ def export_paper_positions_excel(
     if truncated:
         sheet.append([])
         sheet.append([f"توجه: از {total} سابقه بسته‌شده، فقط {export_limit} مورد اخیر صادر شده است."])
-    widths = [16, 12, 24, 24, 12, 18, 18, 10, 16, 16, 20, 18, 22, 16, 16, 16, 24, 18, 18, 18, 30, 24, 16, 12]
+    widths = [12, 16, 12, 24, 24, 12, 18, 18, 10, 16, 16, 22, 22, 16, 16, 16, 24, 18, 18, 18, 30, 18, 16, 12]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[chr(64 + index)].width = width
     for row in sheet.iter_rows(min_row=2):
