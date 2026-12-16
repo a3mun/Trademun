@@ -3035,7 +3035,62 @@ export function TradingBotPanel() {
                   <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">هنوز موقعیت بسته‌شده‌ای برای گزارش وجود ندارد.</p>
                 ) : (
                   <div className="space-y-3">
-                    <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
+                    <div className="space-y-2 md:hidden">
+                      <div className="flex items-center gap-2">
+                        <label className="shrink-0 text-[10px] text-slate-400">مرتب‌سازی</label>
+                        <select value={paperClosedSort.key} onChange={(event) => setClosedSort(event.target.value as typeof paperClosedSort.key)} className="h-8 min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b1823] px-2 text-[10px] text-slate-200">
+                          <option value="closed_at">زمان خروج</option>
+                          <option value="opened_at">زمان ورود</option>
+                          <option value="symbol">نماد</option>
+                          <option value="side">جهت</option>
+                          <option value="net_equity_pnl">سود/زیان خالص</option>
+                        </select>
+                      </div>
+                      {pagedClosedPaperPositions.map((item) => {
+                        const margin = Number(item.initial_margin_usdt ?? item.margin_usdt);
+                        const pnl = Number(item.net_equity_pnl);
+                        const pnlPct = Number.isFinite(margin) && margin > 0 && Number.isFinite(pnl) ? (pnl / margin) * 100 : null;
+                        const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
+                        return (
+                          <article key={item.id} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol} <span className="text-slate-500">#{item.id}</span></p>
+                                <p className="mt-1 text-[10px] text-slate-400">{item.side === "long" ? "خرید" : "فروش"} · {fmtDate(item.closed_at)}</p>
+                              </div>
+                              <div className="shrink-0 text-left">
+                                <p className={`font-mono text-sm font-bold ${pnlToneClass(item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.net_equity_pnl, 3)} USDT</p>
+                                <p className="mt-0.5 text-[10px] text-slate-500" dir="ltr">{pnlPct === null ? "—" : `${displayAmount(String(pnlPct), 2)}% از مارجین`}</p>
+                              </div>
+                            </div>
+                            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+                              <div className="rounded-lg bg-black/15 p-2"><p className="text-slate-500">مدت معامله</p><p className="mt-1 font-mono text-slate-200" dir="ltr">{item.duration_hours ?? "—"} ساعت</p></div>
+                              <div className="rounded-lg bg-black/15 p-2"><p className="text-slate-500">دلیل خروج</p><p className="mt-1 text-slate-200">{item.close_reason === "take_profit" ? "حد سود" : item.close_reason === "stop_loss" ? "حد ضرر" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</p></div>
+                              <div className="rounded-lg bg-black/15 p-2"><p className="text-slate-500">ورود</p><p className="mt-1 font-mono text-slate-200" dir="ltr">{fmtDate(item.opened_at)}</p></div>
+                              <div className="rounded-lg bg-black/15 p-2"><p className="text-slate-500">خروج میانگین</p><p className="mt-1 font-mono text-slate-200" dir="ltr">{item.exit_price ? displayAmount(item.exit_price, 6) : "—"}</p></div>
+                            </div>
+                            <details className="mt-2 rounded-lg border border-white/[0.06] px-2.5 py-2">
+                              <summary className="cursor-pointer text-[10px] font-semibold text-slate-400">جزئیات معامله و هزینه‌ها</summary>
+                              <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+                                <p className="text-slate-500">قیمت ورود: <b className="font-mono text-slate-200" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</b></p>
+                                <p className="text-slate-500">اهرم: <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
+                                <p className="text-slate-500">حجم بسته: <b className="font-mono text-slate-200" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</b></p>
+                                <p className="text-slate-500">حجم باقی‌مانده: <b className="font-mono text-slate-200" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</b></p>
+                                <p className="text-slate-500">کارمزد شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "0"} USDT</b></p>
+                                <p className="text-slate-500">لغزش شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"} USDT</b></p>
+                                <p className="text-slate-500">کارمزد هر سمت: <b className="font-mono text-slate-200" dir="ltr">{item.paper_fee_rate ? displayAmount(String(Number(item.paper_fee_rate) * 100), 3) + "%" : "—"}</b></p>
+                                <p className="text-slate-500">لغزش خروج: <b className="font-mono text-slate-200" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</b></p>
+                                <p className="text-slate-500">حد ضرر: <b className="font-mono text-slate-200" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</b></p>
+                                <p className="text-slate-500">اهداف سود: <b className="font-mono text-slate-200" dir="ltr">{item.take_profits?.length ? item.take_profits.map((value) => displayAmount(value, 6)).join(" / ") : "—"}</b></p>
+                                <p className="text-slate-500">دوره‌های ۸ساعته: <b className="font-mono text-slate-200" dir="ltr">{item.renewal_periods_elapsed ?? "—"}</b></p>
+                                <p className="text-slate-500">نوع ورود: <b className="text-slate-200">{item.entry_mode === "automatic" ? "خودکار" : item.entry_mode === "manual" ? "نیمه‌خودکار" : "نامشخص"}</b></p>
+                              </div>
+                            </details>
+                          </article>
+                        );
+                      })}
+                    </div>
+                    <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
                       <table className="w-full min-w-[1120px] border-collapse text-right text-[11px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
@@ -3112,7 +3167,7 @@ export function TradingBotPanel() {
                   <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">در حال حاضر موقعیت باز دمو ندارید.</p>
                 ) : (
                   <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 md:hidden">
                       {dashboardOpenPaperPositions.slice(0, paperRiskSettings?.max_concurrent_positions ?? 5).map((item) => (
                         <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5">
                           <div className="flex items-center justify-between gap-1">
@@ -3133,7 +3188,7 @@ export function TradingBotPanel() {
                         </div>
                       ))}
                     </div>
-                    <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
+                    <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
                       <table className="w-full min-w-[900px] border-collapse text-right text-[11px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
