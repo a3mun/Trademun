@@ -1124,3 +1124,8 @@ def test_live_paper_pnl_uses_position_entry_cost_snapshot(monkeypatch):
     session.close()
     engine.dispose()
 
+def test_safe_wallet_value_normalizes_unicode_minus_for_negative_pnl():
+    assert trading_bot._safe_wallet_value("−576435") == "-576435"
+    assert trading_bot._safe_wallet_value("−0.09") == "-0.09"
+    assert trading_bot._safe_wallet_value("not-a-number") is None
+
