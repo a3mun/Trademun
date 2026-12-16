@@ -444,7 +444,7 @@ function errorText(detail: unknown): string {
     invalid_max_daily_loss_pct: "درصد حد زیان روزانه معتبر نیست.",
     invalid_max_leverage: "اهرم انتخاب‌شده معتبر نیست.",
     invalid_breakeven_stop_setting: "تنظیم انتقال حد ضرر معتبر نیست.",
-    concurrent_position_limit_out_of_range: "حداکثر معاملات باز باید بین 1 تا 5 باشد.",
+    concurrent_position_limit_out_of_range: "سقف موقعیت‌های باز برای حساب عادی حداکثر 5 و برای حساب مدیر حداکثر 10 است.",
     daily_trade_limit_out_of_range: "حداکثر ورود روزانه باید بین 1 تا 20 باشد.",
     trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک اختصاصی ربات لازم است.",
     trading_bot_addon_required: "اشتراک یک‌ماهه ربات برای حساب شما فعال نیست.",
@@ -2112,12 +2112,19 @@ export function TradingBotPanel() {
             </div>
             <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[10px]">
-            <span className="text-slate-400">موقعیت تعهدی باز</span>
-            <b className="font-mono text-white" dir="ltr">{positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length}</b>
-            <span className="mr-auto text-amber-200">فقط‌خواندنی · بدون ثبت سفارش</span>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه پنج‌گانه حساب اصلی">
+            {[
+              { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
+              { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.spot_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
+              { label: "موقعیت‌های باز", value: String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), note: "موقعیت تعهدی" },
+              { label: "وثیقه موقعیت‌های باز", value: displayAmount(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.collateral || 0), 0)), 3), note: "جمع وثیقه گزارش‌شده" },
+              { label: "سود/زیان باز", value: displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "برآورد نوبیتکس" },
+            ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
+              <p className="truncate text-[10px] text-slate-400">{item.label}</p>
+              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+              <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
+            </div>)}
           </div>
-          <p className="mt-2 text-[10px] text-slate-500">موجودی کیف‌پول تعهدی در کارت خلاصه وضعیت ربات نمایش داده می‌شود تا ارقام تکراری نباشند.</p>
           {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length > 0 ? (
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).slice(0, 2).map((item) => (
@@ -2489,12 +2496,13 @@ export function TradingBotPanel() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {[
               { label: "ارزش کل دارایی", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
               { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt, suffix: "USDT" },
               { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt, suffix: "USDT" },
               { label: "موقعیت‌های باز", value: String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "" },
+              { label: "سود/زیان باز", value: String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), suffix: "USDT" },
             ].map((item) => (
               <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
                 <p className="truncate text-[10px] text-slate-400">{item.label}</p>
@@ -2981,7 +2989,7 @@ export function TradingBotPanel() {
                     <span className="block text-[11px] text-slate-400">این تغییر پس از تأیید بسته‌شدن بازه زمانی مربوط به هدف اول انجام می‌شود تا ترتیب حرکت قیمت حدس زده نشود.</span>
                   </span>
                 </label>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] text-slate-400">{paperRiskDraftDirty ? "تغییرات ذخیره نشده‌اند." : "ریسک هر معامله 0.1 تا 2٪ · زیان روزانه 0.5 تا 10٪ · حداکثر 5 موقعیت هم‌زمان · حداکثر 20 ورود روزانه؛ بستن موقعیت از سهمیه ورود کم نمی‌کند. مجموع بودجه ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود."}</p><span className="text-[11px] text-slate-400">ذخیره از دکمه «ذخیره همه تنظیمات»</span></div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] text-slate-400">{paperRiskDraftDirty ? "تغییرات ذخیره نشده‌اند." : "ریسک هر معامله 0.1 تا 2٪ · زیان روزانه 0.5 تا 10٪ · حساب عادی حداکثر 5 و حساب مدیر حداکثر 10 موقعیت هم‌زمان · حداکثر 20 ورود روزانه؛ بستن موقعیت از سهمیه ورود کم نمی‌کند. مجموع بودجه ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود."}</p><span className="text-[11px] text-slate-400">ذخیره از دکمه «ذخیره همه تنظیمات»</span></div>
                 {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-xs"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">حجم اسمی موقعیت: <b className="font-mono tabular-nums text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">مارجین واقعی پیشنهادی: <b className="font-mono tabular-nums text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">زیان احتمالی تا حد ضرر: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
               </div>
             <div data-bot-section="costs" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
