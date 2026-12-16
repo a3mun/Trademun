@@ -1074,14 +1074,16 @@ def get_paper_positions(
     ).first()
     if owner_session is None:
         raise HTTPException(status_code=404, detail="paper_session_not_found")
-    total_count = count_user_paper_positions(
-        session, user_id=user.id, session_id=session_id, status=status_filter,
-    )
     open_count = count_user_paper_positions(
         session, user_id=user.id, session_id=session_id, status="open",
     )
     closed_count = count_user_paper_positions(
         session, user_id=user.id, session_id=session_id, status="closed",
+    )
+    total_count = (
+        open_count if status_filter == "open"
+        else closed_count if status_filter == "closed"
+        else open_count + closed_count
     )
     rows = list_user_paper_positions(
         session, user_id=user.id, session_id=session_id,
