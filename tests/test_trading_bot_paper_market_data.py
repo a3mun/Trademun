@@ -125,13 +125,16 @@ def test_catchup_fails_closed_when_first_missing_candle_is_outside_cache(monkeyp
         utc=True,
     )
     monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
-    with pytest.raises(market_data.PaperMarketDataError, match="paper_market_data_gap_detected"):
+    with pytest.raises(market_data.PaperMarketDataError, match="paper_market_data_gap_detected") as error:
         market_data.get_closed_nobitex_candles_since(
             "BTCUSDT",
             "5m",
             since=datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc),
             now=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
         )
+    assert error.value.code == "paper_market_data_gap_detected"
+    assert error.value.diagnostics["expected_first_open"] == "2026-12-11T10:00:00+00:00"
+    assert error.value.diagnostics["first_available_open"] == "2026-12-11T10:05:00+00:00"
 
 
 def test_catchup_starts_at_next_boundary_for_mid_candle_watermark(monkeypatch):
