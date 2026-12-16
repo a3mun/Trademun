@@ -1033,7 +1033,7 @@ export function TradingBotPanel() {
       setPaperExecutionCostDraft(costs ? {
         fee_pct: (Number(costs.fee_rate) * 100).toString(),
         exit_slippage_pct: (Number(costs.exit_slippage_rate) * 100).toString(),
-      } : { fee_pct: "0.1", exit_slippage_pct: "0.05" });
+      } : { fee_pct: "0.13", exit_slippage_pct: "0.05" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت فرض هزینه اجرا انجام نشد.");
     }
