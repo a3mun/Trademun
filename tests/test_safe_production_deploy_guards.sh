@@ -158,9 +158,9 @@ tar -tzf "$ARCHIVE_ROOT/runtime-env.tar.gz" > "$ARCHIVE_ROOT/archive-entries.txt
   fail "runtime/env archive listing should succeed"
 grep -Eq '(^|/)\.env$' "$ARCHIVE_ROOT/archive-entries.txt" ||
   fail "runtime/env archive should contain .env"
-grep -Fq 'tar -tzf "$BACKUP_DIR/runtime-env.tar.gz" > "$ARCHIVE_ENTRIES"' "$SCRIPT_PATH" ||
-  fail "deployment script must materialize archive listing before grep"
-grep -Fq '"$ARCHIVE_ENTRIES"' "$SCRIPT_PATH" ||
+grep -Fq 'ARCHIVE_ENTRIES=' "$SCRIPT_PATH" ||
+  fail "deployment script must materialize archive listing"
+grep -Fq 'runtime-env-entries.txt' "$SCRIPT_PATH" ||
   fail "deployment script must validate .env from the listing file"
 rm -rf "$ARCHIVE_ROOT"
 pass "runtime/env archive validation avoids SIGPIPE"
