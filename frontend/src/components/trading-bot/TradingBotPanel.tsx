@@ -2986,6 +2986,70 @@ export function TradingBotPanel() {
               </div>
               {paperPositionsLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" />
+              ) : activeBotView === "reports" ? (
+                paperPositionCounts.closed === 0 ? (
+                  <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">هنوز موقعیت بسته‌شده‌ای برای گزارش وجود ندارد.</p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
+                      <table className="w-full min-w-[1120px] border-collapse text-right text-[11px]">
+                        <thead className="bg-[#0b1823] text-slate-400">
+                          <tr>
+                            {([
+                              ["symbol", "نماد"], ["opened_at", "زمان ورود"], ["closed_at", "زمان خروج"],
+                              ["side", "جهت"], ["entry_price", "قیمت ورود"], ["exit_price", "قیمت خروج"],
+                              ["leverage", "اهرم"], ["net_equity_pnl", "سود/زیان خالص"],
+                              ["closed_quantity", "حجم بسته"], ["fill_fees_verified", "کارمزد ثبت‌شده"],
+                              ["stop_loss", "حد ضرر"], ["last_updated_at", "آخرین به‌روزرسانی"],
+                              ["entry_mode", "نوع ورود"],
+                            ] as const).map(([key, label]) => (
+                              <th key={key} className="whitespace-nowrap border-b border-white/[0.07] px-3 py-3 font-semibold">
+                                <button type="button" onClick={() => setClosedSort(key)} className="inline-flex items-center gap-1 hover:text-white">
+                                  {label}{paperClosedSort.key === key ? (paperClosedSort.direction === "asc" ? " ↑" : " ↓") : ""}
+                                </button>
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pagedClosedPaperPositions.map((item) => {
+                            const margin = Number(item.margin_usdt);
+                            const pnl = Number(item.net_equity_pnl);
+                            const pnlPct = Number.isFinite(margin) && margin > 0 && Number.isFinite(pnl) ? (pnl / margin) * 100 : null;
+                            const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
+                            return (
+                              <tr key={item.id} className="border-b border-white/[0.05] text-slate-200 last:border-0 hover:bg-white/[0.025]">
+                                <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.opened_at)}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.closed_at)}</td>
+                                <td className="whitespace-nowrap px-3 py-3">{item.side === "long" ? "خرید" : "فروش"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.exit_price ? displayAmount(item.exit_price, 6) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ? `${item.leverage}x` : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3">
+                                  <span className={pnlToneClass(item.net_equity_pnl)} dir="ltr">{displayPnl(item.net_equity_pnl, 4)} USDT</span>
+                                  <span className="mr-1 text-slate-500" dir="ltr">{pnlPct === null ? "—" : `${displayAmount(String(pnlPct), 2)}%`}</span>
+                                </td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.last_updated_at)}</td>
+                                <td className="whitespace-nowrap px-3 py-3">{item.entry_mode === "automatic" ? "خودکار" : item.entry_mode === "manual" ? "نیمه‌خودکار" : "نامشخص"}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                      <span>صفحه {paperClosedPage + 1} از {Math.max(1, Math.ceil(Math.min(paperPositionCounts.closed, 200) / 10))} · نمایش حداکثر 200 سابقه اخیر از {paperPositionCounts.closed} موقعیت بسته‌شده</span>
+                      <div className="flex items-center gap-2">
+                        <Button type="button" size="sm" variant="outline" disabled={paperClosedPage === 0} onClick={() => setPaperClosedPage((page) => Math.max(0, page - 1))} className="h-8 border-white/10 text-xs text-white">قبلی</Button>
+                        <Button type="button" size="sm" variant="outline" disabled={(paperClosedPage + 1) * 10 >= Math.min(paperPositionCounts.closed, 200)} onClick={() => setPaperClosedPage((page) => page + 1)} className="h-8 border-white/10 text-xs text-white">بعدی</Button>
+                      </div>
+                    </div>
+                  </div>
+                )
               ) : displayedPaperPositions.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">
                   {activeBotView === "reports" ? "هنوز موقعیت بسته‌شده‌ای برای گزارش وجود ندارد." : "در حال حاضر موقعیت باز دمو ندارید."}
