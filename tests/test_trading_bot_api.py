@@ -1004,7 +1004,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert {call[2] for call in calls} == {"aggressive"}  # default analysis profile; execution query does not override it
     assert len(rate_limit_calls) == 1
     assert len(payload["analysis_diagnostics"]) == 14
-    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۳۰ دقیقه", "۱ ساعت", "روزانه"}
+    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
     assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
     assert len(calls) == 7
     event = session.exec(
