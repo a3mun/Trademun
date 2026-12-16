@@ -3277,7 +3277,7 @@ export function TradingBotPanel() {
                             <th className="px-3 py-3">ورود</th><th className="px-3 py-3">قیمت لحظه‌ای</th>
                             <th className="px-3 py-3">اهرم</th><th className="px-3 py-3">مارجین</th>
                             <th className="px-3 py-3">حد ضرر</th><th className="px-3 py-3">سود/زیان تخمینی</th>
-                            <th className="px-3 py-3">آخرین قیمت</th><th className="px-3 py-3">عملیات</th>
+                            <th className="px-3 py-3">زمان آخرین قیمت</th><th className="px-3 py-3">عملیات</th>
                           </tr>
                         </thead>
                         <tbody>
