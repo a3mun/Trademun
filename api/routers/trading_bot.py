@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import json
+from io import BytesIO
 
 import requests
 from datetime import datetime, timezone
@@ -11,6 +12,8 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlmodel import Session
 
@@ -1235,6 +1238,111 @@ def get_paper_positions(
         "counts": {"open": open_count, "closed": closed_count, "total": open_count + closed_count},
         "execution_authorized": False,
     }
+
+
+@router.get("/paper/positions/export")
+def export_paper_positions_excel(
+    session_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Export a bounded, tenant-scoped closed-position history as an Excel workbook."""
+    rate_limit(f"trading_bot_paper_export_user:{user.id}", limit=3, window_sec=60)
+    first_page = get_paper_positions(
+        session_id=session_id,
+        status_filter="closed",
+        limit=200,
+        offset=0,
+        user=user,
+        session=session,
+    )
+    total = int(first_page.get("pagination", {}).get("total") or 0)
+    export_limit = 10_000
+    rows = list(first_page.get("positions") or [])
+    for offset in range(200, min(total, export_limit), 200):
+        page = get_paper_positions(
+            session_id=session_id,
+            status_filter="closed",
+            limit=200,
+            offset=offset,
+            user=user,
+            session=session,
+        )
+        rows.extend(page.get("positions") or [])
+    truncated = total > export_limit
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Closed trades"
+    headers = [
+        "نماد", "تایم‌فریم", "تاریخ ورود", "تاریخ خروج", "جهت",
+        "قیمت ورود", "میانگین قیمت خروج", "اهرم", "مارجین (USDT)",
+        "سود/زیان خالص (USDT)", "سود/زیان نسبت به مارجین (%)",
+        "حجم اولیه", "حجم بسته‌شده", "حجم باقی‌مانده",
+        "کارمزد ثبت‌شده Fillها (USDT)", "حد ضرر", "اهداف سود",
+        "آخرین به‌روزرسانی", "نوع ورود", "تعداد Fill",
+    ]
+    sheet.append(headers)
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="173047")
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = f"A1:T{max(1, len(rows) + 1)}"
+    for item in rows:
+        try:
+            margin = Decimal(str(item.get("margin_usdt") or "0"))
+            pnl = Decimal(str(item.get("net_equity_pnl") or "0"))
+            pnl_pct = (pnl / margin * Decimal("100")) if margin > 0 else None
+        except (InvalidOperation, TypeError, ValueError, ArithmeticError):
+            pnl_pct = None
+        def numeric(value):
+            try:
+                parsed = Decimal(str(value))
+                return float(parsed) if parsed.is_finite() else None
+            except (InvalidOperation, TypeError, ValueError):
+                return None
+        sheet.append([
+            item.get("symbol"),
+            item.get("timeframe"),
+            item.get("opened_at"),
+            item.get("closed_at"),
+            "خرید" if item.get("side") == "long" else "فروش",
+            numeric(item.get("entry_price")),
+            numeric(item.get("exit_price")),
+            numeric(item.get("leverage")),
+            numeric(item.get("margin_usdt")),
+            numeric(item.get("net_equity_pnl")),
+            float(pnl_pct) if pnl_pct is not None and pnl_pct.is_finite() else None,
+            numeric(item.get("quantity")),
+            numeric(item.get("closed_quantity")),
+            numeric(item.get("remaining_quantity")),
+            numeric(item.get("fill_fees_verified")),
+            numeric(item.get("stop_loss")),
+            " / ".join(str(value) for value in (item.get("take_profits") or [])),
+            item.get("last_updated_at"),
+            "خودکار" if item.get("entry_mode") == "automatic" else (
+                "نیمه‌خودکار" if item.get("entry_mode") == "manual" else "نامشخص"
+            ),
+            int(item.get("fill_count") or 0),
+        ])
+    if truncated:
+        sheet.append([])
+        sheet.append([f"توجه: از {total} سابقه بسته‌شده، فقط {export_limit} مورد اخیر صادر شده است."])
+    widths = [16, 12, 24, 24, 12, 18, 18, 10, 16, 20, 22, 16, 16, 16, 24, 18, 30, 24, 16, 12]
+    for index, width in enumerate(widths, start=1):
+        sheet.column_dimensions[chr(64 + index)].width = width
+    for row in sheet.iter_rows(min_row=2):
+        for cell in row:
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+    output = BytesIO()
+    workbook.save(output)
+    output.seek(0)
+    return Response(
+        content=output.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="trademun-paper-closed-trades.xlsx"'},
+    )
 
 
 @router.get("/paper/events")
