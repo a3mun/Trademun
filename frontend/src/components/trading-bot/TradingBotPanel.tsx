@@ -2383,9 +2383,6 @@ export function TradingBotPanel() {
             <div><h3 id="bot-main-report-title" className="text-sm font-bold text-white">گزارش معاملات اصلی</h3><p className="mt-1 text-[11px] text-slate-400">گزارش فقط از معاملات واقعی تأییدشده نوبیتکس ساخته می‌شود.</p></div>
             <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-3 py-1.5 text-[11px] font-bold text-amber-200">در انتظار فعال‌سازی ایمن</span>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {["سرمایه در گردش","ارزش فعلی","سود خالص","زیان خالص"].map((label) => <div key={label} className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3"><p className="text-[11px] text-slate-400">{label}</p><p className="mt-2 font-mono text-base font-bold text-slate-500" dir="ltr">—</p></div>)}
-          </div>
           <div className="mt-3 rounded-xl border border-dashed border-white/[0.09] bg-[#0b1822] p-4 text-center">
             <p className="text-xs font-semibold text-slate-200">هنوز معامله واقعی در ربات ثبت نشده است.</p>
             <p className="mt-1 text-[11px] leading-5 text-slate-500">تا زمانی که ارسال سفارش واقعی، ثبت گردش معاملات و تطبیق کارمزدها فعال و ممیزی نشده‌اند، هیچ سود، زیان یا سرمایه درگردشی به‌صورت تخمینی یا ساختگی نمایش داده نمی‌شود.</p>
@@ -3114,7 +3111,7 @@ export function TradingBotPanel() {
                     </div>
                   </div>
                 )
-              ) : true ? (
+              ) : activeBotView === "trading" ? (
                 dashboardOpenPaperPositions.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">در حال حاضر موقعیت باز دمو ندارید.</p>
                 ) : (
