@@ -490,3 +490,41 @@ def test_position_history_pagination_and_counts_include_all_rows(paper_db):
     assert count_user_paper_positions(
         paper_db, user_id=202, session_id=paper_session.id
     ) == 0
+
+def test_position_history_uses_numeric_pnl_sort_and_stable_pagination(paper_db):
+    paper_session = create_paper_session(
+        paper_db, user_id=303, initial_equity="1000"
+    )
+    now = datetime(2026, 12, 17, tzinfo=timezone.utc)
+    paper_db.add_all([
+        TradingBotPaperPosition(
+            user_id=303,
+            session_id=paper_session.id,
+            symbol=f"COIN{index}USDT",
+            timeframe="۱۵ دقیقه",
+            side="long",
+            status="closed",
+            state_json="{}",
+            realized_pnl=value,
+            net_equity_pnl=value,
+            opened_at=now,
+            updated_at=now,
+            closed_at=now,
+        )
+        for index, value in enumerate(("10", "2", "-1"))
+    ])
+    paper_db.commit()
+
+    ascending = list_user_paper_positions(
+        paper_db, user_id=303, session_id=paper_session.id,
+        status="closed", limit=2, offset=0,
+        sort_by="net_equity_pnl", sort_direction="asc",
+    )
+    next_page = list_user_paper_positions(
+        paper_db, user_id=303, session_id=paper_session.id,
+        status="closed", limit=2, offset=2,
+        sort_by="net_equity_pnl", sort_direction="asc",
+    )
+
+    assert [row.net_equity_pnl for row in ascending] == ["-1", "2"]
+    assert [row.net_equity_pnl for row in next_page] == ["10"]
