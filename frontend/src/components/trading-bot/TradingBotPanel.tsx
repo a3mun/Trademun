@@ -616,6 +616,14 @@ function displayAmount(value: string | null, maxFractionDigits = 3): string {
   return `${negative && (integer !== "0" || fraction) ? "-" : ""}${grouped}${fraction ? `.${fraction}` : ""}`;
 }
 
+function displayPnlPercent(pnl: string | null | undefined, margin: string | null | undefined): string {
+  const profit = Number(pnl);
+  const base = Number(margin);
+  if (!Number.isFinite(profit) || !Number.isFinite(base) || base <= 0) return "—";
+  const percent = (profit / base) * 100;
+  return `${percent > 0 ? "+" : ""}${percent.toFixed(2)}٪`;
+}
+
 function pnlToneClass(value: string | null | undefined): string {
   const amount = Number(value);
   if (!Number.isFinite(amount) || amount === 0) return "text-slate-200";
@@ -1160,14 +1168,13 @@ export function TradingBotPanel() {
         const quote = payload.quote as PaperCloseQuote;
         const pnl = Number(quote.estimated_net_realized_pnl_usdt);
         const pnlText = `${pnl >= 0 ? "+" : ""}${displayAmount(quote.estimated_net_realized_pnl_usdt, 4)} USDT`;
-        const fillText = quote.depth_complete
-          ? `کل حجم باقی‌مانده (${displayAmount(quote.estimated_filled_quantity, 6)}) در عمق فعلی قابل اجراست.`
-          : `عمق فعلی فقط ${displayAmount(quote.estimated_filled_quantity, 6)} از ${displayAmount(quote.requested_quantity, 6)} را پوشش می‌دهد؛ ${displayAmount(quote.estimated_unfilled_quantity, 6)} باقی می‌ماند.`;
-        const observed = new Date(quote.observed_at).toLocaleTimeString("fa-IR");
+        const quantityText = quote.depth_complete
+          ? `کل حجم ${displayAmount(quote.estimated_filled_quantity, 6)} قابل بستن است.`
+          : `فعلاً ${displayAmount(quote.estimated_filled_quantity, 6)} از ${displayAmount(quote.requested_quantity, 6)} قابل بستن است؛ باقی‌مانده باز می‌ماند.`;
         setConfirmation({
-          title: "برآورد قیمت بستن موقعیت دمو",
-          description: `برای ${item.symbol} · ${item.timeframe}، قیمت میانگین تخمینی اجرای فوری بر اساس عمق دفتر سفارش: ${displayAmount(quote.estimated_average_exit_price, 6)} USDT. بهترین قیمت خرید/فروش بازار: ${displayAmount(quote.best_bid, 6)} / ${displayAmount(quote.best_ask, 6)} · قیمت میانی: ${displayAmount(quote.mid_price, 6)}. سود/زیان خالص تخمینی پس از بستن مقدار قابل اجرا: ${pnlText}. کارمزد خروج: ${displayAmount(quote.estimated_exit_fee_usdt, 5)} USDT · لغزش تخمینی: ${displayAmount(quote.estimated_exit_slippage_usdt, 5)} USDT. ${fillText} قیمت برآورد در ${observed} دریافت شده و تضمین قیمت نیست؛ هنگام تأیید، دفتر سفارش دوباره خوانده می‌شود و قیمت نهایی ممکن است تغییر کند. این دکمه اجرای فوری شبیه‌سازی‌شده در عمق بازار است، نه سفارش Limit با قیمت ثابت؛ هیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود.`,
-          confirmLabel: "تأیید بستن در قیمت بازار",
+          title: `بستن ${item.symbol} · ${item.timeframe}`,
+          description: `قیمت تقریبی خروج: ${displayAmount(quote.estimated_average_exit_price, 6)} USDT\nسود/زیان تخمینی این بخش: ${pnlText}\n${quantityText}\n\nاین فقط شبیه‌سازی است؛ سفارش واقعی به نوبیتکس ارسال نمی‌شود. قیمت نهایی ممکن است هنگام تأیید تغییر کند.`,
+          confirmLabel: "تأیید بستن موقعیت",
           onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); },
         });
       } catch (err) {
@@ -2042,19 +2049,19 @@ export function TradingBotPanel() {
               <Button type="button" variant="outline" onClick={() => setActiveBotView("trading")} className="h-8 border-white/10 px-3 text-xs text-slate-200">مشاهده همه</Button>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه عملکرد حساب دمو">
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه وضعیت و عملکرد ربات">
             {[
-              {label:"سرمایه اولیه",value:paperSession ? displayAmount(paperSession.initial_equity,3) : "—",tone:"text-white"},
-              {label:"ارزش فعلی حساب",value:dashboardCurrentEquity !== null ? displayAmount(String(dashboardCurrentEquity),3) : "—",tone:"text-white"},
-              {label:"سود تحقق‌یافته",value:paperSession ? displayPnl(paperSession.realized_pnl,3) : "—",tone:paperSession ? pnlToneClass(paperSession.realized_pnl) : "text-slate-500"},
-              {label:"سود/زیان شناور",value:paperSession ? displayPnl(String(dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(dashboardUnrealizedPnl)) : "text-slate-500"},
-              {label:"سرمایه در گردش",value:paperSession && !paperPositionsLoading ? displayAmount(String(paperPositions.filter((item) => item.status === "open").reduce((total,item) => total + Number(item.margin_usdt || 0),0)),3) : "—",tone:"text-[#e2c17e]"},
+              {label:"موجودی تعهدی نوبیتکس",value:walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt),3),tone:"text-white",note:"کیف‌پول واقعی · فقط‌خواندنی"},
+              {label:"سرمایه تخصیص‌یافته",value:paperRiskSettings ? displayAmount(paperRiskSettings.allocation_usdt,3) : "—",tone:"text-white",note:"بودجه حساب دمو"},
+              {label:"سود/زیان خالص دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی` : "—"},
+              {label:"سرمایه در گردش",value:paperSession && !paperPositionsLoading ? displayAmount(String(dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0)),3) : "—",tone:"text-[#e2c17e]",note:"مارجین موقعیت‌های باز"},
+              {label:"سرمایه آزاد ربات",value:paperRiskSettings ? displayAmount(String(Math.max(0, Number(paperRiskSettings.allocation_usdt) - dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0))),3) : "—",tone:"text-white",note:"بودجه تخصیصی منهای مارجین باز"},
             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
               <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+              <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
             </div>)}
           </div>
-          <p className="mt-2 text-[10px] text-slate-500">سرمایه در گردش، مجموع مارجین موقعیت‌های باز دمو است و از کیف‌پول واقعی کسر یا منتقل نمی‌شود.</p>
           {dashboardOpenPaperPositions.length === 0 ? (
             <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">
               {paperSession ? "در حال حاضر موقعیت بازی وجود ندارد." : "پس از ایجاد حساب دمو، موقعیت‌های باز اینجا نمایش داده می‌شوند."}
@@ -2210,6 +2217,7 @@ export function TradingBotPanel() {
             {transferHistory.length === 0 ? <p className="mt-1 text-[11px] text-slate-500">هنوز انتقالی ثبت نشده است.</p> : <div className="mt-2 space-y-1.5">{transferHistory.slice(0,3).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#101d2a] px-2.5 py-2 text-[11px]"><span className="font-mono text-slate-200" dir="ltr">{item.amount} USDT</span><span className="text-slate-400">{item.source_wallet === "spot" ? "اسپات" : "تعهدی"} ← {item.destination_wallet === "spot" ? "اسپات" : "تعهدی"}</span><span className={item.status === "completed" ? "text-emerald-300" : item.status === "failed" ? "text-rose-300" : "text-amber-200"}>{item.status === "completed" ? "پذیرفته‌شده" : item.status === "failed" ? "ناموفق" : "نیازمند بررسی"}</span></div>)}</div>}
           </div>
         </section>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <section data-bot-section="demo-performance" className="rounded-xl border border-white/[0.08] bg-[#08151f] p-3">
           <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-white">نمودار عملکرد معاملات دمو</h3><span className="text-[10px] text-slate-500">20 معامله بسته‌شده آخر</span></div>
           {dashboardDemoPnlPoints ? (
@@ -2223,6 +2231,7 @@ export function TradingBotPanel() {
           </div>
           <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs leading-6 text-slate-400">به‌دلیل غیرفعال‌بودن معاملات اصلی، داده‌ای برای نمودار واقعی وجود ندارد. این نمودار پس از فعال‌شدن مجاز معاملات اصلی و ثبت دادهٔ معتبر تکمیل می‌شود.</p>
         </section>
+        </div>
         </div>
       )}
 
@@ -3617,7 +3626,7 @@ export function TradingBotPanel() {
         <DialogContent className="max-w-md border border-[#d6ad60]/25 bg-[#142232] text-white">
           <DialogHeader className="pl-0">
             <DialogTitle className="flex items-center gap-2 text-sm font-bold text-white"><AlertTriangle className="h-5 w-5 text-amber-200" />{confirmation?.title}</DialogTitle>
-            <DialogDescription className="pt-2 text-xs leading-6 text-slate-300">{confirmation?.description}</DialogDescription>
+            <DialogDescription className="whitespace-pre-line rounded-lg border border-white/[0.06] bg-black/10 p-3 text-xs leading-6 text-slate-200">{confirmation?.description}</DialogDescription>
           </DialogHeader>
           <DialogFooter className="border-white/10 bg-[#182a3b]">
             <Button type="button" variant="outline" disabled={confirmationLoading} onClick={() => setConfirmation(null)} className="h-10 border-white/10 text-xs text-slate-200">انصراف</Button>
