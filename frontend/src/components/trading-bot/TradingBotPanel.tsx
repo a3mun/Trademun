@@ -699,6 +699,7 @@ export function TradingBotPanel() {
   const [accountValueChange, setAccountValueChange] = useState<AccountValueChange | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
+  const [positionsLoaded, setPositionsLoaded] = useState(false);
   const [positionsHasNext, setPositionsHasNext] = useState(false);
   const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice" | "unrealizedPNL"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
@@ -857,6 +858,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setPositions(Array.isArray(payload.positions) ? payload.positions : []);
+      setPositionsLoaded(true);
       setPositionsHasNext(payload.has_next === true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت موقعیت‌های باز انجام نشد.");
@@ -1643,6 +1645,7 @@ export function TradingBotPanel() {
         setWalletSnapshotAt(null);
         setAccountValueChange(null);
         setPositions([]);
+        setPositionsLoaded(false);
         setPositionsHasNext(false);
         void loadTransferHistory(false);
       }
@@ -2140,8 +2143,8 @@ export function TradingBotPanel() {
               { label: "ارزش کل دارایی", value: walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt), 3), note: "اسپات + تعهدی · USDT" },
               { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.spot_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
               { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
-              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length),  note: "موقعیت تعهدی" },
-              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "فقط موقعیت‌های USDT" },
+              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length),  note: "موقعیت تعهدی" },
+              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading || !positionsLoaded ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "فقط موقعیت‌های USDT" },
             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
               <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" && item.label !== "موقعیت‌های باز" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
@@ -2511,8 +2514,8 @@ export function TradingBotPanel() {
               { label: "ارزش کل دارایی", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
               { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt, suffix: "USDT" },
               { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt, suffix: "USDT" },
-              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "" },
-              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), suffix: "USDT" },
+              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "" },
+              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading || !positionsLoaded ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), suffix: "USDT" },
             ].map((item) => (
               <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
                 <p className="truncate text-[10px] text-slate-400">{item.label}</p>
