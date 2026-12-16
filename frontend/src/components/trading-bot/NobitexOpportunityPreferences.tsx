@@ -188,7 +188,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-bold text-white">تنظیمات موتور تحلیل تریدمون</p>
-          <p className="mt-1 text-xs text-slate-400">انتخاب مبنای تحلیل، نمادها، بازه زمانی و جهت معامله</p>
+          <p className="mt-1 text-xs text-slate-400">موتور ثابت Aggressive + Swing؛ انتخاب نمادها، بازه زمانی و جهت معامله</p>
         </div>
         <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] font-bold text-emerald-300">نوبیتکس</span>
       </div>
