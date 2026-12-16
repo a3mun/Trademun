@@ -722,7 +722,7 @@ export function TradingBotPanel() {
   const [paperLoading, setPaperLoading] = useState(false);
   const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
   const [paperExecutionCosts, setPaperExecutionCosts] = useState<PaperExecutionCosts | null>(null);
-  const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "0.1", exit_slippage_pct: "0.05" });
+  const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "0.13", exit_slippage_pct: "0.05" });
   const [paperExecutionCostSaving, setPaperExecutionCostSaving] = useState(false);
   const [paperEntryLoading, setPaperEntryLoading] = useState<string | null>(null);
   const [paperDailyRisk, setPaperDailyRisk] = useState<PaperDailyRiskStatus | null>(null);
@@ -914,7 +914,7 @@ export function TradingBotPanel() {
         setPaperRiskSettings(null);
         setPaperExecutionCosts(null);
         setPaperDailyRisk(null);
-        setPaperExecutionCostDraft({ fee_pct: "0.1", exit_slippage_pct: "0.05" });
+        setPaperExecutionCostDraft({ fee_pct: "0.13", exit_slippage_pct: "0.05" });
         setPaperRiskSettingsPersisted(false);
         setPaperRiskPreview(null);
       }
