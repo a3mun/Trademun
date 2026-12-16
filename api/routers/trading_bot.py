@@ -2087,6 +2087,7 @@ def get_paper_risk_settings(
         "ok": True,
         "session_id": row.id,
         "risk_settings": normalized,
+        "max_allowed_concurrent_positions": 10 if user.is_admin else 5,
         "persisted": persisted,
         "automation_enabled": False,
         "execution_authorized": False,
@@ -2142,6 +2143,7 @@ def update_paper_risk_settings(
         "ok": True,
         "session_id": row.id,
         "risk_settings": settings,
+        "max_allowed_concurrent_positions": 10 if user.is_admin else 5,
         "automation_enabled": False,
         "execution_authorized": False,
     }
