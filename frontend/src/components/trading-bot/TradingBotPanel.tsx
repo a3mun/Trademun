@@ -2511,13 +2511,13 @@ export function TradingBotPanel() {
               { label: "ارزش کل دارایی", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
               { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt, suffix: "USDT" },
               { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt, suffix: "USDT" },
-              { label: "موقعیت‌های باز", value: String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "" },
-              { label: "سود/زیان باز", value: String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), suffix: "USDT" },
+              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "" },
+              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), suffix: "USDT" },
             ].map((item) => (
               <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
                 <p className="truncate text-[10px] text-slate-400">{item.label}</p>
                 <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">
-                  {walletLoading && item.label !== "موقعیت‌های باز" ? "—" : item.value == null ? "—" : displayAmount(String(item.value), 3)}
+                  {walletLoading ? "—" : item.value == null ? "—" : item.value === "—" ? "—" : displayAmount(String(item.value), 3)}
                   {item.suffix ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">{item.suffix}</span> : null}
                 </p>
               </div>
