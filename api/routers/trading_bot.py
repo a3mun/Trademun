@@ -1355,7 +1355,7 @@ def export_paper_positions_excel(
     if truncated:
         sheet.append([])
         sheet.append([f"توجه: از {total} سابقه بسته‌شده، فقط {export_limit} مورد اخیر صادر شده است."])
-    widths = [16, 12, 24, 24, 12, 18, 18, 10, 16, 20, 18, 22, 16, 16, 16, 24, 18, 18, 18, 30, 24, 16, 12]
+    widths = [16, 12, 24, 24, 12, 18, 18, 10, 16, 16, 20, 18, 22, 16, 16, 16, 24, 18, 18, 18, 30, 24, 16, 12]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[chr(64 + index)].width = width
     for row in sheet.iter_rows(min_row=2):
