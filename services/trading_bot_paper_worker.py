@@ -53,6 +53,22 @@ def _record_worker_event(
 ) -> None:
     """Persist a bounded, non-sensitive worker audit event without masking the original failure."""
     try:
+        # Worker failures can recur every minute. Use a sliding five-minute
+        # window per position rather than wall-clock buckets, which can emit
+        # duplicate alerts one minute apart at a bucket boundary.
+        if event_type == "worker_error" and position_id is not None:
+            recent_error = db.exec(
+                select(TradingBotPaperEvent).where(
+                    TradingBotPaperEvent.user_id == user_id,
+                    TradingBotPaperEvent.session_id == session_id,
+                    TradingBotPaperEvent.position_id == position_id,
+                    TradingBotPaperEvent.event_type == "worker_error",
+                    TradingBotPaperEvent.created_at >= occurred_at - timedelta(minutes=5),
+                    TradingBotPaperEvent.created_at <= occurred_at,
+                ).order_by(TradingBotPaperEvent.created_at.desc()).limit(1)
+            ).first()
+            if recent_error is not None:
+                return
         existing = db.exec(
             select(TradingBotPaperEvent).where(
                 TradingBotPaperEvent.user_id == user_id,
