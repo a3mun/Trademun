@@ -1369,7 +1369,7 @@ export function TradingBotPanel() {
     try {
       const sortKey = paperClosedSort.key;
       const base = `${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=10`;
-      const shouldLoadClosed = !silent || activeBotView === "reports";
+      const shouldLoadClosed = !silent;
       const openRequest = fetch(`${base}&status_filter=open&offset=0&sort_by=updated_at&sort_direction=desc`, { headers: authHeaders, cache: "no-store" });
       const closedRequest = shouldLoadClosed
         ? fetch(`${base}&status_filter=closed&offset=${paperClosedPage * 10}&sort_by=${sortKey}&sort_direction=${paperClosedSort.direction}`, { headers: authHeaders, cache: "no-store" })
@@ -1399,7 +1399,7 @@ export function TradingBotPanel() {
     } finally {
       if (!silent) setPaperPositionsLoading(false);
     }
-  }, [token, authHeaders, paperSessionId, paperClosedPage, paperClosedSort, activeBotView]);
+  }, [token, authHeaders, paperSessionId, paperClosedPage, paperClosedSort]);
 
   const loadPaperEvents = useCallback(async () => {
     if (!token || !paperSessionId) return;
@@ -1657,6 +1657,10 @@ export function TradingBotPanel() {
     });
     return () => { cancelled = true; };
   }, [loadConnection, loadPaperSession]);
+
+  useEffect(() => {
+    if (activeBotView === "reports" && paperSessionId) void loadPaperPositions();
+  }, [activeBotView, paperSessionId, loadPaperPositions]);
 
   useEffect(() => {
     if (!paperSessionId) return;
