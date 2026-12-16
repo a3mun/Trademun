@@ -155,6 +155,7 @@ def calculate_paper_position_size(
     policy = validate_paper_risk_settings(
         settings,
         initial_equity=allocation_equity if allocation_equity is not None else initial_equity,
+        max_allowed_concurrent_positions=max_allowed_concurrent_positions,
     )
     entry = _decimal(entry_price, "entry_price", positive=True)
     stop = _decimal(stop_loss, "stop_loss", positive=True)
