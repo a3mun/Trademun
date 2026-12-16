@@ -689,7 +689,7 @@ export function TradingBotPanel() {
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperExportLoading, setPaperExportLoading] = useState(false);
   const [paperClosedPage, setPaperClosedPage] = useState(0);
-  const [paperClosedSort, setPaperClosedSort] = useState<{ key: "symbol" | "opened_at" | "closed_at" | "side" | "entry_price" | "exit_price" | "leverage" | "net_equity_pnl" | "realized_pnl" | "remaining_quantity" | "closed_quantity" | "fill_fees_verified" | "paper_fee_rate" | "paper_exit_slippage_rate" | "stop_loss" | "last_updated_at" | "entry_mode"; direction: "asc" | "desc" }>({ key: "closed_at", direction: "desc" });
+  const [paperClosedSort, setPaperClosedSort] = useState<{ key: "symbol" | "opened_at" | "closed_at" | "side" | "entry_price" | "exit_price" | "leverage" | "net_equity_pnl" | "realized_pnl" | "remaining_quantity" | "closed_quantity" | "fill_fees_verified" | "paper_fee_rate" | "paper_exit_slippage_rate" | "stop_loss" | "take_profits" | "last_updated_at" | "entry_mode"; direction: "asc" | "desc" }>({ key: "closed_at", direction: "desc" });
   const [paperPositionCounts, setPaperPositionCounts] = useState<PaperPositionCounts>({ open: 0, closed: 0, total: 0 });
   const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
   const [newOpportunityAlert, setNewOpportunityAlert] = useState<string | null>(null);
