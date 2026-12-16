@@ -2531,23 +2531,79 @@ export function TradingBotPanel() {
             ) : positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length === 0 ? (
               <p className="rounded-lg border border-dashed border-white/10 p-3 text-[11px] leading-5 text-slate-400">در حال حاضر موقعیت تعهدی بازی در حساب نوبیتکس دریافت نشد.</p>
             ) : (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).map((item) => (
-                  <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#101d2a] p-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b>
-                      <span className={String(item.side).toLowerCase().includes("short") ? "rounded-md bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300" : "rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300"}>{String(item.side).toLowerCase().includes("short") ? "فروش" : "خرید"}</span>
-                    </div>
-                    <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-slate-400">
-                      <span>وثیقه: <b className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</b></span>
-                      <span>اهرم: <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></span>
-                      <span>قیمت ورود: <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></span>
-                      <span>قیمت بازار: <b className="font-mono text-slate-200" dir="ltr">{item.markPrice ?? "—"}</b></span>
-                    </div>
-                    <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} USDT</p>
-                  </div>
-                ))}
-              </div>
+              <>
+                <div className="space-y-2 md:hidden">
+                  {sortedMainPositions.map((item) => (
+                    <article key={item.id} className="rounded-lg border border-white/[0.07] bg-[#101d2a] p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b>
+                        <span className={String(item.side).toLowerCase().includes("short") ? "rounded-md bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300" : "rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300"}>{String(item.side).toLowerCase().includes("short") ? "فروش" : "خرید"}</span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">وثیقه <b className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</b></p>
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></p>
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت بازار <b className="font-mono text-slate-200" dir="ltr">{item.markPrice ?? "—"}</b></p>
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
+                      </div>
+                      <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} USDT</p>
+                      <details className="mt-2 rounded-lg border border-white/[0.06] px-2.5 py-2">
+                        <summary className="cursor-pointer text-[10px] text-slate-400">زمان و هزینه تمدید</summary>
+                        <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-slate-400">
+                          <p>شروع: <b className="font-mono text-slate-200" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</b></p>
+                          <p>انقضا: <b className="font-mono text-slate-200" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</b></p>
+                          <p>هزینه تمدید: <b className="font-mono text-slate-200" dir="ltr">{item.extensionFee ?? "—"}</b></p>
+                        </div>
+                      </details>
+                    </article>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
+                  <table className="w-full min-w-[1320px] border-collapse text-right text-[11px]">
+                    <thead className="bg-[#0b1823] text-slate-400">
+                      <tr>
+                        <th className="whitespace-nowrap px-3 py-3">شناسه</th>
+                        {([
+                          ["symbol", "نماد"], ["side", "جهت"], ["collateral", "وثیقه"], ["leverage", "اهرم"],
+                          ["liquidationPrice", "قیمت لیکوییدیشن"], ["unrealizedPNL", "سود/زیان باز"],
+                        ] as const).map(([key, label]) => (
+                          <th key={key} className="whitespace-nowrap px-3 py-3">
+                            <button type="button" onClick={() => toggleMainPositionSort(key)} className="inline-flex items-center gap-1 hover:text-white">
+                              {label}{mainPositionSort.key === key ? (mainPositionSort.direction === "asc" ? " ↑" : " ↓") : ""}
+                            </button>
+                          </th>
+                        ))}
+                        <th className="whitespace-nowrap px-3 py-3">قیمت ورود</th>
+                        <th className="whitespace-nowrap px-3 py-3">قیمت بازار</th>
+                        <th className="whitespace-nowrap px-3 py-3">نسبت مارجین</th>
+                        <th className="whitespace-nowrap px-3 py-3">زمان شروع</th>
+                        <th className="whitespace-nowrap px-3 py-3">زمان انقضا</th>
+                        <th className="whitespace-nowrap px-3 py-3">هزینه تمدید</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sortedMainPositions.map((item) => (
+                        <tr key={item.id} className="border-t border-white/[0.05] text-slate-200 hover:bg-white/[0.025]">
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.id}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</td>
+                          <td className="whitespace-nowrap px-3 py-3">{String(item.side).toLowerCase().includes("short") ? "فروش" : "خرید"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.collateral ?? "—"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.liquidationPrice ?? "—"}</td>
+                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">{displayPnl(item.unrealizedPNL, 4)} USDT</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entryPrice ?? "—"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.markPrice ?? "—"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.marginRatio ?? "—"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.extensionFee ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
 
