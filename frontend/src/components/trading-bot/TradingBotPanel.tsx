@@ -1944,6 +1944,29 @@ export function TradingBotPanel() {
     }));
     setPaperClosedPage(0);
   };
+  const sortedMainPositions = useMemo(() => {
+    const rows = positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()));
+    const key = mainPositionSort.key;
+    return rows.sort((a, b) => {
+      const value = (item: MarginPositionRow): string | number => {
+        if (key === "symbol") return `${item.srcCurrency}/${item.dstCurrency}`;
+        if (key === "side") return String(item.side || "");
+        return Number(item[key] ?? Number.NEGATIVE_INFINITY);
+      };
+      const left = value(a);
+      const right = value(b);
+      const comparison = typeof left === "string" && typeof right === "string"
+        ? left.localeCompare(right)
+        : Number(left) - Number(right);
+      return mainPositionSort.direction === "asc" ? comparison : -comparison;
+    });
+  }, [positions, mainPositionSort]);
+  const toggleMainPositionSort = (key: typeof mainPositionSort.key) => {
+    setMainPositionSort((current) => ({
+      key,
+      direction: current.key === key && current.direction === "desc" ? "asc" : "desc",
+    }));
+  };
   const dashboardLiveMarksComplete = !paperPositionsLoading && dashboardOpenPaperPositions.every(
     (item) => item.live_mark_price !== null && item.live_mark_price !== undefined
       && item.live_net_equity_pnl_estimate !== null && item.live_net_equity_pnl_estimate !== undefined
