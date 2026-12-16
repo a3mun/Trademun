@@ -404,10 +404,16 @@ def load_user_paper_position(
                 payload.get(
                     "initial_margin_usdt",
                     str(
-                        Decimal(payload.get("quantity", "0"))
-                        * Decimal(payload.get("entry_price", "0"))
-                        / Decimal(payload.get("leverage", "1"))
-                    ) if Decimal(payload.get("leverage", "1")) > 0 else "0",
+                        Decimal(payload.get("margin_usdt", "0"))
+                        * Decimal(payload.get("quantity", "0"))
+                        / Decimal(payload.get("remaining_quantity", "0"))
+                    ) if Decimal(payload.get("remaining_quantity", "0")) > 0 else (
+                        str(
+                            Decimal(payload.get("quantity", "0"))
+                            * Decimal(payload.get("entry_price", "0"))
+                            / Decimal(payload.get("leverage", "1"))
+                        ) if Decimal(payload.get("leverage", "1")) > 0 else "0"
+                    ),
                 )
             ),
             leverage=Decimal(payload.get("leverage", "1")),
