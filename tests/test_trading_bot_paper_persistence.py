@@ -12,6 +12,7 @@ from services.trading_bot_paper_engine import open_paper_position, update_paper_
 from services.trading_bot_paper_persistence import (
     PaperPersistenceError,
     create_paper_session,
+    count_user_paper_positions,
     list_user_paper_positions,
     load_user_paper_position,
     persist_paper_update,
@@ -445,3 +446,47 @@ def test_paper_position_restore_rejects_coerced_boolean_and_index_state(
             session_id=paper_session.id,
             position_id=result["position_id"],
         )
+
+
+def test_position_history_pagination_and_counts_include_all_rows(paper_db):
+    paper_session = create_paper_session(
+        paper_db, user_id=101, initial_equity="1000"
+    )
+    now = datetime(2026, 12, 17, tzinfo=timezone.utc)
+    paper_db.add_all([
+        TradingBotPaperPosition(
+            user_id=101,
+            session_id=paper_session.id,
+            symbol=f"COIN{index}USDT",
+            timeframe="۱۵ دقیقه",
+            side="long",
+            status="closed" if index < 3 else "open",
+            state_json="{}",
+            opened_at=now,
+            updated_at=now.replace(minute=index),
+            closed_at=now if index < 3 else None,
+        )
+        for index in range(5)
+    ])
+    paper_db.commit()
+
+    first_page = list_user_paper_positions(
+        paper_db, user_id=101, session_id=paper_session.id,
+        status="closed", limit=2, offset=0,
+    )
+    second_page = list_user_paper_positions(
+        paper_db, user_id=101, session_id=paper_session.id,
+        status="closed", limit=2, offset=2,
+    )
+
+    assert len(first_page) == 2
+    assert len(second_page) == 1
+    assert count_user_paper_positions(
+        paper_db, user_id=101, session_id=paper_session.id, status="closed"
+    ) == 3
+    assert count_user_paper_positions(
+        paper_db, user_id=101, session_id=paper_session.id, status="open"
+    ) == 2
+    assert count_user_paper_positions(
+        paper_db, user_id=202, session_id=paper_session.id
+    ) == 0
