@@ -1078,6 +1078,35 @@ def get_paper_positions(
         session, user_id=user.id, session_id=session_id,
         status=status_filter, limit=limit, offset=offset,
     )
+    position_ids = [row.id for row in rows if row.id is not None]
+    fills_by_position: dict[int, list[TradingBotPaperFill]] = {}
+    entry_modes: dict[int, str] = {}
+    if position_ids:
+        fill_rows = session.exec(
+            _select(TradingBotPaperFill).where(
+                TradingBotPaperFill.user_id == user.id,
+                TradingBotPaperFill.session_id == session_id,
+                TradingBotPaperFill.position_id.in_(position_ids),
+            ).order_by(TradingBotPaperFill.created_at.asc(), TradingBotPaperFill.id.asc())
+        ).all()
+        for fill in fill_rows:
+            fills_by_position.setdefault(fill.position_id, []).append(fill)
+        entry_events = session.exec(
+            _select(TradingBotPaperEvent).where(
+                TradingBotPaperEvent.user_id == user.id,
+                TradingBotPaperEvent.session_id == session_id,
+                TradingBotPaperEvent.position_id.in_(position_ids),
+                TradingBotPaperEvent.event_type == "paper_entry",
+            ).order_by(TradingBotPaperEvent.created_at.asc(), TradingBotPaperEvent.id.asc())
+        ).all()
+        for event in entry_events:
+            try:
+                payload = json.loads(event.payload_json or "{}")
+                mode = payload.get("entry_mode") if isinstance(payload, dict) else None
+                if mode in {"manual", "automatic"}:
+                    entry_modes.setdefault(event.position_id, mode)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
     try:
         session_config = json.loads(owner_session.config_json or "{}")
         if not isinstance(session_config, dict):
@@ -1138,6 +1167,31 @@ def get_paper_positions(
             except (ArithmeticError, KeyError, TypeError, ValueError, InvalidOperation):
                 # Live marks are supplemental; persisted candle accounting remains authoritative.
                 pass
+        position_fills = fills_by_position.get(row.id, [])
+        entry_fills = [fill for fill in position_fills if fill.reason == "entry"]
+        exit_fills = [fill for fill in position_fills if fill.reason != "entry"]
+        closed_quantity = Decimal("0")
+        exit_notional = Decimal("0")
+        total_verified_fill_fees = Decimal("0")
+        for fill in position_fills:
+            try:
+                fill_price = Decimal(str(fill.price))
+                fill_quantity = Decimal(str(fill.quantity))
+                fill_fee = Decimal(str(fill.fee))
+                if all(value.is_finite() for value in (fill_price, fill_quantity, fill_fee)):
+                    total_verified_fill_fees += fill_fee
+                    if fill.reason != "entry" and fill_quantity > 0:
+                        closed_quantity += fill_quantity
+                        exit_notional += fill_price * fill_quantity
+            except (InvalidOperation, TypeError, ValueError):
+                continue
+        average_exit_price = (
+            exit_notional / closed_quantity if closed_quantity > 0 else None
+        )
+        entry_fee = sum(
+            (Decimal(str(fill.fee)) for fill in entry_fills),
+            Decimal("0"),
+        )
         positions.append({
             "id": row.id,
             "symbol": row.symbol,
@@ -1150,6 +1204,13 @@ def get_paper_positions(
             "opened_at": row.opened_at.isoformat() if row.opened_at else None,
             "closed_at": row.closed_at.isoformat() if row.closed_at else None,
             "entry_price": str(state.get("entry_price")) if state.get("entry_price") is not None else None,
+            "exit_price": format(average_exit_price, "f") if average_exit_price is not None else None,
+            "closed_quantity": format(closed_quantity, "f"),
+            "entry_fee_verified": format(entry_fee, "f"),
+            "fill_fees_verified": format(total_verified_fill_fees, "f"),
+            "fill_count": len(position_fills),
+            "entry_mode": entry_modes.get(row.id),
+            "last_updated_at": row.updated_at.isoformat() if row.updated_at else None,
             "stop_loss": str(state.get("stop_loss")) if state.get("stop_loss") is not None else None,
             "quantity": str(state.get("quantity")) if state.get("quantity") is not None else None,
             "remaining_quantity": str(state.get("remaining_quantity")) if state.get("remaining_quantity") is not None else None,
