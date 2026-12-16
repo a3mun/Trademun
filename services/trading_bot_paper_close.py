@@ -86,6 +86,13 @@ def preview_paper_position_close(
     internal_ticker = _SYMBOLS.get(symbol)
     if internal_ticker is None:
         raise PaperCloseError("unsupported_paper_market")
+    try:
+        position_state = json.loads(row.state_json or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise PaperCloseError("paper_position_state_unavailable") from None
+    cost_snapshot = position_state.get("cost_profile_snapshot") if isinstance(position_state, dict) else None
+    if isinstance(cost_snapshot, dict) and cost_snapshot.get("fee_rate") is not None:
+        fee_rate = _decimal(cost_snapshot.get("fee_rate"), "fee_rate")
     position = load_user_paper_position(
         db, user_id=user_id, session_id=row.session_id, position_id=position_id
     )
@@ -222,6 +229,13 @@ def close_paper_position_manually(
             raise
         raise PaperCloseError("paper_session_config_invalid") from exc
 
+    try:
+        position_state = json.loads(locked_row.state_json or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise PaperCloseError("paper_position_state_unavailable") from None
+    cost_snapshot = position_state.get("cost_profile_snapshot") if isinstance(position_state, dict) else None
+    if isinstance(cost_snapshot, dict) and cost_snapshot.get("fee_rate") is not None:
+        fee_rate = _decimal(cost_snapshot.get("fee_rate"), "fee_rate")
     symbol = str(locked_row.symbol or "").upper()
     internal_ticker = _SYMBOLS.get(symbol)
     if internal_ticker is None:
