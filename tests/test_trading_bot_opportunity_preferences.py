@@ -71,7 +71,8 @@ def test_user_can_select_one_to_ten_symbols_and_up_to_three_timeframes():
     }, available_symbols=available)
     assert selected["symbols"] == ["XAUTUSDT"]
     assert selected["timeframes"] == ["۳۰ دقیقه"]
-    assert selected["analysis_risk_profile"] == "conservative"
+    # Discovery stays Aggressive + Swing regardless of the user's execution risk profile.
+    assert selected["analysis_risk_profile"] == "aggressive"
     assert selected["direction"] == "short"
     assert selected["execution_authorized"] is False
 
