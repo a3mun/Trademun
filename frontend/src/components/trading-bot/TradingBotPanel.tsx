@@ -1369,20 +1369,24 @@ export function TradingBotPanel() {
     try {
       const sortKey = paperClosedSort.key;
       const base = `${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=10`;
-      const [openResponse, closedResponse] = await Promise.all([
-        fetch(`${base}&status_filter=open&offset=0&sort_by=updated_at&sort_direction=desc`, { headers: authHeaders, cache: "no-store" }),
-        fetch(`${base}&status_filter=closed&offset=${paperClosedPage * 10}&sort_by=${sortKey}&sort_direction=${paperClosedSort.direction}`, { headers: authHeaders, cache: "no-store" }),
-      ]);
-      const [openPayload, closedPayload] = await Promise.all([
-        openResponse.json().catch(() => ({})),
-        closedResponse.json().catch(() => ({})),
-      ]);
+      const shouldLoadClosed = !silent || activeBotView === "reports";
+      const openRequest = fetch(`${base}&status_filter=open&offset=0&sort_by=updated_at&sort_direction=desc`, { headers: authHeaders, cache: "no-store" });
+      const closedRequest = shouldLoadClosed
+        ? fetch(`${base}&status_filter=closed&offset=${paperClosedPage * 10}&sort_by=${sortKey}&sort_direction=${paperClosedSort.direction}`, { headers: authHeaders, cache: "no-store" })
+        : Promise.resolve(null);
+      const [openResponse, closedResponse] = await Promise.all([openRequest, closedRequest]);
+      const openPayload = await openResponse.json().catch(() => ({}));
+      const closedPayload = closedResponse ? await closedResponse.json().catch(() => ({})) : null;
       if (!openResponse.ok) throw new Error(errorText(openPayload.detail));
-      if (!closedResponse.ok) throw new Error(errorText(closedPayload.detail));
+      if (closedResponse && !closedResponse.ok) throw new Error(errorText(closedPayload?.detail));
       const openRows = Array.isArray(openPayload.positions) ? openPayload.positions : [];
-      const closedRows = Array.isArray(closedPayload.positions) ? closedPayload.positions : [];
-      setPaperPositions([...openRows, ...closedRows]);
-      const counts = closedPayload.counts ?? openPayload.counts;
+      if (closedPayload) {
+        const closedRows = Array.isArray(closedPayload.positions) ? closedPayload.positions : [];
+        setPaperPositions([...openRows, ...closedRows]);
+      } else {
+        setPaperPositions((current) => [...openRows, ...current.filter((item) => item.status === "closed")]);
+      }
+      const counts = openPayload.counts ?? closedPayload?.counts;
       if (counts && typeof counts === "object") {
         setPaperPositionCounts({
           open: Math.max(0, Number(counts.open) || 0),
@@ -1395,7 +1399,7 @@ export function TradingBotPanel() {
     } finally {
       if (!silent) setPaperPositionsLoading(false);
     }
-  }, [token, authHeaders, paperSessionId, paperClosedPage, paperClosedSort]);
+  }, [token, authHeaders, paperSessionId, paperClosedPage, paperClosedSort, activeBotView]);
 
   const loadPaperEvents = useCallback(async () => {
     if (!token || !paperSessionId) return;
