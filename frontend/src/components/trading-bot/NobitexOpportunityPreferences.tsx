@@ -198,25 +198,13 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
         <>
           <div className="mb-3 rounded-lg border border-white/[0.07] bg-white/[0.025] px-3 py-2">
             <p className="text-xs font-medium text-slate-200">
-              در هر بررسی: <b className="font-mono text-white" dir="ltr">{preferences.symbols.length}</b> نماد · <b className="font-mono text-white" dir="ltr">{preferences.timeframes.length}</b> تایم‌فریم · {preferences.direction === "both" ? "خرید و فروش" : preferences.direction === "long" ? "فقط خرید" : "فقط فروش"}
+              موتور ثابت <b className="font-mono text-[#e2c17e]" dir="ltr">Aggressive + Swing</b> · {preferences.symbols.length} نماد · {preferences.timeframes.length} تایم‌فریم · {preferences.direction === "both" ? "خرید و فروش" : preferences.direction === "long" ? "فقط خرید" : "فقط فروش"}
             </p>
           </div>
 
           <section className="mb-4 rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.045] p-3">
-            <p className="mb-2 text-sm font-bold text-white">مبنای تصمیم‌گیری موتور تحلیل</p>
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                { value: "aggressive", label: "سوئینگ جسورانه", hint: "فرصت‌های بیشتر با آستانه پذیرش پایین‌تر" },
-                { value: "conservative", label: "سوئینگ محتاطانه", hint: "فیلتر سخت‌گیرانه‌تر و سیگنال‌های محدودتر" },
-              ] as const).map((item) => (
-                <button key={item.value} type="button" onClick={() => setPreferences((current) => current ? { ...current, analysis_risk_profile: item.value } : current)}
-                  aria-pressed={preferences.analysis_risk_profile === item.value}
-                  className={`min-h-16 rounded-lg border p-2 text-right transition-colors ${preferences.analysis_risk_profile === item.value ? "border-[#d6ad60]/40 bg-[#d6ad60]/10 text-[#e2c17e]" : "border-white/[0.07] text-slate-300 hover:bg-white/[0.03]"}`}>
-                  <span className="block text-xs font-bold">{item.label}</span>
-                  <span className="mt-1 block text-[10px] leading-4 text-slate-500">{item.hint}</span>
-                </button>
-              ))}
-            </div>
+            <p className="text-sm font-bold text-white">موتور تحلیل ثابت</p>
+            <p className="mt-1 text-xs leading-6 text-slate-300"><bdi className="font-mono text-[#e2c17e]">Aggressive + Swing</bdi> برای همه کاربران ثابت است تا شناسایی فرصت‌ها با تنظیم ریسک اجرا محدود نشود. پروفایل ریسک فقط حجم، مارجین و امکان ثبت موقعیت دمو را کنترل می‌کند.</p>
           </section>
 
           <section className="mb-4 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
@@ -232,7 +220,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
                 );
               })}
             </div>
-            <p className="mt-2 text-[11px] text-slate-500">حداقل 1 و حداکثر 3 تایم‌فریم هم‌زمان؛ پیش‌فرض: 30 دقیقه، 1 ساعت و روزانه.</p>
+            <p className="mt-2 text-[11px] text-slate-500">حداقل 1 و حداکثر 3 تایم‌فریم هم‌زمان؛ پیش‌فرض: 15 دقیقه و 1 ساعت.</p>
           </section>
 
           <section className="mb-3">
