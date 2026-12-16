@@ -744,7 +744,7 @@ export function TradingBotPanel() {
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
     risk_profile: "conservative", allocation_usdt: "1000", max_margin_per_trade_usdt: "100", max_margin_per_trade_pct: "10", max_margin_per_trade_mode: "percentage",
     risk_per_trade_pct: "1", max_daily_loss_pct: "3", max_concurrent_positions: 2,
-    max_daily_trades: 10, max_leverage: 3, risk_acknowledged: false, risk_disclaimer_accepted: false, move_stop_to_breakeven_after_tp1: true,
+    max_daily_trades: 5, max_leverage: 3, risk_acknowledged: false, risk_disclaimer_accepted: false, move_stop_to_breakeven_after_tp1: true,
   });
   const [paperRiskSaving, setPaperRiskSaving] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
