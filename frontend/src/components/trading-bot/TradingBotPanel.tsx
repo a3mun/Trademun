@@ -122,6 +122,7 @@ type PaperPositionRow = {
   stop_loss?: string | null;
   remaining_quantity?: string | null;
   margin_usdt?: string | null;
+  initial_margin_usdt?: string | null;
   leverage?: string | null;
   take_profits?: string[];
   breakeven_activated?: boolean;
@@ -3058,7 +3059,7 @@ export function TradingBotPanel() {
                         </thead>
                         <tbody>
                           {pagedClosedPaperPositions.map((item) => {
-                            const margin = Number(item.margin_usdt);
+                            const margin = Number(item.initial_margin_usdt ?? item.margin_usdt);
                             const pnl = Number(item.net_equity_pnl);
                             const pnlPct = Number.isFinite(margin) && margin > 0 && Number.isFinite(pnl) ? (pnl / margin) * 100 : null;
                             const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
@@ -3115,7 +3116,7 @@ export function TradingBotPanel() {
                           <p className={`mt-2 truncate font-mono text-sm font-bold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">
                             {displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT
                           </p>
-                          <p className={`mt-0.5 text-[10px] font-semibold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.margin_usdt)} از مارجین</p>
+                          <p className={`mt-0.5 text-[10px] font-semibold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)} از مارجین</p>
                           <div className="mt-2 flex items-center justify-between gap-1">
                             <p className="truncate text-[10px] text-slate-500">{item.leverage ?? "—"}x · {item.timeframe}</p>
                             <Button type="button" size="sm" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 shrink-0 px-2 text-[10px]">
@@ -3187,7 +3188,7 @@ export function TradingBotPanel() {
                           <span className="text-[11px] text-slate-400">{activeBotView === "reports" ? "سود/زیان خالص نهایی" : item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</span>
                           <div className="text-left">
                             <span className={`block font-mono text-base font-bold tabular-nums ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
-                            <span className={`mt-0.5 block text-[10px] font-semibold ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.margin_usdt)} از مارجین</span>
+                            <span className={`mt-0.5 block text-[10px] font-semibold ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)} از مارجین</span>
                           </div>
                         </div>
                       </div>
