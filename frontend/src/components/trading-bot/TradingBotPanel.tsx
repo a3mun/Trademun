@@ -109,6 +109,13 @@ type PaperPositionRow = {
   opened_at?: string | null;
   closed_at?: string | null;
   entry_price?: string | null;
+  exit_price?: string | null;
+  closed_quantity?: string | null;
+  entry_fee_verified?: string | null;
+  fill_fees_verified?: string | null;
+  fill_count?: number;
+  entry_mode?: "manual" | "automatic" | null;
+  last_updated_at?: string | null;
   stop_loss?: string | null;
   remaining_quantity?: string | null;
   margin_usdt?: string | null;
