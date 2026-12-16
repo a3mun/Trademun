@@ -58,6 +58,9 @@ The last observed repository snapshot had 8 branches (main + 7 secondary). PR #1
 
 PR #10 includes unique incremental changes to shared PostgreSQL analysis cache, scan/profile behavior, market catalog, paper workers, docs and tests. Do not delete its head/base or close it before reviewing its unique diff against `main`. A naive branch comparison shows a large historical delta because the previous release was squash-merged; do not blindly merge it.
 
+Deferred for a future clean-branch review: [Issue #14](https://github.com/a3mun/Trademun/issues/14) tracks shared-cache correctness/TTL/invalidation, single-flight and provider load, 15m/1h scanner behavior, worker concurrency/idempotency, Paper cost/risk ledger, and multi-user load testing. None of the abandoned branch code is approved for direct merge/cherry-pick. Re-evaluate and redesign only after owner acceptance of the stable baseline, on a fresh `feature/trading-bot-nobitex-v1` created from current `main`. Paper-only and READ-only restrictions remain.
+
+
 ## Safe deployment
 
 - Read `docs/DEPLOYMENT_OPERATIONS_FA.md` and `docs/PRODUCTION_DEPLOYMENT_FA.md`.
