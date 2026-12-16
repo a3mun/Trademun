@@ -1230,10 +1230,16 @@ def get_paper_positions(
                 state.get("initial_margin_usdt")
                 if state.get("initial_margin_usdt") is not None
                 else (
-                    Decimal(str(state.get("quantity", "0")))
-                    * Decimal(str(state.get("entry_price", "0")))
-                    / Decimal(str(state.get("leverage", "1")))
-                    if Decimal(str(state.get("leverage", "1"))) > 0 else Decimal("0")
+                    Decimal(str(state.get("margin_usdt", "0")))
+                    * Decimal(str(state.get("quantity", "0")))
+                    / Decimal(str(state.get("remaining_quantity", "0")))
+                    if Decimal(str(state.get("remaining_quantity", "0"))) > 0
+                    else (
+                        Decimal(str(state.get("quantity", "0")))
+                        * Decimal(str(state.get("entry_price", "0")))
+                        / Decimal(str(state.get("leverage", "1")))
+                        if Decimal(str(state.get("leverage", "1"))) > 0 else Decimal("0")
+                    )
                 )
             ),
             "leverage": str(state.get("leverage")) if state.get("leverage") is not None else None,
