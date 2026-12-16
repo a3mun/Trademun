@@ -2091,21 +2091,12 @@ export function TradingBotPanel() {
             </div>
             <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {[
-              {label:"کل دارایی",value:walletTotalsUsdt?.total_active_usdt},
-              {label:"موجودی اسپات",value:walletTotalsUsdt?.spot_active_usdt},
-              {label:"موجودی تعهدی",value:walletTotalsUsdt?.margin_active_usdt},
-            ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2 py-2">
-              <p className="truncate text-[9px] text-slate-400">{item.label}</p>
-              <p className="mt-1 truncate font-mono text-xs font-bold tabular-nums text-white" dir="ltr">{item.value == null ? "—" : displayAmount(String(item.value), 3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p>
-            </div>)}
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[10px]">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[10px]">
             <span className="text-slate-400">موقعیت تعهدی باز</span>
             <b className="font-mono text-white" dir="ltr">{positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length}</b>
-            <span className="mr-auto text-amber-200">ثبت سفارش غیرفعال</span>
+            <span className="mr-auto text-amber-200">فقط‌خواندنی · بدون ثبت سفارش</span>
           </div>
+          <p className="mt-2 text-[10px] text-slate-500">موجودی کیف‌پول تعهدی در کارت خلاصه وضعیت ربات نمایش داده می‌شود تا ارقام تکراری نباشند.</p>
           {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length > 0 ? (
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).slice(0, 2).map((item) => (
