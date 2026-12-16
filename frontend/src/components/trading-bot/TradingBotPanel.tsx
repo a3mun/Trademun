@@ -684,6 +684,8 @@ export function TradingBotPanel() {
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
+  const [paperClosedPage, setPaperClosedPage] = useState(0);
+  const [paperClosedSort, setPaperClosedSort] = useState<{ key: "symbol" | "opened_at" | "closed_at" | "side" | "entry_price" | "exit_price" | "leverage" | "net_equity_pnl" | "closed_quantity" | "fill_fees_verified" | "stop_loss" | "last_updated_at" | "entry_mode"; direction: "asc" | "desc" }>({ key: "closed_at", direction: "desc" });
   const [paperPositionCounts, setPaperPositionCounts] = useState<PaperPositionCounts>({ open: 0, closed: 0, total: 0 });
   const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
   const [newOpportunityAlert, setNewOpportunityAlert] = useState<string | null>(null);
@@ -1866,6 +1868,36 @@ export function TradingBotPanel() {
   const displayedPaperPositions = activeBotView === "reports"
     ? paperPositions.filter((item) => item.status === "closed")
     : dashboardOpenPaperPositions;
+  const sortedClosedPaperPositions = useMemo(() => {
+    const rows = paperPositions.filter((item) => item.status === "closed");
+    const { key, direction } = paperClosedSort;
+    return [...rows].sort((a, b) => {
+      const left = a[key];
+      const right = b[key];
+      let comparison = 0;
+      if (key === "symbol" || key === "side" || key === "entry_mode") {
+        comparison = String(left ?? "").localeCompare(String(right ?? ""));
+      } else if (key.endsWith("_at")) {
+        comparison = String(left ?? "").localeCompare(String(right ?? ""));
+      } else {
+        const leftNumber = Number(left);
+        const rightNumber = Number(right);
+        comparison = (Number.isFinite(leftNumber) ? leftNumber : Number.NEGATIVE_INFINITY)
+          - (Number.isFinite(rightNumber) ? rightNumber : Number.NEGATIVE_INFINITY);
+      }
+      return direction === "asc" ? comparison : -comparison;
+    });
+  }, [paperPositions, paperClosedSort]);
+  const pagedClosedPaperPositions = sortedClosedPaperPositions.slice(
+    paperClosedPage * 10, paperClosedPage * 10 + 10
+  );
+  const setClosedSort = (key: typeof paperClosedSort.key) => {
+    setPaperClosedSort((current) => ({
+      key,
+      direction: current.key === key && current.direction === "desc" ? "asc" : "desc",
+    }));
+    setPaperClosedPage(0);
+  };
   const dashboardLiveMarksComplete = !paperPositionsLoading && dashboardOpenPaperPositions.every(
     (item) => item.live_mark_price !== null && item.live_mark_price !== undefined
       && item.live_net_equity_pnl_estimate !== null && item.live_net_equity_pnl_estimate !== undefined
