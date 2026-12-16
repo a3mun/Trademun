@@ -33,6 +33,7 @@ def test_long_partial_take_profit_uses_original_position_fractions():
     assert [fill.quantity for fill in result.fills] == [Decimal(".5"), Decimal(".3")]
     assert result.position.remaining_quantity == Decimal(".2")
     assert result.position.margin_usdt == Decimal("20.0")
+    assert result.position.initial_margin_usdt == Decimal("100")
     assert result.position.closed is False
 
 
@@ -210,6 +211,7 @@ def test_manual_close_supports_partial_depth_fill_and_preserves_position():
     assert result.position.closed is False
     assert result.position.remaining_quantity == Decimal("1.25")
     assert result.position.margin_usdt == Decimal("62.5")
+    assert result.position.initial_margin_usdt == Decimal("100")
     assert result.fills[-1].reason == "manual_close"
     assert result.fills[-1].quantity == Decimal("0.75")
 
@@ -238,6 +240,7 @@ def test_expired_position_closes_residual_after_stop_and_take_profit_processing(
     assert result.position.closed is True
     assert result.position.remaining_quantity == Decimal("0")
     assert result.position.margin_usdt == Decimal("0")
+    assert result.position.initial_margin_usdt == Decimal("100")
 
 
 def test_stop_loss_has_priority_over_expiry_on_same_candle():
