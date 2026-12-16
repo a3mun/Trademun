@@ -29,7 +29,7 @@ prepare_fixture() {
   git -C "$APP" remote add origin "$ROOT/remote-$change_kind.git"
   git -C "$APP" push -q -u origin main
 
-  if [[ "$change_kind" == "schema" ]]; then
+  if [[ "$change_kind" == "schema-change" ]]; then
     mkdir -p "$APP/api"
     printf 'class Example: pass\n' > "$APP/api/models.py"
     git -C "$APP" add api/models.py
