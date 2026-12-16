@@ -391,3 +391,24 @@ def test_list_positions_stops_after_five_pages_and_preserves_has_next(key_materi
     assert payload["hasNext"] is True
     assert len(session.calls) == 5
 
+def test_margin_to_spot_transfer_fails_closed_when_position_pagination_is_incomplete(key_material):
+    session = FakeSession([
+        Response({"status": "ok", "count": 0}),
+        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
+        *[
+            Response({"status": "ok", "positions": [], "hasNext": True})
+            for _ in range(5)
+        ],
+    ])
+    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
+
+    with pytest.raises(NobitexApiKeyError, match="active_positions_pagination_incomplete"):
+        client.transfer_between_wallets(
+            currency="usdt",
+            amount="10",
+            source="margin",
+            destination="spot",
+            confirmed=True,
+        )
+    assert len(session.calls) == 7
+
