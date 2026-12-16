@@ -345,6 +345,38 @@ def process_open_paper_positions(
                         db, user_id=paper_session.user_id,
                         session_id=paper_session.id, position_id=row.id,
                     )
+                    try:
+                        position_state = json.loads(row.state_json or "{}")
+                    except (TypeError, json.JSONDecodeError):
+                        raise PaperWorkerError("position_state_json_invalid") from None
+                    snapshot = position_state.get("cost_profile_snapshot") if isinstance(position_state, dict) else None
+                    if snapshot is not None:
+                        if not isinstance(snapshot, dict) or snapshot.get("version") != 1:
+                            raise PaperWorkerError("position_cost_snapshot_invalid")
+                        try:
+                            position_fee_rate = Decimal(str(snapshot["fee_rate"]))
+                            position_exit_slippage = Decimal(str(snapshot["exit_slippage_rate"]))
+                        except (KeyError, TypeError, ValueError, InvalidOperation):
+                            raise PaperWorkerError("position_cost_snapshot_invalid") from None
+                        if (
+                            not position_fee_rate.is_finite()
+                            or not position_exit_slippage.is_finite()
+                            or position_fee_rate < 0 or position_fee_rate > Decimal("0.1")
+                            or position_exit_slippage < 0 or position_exit_slippage > Decimal("0.05")
+                        ):
+                            raise PaperWorkerError("position_cost_snapshot_invalid")
+                        cost_snapshot = snapshot
+                    else:
+                        # Freeze legacy positions to the current session assumptions on first update.
+                        position_fee_rate = fee_rate
+                        position_exit_slippage = exit_slippage
+                        cost_snapshot = {
+                            "version": 1,
+                            "fee_rate": str(fee_rate),
+                            "exit_slippage_rate": str(exit_slippage),
+                            "captured_at": row.opened_at.isoformat(),
+                            "source": "legacy_session_settings_fallback",
+                        }
                     expires_at = row.opened_at.astimezone(timezone.utc) + timedelta(days=30)
                     expired = candle_closed_at >= expires_at
                     update = update_paper_position(
@@ -352,8 +384,8 @@ def process_open_paper_positions(
                         candle_high=candle.high,
                         candle_low=candle.low,
                         mark_price=candle.close,
-                        fee_rate=fee_rate,
-                        exit_slippage_rate=exit_slippage,
+                        fee_rate=position_fee_rate,
+                        exit_slippage_rate=position_exit_slippage,
                         renewal_fee=renewal_fee,
                         force_close=expired,
                         force_close_reason="expired" if expired else "manual_close",
@@ -370,6 +402,7 @@ def process_open_paper_positions(
                         candle_timestamp=candle.closed_at,
                         position_id=row.id,
                         expected_updated_at=row.updated_at,
+                        cost_profile_snapshot=cost_snapshot,
                     )
                     db.refresh(row)
                     if saved["processed"]:
