@@ -75,6 +75,7 @@ type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
   liquidationPrice?: string | null; markPrice?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null;
+  marginRatio?: string | null; delegatedAmount?: string | null; liability?: string | null; totalAsset?: string | null;
   extensionFee?: string | null; openedAt?: string | null; expirationDate?: string | null;
 };
 
@@ -698,6 +699,7 @@ export function TradingBotPanel() {
   const [accountValueChange, setAccountValueChange] = useState<AccountValueChange | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
+  const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice" | "unrealizedPNL"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperExportLoading, setPaperExportLoading] = useState(false);
