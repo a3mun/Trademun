@@ -1329,6 +1329,7 @@ def export_paper_positions_excel(
         "کارمزد شبیه‌سازی‌شده ثبت‌شده (USDT)", "لغزش شبیه‌سازی‌شده ثبت‌شده (USDT)",
         "کارمزد هر سمت فرض‌شده (%)", "لغزش خروج فرض‌شده (%)", "حد ضرر", "اهداف سود",
         "دلیل بسته‌شدن", "نوع ورود", "تعداد Fill",
+        "مدت معامله (ساعت)", "پنجره‌های ۸ساعته سپری‌شده",
     ]
     sheet.append(headers)
     for cell in sheet[1]:
@@ -1336,7 +1337,7 @@ def export_paper_positions_excel(
         cell.fill = PatternFill("solid", fgColor="173047")
         cell.alignment = Alignment(horizontal="center", vertical="center")
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:Y{max(1, len(rows) + 1)}"
+    sheet.auto_filter.ref = f"A1:AA{max(1, len(rows) + 1)}"
     for item in rows:
         try:
             margin = Decimal(str(item.get("initial_margin_usdt") or item.get("margin_usdt") or "0"))
@@ -1378,11 +1379,13 @@ def export_paper_positions_excel(
                 "نیمه‌خودکار" if item.get("entry_mode") == "manual" else "نامشخص"
             ),
             int(item.get("fill_count") or 0),
+            numeric(item.get("duration_hours")),
+            int(item.get("renewal_periods_elapsed") or 0),
         ])
     if truncated:
         sheet.append([])
         sheet.append([f"توجه: از {total} سابقه بسته‌شده، فقط {export_limit} مورد اخیر صادر شده است."])
-    widths = [12, 16, 12, 24, 24, 12, 18, 18, 10, 16, 16, 22, 22, 16, 16, 16, 24, 24, 18, 18, 18, 30, 18, 16, 12]
+    widths = [12, 16, 12, 24, 24, 12, 18, 18, 10, 16, 16, 22, 22, 16, 16, 16, 24, 24, 18, 18, 18, 30, 18, 16, 12, 16, 18]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[chr(64 + index)].width = width
     for row in sheet.iter_rows(min_row=2):
