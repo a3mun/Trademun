@@ -1184,6 +1184,7 @@ def get_paper_positions(
         exit_notional = Decimal("0")
         entry_fee = Decimal("0")
         total_verified_fill_fees = Decimal("0")
+        total_simulated_fill_slippage = Decimal("0")
         for fill in position_fills:
             try:
                 fill_price = Decimal(str(fill.price))
@@ -1191,6 +1192,9 @@ def get_paper_positions(
                 fill_fee = Decimal(str(fill.fee))
                 if all(value.is_finite() for value in (fill_price, fill_quantity, fill_fee)):
                     total_verified_fill_fees += fill_fee
+                    fill_slippage = Decimal(str(fill.slippage))
+                    if fill_slippage.is_finite() and fill_slippage >= 0:
+                        total_simulated_fill_slippage += fill_slippage
                     if fill.reason == "entry":
                         entry_fee += fill_fee
                     elif fill_quantity > 0:
@@ -1221,6 +1225,7 @@ def get_paper_positions(
             "closed_quantity": format(closed_quantity, "f"),
             "entry_fee_verified": format(entry_fee, "f"),
             "fill_fees_verified": format(total_verified_fill_fees, "f"),
+            "fill_slippage_simulated": format(total_simulated_fill_slippage, "f"),
             "fill_count": len(position_fills),
             "entry_mode": entry_modes.get(row.id),
             "close_reason": close_reason,
@@ -1308,8 +1313,8 @@ def export_paper_positions_excel(
         "قیمت ورود", "میانگین قیمت خروج", "اهرم", "مارجین اولیه (USDT)", "مارجین باقی‌مانده (USDT)",
         "سود/زیان خالص نهایی (USDT)", "بازده نسبت به مارجین اولیه (%)",
         "حجم اولیه", "حجم بسته‌شده", "حجم باقی‌مانده",
-        "کارمزد ثبت‌شده Fillها (USDT)", "نرخ کارمزد فرض‌شده (%)",
-        "لغزش خروج فرض‌شده (%)", "حد ضرر", "اهداف سود",
+        "کارمزد شبیه‌سازی‌شده ثبت‌شده (USDT)", "لغزش شبیه‌سازی‌شده ثبت‌شده (USDT)",
+        "کارمزد هر سمت فرض‌شده (%)", "لغزش خروج فرض‌شده (%)", "حد ضرر", "اهداف سود",
         "دلیل بسته‌شدن", "نوع ورود", "تعداد Fill",
     ]
     sheet.append(headers)
@@ -1318,7 +1323,7 @@ def export_paper_positions_excel(
         cell.fill = PatternFill("solid", fgColor="173047")
         cell.alignment = Alignment(horizontal="center", vertical="center")
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:X{max(1, len(rows) + 1)}"
+    sheet.auto_filter.ref = f"A1:Y{max(1, len(rows) + 1)}"
     for item in rows:
         try:
             margin = Decimal(str(item.get("initial_margin_usdt") or item.get("margin_usdt") or "0"))
@@ -1350,6 +1355,7 @@ def export_paper_positions_excel(
             numeric(item.get("closed_quantity")),
             numeric(item.get("remaining_quantity")),
             numeric(item.get("fill_fees_verified")),
+            numeric(item.get("fill_slippage_simulated")),
             (numeric(item.get("paper_fee_rate")) * 100) if numeric(item.get("paper_fee_rate")) is not None else None,
             (numeric(item.get("paper_exit_slippage_rate")) * 100) if numeric(item.get("paper_exit_slippage_rate")) is not None else None,
             numeric(item.get("stop_loss")),
@@ -1363,7 +1369,7 @@ def export_paper_positions_excel(
     if truncated:
         sheet.append([])
         sheet.append([f"توجه: از {total} سابقه بسته‌شده، فقط {export_limit} مورد اخیر صادر شده است."])
-    widths = [12, 16, 12, 24, 24, 12, 18, 18, 10, 16, 16, 22, 22, 16, 16, 16, 24, 18, 18, 18, 30, 18, 16, 12]
+    widths = [12, 16, 12, 24, 24, 12, 18, 18, 10, 16, 16, 22, 22, 16, 16, 16, 24, 24, 18, 18, 18, 30, 18, 16, 12]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[chr(64 + index)].width = width
     for row in sheet.iter_rows(min_row=2):
