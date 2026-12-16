@@ -256,8 +256,11 @@ def create_confirmed_paper_entry(
         exit_slippage_rate = _decimal(costs.get("exit_slippage_rate"), "exit_slippage_rate")
         if not 0 <= fee_rate <= Decimal("0.1") or not 0 <= exit_slippage_rate <= Decimal("0.05"):
             raise PaperEntryError("paper_execution_cost_profile_invalid")
+        max_concurrent_positions = 10 if active_user.is_admin else 5
         policy = validate_paper_risk_settings(
-            risk_settings, initial_equity=paper_session.initial_equity
+            risk_settings,
+            initial_equity=paper_session.initial_equity,
+            max_allowed_concurrent_positions=max_concurrent_positions,
         )
     except PaperRiskError as exc:
         raise PaperEntryError(str(exc)) from exc
@@ -359,6 +362,7 @@ def create_confirmed_paper_entry(
         stop_loss=stop_loss,
         side=direction,
         leverage=leverage,
+        max_allowed_concurrent_positions=max_concurrent_positions,
     )
     quantity = _decimal(preview["quantity"], "quantity", positive=True)
     depth_fill = simulate_depth_fill(snapshot, side=side, quantity=quantity)
