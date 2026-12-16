@@ -352,3 +352,42 @@ def test_open_order_count_uses_documented_read_only_endpoint(key_material):
     assert method == "GET"
     assert urlparse(url).path == "/market/orders/open-count"
     assert "tradeType=margin" in url
+
+def test_list_positions_paginates_all_active_positions_with_bounded_page_size(key_material):
+    from urllib.parse import parse_qs
+
+    session = FakeSession([
+        Response({"status": "ok", "positions": [{"id": 1}], "hasNext": True}),
+        Response({"status": "ok", "positions": [{"id": 2}], "hasNext": True}),
+        Response({"status": "ok", "positions": [{"id": 3}], "hasNext": False}),
+    ])
+    client = make_client(key_material, session)
+
+    payload = client.list_positions()
+
+    assert [row["id"] for row in payload["positions"]] == [1, 2, 3]
+    assert payload["hasNext"] is False
+    assert len(session.calls) == 3
+    for page, (args, kwargs) in enumerate(session.calls, start=1):
+        assert args[0] == "GET"
+        assert urlparse(args[1]).path == "/positions/list"
+        assert parse_qs(urlparse(args[1]).query) == {
+            "status": ["active"],
+            "page": [str(page)],
+            "pageSize": ["100"],
+        }
+
+
+def test_list_positions_stops_after_five_pages_and_preserves_has_next(key_material):
+    session = FakeSession([
+        Response({"status": "ok", "positions": [{"id": page}], "hasNext": True})
+        for page in range(1, 6)
+    ])
+    client = make_client(key_material, session)
+
+    payload = client.list_positions()
+
+    assert [row["id"] for row in payload["positions"]] == [1, 2, 3, 4, 5]
+    assert payload["hasNext"] is True
+    assert len(session.calls) == 5
+
