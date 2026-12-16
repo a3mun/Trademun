@@ -42,10 +42,11 @@ def test_market_universe_requires_active_listed_margin_market_and_analyzer_mappi
     assert next(row for row in available if row["symbol"] == "XAUTUSDT")["ticker"] == "XAUT-USD"
 
 
-def test_default_preferences_use_six_core_markets_and_primary_timeframes():
+def test_default_preferences_use_seven_markets_including_tether_gold_and_primary_timeframes():
     prefs = default_opportunity_preferences(rows(*DEFAULT_SYMBOLS))
     assert prefs["symbols"] == list(DEFAULT_SYMBOLS)
-    assert "XAUTUSDT" not in prefs["symbols"]
+    assert "XAUTUSDT" in prefs["symbols"]
+    assert len(prefs["symbols"]) == 7
     assert prefs["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
     assert prefs["direction"] == "both"
     assert prefs["analysis_risk_profile"] == "aggressive"
