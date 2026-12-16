@@ -76,7 +76,7 @@ def test_user_can_select_one_to_ten_symbols_and_up_to_three_timeframes():
     assert selected["execution_authorized"] is False
 
     ten_symbols = validate_opportunity_preferences({
-        "symbols": [*DEFAULT_SYMBOLS, "XAUTUSDT", "ADAUSDT", "AVAXUSDT", "DOTUSDT"],
+        "symbols": [*DEFAULT_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT"],
         "timeframes": ["۱۵ دقیقه", "۱ ساعت", "روزانه"],
         "direction": "both",
         "analysis_risk_profile": "aggressive",
