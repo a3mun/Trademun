@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
+from sqlalchemy import func
 
 from api.models import (
     TradingBotPaperEvent,
@@ -409,17 +410,42 @@ def load_user_paper_position(
         raise PaperPersistenceError("paper_position_state_corrupt") from exc
 
 
-def list_user_paper_positions(
-    db: Session, *, user_id: int, session_id: int,
-    status: str | None = None, limit: int = 100,
-) -> list[TradingBotPaperPosition]:
-    bounded_limit = max(1, min(int(limit), 200))
+def _user_paper_positions_query(
+    *, user_id: int, session_id: int, status: str | None = None,
+):
     query = select(TradingBotPaperPosition).where(
         TradingBotPaperPosition.user_id == user_id,
         TradingBotPaperPosition.session_id == session_id,
     )
     if status in {"open", "closed"}:
         query = query.where(TradingBotPaperPosition.status == status)
+    return query
+
+
+def count_user_paper_positions(
+    db: Session, *, user_id: int, session_id: int, status: str | None = None,
+) -> int:
+    """Count all tenant-owned positions independently of the current page."""
+    query = _user_paper_positions_query(
+        user_id=user_id, session_id=session_id, status=status
+    )
+    return int(db.exec(
+        select(func.count()).select_from(query.subquery())
+    ).one())
+
+
+def list_user_paper_positions(
+    db: Session, *, user_id: int, session_id: int,
+    status: str | None = None, limit: int = 100, offset: int = 0,
+) -> list[TradingBotPaperPosition]:
+    bounded_limit = max(1, min(int(limit), 200))
+    bounded_offset = max(0, min(int(offset), 1_000_000))
+    query = _user_paper_positions_query(
+        user_id=user_id, session_id=session_id, status=status
+    )
     return db.exec(
-        query.order_by(TradingBotPaperPosition.updated_at.desc()).limit(bounded_limit)
+        query.order_by(
+            TradingBotPaperPosition.updated_at.desc(),
+            TradingBotPaperPosition.id.desc(),
+        ).offset(bounded_offset).limit(bounded_limit)
     ).all()
