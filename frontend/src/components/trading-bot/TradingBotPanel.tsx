@@ -2140,7 +2140,7 @@ export function TradingBotPanel() {
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه پنج‌گانه حساب اصلی">
             {[
-              { label: "ارزش کل دارایی", value: walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt), 3), note: "اسپات + تعهدی · USDT" },
+              { label: "ارزش دارایی فعال", value: walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt), 3), note: "اسپات + تعهدی · USDT" },
               { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.spot_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
               { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
               { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length),  note: "موقعیت تعهدی" },
@@ -2511,7 +2511,7 @@ export function TradingBotPanel() {
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {[
-              { label: "ارزش کل دارایی", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
+              { label: "ارزش دارایی فعال", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
               { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt, suffix: "USDT" },
               { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt, suffix: "USDT" },
               { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "" },
