@@ -2550,7 +2550,7 @@ export function TradingBotPanel() {
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
                       </div>
-                      <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} USDT</p>
+                      <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} USDT <span className="mr-1 text-[10px] font-medium text-slate-400">{item.unrealizedPNLPercent ? `(${displayPnl(item.unrealizedPNLPercent, 2)}%)` : ""}</span></p>
                       <details className="mt-2 rounded-lg border border-white/[0.06] px-2.5 py-2">
                         <summary className="cursor-pointer text-[10px] text-slate-400">زمان و هزینه تمدید</summary>
                         <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-slate-400">
@@ -2577,6 +2577,7 @@ export function TradingBotPanel() {
                             </button>
                           </th>
                         ))}
+                        <th className="whitespace-nowrap px-3 py-3">درصد سود/زیان</th>
                         <th className="whitespace-nowrap px-3 py-3">قیمت ورود</th>
                         <th className="whitespace-nowrap px-3 py-3">قیمت بازار</th>
                         <th className="whitespace-nowrap px-3 py-3">نسبت مارجین</th>
@@ -2595,6 +2596,7 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.liquidationPrice ?? "—"}</td>
                           <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">{displayPnl(item.unrealizedPNL, 4)} USDT</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.unrealizedPNLPercent ? displayPnl(item.unrealizedPNLPercent, 2) + "%" : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entryPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.markPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.marginRatio ?? "—"}</td>
