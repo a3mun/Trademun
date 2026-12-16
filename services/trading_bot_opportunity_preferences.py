@@ -11,8 +11,8 @@ from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
 from core.strategies import get_strategy
 
-# Six core Trademun markets are the default; XAUTUSDT and other supported markets remain user-selectable.
-DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT")
+# Seven default markets include the six core crypto pairs plus Tether Gold.
+DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT")
 # Kept as an empty compatibility constant for older imports. No symbol is pinned.
 REQUIRED_SYMBOLS: tuple[str, ...] = ()
 RETIRED_SYMBOLS = frozenset({"TONUSDT", "PAXGUSDT"})
