@@ -2943,7 +2943,7 @@ export function TradingBotPanel() {
                   <h4 id="bot-paper-positions" className="text-sm font-bold text-white">{activeBotView === "reports" ? "موقعیت‌های بسته دمو" : "موقعیت‌های باز دمو"}</h4>
                   <p className="mt-1 text-[11px] text-slate-400">{activeBotView === "reports" ? "سوابق موقعیت‌های بسته‌شده و نتیجه نهایی آن‌ها." : "فقط موقعیت‌های فعال نمایش داده می‌شوند؛ سوابق بسته‌شده در گزارش‌ها قرار دارند."}</p>
                 </div>
-                <span className="text-[11px] text-slate-400">{displayedPaperPositions.length} مورد</span>
+                <span className="text-[11px] text-slate-400">{activeBotView === "reports" ? paperPositionCounts.closed : paperPositionCounts.open} مورد</span>
               </div>
               {paperPositionsLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" />
