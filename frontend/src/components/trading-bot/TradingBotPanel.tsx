@@ -118,7 +118,7 @@ type PaperPositionRow = {
   fill_fees_verified?: string | null;
   fill_count?: number;
   entry_mode?: "manual" | "automatic" | null;
-  last_updated_at?: string | null;
+  close_reason?: "take_profit" | "stop_loss" | "manual_close" | "expired" | null;
   stop_loss?: string | null;
   remaining_quantity?: string | null;
   margin_usdt?: string | null;
@@ -698,7 +698,7 @@ export function TradingBotPanel() {
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperExportLoading, setPaperExportLoading] = useState(false);
   const [paperClosedPage, setPaperClosedPage] = useState(0);
-  const [paperClosedSort, setPaperClosedSort] = useState<{ key: "symbol" | "opened_at" | "closed_at" | "side" | "net_equity_pnl" | "realized_pnl" | "last_updated_at"; direction: "asc" | "desc" }>({ key: "closed_at", direction: "desc" });
+  const [paperClosedSort, setPaperClosedSort] = useState<{ key: "symbol" | "opened_at" | "closed_at" | "side" | "net_equity_pnl"; direction: "asc" | "desc" }>({ key: "closed_at", direction: "desc" });
   const [paperPositionCounts, setPaperPositionCounts] = useState<PaperPositionCounts>({ open: 0, closed: 0, total: 0 });
   const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
   const [newOpportunityAlert, setNewOpportunityAlert] = useState<string | null>(null);
@@ -1363,7 +1363,7 @@ export function TradingBotPanel() {
     if (!token || !paperSessionId) return;
     if (!silent) setPaperPositionsLoading(true);
     try {
-      const sortKey = paperClosedSort.key === "last_updated_at" ? "updated_at" : paperClosedSort.key;
+      const sortKey = paperClosedSort.key;
       const base = `${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=10`;
       const [openResponse, closedResponse] = await Promise.all([
         fetch(`${base}&status_filter=open&offset=0&sort_by=updated_at&sort_direction=desc`, { headers: authHeaders, cache: "no-store" }),
@@ -2065,6 +2065,20 @@ export function TradingBotPanel() {
               <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
             </div>)}
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2" aria-label="درصد بازدهی حساب‌ها">
+            <div className="rounded-lg border border-[#d6ad60]/15 bg-[#0b1822] px-3 py-2.5">
+              <p className="text-[10px] text-slate-400">بازدهی حساب دمو</p>
+              <p className={`mt-1 font-mono text-lg font-bold tabular-nums ${paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500"}`} dir="ltr">
+                {paperSession ? displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity) : "—"}
+              </p>
+              <p className="mt-1 text-[9px] text-slate-500">سود/زیان خالص نسبت به سرمایه تخصیصی</p>
+            </div>
+            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2.5">
+              <p className="text-[10px] text-slate-400">بازدهی حساب اصلی</p>
+              <p className="mt-1 font-mono text-lg font-bold text-slate-500" dir="ltr">—</p>
+              <p className="mt-1 text-[9px] text-slate-500">معاملات واقعی غیرفعال است؛ بازدهی قابل محاسبه نیست.</p>
+            </div>
           </div>
           {dashboardOpenPaperPositions.length === 0 ? (
             <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">
@@ -3032,17 +3046,17 @@ export function TradingBotPanel() {
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
                             {([
-                              ["symbol", "نماد"], ["opened_at", "زمان ورود"], ["closed_at", "زمان خروج"],
-                              ["side", "جهت"], ["entry_price", "قیمت ورود"], ["exit_price", "قیمت خروج"],
-                              ["leverage", "اهرم"], ["net_equity_pnl", "سود/زیان خالص"],
-                              ["realized_pnl", "سود قطعی"], ["closed_quantity", "حجم بسته"],
+                              ["id", "شماره معامله"], ["symbol", "نماد"], ["opened_at", "تاریخ و زمان ورود"],
+                              ["closed_at", "تاریخ و زمان خروج"], ["side", "جهت"], ["entry_price", "قیمت ورود"],
+                              ["exit_price", "میانگین قیمت خروج"], ["leverage", "اهرم"],
+                              ["net_equity_pnl", "سود/زیان خالص نهایی"], ["closed_quantity", "حجم بسته"],
                               ["remaining_quantity", "حجم باقی‌مانده"], ["fill_fees_verified", "کارمزد ثبت‌شده"],
                               ["paper_fee_rate", "نرخ کارمزد"], ["paper_exit_slippage_rate", "لغزش خروج"],
                               ["stop_loss", "حد ضرر"], ["take_profits", "اهداف سود"],
-                              ["last_updated_at", "آخرین به‌روزرسانی"], ["entry_mode", "نوع ورود"],
+                              ["close_reason", "دلیل بسته‌شدن"], ["entry_mode", "نوع ورود"],
                             ] as const).map(([key, label]) => (
                               <th key={key} className="whitespace-nowrap border-b border-white/[0.07] px-3 py-3 font-semibold">
-                                {(["symbol", "opened_at", "closed_at", "side", "net_equity_pnl", "realized_pnl"].includes(key) || key === "last_updated_at") ? (
+                                {(["symbol", "opened_at", "closed_at", "side", "net_equity_pnl"].includes(key)) ? (
                                   <button type="button" onClick={() => setClosedSort(key as typeof paperClosedSort.key)} className="inline-flex items-center gap-1 hover:text-white">
                                     {label}{paperClosedSort.key === key ? (paperClosedSort.direction === "asc" ? " ↑" : " ↓") : ""}
                                   </button>
@@ -3059,6 +3073,7 @@ export function TradingBotPanel() {
                             const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
                             return (
                               <tr key={item.id} className="border-b border-white/[0.05] text-slate-200 last:border-0 hover:bg-white/[0.025]">
+                                <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">#{item.id}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.opened_at)}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.closed_at)}</td>
@@ -3070,7 +3085,6 @@ export function TradingBotPanel() {
                                   <span className={pnlToneClass(item.net_equity_pnl)} dir="ltr">{displayPnl(item.net_equity_pnl, 4)} USDT</span>
                                   <span className="mr-1 text-slate-500" dir="ltr">{pnlPct === null ? "—" : `${displayAmount(String(pnlPct), 2)}%`}</span>
                                 </td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.realized_pnl ? displayPnl(item.realized_pnl, 4) : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "—"}</td>
@@ -3078,7 +3092,7 @@ export function TradingBotPanel() {
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.take_profits?.length ? item.take_profits.map((value) => displayAmount(value, 6)).join(" / ") : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.last_updated_at)}</td>
+                                <td className="whitespace-nowrap px-3 py-3">{item.close_reason === "take_profit" ? "حد سود (TP)" : item.close_reason === "stop_loss" ? "حد ضرر (SL)" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</td>
                                 <td className="whitespace-nowrap px-3 py-3">{item.entry_mode === "automatic" ? "خودکار" : item.entry_mode === "manual" ? "نیمه‌خودکار" : "نامشخص"}</td>
                               </tr>
                             );
