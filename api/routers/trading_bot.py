@@ -279,7 +279,7 @@ def get_active_margin_positions(
     session: Session = Depends(get_session),
 ):
     """Return the authenticated user's active margin positions (read-only)."""
-    rate_limit_for(request, "trading_bot_positions_ip", limit=12, window_sec=3600)
+    rate_limit_for(request, "trading_bot_positions_ip", limit=12, window_sec=120)
     rate_limit(f"trading_bot_positions_user:{user.id}", limit=6, window_sec=60)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
