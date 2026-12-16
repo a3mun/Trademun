@@ -1,3 +1,7 @@
+## Mandatory project context and source of truth
+
+Before any repository task, read `docs/AI_HANDOFF_CONTEXT_FA.md` (Persian canonical handoff) and `AI_CONTEXT.md` (English quick map). For trading-bot work, continue with `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`, `docs/TRADING_BOT_ROADMAP_FA.md`, and `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md`. Verify current GitHub SHA/CI; historical branch names in older notes are not authoritative.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
@@ -42,12 +46,14 @@ Rules:
 - Do not add Claude, DeepSeek, ChatGPT, or another AI provider as a source-code author signature. When an explicit maintainer/product attribution is needed, use the project identity `Asemun`; preserve genuine provider names where they identify a real integration or user-selectable external service.
 - After source-code changes, run the relevant tests/build and update the Graphify project map when the local development environment is available.
 
-## Branch lifecycle for the current release
+## Branch lifecycle and release policy
 
-- Keep the approved feature/release branch isolated while validating and deploying it; do not switch the production checkout or merge to `main` prematurely.
-- After successful production health checks and browser smoke tests, review and merge the approved release into `main` with explicit user authorization.
-- After the merge is verified, return the active working branch to `main` using a safe fast-forward workflow; preserve all local changes and server-side runtime files.
-
+- `main` is the only stable integration and production source branch.
+- Start new work from the latest `origin/main`; use one focused feature branch and a PR back to `main`.
+- The next Nobitex bot development branch, after legacy branch cleanup, is `feature/trading-bot-nobitex-v1`. Create it from the fresh `main`; never reuse stale branch history.
+- Do not delete a branch until every unique commit/change is either merged into `main` or explicitly approved for discard. Review open PRs and compare file-level changes first; squash-merged history can make naive branch comparisons misleading.
+- Keep production checked out on `main`; never use a development branch as a production deploy target.
+- After merge, verify `main` SHA and CI before any separately approved production release.
 
 ## Trading bot code map
 
