@@ -1226,6 +1226,16 @@ def get_paper_positions(
             "quantity": str(state.get("quantity")) if state.get("quantity") is not None else None,
             "remaining_quantity": str(state.get("remaining_quantity")) if state.get("remaining_quantity") is not None else None,
             "margin_usdt": str(state.get("margin_usdt")) if state.get("margin_usdt") is not None else None,
+            "initial_margin_usdt": str(
+                state.get("initial_margin_usdt")
+                if state.get("initial_margin_usdt") is not None
+                else (
+                    Decimal(str(state.get("quantity", "0")))
+                    * Decimal(str(state.get("entry_price", "0")))
+                    / Decimal(str(state.get("leverage", "1")))
+                    if Decimal(str(state.get("leverage", "1"))) > 0 else Decimal("0")
+                )
+            ),
             "leverage": str(state.get("leverage")) if state.get("leverage") is not None else None,
             "take_profits": target_prices,
             "breakeven_activated": state.get("breakeven_activated") is True,
@@ -1287,8 +1297,8 @@ def export_paper_positions_excel(
     sheet.title = "Closed trades"
     headers = [
         "نماد", "تایم‌فریم", "تاریخ ورود", "تاریخ خروج", "جهت",
-        "قیمت ورود", "میانگین قیمت خروج", "اهرم", "مارجین (USDT)",
-        "سود/زیان خالص (USDT)", "سود قطعی (USDT)", "سود/زیان نسبت به مارجین (%)",
+        "قیمت ورود", "میانگین قیمت خروج", "اهرم", "مارجین اولیه (USDT)", "مارجین باقی‌مانده (USDT)",
+        "سود/زیان خالص (USDT)", "سود قطعی (USDT)", "بازده نسبت به مارجین اولیه (%)",
         "حجم اولیه", "حجم بسته‌شده", "حجم باقی‌مانده",
         "کارمزد ثبت‌شده Fillها (USDT)", "نرخ کارمزد فرض‌شده (%)",
         "لغزش خروج فرض‌شده (%)", "حد ضرر", "اهداف سود",
@@ -1300,10 +1310,10 @@ def export_paper_positions_excel(
         cell.fill = PatternFill("solid", fgColor="173047")
         cell.alignment = Alignment(horizontal="center", vertical="center")
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:W{max(1, len(rows) + 1)}"
+    sheet.auto_filter.ref = f"A1:X{max(1, len(rows) + 1)}"
     for item in rows:
         try:
-            margin = Decimal(str(item.get("margin_usdt") or "0"))
+            margin = Decimal(str(item.get("initial_margin_usdt") or item.get("margin_usdt") or "0"))
             pnl = Decimal(str(item.get("net_equity_pnl") or "0"))
             pnl_pct = (pnl / margin * Decimal("100")) if margin > 0 else None
         except (InvalidOperation, TypeError, ValueError, ArithmeticError):
@@ -1323,6 +1333,7 @@ def export_paper_positions_excel(
             numeric(item.get("entry_price")),
             numeric(item.get("exit_price")),
             numeric(item.get("leverage")),
+            numeric(item.get("initial_margin_usdt") or item.get("margin_usdt")),
             numeric(item.get("margin_usdt")),
             numeric(item.get("net_equity_pnl")),
             numeric(item.get("realized_pnl")),
