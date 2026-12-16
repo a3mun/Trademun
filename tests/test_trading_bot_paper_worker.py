@@ -49,6 +49,13 @@ def _seed_open_position(db):
         timeframe="5m", position=position, update=initial,
         entry_fill=entry_fill, event_key="seed-position",
         candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+        cost_profile_snapshot={
+            "version": 1,
+            "fee_rate": "0.001",
+            "exit_slippage_rate": "0.001",
+            "captured_at": "2026-12-11T10:00:00+00:00",
+            "source": "confirmed_session_settings",
+        },
     )
     return paper, saved["position_id"]
 
@@ -150,7 +157,15 @@ def test_worker_continues_to_later_positions_after_one_position_loader_fails(pap
 
 
 def test_worker_applies_closed_candle_to_open_paper_position(paper_worker_db):
+    import json
     paper, position_id = _seed_open_position(paper_worker_db)
+    # A later settings change must not rewrite this position's entry-time fee.
+    config = json.loads(paper.config_json)
+    config["paper_execution_costs"]["fee_rate"] = "0.02"
+    config["paper_execution_costs"]["exit_slippage_rate"] = "0.02"
+    paper.config_json = json.dumps(config)
+    paper_worker_db.add(paper)
+    paper_worker_db.commit()
     stats = process_open_paper_positions(
         paper_worker_db,
         candle_loader=lambda *args, **kwargs: _candle(),
@@ -161,7 +176,17 @@ def test_worker_applies_closed_candle_to_open_paper_position(paper_worker_db):
     ).one()
     assert stats["processed"] == 1, stats
     assert row.status == "open"
-    assert Decimal(row.state_json and __import__("json").loads(row.state_json)["remaining_quantity"]) == Decimal("0.5")
+    state = json.loads(row.state_json)
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.5")
+    assert state["cost_profile_snapshot"]["fee_rate"] == "0.001"
+    assert state["cost_profile_snapshot"]["exit_slippage_rate"] == "0.001"
+    exit_fill = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+            TradingBotPaperFill.reason == "take_profit",
+        )
+    ).one()
+    assert Decimal(exit_fill.fee) == Decimal("109.89") * Decimal("0.5") * Decimal("0.001")
 
 
 def test_worker_requires_explicit_execution_cost_profile(paper_worker_db):
