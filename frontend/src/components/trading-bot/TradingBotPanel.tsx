@@ -94,6 +94,9 @@ type PaperSession = {
   execution_authorized: false;
 };
 
+type PaperPositionCounts = { open: number; closed: number; total: number };
+type PaperPositionPagination = { limit: number; offset: number; total: number; has_more: boolean };
+
 type PaperPositionRow = {
   id: number;
   symbol: string;
@@ -674,6 +677,7 @@ export function TradingBotPanel() {
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
+  const [paperPositionCounts, setPaperPositionCounts] = useState<PaperPositionCounts>({ open: 0, closed: 0, total: 0 });
   const [paperEvents, setPaperEvents] = useState<PaperEventRow[]>([]);
   const [newOpportunityAlert, setNewOpportunityAlert] = useState<string | null>(null);
   const paperEventSeen = useRef<{ sessionId: number | null; ids: Set<number> }>({ sessionId: null, ids: new Set() });
@@ -1305,10 +1309,17 @@ export function TradingBotPanel() {
     if (!token || !paperSessionId) return;
     if (!silent) setPaperPositionsLoading(true);
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=50`, { headers: authHeaders, cache: "no-store" });
+      const response = await fetch(`${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=200&offset=0`, { headers: authHeaders, cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setPaperPositions(Array.isArray(payload.positions) ? payload.positions : []);
+      if (payload.counts && typeof payload.counts === "object") {
+        setPaperPositionCounts({
+          open: Math.max(0, Number(payload.counts.open) || 0),
+          closed: Math.max(0, Number(payload.counts.closed) || 0),
+          total: Math.max(0, Number(payload.counts.total) || 0),
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت موقعیت‌های دمو انجام نشد.");
     } finally {
