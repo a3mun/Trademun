@@ -116,6 +116,7 @@ type PaperPositionRow = {
   quantity?: string | null;
   entry_fee_verified?: string | null;
   fill_fees_verified?: string | null;
+  fill_slippage_simulated?: string | null;
   fill_count?: number;
   entry_mode?: "manual" | "automatic" | null;
   close_reason?: "take_profit" | "stop_loss" | "manual_close" | "expired" | null;
