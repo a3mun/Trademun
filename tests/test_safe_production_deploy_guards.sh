@@ -135,7 +135,7 @@ set -e
 [[ "$status" -ne 0 && "$output" == *"Unrecognized untracked path"* ]] || fail "unknown untracked guard"
 pass "unknown untracked guard"
 
-expect_fail image-mismatch "Live API and Scheduler Image IDs differ." MOCK_IMAGE_MISMATCH=1
+expect_fail image-mismatch "Live API and Scheduler Image IDs differ; stop and investigate." MOCK_IMAGE_MISMATCH=1
 expect_fail postgres-unhealthy "PostgreSQL is not healthy" MOCK_PG_HEALTH=starting
 
 prepare_fixture schema-change
