@@ -2985,13 +2985,13 @@ export function TradingBotPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-bold text-slate-200">برآورد هزینه معاملات دمو</h4>
-                  <p className="mt-1 text-[11px] text-slate-400">مقدار پیش‌فرض کارمزد هر خرید یا فروش 0.1٪ است؛ در صورت تفاوت با حساب نوبیتکس، آن را اصلاح کنید.</p>
+                  <p className="mt-1 text-[11px] text-slate-400">پیش‌فرض 0.13٪ برای هر سمت، مطابق تیکر بازار تتری در سطح پایه نوبیتکس است. اگر سفارش شما میکر است یا سطح کارمزدی بهتری دارید، نرخ حساب خود را وارد کنید.</p>
                 </div>
                 {paperExecutionCosts && <span className="text-[11px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <label className="text-[11px] text-slate-400">کارمزد هر سمت (خرید یا فروش) (%)
-                  <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="0.1" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
+                  <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="0.13" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
                 </label>
                 <label className="text-[11px] text-slate-400">اختلاف احتمالی قیمت هنگام خروج (%)
                   <Input value={paperExecutionCostDraft.exit_slippage_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, exit_slippage_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="مثلاً 0.05" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
@@ -3001,11 +3001,11 @@ export function TradingBotPanel() {
                 <p className="text-xs font-bold text-[#e2c17e]">برآورد کارمزد رفت‌وبرگشت + لغزش خروج</p>
                 <p className="mt-1 text-sm font-black text-white" dir="ltr">
                   {Number.isFinite(Number(paperExecutionCostDraft.fee_pct)) && Number.isFinite(Number(paperExecutionCostDraft.exit_slippage_pct))
-                    ? `${(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
+                    ? `$≈ {(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
                     : "—"}
                 </p>
                 <p className="mt-1 text-[11px] leading-5 text-slate-400">
-                  این برآورد شامل دو بار کارمزد (ورود و خروج) و لغزش فرض‌شده خروج است؛ لغزش ورود جداگانه از عمق دفتر سفارش در لحظه ورود محاسبه و در ستون لغزش شبیه‌سازی‌شده ثبت می‌شود. این عدد برآورد ساده است، نه هزینه قطعی معامله.
+                  این جمع، تخمین ساده‌ی کارمزد ورود و خروج به‌علاوه لغزش خروج است؛ کارمزد نوبیتکس از دارایی دریافتی هر سمت کسر می‌شود، پس مقدار دقیق دلاری/تتری هر Fill ممکن است با این درصد تقریبی تفاوت جزئی داشته باشد. لغزش ورود جداگانه از عمق دفتر سفارش محاسبه و ثبت می‌شود.
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
