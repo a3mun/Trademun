@@ -2989,7 +2989,7 @@ export function TradingBotPanel() {
                 {paperExecutionCosts && <span className="text-[11px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <label className="text-[11px] text-slate-400">کارمزد هر خرید یا فروش (%)
+                <label className="text-[11px] text-slate-400">کارمزد هر سمت (خرید یا فروش) (%)
                   <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="0.1" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
                 </label>
                 <label className="text-[11px] text-slate-400">اختلاف احتمالی قیمت هنگام خروج (%)
@@ -2997,18 +2997,18 @@ export function TradingBotPanel() {
                 </label>
               </div>
               <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
-                <p className="text-xs font-bold text-[#e2c17e]">برآورد مجموع هزینه خرید و فروش</p>
+                <p className="text-xs font-bold text-[#e2c17e]">برآورد کارمزد رفت‌وبرگشت + لغزش خروج</p>
                 <p className="mt-1 text-sm font-black text-white" dir="ltr">
                   {Number.isFinite(Number(paperExecutionCostDraft.fee_pct)) && Number.isFinite(Number(paperExecutionCostDraft.exit_slippage_pct))
                     ? `${(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
                     : "—"}
                 </p>
                 <p className="mt-1 text-[11px] leading-5 text-slate-400">
-                  این عدد مجموع کارمزد خرید، کارمزد فروش و اختلاف احتمالی قیمت هنگام خروج است. اختلاف قیمت هنگام ورود نیز با توجه به سفارش‌های موجود در بازار برآورد می‌شود.
+                  این برآورد شامل دو بار کارمزد (ورود و خروج) و لغزش فرض‌شده خروج است؛ لغزش ورود جداگانه از عمق دفتر سفارش در لحظه ورود محاسبه و در ستون لغزش شبیه‌سازی‌شده ثبت می‌شود. این عدد برآورد ساده است، نه هزینه قطعی معامله.
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="max-w-2xl text-[11px] leading-5 text-amber-200/70">کارمزد واقعی ممکن است با توجه به سطح حساب و نوع سفارش شما متفاوت باشد؛ نرخ دقیق را از نوبیتکس بررسی کنید. اختلاف قیمت هنگام اجرا تخمینی است. هزینه تمدید ۸ساعته تعهدی، سهم استخر و funding در این مدل زمانی محاسبه نمی‌شوند و از سود تخمینی کسر نشده‌اند؛ برای آن‌ها عدد فرضی صفر یا نرخ ساختگی در نظر نگیرید. اگر نرخ تمدید مثبت در تنظیمات داخلی ثبت شود، Worker تا پشتیبانی مدل زمانی آن موقعیت را پردازش نمی‌کند. این تنظیمات هیچ معامله‌ای را به‌صورت خودکار ثبت نمی‌کند.</p>
+                <p className="max-w-2xl text-[11px] leading-5 text-amber-200/70">کارمزد واقعی ممکن است با توجه به سطح حساب و نوع سفارش شما متفاوت باشد؛ نرخ دقیق را از نوبیتکس بررسی کنید. مقادیر کارمزد و لغزش ثبت‌شده در جدول مربوط به شبیه‌سازی هستند، نه برداشت واقعی صرافی. هزینه تمدید ۸ساعته تعهدی، سهم استخر و funding در این مدل زمانی محاسبه نمی‌شوند و از سود تخمینی کسر نشده‌اند؛ برای آن‌ها عدد فرضی صفر یا نرخ ساختگی در نظر نگیرید. اگر نرخ تمدید مثبت در تنظیمات داخلی ثبت شود، Worker تا پشتیبانی مدل زمانی آن موقعیت را پردازش نمی‌کند. این تنظیمات هیچ معامله‌ای را به‌صورت خودکار ثبت نمی‌کند.</p>
                 <span className="text-[11px] text-slate-400">ذخیره از دکمه «ذخیره همه تنظیمات»</span>
               </div>
               <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-slate-400">
@@ -3050,8 +3050,8 @@ export function TradingBotPanel() {
                               ["closed_at", "تاریخ و زمان خروج"], ["side", "جهت"], ["entry_price", "قیمت ورود"],
                               ["exit_price", "میانگین قیمت خروج"], ["leverage", "اهرم"],
                               ["net_equity_pnl", "سود/زیان خالص نهایی"], ["closed_quantity", "حجم بسته"],
-                              ["remaining_quantity", "حجم باقی‌مانده"], ["fill_fees_verified", "کارمزد ثبت‌شده"],
-                              ["paper_fee_rate", "نرخ کارمزد"], ["paper_exit_slippage_rate", "لغزش خروج"],
+                              ["remaining_quantity", "حجم باقی‌مانده"], ["fill_fees_verified", "کارمزد شبیه‌سازی‌شده"], ["fill_slippage_simulated", "لغزش شبیه‌سازی‌شده"],
+                              ["paper_fee_rate", "کارمزد هر سمت"], ["paper_exit_slippage_rate", "لغزش خروج"],
                               ["stop_loss", "حد ضرر"], ["take_profits", "اهداف سود"],
                               ["close_reason", "دلیل بسته‌شدن"], ["entry_mode", "نوع ورود"],
                             ] as const).map(([key, label]) => (
@@ -3087,7 +3087,8 @@ export function TradingBotPanel() {
                                 </td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "0"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.paper_fee_rate ? displayAmount(String(Number(item.paper_fee_rate) * 100), 3) + "%" : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</td>
