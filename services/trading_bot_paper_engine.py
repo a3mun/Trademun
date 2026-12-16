@@ -53,6 +53,7 @@ class PaperPosition:
     closed: bool = False
     executed_take_profits: tuple[int, ...] = ()
     margin_usdt: Decimal = ZERO
+    initial_margin_usdt: Decimal = ZERO
     leverage: Decimal = Decimal("1")
     risk_profile: str = "conservative"
     move_stop_to_breakeven_after_tp1: bool = True
@@ -83,13 +84,13 @@ def _validate_position(position: PaperPosition) -> None:
     for field in (
         "entry_price", "quantity", "remaining_quantity", "stop_loss",
         "entry_fee_remaining", "realized_gross_pnl", "realized_fees",
-        "renewal_fees", "margin_usdt", "leverage",
+        "renewal_fees", "margin_usdt", "initial_margin_usdt", "leverage",
     ):
         _finite_decimal(
             getattr(position, field),
             field,
             non_negative=field in {
-                "entry_fee_remaining", "realized_fees", "renewal_fees", "margin_usdt"
+                "entry_fee_remaining", "realized_fees", "renewal_fees", "margin_usdt", "initial_margin_usdt"
             },
         )
     if not isinstance(position.take_profits, tuple):
@@ -192,6 +193,7 @@ def open_paper_position(
         remaining_quantity=qty, stop_loss=stop, take_profits=levels,
         entry_fee_remaining=fee,
         margin_usdt=margin,
+        initial_margin_usdt=margin,
         leverage=leverage_d,
         risk_profile=profile,
         move_stop_to_breakeven_after_tp1=move_stop_to_breakeven_after_tp1,
@@ -321,6 +323,7 @@ def update_paper_position(
             position.margin_usdt * (remaining / position.remaining_quantity)
             if position.remaining_quantity > ZERO else ZERO
         ),
+        initial_margin_usdt=position.initial_margin_usdt or position.margin_usdt,
         leverage=position.leverage,
         risk_profile=position.risk_profile,
         move_stop_to_breakeven_after_tp1=position.move_stop_to_breakeven_after_tp1,
