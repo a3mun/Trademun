@@ -1048,3 +1048,79 @@ def test_new_paper_session_uses_user_default_risk_limits(monkeypatch):
     assert payload["execution_authorized"] is False
     session.close()
     engine.dispose()
+
+def test_live_paper_pnl_uses_position_entry_cost_snapshot(monkeypatch):
+    from core import nobitex_ws
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    now = datetime.now(timezone.utc)
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="2",
+        unrealized_pnl="0",
+        config_json=json.dumps({
+            "mode": "paper",
+            "execution_authorized": False,
+            "paper_execution_costs": {
+                "fee_rate": "0.02",
+                "exit_slippage_rate": "0.02",
+            },
+        }),
+    )
+    session.add(paper)
+    session.commit()
+    session.refresh(paper)
+    session.add(TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="open",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "1",
+            "remaining_quantity": "1",
+            "entry_fee_remaining": "0.1",
+            "margin_usdt": "50",
+            "initial_margin_usdt": "50",
+            "leverage": "2",
+            "stop_loss": "90",
+            "take_profits": [["120", "1"]],
+            "cost_profile_snapshot": {
+                "version": 1,
+                "fee_rate": "0.0013",
+                "exit_slippage_rate": "0.0005",
+                "source": "confirmed_session_settings",
+            },
+        }),
+        realized_pnl="2",
+        unrealized_pnl="0",
+        net_equity_pnl="1.9",
+        opened_at=now,
+        updated_at=now,
+    ))
+    session.commit()
+    monkeypatch.setattr(
+        nobitex_ws,
+        "get_nobitex_price_snapshot",
+        lambda ticker: {"price": "110", "observed_at": now.isoformat()},
+    )
+
+    response = client.get(
+        f"/trading-bot/paper/positions?session_id={paper.id}&status_filter=open"
+    )
+
+    assert response.status_code == 200
+    position = response.json()["positions"][0]
+    assert Decimal(position["live_unrealized_pnl_estimate"]) == Decimal("9.70200")
+    assert Decimal(position["live_net_equity_pnl_estimate"]) == Decimal("11.70200")
+    assert position["paper_fee_rate"] == "0.0013"
+    assert position["paper_exit_slippage_rate"] == "0.0005"
+    session.close()
+    engine.dispose()
+
