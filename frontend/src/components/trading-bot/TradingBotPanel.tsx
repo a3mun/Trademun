@@ -684,6 +684,7 @@ export function TradingBotPanel() {
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
+  const [paperExportLoading, setPaperExportLoading] = useState(false);
   const [paperClosedPage, setPaperClosedPage] = useState(0);
   const [paperClosedSort, setPaperClosedSort] = useState<{ key: "symbol" | "opened_at" | "closed_at" | "side" | "entry_price" | "exit_price" | "leverage" | "net_equity_pnl" | "closed_quantity" | "fill_fees_verified" | "stop_loss" | "last_updated_at" | "entry_mode"; direction: "asc" | "desc" }>({ key: "closed_at", direction: "desc" });
   const [paperPositionCounts, setPaperPositionCounts] = useState<PaperPositionCounts>({ open: 0, closed: 0, total: 0 });
@@ -1315,6 +1316,36 @@ export function TradingBotPanel() {
       setError(err instanceof Error ? err.message : "محاسبه حجم دمو انجام نشد.");
       return null;
     } finally { setPaperRiskPreviewLoading(null); }
+  };
+
+  const exportPaperPositionsExcel = async () => {
+    if (!token || !paperSessionId || paperExportLoading) return;
+    setPaperExportLoading(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `${API_URL}/trading-bot/paper/positions/export?session_id=${paperSessionId}`,
+        { headers: authHeaders, cache: "no-store" }
+      );
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(errorText(payload.detail) || "خروجی اکسل دریافت نشد.");
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "trademun-paper-closed-trades.xlsx";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.URL.revokeObjectURL(url);
+      setNotice("گزارش معاملات بسته‌شده دمو با موفقیت آماده شد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ساخت خروجی اکسل انجام نشد.");
+    } finally {
+      setPaperExportLoading(false);
+    }
   };
 
   const loadPaperPositions = useCallback(async (silent = false) => {
@@ -2982,7 +3013,15 @@ export function TradingBotPanel() {
                   <h4 id="bot-paper-positions" className="text-sm font-bold text-white">{activeBotView === "reports" ? "موقعیت‌های بسته دمو" : "موقعیت‌های باز دمو"}</h4>
                   <p className="mt-1 text-[11px] text-slate-400">{activeBotView === "reports" ? "سوابق موقعیت‌های بسته‌شده و نتیجه نهایی آن‌ها." : "فقط موقعیت‌های فعال نمایش داده می‌شوند؛ سوابق بسته‌شده در گزارش‌ها قرار دارند."}</p>
                 </div>
-                <span className="text-[11px] text-slate-400">{activeBotView === "reports" ? paperPositionCounts.closed : paperPositionCounts.open} مورد</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-slate-400">{activeBotView === "reports" ? paperPositionCounts.closed : paperPositionCounts.open} مورد</span>
+                  {activeBotView === "reports" && reportsSubtab === "demo" ? (
+                    <Button type="button" size="sm" variant="outline" onClick={() => void exportPaperPositionsExcel()} disabled={paperExportLoading || paperPositionCounts.closed === 0} className="h-8 border-[#d6ad60]/25 px-2 text-[10px] text-[#e2c17e]">
+                      {paperExportLoading ? <Loader2 className="ml-1 h-3 w-3 animate-spin" /> : null}
+                      خروجی Excel
+                    </Button>
+                  ) : null}
+                </div>
               </div>
               {paperPositionsLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin text-[#d6ad60]" />
