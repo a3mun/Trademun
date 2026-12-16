@@ -671,6 +671,7 @@ from services.trading_bot_paper_cost_ledger import list_user_paper_cost_events
 from services.trading_bot_paper_persistence import (
     PaperPersistenceError,
     create_paper_session,
+    count_user_paper_positions,
     list_user_paper_positions,
     stop_paper_session,
 )
@@ -1044,14 +1045,18 @@ def start_paper_session(
 def get_paper_positions(
     session_id: int,
     status_filter: str | None = None,
-    limit: int = 100,
+    limit: int = 50,
+    offset: int = 0,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    """Return one tenant-scoped page plus complete counts for this paper session."""
     if status_filter not in (None, "open", "closed"):
         raise HTTPException(status_code=422, detail="invalid_position_status")
     if not 1 <= limit <= 200:
         raise HTTPException(status_code=422, detail="invalid_limit")
+    if not 0 <= offset <= 1_000_000:
+        raise HTTPException(status_code=422, detail="invalid_offset")
     owner_session = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.id == session_id,
@@ -1060,9 +1065,18 @@ def get_paper_positions(
     ).first()
     if owner_session is None:
         raise HTTPException(status_code=404, detail="paper_session_not_found")
+    total_count = count_user_paper_positions(
+        session, user_id=user.id, session_id=session_id, status=status_filter,
+    )
+    open_count = count_user_paper_positions(
+        session, user_id=user.id, session_id=session_id, status="open",
+    )
+    closed_count = count_user_paper_positions(
+        session, user_id=user.id, session_id=session_id, status="closed",
+    )
     rows = list_user_paper_positions(
         session, user_id=user.id, session_id=session_id,
-        status=status_filter, limit=limit,
+        status=status_filter, limit=limit, offset=offset,
     )
     try:
         session_config = json.loads(owner_session.config_json or "{}")
@@ -1154,6 +1168,13 @@ def get_paper_positions(
         "ok": True,
         "session_id": session_id,
         "positions": positions,
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "total": total_count,
+            "has_more": offset + len(positions) < total_count,
+        },
+        "counts": {"open": open_count, "closed": closed_count, "total": open_count + closed_count},
         "execution_authorized": False,
     }
 
