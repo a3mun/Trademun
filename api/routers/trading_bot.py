@@ -1156,14 +1156,19 @@ def get_paper_positions(
                     remaining = Decimal(str(state["remaining_quantity"]))
                     entry_fee_remaining = Decimal(str(state.get("entry_fee_remaining", "0")))
                     costs = session_config.get("paper_execution_costs", {})
-                    fee_rate = Decimal(str(costs.get("fee_rate", "0")))
-                    slippage_rate = Decimal(str(costs.get("exit_slippage_rate", "0")))
+                    cost_snapshot = state.get("cost_profile_snapshot")
+                    if isinstance(cost_snapshot, dict):
+                        fee_rate = Decimal(str(cost_snapshot.get("fee_rate", costs.get("fee_rate", "0"))))
+                        slippage_rate = Decimal(str(cost_snapshot.get("exit_slippage_rate", costs.get("exit_slippage_rate", "0"))))
+                    else:
+                        fee_rate = Decimal(str(costs.get("fee_rate", "0")))
+                        slippage_rate = Decimal(str(costs.get("exit_slippage_rate", "0")))
                     if (
                         mark.is_finite() and mark > 0 and entry.is_finite() and entry > 0
                         and remaining.is_finite() and remaining >= 0
                         and entry_fee_remaining.is_finite() and entry_fee_remaining >= 0
-                        and fee_rate.is_finite() and fee_rate >= 0
-                        and slippage_rate.is_finite() and slippage_rate >= 0
+                        and fee_rate.is_finite() and Decimal("0") <= fee_rate <= Decimal("0.1")
+                        and slippage_rate.is_finite() and Decimal("0") <= slippage_rate <= Decimal("0.05")
                         and observed_at.tzinfo is not None and observed_at.utcoffset() is not None
                         and 0 <= age_seconds <= 15
                     ):
