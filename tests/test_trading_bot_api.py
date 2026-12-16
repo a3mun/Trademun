@@ -1012,7 +1012,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
             trading_bot.TradingBotPaperEvent.event_type == "opportunity_scan"
         )
     ).one()
-    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 21
+    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 14
     assert payload["execution_authorized"] is False
     session.close()
 
