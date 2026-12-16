@@ -318,6 +318,8 @@ class NobitexApiKeyClient:
             positions = positions_payload.get("positions")
             if not isinstance(positions, list):
                 raise NobitexApiKeyError("active_positions_unavailable")
+            if positions_payload.get("hasNext") is True:
+                raise NobitexApiKeyError("active_positions_pagination_incomplete")
             if positions:
                 raise NobitexApiKeyError("margin_to_spot_transfer_blocked")
 
