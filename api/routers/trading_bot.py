@@ -1201,6 +1201,8 @@ def get_paper_positions(
             "realized_pnl": row.realized_pnl,
             "unrealized_pnl": row.unrealized_pnl,
             "net_equity_pnl": row.net_equity_pnl,
+            "paper_fee_rate": str((session_config.get("paper_execution_costs") or {}).get("fee_rate")) if isinstance(session_config.get("paper_execution_costs"), dict) and (session_config.get("paper_execution_costs") or {}).get("fee_rate") is not None else None,
+            "paper_exit_slippage_rate": str((session_config.get("paper_execution_costs") or {}).get("exit_slippage_rate")) if isinstance(session_config.get("paper_execution_costs"), dict) and (session_config.get("paper_execution_costs") or {}).get("exit_slippage_rate") is not None else None,
             "opened_at": row.opened_at.isoformat() if row.opened_at else None,
             "closed_at": row.closed_at.isoformat() if row.closed_at else None,
             "entry_price": str(state.get("entry_price")) if state.get("entry_price") is not None else None,
