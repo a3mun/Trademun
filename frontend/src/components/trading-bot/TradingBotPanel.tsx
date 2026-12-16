@@ -1935,7 +1935,10 @@ export function TradingBotPanel() {
       && item.live_net_equity_pnl_estimate !== null && item.live_net_equity_pnl_estimate !== undefined
   );
   const dashboardUnrealizedPnl = paperSession && dashboardLiveMarksComplete
-    ? dashboardOpenPaperPositions.reduce((total, item) => total + Number(item.live_net_equity_pnl_estimate || 0), 0)
+    ? dashboardOpenPaperPositions.reduce(
+        (total, item) => total + Number(item.live_net_equity_pnl_estimate || 0) - Number(item.realized_pnl || 0),
+        0,
+      )
     : Number(paperSession?.unrealized_pnl || 0);
   const dashboardCurrentEquity = paperSession
     ? Number(paperSession.initial_equity || 0) + Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl
