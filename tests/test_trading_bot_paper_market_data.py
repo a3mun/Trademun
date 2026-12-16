@@ -134,6 +134,26 @@ def test_catchup_fails_closed_when_first_missing_candle_is_outside_cache(monkeyp
         )
 
 
+def test_catchup_starts_at_next_boundary_for_mid_candle_watermark(monkeypatch):
+    idx = pd.to_datetime(
+        [
+            "2026-12-11T10:00:00Z",
+            "2026-12-11T10:05:00Z",
+            "2026-12-11T10:10:00Z",
+        ],
+        utc=True,
+    )
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    candles = market_data.get_closed_nobitex_candles_since(
+        "BTCUSDT",
+        "5m",
+        since=datetime(2026, 12, 11, 10, 2, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
+    )
+    # The 10:00 candle was already in progress when the position opened.
+    assert [candle.opened_at.minute for candle in candles] == [5, 10]
+
+
 def test_ohlcv_validation_matches_main_volume_and_candle_contract():
     index = pd.to_datetime(
         [
