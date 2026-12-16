@@ -1291,7 +1291,7 @@ def export_paper_positions_excel(
         cell.fill = PatternFill("solid", fgColor="173047")
         cell.alignment = Alignment(horizontal="center", vertical="center")
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:T{max(1, len(rows) + 1)}"
+    sheet.auto_filter.ref = f"A1:W{max(1, len(rows) + 1)}"
     for item in rows:
         try:
             margin = Decimal(str(item.get("margin_usdt") or "0"))
