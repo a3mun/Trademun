@@ -11,7 +11,7 @@ from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
-from sqlalchemy import func
+from sqlalchemy import Numeric, cast, func
 
 from api.models import (
     TradingBotPaperEvent,
@@ -447,8 +447,8 @@ def list_user_paper_positions(
         "closed_at": TradingBotPaperPosition.closed_at,
         "symbol": TradingBotPaperPosition.symbol,
         "side": TradingBotPaperPosition.side,
-        "realized_pnl": TradingBotPaperPosition.realized_pnl,
-        "net_equity_pnl": TradingBotPaperPosition.net_equity_pnl,
+        "realized_pnl": cast(TradingBotPaperPosition.realized_pnl, Numeric(28, 12)),
+        "net_equity_pnl": cast(TradingBotPaperPosition.net_equity_pnl, Numeric(28, 12)),
     }
     column = sort_columns.get(sort_by)
     if column is None or sort_direction not in {"asc", "desc"}:
