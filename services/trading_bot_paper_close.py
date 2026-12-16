@@ -93,6 +93,8 @@ def preview_paper_position_close(
     cost_snapshot = position_state.get("cost_profile_snapshot") if isinstance(position_state, dict) else None
     if isinstance(cost_snapshot, dict) and cost_snapshot.get("fee_rate") is not None:
         fee_rate = _decimal(cost_snapshot.get("fee_rate"), "fee_rate")
+        if fee_rate > Decimal("0.1"):
+            raise PaperCloseError("paper_position_cost_snapshot_invalid")
     position = load_user_paper_position(
         db, user_id=user_id, session_id=row.session_id, position_id=position_id
     )
@@ -236,6 +238,8 @@ def close_paper_position_manually(
     cost_snapshot = position_state.get("cost_profile_snapshot") if isinstance(position_state, dict) else None
     if isinstance(cost_snapshot, dict) and cost_snapshot.get("fee_rate") is not None:
         fee_rate = _decimal(cost_snapshot.get("fee_rate"), "fee_rate")
+        if fee_rate > Decimal("0.1"):
+            raise PaperCloseError("paper_position_cost_snapshot_invalid")
     symbol = str(locked_row.symbol or "").upper()
     internal_ticker = _SYMBOLS.get(symbol)
     if internal_ticker is None:
