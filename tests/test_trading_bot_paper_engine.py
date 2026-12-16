@@ -303,3 +303,30 @@ def test_breakeven_stop_can_be_disabled_per_position():
     assert result.position.executed_take_profits == (0,)
     assert result.position.breakeven_activated is False
     assert result.position.stop_loss == Decimal("95")
+
+def test_acknowledged_high_leverage_position_can_be_opened_and_processed():
+    opened, entry_fill = open_paper_position(
+        side="long",
+        entry_price="100",
+        quantity="1",
+        stop_loss="90",
+        take_profits=[("120", "1")],
+        fee_rate="0.0013",
+        margin_usdt="10",
+        leverage="10",
+        risk_profile="high_leverage",
+    )
+    assert entry_fill.reason == "entry"
+    assert opened.leverage == Decimal("10")
+    assert opened.risk_profile == "high_leverage"
+
+    update = update_paper_position(
+        opened,
+        candle_high="105",
+        candle_low="99",
+        mark_price="103",
+        fee_rate="0.0013",
+    )
+    assert update.position.leverage == Decimal("10")
+    assert update.position.risk_profile == "high_leverage"
+
