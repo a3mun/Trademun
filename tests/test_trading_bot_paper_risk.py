@@ -334,3 +334,19 @@ def test_position_sizing_rejects_only_when_allocation_is_fully_committed():
             side="long",
             leverage=3,
         )
+
+
+def test_admin_concurrency_policy_allows_ten_but_regular_policy_stays_at_five():
+    admin_settings = {**BASE, "max_concurrent_positions": 10}
+    result = validate_paper_risk_settings(
+        admin_settings,
+        initial_equity="1000",
+        max_allowed_concurrent_positions=10,
+    )
+    assert result["max_concurrent_positions"] == 10
+    with pytest.raises(PaperRiskError, match="concurrent_position_limit_out_of_range"):
+        validate_paper_risk_settings(
+            admin_settings,
+            initial_equity="1000",
+            max_allowed_concurrent_positions=5,
+        )
