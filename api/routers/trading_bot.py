@@ -1168,10 +1168,9 @@ def get_paper_positions(
                 # Live marks are supplemental; persisted candle accounting remains authoritative.
                 pass
         position_fills = fills_by_position.get(row.id, [])
-        entry_fills = [fill for fill in position_fills if fill.reason == "entry"]
-        exit_fills = [fill for fill in position_fills if fill.reason != "entry"]
         closed_quantity = Decimal("0")
         exit_notional = Decimal("0")
+        entry_fee = Decimal("0")
         total_verified_fill_fees = Decimal("0")
         for fill in position_fills:
             try:
@@ -1180,17 +1179,15 @@ def get_paper_positions(
                 fill_fee = Decimal(str(fill.fee))
                 if all(value.is_finite() for value in (fill_price, fill_quantity, fill_fee)):
                     total_verified_fill_fees += fill_fee
-                    if fill.reason != "entry" and fill_quantity > 0:
+                    if fill.reason == "entry":
+                        entry_fee += fill_fee
+                    elif fill_quantity > 0:
                         closed_quantity += fill_quantity
                         exit_notional += fill_price * fill_quantity
             except (InvalidOperation, TypeError, ValueError):
                 continue
         average_exit_price = (
             exit_notional / closed_quantity if closed_quantity > 0 else None
-        )
-        entry_fee = sum(
-            (Decimal(str(fill.fee)) for fill in entry_fills),
-            Decimal("0"),
         )
         positions.append({
             "id": row.id,
