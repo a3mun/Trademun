@@ -2049,7 +2049,7 @@ export function TradingBotPanel() {
         <section data-bot-section="demo-summary" className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4" aria-labelledby="bot-recent-demo-title">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">موقعیت‌های باز دمو</h3>
+              <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">خلاصه حساب دمو</h3>
               <p className="mt-1 text-xs text-slate-400">این آمار فقط مربوط به معاملات شبیه‌سازی‌شده است.</p>
             </div>
             <div className="flex items-center gap-2">
@@ -2059,7 +2059,7 @@ export function TradingBotPanel() {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه وضعیت و عملکرد ربات">
             {[
-              {label:"موجودی تعهدی نوبیتکس",value:walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt),3),tone:"text-white",note:"کیف‌پول واقعی · فقط‌خواندنی"},
+              {label:"موقعیت‌های باز",value:paperPositionsLoading ? "—" : String(dashboardOpenPaperPositions.length),tone:"text-white",note:"معاملات شبیه‌سازی‌شده"},
               {label:"سرمایه تخصیص‌یافته",value:paperRiskSettings ? displayAmount(paperRiskSettings.allocation_usdt,3) : "—",tone:"text-white",note:"بودجه حساب دمو"},
               {label:"سود/زیان خالص دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی` : "—"},
               {label:"سرمایه در گردش",value:paperSession && !paperPositionsLoading ? displayAmount(String(dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0)),3) : "—",tone:"text-[#e2c17e]",note:"مارجین موقعیت‌های باز"},
@@ -2070,20 +2070,7 @@ export function TradingBotPanel() {
               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
             </div>)}
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2" aria-label="درصد بازدهی حساب‌ها">
-            <div className="rounded-lg border border-[#d6ad60]/15 bg-[#0b1822] px-3 py-2.5">
-              <p className="text-[10px] text-slate-400">بازدهی حساب دمو</p>
-              <p className={`mt-1 font-mono text-lg font-bold tabular-nums ${paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500"}`} dir="ltr">
-                {paperSession ? displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity) : "—"}
-              </p>
-              <p className="mt-1 text-[9px] text-slate-500">سود/زیان خالص نسبت به سرمایه تخصیصی</p>
-            </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2.5">
-              <p className="text-[10px] text-slate-400">بازدهی حساب اصلی</p>
-              <p className="mt-1 font-mono text-lg font-bold text-slate-500" dir="ltr">—</p>
-              <p className="mt-1 text-[9px] text-slate-500">معاملات واقعی غیرفعال است؛ بازدهی قابل محاسبه نیست.</p>
-            </div>
-          </div>
+          
           {dashboardOpenPaperPositions.length === 0 ? (
             <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">
               {paperSession ? "در حال حاضر موقعیت بازی وجود ندارد." : "پس از ایجاد حساب دمو، موقعیت‌های باز اینجا نمایش داده می‌شوند."}
@@ -2114,10 +2101,10 @@ export function TradingBotPanel() {
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه پنج‌گانه حساب اصلی">
             {[
-              { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
+              { label: "ارزش کل دارایی", value: walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt), 3), note: "اسپات + تعهدی · USDT" },
               { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.spot_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
+              { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
               { label: "موقعیت‌های باز", value: String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), note: "موقعیت تعهدی" },
-              { label: "وثیقه موقعیت‌های باز", value: displayAmount(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.collateral || 0), 0)), 3), note: "جمع وثیقه گزارش‌شده" },
               { label: "سود/زیان باز", value: displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "برآورد نوبیتکس" },
             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
@@ -2327,6 +2314,7 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-engine-heading"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-session-summary"],
+        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-session-controls"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="wallets"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="preferences"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="risk"],
@@ -2344,7 +2332,7 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="account"],
          [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="preferences"],
          [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="settings-save"] { display: block !important; }
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section]:not([data-bot-section="paper-engine"]):not([data-bot-section="risk"]):not([data-bot-section="costs"]):not([data-bot-section="settings-save"]):not([data-bot-section="advanced-settings"]):not([data-bot-section="session-setup"]):not([data-bot-section="paper-session-summary"]):not([data-bot-section="market-check"]) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section]:not([data-bot-section="paper-engine"]):not([data-bot-section="risk"]):not([data-bot-section="costs"]):not([data-bot-section="settings-save"]):not([data-bot-section="advanced-settings"]):not([data-bot-section="session-setup"]):not([data-bot-section="paper-session-summary"]):not([data-bot-section="paper-session-controls"]):not([data-bot-section="market-check"]) { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"][data-bot-settings-tab="demo"] [data-bot-section] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"][data-bot-settings-tab="main"] [data-bot-section] { display: none !important; }
 
@@ -2358,6 +2346,7 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="market-check"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="settings-save"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="session-setup"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section="paper-session-controls"],
         [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="report"],
         [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="cost-ledger"],
         [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="events"],
@@ -2871,7 +2860,7 @@ export function TradingBotPanel() {
                 { label: "سود/زیان شناور", value: paperSession.unrealized_pnl },
               ].map((item) => <div key={item.label} className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3"><p className="text-[11px] text-slate-400">{item.label}</p><p className={`mt-1 break-all font-mono tabular-nums text-xs font-bold ${item.label.startsWith("سود/زیان") ? pnlToneClass(item.value) : "text-white"}`} dir="ltr">{item.label.startsWith("سود/زیان") ? displayPnl(item.value, 3) : displayAmount(item.value, 3)} USDT</p></div>)}
             </div>
-            <div data-bot-section="paper-session-summary" className="flex flex-wrap items-center justify-between gap-2">
+            <div data-bot-section="paper-session-controls" className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-400">وضعیت: {paperSession.status === "active" ? "فعال" : "متوقف"} · شناسه #{paperSession.id}</p>
               <p className="w-full text-[11px] text-slate-400">{paperSession.capital_source?.mode === "wallet_pct" ? `سرمایه بر مبنای ${paperSession.capital_source.wallet_percentage ?? "—"}٪ موجودی فعال کیف‌پول (${paperSession.capital_source.wallet_active_balance_usdt ? displayAmount(paperSession.capital_source.wallet_active_balance_usdt, 4) : "—"} USDT) در زمان ${paperSession.capital_source.snapshot_at ? new Date(paperSession.capital_source.snapshot_at).toLocaleString("fa-IR-u-nu-latn") : "ثبت نامشخص"} محاسبه شده است؛ بدون انتقال وجه.` : "سرمایه اولیه با مبلغ ثابت تعیین شده است."}</p>
               <div className="flex gap-2">
