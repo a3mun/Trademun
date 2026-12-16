@@ -211,19 +211,22 @@ def persist_paper_update(
 
     now = datetime.now(timezone.utc)
     state = _position_payload(update.position)
-    # Keep immutable entry-time execution assumptions across every worker update.
+    # Entry-time execution assumptions are immutable after the first save.
+    previous_snapshot = None
     if row is not None:
         try:
             previous_state = json.loads(row.state_json or "{}")
         except (TypeError, json.JSONDecodeError):
             raise PaperPersistenceError("position_state_json_invalid") from None
         if isinstance(previous_state, dict):
-            for key in ("cost_profile_snapshot",):
-                if key in previous_state:
-                    state[key] = previous_state[key]
-    if cost_profile_snapshot is not None:
-        if not isinstance(cost_profile_snapshot, dict):
-            raise PaperPersistenceError("invalid_cost_profile_snapshot")
+            previous_snapshot = previous_state.get("cost_profile_snapshot")
+    if cost_profile_snapshot is not None and not isinstance(cost_profile_snapshot, dict):
+        raise PaperPersistenceError("invalid_cost_profile_snapshot")
+    if previous_snapshot is not None:
+        if cost_profile_snapshot is not None and cost_profile_snapshot != previous_snapshot:
+            raise PaperPersistenceError("position_cost_snapshot_immutable")
+        state["cost_profile_snapshot"] = previous_snapshot
+    elif cost_profile_snapshot is not None:
         state["cost_profile_snapshot"] = cost_profile_snapshot
     state["last_candle_closed_at"] = candle_timestamp.isoformat()
     position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
