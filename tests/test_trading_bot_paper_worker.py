@@ -322,13 +322,26 @@ def test_worker_persists_safe_error_event_when_market_data_loader_fails(paper_wo
         now=now,
     )
     assert stats["errors"] == 1
-    event = paper_worker_db.exec(
+
+    # Repeated failures for the same position are recorded once per 5-minute
+    # bucket, not once per worker minute.
+    process_open_paper_positions(
+        paper_worker_db, candle_loader=fail_loader,
+        now=now + timedelta(minutes=1),
+    )
+    process_open_paper_positions(
+        paper_worker_db, candle_loader=fail_loader,
+        now=now + timedelta(minutes=6),
+    )
+    events = paper_worker_db.exec(
         select(TradingBotPaperEvent).where(
             TradingBotPaperEvent.user_id == paper.user_id,
             TradingBotPaperEvent.position_id == position_id,
             TradingBotPaperEvent.event_type == "worker_error",
         )
-    ).one()
+    ).all()
+    assert len(events) == 2
+    event = events[0]
     payload = json.loads(event.payload_json)
     assert payload["stage"] == "position_update"
     assert payload["error_code"] == "RuntimeError"
