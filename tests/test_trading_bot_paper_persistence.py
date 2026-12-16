@@ -529,3 +529,35 @@ def test_position_history_uses_numeric_pnl_sort_and_stable_pagination(paper_db):
 
     assert [row.net_equity_pnl for row in ascending] == ["-1", "2"]
     assert [row.net_equity_pnl for row in next_page] == ["10"]
+
+
+
+def test_position_cost_snapshot_cannot_be_replaced_after_entry(paper_db):
+    from services.trading_bot_paper_persistence import PaperPersistenceError
+
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, update = make_update()
+    snapshot = {
+        "version": 1,
+        "fee_rate": "0.001",
+        "exit_slippage_rate": "0.0005",
+        "captured_at": "2026-12-11T10:00:00+00:00",
+        "source": "confirmed_session_settings",
+    }
+    created = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=update,
+        event_key="immutable-cost-snapshot-entry",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+        cost_profile_snapshot=snapshot,
+    )
+    changed = {**snapshot, "fee_rate": "0.02"}
+    with pytest.raises(PaperPersistenceError, match="position_cost_snapshot_immutable"):
+        persist_paper_update(
+            paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+            position=update.position, update=update,
+            event_key="immutable-cost-snapshot-overwrite",
+            candle_timestamp=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
+            position_id=created["position_id"],
+            cost_profile_snapshot=changed,
+        )
