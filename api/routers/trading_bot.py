@@ -1279,9 +1279,10 @@ def export_paper_positions_excel(
     headers = [
         "نماد", "تایم‌فریم", "تاریخ ورود", "تاریخ خروج", "جهت",
         "قیمت ورود", "میانگین قیمت خروج", "اهرم", "مارجین (USDT)",
-        "سود/زیان خالص (USDT)", "سود/زیان نسبت به مارجین (%)",
+        "سود/زیان خالص (USDT)", "سود قطعی (USDT)", "سود/زیان نسبت به مارجین (%)",
         "حجم اولیه", "حجم بسته‌شده", "حجم باقی‌مانده",
-        "کارمزد ثبت‌شده Fillها (USDT)", "حد ضرر", "اهداف سود",
+        "کارمزد ثبت‌شده Fillها (USDT)", "نرخ کارمزد فرض‌شده (%)",
+        "لغزش خروج فرض‌شده (%)", "حد ضرر", "اهداف سود",
         "آخرین به‌روزرسانی", "نوع ورود", "تعداد Fill",
     ]
     sheet.append(headers)
@@ -1315,11 +1316,14 @@ def export_paper_positions_excel(
             numeric(item.get("leverage")),
             numeric(item.get("margin_usdt")),
             numeric(item.get("net_equity_pnl")),
+            numeric(item.get("realized_pnl")),
             float(pnl_pct) if pnl_pct is not None and pnl_pct.is_finite() else None,
             numeric(item.get("quantity")),
             numeric(item.get("closed_quantity")),
             numeric(item.get("remaining_quantity")),
             numeric(item.get("fill_fees_verified")),
+            (numeric(item.get("paper_fee_rate")) * 100) if numeric(item.get("paper_fee_rate")) is not None else None,
+            (numeric(item.get("paper_exit_slippage_rate")) * 100) if numeric(item.get("paper_exit_slippage_rate")) is not None else None,
             numeric(item.get("stop_loss")),
             " / ".join(str(value) for value in (item.get("take_profits") or [])),
             item.get("last_updated_at"),
@@ -1331,7 +1335,7 @@ def export_paper_positions_excel(
     if truncated:
         sheet.append([])
         sheet.append([f"توجه: از {total} سابقه بسته‌شده، فقط {export_limit} مورد اخیر صادر شده است."])
-    widths = [16, 12, 24, 24, 12, 18, 18, 10, 16, 20, 22, 16, 16, 16, 24, 18, 30, 24, 16, 12]
+    widths = [16, 12, 24, 24, 12, 18, 18, 10, 16, 20, 18, 22, 16, 16, 16, 24, 18, 18, 18, 30, 24, 16, 12]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[chr(64 + index)].width = width
     for row in sheet.iter_rows(min_row=2):
