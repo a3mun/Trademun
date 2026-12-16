@@ -3115,7 +3115,14 @@ export function TradingBotPanel() {
                           <p className={`mt-2 truncate font-mono text-sm font-bold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">
                             {displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT
                           </p>
-                          <p className="mt-1 text-[10px] text-slate-500">{item.leverage ?? "—"}x · {item.timeframe}</p>
+                          <p className={`mt-0.5 text-[10px] font-semibold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.margin_usdt)} از مارجین</p>
+                          <div className="mt-2 flex items-center justify-between gap-1">
+                            <p className="truncate text-[10px] text-slate-500">{item.leverage ?? "—"}x · {item.timeframe}</p>
+                            <Button type="button" size="sm" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 shrink-0 px-2 text-[10px]">
+                              {paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                              بستن
+                            </Button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -3178,10 +3185,15 @@ export function TradingBotPanel() {
                       <div className="mt-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] text-slate-400">{activeBotView === "reports" ? "سود/زیان خالص نهایی" : item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</span>
-                          <span className={`font-mono text-base font-bold tabular-nums ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
+                          <div className="text-left">
+                            <span className={`block font-mono text-base font-bold tabular-nums ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
+                            <span className={`mt-0.5 block text-[10px] font-semibold ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.margin_usdt)} از مارجین</span>
+                          </div>
                         </div>
                       </div>
-                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      <details className="mt-2 rounded-lg border border-white/[0.05] bg-white/[0.015] px-3 py-2">
+                        <summary className="cursor-pointer text-[11px] font-medium text-slate-400">جزئیات موقعیت و هزینه‌ها</summary>
+                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت ورود</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت فعلی</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">حد ضرر</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 4) : "—"}</p></div>
@@ -3191,7 +3203,8 @@ export function TradingBotPanel() {
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">سود/زیان قطعی</p><p className={`mt-1 font-mono text-xs font-semibold ${pnlToneClass(item.realized_pnl)}`} dir="ltr">{displayPnl(item.realized_pnl, 3)} USDT</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">سود/زیان شناور</p><p className={`mt-1 font-mono text-xs font-semibold ${pnlToneClass(item.unrealized_pnl)}`} dir="ltr">{displayPnl(item.unrealized_pnl, 3)} USDT</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">حجم باقی‌مانده</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "—"}</p></div>
-                      </div>
+                        </div>
+                      </details>
                       {item.status === "open" && (
                         <div className="mt-3 flex justify-end">
                           <Button type="button" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-9 px-4 text-xs">
