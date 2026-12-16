@@ -1819,7 +1819,8 @@ def get_paper_opportunities(
     session: Session = Depends(get_session),
 ):
     """Analyze a bounded Nobitex USDT shortlist for paper-only opportunity review."""
-    # Analysis profile is explicitly selected in general bot settings; execution risk remains separate.
+    # Opportunity discovery always uses the canonical Aggressive + Swing engine.
+    # User risk settings are applied only when sizing and authorizing paper entries.
     engine_risk_profile = "aggressive"
 
     active_session = session.exec(
