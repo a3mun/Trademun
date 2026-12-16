@@ -2218,6 +2218,7 @@ def preview_paper_position_size(
             stop_loss=body.stop_loss,
             side=body.side,
             leverage=body.leverage,
+            max_allowed_concurrent_positions=10 if user.is_admin else 5,
         )
     except PaperRiskError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
