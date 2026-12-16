@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# Isolated read-only guard tests for safe_production_deploy.sh.
+set -Eeuo pipefail
+
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/safe_production_deploy.sh"
+ROOT="$(mktemp -d)"
+trap 'rm -rf "$ROOT"' EXIT
+
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+pass() { printf 'PASS: %s\n' "$*"; }
+
+prepare_fixture() {
+  local change_kind="$1"
+  APP="$ROOT/app-$change_kind"
+  BIN="$ROOT/bin-$change_kind"
+  mkdir -p "$APP" "$BIN"
+  git -C "$APP" init -q -b main
+  git -C "$APP" config user.name "Trademun CI"
+  git -C "$APP" config user.email "ci@example.invalid"
+  printf '.env\n' > "$APP/.gitignore"
+  printf 'APP_ENV=test\n' > "$APP/.env"
+  printf 'baseline\n' > "$APP/README.md"
+  git -C "$APP" add .gitignore README.md
+  git -C "$APP" commit -qm "baseline"
+  local base
+  base="$(git -C "$APP" rev-parse HEAD)"
+
+  git init -q --bare "$ROOT/remote-$change_kind.git"
+  git -C "$APP" remote add origin "$ROOT/remote-$change_kind.git"
+  git -C "$APP" push -q -u origin main
+
+  if [[ "$change_kind" == "schema" ]]; then
+    mkdir -p "$APP/api"
+    printf 'class Example: pass\n' > "$APP/api/models.py"
+    git -C "$APP" add api/models.py
+  else
+    printf 'target change\n' >> "$APP/README.md"
+    git -C "$APP" add README.md
+  fi
+  git -C "$APP" commit -qm "target"
+  TARGET="$(git -C "$APP" rev-parse HEAD)"
+  git -C "$APP" push -q origin main
+  git -C "$APP" reset -q --hard "$base"
+  git -C "$APP" fetch -q origin main
+
+  cat > "$BIN/docker" <<'DOCKER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "$1" == "compose" ]]; then
+  case "$2" in
+    version|config) exit 0 ;;
+    ps) printf 'cid-%s\n' "$4"; exit 0 ;;
+    *) exit 0 ;;
+  esac
+fi
+if [[ "$1" == "inspect" ]]; then
+  format="$3"
+  object="$4"
+  case "$format" in
+    '{{.State.Status}}') printf 'running\n' ;;
+    '{{.Image}}')
+      if [[ "${MOCK_IMAGE_MISMATCH:-0}" == "1" && "$object" == "trademun-scheduler" ]]; then
+        printf 'sha256:different\n'
+      else
+        printf 'sha256:shared\n'
+      fi
+      ;;
+    '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}')
+      printf '%s\n' "${MOCK_PG_HEALTH:-healthy}"
+      ;;
+    *) printf 'unexpected inspect format: %s\n' "$format" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
+printf 'unexpected docker invocation\n' >&2
+exit 2
+DOCKER
+  chmod +x "$BIN/docker"
+}
+
+run_check() {
+  env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" \
+    MOCK_IMAGE_MISMATCH="${MOCK_IMAGE_MISMATCH:-0}" \
+    MOCK_PG_HEALTH="${MOCK_PG_HEALTH:-healthy}" \
+    bash "$SCRIPT_PATH" --check "$TARGET"
+}
+
+expect_pass() {
+  local scenario="$1"
+  prepare_fixture "$scenario"
+  run_check >/dev/null || fail "$scenario should pass"
+  pass "$scenario preflight"
+}
+
+expect_fail() {
+  local scenario="$1" expected="$2"
+  prepare_fixture "$scenario"
+  shift 2
+  local output status
+  set +e
+  output="$(env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" "$@" bash "$SCRIPT_PATH" --check "$TARGET" 2>&1)"
+  status=$?
+  set -e
+  [[ "$status" -ne 0 ]] || fail "$scenario unexpectedly passed"
+  [[ "$output" == *"$expected"* ]] || fail "$scenario failed for the wrong reason: $output"
+  pass "$scenario guard"
+}
+
+expect_pass valid
+
+prepare_fixture wrong-branch
+git -C "$APP" checkout -q -b feature/wrong
+set +e
+output="$(env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" bash "$SCRIPT_PATH" --check "$TARGET" 2>&1)"
+status=$?
+set -e
+[[ "$status" -ne 0 && "$output" == *"Expected branch 'main'"* ]] || fail "wrong branch guard"
+pass "wrong branch guard"
+
+prepare_fixture missing-env
+rm "$APP/.env"
+set +e
+output="$(env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" bash "$SCRIPT_PATH" --check "$TARGET" 2>&1)"
+status=$?
+set -e
+[[ "$status" -ne 0 && "$output" == *"Expected a regular"* ]] || fail "missing env guard"
+pass "missing env guard"
+
+prepare_fixture unknown-file
+printf 'untracked\n' > "$APP/unexpected.tmp"
+set +e
+output="$(env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" bash "$SCRIPT_PATH" --check "$TARGET" 2>&1)"
+status=$?
+set -e
+[[ "$status" -ne 0 && "$output" == *"Unrecognized untracked path"* ]] || fail "unknown untracked guard"
+pass "unknown untracked guard"
+
+expect_fail image-mismatch "Live API and Scheduler Image IDs differ." MOCK_IMAGE_MISMATCH=1
+expect_fail postgres-unhealthy "PostgreSQL is not healthy" MOCK_PG_HEALTH=starting
+
+prepare_fixture schema-change
+set +e
+output="$(env PATH="$BIN:$PATH" TRADEMUN_ROOT="$APP" bash "$SCRIPT_PATH" --check "$TARGET" 2>&1)"
+status=$?
+set -e
+[[ "$status" -ne 0 && "$output" == *"Schema, migration, Compose, or Caddy change detected"* ]] || fail "schema gate"
+pass "schema change gate"
+
+printf 'All safe deployment guard tests passed.\n'
