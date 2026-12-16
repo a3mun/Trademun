@@ -2059,14 +2059,14 @@ export function TradingBotPanel() {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه وضعیت و عملکرد ربات">
             {[
-              {label:"موقعیت‌های باز",value:paperPositionsLoading ? "—" : String(dashboardOpenPaperPositions.length),tone:"text-white",note:"معاملات شبیه‌سازی‌شده"},
+              {label:"موقعیت‌های باز",value:!paperSession || paperPositionsLoading ? "—" : String(dashboardOpenPaperPositions.length),unit:"",tone:"text-white",note:"معاملات شبیه‌سازی‌شده"},
               {label:"سرمایه تخصیص‌یافته",value:paperRiskSettings ? displayAmount(paperRiskSettings.allocation_usdt,3) : "—",tone:"text-white",note:"بودجه حساب دمو"},
               {label:"سود/زیان خالص دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی` : "—"},
               {label:"سرمایه در گردش",value:paperSession && !paperPositionsLoading ? displayAmount(String(dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0)),3) : "—",tone:"text-[#e2c17e]",note:"مارجین موقعیت‌های باز"},
               {label:"سرمایه آزاد ربات",value:paperRiskSettings ? displayAmount(String(Math.max(0, Number(paperRiskSettings.allocation_usdt) - dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0))),3) : "—",tone:"text-white",note:"بودجه تخصیصی منهای مارجین باز"},
             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-              <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+              <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" && item.unit !== "" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
             </div>)}
           </div>
@@ -2104,11 +2104,11 @@ export function TradingBotPanel() {
               { label: "ارزش کل دارایی", value: walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt), 3), note: "اسپات + تعهدی · USDT" },
               { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.spot_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
               { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
-              { label: "موقعیت‌های باز", value: String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), note: "موقعیت تعهدی" },
-              { label: "سود/زیان باز", value: displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "برآورد نوبیتکس" },
+              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), unit: "", note: "موقعیت تعهدی" },
+              { label: "سود/زیان باز", value: !connection?.connected || walletLoading ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "برآورد نوبیتکس" },
             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" && item.unit !== "" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
             </div>)}
           </div>
