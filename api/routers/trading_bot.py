@@ -1050,6 +1050,8 @@ def get_paper_positions(
     status_filter: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    sort_by: str = "updated_at",
+    sort_direction: str = "desc",
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
@@ -1060,6 +1062,10 @@ def get_paper_positions(
         raise HTTPException(status_code=422, detail="invalid_limit")
     if not 0 <= offset <= 1_000_000:
         raise HTTPException(status_code=422, detail="invalid_offset")
+    if sort_by not in {"updated_at", "opened_at", "closed_at", "symbol", "side", "realized_pnl", "net_equity_pnl"}:
+        raise HTTPException(status_code=422, detail="invalid_position_sort")
+    if sort_direction not in {"asc", "desc"}:
+        raise HTTPException(status_code=422, detail="invalid_position_sort_direction")
     owner_session = session.exec(
         _select(TradingBotPaperSession).where(
             TradingBotPaperSession.id == session_id,
@@ -1080,6 +1086,7 @@ def get_paper_positions(
     rows = list_user_paper_positions(
         session, user_id=user.id, session_id=session_id,
         status=status_filter, limit=limit, offset=offset,
+        sort_by=sort_by, sort_direction=sort_direction,
     )
     position_ids = [row.id for row in rows if row.id is not None]
     fills_by_position: dict[int, list[TradingBotPaperFill]] = {}
