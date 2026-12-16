@@ -11,13 +11,12 @@ from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
 from core.strategies import get_strategy
 
-# Trademun default watchlist; users may choose any 1-10 supported markets.
-# XAUTUSDT (Tether Gold) is included when its Nobitex margin market is active.
-DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT")
+# Six core Trademun markets are the default; XAUTUSDT and other supported markets remain user-selectable.
+DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT")
 # Kept as an empty compatibility constant for older imports. No symbol is pinned.
 REQUIRED_SYMBOLS: tuple[str, ...] = ()
 RETIRED_SYMBOLS = frozenset({"TONUSDT", "PAXGUSDT"})
-DEFAULT_TIMEFRAMES = ("۳۰ دقیقه", "۱ ساعت", "روزانه")
+DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
 MAX_SELECTED_SYMBOLS = 10
 MAX_CUSTOM_SYMBOLS = MAX_SELECTED_SYMBOLS
 MAX_SELECTED_TIMEFRAMES = 3
