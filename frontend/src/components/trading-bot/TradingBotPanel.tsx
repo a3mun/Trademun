@@ -699,6 +699,7 @@ export function TradingBotPanel() {
   const [accountValueChange, setAccountValueChange] = useState<AccountValueChange | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
+  const [positionsHasNext, setPositionsHasNext] = useState(false);
   const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice" | "unrealizedPNL"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
@@ -856,6 +857,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setPositions(Array.isArray(payload.positions) ? payload.positions : []);
+      setPositionsHasNext(payload.has_next === true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت موقعیت‌های باز انجام نشد.");
     }
@@ -1641,6 +1643,7 @@ export function TradingBotPanel() {
         setWalletSnapshotAt(null);
         setAccountValueChange(null);
         setPositions([]);
+        setPositionsHasNext(false);
         void loadTransferHistory(false);
       }
     } catch (err) {
@@ -2605,6 +2608,7 @@ export function TradingBotPanel() {
                 </div>
               </>
             )}
+            {positionsHasNext ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-200">بیش از 500 موقعیت باز در حساب شناسایی شده است؛ برای کنترل بار API، فعلاً 500 مورد اول نمایش داده می‌شود.</p> : null}
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
