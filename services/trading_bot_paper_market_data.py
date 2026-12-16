@@ -20,6 +20,11 @@ from services.data_service import fetch_ohlcv
 class PaperMarketDataError(ValueError):
     """Market data is missing, stale, incomplete, or not from the requested venue."""
 
+    def __init__(self, code: str, *, diagnostics: dict[str, Any] | None = None):
+        super().__init__(code)
+        self.code = str(code)[:80]
+        self.diagnostics = diagnostics or {}
+
 
 @dataclass(frozen=True)
 class ClosedMarketCandle:
@@ -152,10 +157,30 @@ def get_closed_nobitex_candles_since(
         # The cache and the validated latest snapshot must describe the same tail.
         raise PaperMarketDataError("paper_market_data_tail_mismatch")
     if candles[0].opened_at > expected_open:
-        raise PaperMarketDataError("paper_market_data_gap_detected")
+        raise PaperMarketDataError(
+            "paper_market_data_gap_detected",
+            diagnostics={
+                "expected_first_open": expected_open.isoformat(),
+                "first_available_open": candles[0].opened_at.isoformat(),
+                "last_available_open": candles[-1].opened_at.isoformat(),
+                "available_candle_count": len(candles),
+                "timeframe": canonical_timeframe,
+                "symbol": market,
+            },
+        )
     for previous, following in zip(candles, candles[1:]):
         if following.opened_at - previous.opened_at != timedelta(seconds=interval):
-            raise PaperMarketDataError("paper_market_data_gap_detected")
+            raise PaperMarketDataError(
+                "paper_market_data_gap_detected",
+                diagnostics={
+                    "expected_next_open": (previous.opened_at + timedelta(seconds=interval)).isoformat(),
+                    "next_available_open": following.opened_at.isoformat(),
+                    "last_available_open": candles[-1].opened_at.isoformat(),
+                    "available_candle_count": len(candles),
+                    "timeframe": canonical_timeframe,
+                    "symbol": market,
+                },
+            )
     if len(candles) > max_candles:
         raise PaperMarketDataError("paper_market_data_catchup_limit_exceeded")
     return candles
