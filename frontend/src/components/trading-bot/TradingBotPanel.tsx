@@ -2066,7 +2066,7 @@ export function TradingBotPanel() {
               {label:"سرمایه آزاد ربات",value:paperRiskSettings ? displayAmount(String(Math.max(0, Number(paperRiskSettings.allocation_usdt) - dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0))),3) : "—",tone:"text-white",note:"بودجه تخصیصی منهای مارجین باز"},
             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-              <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" && item.unit !== "" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+              <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" && item.label !== "موقعیت‌های باز" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
             </div>)}
           </div>
@@ -2108,7 +2108,7 @@ export function TradingBotPanel() {
               { label: "سود/زیان باز", value: !connection?.connected || walletLoading ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "برآورد نوبیتکس" },
             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" && item.unit !== "" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" && item.label !== "موقعیت‌های باز" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
             </div>)}
           </div>
