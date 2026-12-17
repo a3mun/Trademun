@@ -1168,6 +1168,7 @@ def test_safe_wallet_value_normalizes_unicode_minus_for_negative_pnl():
 
 
 def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
+    mock_required_margin_markets(monkeypatch)
     client, session, engine, user = build_test_client(monkeypatch)
     from api.models import TradingBotMainSettings
 
@@ -1237,3 +1238,51 @@ def test_main_settings_reject_manual_approval_disabled(monkeypatch):
     assert response.status_code == 422
     session.close()
     engine.dispose()
+
+
+def test_main_settings_reject_symbols_outside_active_nobitex_margin_universe(monkeypatch):
+    mock_required_margin_markets(monkeypatch)
+    client, session, engine, user = build_test_client(monkeypatch)
+    payload = {
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "100",
+        "symbols": ["NOTREALUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "manual_approval_required": True,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "main_symbol_not_available"
+    session.close()
+    engine.dispose()
+
+
+def test_main_settings_reject_direction_disabled_by_nobitex(monkeypatch):
+    monkeypatch.setattr(
+        trading_bot,
+        "_margin_market_catalog_for_user",
+        lambda session, user_id: {
+            "markets": [{
+                "symbol": "BTCUSDT",
+                "market_active": True,
+                "market_supported": True,
+                "buy_enabled": True,
+                "sell_enabled": False,
+            }]
+        },
+    )
+    client, session, engine, user = build_test_client(monkeypatch)
+    payload = {
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "100",
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "direction": "short",
+        "manual_approval_required": True,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "main_symbol_sell_unavailable"
+    session.close()
+    engine.dispose()
+
