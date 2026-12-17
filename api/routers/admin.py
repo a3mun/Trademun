@@ -2907,7 +2907,9 @@ def get_trading_bot_diagnostics(
             "live_orders_enabled": False,
             "withdrawals_enabled": False,
             "credentials_included": False,
-            "personal_contact_data_included": False,
+            "personal_contact_data_included": True,
+            "user_numbers_included": True,
+            "user_ids_included": True,
             "payloads_redacted": True,
         },
     }
