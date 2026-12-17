@@ -412,7 +412,9 @@ def create_confirmed_paper_entry(
         max_allowed_concurrent_positions=max_concurrent_positions,
         max_allowed_daily_trades=max_daily_trades,
         fee_rate=fee_rate,
-        entry_slippage_rate=abs(depth_fill.average_price - mid) / mid,
+        # The depth-weighted fill is already the actual entry price here;
+        # do not apply entry slippage a second time during the re-check.
+        entry_slippage_rate="0",
         exit_slippage_rate=exit_slippage_rate,
     )
     final_quantity = min(quantity, _decimal(final_preview["quantity"], "quantity", positive=True))
