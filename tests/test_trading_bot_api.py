@@ -374,6 +374,8 @@ def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
     position = payload["positions"][0]
     assert position["srcCurrency"] == "XAUT"
     assert position["dstCurrency"] == "USDT"
+    assert position["source"] == "nobitex_external"
+    assert position["attributed_to_trademun"] is False
     assert position["collateral"] == "125.50"
     assert "unrealizedPNL" not in position
     assert "unrealizedPNLPercent" not in position
