@@ -68,6 +68,7 @@ class PaperUpdate:
     unrealized_exit_fee: Decimal
     net_realized_pnl: Decimal
     net_equity_pnl: Decimal
+    unrealized_exit_slippage: Decimal = ZERO
 
 
 def _finite_decimal(value: Any, field: str, *, non_negative: bool = False) -> Decimal:
@@ -330,9 +331,17 @@ def update_paper_position(
         breakeven_activated=breakeven_activated,
     )
     unrealized = _gross(updated, mark, remaining)
-    exit_fee_estimate = mark * remaining * fee_rate_d
+    estimated_exit_price = mark * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
+    exit_fee_estimate = estimated_exit_price * remaining * fee_rate_d
+    exit_slippage_estimate = abs(estimated_exit_price - mark) * remaining
     net_realized = gross_realized - fees - updated.renewal_fees
-    # The unallocated entry fee on the still-open quantity is already paid
-    # economically and must reduce equity PnL before that quantity is closed.
-    net_equity = net_realized + unrealized - exit_fee_estimate - updated.entry_fee_remaining
-    return PaperUpdate(updated, tuple(fills), unrealized, exit_fee_estimate, net_realized, net_equity)
+    # The still-open position is marked net of its paid entry fee, estimated
+    # exit fee and adverse exit slippage. The mark-price gross PnL stays separate.
+    net_equity = (
+        net_realized + unrealized - exit_fee_estimate
+        - exit_slippage_estimate - updated.entry_fee_remaining
+    )
+    return PaperUpdate(
+        updated, tuple(fills), unrealized, exit_fee_estimate,
+        net_realized, net_equity, exit_slippage_estimate,
+    )
