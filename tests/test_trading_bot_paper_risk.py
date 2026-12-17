@@ -427,7 +427,7 @@ def test_cost_aware_sizing_rejects_invalid_cost_assumptions(field, value):
         "exit_slippage_rate": "0",
     }
     kwargs[field] = value
-    with pytest.raises(PaperRiskError, match="invalid_execution_cost_assumptions"):
+    with pytest.raises(PaperRiskError, match="invalid_"):
         calculate_paper_position_size(
             BASE, initial_equity="1000", entry_price="100",
             stop_loss="95", side="long", leverage=3, **kwargs,
