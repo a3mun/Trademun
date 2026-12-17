@@ -53,9 +53,9 @@ class Settings(BaseSettings):
     TRADING_BOT_INTERNAL_TRANSFERS_ENABLED: bool = False
     # Deployment-level gate for user-opted-in, analysis-only opportunity scans.
     TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED: bool = False
-    # Paper automation remains disabled unless both isolated paper workers are explicitly enabled.
-    TRADING_BOT_PAPER_POSITION_WORKER_ENABLED: bool = False
-    TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED: bool = False
+    # Paper position management is available by default; new entries still require per-user opt-in.
+    TRADING_BOT_PAPER_POSITION_WORKER_ENABLED: bool = True
+    TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED: bool = True
     # Optional HTTPS URL for aggregate verified Trademun signals from the production API.
     # Keep empty on production; configure only on isolated local/dev instances.
     TRADING_BOT_BENCHMARK_URL: str = ""
