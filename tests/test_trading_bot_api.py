@@ -1147,8 +1147,8 @@ def test_live_paper_pnl_uses_position_entry_cost_snapshot(monkeypatch):
 
     assert response.status_code == 200
     position = response.json()["positions"][0]
-    assert Decimal(position["live_unrealized_pnl_estimate"]) == Decimal("9.70200")
-    assert Decimal(position["live_net_equity_pnl_estimate"]) == Decimal("11.70200")
+    assert Decimal(position["live_unrealized_pnl_estimate"]) == Decimal("9.7020715")
+    assert Decimal(position["live_net_equity_pnl_estimate"]) == Decimal("11.7020715")
     assert position["paper_fee_rate"] == "0.0013"
     assert position["paper_exit_slippage_rate"] == "0.0005"
     session.close()
@@ -1182,6 +1182,7 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert defaults.json()["settings"]["allocation_usdt"] == "1000"
     assert defaults.json()["settings"]["max_margin_per_trade_usdt"] == "100"
     assert defaults.json()["settings"]["manual_approval_required"] is True
+    assert defaults.json()["settings"]["move_stop_to_breakeven_after_tp1"] is True
     assert defaults.json()["settings"]["execution_authorized"] is False
 
     payload = {
