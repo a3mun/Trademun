@@ -255,10 +255,16 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
     monkeypatch.setattr(
         trading_bot, "value_wallet_snapshot",
         lambda rows: (rows, {
-            "total_active_usdt": "12.5",
-            "spot_active_usdt": "0",
+            "spot": "13750000", "margin": "13750000", "total": "27500000",
+            "spot_active": "12500000", "margin_active": "12500000", "total_active": "25000000",
+            "spot_blocked": "1250000", "margin_blocked": "1250000", "total_blocked": "2500000",
+            "spot_usdt": "12.5", "margin_usdt": "12.5", "total_usdt": "25",
+            "spot_active_usdt": "12.5", "margin_active_usdt": "12.5", "total_active_usdt": "25",
+            "spot_blocked_usdt": "1.25", "margin_blocked_usdt": "1.25", "total_blocked_usdt": "2.5",
+            "total_active_usdt": "25",
+            "spot_active_usdt": "12.5",
             "margin_active_usdt": "12.5",
-            "spot_blocked_usdt": "0",
+            "spot_blocked_usdt": "1.25",
             "margin_blocked_usdt": "1.25",
             "spot_usdt_valuation_complete": "true",
             "margin_usdt_valuation_complete": "true",
@@ -270,11 +276,13 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
     assert response.status_code == 200
     assert fake.calls == ["spot", "margin"]
     payload = response.json()
-    assert "wallets" not in payload
-    assert "wallet_totals_toman" not in payload
-    assert payload["wallet_totals_usdt"]["total_active_usdt"] == "12.5"
+    assert len(payload["wallets"]) == 2
+    assert payload["wallet_totals"]["spot_active"] == "12500000"
+    assert payload["wallet_totals"]["margin_blocked"] == "1250000"
+    assert payload["wallet_totals"]["total"] == "27500000"
+    assert payload["wallet_totals_usdt"]["total_active_usdt"] == "25"
     assert payload["wallet_totals_usdt"]["margin_active_usdt"] == "12.5"
-    assert payload["wallet_totals_usdt"]["spot_active_usdt"] == "0"
+    assert payload["wallet_totals_usdt"]["spot_active_usdt"] == "12.5"
     assert payload["wallet_totals_usdt"]["margin_blocked_usdt"] == "1.25"
     assert "private_key" not in response.text
     assert "encrypted_private_key" not in response.text
@@ -986,6 +994,8 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert defaults.status_code == 200
     assert defaults.json()["configured"] is False
     assert defaults.json()["settings"]["allocation_usdt"] == "1000"
+    assert defaults.json()["settings"]["allocation_mode"] == "fixed"
+    assert defaults.json()["settings"]["wallet_percentage"] is None
     assert defaults.json()["settings"]["max_margin_per_trade_usdt"] == "100"
     assert defaults.json()["settings"]["manual_approval_required"] is True
     assert defaults.json()["settings"]["move_stop_to_breakeven_after_tp1"] is True
@@ -1021,6 +1031,49 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert json.loads(stored.settings_json)["allocation_usdt"] == "1000"
     session.refresh(paper)
     assert json.loads(paper.config_json)["risk_settings"]["risk_per_trade_pct"] == "1"
+    session.close()
+    engine.dispose()
+
+
+def test_main_settings_calculates_wallet_percentage_on_server(monkeypatch):
+    mock_required_margin_markets(monkeypatch)
+    client, session, engine, user = build_test_client(monkeypatch)
+
+    class FakeReadClient:
+        def list_wallets(self, wallet_type):
+            assert wallet_type == "margin"
+            return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "800", "blockedBalance": "20", "balance": "820"}]}
+
+    monkeypatch.setattr(trading_bot, "build_exchange_client_for_user", lambda db, user_id, provider="nobitex": FakeReadClient())
+    monkeypatch.setattr(trading_bot, "value_wallet_snapshot", lambda rows: (rows, {
+        "margin_active_usdt": "800",
+        "margin_usdt_valuation_complete": "true",
+    }))
+    payload = {
+        "allocation_mode": "wallet_pct",
+        "wallet_percentage": "25",
+        "max_margin_per_trade_usdt": "100",
+        "risk_per_trade_pct": "1",
+        "max_daily_loss_pct": "3",
+        "max_concurrent_positions": 2,
+        "max_daily_trades": 5,
+        "max_leverage": 3,
+        "fee_rate": "0.0013",
+        "slippage_rate": "0.0005",
+        "symbols": ["BTCUSDT", "ETHUSDT"],
+        "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+        "direction": "both",
+        "analysis_risk_profile": "conservative",
+        "manual_approval_required": True,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 200, response.text
+    settings = response.json()["settings"]
+    assert settings["allocation_mode"] == "wallet_pct"
+    assert settings["wallet_percentage"] == "25"
+    assert settings["wallet_active_balance_usdt"] == "800"
+    assert settings["allocation_usdt"] == "200.0000"
+    assert settings["execution_authorized"] is False
     session.close()
     engine.dispose()
 
