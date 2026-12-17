@@ -1,0 +1,75 @@
+from decimal import Decimal
+
+import pytest
+
+from services.trading_bot_main_settings import (
+    MainTradingSettingsError,
+    normalize_main_trading_settings,
+)
+
+
+BASE = {
+    "allocation_usdt": "1000",
+    "max_margin_per_trade_usdt": "100",
+    "risk_per_trade_pct": "1",
+    "max_daily_loss_pct": "3",
+    "max_concurrent_positions": 2,
+    "max_daily_trades": 5,
+    "max_leverage": 3,
+    "fee_rate": "0.0013",
+    "slippage_rate": "0.0005",
+    "symbols": ["BTCUSDT", "ETHUSDT"],
+    "timeframes": ["15m", "1h"],
+    "direction": "both",
+    "manual_approval_required": True,
+}
+
+
+def normalize(payload=BASE, *, admin=False):
+    return normalize_main_trading_settings(
+        payload, is_admin=admin, valid_timeframes={"15m", "1h", "4h", "1d"}
+    )
+
+
+def test_main_settings_are_separate_and_never_authorize_execution():
+    result = normalize()
+    assert result["mode"] == "semi_auto"
+    assert result["manual_approval_required"] is True
+    assert result["live_orders_enabled"] is False
+    assert result["withdrawals_enabled"] is False
+    assert result["execution_authorized"] is False
+
+
+@pytest.mark.parametrize(
+    ("updates", "error"),
+    [
+        ({"manual_approval_required": False}, "manual_order_approval_must_remain_enabled"),
+        ({"max_margin_per_trade_usdt": "1001"}, "main_margin_exceeds_allocation"),
+        ({"max_leverage": 4}, "main_leverage_limit_out_of_range"),
+        ({"max_concurrent_positions": 6}, "main_concurrent_position_limit_out_of_range"),
+        ({"max_daily_trades": 11}, "main_daily_entry_limit_out_of_range"),
+        ({"risk_per_trade_pct": "1", "max_concurrent_positions": 4, "max_daily_loss_pct": "3"}, "main_aggregate_risk_exceeds_daily_loss"),
+        ({"fee_rate": "NaN"}, "invalid_fee_rate"),
+        ({"slippage_rate": "-0.01"}, "invalid_slippage_rate"),
+        ({"symbols": ["BTCUSDT", "BTCUSDT"]}, "invalid_main_symbols"),
+        ({"timeframes": ["2m"]}, "invalid_main_timeframes"),
+    ],
+)
+def test_main_settings_fail_closed(updates, error):
+    with pytest.raises(MainTradingSettingsError, match=error):
+        normalize({**BASE, **updates})
+
+
+def test_admin_caps_are_higher_but_leverage_stays_product_capped():
+    result = normalize(
+        {**BASE, "max_concurrent_positions": 10, "max_daily_trades": 20, "max_daily_loss_pct": "10"},
+        admin=True,
+    )
+    assert result["max_concurrent_positions"] == 10
+    assert result["max_daily_trades"] == 20
+    assert result["max_leverage"] == 3
+
+
+def test_main_settings_reject_boolean_integer_limits():
+    with pytest.raises(MainTradingSettingsError, match="main_integer_limits_required"):
+        normalize({**BASE, "max_leverage": True})
