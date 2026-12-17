@@ -1003,8 +1003,6 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     payload = {
         "allocation_usdt": "1000",
         "max_margin_per_trade_usdt": "100",
-        "max_margin_per_trade_mode": "percentage",
-        "max_margin_per_trade_pct": "20",
         "risk_per_trade_pct": "1",
         "max_daily_loss_pct": "3",
         "max_concurrent_positions": 2,
@@ -1022,6 +1020,7 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert saved.status_code == 200, saved.text
     result = saved.json()["settings"]
     assert result["analysis_risk_profile"] == "conservative"
+    assert result["max_margin_per_trade_mode"] == "fixed"
     assert result["live_orders_enabled"] is False
     assert result["withdrawals_enabled"] is False
     assert result["execution_authorized"] is False
@@ -1054,6 +1053,8 @@ def test_main_settings_calculates_wallet_percentage_on_server(monkeypatch):
         "allocation_mode": "wallet_pct",
         "wallet_percentage": "25",
         "max_margin_per_trade_usdt": "100",
+        "max_margin_per_trade_mode": "percentage",
+        "max_margin_per_trade_pct": "20",
         "risk_per_trade_pct": "1",
         "max_daily_loss_pct": "3",
         "max_concurrent_positions": 2,
