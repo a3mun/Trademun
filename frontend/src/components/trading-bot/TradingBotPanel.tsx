@@ -33,15 +33,6 @@ type Connection = {
   last_verified_at?: string | null;
 };
 
-const NOBITEX_PERMISSION_OPTIONS = [
-  { value: "READ", label: "خواندن اطلاعات", detail: "موجودی، موقعیت‌ها و اطلاعات حساب" },
-  { value: "TRADE", label: "معامله", detail: "مجوز صرافی؛ سفارش واقعی در این نسخه اجرا نمی‌شود" },
-  { value: "WITHDRAW", label: "برداشت", detail: "مجوز صرافی؛ مسیر برداشت در ربات پیاده‌سازی نشده است" },
-  { value: "DEPOSIT", label: "واریز", detail: "آدرس‌ها و دریافت دارایی" },
-  { value: "OTP", label: "کد یک‌بارمصرف", detail: "درخواست OTP" },
-  { value: "ADDRESS_BOOK", label: "دفتر آدرس", detail: "مدیریت آدرس‌های مجاز" },
-] as const;
-
 type WalletTransferRow = {
   id: number;
   currency: string;
@@ -775,7 +766,6 @@ export function TradingBotPanel() {
   const [paperRiskPreviewLoading, setPaperRiskPreviewLoading] = useState<string | null>(null);
   const [publicKey, setPublicKey] = useState("");
   const [privateKey, setPrivateKey] = useState("");
-  const [connectionPermissions, setConnectionPermissions] = useState<string[]>(["READ"]);
   const [transferAmount, setTransferAmount] = useState("");
   const [transferSource, setTransferSource] = useState<"spot" | "margin">("spot");
   const [transferCurrency, setTransferCurrency] = useState("usdt");
@@ -1794,10 +1784,6 @@ export function TradingBotPanel() {
       setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
       return;
     }
-    if (!connectionPermissions.includes("READ")) {
-      setError("برای اتصال و خواندن اطلاعات حساب، مجوز READ لازم است.");
-      return;
-    }
     await connectNobitex();
   };
 
@@ -1813,7 +1799,7 @@ export function TradingBotPanel() {
         body: JSON.stringify({
           public_key: publicKey.trim(),
           private_key: privateKey,
-          permissions: connectionPermissions,
+          permissions: ["READ"],
         }),
         cache: "no-store",
       });
@@ -1825,7 +1811,6 @@ export function TradingBotPanel() {
       void loadPositions();
       void loadTransferHistory(true);
       setPublicKey("");
-      setConnectionPermissions(["READ"]);
       setWallets([]);
       setWalletTotals(null);
       setWalletTotalsUsdt(null);
@@ -2718,7 +2703,7 @@ export function TradingBotPanel() {
                 <p className="text-xs text-slate-400">کلید عمومی متصل</p>
                 <p className="mt-1 font-mono text-sm text-white" dir="ltr">{connection.public_key_masked || "••••"}</p>
                 <p className="mt-2 text-xs text-slate-400">
-                  مجوزهای ثبت‌شده: {(connection.permissions || ["READ"]).join("، ")}
+                  دسترسی خواندن تریدمون: {(connection.permissions || ["READ"]).join("، ")}
                 </p>
                 {connection.last_verified_at && (
                   <p className="mt-1 text-xs text-slate-400">
@@ -2772,23 +2757,11 @@ export function TradingBotPanel() {
                   className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
                 />
               </div>
-              <fieldset className="rounded-xl border border-white/[0.08] bg-[#0b1822] p-3">
-                <legend className="px-1 text-xs font-bold text-slate-200">مجوزهای همین کلید در نوبیتکس</legend>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {NOBITEX_PERMISSION_OPTIONS.map((permission) => (
-                    <label key={permission.value} className="flex items-start gap-2 rounded-lg bg-white/[0.025] p-2">
-                      <input type="checkbox" checked={connectionPermissions.includes(permission.value)} disabled={permission.value === "READ"} onChange={(event) => setConnectionPermissions((current) => event.target.checked ? [...current, permission.value] : current.filter((item) => item !== permission.value))} className="mt-1 accent-emerald-400" />
-                      <span><bdi className="font-mono text-xs text-white">{permission.value}</bdi><span className="mr-2 text-xs font-semibold text-slate-200">{permission.label}</span><span className="mt-0.5 block text-[10px] leading-4 text-slate-500">{permission.detail}</span></span>
-                    </label>
-                  ))}
-                </div>
-                <p className="mt-2 text-[10px] text-slate-500">مجوز READ همیشه لازم است. تریدمون هیچ مجوزی را در نوبیتکس تغییر نمی‌دهد.</p>
-              </fieldset>
               <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-xs leading-6 text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
-                  <ShieldCheck className="h-3.5 w-3.5" /> نحوه استفاده از مجوزها
+                  <ShieldCheck className="h-3.5 w-3.5" /> مجوزهای API Key
                 </div>
-                مجوزهای انتخاب‌شده باید دقیقاً با همان کلیدی که در نوبیتکس ساخته‌اید مطابقت داشته باشند. مجوز <bdi className="font-mono text-white">READ</bdi> برای خواندن حساب الزامی است. سایر مجوزها فقط ثبت می‌شوند؛ مسیرهای معامله و برداشت در این نسخه اجرا نمی‌شوند. انتقال داخلی از API درخواست می‌شود و نوبیتکس با مجوز واقعی کلید درباره پذیرش آن تصمیم می‌گیرد.
+                مجوزها را فقط در پنل نوبیتکس تعیین کنید؛ لازم نیست در تریدمون دوباره انتخابشان کنید. اتصال برای خواندن اطلاعات با مجوز <bdi className="font-mono text-white">READ</bdi> اعتبارسنجی می‌شود. درخواست انتقال داخلی مستقیماً به نوبیتکس ارسال می‌شود و خود صرافی بر اساس مجوز واقعی همان کلید آن را می‌پذیرد یا رد می‌کند. سفارش واقعی و برداشت از ربات در این نسخه اجرا نمی‌شوند.
                 <span className="mt-1 block">IP خروجی واقعی VPS را از تنظیمات سرور تأیید کنید و همان آدرس را در فهرست IPهای مجاز API Key قرار دهید؛ از IP حدسی استفاده نکنید.</span>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">راهنمای رسمی ساخت API Key</a>
                 <a href="https://apidocs.nobitex.ir/margin_trade/معاملات-تعهدی" target="_blank" rel="noreferrer" className="mr-3 mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">مستندات رسمی معاملات تعهدی</a>
