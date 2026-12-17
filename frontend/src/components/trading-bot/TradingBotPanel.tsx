@@ -2730,9 +2730,15 @@ export function TradingBotPanel() {
           ) : (
             <form onSubmit={handleConnect} className="space-y-3">
               <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
-                <p className="text-sm font-bold text-[#e2c17e]">پیش از اتصال نوبیتکس</p>
-                <p className="mt-1 text-xs leading-5 text-slate-300">برای امنیت بیشتر، IP خروجی واقعی سرور تریدمون را در فهرست IPهای مجاز API Key نوبیتکس ثبت کنید. این IP باید از تنظیمات VPS یا مدیر سرور تأیید شود.</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-400">برای مشاهده کیف‌پول، مجوز READ کافی است. معاملات دمو با سرمایه مجازی انجام می‌شوند و وجهی از حساب نوبیتکس کسر نمی‌شود.</p>
+                <p className="text-sm font-bold text-[#e2c17e]">راهنمای سریع اتصال</p>
+                <ol className="mt-2 list-decimal space-y-1 pr-4 text-xs leading-6 text-slate-300">
+                  <li>در پنل نوبیتکس وارد بخش API Key شوید و یک کلید جدید بسازید.</li>
+                  <li>برای مشاهده موجودی، دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید.</li>
+                  <li>برای انتقال داخلی بین کیف‌پول اسپات و تعهدی، <bdi dir="ltr" className="font-mono text-white">WALLET_TRANSFER</bdi> را هم فعال کنید.</li>
+                  <li>در محدودیت IP، آدرس خروجی همان محیطی را ثبت کنید که بک‌اند تریدمون از آن به نوبیتکس وصل می‌شود.</li>
+                  <li>کلید عمومی و خصوصی را در کادرهای پایین وارد و اتصال را ثبت کنید.</li>
+                </ol>
+                <p className="mt-2 text-[11px] leading-5 text-slate-400">برای تست لوکال، IP خروجی اینترنت همین کامپیوتری ملاک است که API را اجرا می‌کند؛ در نسخه آنلاین، IP خروجی سرور تریدمون ملاک خواهد بود.</p>
               </div>
               <div>
                 <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
@@ -2763,12 +2769,12 @@ export function TradingBotPanel() {
               </div>
               <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-xs leading-6 text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
-                  <ShieldCheck className="h-3.5 w-3.5" /> مجوزهای API Key
+                  <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
                 </div>
-                ارزهای قابل انتقال بین کیف‌پول اسپات و تعهدی در نوبیتکس USDT و RLS هستند.                 مجوزها را فقط در پنل نوبیتکس تعیین کنید؛ لازم نیست در تریدمون دوباره انتخابشان کنید. اتصال برای خواندن اطلاعات با مجوز <bdi className="font-mono text-white">READ</bdi> اعتبارسنجی می‌شود. برای انتقال داخلی، راهنمای رسمی نوبیتکس مجوز <bdi className="font-mono text-white">WALLET_TRANSFER</bdi> را روی همان کلید لازم می‌داند؛ برای این کار <bdi className="font-mono">TRADE</bdi> یا <bdi className="font-mono">WITHDRAW</bdi> لازم نیست. مجوزها پس از ساخت کلید قابل تغییر نیستند؛ اگر کلید فعلی این دسترسی را ندارد، کلید جدیدی با <bdi className="font-mono">READ</bdi> و <bdi className="font-mono">WALLET_TRANSFER</bdi> بسازید. در تریدمون دوباره انتخاب یا تأیید نمی‌شود؛ درخواست مستقیماً ارسال می‌شود و نوبیتکس آن را می‌پذیرد یا رد می‌کند. سفارش واقعی و برداشت از ربات در این نسخه اجرا نمی‌شوند.
-                <span className="mt-1 block">IP خروجی محیطی را که بک‌اند از آن به نوبیتکس درخواست می‌فرستد (لوکال یا VPS) بررسی کنید و همان IP را در فهرست مجاز API Key ثبت کنید؛ از IP حدسی یا دسترسی همه IPها استفاده نکنید.</span>
-                <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">راهنمای رسمی ساخت API Key</a>
-                <a href="https://apidocs.nobitex.ir/margin_trade/معاملات-تعهدی" target="_blank" rel="noreferrer" className="mr-3 mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">مستندات رسمی معاملات تعهدی</a>
+                <p>برای اتصال و دیدن موجودی، <bdi dir="ltr" className="font-mono text-white">READ</bdi> کافی است. برای انتقال داخلی فقط <bdi dir="ltr" className="font-mono text-white">WALLET_TRANSFER</bdi> هم لازم می‌شود. دسترسی‌های <bdi dir="ltr" className="font-mono">TRADE</bdi> و <bdi dir="ltr" className="font-mono">WITHDRAW</bdi> را برای این امکانات فعال نکنید.</p>
+                <p className="mt-1">مجوزها را فقط در پنل نوبیتکس تعیین کنید؛ نیازی به انتخاب دوباره در تریدمون نیست. اگر کلید قبلی این دسترسی‌ها را ندارد، باید کلید جدید بسازید؛ مجوز کلید ساخته‌شده قابل تغییر نیست.</p>
+                <p className="mt-1">انتقال داخلی در این نسخه فقط بین کیف‌پول‌های خودتان و با ارزهای USDT و RLS انجام می‌شود. سفارش واقعی و برداشت از ربات فعال نیست.</p>
+                <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
               </div>
               
               <Button type="submit" disabled={connecting || loading || !publicKey.trim() || !privateKey} className="h-10 w-full bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
