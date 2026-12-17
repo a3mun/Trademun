@@ -7,6 +7,8 @@ def allow_requests(monkeypatch):
     from api.routers import trading_bot
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    # These tests cover role-specific risk policy, not the separate add-on entitlement gate.
+    monkeypatch.setattr(trading_bot, "get_current_bot_subscription", lambda *args, **kwargs: object())
 
 
 def settings_payload(**updates):
