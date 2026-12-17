@@ -2297,25 +2297,23 @@ export function TradingBotPanel() {
             </div>
             <button type="button" onClick={() => { setSettingsSubtab("general"); setActiveBotView("settings"); }} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3">
-              <p className="text-[10px] text-slate-400">حساب انتخاب‌شده</p>
-              <p className="mt-1 text-xs font-bold text-white">{activeAccountMode === "paper" ? "دمو" : "اصلی · قفل‌شده"}</p>
+          {activeAccountMode === "paper" ? <>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">حساب انتخاب‌شده</p><p className="mt-1 text-xs font-bold text-white">دمو · شبیه‌سازی</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">مدیریت موقعیت‌ها</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">ورود خودکار</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3">
-              <p className="text-[10px] text-slate-400">روش ورود</p>
-              <p className="mt-1 text-xs font-bold text-white">{activeAccountMode === "main" ? "غیرفعال" : paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p>
+            <p className="mt-2 text-[10px] leading-5 text-slate-500">در حالت دمو، تمام ورودها و خروج‌ها فقط در دفتر شبیه‌سازی ثبت می‌شوند و سفارش واقعی ارسال نمی‌شود.</p>
+          </> : <>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">حساب انتخاب‌شده</p><p className="mt-1 text-xs font-bold text-white">اصلی · فقط‌خواندنی</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">روش اجرا</p><p className="mt-1 text-xs font-bold text-amber-200">نیمه‌خودکار · در انتظار تکمیل</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">تأیید سفارش</p><p className="mt-1 text-xs font-bold text-emerald-300">دستی اجباری</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">برداشت وجه</p><p className="mt-1 text-xs font-bold text-slate-300">پشتیبانی نمی‌شود</p></div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3">
-              <p className="text-[10px] text-slate-400">مدیریت موقعیت دمو</p>
-              <p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p>
-            </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3">
-              <p className="text-[10px] text-slate-400">ورود خودکار دمو</p>
-              <p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p>
-            </div>
-          </div>
-          <p className="mt-2 text-[10px] leading-5 text-slate-500">فعال‌بودن گزینهٔ خودکار کاربر به‌تنهایی کافی نیست؛ هر دو Worker سرور نیز باید فعال باشند. همهٔ عملیات این نسخه فقط در دفتر دمو ثبت می‌شوند.</p>
+            <p className="mt-2 text-[10px] leading-5 text-slate-500">حساب اصلی فقط برای مشاهده موجودی و موقعیت‌ها فعال است؛ سفارش واقعی تا تکمیل و آزمون کنترل‌های ایمنی غیرفعال می‌ماند.</p>
+          </>}
         </section><section data-bot-section="main-summary" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-3" aria-labelledby="bot-recent-main-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
@@ -2461,6 +2459,7 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="paper"] [data-bot-section="main-performance"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="main"] [data-bot-section="demo-performance"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="paper"] [data-bot-section="main-summary"] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="paper"] [data-bot-section="wallet-details"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="main"] [data-bot-section="demo-summary"] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="main"] [data-bot-section] { display: none !important; }
