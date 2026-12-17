@@ -28,8 +28,10 @@ function eventReason(e:EventRow){
  if(d&&(d.expected_first_open||d.first_available_open))return "کندل مورد انتظار: "+val(d.expected_first_open)+" · اولین کندل موجود: "+val(d.first_available_open);
  for(const k of ["reason","blocked_reason","error_code","stage","message"]){const v=val(p[k]);if(v)return friendlyReason(v);}
  if(e.event_type==="opportunity_scan"||e.event_type==="paper_auto_entry_scan"){
-  const sideBlocked=val(p.market_side_blocked_count);
-  return "نامزدها: "+(val(p.candidate_count)||String(ranked.length))+" · "+directionSummary+(sideBlocked?" · سمت بازار غیرفعال: "+sideBlocked:"");
+  const sideBlocked=Number(p.market_side_blocked_count||0);
+  const sideDirections=p.market_side_blocked_direction_counts as Record<string,unknown>|undefined;
+  const sideSummary=sideBlocked>0?" · خرید غیرفعال: "+val(sideDirections?.long??0)+" · فروش غیرفعال: "+val(sideDirections?.short??0):"";
+  return "نامزدها: "+(val(p.candidate_count)||String(ranked.length))+" · "+directionSummary+sideSummary;
  }
  return "جزئیات بیشتری ثبت نشده";
 }
