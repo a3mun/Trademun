@@ -410,6 +410,7 @@ type MainRiskPreviewResult = {
     quantity: string;
     quantity_currency: string;
     estimated_risk_budget_utilization_pct: string;
+    estimated_stop_loss_margin_pct: string;
     estimated_entry_fee_usdt: string;
     estimated_stop_exit_fee_usdt: string;
     take_profit_estimates: Array<{
@@ -2558,6 +2559,7 @@ export function TradingBotPanel() {
                           <span className="text-slate-400">بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.risk_budget_usdt} USDT</b></span>
                           <span className="text-slate-400">زیان تخمینی حدضرر: <b className="font-mono text-rose-200" dir="ltr">{result.risk_preview.estimated_stop_loss_usdt} USDT</b></span>
                           <span className="text-slate-400">مصرف بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_risk_budget_utilization_pct}%</b></span>
+                          <span className="text-slate-400">زیان نسبت به مارجین: <b className="font-mono text-rose-200" dir="ltr">{result.risk_preview.estimated_stop_loss_margin_pct}%</b></span>
                           <span className="text-slate-400">کارمزد ورود: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_entry_fee_usdt} USDT</b></span>
                           <span className="text-slate-400">کارمزد خروج: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_stop_exit_fee_usdt} USDT</b></span>
                         </div>
