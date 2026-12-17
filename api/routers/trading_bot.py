@@ -2283,7 +2283,7 @@ def get_paper_risk_settings(
                 "risk_per_trade_pct": "1",
                 "max_daily_loss_pct": "3",
                 "max_concurrent_positions": 2,
-                "max_daily_trades": 5,
+                "max_daily_trades": 20 if user.is_admin else 10,
                 "max_leverage": 3,
                 "risk_acknowledged": False,
             }
@@ -2294,11 +2294,12 @@ def get_paper_risk_settings(
             if isinstance(legacy_positions, int) and not isinstance(legacy_positions, bool):
                 saved["max_concurrent_positions"] = min(legacy_positions, 10 if user.is_admin else 5)
             if isinstance(legacy_daily_trades, int) and not isinstance(legacy_daily_trades, bool):
-                saved["max_daily_trades"] = min(legacy_daily_trades, 20)
+                saved["max_daily_trades"] = min(legacy_daily_trades, 20 if user.is_admin else 10)
         normalized = validate_paper_risk_settings(
             saved, initial_equity=row.initial_equity,
             require_risk_acknowledgement=False,
             max_allowed_concurrent_positions=10 if user.is_admin else 5,
+            max_allowed_daily_trades=20 if user.is_admin else 10,
         )
         if persisted:
             normalized_config = {
@@ -2318,6 +2319,7 @@ def get_paper_risk_settings(
         "session_id": row.id,
         "risk_settings": normalized,
         "max_allowed_concurrent_positions": 10 if user.is_admin else 5,
+        "max_allowed_daily_trades": 20 if user.is_admin else 10,
         "persisted": persisted,
         "automation_enabled": False,
         "execution_authorized": False,
@@ -2346,6 +2348,7 @@ def update_paper_risk_settings(
         settings = validate_paper_risk_settings(
             body.model_dump(), initial_equity=row.initial_equity,
             max_allowed_concurrent_positions=10 if user.is_admin else 5,
+            max_allowed_daily_trades=20 if user.is_admin else 10,
         )
         config = json.loads(row.config_json or "{}")
         if not isinstance(config, dict):
@@ -2374,6 +2377,7 @@ def update_paper_risk_settings(
         "session_id": row.id,
         "risk_settings": settings,
         "max_allowed_concurrent_positions": 10 if user.is_admin else 5,
+        "max_allowed_daily_trades": 20 if user.is_admin else 10,
         "automation_enabled": False,
         "execution_authorized": False,
     }
@@ -2449,6 +2453,7 @@ def preview_paper_position_size(
             side=body.side,
             leverage=body.leverage,
             max_allowed_concurrent_positions=10 if user.is_admin else 5,
+            max_allowed_daily_trades=20 if user.is_admin else 10,
         )
     except PaperRiskError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
