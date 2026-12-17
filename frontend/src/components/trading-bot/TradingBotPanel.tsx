@@ -2767,7 +2767,7 @@ export function TradingBotPanel() {
                   <ShieldCheck className="h-3.5 w-3.5" /> مجوزهای API Key
                 </div>
                 ارزهای قابل انتقال بین کیف‌پول اسپات و تعهدی در نوبیتکس USDT و RLS هستند.                 مجوزها را فقط در پنل نوبیتکس تعیین کنید؛ لازم نیست در تریدمون دوباره انتخابشان کنید. اتصال برای خواندن اطلاعات با مجوز <bdi className="font-mono text-white">READ</bdi> اعتبارسنجی می‌شود. برای انتقال داخلی، راهنمای رسمی نوبیتکس مجوز <bdi className="font-mono text-white">WALLET_TRANSFER</bdi> را روی همان کلید لازم می‌داند. این مجوز را فقط در پنل نوبیتکس فعال کنید؛ در تریدمون دوباره انتخاب یا تأیید نمی‌شود. درخواست مستقیماً ارسال می‌شود و نوبیتکس آن را می‌پذیرد یا رد می‌کند. سفارش واقعی و برداشت از ربات در این نسخه اجرا نمی‌شوند.
-                <span className="mt-1 block">IP خروجی واقعی VPS را از تنظیمات سرور تأیید کنید و همان آدرس را در فهرست IPهای مجاز API Key قرار دهید؛ از IP حدسی استفاده نکنید.</span>
+                <span className="mt-1 block">IP خروجی محیطی را که بک‌اند از آن به نوبیتکس درخواست می‌فرستد (لوکال یا VPS) بررسی کنید و همان IP را در فهرست مجاز API Key ثبت کنید؛ از IP حدسی یا دسترسی همه IPها استفاده نکنید.</span>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">راهنمای رسمی ساخت API Key</a>
                 <a href="https://apidocs.nobitex.ir/margin_trade/معاملات-تعهدی" target="_blank" rel="noreferrer" className="mr-3 mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">مستندات رسمی معاملات تعهدی</a>
               </div>
