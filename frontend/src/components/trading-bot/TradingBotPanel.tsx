@@ -2037,7 +2037,7 @@ export function TradingBotPanel() {
         headers: { ...authHeaders, "Content-Type": "application/json" },
         cache: "no-store",
         body: JSON.stringify({
-          currency: transferCurrency,
+          currency: effectiveTransferCurrency,
           amount: normalizedAmount,
           source_wallet: transferSource,
           destination_wallet: transferSource === "spot" ? "margin" : "spot",
@@ -2084,12 +2084,12 @@ export function TradingBotPanel() {
     margin: wallets.filter((wallet) => wallet.type === "margin"),
   }), [wallets]);
 
-  useEffect(() => {
-    const available = groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase()));
-    if (available.length && !available.some((wallet) => wallet.currency === transferCurrency)) {
-      setTransferCurrency(available[0].currency);
-    }
-  }, [groupedWallets, transferSource, transferCurrency]);
+  const availableTransferCurrencies = groupedWallets[transferSource].filter(
+    (wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase())
+  );
+  const effectiveTransferCurrency = availableTransferCurrencies.some((wallet) => wallet.currency === transferCurrency)
+    ? transferCurrency
+    : availableTransferCurrencies[0]?.currency ?? "usdt";
 
   const dashboardOpenPaperPositions = paperPositions.filter((item) => item.status === "open");
   const displayedPaperPositions = activeBotView === "reports"
@@ -2378,17 +2378,17 @@ export function TradingBotPanel() {
             {connection?.connected && transferEnabled ? (
               <div className="mt-3 grid gap-2 sm:grid-cols-4">
                 <label className="text-[10px] text-slate-400">مبدأ
-                  <select value={transferSource} onChange={(event) => { const next = event.target.value as "spot" | "margin"; setTransferSource(next); const first = groupedWallets[next][0]?.currency; if (first) setTransferCurrency(first); }} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
+                  <select value={transferSource} onChange={(event) => { const next = event.target.value as "spot" | "margin"; setTransferSource(next); const first = groupedWallets[next].find((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase()))?.currency; if (first) setTransferCurrency(first); }} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
                     <option value="spot">اسپات</option><option value="margin">تعهدی</option>
                   </select>
                 </label>
                 <label className="text-[10px] text-slate-400">ارز
-                  <select value={transferCurrency} onChange={(event) => setTransferCurrency(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
+                  <select value={effectiveTransferCurrency} onChange={(event) => setTransferCurrency(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
                     {groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase())).map((wallet) => <option key={wallet.currency} value={wallet.currency}>{wallet.currency.toUpperCase()}</option>)}
                   </select>
                 </label>
-                <label className="text-[10px] text-slate-400">مبلغ ({transferCurrency.toLowerCase() === "rls" ? "ریال" : "USDT"})
-                  <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder={transferCurrency.toLowerCase() === "rls" ? "مبلغ به ریال" : "مبلغ به USDT"} className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
+                <label className="text-[10px] text-slate-400">مبلغ ({effectiveTransferCurrency.toLowerCase() === "rls" ? "ریال" : "USDT"})
+                  <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder={effectiveTransferCurrency.toLowerCase() === "rls" ? "مبلغ به ریال" : "مبلغ به USDT"} className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
                 </label>
                 <div className="flex items-end">
                   <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || !groupedWallets[transferSource].some((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase()))} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
