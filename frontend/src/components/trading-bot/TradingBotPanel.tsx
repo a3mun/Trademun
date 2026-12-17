@@ -2396,6 +2396,7 @@ export function TradingBotPanel() {
                         <span className="text-slate-400">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}×</b></span>
                         <span className="text-slate-400">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></span>
                         <span className="text-slate-400">قیمت لیکویید <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></span>
+                        <span className="text-slate-400">سود/زیان تخمینی <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlPercent(item) === null ? "نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></span>
                       </div>
                     </div>
                   ))}
