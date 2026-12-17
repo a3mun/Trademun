@@ -160,6 +160,8 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["user_summaries"][0]["net_realized_pnl_usdt"] == "4"
     assert report["user_summaries"][0]["user_number"] == "09120000991"
     assert report["events"][0]["user_number"] == "09120000991"
+    assert report["security"]["personal_contact_data_included"] is True
+    assert report["security"]["user_numbers_included"] is True
     assert report["user_summaries"][0]["simulated_fill_fees_usdt"] == "0.2"
     assert report["user_summaries"][0]["simulated_fill_slippage_usdt"] == "0.1"
     assert report["user_summaries"][0]["unrealized_pnl_usdt"] == "-3"
