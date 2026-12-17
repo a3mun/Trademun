@@ -96,7 +96,6 @@ type PaperSession = {
 };
 
 type PaperPositionCounts = { open: number; closed: number; total: number };
-type PaperPositionPagination = { limit: number; offset: number; total: number; has_more: boolean };
 
 type PaperPositionRow = {
   id: number;
@@ -1733,7 +1732,7 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshActivity);
     };
-  }, [paperSessionId, paperSession?.status, loadPaperEvents]);
+  }, [paperSessionId, paperSession?.status, loadPaperEvents, loadPaperCostEvents]);
 
   useEffect(() => {
     if (activeBotView !== "reports" || !paperSessionId || paperSession?.status !== "active") return;
@@ -1990,10 +1989,6 @@ export function TradingBotPanel() {
         0,
       )
     : Number(paperSession?.unrealized_pnl || 0);
-  const dashboardCurrentEquity = paperSession
-    ? Number(paperSession.initial_equity || 0) + Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl
-    : null;
-
   const dashboardDemoPnlPoints = (() => {
     const closed = [...paperPositions]
       .filter((item) => item.status === "closed")
@@ -3332,7 +3327,7 @@ export function TradingBotPanel() {
                 )
               ) : displayedPaperPositions.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">
-                  {activeBotView === "reports" ? "هنوز موقعیت بسته‌شده‌ای برای گزارش وجود ندارد." : "در حال حاضر موقعیت باز دمو ندارید."}
+                  در حال حاضر موقعیت باز دمو ندارید.
                 </p>
               ) : (
                 <div className="grid gap-3 lg:grid-cols-2">
@@ -3341,7 +3336,7 @@ export function TradingBotPanel() {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-mono text-sm font-bold tracking-tight text-white" dir="ltr">{item.symbol} <span className="text-slate-500">#{item.id}</span></p>
-                          <p className="mt-1 text-[11px] text-slate-400">{item.timeframe} · {activeBotView === "reports" ? "بسته‌شده" : "بازشده"}: {(activeBotView === "reports" ? item.closed_at || item.opened_at : item.opened_at) ? new Date((activeBotView === "reports" ? item.closed_at || item.opened_at : item.opened_at) as string).toLocaleString("fa-IR-u-nu-latn") : "زمان ثبت نامشخص"}</p>
+                          <p className="mt-1 text-[11px] text-slate-400">{item.timeframe} · بازشده: {item.opened_at ? new Date(item.opened_at).toLocaleString("fa-IR-u-nu-latn") : "زمان ثبت نامشخص"}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <span className={item.side === "long" ? "rounded-md bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span>
@@ -3350,10 +3345,10 @@ export function TradingBotPanel() {
                       </div>
                       <div className="mt-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-slate-400">{activeBotView === "reports" ? "سود/زیان خالص نهایی" : item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</span>
+                          <span className="text-[11px] text-slate-400">{item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</span>
                           <div className="text-left">
-                            <span className={`block font-mono text-base font-bold tabular-nums ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
-                            <span className={`mt-0.5 block text-[10px] font-semibold ${pnlToneClass(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(activeBotView === "reports" ? item.net_equity_pnl : item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)} از مارجین</span>
+                            <span className={`block font-mono text-base font-bold tabular-nums ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
+                            <span className={`mt-0.5 block text-[10px] font-semibold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)} از مارجین</span>
                           </div>
                         </div>
                       </div>
