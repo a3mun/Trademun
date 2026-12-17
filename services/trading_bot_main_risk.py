@@ -64,6 +64,7 @@ def calculate_main_position_risk(
     open_orders: int,
     entry_slippage_rate: Any | None = None,
     exit_slippage_rate: Any | None = None,
+    max_quantity: Any | None = None,
 ) -> dict[str, Any]:
     """Calculate a risk-capped estimate using fresh account constraints."""
     side = {"long": "buy", "short": "sell"}.get(str(direction).lower())
@@ -159,7 +160,16 @@ def calculate_main_position_risk(
     risk_limited_notional = risk_budget * entry / loss_per_unit
     capital_limited_notional = margin_cap_now * lev
     delegation_notional = delegation if side == "buy" else delegation * entry
-    notional = min(risk_limited_notional, capital_limited_notional, delegation_notional)
+    quantity_limited_notional = (
+        _d(max_quantity, "invalid_orderbook_quantity_cap", positive=True) * entry
+        if max_quantity is not None else capital_limited_notional
+    )
+    notional = min(
+        risk_limited_notional,
+        capital_limited_notional,
+        delegation_notional,
+        quantity_limited_notional,
+    )
     if notional <= ZERO:
         raise MainTradingRiskError("main_delegation_limit_exhausted")
     margin_required = notional / lev
