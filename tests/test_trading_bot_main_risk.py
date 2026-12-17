@@ -1,3 +1,7 @@
+from decimal import Decimal
+
+import pytest
+
 from services.trading_bot_main_risk import (
     MainTradingRiskError,
     calculate_main_position_risk,
@@ -50,8 +54,8 @@ def test_main_risk_caps_size_by_free_margin_allocation_and_risk():
 
     assert result["risk_equity_basis_usdt"] == "250"
     assert result["risk_budget_usdt"] == "2.5"
-    assert result["margin_required_usdt"] <= "100"
-    assert result["estimated_stop_loss_usdt"] <= result["risk_budget_usdt"]
+    assert Decimal(result["margin_required_usdt"]) <= Decimal("100")
+    assert Decimal(result["estimated_stop_loss_usdt"]) <= Decimal(result["risk_budget_usdt"])
     assert result["quantity_currency"] == "BTC"
     assert [row["label"] for row in result["take_profit_estimates"]] == ["TP1", "TP2", "TP3"]
     assert all("estimated_net_pnl_usdt" in row for row in result["take_profit_estimates"])
@@ -73,12 +77,12 @@ def test_short_position_respects_base_currency_delegation_limit():
 
     assert result["exchange_side"] == "sell"
     assert result["delegation_limit_unit"] == "BTC"
-    assert result["quantity"] <= "0.5"
-    assert result["notional_usdt"] <= "50"
+    assert Decimal(result["quantity"]) <= Decimal("0.5")
+    assert Decimal(result["notional_usdt"]) <= Decimal("50")
 
 
 def test_main_risk_rejects_stop_loss_on_wrong_side():
-    with __import__("pytest").raises(MainTradingRiskError, match="stop_loss_geometry_invalid"):
+    with pytest.raises(MainTradingRiskError, match="stop_loss_geometry_invalid"):
         calculate_main_position_risk(**inputs(stop_loss="101"))
 
 
@@ -99,4 +103,4 @@ def test_main_risk_rejects_missing_or_invalid_target_prices():
 
 def test_main_risk_caps_long_size_by_quote_delegation_limit():
     result = calculate_main_position_risk(**inputs(delegation_limit="10"))
-    assert result["notional_usdt"] <= "10"
+    assert Decimal(result["notional_usdt"]) <= Decimal("10")
