@@ -33,7 +33,6 @@ type Connection = {
   last_verified_at?: string | null;
 };
 
-type WalletTotals = { spot: string; margin: string; total: string; valuation_complete: string };
 type WalletTotalsUsdt = { spot_active_usdt: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; total_usdt: string | null; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
 type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
@@ -836,7 +835,6 @@ function TradingBotPanel() {
   }, [activeBotView, settingsSubtab, reportsSubtab, guideSubtab]);
 
   const [connection, setConnection] = useState<Connection | null>(null);
-  const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
   const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
   const [walletSnapshotAt, setWalletSnapshotAt] = useState<string | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
@@ -1072,7 +1070,6 @@ function TradingBotPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setWalletTotals(payload.wallet_totals_toman && typeof payload.wallet_totals_toman === "object" ? payload.wallet_totals_toman as WalletTotals : null);
       setWalletTotalsUsdt(payload.wallet_totals_usdt && typeof payload.wallet_totals_usdt === "object" ? payload.wallet_totals_usdt as WalletTotalsUsdt : null);
       setWalletSnapshotAt(typeof payload.fetched_at === "string" ? payload.fetched_at : null);
       setMainPreflightResults({});
@@ -1892,7 +1889,6 @@ function TradingBotPanel() {
         void loadWallets();
         void loadPositions();
       } else {
-        setWalletTotals(null);
         setWalletTotalsUsdt(null);
         setWalletSnapshotAt(null);
         setPositions([]);
@@ -2046,7 +2042,6 @@ function TradingBotPanel() {
       void loadWallets();
       void loadPositions();
       setPublicKey("");
-      setWalletTotals(null);
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
       setMarginMarkets([]);
@@ -2424,7 +2419,7 @@ function TradingBotPanel() {
             <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] px-3 py-3"><p className="text-[10px] font-semibold text-slate-300">موجودی کیف‌پول تعهدی</p><p className="mt-2 font-mono text-sm font-black tabular-nums text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt),3)} USDT</p></div>
           </div> : null}
           
-          {connection?.connected && walletTotals?.valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
+          {connection?.connected && walletTotalsUsdt?.usdt_valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
            <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
              <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز نوبیتکس <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
             <div className="mt-3">
