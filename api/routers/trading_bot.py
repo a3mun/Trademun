@@ -1295,8 +1295,13 @@ def get_paper_positions(
                         and 0 <= age_seconds <= 15
                     ):
                         gross = (mark - entry) * remaining if row.side == "long" else (entry - mark) * remaining
-                        estimated_exit_fee = mark * remaining * fee_rate
-                        estimated_exit_slippage = mark * remaining * slippage_rate
+                        estimated_exit_price = mark * (
+                            Decimal("1") - slippage_rate
+                            if row.side == "long"
+                            else Decimal("1") + slippage_rate
+                        )
+                        estimated_exit_fee = estimated_exit_price * remaining * fee_rate
+                        estimated_exit_slippage = abs(estimated_exit_price - mark) * remaining
                         live_unrealized = gross - estimated_exit_fee - estimated_exit_slippage - entry_fee_remaining
                         live_net = Decimal(str(row.realized_pnl or "0")) + live_unrealized
                         live_mark_price = format(mark, "f")
