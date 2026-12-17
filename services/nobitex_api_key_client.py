@@ -142,7 +142,15 @@ class NobitexApiKeyClient:
         if not isinstance(payload, dict):
             raise NobitexApiKeyError("nobitex_invalid_response_shape")
         if response.status_code >= 400 or payload.get("status") != "ok":
-            code = str(payload.get("code") or "nobitex_request_rejected")
+            detail = str(payload.get("detail") or "").strip().lower()
+            if response.status_code == 401 and detail == "permission denied.":
+                code = "nobitex_api_key_permission_denied"
+            elif response.status_code == 401 and detail == "user inactive or deleted.":
+                code = "nobitex_user_inactive"
+            elif response.status_code == 401:
+                code = "nobitex_authentication_failed"
+            else:
+                code = str(payload.get("code") or "nobitex_request_rejected")
             if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", code):
                 code = "nobitex_request_rejected"
             raise NobitexApiKeyError(code)
