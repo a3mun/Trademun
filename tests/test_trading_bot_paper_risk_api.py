@@ -1,6 +1,17 @@
 from decimal import Decimal
-from services.trading_bot_paper_persistence import create_paper_session
+from services.trading_bot_paper_persistence import create_paper_session as _create_paper_session
 from tests.test_trading_bot_api import build_test_client
+
+
+def create_paper_session(db, **kwargs):
+    config = dict(kwargs.pop("config", {}) or {})
+    config["paper_execution_costs"] = {
+        "cost_source": "user_estimate",
+        "user_confirmed": True,
+        "fee_rate": "0.0013",
+        "exit_slippage_rate": "0.0005",
+    }
+    return _create_paper_session(db, config=config, **kwargs)
 
 
 def allow_requests(monkeypatch):
