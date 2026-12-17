@@ -653,7 +653,7 @@ function displayPnl(value: string | null | undefined, maxFractionDigits = 3): st
 
 function WalletCard({ wallet }: { wallet: WalletRow }) {
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 sm:p-4">
+    <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-2.5 sm:p-3">
       <div className="mb-3 flex items-center justify-between gap-2">
         <span className="font-mono text-sm font-bold uppercase text-white" dir="ltr">
           {wallet.currency === "RLS" ? "تومان" : wallet.currency}
@@ -2089,7 +2089,7 @@ export function TradingBotPanel() {
         ] as const).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => setActiveBotView(tab.id)} className={`flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => { if (tab.id === "settings") setSettingsSubtab("general"); setActiveBotView(tab.id); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
               <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{tab.label}</span>
             </button>
           );
