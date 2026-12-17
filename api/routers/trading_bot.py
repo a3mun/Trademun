@@ -678,6 +678,11 @@ def preview_main_account_risk(
         MainTradingRiskError,
         calculate_main_position_risk,
     )
+    from services.trading_bot_paper_orderbook import (
+        PaperOrderBookError,
+        fetch_nobitex_paper_orderbook,
+        simulate_depth_fill,
+    )
     from services.trading_bot_signal_provider import analyze_bot_symbol
 
     settings_row = session.exec(
@@ -776,25 +781,102 @@ def preview_main_account_risk(
             raise MainTradingRiskError("main_delegation_limit_unknown")
         delegation_limit = matching[0].get("limit")
 
-        risk_preview = calculate_main_position_risk(
-            settings=main_config,
-            market=market_row,
-            direction=body.direction,
-            leverage=body.leverage,
-            entry_price=candidate["price"],
-            stop_loss=candidate["stop_loss"],
-            take_profit_levels=candidate.get("take_profit_levels"),
-            fallback_take_profit=candidate.get("take_profit"),
-            free_margin_usdt=account_check["free_margin_usdt"],
-            committed_margin_usdt=account_check["committed_position_collateral_usdt"],
-            delegation_limit=delegation_limit,
-            open_positions=account_check["open_positions"],
-            open_orders=account_check["open_margin_orders"],
+        orderbook = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
+        entry_order_side = "buy" if body.direction == "long" else "sell"
+        reference_entry = Decimal(str(candidate["price"]))
+        configured_slippage = Decimal(main_config["slippage_rate"])
+        effective_entry_slippage = configured_slippage
+        depth_quantity_cap = None
+        risk_preview = None
+        depth_fill = None
+
+        # Iterate because the observed book may be worse than the configured
+        # slippage assumption; reduce size and re-walk the same fresh snapshot.
+        for _attempt in range(3):
+            risk_preview = calculate_main_position_risk(
+                settings=main_config,
+                market=market_row,
+                direction=body.direction,
+                leverage=body.leverage,
+                entry_price=candidate["price"],
+                stop_loss=candidate["stop_loss"],
+                take_profit_levels=candidate.get("take_profit_levels"),
+                fallback_take_profit=candidate.get("take_profit"),
+                free_margin_usdt=account_check["free_margin_usdt"],
+                committed_margin_usdt=account_check["committed_position_collateral_usdt"],
+                delegation_limit=delegation_limit,
+                open_positions=account_check["open_positions"],
+                open_orders=account_check["open_margin_orders"],
+                entry_slippage_rate=effective_entry_slippage,
+                exit_slippage_rate=configured_slippage,
+                max_quantity=depth_quantity_cap,
+            )
+            depth_fill = simulate_depth_fill(
+                orderbook,
+                side=entry_order_side,
+                quantity=risk_preview["quantity"],
+            )
+            if not depth_fill.complete:
+                if depth_fill.filled_quantity <= 0:
+                    raise MainTradingRiskError("main_orderbook_depth_insufficient")
+                depth_quantity_cap = (
+                    depth_fill.filled_quantity
+                    if depth_quantity_cap is None
+                    else min(depth_quantity_cap, depth_fill.filled_quantity)
+                )
+                continue
+
+            if depth_fill.average_price is None:
+                raise MainTradingRiskError("main_orderbook_depth_insufficient")
+            observed_entry_slippage = max(
+                Decimal("0"),
+                (
+                    (depth_fill.average_price - reference_entry) / reference_entry
+                    if entry_order_side == "buy"
+                    else (reference_entry - depth_fill.average_price) / reference_entry
+                ),
+            )
+            if observed_entry_slippage > effective_entry_slippage:
+                effective_entry_slippage = observed_entry_slippage
+                continue
+            break
+        else:
+            raise MainTradingRiskError("main_orderbook_slippage_not_converged")
+
+        if risk_preview is None or depth_fill is None or not depth_fill.complete:
+            raise MainTradingRiskError("main_orderbook_depth_insufficient")
+        observed_entry_slippage = max(
+            Decimal("0"),
+            (
+                (depth_fill.average_price - reference_entry) / reference_entry
+                if entry_order_side == "buy"
+                else (reference_entry - depth_fill.average_price) / reference_entry
+            ),
         )
+        risk_preview.update({
+            "order_book_checked": True,
+            "entry_depth_checked": True,
+            "exit_depth_checked": False,
+            "order_book_depth_complete": True,
+            "entry_average_fill_price": format(depth_fill.average_price, "f"),
+            "entry_depth_filled_quantity": format(depth_fill.filled_quantity, "f"),
+            "entry_depth_levels_consumed": depth_fill.levels_consumed,
+            "entry_depth_slippage_pct_vs_mid": format(depth_fill.slippage_pct_vs_mid, "f"),
+            "observed_entry_slippage_rate": format(observed_entry_slippage, "f"),
+            "entry_slippage_exceeds_setting": observed_entry_slippage > configured_slippage,
+            "orderbook_mid_price": format(orderbook.mid, "f"),
+            "orderbook_best_bid": format(orderbook.best_bid, "f"),
+            "orderbook_best_ask": format(orderbook.best_ask, "f"),
+            "orderbook_spread_pct": format(orderbook.spread_pct, "f"),
+            "orderbook_observed_at": orderbook.observed_at.isoformat(),
+            "depth_limited": depth_quantity_cap is not None,
+            "final_risk_checked": False,
+            "ready_for_manual_review": False,
+        })
         mark_nobitex_verified(session, user_id=user.id)
     except HTTPException:
         raise
-    except (MainAccountPreflightError, MainTradingRiskError) as exc:
+    except (MainAccountPreflightError, MainTradingRiskError, PaperOrderBookError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
         _raise_credential_error(exc)
