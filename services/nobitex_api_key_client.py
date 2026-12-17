@@ -289,14 +289,17 @@ class NobitexApiKeyClient:
                 params={"status": "active", "page": page, "pageSize": 100},
             )
             rows = payload.get("positions")
-            if not isinstance(rows, list):
+            if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
                 raise NobitexApiKeyError("invalid_position_list")
-            all_positions.extend(row for row in rows if isinstance(row, dict))
+            all_positions.extend(rows)
             last_payload = payload
             has_next = payload.get("hasNext") is True
             if not has_next:
                 break
-        return {**last_payload, "positions": all_positions, "hasNext": has_next}
+        if has_next:
+            # Never return a truncated account snapshot as if it were complete.
+            raise NobitexApiKeyError("incomplete_position_list")
+        return {**last_payload, "positions": all_positions, "hasNext": False}
 
     def transfer_between_wallets(
         self,
