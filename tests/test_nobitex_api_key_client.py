@@ -142,7 +142,6 @@ def test_transfer_sends_spot_to_margin_request(key_material):
     client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
     result = client.transfer_between_wallets(
         currency="USDT", amount="10.5000", source="spot", destination="margin",
-confirmed=True,
     )
     assert len(session.calls) == 3
     args, kwargs = session.calls[2]
@@ -164,7 +163,6 @@ def test_transfer_timeout_is_unknown_and_never_retried(key_material):
     with pytest.raises(NobitexTransferOutcomeUnknown):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
-confirmed=True,
         )
     assert len(session.calls) == 3
 
@@ -179,7 +177,6 @@ def test_http_200_business_failure_is_rejected(key_material):
     with pytest.raises(NobitexApiKeyError, match="InsufficientBalance"):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
-confirmed=True,
         )
 
 
