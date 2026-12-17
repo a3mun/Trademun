@@ -113,7 +113,7 @@ def test_main_preflight_rejects_leverage_above_exchange_limit():
 def test_main_preflight_requires_side_and_delegation_capacity():
     values = inputs(
         direction="short",
-        delegation_payload={"limits": {"buy": [], "sell": [{"leverage": "2", "limit": "0"}]}},
+        delegation_payload={"status": "ok", "limits": {"buy": [], "sell": [{"leverage": "2", "limit": "0"}]}},
     )
 
     with pytest.raises(MainAccountPreflightError, match="main_delegation_limit_exhausted"):
