@@ -987,8 +987,8 @@ export function TradingBotPanel() {
       setConfirmation({ title: active ? "فعال‌سازی ورود خودکار دمو" : "غیرفعال‌سازی ورود خودکار", description: active ? "در صورت فعال بودن تنظیمات لازم در سرور، ربات می‌تواند فرصت‌های معتبر را بدون تأیید جداگانه هر موقعیت در حساب دمو ثبت کند. این گزینه هیچ سفارش واقعی ارسال نمی‌کند و همچنان محدودیت‌های ریسک اعمال می‌شوند." : "ورودهای خودکار جدید غیرفعال می‌شوند؛ مدیریت معاملات دمو باز ادامه دارد.", confirmLabel: active ? "فعال‌سازی ورود خودکار" : "غیرفعال‌سازی", onConfirm: async () => { setConfirmation(null); await setPaperAutoEntry(active, true); } });
       return;
     }
-    if (active && (!connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active)) {
-      setError("برای فعال‌سازی، اتصال فقط‌خواندنی نوبیتکس، ذخیره تنظیمات ریسک و هزینه و خاموش‌بودن کلید توقف لازم است. وضعیت Workerها از سرور بررسی می‌شود.");
+    if (active && (!paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active)) {
+      setError("برای فعال‌سازی، تنظیمات ریسک و هزینه باید ذخیره شده باشند و کلید توقف خاموش باشد. وضعیت Workerها از سرور بررسی می‌شود.");
       return;
     }
     setPaperAutoEntrySaving(true);
@@ -3011,7 +3011,7 @@ export function TradingBotPanel() {
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-lg border border-sky-400/30 bg-sky-400/10 px-2 py-1.5 text-[10px] font-bold text-sky-200">حالت نیمه‌خودکار · تأیید هر ورود</span>
-                      <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !connection?.connected || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-9 border border-emerald-300/40 bg-emerald-500 px-3 text-[11px] font-black text-[#04140d] shadow-[0_3px_12px_rgba(16,185,129,.18)] hover:bg-emerald-400 disabled:border-white/10 disabled:bg-white/10 disabled:text-slate-500">فعال‌سازی معاملات خودکار</Button>
+                      <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-9 border border-emerald-300/40 bg-emerald-500 px-3 text-[11px] font-black text-[#04140d] shadow-[0_3px_12px_rgba(16,185,129,.18)] hover:bg-emerald-400 disabled:border-white/10 disabled:bg-white/10 disabled:text-slate-500">فعال‌سازی معاملات خودکار</Button>
                     </div>
                   )}
                 </div>
