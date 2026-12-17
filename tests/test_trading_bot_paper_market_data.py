@@ -318,3 +318,19 @@ def test_paper_catchup_recovers_when_analysis_cache_is_stale(monkeypatch):
     )
     assert [c.opened_at.minute for c in candles] == [0, 5, 10]
 
+def test_paper_catchup_returns_bounded_oldest_first_batch(monkeypatch):
+    idx = pd.to_datetime(
+        ["2026-12-11T10:00:00Z", "2026-12-11T10:05:00Z", "2026-12-11T10:10:00Z"],
+        utc=True,
+    )
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    monkeypatch.setattr(market_data, "fetch_nobitex_history", lambda *a, **k: frame(idx))
+    candles = market_data.get_closed_nobitex_candles_since(
+        "BTCUSDT",
+        "5m",
+        since=datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
+        max_candles=2,
+    )
+    assert [c.opened_at.minute for c in candles] == [0, 5]
+
