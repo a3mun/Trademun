@@ -2070,7 +2070,6 @@ function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       setConnection(payload.connection as Connection);
 
-      setWalletTotals(null);
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
       setPositions([]);
