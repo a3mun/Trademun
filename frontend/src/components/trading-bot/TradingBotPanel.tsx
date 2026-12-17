@@ -1093,6 +1093,7 @@ export function TradingBotPanel() {
       setWalletTotals(payload.wallet_totals_toman && typeof payload.wallet_totals_toman === "object" ? payload.wallet_totals_toman as WalletTotals : null);
       setWalletTotalsUsdt(payload.wallet_totals_usdt && typeof payload.wallet_totals_usdt === "object" ? payload.wallet_totals_usdt as WalletTotalsUsdt : null);
       setWalletSnapshotAt(typeof payload.fetched_at === "string" ? payload.fetched_at : null);
+      setMainPreflightResults({});
       setAccountValueChange(payload.account_value_change_today && typeof payload.account_value_change_today === "object" ? payload.account_value_change_today as AccountValueChange : null);
     } catch (err) {
       setError(networkAwareError(err, "دریافت موجودی کیف‌پول‌ها انجام نشد."));
@@ -1136,6 +1137,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setPositions(Array.isArray(payload.positions) ? payload.positions : []);
+      setMainPreflightResults({});
       setPositionsLoaded(true);
       setPositionsLoadError(false);
       setPositionsHasNext(payload.has_next === true);
