@@ -141,7 +141,8 @@ async def _listen_tabdeal():
 def start_tabdeal_ws():
     """شروع WebSocket در پس‌زمینه (از lifespan صدا زده می‌شه)"""
     loop = asyncio.get_event_loop()
-    loop.create_task(_listen_tabdeal())
+    task = asyncio.create_task(_listen_tabdeal())
+    return task
     logger.info("[TabdealWS] started")
 
 
