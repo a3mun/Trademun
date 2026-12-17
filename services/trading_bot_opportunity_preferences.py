@@ -151,7 +151,7 @@ def validate_opportunity_preferences(
         "timeframes": list(timeframes),
         "direction": direction,
         "strategy": "swing",
-        "analysis_risk_profile": "aggressive",
+        "analysis_risk_profile": analysis_risk_profile,
         "execution_authorized": False,
     }
 
