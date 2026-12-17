@@ -567,7 +567,7 @@ function errorText(detail: unknown): string {
     main_daily_loss_out_of_range: "حد زیان روزانه معاملات اصلی باید بین 0.5 تا 10 درصد باشد.",
     main_concurrent_position_limit_out_of_range: "حداکثر 5 موقعیت می‌تواند هم‌زمان باز باشد.",
     main_daily_entry_limit_out_of_range: "تعداد ورودهای جدید روزانه باید بین 1 تا 10 باشد.",
-    main_leverage_limit_out_of_range: "حداکثر اهرم معاملات اصلی بین 1 تا 3 است.",
+    main_leverage_limit_out_of_range: "حداکثر اهرم معاملات اصلی بین 1 تا 10 است.",
     main_aggregate_risk_exceeds_daily_loss: "مجموع ریسک موقعیت‌های هم‌زمان از حد زیان روزانه بیشتر است.",
     invalid_main_symbols: "فهرست نمادها نامعتبر یا دارای موارد تکراری است.",
     invalid_main_timeframes: "بازه‌های تحلیل نامعتبر یا تکراری هستند.",
@@ -2872,7 +2872,7 @@ export function TradingBotPanel() {
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="text-xs text-slate-400">بودجه معاملات اصلی (USDT)<Input value={mainSettingsDraft.allocation_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, allocation_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر مارجین هر موقعیت (USDT)<Input value={mainSettingsDraft.max_margin_per_trade_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۳)<Input type="number" min={1} max={3} value={mainSettingsDraft.max_leverage} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_leverage:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۱۰)<Input type="number" min={1} max={10} value={mainSettingsDraft.max_leverage} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_leverage:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="number" min={1} max={paperMaxConcurrentPositionsLimit} value={mainSettingsDraft.max_concurrent_positions} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
