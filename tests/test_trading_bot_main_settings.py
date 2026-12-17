@@ -62,7 +62,7 @@ def test_main_settings_are_separate_and_never_authorize_execution():
         ({"max_concurrent_positions": 11}, "main_concurrent_position_limit_out_of_range"),
         ({"max_daily_trades": 11}, "main_daily_entry_limit_out_of_range"),
         ({"max_daily_trades": 21}, "main_daily_entry_limit_out_of_range"),
-        ({"risk_per_trade_pct": "1", "max_concurrent_positions": 4, "max_daily_loss_pct": "3"}, "main_aggregate_risk_exceeds_daily_loss"),
+        ({"risk_per_trade_pct": "2", "max_concurrent_positions": 2, "max_daily_loss_pct": "3"}, "main_aggregate_risk_exceeds_daily_loss"),
         ({"fee_rate": "NaN"}, "invalid_fee_rate"),
         ({"slippage_rate": "-0.01"}, "invalid_slippage_rate"),
         ({"symbols": ["BTCUSDT", "BTCUSDT"]}, "invalid_main_symbols"),
@@ -72,6 +72,13 @@ def test_main_settings_are_separate_and_never_authorize_execution():
 def test_main_settings_fail_closed(updates, error):
     with pytest.raises(MainTradingSettingsError, match=error):
         normalize({**BASE, **updates})
+
+
+def test_main_risk_can_exceed_two_percent_when_daily_risk_budget_allows_it():
+    result = normalize({**BASE, "risk_per_trade_pct": "5", "max_concurrent_positions": 2, "max_daily_loss_pct": "10"})
+    assert result["risk_per_trade_pct"] == "5"
+    with pytest.raises(MainTradingSettingsError, match="main_risk_per_trade_out_of_range"):
+        normalize({**BASE, "risk_per_trade_pct": "10.1", "max_daily_loss_pct": "10", "max_concurrent_positions": 1})
 
 
 def test_account_limits_are_uniform_for_all_roles():
