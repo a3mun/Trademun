@@ -35,7 +35,8 @@ def test_lifespan_cancels_and_awaits_background_tasks(monkeypatch):
         async with main.lifespan(main.app):
             await asyncio.sleep(0)
             tasks = list(main.app.state.background_tasks)
-            assert len(tasks) == 6  # cache prewarm + five WebSocket loops
+            assert len(tasks) == 7  # cache prewarm + RSS monitor + five WebSocket loops
+            assert any(task.get_name() == "trademun-api-rss-monitor" for task in tasks)
 
         assert all(task.done() for task in tasks)
         assert len(cancelled) == 5
