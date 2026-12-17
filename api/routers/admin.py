@@ -2904,7 +2904,7 @@ def get_trading_bot_diagnostics(
             "credentials_included": False,
             "personal_contact_data_included": True,
             "user_numbers_included": True,
-            "user_ids_included": False,
+            "internal_user_ids_exposed": False,
             "payloads_redacted": True,
         },
     }
