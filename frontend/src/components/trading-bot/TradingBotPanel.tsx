@@ -1936,7 +1936,7 @@ export function TradingBotPanel() {
   }), [wallets]);
 
   useEffect(() => {
-    const available = groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0);
+    const available = groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase()));
     if (available.length && !available.some((wallet) => wallet.currency === transferCurrency)) {
       setTransferCurrency(available[0].currency);
     }
@@ -2235,7 +2235,7 @@ export function TradingBotPanel() {
                 </label>
                 <label className="text-[10px] text-slate-400">ارز
                   <select value={transferCurrency} onChange={(event) => setTransferCurrency(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
-                    {groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0).map((wallet) => <option key={wallet.currency} value={wallet.currency}>{wallet.currency.toUpperCase()}</option>)}
+                    {groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase())).map((wallet) => <option key={wallet.currency} value={wallet.currency}>{wallet.currency.toUpperCase()}</option>)}
                   </select>
                 </label>
                 <label className="text-[10px] text-slate-400">مبلغ
