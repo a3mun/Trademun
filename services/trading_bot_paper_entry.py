@@ -246,20 +246,20 @@ def create_confirmed_paper_entry(
                 raise PaperEntryError("paper_symbol_not_selected")
             if not isinstance(selected_timeframes, list) or timeframe not in selected_timeframes:
                 raise PaperEntryError("paper_timeframe_not_selected")
-            # Opportunity discovery is always Aggressive + Swing + Futures.
-            # Persisted legacy analysis-profile values must never alter the engine.
-            configured_analysis_profile = "aggressive"
+            configured_analysis_profile = str(
+                opportunity_preferences.get("analysis_risk_profile", "aggressive")
+            ).strip().lower()
+            if configured_analysis_profile not in {"aggressive", "conservative"}:
+                raise PaperEntryError("paper_analysis_profile_invalid")
         else:
             if symbol not in _LEGACY_SYMBOLS or timeframe not in _LEGACY_TIMEFRAMES:
                 raise PaperEntryError("paper_candidate_not_available")
             configured_analysis_profile = "aggressive"
-        if configured_analysis_profile != "aggressive":
-            raise PaperEntryError("paper_analysis_profile_invalid")
         if analysis_risk_profile is not None:
-            analysis_risk_profile = str(analysis_risk_profile).strip().lower()
-            if analysis_risk_profile != "aggressive":
-                raise PaperEntryError("paper_analysis_profile_invalid")
-        analysis_risk_profile = "aggressive"
+            requested_profile = str(analysis_risk_profile).strip().lower()
+            if requested_profile != configured_analysis_profile:
+                raise PaperEntryError("paper_analysis_profile_mismatch")
+        analysis_risk_profile = configured_analysis_profile
         risk_settings = config.get("risk_settings")
         costs = config.get("paper_execution_costs")
         if not isinstance(risk_settings, dict):
