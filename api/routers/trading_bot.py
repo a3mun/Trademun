@@ -66,6 +66,7 @@ from services.trading_bot_opportunity_preferences import (
     MAX_CUSTOM_SYMBOLS,
     MAX_SELECTED_SYMBOLS,
     DEFAULT_SYMBOLS,
+    DEFAULT_TIMEFRAMES,
     OpportunityPreferencesError,
     available_nobitex_margin_symbols,
     default_opportunity_preferences,
@@ -1625,6 +1626,9 @@ def get_paper_opportunity_preferences(
             available_symbols = {item["symbol"] for item in markets}
             if saved.get("symbols") == legacy_default_symbols and "XAUTUSDT" in available_symbols:
                 saved = {**saved, "symbols": [*legacy_default_symbols, "XAUTUSDT"]}
+            legacy_default_timeframes = ["۳۰ دقیقه", "۱ ساعت", "روزانه"]
+            if saved.get("timeframes") == legacy_default_timeframes:
+                saved = {**saved, "timeframes": list(DEFAULT_TIMEFRAMES)}
         preferences = (
             validate_opportunity_preferences(saved, available_symbols=markets, allow_legacy=True)
             if isinstance(saved, dict)
