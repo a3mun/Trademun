@@ -1037,11 +1037,14 @@ export function TradingBotPanel() {
   const preflightMainOpportunity = async (item: MainOpportunityCandidate) => {
     if (!token || !mainSettingsConfigured || !mainSettings || mainPreflightLoadingKey) return;
     const marketLeverage = Number(item.market_max_leverage);
-    const requestedLeverage = Number.isFinite(marketLeverage) && marketLeverage >= 1
-      ? Math.min(mainSettings.max_leverage, Math.floor(marketLeverage))
-      : 0;
-    if (requestedLeverage < 1) {
+    const requestedLeverage = mainSettings.max_leverage;
+    if (!Number.isFinite(marketLeverage) || marketLeverage < 1) {
       setError(errorText("main_market_leverage_unknown"));
+      return;
+    }
+    const marketLeverageLimit = Math.floor(marketLeverage);
+    if (requestedLeverage > marketLeverageLimit) {
+      setError(`اهرم درخواستی ${requestedLeverage} برابر است، اما سقف مجاز نماد ${item.market_symbol} در نوبیتکس ${marketLeverageLimit} برابر است. اهرم تنظیمات را کاهش دهید یا نماد دیگری انتخاب کنید.`);
       return;
     }
     const key = `${item.market_symbol}-${item.timeframe}-${item.direction}`;
