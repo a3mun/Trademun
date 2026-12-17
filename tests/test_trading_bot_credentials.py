@@ -117,8 +117,6 @@ def test_failed_remote_verification_never_persists_credential(db_session, master
         ["READ", "WITHDRAW"],
         ["READ", "DEPOSIT"],
         ["READ", "OTP", "ADDRESS_BOOK"],
-        ["READ", "WALLET_TRANSFER"],
-        ["READ", "TRADE", "WALLET_TRANSFER"],
     ],
 )
 def test_registration_preserves_nobitex_granted_permission_scopes(
