@@ -1542,6 +1542,8 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
             "candidates": [{
                 "ticker": "BTC-USD", "source": "nobitex", "market_type": "futures",
                 "timeframe": "۱۵ دقیقه", "direction": "long",
+                "risk_profile": "conservative", "strategy": "swing",
+                "is_worthwhile": True, "timeframe_viable": True,
                 "price": 100.0, "stop_loss": 98.0, "take_profit": 103.0,
                 "take_profit_levels": [
                     {"label": "TP1", "price": 103.0},
