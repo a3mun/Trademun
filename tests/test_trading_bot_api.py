@@ -254,7 +254,12 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
     )
     monkeypatch.setattr(
         trading_bot, "value_wallet_snapshot",
-        lambda rows: (rows, {"spot": "0", "margin": "0", "total": "0", "valuation_complete": "true"}),
+        lambda rows: (rows, {
+            "total_active_usdt": "12.5",
+            "margin_active_usdt": "12.5",
+            "margin_usdt_valuation_complete": "true",
+            "usdt_valuation_complete": "true",
+        }),
     )
 
     response = client.get("/trading-bot/account/wallets")
@@ -262,7 +267,9 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
     assert fake.calls == ["spot", "margin"]
     payload = response.json()
     assert "wallets" not in payload
-    assert payload["wallet_totals_toman"]["valuation_complete"] == "true"
+    assert "wallet_totals_toman" not in payload
+    assert payload["wallet_totals_usdt"]["total_active_usdt"] == "12.5"
+    assert payload["wallet_totals_usdt"]["margin_active_usdt"] == "12.5"
     assert "private_key" not in response.text
     assert "encrypted_private_key" not in response.text
     session.close()
