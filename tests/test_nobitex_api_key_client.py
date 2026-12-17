@@ -84,18 +84,20 @@ def test_read_request_is_signed_over_exact_method_path_and_body(key_material):
     assert kwargs["headers"]["Nobitex-Key"] == "public-test-key"
 
 
-def test_read_client_fetches_public_margin_market_metadata_without_key_signature(key_material):
-    session = FakeSession(Response({"status": "ok", "markets": {"BTCUSDT": {"buyEnabled": True}}}))
+def test_read_client_fetches_personalized_margin_market_metadata_with_key_signature(key_material):
+    session = FakeSession(Response({"status": "ok", "markets": {"BTCUSDT": {"buyEnabled": True, "maxLeverage": "10"}}}))
     client = make_client(key_material, session)
 
     payload = client.get_margin_markets()
 
     assert payload["markets"]["BTCUSDT"]["buyEnabled"] is True
+    assert payload["markets"]["BTCUSDT"]["maxLeverage"] == "10"
     args, kwargs = session.calls[0]
     assert args[0] == "GET"
     assert urlparse(args[1]).path == "/margin/markets/list"
-    assert "Nobitex-Key" not in kwargs["headers"]
-    assert kwargs["headers"]["User-Agent"] == "TraderBot/Trademun"
+    assert kwargs["headers"]["Nobitex-Key"] == key_material[0]
+    assert kwargs["headers"]["Nobitex-Signature"]
+    assert kwargs["headers"]["Nobitex-Timestamp"]
 
 
 def test_api_key_permission_denied_has_actionable_error_code(key_material):
