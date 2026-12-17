@@ -61,7 +61,7 @@ type AccountValueChange = {
 type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
-  liquidationPrice?: string | null; markPrice?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null;
+  liquidationPrice?: string | null; markPrice?: string | null;
   marginRatio?: string | null; delegatedAmount?: string | null; liability?: string | null; totalAsset?: string | null;
   extensionFee?: string | null; openedAt?: string | null; expirationDate?: string | null;
 };
@@ -531,7 +531,7 @@ function errorText(detail: unknown): string {
     credential_encryption_unavailable: "سرویس رمزنگاری موقتاً در دسترس نیست.",
     credential_decryption_failed: "اطلاعات اتصال قابل خواندن نیست؛ اتصال نوبیتکس را دوباره ثبت کنید.",
     nobitex_key_verification_failed: "اعتبارسنجی کلید نوبیتکس ناموفق بود.",
-    nobitex_request_rejected: "نوبیتکس درخواست انتقال را نپذیرفت؛ در صورت تکرار خطا، انتقال تتر را مستقیماً از سایت نوبیتکس انجام دهید.",
+    nobitex_request_rejected: "نوبیتکس درخواست را نپذیرفت؛ وضعیت کلید و مجوز READ را در پنل صرافی بررسی کنید.",
     paper_candidate_not_available: "در بررسی تازه، برای این نماد و بازه زمانی سیگنال قابل ثبت پیدا نشد.",
     paper_account_mode_inactive: "حساب دمو فعال نیست؛ برای ثبت موقعیت، حساب دمو را انتخاب کنید.",
     invalid_max_margin_per_trade_mode: "روش تعیین مارجین هر معامله معتبر نیست.",
@@ -908,7 +908,7 @@ export function TradingBotPanel() {
   const [positionsLoaded, setPositionsLoaded] = useState(false);
   const [positionsLoadError, setPositionsLoadError] = useState(false);
   const [positionsHasNext, setPositionsHasNext] = useState(false);
-  const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice" | "unrealizedPNL"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
+  const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [mainSettings, setMainSettings] = useState<MainTradingSettings | null>(null);
   const [mainSettingsDraft, setMainSettingsDraft] = useState<MainTradingSettings | null>(null);
@@ -2792,7 +2792,7 @@ export function TradingBotPanel() {
         </section>
       )}
       {activeBotView === "guide" && guideSubtab === "demo" && <section className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات دمو</h3><ol className="mt-3 list-decimal space-y-2 pr-5 text-xs leading-6 text-slate-300"><li>اتصال فقط‌خواندنی نوبیتکس را برقرار و حساب دمو را ایجاد کنید.</li><li>بودجه، مارجین هر موقعیت، ریسک هر معامله، زیان روزانه و سقف موقعیت‌های هم‌زمان را ذخیره کنید.</li><li>فرصت‌ها را بررسی کنید؛ ربات حجم و مارجین را خودکار محاسبه می‌کند.</li><li>پیش‌نمایش، زیان تا حد ضرر و هزینه‌ها را بررسی و ثبت دمو را تأیید کنید.</li><li>موقعیت‌ها را پایش و در صورت نیاز ببندید؛ سود و زیان دمو معادل نتیجه واقعی صرافی نیست.</li></ol></section>}
-      {activeBotView === "guide" && guideSubtab === "main" && <section className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات اصلی</h3><ol className="mt-3 list-decimal space-y-2 pr-5 text-xs leading-6 text-slate-300"><li>حساب نوبیتکس را متصل کنید تا موجودی و موقعیت‌ها نمایش داده شوند.</li><li>در تنظیمات معاملات اصلی، بودجه، ریسک، اهرم، نمادها و بازه‌های تحلیل را مانند تنظیمات دمو مشخص و ذخیره کنید.</li><li>ربات فرصت‌ها را بررسی می‌کند و پیش از هر سفارش، قیمت، حجم، مارجین، کارمزد، حد ضرر و اهداف را برای بازبینی نشان می‌دهد.</li><li>هر سفارش اصلی فقط پس از تأیید دستی شما قابل ارسال خواهد بود؛ برداشت وجه در ربات پشتیبانی نمی‌شود.</li><li>انتقال خودکار کیف‌پول فقط برای تتر (USDT) است. اگر نوبیتکس انتقال را نپذیرد، آن را مستقیماً در سایت نوبیتکس انجام دهید.</li></ol><p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">تنظیمات حساب اصلی ذخیره می‌شوند، اما سفارش واقعی تا تکمیل و آزمون ثبت سفارش، تطبیق وضعیت، مدیریت حد سود و ضرر، لغو، توقف اضطراری و ثبت حسابداری غیرفعال است.</p></section>}
+      {activeBotView === "guide" && guideSubtab === "main" && <section className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات اصلی</h3><ol className="mt-3 list-decimal space-y-2 pr-5 text-xs leading-6 text-slate-300"><li>حساب نوبیتکس را متصل کنید تا موجودی و موقعیت‌ها نمایش داده شوند.</li><li>در تنظیمات معاملات اصلی، بودجه، ریسک، اهرم، نمادها و بازه‌های تحلیل را مانند تنظیمات دمو مشخص و ذخیره کنید.</li><li>ربات فرصت‌ها را بررسی می‌کند و پیش از هر سفارش، قیمت، حجم، مارجین، کارمزد، حد ضرر و اهداف را برای بازبینی نشان می‌دهد.</li><li>هر سفارش اصلی فقط پس از تأیید دستی شما قابل ارسال خواهد بود؛ برداشت وجه در ربات پشتیبانی نمی‌شود.</li><li>برای معاملات تعهدی، موجودی موردنیاز را شخصاً در پنل نوبیتکس به کیف‌پول تعهدی منتقل کنید؛ ربات این کار را انجام نمی‌دهد.</li></ol><p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">تنظیمات حساب اصلی ذخیره می‌شوند، اما سفارش واقعی تا تکمیل و آزمون ثبت سفارش، تطبیق وضعیت، مدیریت حد سود و ضرر، لغو، توقف اضطراری و ثبت حسابداری غیرفعال است.</p></section>}
       <div id="bot-view-content" role="tabpanel" tabIndex={0} aria-labelledby={`bot-tab-${activeBotView}`}>
       {activeBotView === "guide" && guideSubtab === "general" && (
         <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4 sm:p-5" aria-labelledby="bot-guide-title">
@@ -2912,8 +2912,7 @@ export function TradingBotPanel() {
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
                       </div>
-                      <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} {String(item.dstCurrency || "").toUpperCase()} <span className="mr-1 text-[10px] font-medium text-slate-400">{item.unrealizedPNLPercent != null && item.unrealizedPNLPercent !== "" ? `(${displayPnl(item.unrealizedPNLPercent, 2)}%)` : item.collateral ? `(${displayPnlPercent(item.unrealizedPNL, item.collateral)})` : ""}</span></p>
-                      <details className="mt-2 rounded-lg border border-white/[0.06] px-2.5 py-2">
+                                            <details className="mt-2 rounded-lg border border-white/[0.06] px-2.5 py-2">
                         <summary className="cursor-pointer text-[10px] text-slate-400">زمان و هزینه تمدید</summary>
                         <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-slate-400">
                           <p>شروع: <b className="font-mono text-slate-200" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</b></p>
@@ -2931,7 +2930,7 @@ export function TradingBotPanel() {
                         <th className="whitespace-nowrap px-3 py-3">شناسه</th>
                         {([
                           ["symbol", "نماد"], ["side", "جهت"], ["collateral", "وثیقه"], ["leverage", "اهرم"],
-                          ["liquidationPrice", "قیمت لیکوییدیشن"], ["unrealizedPNL", "سود/زیان باز"],
+                          ["liquidationPrice", "قیمت لیکوییدیشن"],
                         ] as const).map(([key, label]) => (
                           <th key={key} className="whitespace-nowrap px-3 py-3">
                             <button type="button" onClick={() => toggleMainPositionSort(key)} className="inline-flex items-center gap-1 hover:text-white">
@@ -2939,7 +2938,6 @@ export function TradingBotPanel() {
                             </button>
                           </th>
                         ))}
-                        <th className="whitespace-nowrap px-3 py-3">درصد سود/زیان</th>
                         <th className="whitespace-nowrap px-3 py-3">قیمت ورود</th>
                         <th className="whitespace-nowrap px-3 py-3">قیمت بازار</th>
                         <th className="whitespace-nowrap px-3 py-3">نسبت مارجین</th>
@@ -2957,9 +2955,7 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.collateral ?? "—"} {String(item.dstCurrency || "").toUpperCase()}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.liquidationPrice ?? "—"}</td>
-                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">{displayPnl(item.unrealizedPNL, 4)} {String(item.dstCurrency || "").toUpperCase()}</td>
-                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.unrealizedPNLPercent ? displayPnl(item.unrealizedPNLPercent, 2) + "%" : "—"}</td>
-                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entryPrice ?? "—"}</td>
+                                                    <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entryPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.markPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.marginRatio ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
@@ -3243,7 +3239,7 @@ export function TradingBotPanel() {
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${connection?.connected ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{connection?.connected ? <CheckCircle2 className="h-3.5 w-3.5" /> : "1"}</span>
-              <div className="min-w-0"><p className="text-xs font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{connection?.connected ? "اتصال اطلاعات حساب برقرار است؛ انتقال داخلی تتر از بخش کیف‌پول‌ها در دسترس است." : "اتصال برای خواندن اطلاعات حساب استفاده می‌شود؛ انتقال داخلی پس از اتصال و پذیرش مجوز توسط نوبیتکس انجام می‌شود."}</p></div>
+              <div className="min-w-0"><p className="text-xs font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{connection?.connected ? "اتصال امن برای خواندن موجودی، موقعیت‌ها و محدودیت‌های بازار برقرار است." : "اتصال فقط‌خواندنی برای دریافت اطلاعات حساب و بررسی محدودیت‌های بازار استفاده می‌شود."}</p></div>
             </div>
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${paperSession ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{paperSession ? <CheckCircle2 className="h-3.5 w-3.5" /> : "2"}</span>
@@ -4166,7 +4162,7 @@ export function TradingBotPanel() {
 
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-xs leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">نکته مهم درباره امنیت حساب</p>
-        <p className="mt-1">سفارش واقعی و برداشت از این نسخه اجرا نمی‌شوند. انتقال خودکار فقط برای تتر بین کیف‌پول‌های اسپات و تعهدی خود حساب است؛ در صورت عدم پذیرش نوبیتکس، انتقال را در سایت صرافی انجام دهید. حساب دمو مستقل و مجازی است.</p>
+        <p className="mt-1">سفارش واقعی و برداشت از این نسخه اجرا نمی‌شوند. شارژ کیف‌پول تعهدی باید توسط خود کاربر در پنل نوبیتکس انجام شود. حساب دمو مستقل و مجازی است.</p>
       </div>
 
       <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !confirmationLoading) setConfirmation(null); }}>
