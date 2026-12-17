@@ -211,6 +211,9 @@ def persist_paper_update(
 
     now = datetime.now(timezone.utc)
     state = _position_payload(update.position)
+    state["last_unrealized_gross_pnl"] = str(update.unrealized_gross_pnl)
+    state["last_unrealized_exit_fee"] = str(update.unrealized_exit_fee)
+    state["last_unrealized_exit_slippage"] = str(update.unrealized_exit_slippage)
     # Entry-time execution assumptions are immutable after the first save.
     previous_snapshot = None
     if row is not None:
@@ -233,6 +236,7 @@ def persist_paper_update(
     position_unrealized = _decimal(
         update.unrealized_gross_pnl
         - update.unrealized_exit_fee
+        - update.unrealized_exit_slippage
         - update.position.entry_fee_remaining,
         "unrealized_pnl",
     )
@@ -361,6 +365,8 @@ def persist_paper_update(
             "remaining_quantity": str(update.position.remaining_quantity),
             "net_realized_pnl": str(update.net_realized_pnl),
             "net_equity_pnl": str(update.net_equity_pnl),
+            "unrealized_exit_fee_estimate": str(update.unrealized_exit_fee),
+            "unrealized_exit_slippage_estimate": str(update.unrealized_exit_slippage),
             "renewal_fees_total": str(update.position.renewal_fees),
         }, separators=(",", ":"), sort_keys=True),
         created_at=processed_at,
