@@ -1159,3 +1159,75 @@ def test_safe_wallet_value_normalizes_unicode_minus_for_negative_pnl():
     assert trading_bot._safe_wallet_value("−0.09") == "-0.09"
     assert trading_bot._safe_wallet_value("not-a-number") is None
 
+
+
+
+def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    from api.models import TradingBotMainSettings
+
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        config_json=json.dumps({"mode": "paper", "risk_settings": {"risk_per_trade_pct": "1"}}),
+    )
+    session.add(paper)
+    session.commit()
+
+    defaults = client.get("/trading-bot/main/settings")
+    assert defaults.status_code == 200
+    assert defaults.json()["configured"] is False
+    assert defaults.json()["settings"]["allocation_usdt"] == "1000"
+    assert defaults.json()["settings"]["max_margin_per_trade_usdt"] == "100"
+    assert defaults.json()["settings"]["manual_approval_required"] is True
+    assert defaults.json()["settings"]["execution_authorized"] is False
+
+    payload = {
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "100",
+        "risk_per_trade_pct": "1",
+        "max_daily_loss_pct": "3",
+        "max_concurrent_positions": 2,
+        "max_daily_trades": 5,
+        "max_leverage": 3,
+        "fee_rate": "0.0013",
+        "slippage_rate": "0.0005",
+        "symbols": ["BTCUSDT", "ETHUSDT"],
+        "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+        "direction": "both",
+        "analysis_risk_profile": "conservative",
+        "manual_approval_required": True,
+    }
+    saved = client.put("/trading-bot/main/settings", json=payload)
+    assert saved.status_code == 200, saved.text
+    result = saved.json()["settings"]
+    assert result["analysis_risk_profile"] == "conservative"
+    assert result["live_orders_enabled"] is False
+    assert result["withdrawals_enabled"] is False
+    assert result["execution_authorized"] is False
+
+    stored = session.exec(
+        select(TradingBotMainSettings).where(TradingBotMainSettings.user_id == user.id)
+    ).one()
+    assert json.loads(stored.settings_json)["allocation_usdt"] == "1000"
+    session.refresh(paper)
+    assert json.loads(paper.config_json)["risk_settings"]["risk_per_trade_pct"] == "1"
+    session.close()
+    engine.dispose()
+
+
+def test_main_settings_reject_manual_approval_disabled(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    payload = {
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "100",
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "manual_approval_required": False,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 422
+    session.close()
+    engine.dispose()
