@@ -299,3 +299,22 @@ def test_paper_catchup_keeps_ohlc_when_nobitex_volume_is_missing(monkeypatch):
     assert [c.opened_at.minute for c in candles] == [0, 5, 10]
     assert candles[1].volume == "0"
 
+def test_paper_catchup_recovers_when_analysis_cache_is_stale(monkeypatch):
+    idx = pd.to_datetime(
+        ["2026-12-11T10:00:00Z", "2026-12-11T10:05:00Z", "2026-12-11T10:10:00Z"],
+        utc=True,
+    )
+    monkeypatch.setattr(
+        market_data,
+        "get_latest_closed_nobitex_candle",
+        lambda *a, **k: (_ for _ in ()).throw(market_data.PaperMarketDataError("paper_market_data_stale")),
+    )
+    monkeypatch.setattr(market_data, "fetch_nobitex_history", lambda *a, **k: frame(idx))
+    candles = market_data.get_closed_nobitex_candles_since(
+        "BTCUSDT",
+        "5m",
+        since=datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
+    )
+    assert [c.opened_at.minute for c in candles] == [0, 5, 10]
+
