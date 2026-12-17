@@ -1012,14 +1012,23 @@ export function TradingBotPanel() {
 
 
   const selectAccountMode = async (mode: "paper" | "main") => {
-    if (!token || !paperSession || paperSession.status !== "active" || activeAccountMode === mode) return;
+    if (!token || activeAccountMode === mode) return;
     if (mode === "main") {
-      setConfirmation({
-        title: "انتخاب معاملات اصلی",
-        description: "محیط معاملات اصلی فعلاً برای نمایش اطلاعات و گزارش‌هاست؛ ارسال سفارش واقعی و برداشت غیرفعال‌اند. انتقال داخلی بین کیف‌پول‌های خود حساب از بخش کیف‌پول‌ها و با پذیرش API نوبیتکس انجام می‌شود.",
-        confirmLabel: "انتخاب محیط اصلی",
-        onConfirm: async () => { setConfirmation(null); await persistAccountMode("main"); },
-      });
+      // Main-account settings and monitoring must not depend on a demo session.
+      // Selecting this view never submits an order or changes exchange funds.
+      setActiveAccountMode("main");
+      setActiveBotView("dashboard");
+      setSettingsSubtab("main");
+      setReportsSubtab("main");
+      setNotice("محیط معاملات اصلی انتخاب شد؛ تنظیمات آن مستقل از دمو است و ارسال سفارش واقعی همچنان قفل است.");
+      return;
+    }
+    if (!paperSession || paperSession.status !== "active") {
+      setActiveAccountMode("paper");
+      setActiveBotView("dashboard");
+      setSettingsSubtab("demo");
+      setReportsSubtab("demo");
+      setNotice("برای استفاده از معاملات دمو ابتدا یک حساب دمو فعال ایجاد کنید.");
       return;
     }
     await persistAccountMode("paper");
