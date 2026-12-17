@@ -2564,8 +2564,8 @@ export function TradingBotPanel() {
                         <div className="mt-3 space-y-1">
                           {result.risk_preview.take_profit_estimates.map((target) => <div key={target.label} className="flex items-center justify-between gap-2 rounded-md bg-black/20 px-2 py-1.5 text-[9px]">
                             <span className="font-semibold text-slate-300">{target.label} · <bdi dir="ltr" className="font-mono">{target.target_price}</bdi></span>
-                            <span className="font-mono text-emerald-300" dir="ltr">+{target.estimated_net_pnl_usdt} USDT</span>
-                            <span className="font-mono text-slate-400" dir="ltr">{target.estimated_net_return_on_margin_pct}% مارجین</span>
+                            <span className={`font-mono ${Number(target.estimated_net_pnl_usdt) >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{Number(target.estimated_net_pnl_usdt) > 0 ? "+" : ""}{target.estimated_net_pnl_usdt} USDT</span>
+                            <span className={`font-mono ${Number(target.estimated_net_return_on_margin_pct) >= 0 ? "text-slate-400" : "text-rose-300"}`} dir="ltr">{target.estimated_net_return_on_margin_pct}% مارجین</span>
                           </div>)}
                         </div>
                       </div>
