@@ -409,6 +409,8 @@ def create_confirmed_paper_entry(
         stop_loss=stop_loss,
         side=direction,
         leverage=leverage,
+        max_allowed_concurrent_positions=max_concurrent_positions,
+        max_allowed_daily_trades=max_daily_trades,
         fee_rate=fee_rate,
         entry_slippage_rate=abs(depth_fill.average_price - mid) / mid,
         exit_slippage_rate=exit_slippage_rate,
