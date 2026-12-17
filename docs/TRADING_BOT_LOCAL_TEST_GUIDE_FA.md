@@ -82,7 +82,6 @@ $env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
 $env:SCHEDULER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & ".\.venv\Scripts\python.exe" -m pytest -q tests/test_trading_bot_api.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_trading_bot_paper_auto_worker.py tests/test_trading_bot_paper_market_data.py tests/test_trading_bot_paper_cost_ledger.py
@@ -201,6 +200,5 @@ $env:TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED = "true"
 7. در این آزمون این متغیرها همچنان خاموش بمانند:
    - `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false`
    - `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false`
-   - `TRADING_BOT_INTERNAL_TRANSFERS_ENABLED=false`
 
 اگر Worker پایش خاموش باشد، API فعال‌سازی را با خطای مشخص رد می‌کند؛ رابط نباید وضعیت فعال را به‌صورت کاذب نشان دهد. پس از پایان آزمون، مقدار Worker پایش را نیز به `false` برگردانید.
