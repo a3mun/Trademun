@@ -4,6 +4,7 @@ All PnL figures come from simulated positions, never exchange balances or signal
 """
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable
 
@@ -28,6 +29,9 @@ def build_paper_performance_report(
     realized_pnl: Any,
     unrealized_pnl: Any,
     current_equity: Any,
+    period_days: int = 30,
+    period_start: datetime | None = None,
+    period_end: datetime | None = None,
 ) -> dict[str, Any]:
     """Build bounded, deterministic metrics from already tenant-scoped rows."""
     rows = list(positions)
@@ -63,6 +67,9 @@ def build_paper_performance_report(
     trade_count = len(closed)
     return {
         "scope": "paper_trading_only",
+        "period_days": period_days,
+        "period_start": period_start.isoformat() if period_start is not None else None,
+        "period_end": period_end.isoformat() if period_end is not None else None,
         "closed_trades": trade_count,
         "open_positions": len(open_rows),
         "wins": len(wins),
