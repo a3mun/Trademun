@@ -472,6 +472,11 @@ def test_internal_transfer_validates_currency_wallets_and_amount(monkeypatch):
         json=_transfer_payload(currency="btc"),
     )
     assert unsupported_currency.status_code == 422
+    unsupported_rial = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(currency="rls"),
+    )
+    assert unsupported_rial.status_code == 422
 
     external = client.post(
         "/trading-bot/account/transfers",
