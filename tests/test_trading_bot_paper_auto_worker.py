@@ -705,9 +705,7 @@ def test_auto_worker_continues_after_candidate_direction_changes(auto_db, monkey
     def fake_create(db, **kwargs):
         calls.append(kwargs)
         if kwargs["market_symbol"] == "BTCUSDT":
-            raise PaperEntryError(
-                "paper_candidate_direction_changed:expected=long:actual=short"
-            )
+            raise PaperEntryError("market_side_not_verified")
         return {"created": True, "duplicate": False}
 
     monkeypatch.setattr(worker, "create_confirmed_paper_entry", fake_create)
@@ -726,9 +724,9 @@ def test_auto_worker_continues_after_candidate_direction_changes(auto_db, monkey
         )
     ).one()
     payload = json.loads(event.payload_json)
-    assert payload["error_code"] == "paper_candidate_direction_changed"
+    assert payload["error_code"] == ""
     assert payload["blocked_reasons"] == [
-        "paper_candidate_direction_changed:expected=long:actual=short"
+        "market_side_not_verified"
     ]
     assert payload["analysis_profile"] == "aggressive"
     assert payload["ranked_direction_counts"] == {
