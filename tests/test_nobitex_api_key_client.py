@@ -106,7 +106,6 @@ def test_read_client_rejects_order_and_transfer_paths_locally(key_material):
 
 def test_transfer_permission_is_decided_by_nobitex_not_local_scope_metadata(key_material):
     session = FakeSession([
-        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
     ])
@@ -115,7 +114,7 @@ def test_transfer_permission_is_decided_by_nobitex_not_local_scope_metadata(key_
         currency="usdt", amount="25", source="spot", destination="margin",
     )
     assert result["status"] == "ok"
-    assert len(session.calls) == 3
+    assert len(session.calls) == 2
 
 
 def test_transfer_is_scoped_to_spot_margin_and_decimal_positive_amount(key_material):
@@ -135,7 +134,6 @@ def test_transfer_is_scoped_to_spot_margin_and_decimal_positive_amount(key_mater
 
 def test_transfer_sends_spot_to_margin_request(key_material):
     session = FakeSession([
-        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
     ])
@@ -143,8 +141,8 @@ def test_transfer_sends_spot_to_margin_request(key_material):
     result = client.transfer_between_wallets(
         currency="USDT", amount="10.5000", source="spot", destination="margin",
     )
-    assert len(session.calls) == 3
-    args, kwargs = session.calls[2]
+    assert len(session.calls) == 2
+    args, kwargs = session.calls[1]
     assert args == ("POST", "https://apiv2.nobitex.ir/wallets/transfer")
     assert kwargs["allow_redirects"] is False
     assert json.loads(kwargs["data"]) == {
@@ -155,7 +153,6 @@ def test_transfer_sends_spot_to_margin_request(key_material):
 
 def test_transfer_timeout_is_unknown_and_never_retried(key_material):
     session = FakeSession(response=[
-        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         requests.Timeout(),
     ])
@@ -164,12 +161,11 @@ def test_transfer_timeout_is_unknown_and_never_retried(key_material):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
         )
-    assert len(session.calls) == 3
+    assert len(session.calls) == 2
 
 
 def test_http_200_business_failure_is_rejected(key_material):
     session = FakeSession([
-        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         Response({"status": "failed", "code": "InsufficientBalance"}),
     ])
@@ -187,7 +183,6 @@ def test_invalid_ed25519_private_key_is_rejected():
 
 def test_transfer_rejects_amount_above_fresh_active_balance(key_material):
     session = FakeSession([
-        Response({"status": "ok", "count": 0}),
         Response({
             "status": "ok",
             "wallets": [{"currency": "usdt", "activeBalance": "9.99"}],
@@ -198,7 +193,7 @@ def test_transfer_rejects_amount_above_fresh_active_balance(key_material):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
         )
-    assert len(session.calls) == 2
+    assert len(session.calls) == 1
 
 
 def test_api_client_rejects_untrusted_hosts(key_material):
@@ -293,7 +288,6 @@ def test_wallet_list_falls_back_to_selectable_v2_when_primary_has_no_balances(ke
 )
 def test_ambiguous_transfer_dispatch_results_require_reconciliation(key_material, dispatch_result):
     session = FakeSession(response=[
-        Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
         dispatch_result,
     ])
@@ -302,7 +296,7 @@ def test_ambiguous_transfer_dispatch_results_require_reconciliation(key_material
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
         )
-    assert len(session.calls) == 3
+    assert len(session.calls) == 2
 
 
 def test_open_order_count_uses_documented_read_only_endpoint(key_material):
