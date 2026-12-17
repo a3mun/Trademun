@@ -266,3 +266,52 @@ def test_guard_rejects_position_limit_above_five():
             open_positions=0, trades_today=0, has_stop_loss=True,
             market_data_fresh=True, market_enabled=True,
         )
+
+def test_admin_guard_accepts_ten_concurrent_positions_and_twenty_daily_entries():
+    policy = settings(max_concurrent_positions=10, max_daily_trades=20)
+    result = evaluate_paper_entry_guard(
+        policy,
+        initial_equity="1000", current_equity="1000",
+        daily_start_equity="1000", committed_margin="600",
+        requested_margin="50", requested_leverage=3,
+        open_positions=9, trades_today=19, has_stop_loss=True,
+        market_data_fresh=True, market_enabled=True,
+        max_allowed_concurrent_positions=10,
+        max_allowed_daily_trades=20,
+    )
+    assert result["paper_entry_gate_passed"] is True
+
+    blocked = evaluate_paper_entry_guard(
+        policy,
+        initial_equity="1000", current_equity="1000",
+        daily_start_equity="1000", committed_margin="600",
+        requested_margin="50", requested_leverage=3,
+        open_positions=10, trades_today=20, has_stop_loss=True,
+        market_data_fresh=True, market_enabled=True,
+        max_allowed_concurrent_positions=10,
+        max_allowed_daily_trades=20,
+    )
+    assert "concurrent_position_limit_reached" in blocked["blocked_reasons"]
+    assert "daily_trade_limit_reached" in blocked["blocked_reasons"]
+
+
+def test_regular_user_guard_rejects_admin_only_limits():
+    with pytest.raises(PaperEntryGuardError, match="invalid_count_limit"):
+        evaluate_paper_entry_guard(
+            settings(max_concurrent_positions=6),
+            initial_equity="1000", current_equity="1000",
+            daily_start_equity="1000", committed_margin="0",
+            requested_margin="50", requested_leverage=3,
+            open_positions=0, trades_today=0, has_stop_loss=True,
+            market_data_fresh=True, market_enabled=True,
+        )
+    with pytest.raises(PaperEntryGuardError, match="invalid_count_limit"):
+        evaluate_paper_entry_guard(
+            settings(max_daily_trades=11),
+            initial_equity="1000", current_equity="1000",
+            daily_start_equity="1000", committed_margin="0",
+            requested_margin="50", requested_leverage=3,
+            open_positions=0, trades_today=0, has_stop_loss=True,
+            market_data_fresh=True, market_enabled=True,
+            max_allowed_daily_trades=10,
+        )
