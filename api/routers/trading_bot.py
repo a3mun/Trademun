@@ -120,6 +120,7 @@ class MainTradingSettingsRequest(BaseModel):
     symbols: list[str] = Field(min_length=1, max_length=30)
     timeframes: list[str] = Field(min_length=1, max_length=6)
     direction: Literal["long", "short", "both"] = "both"
+    analysis_risk_profile: Literal["conservative", "aggressive"] = "conservative"
     manual_approval_required: Literal[True] = True
 
 
@@ -270,6 +271,7 @@ def get_main_trading_settings(
             "symbols": list(DEFAULT_SYMBOLS),
             "timeframes": list(DEFAULT_TIMEFRAMES),
             "direction": "both",
+            "analysis_risk_profile": "conservative",
             "manual_approval_required": True,
             "live_orders_enabled": False,
             "withdrawals_enabled": False,
