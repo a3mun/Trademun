@@ -146,6 +146,7 @@ def test_background_scanner_persists_scan_and_deduplicates_signal_events(scanner
     assert latest_payload["scan_at"] == (first_time + timedelta(minutes=10)).isoformat()
     assert latest_payload["historical_sample_size"] == 0
     assert latest_payload["historical_requested_sample_size"] == 500
+    assert latest_payload["ranked_direction_counts"] == {"long": 1, "short": 0, "other": 0}
     assert sum(event.event_type == "opportunity_detected" for event in events) == 1
     assert all(
         json.loads(event.payload_json).get("execution_authorized") is False
