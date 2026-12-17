@@ -657,3 +657,72 @@ def test_auto_worker_caps_aggregate_analysis_workload_per_cycle(auto_db, monkeyp
     assert analyzed
     assert max(analyzed) <= worker._MAX_ANALYSIS_ATTEMPTS_PER_CYCLE
     assert stats["deferred"] >= 1
+
+
+
+def test_auto_worker_continues_after_candidate_direction_changes(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+    from services.trading_bot_paper_entry import PaperEntryError
+    from api.models import TradingBotPaperEvent
+    from sqlmodel import select
+
+    paper = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+    )
+    candidates = [
+        {
+            "ticker": "BTC-USD",
+            "market_symbol": "BTCUSDT",
+            "timeframe": "۱۵ دقیقه",
+            "direction": "long",
+            "analysis_fingerprint": "first-direction-changed",
+        },
+        {
+            "ticker": "ETH-USD",
+            "market_symbol": "ETHUSDT",
+            "timeframe": "۱۵ دقیقه",
+            "direction": "short",
+            "analysis_fingerprint": "second-candidate-valid",
+        },
+    ]
+    monkeypatch.setattr(
+        worker,
+        "_candidate_cache_for_profiles",
+        lambda profiles, *_args: {"aggressive": candidates},
+    )
+    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(
+        worker,
+        "rank_opportunity_candidates",
+        lambda rows, evidence, **kwargs: {"ranked_candidates": rows},
+    )
+    calls = []
+
+    def fake_create(db, **kwargs):
+        calls.append(kwargs)
+        if kwargs["market_symbol"] == "BTCUSDT":
+            raise PaperEntryError(
+                "paper_candidate_direction_changed:expected=long:actual=short"
+            )
+        return {"created": True, "duplicate": False}
+
+    monkeypatch.setattr(worker, "create_confirmed_paper_entry", fake_create)
+    stats = process_paper_auto_entries(
+        auto_db,
+        now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc),
+    )
+
+    assert stats["created"] == 1
+    assert stats["blocked"] == 1
+    assert [call["market_symbol"] for call in calls] == ["BTCUSDT", "ETHUSDT"]
+    event = auto_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.session_id == paper.id,
+            TradingBotPaperEvent.event_type == "paper_auto_entry_scan",
+        )
+    ).one()
+    payload = json.loads(event.payload_json)
+    assert payload["error_code"] == "paper_candidate_direction_changed"
+    assert payload["blocked_reasons"] == [
+        "paper_candidate_direction_changed:expected=long:actual=short"
+    ]
