@@ -1616,6 +1616,7 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
     assert risk["entry_depth_checked"] is True
     assert risk["exit_depth_checked"] is False
     assert risk["entry_average_fill_price"] == "100.1"
+    assert risk["entry_slippage_rate"] == "0.001"
     assert risk["entry_slippage_exceeds_setting"] is True
     assert risk["execution_authorized"] is False
     assert payload["market_daily_position_fee_rate"] == "0.0002"
