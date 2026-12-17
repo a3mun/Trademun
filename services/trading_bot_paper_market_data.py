@@ -13,7 +13,7 @@ from typing import Any
 
 from core.contracts import TIMEFRAME_SPECS, get_tf_spec
 from core.data_fetcher import get_data_source
-from core.nobitex_fetcher import map_nobitex_to_symbol
+from core.nobitex_fetcher import TIMEFRAME_MAP, fetch_nobitex_history, map_nobitex_to_symbol
 from services.data_service import fetch_ohlcv
 
 
@@ -101,24 +101,46 @@ def get_closed_nobitex_candles_since(
     market = str(symbol or "").strip().upper()
     interval = _interval_seconds(timeframe)
     canonical_timeframe = normalize_paper_timeframe(timeframe)
-    # Reuse the single-candle guard to validate venue, latest freshness and schema.
-    latest = get_latest_closed_nobitex_candle(
-        market, canonical_timeframe, now=current,
-        max_stale_intervals=max_stale_intervals,
-    )
-    data_ticker = map_nobitex_to_symbol(market) or market
-    frame = fetch_ohlcv(data_ticker, canonical_timeframe, source="nobitex", use_cache=True)
+    # Paper position management needs every OHLC candle since its watermark.
+    # The general analysis fetcher intentionally drops zero/missing-volume bars;
+    # that creates artificial timestamp gaps even though OHLC is sufficient for
+    # stop/target simulation. Fetch the requested Nobitex range directly and
+    # normalize missing volume to zero without relaxing the analysis pipeline.
+    resolution = TIMEFRAME_MAP.get(TIMEFRAME_SPECS[canonical_timeframe].interval)
+    if not resolution:
+        raise PaperMarketDataError("unsupported_nobitex_resolution")
+    from_ts = max(0, int(watermark.timestamp()) - interval)
+    to_ts = int(current.timestamp())
+    frame = fetch_nobitex_history(market, resolution, from_ts=from_ts, to_ts=to_ts)
     if frame is None or getattr(frame, "empty", True):
         raise PaperMarketDataError("paper_market_data_unavailable")
+    required = {"open", "high", "low", "close"}
+    if not required.issubset(set(frame.columns)):
+        raise PaperMarketDataError("paper_market_data_incomplete")
+
+    # UDF returns UTC candle-open timestamps. Reject naive timestamps and
+    # malformed OHLC; volume is informational for this paper position engine.
+    closed_rows: list[tuple[datetime, Any]] = []
+    for index, row in frame.iterrows():
+        opened = index.to_pydatetime() if hasattr(index, "to_pydatetime") else index
+        if not isinstance(opened, datetime) or opened.tzinfo is None or opened.utcoffset() is None:
+            raise PaperMarketDataError("timezone_aware_candle_timestamp_required")
+        opened = opened.astimezone(timezone.utc)
+        closed_at = opened + timedelta(seconds=interval)
+        if closed_at <= current:
+            closed_rows.append((opened, row))
+    if not closed_rows:
+        raise PaperMarketDataError("no_closed_candle_available")
+    latest_opened, latest_row = max(closed_rows, key=lambda item: item[0])
+    latest_closed_at = latest_opened + timedelta(seconds=interval)
+    if current - latest_closed_at > timedelta(seconds=interval * max_stale_intervals):
+        raise PaperMarketDataError("paper_market_data_stale")
 
     # Nobitex candle opens are exchange-aligned, not necessarily aligned to
     # UTC epoch boundaries (e.g. hourly bars at :30 and daily bars at 20:30).
-    # Derive the interval phase from the validated latest candle, then find
-    # the first candle on that phase at or after the position watermark.
-    # This preserves an exact-boundary entry candle while excluding a candle
-    # that was already in progress when the position opened.
+    # Derive the interval phase from the latest validated candle.
     interval_delta = timedelta(seconds=interval)
-    phase_anchor = latest.opened_at
+    phase_anchor = latest_opened
     watermark_delta = watermark - phase_anchor
     steps = -((-watermark_delta) // interval_delta)
     expected_open = phase_anchor + steps * interval_delta
@@ -134,9 +156,19 @@ def get_closed_nobitex_candles_since(
         if opened < expected_open or closed_at > current:
             continue
         values = {
-            name: _decimal_string(row[name], name, positive=(name != "volume"))
-            for name in ("open", "high", "low", "close", "volume")
+            name: _decimal_string(row[name], name, positive=True)
+            for name in ("open", "high", "low", "close")
         }
+        try:
+            raw_volume = row.get("volume", 0)
+            volume_number = Decimal(str(raw_volume))
+            values["volume"] = (
+                format(volume_number, "f")
+                if volume_number.is_finite() and volume_number >= 0
+                else "0"
+            )
+        except (AttributeError, InvalidOperation, TypeError, ValueError):
+            values["volume"] = "0"
         high, low = Decimal(values["high"]), Decimal(values["low"])
         open_price, close_price = Decimal(values["open"]), Decimal(values["close"])
         if (
@@ -157,8 +189,7 @@ def get_closed_nobitex_candles_since(
     candles.sort(key=lambda candle: candle.opened_at)
     if not candles:
         return []
-    if candles[-1].opened_at != latest.opened_at:
-        # The cache and the validated latest snapshot must describe the same tail.
+    if candles[-1].opened_at != latest_opened:
         raise PaperMarketDataError("paper_market_data_tail_mismatch")
     if candles[0].opened_at > expected_open:
         raise PaperMarketDataError(
