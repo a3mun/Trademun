@@ -125,8 +125,8 @@ def fetch_nobitex_paper_orderbook(
         raise PaperOrderBookError("invalid_orderbook_depth")
     from core.orderbook import get_orderbook
 
-    observed_at = datetime.now(timezone.utc)
     payload = get_orderbook(ticker, "nobitex", depth=depth)
+    observed_at = datetime.now(timezone.utc)
     return build_paper_orderbook_snapshot(ticker, payload, observed_at=observed_at)
 
 
