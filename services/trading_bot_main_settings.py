@@ -94,6 +94,9 @@ def normalize_main_trading_settings(
     direction = str(payload.get("direction", "both")).strip().lower()
     if direction not in {"long", "short", "both"}:
         raise MainTradingSettingsError("invalid_main_direction")
+    analysis_profile = str(payload.get("analysis_risk_profile", "conservative")).strip().lower()
+    if analysis_profile not in {"conservative", "aggressive"}:
+        raise MainTradingSettingsError("invalid_main_analysis_risk_profile")
 
     return {
         "mode": "semi_auto",
@@ -109,6 +112,7 @@ def normalize_main_trading_settings(
         "symbols": normalized_symbols,
         "timeframes": normalized_timeframes,
         "direction": direction,
+        "analysis_risk_profile": analysis_profile,
         "manual_approval_required": True,
         "live_orders_enabled": False,
         "withdrawals_enabled": False,
