@@ -228,19 +228,14 @@ def test_exchange_rejects_transfer_when_api_key_lacks_wallet_transfer_scope(key_
     assert len(session.calls) == 2
     assert urlparse(session.calls[1][0][1]).path == "/wallets/transfer"
 
-def test_internal_transfer_uses_fresh_available_balance_without_order_or_position_gates(key_material):
-    session = FakeSession([
-        Response({"status": "ok", "wallets": [{"currency": "rls", "activeBalance": "50000000"}]}),
-        Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
-    ])
+def test_internal_transfer_rejects_non_usdt_currencies(key_material):
+    session = FakeSession([])
     client = make_client(key_material, session, permissions=("READ",))
-    result = client.transfer_between_wallets(
-        currency="rls", amount="1000000", source="margin", destination="spot",
-    )
-    assert result["status"] == "ok"
-    assert len(session.calls) == 2
-    assert urlparse(session.calls[0][0][1]).path == "/users/wallets/list"
-    assert urlparse(session.calls[1][0][1]).path == "/wallets/transfer"
+    with pytest.raises(NobitexApiKeyError, match="unsupported_internal_transfer_currency"):
+        client.transfer_between_wallets(
+            currency="rls", amount="1000000", source="margin", destination="spot",
+        )
+    assert session.calls == []
 
 
 def test_list_wallets_uses_official_get_endpoint_and_wallet_type_query(key_material):
