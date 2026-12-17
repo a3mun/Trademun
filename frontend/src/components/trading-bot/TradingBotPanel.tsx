@@ -1070,6 +1070,14 @@ export function TradingBotPanel() {
 
   const preflightMainOpportunity = async (item: MainOpportunityCandidate) => {
     if (!token || !mainSettingsConfigured || !mainSettings || mainPreflightLoadingKey) return;
+    const marketLeverage = Number(item.market_max_leverage);
+    const requestedLeverage = Number.isFinite(marketLeverage) && marketLeverage >= 1
+      ? Math.min(mainSettings.max_leverage, Math.floor(marketLeverage))
+      : 0;
+    if (requestedLeverage < 1) {
+      setError(errorText("main_market_leverage_unknown"));
+      return;
+    }
     const key = `${item.market_symbol}-${item.timeframe}-${item.direction}`;
     setMainPreflightLoadingKey(key);
     setError("");
@@ -1081,7 +1089,7 @@ export function TradingBotPanel() {
           market_symbol: item.market_symbol,
           timeframe: item.timeframe,
           direction: item.direction,
-          leverage: mainSettings.max_leverage,
+          leverage: requestedLeverage,
         }),
         cache: "no-store",
       });
