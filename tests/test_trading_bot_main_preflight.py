@@ -68,7 +68,7 @@ def test_main_preflight_blocks_open_orders_without_claiming_ready():
 
 def test_main_preflight_blocks_when_position_limit_is_reached():
     values = inputs(
-        positions_payload={"positions": [{"collateral": "20"}, {"collateral": "10"}]},
+        positions_payload={"status": "ok", "positions": [{"collateral": "20"}, {"collateral": "10"}], "hasNext": False},
     )
 
     result = build_main_account_preflight(**values)
@@ -78,7 +78,7 @@ def test_main_preflight_blocks_when_position_limit_is_reached():
 
 
 def test_main_preflight_fails_closed_when_position_collateral_is_unknown():
-    values = inputs(positions_payload={"positions": [{"id": 7}]})
+    values = inputs(positions_payload={"status": "ok", "positions": [{"id": 7}], "hasNext": False})
 
     with pytest.raises(MainAccountPreflightError, match="main_position_collateral_unknown"):
         build_main_account_preflight(**values)
