@@ -370,3 +370,65 @@ def test_role_specific_daily_entry_caps_are_enforced():
     )
     assert regular["max_daily_trades"] == 10
     assert admin["max_daily_trades"] == 20
+
+ 
+def test_cost_aware_sizing_caps_total_stop_loss_including_both_fees_and_slippage():
+    preview = calculate_paper_position_size(
+        BASE,
+        initial_equity="1000",
+        entry_price="100",
+        stop_loss="95",
+        side="long",
+        leverage=3,
+        fee_rate="0.0013",
+        entry_slippage_rate="0.0005",
+        exit_slippage_rate="0.0005",
+    )
+    total_loss = Decimal(preview["estimated_stop_loss_usdt"])
+    price_loss = Decimal(preview["estimated_price_loss_usdt"])
+    entry_fee = Decimal(preview["estimated_entry_fee_usdt"])
+    exit_fee = Decimal(preview["estimated_exit_fee_usdt"])
+    assert total_loss == price_loss + entry_fee + exit_fee
+    assert total_loss <= Decimal(preview["risk_budget_usdt"])
+    assert Decimal(preview["estimated_total_cost_usdt"]) == entry_fee + exit_fee
+    assert Decimal(preview["risk_budget_utilization_pct"]) <= Decimal("100")
+    assert preview["execution_authorized"] is False
+
+
+def test_cost_aware_sizing_applies_directional_adverse_fills_for_short():
+    preview = calculate_paper_position_size(
+        BASE,
+        initial_equity="1000",
+        entry_price="100",
+        stop_loss="105",
+        side="short",
+        leverage=3,
+        fee_rate="0.0013",
+        entry_slippage_rate="0.0005",
+        exit_slippage_rate="0.0005",
+    )
+    assert Decimal(preview["estimated_stop_loss_usdt"]) <= Decimal(preview["risk_budget_usdt"])
+    assert Decimal(preview["estimated_price_loss_usdt"]) > Decimal("0")
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("fee_rate", "NaN"),
+        ("fee_rate", "-0.1"),
+        ("entry_slippage_rate", "Infinity"),
+        ("exit_slippage_rate", "-0.01"),
+    ],
+)
+def test_cost_aware_sizing_rejects_invalid_cost_assumptions(field, value):
+    kwargs = {
+        "fee_rate": "0",
+        "entry_slippage_rate": "0",
+        "exit_slippage_rate": "0",
+    }
+    kwargs[field] = value
+    with pytest.raises(PaperRiskError, match="invalid_execution_cost_assumptions"):
+        calculate_paper_position_size(
+            BASE, initial_equity="1000", entry_price="100",
+            stop_loss="95", side="long", leverage=3, **kwargs,
+        )
