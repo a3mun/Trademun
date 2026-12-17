@@ -480,6 +480,10 @@ function errorText(detail: unknown): string {
     invalid_main_analysis_risk_profile: "پروفایل تحلیل سوئینگ معتبر نیست.",
     manual_order_approval_must_remain_enabled: "تأیید دستی سفارش‌های اصلی قابل غیرفعال‌کردن نیست.",
     main_integer_limits_required: "سقف تعداد موقعیت، ورود روزانه و اهرم باید عدد صحیح باشد.",
+    invalid_max_margin_per_trade_usdt: "حداکثر مارجین هر موقعیت باید عددی مثبت و معتبر باشد.",
+    invalid_fee_rate: "نرخ کارمزد هر سمت معتبر نیست؛ نمونه نرخ پایه 0.0013 است.",
+    invalid_slippage_rate: "نرخ لغزش قیمت معتبر نیست؛ مقدار باید بین صفر تا 0.05 باشد.",
+
     paper_execution_cost_profile_invalid: "مقادیر هزینه‌های معامله معتبر نیستند؛ آن‌ها را بررسی کنید.",
     paper_risk_settings_required: "ابتدا محدودیت‌های سرمایه و زیان را ذخیره کنید.",
     paper_risk_settings_invalid: "محدودیت‌های سرمایه و زیان معتبر نیستند؛ مقادیر را بررسی کنید.",
