@@ -1538,6 +1538,26 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
     ))
     session.commit()
 
+    fake_book = SimpleNamespace(
+        mid=Decimal("100"), best_bid=Decimal("99.9"), best_ask=Decimal("100.1"),
+        spread_pct=Decimal("0.2"), observed_at=datetime(2026, 12, 18, tzinfo=timezone.utc),
+    )
+    monkeypatch.setattr(
+        trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook",
+        lambda ticker, depth=20: fake_book,
+    )
+
+    def fake_depth_fill(snapshot, *, side, quantity):
+        return SimpleNamespace(
+            complete=True,
+            filled_quantity=Decimal(str(quantity)),
+            average_price=Decimal("100.1") if side == "buy" else Decimal("99.9"),
+            slippage_pct_vs_mid=Decimal("0.1"),
+            levels_consumed=1,
+        )
+
+    monkeypatch.setattr(trading_bot_paper_orderbook, "simulate_depth_fill", fake_depth_fill)
+
     monkeypatch.setattr(
         trading_bot_signal_provider,
         "analyze_bot_symbol",
@@ -1632,26 +1652,6 @@ def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
         }),
     ))
     session.commit()
-    fake_book = SimpleNamespace(
-        mid=Decimal("100"), best_bid=Decimal("99.9"), best_ask=Decimal("100.1"),
-        spread_pct=Decimal("0.2"), observed_at=datetime(2026, 12, 18, tzinfo=timezone.utc),
-    )
-    monkeypatch.setattr(
-        trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook",
-        lambda ticker, depth=20: fake_book,
-    )
-
-    def fake_depth_fill(snapshot, *, side, quantity):
-        return SimpleNamespace(
-            complete=True,
-            filled_quantity=Decimal(str(quantity)),
-            average_price=Decimal("100.1") if side == "buy" else Decimal("99.9"),
-            slippage_pct_vs_mid=Decimal("0.1"),
-            levels_consumed=1,
-        )
-
-    monkeypatch.setattr(trading_bot_paper_orderbook, "simulate_depth_fill", fake_depth_fill)
-
     monkeypatch.setattr(trading_bot_signal_provider, "analyze_bot_symbol", lambda *args, **kwargs: {"candidates": []})
 
     response = client.post(
