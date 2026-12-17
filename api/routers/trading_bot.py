@@ -2559,12 +2559,17 @@ def preview_paper_position_size(
         costs = config.get("paper_execution_costs") if isinstance(config, dict) else None
         if not isinstance(settings, dict):
             raise HTTPException(status_code=409, detail="paper_risk_settings_required")
-        if (
-            not isinstance(costs, dict)
-            or costs.get("cost_source") != "user_estimate"
-            or costs.get("user_confirmed") is not True
-        ):
-            raise HTTPException(status_code=409, detail="paper_execution_cost_profile_required")
+        # Risk preview is read-only: allow a clearly labelled conservative
+        # estimate for legacy sessions that predate cost confirmation. Entry
+        # and auto-entry still require an explicitly confirmed cost profile.
+        if isinstance(costs, dict) and costs.get("cost_source") == "user_estimate" and costs.get("user_confirmed") is True:
+            fee_rate = costs.get("fee_rate", "0.0013")
+            slippage_rate = costs.get("exit_slippage_rate", "0.0005")
+            cost_assumptions_confirmed = True
+        else:
+            fee_rate = "0.0013"
+            slippage_rate = "0.0005"
+            cost_assumptions_confirmed = False
         from services.trading_bot_paper_entry import get_paper_open_position_totals
 
         _open_count, _trades_today, committed_margin = get_paper_open_position_totals(
@@ -2584,9 +2589,9 @@ def preview_paper_position_size(
             leverage=body.leverage,
             max_allowed_concurrent_positions=10 if user.is_admin else 5,
             max_allowed_daily_trades=20 if user.is_admin else 10,
-            fee_rate=costs.get("fee_rate", "0"),
-            entry_slippage_rate=costs.get("exit_slippage_rate", "0"),
-            exit_slippage_rate=costs.get("exit_slippage_rate", "0"),
+            fee_rate=fee_rate,
+            entry_slippage_rate=slippage_rate,
+            exit_slippage_rate=slippage_rate,
         )
     except PaperRiskError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
@@ -2596,6 +2601,12 @@ def preview_paper_position_size(
         "ok": True,
         "session_id": row.id,
         "preview": preview,
+        "cost_assumptions": {
+            "fee_rate_per_side": fee_rate,
+            "slippage_rate_per_side": slippage_rate,
+            "confirmed": cost_assumptions_confirmed,
+            "source": "saved_user_estimate" if cost_assumptions_confirmed else "conservative_default_estimate",
+        },
         "execution_authorized": False,
     }
 
