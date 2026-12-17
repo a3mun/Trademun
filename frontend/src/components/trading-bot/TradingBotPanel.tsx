@@ -2225,7 +2225,7 @@ export function TradingBotPanel() {
         <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-emerald-100">
           <span className="flex min-w-0 items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />{newOpportunityAlert}</span>
           <div className="flex shrink-0 items-center gap-2">
-            <Button type="button" onClick={() => document.getElementById(activeAccountMode === "main" ? "bot-main-opportunities" : "bot-opportunities")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="h-8 bg-emerald-500/15 px-3 text-xs text-emerald-100 hover:bg-emerald-500/25">مشاهده فرصت‌ها</Button>
+            <Button type="button" onClick={() => document.getElementById(newOpportunityAlert.includes("معاملات اصلی") ? "bot-main-opportunities" : "bot-opportunities")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="h-8 bg-emerald-500/15 px-3 text-xs text-emerald-100 hover:bg-emerald-500/25">مشاهده فرصت‌ها</Button>
             <Button type="button" variant="ghost" onClick={() => setNewOpportunityAlert(null)} className="h-8 px-2 text-xs text-slate-400">بستن</Button>
           </div>
         </div>
