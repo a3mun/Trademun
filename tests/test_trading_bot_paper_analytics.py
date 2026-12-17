@@ -49,6 +49,9 @@ def test_report_calculates_closed_trade_metrics_and_realized_drawdown():
     assert report["simulated_fill_fees"] == "0.3"
     assert report["simulated_fill_slippage"] == "0.05"
     assert report["scope"] == "paper_trading_only"
+    assert report["period_days"] == 30
+    assert report["period_start"] is None
+    assert report["period_end"] is None
     assert report["execution_authorized"] is False
 
 
