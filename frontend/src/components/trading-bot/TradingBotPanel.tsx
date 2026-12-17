@@ -897,7 +897,21 @@ export function TradingBotPanel() {
       const response = await fetch(`${API_URL}/trading-bot/main/settings`, {
         method: "PUT",
         headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify(mainSettingsDraft),
+        body: JSON.stringify({
+          allocation_usdt: mainSettingsDraft.allocation_usdt,
+          max_margin_per_trade_usdt: mainSettingsDraft.max_margin_per_trade_usdt,
+          risk_per_trade_pct: mainSettingsDraft.risk_per_trade_pct,
+          max_daily_loss_pct: mainSettingsDraft.max_daily_loss_pct,
+          max_concurrent_positions: mainSettingsDraft.max_concurrent_positions,
+          max_daily_trades: mainSettingsDraft.max_daily_trades,
+          max_leverage: mainSettingsDraft.max_leverage,
+          fee_rate: mainSettingsDraft.fee_rate,
+          slippage_rate: mainSettingsDraft.slippage_rate,
+          symbols: mainSettingsDraft.symbols,
+          timeframes: mainSettingsDraft.timeframes,
+          direction: mainSettingsDraft.direction,
+          manual_approval_required: true,
+        }),
         cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
