@@ -3662,7 +3662,7 @@ export function TradingBotPanel() {
             </div>
             <div data-bot-section="report" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <div><h4 id="bot-report" className="text-xs font-bold text-slate-200">گزارش عملکرد حساب دمو</h4><p className="mt-1 text-xs text-slate-400">خلاصه نتایج در این بخش؛ سوابق رویدادها و دفتر هزینه‌ها در نمای داشبورد قرار دارند.</p></div>
+                <div><h4 id="bot-report" className="text-xs font-bold text-slate-200">گزارش عملکرد حساب دمو</h4><p className="mt-1 text-xs text-slate-400">بازه گزارش: ۳۰ روز اخیر؛ سوابق رویدادها و دفتر هزینه‌ها در نمای داشبورد قرار دارند.</p></div>
                 {paperReportLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d6ad60]" />}
               </div>
               {paperReport ? (
