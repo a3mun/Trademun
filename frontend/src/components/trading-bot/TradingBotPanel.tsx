@@ -33,7 +33,7 @@ type Connection = {
   last_verified_at?: string | null;
 };
 
-type WalletTotalsUsdt = { margin_active_usdt: string | null; total_active_usdt: string | null; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
+type WalletTotalsUsdt = { spot_active_usdt?: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; spot_blocked_usdt?: string | null; margin_blocked_usdt?: string | null; spot_usdt_valuation_complete?: string; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
 type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
@@ -603,7 +603,7 @@ function errorText(detail: unknown): string {
     main_margin_wallet_unavailable: "اطلاعات کیف‌پول تعهدی دریافت نشد.",
     main_margin_usdt_balance_ambiguous: "موجودی تتر کیف‌پول تعهدی قابل تشخیص نیست.",
     main_margin_free_balance_unknown: "موجودی آزاد تتر مشخص نیست؛ پیش‌بررسی متوقف شد.",
-    main_positions_unavailable: "فهرست موقعیت‌های باز نوبیتکس کامل دریافت نشد.",
+    main_positions_unavailable: "فهرست موقعیت‌های باز حساب نوبیتکس کامل دریافت نشد.",
     main_position_collateral_unknown: "وجه تضمین یکی از موقعیت‌های باز مشخص نیست؛ برای جلوگیری از محاسبه اشتباه ادامه ندادیم.",
     main_open_orders_unknown: "تعداد سفارش‌های باز تعهدی مشخص نشد.",
     main_delegation_limit_unavailable: "سقف وکالت این بازار از نوبیتکس دریافت نشد.",
@@ -2280,16 +2280,35 @@ export function TradingBotPanel() {
             </div>
           )}
         </section>
+        <section data-bot-section="dashboard-nobitex-wallet" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-4" aria-labelledby="bot-dashboard-nobitex-wallet-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 id="bot-dashboard-nobitex-wallet-title" className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی فعال و مبالغ مسدودشده · فقط‌خواندنی · USDT</p></div>
+            <button type="button" onClick={() => void loadWallets()} disabled={!connection?.connected || walletLoading} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              {label:"موجودی فعال اسپات",value:walletTotalsUsdt?.spot_active_usdt},
+              {label:"موجودی فعال تعهدی",value:walletTotalsUsdt?.margin_active_usdt},
+              {label:"مسدود اسپات",value:walletTotalsUsdt?.spot_blocked_usdt},
+              {label:"مسدود تعهدی",value:walletTotalsUsdt?.margin_blocked_usdt},
+            ].map((item) => <div key={item.label} className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3">
+              <p className="text-[10px] text-slate-400">{item.label}</p>
+              <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{!connection?.connected || walletLoading || item.value == null ? "—" : displayAmount(item.value,3)} <span className="text-[9px] font-medium text-[#e2c17e]">USDT</span></p>
+            </div>)}
+          </div>
+          <p className="mt-2 text-[10px] leading-5 text-slate-500">مبالغ مسدودشده جزو موجودی آزاد نیستند. دارایی‌ها و موقعیت‌های این بخش متعلق به حساب نوبیتکس شما هستند و به‌عنوان عملکرد یا سرمایه تریدمون محاسبه نمی‌شوند.</p>
+        </section>
         <section data-bot-section="dashboard-activity" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-4" aria-labelledby="bot-dashboard-activity-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 id="bot-dashboard-activity-title" className="text-sm font-bold text-white">نوع فعالیت ربات</h3>
+              <h3 id="bot-dashboard-activity-title" className="text-sm font-bold text-white">نوع حساب و فعالیت ربات</h3>
               <p className="mt-1 text-xs text-slate-400">وضعیت فعلی حساب و شیوه ورود به موقعیت‌ها</p>
             </div>
             <button type="button" onClick={() => { setSettingsSubtab("general"); setActiveBotView("settings"); }} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
           </div>
           {activeAccountMode === "paper" ? <>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3"><p className="text-[10px] text-slate-400">نوع حساب فعال</p><p className="mt-1 text-xs font-bold text-[#e2c17e]">دمو · شبیه‌سازی</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">مدیریت موقعیت‌ها</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">Worker ورود خودکار</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
@@ -2297,7 +2316,8 @@ export function TradingBotPanel() {
             <p className="mt-2 text-[10px] leading-5 text-slate-500">در حالت دمو، تمام ورودها و خروج‌ها فقط در دفتر شبیه‌سازی ثبت می‌شوند و سفارش واقعی ارسال نمی‌شود.</p>
           </> : <>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">وضعیت حساب</p><p className="mt-1 text-xs font-bold text-white">اصلی · فقط‌خواندنی</p></div>
+              <div className="rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-3"><p className="text-[10px] text-slate-400">نوع حساب فعال</p><p className="mt-1 text-xs font-bold text-amber-100">اصلی · نوبیتکس</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">وضعیت حساب</p><p className="mt-1 text-xs font-bold text-white">فقط‌خواندنی</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">اجرای سفارش ربات</p><p className="mt-1 text-xs font-bold text-amber-200">غیرفعال</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">موقعیت‌های حساب</p><p className="mt-1 text-xs font-bold text-slate-300">فقط نمایش</p></div>
             </div>
@@ -2307,7 +2327,7 @@ export function TradingBotPanel() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h3 id="bot-recent-main-title" className="text-sm font-bold text-white">خلاصه معاملات اصلی</h3>
-              <p className="mt-0.5 text-[10px] text-slate-400">موجودی و موقعیت‌های واقعی نوبیتکس · فقط‌خواندنی</p>
+              <p className="mt-0.5 text-[10px] text-slate-400">موجودی و موقعیت‌های واقعی حساب نوبیتکس · خارج از معاملات ثبت‌شده تریدمون</p>
             </div>
             <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
           </div>
@@ -2321,7 +2341,7 @@ export function TradingBotPanel() {
               <p className="mt-1 font-mono text-sm font-bold text-white" dir="ltr">— USDT</p>
             </div>
           </div>
-          <p className="mt-2 text-[10px] leading-5 text-slate-500">این بخش فقط عملکرد معاملاتی منتسب به خود ربات را نشان می‌دهد. تا زمان فعال‌شدن مجاز اجرای واقعی و ثبت معاملات ربات، سود و زیان محاسبه نمی‌شود؛ موقعیت‌های دستی نوبیتکس در آمار ربات دخالت ندارند.</p>
+          <p className="mt-2 text-[10px] leading-5 text-slate-500">این بخش فقط عملکرد معاملاتی منتسب به خود ربات را نشان می‌دهد. موقعیت‌های نمایش‌داده‌شده در حساب نوبیتکس، موقعیت‌های خود صرافی و خارج از تریدمون هستند؛ در آمار سود و زیان ربات دخالت ندارند.</p>
           <div className="mt-3 rounded-xl border border-[#d6ad60]/15 bg-[#0b1822] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><h4 className="text-xs font-bold text-white">فرصت‌های حساب اصلی</h4><p className="mt-1 text-[10px] leading-5 text-slate-400">تحلیل مستقل از دمو؛ این مرحله فقط فرصت‌ها را رتبه‌بندی می‌کند و هنوز سفارش یا پیش‌مجوز معامله‌ای ایجاد نمی‌کند.</p></div>
@@ -2420,7 +2440,7 @@ export function TradingBotPanel() {
           
           {connection?.connected && walletTotalsUsdt?.usdt_valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
            <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز نوبیتکس <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
+             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز حساب نوبیتکس <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
             <div className="mt-3">
               {positionsLoaded && !positionsLoadError && sortedMainPositions.length ? (
                 <div className="space-y-2">
@@ -2574,6 +2594,7 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"][data-bot-settings-tab="general"] [data-bot-section="preferences"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"][data-bot-settings-tab="main"] [data-bot-section] { display: none !important; }
 
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="main"] #bot-view-content > :not([data-bot-section="main-settings"]) { display: none !important; }
         [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="general"] [data-bot-section] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section]:not([data-bot-section="paper-engine"]):not([data-bot-section="report"]):not([data-bot-section="cost-ledger"]):not([data-bot-section="events"]):not([data-bot-section="paper-positions"]) { display: none !important; }
          [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="paper-engine"] { display: block !important; }
@@ -2631,7 +2652,7 @@ export function TradingBotPanel() {
         </section>
       )}
       {activeBotView === "settings" && settingsSubtab === "main" && mainSettingsDraft && (
-        <section className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
+        <section data-bot-section="main-settings" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h3 className="text-sm font-bold text-white">تنظیمات مستقل معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">این موارد فقط برای حساب اصلی هستند و تنظیمات دمو را تغییر نمی‌دهند.</p></div>
             <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
@@ -2678,8 +2699,16 @@ export function TradingBotPanel() {
           <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
             <p className="text-xs font-bold text-slate-200">بازه‌های تحلیل</p>
             <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-300">
-              {["۱۵ دقیقه","۱ ساعت","روزانه"].map(tf => <label key={tf} className="flex items-center gap-2"><input type="checkbox" checked={mainSettingsDraft.timeframes.includes(tf)} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, timeframes:e.target.checked ? [...v.timeframes,tf] : v.timeframes.filter(x=>x!==tf)}) : v)} className="accent-[#d6ad60]"/>{tf}</label>)}
+              {["۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","روزانه"].map(tf => {
+                const selected = mainSettingsDraft.timeframes.includes(tf);
+                const limitReached = mainSettingsDraft.timeframes.length >= 3 && !selected;
+                return <label key={tf} className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-3 py-2 text-xs text-slate-300">
+                  <input type="checkbox" checked={selected} disabled={limitReached} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, timeframes:e.target.checked ? (v.timeframes.length < 3 ? [...v.timeframes,tf] : v.timeframes) : v.timeframes.filter(x=>x!==tf)}) : v)} className="accent-[#d6ad60]"/>
+                  {tf}
+                </label>;
+              })}
             </div>
+            <p className="mt-2 text-[10px] text-slate-400">حداکثر 3 بازه زمانی قابل انتخاب است · انتخاب فعلی: <bdi dir="ltr" className="font-mono text-[#e2c17e]">{mainSettingsDraft.timeframes.length}/3</bdi></p>
             {!mainSettingsDraft.timeframes.length ? <p className="mt-2 text-[10px] text-amber-300">حداقل یک بازه تحلیل را انتخاب کنید.</p> : null}
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -2767,7 +2796,7 @@ export function TradingBotPanel() {
             {[
               { label: "ارزش کل دارایی فعال", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
               { label: "موجودی کیف‌پول تعهدی", value: walletTotalsUsdt?.margin_active_usdt, suffix: "USDT" },
-              { label: "موقعیت‌های باز نوبیتکس", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "موقعیت" },
+              { label: "موقعیت‌های باز حساب نوبیتکس", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "موقعیت" },
             ].map((item) => (
               <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
                 <p className="truncate text-[10px] text-slate-400">{item.label}</p>
@@ -2782,7 +2811,7 @@ export function TradingBotPanel() {
 
           <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h4 className="text-xs font-bold text-white">موقعیت‌های باز نوبیتکس</h4>
+              <h4 className="text-xs font-bold text-white">موقعیت‌های باز حساب نوبیتکس</h4>
               <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
             </div>
             {!connection?.connected ? (
