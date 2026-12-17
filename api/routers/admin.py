@@ -2544,7 +2544,7 @@ def _safe_bot_diagnostic_value(value, *, depth: int = 0):
         for key, item in list(value.items())[:80]:
             name = str(key)
             lowered = name.lower()
-            if any(part in lowered for part in ("secret", "token", "password", "private_key", "credential", "api_key")):
+            if any(part in lowered for part in ("secret", "token", "password", "private_key", "credential", "api_key", "user_id")):
                 continue
             cleaned[name[:80]] = _safe_bot_diagnostic_value(item, depth=depth + 1)
         return cleaned
@@ -2780,7 +2780,7 @@ def get_trading_bot_diagnostics(
     }
     for user_id, item in per_user.items():
         item["user_number"] = user_number_by_id.get(int(user_id), "ثبت‌نشده")
-    user_summaries = sorted(per_user.values(), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
+    user_summaries = sorted(({key: value for key, value in item.items() if key != "user_id"} for item in per_user.values()), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
 
     event_rows = []
     for row in events:
@@ -2792,7 +2792,6 @@ def get_trading_bot_diagnostics(
             "event_id": row.id,
             "event_key": row.event_key,
             "event_type": row.event_type,
-            "user_id": row.user_id,
             "user_number": user_number_by_id.get(int(row.user_id), "ثبت‌نشده"),
             "session_id": row.session_id,
             "position_id": row.position_id,
@@ -2813,7 +2812,6 @@ def get_trading_bot_diagnostics(
                     safe_config[key] = _safe_bot_diagnostic_value(config[key])
         session_rows.append({
             "session_id": row.id,
-            "user_id": row.user_id,
             "user_number": user_number_by_id.get(int(row.user_id), "ثبت‌نشده"),
             "provider": row.provider,
             "status": row.status,
@@ -2828,7 +2826,6 @@ def get_trading_bot_diagnostics(
 
     closed_position_rows = [{
         "position_id": row.id,
-        "user_id": row.user_id,
         "session_id": row.session_id,
         "symbol": row.symbol,
         "timeframe": row.timeframe,
@@ -2843,7 +2840,6 @@ def get_trading_bot_diagnostics(
 
     fill_rows = [{
         "fill_id": row.id,
-        "user_id": row.user_id,
         "session_id": row.session_id,
         "position_id": row.position_id,
         "reason": row.reason,
@@ -2856,7 +2852,6 @@ def get_trading_bot_diagnostics(
 
     position_rows = [{
         "position_id": row.id,
-        "user_id": row.user_id,
         "session_id": row.session_id,
         "symbol": row.symbol,
         "timeframe": row.timeframe,
@@ -2909,7 +2904,7 @@ def get_trading_bot_diagnostics(
             "credentials_included": False,
             "personal_contact_data_included": True,
             "user_numbers_included": True,
-            "user_ids_included": True,
+            "user_ids_included": False,
             "payloads_redacted": True,
         },
     }
