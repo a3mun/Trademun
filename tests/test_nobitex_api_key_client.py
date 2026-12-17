@@ -97,6 +97,14 @@ def test_read_client_fetches_public_margin_market_metadata_without_key_signature
     assert "Nobitex-Key" not in kwargs["headers"]
     assert kwargs["headers"]["User-Agent"] == "TraderBot/Trademun"
 
+
+def test_api_key_permission_denied_has_actionable_error_code(key_material):
+    session = FakeSession(Response({"detail": "Permission denied."}, status_code=401))
+    client = make_client(key_material, session)
+
+    with pytest.raises(NobitexApiKeyError, match="nobitex_api_key_permission_denied"):
+        client.get_profile()
+
 def test_read_client_rejects_order_and_transfer_paths_locally(key_material):
     client = make_client(key_material, FakeSession())
     with pytest.raises(NobitexApiKeyError, match="endpoint_not_allowed"):
