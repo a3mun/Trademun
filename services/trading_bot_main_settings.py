@@ -82,7 +82,7 @@ def normalize_main_trading_settings(
         if not re.fullmatch(r"[A-Z0-9]{4,24}", symbol) or symbol in normalized_symbols:
             raise MainTradingSettingsError("invalid_main_symbols")
         normalized_symbols.append(symbol)
-    if not isinstance(timeframes, list) or not 1 <= len(timeframes) <= 6:
+    if not isinstance(timeframes, list) or not 1 <= len(timeframes) <= 3:
         raise MainTradingSettingsError("invalid_main_timeframes")
     normalized_timeframes = []
     for value in timeframes:
