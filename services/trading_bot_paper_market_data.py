@@ -84,10 +84,10 @@ def get_closed_nobitex_candles_since(
     max_stale_intervals: int = 2,
     max_candles: int = 100,
 ) -> list[ClosedMarketCandle]:
-    """Return every consecutive closed Nobitex candle after a persisted watermark.
+    """Return a bounded oldest-first batch of consecutive closed Nobitex candles.
 
-    The newest candle must still be fresh. Missing bars or an oversized backlog
-    fail closed rather than silently skipping a stop/target event.
+    The complete range is validated for freshness and gaps before the oldest
+    batch is returned. Remaining candles are processed on subsequent cycles.
     """
     if not isinstance(since, datetime) or since.tzinfo is None or since.utcoffset() is None:
         raise PaperMarketDataError("timezone_aware_watermark_required")
@@ -244,9 +244,10 @@ def get_closed_nobitex_candles_since(
                     "symbol": market,
                 },
             )
-    if len(candles) > max_candles:
-        raise PaperMarketDataError("paper_market_data_catchup_limit_exceeded")
-    return candles
+    # Process long backlogs in bounded oldest-first batches. The entire
+    # range above has already been checked for gaps and a fresh tail, so this
+    # does not skip a candle; the persisted watermark resumes the next batch.
+    return candles[:max_candles]
 
 
 def get_latest_closed_nobitex_candle(
