@@ -2626,11 +2626,8 @@ def update_paper_auto_entry(
                 raise HTTPException(status_code=503, detail="paper_auto_entry_worker_not_enabled")
             if config.get("paper_kill_switch_active") is True:
                 raise HTTPException(status_code=409, detail="paper_kill_switch_active")
-            connection = credential_status(
-                get_nobitex_credential(session, user_id=user.id)
-            )
-            if connection.get("connected") is not True or "READ" not in connection.get("permissions", []):
-                raise HTTPException(status_code=409, detail="nobitex_read_connection_required")
+            # Paper entries use public Nobitex candles, market status and order-book depth.
+            # A private READ credential is only needed for wallet/account views, not simulation.
             config["paper_execution_costs"] = normalized_costs
             config["opportunity_preferences"] = preferences
         config["paper_auto_entry_enabled"] = body.active is True
