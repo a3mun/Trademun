@@ -94,6 +94,7 @@ type MainTradingSettings = {
   timeframes: string[];
   direction: "long" | "short" | "both";
   analysis_risk_profile: "conservative" | "aggressive";
+  move_stop_to_breakeven_after_tp1: boolean;
   manual_approval_required: true;
   live_orders_enabled: false;
   withdrawals_enabled: false;
@@ -931,6 +932,7 @@ export function TradingBotPanel() {
           timeframes: mainSettingsDraft.timeframes,
           direction: mainSettingsDraft.direction,
           analysis_risk_profile: mainSettingsDraft.analysis_risk_profile,
+          move_stop_to_breakeven_after_tp1: mainSettingsDraft.move_stop_to_breakeven_after_tp1,
           manual_approval_required: true,
         }),
         cache: "no-store",
@@ -2618,6 +2620,10 @@ export function TradingBotPanel() {
               <select value={mainSettingsDraft.analysis_risk_profile} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, analysis_risk_profile:e.target.value as MainTradingSettings["analysis_risk_profile"]}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="conservative">سوئینگ محتاطانه</option><option value="aggressive">سوئینگ جسورانه</option></select>
             </label>
           </div>
+          <label className="mt-4 flex items-start gap-2 rounded-lg border border-white/[0.07] bg-[#101d2a] p-3 text-xs leading-5 text-slate-300">
+            <input type="checkbox" checked={mainSettingsDraft.move_stop_to_breakeven_after_tp1} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, move_stop_to_breakeven_after_tp1:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/>
+            <span>پس از رسیدن قیمت به هدف اول، حد ضرر با احتساب کارمزد و لغزش به نقطه سربه‌سر منتقل شود.</span>
+          </label>
           <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
             <p className="text-xs font-bold text-slate-200">بازه‌های تحلیل</p>
             <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-300">
