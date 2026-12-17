@@ -444,7 +444,7 @@ def create_internal_wallet_transfer(
     ).first()
     if raced_existing is not None:
         if (
-            raced_existing.currency != "usdt"
+            raced_existing.currency != normalized_currency
             or raced_existing.amount != normalized_amount
             or raced_existing.source_wallet != body.source_wallet
             or raced_existing.destination_wallet != body.destination_wallet
