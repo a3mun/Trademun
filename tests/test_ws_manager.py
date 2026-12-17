@@ -36,3 +36,34 @@ def test_connection_serializes_concurrent_websocket_sends():
         assert len(websocket.messages) == 8
 
     asyncio.run(exercise())
+
+def test_manager_shutdown_cancels_and_awaits_shared_loops():
+    from services import ws_manager as ws_manager_module
+
+    async def exercise():
+        manager = ws_manager_module.WSManager()
+        stopped = []
+
+        async def hold():
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                stopped.append(True)
+                raise
+
+        quote_task = asyncio.create_task(hold())
+        orderbook_task = asyncio.create_task(hold())
+        ws_manager_module._shared_quote_loop_task = quote_task
+        ws_manager_module._shared_orderbook_loop_task = orderbook_task
+        manager._loop_started = True
+
+        await manager.shutdown()
+
+        assert quote_task.done()
+        assert orderbook_task.done()
+        assert len(stopped) == 2
+        assert ws_manager_module._shared_quote_loop_task is None
+        assert ws_manager_module._shared_orderbook_loop_task is None
+        assert manager._loop_started is False
+
+    asyncio.run(exercise())
