@@ -43,8 +43,12 @@ def build_main_account_preflight(
         raise MainAccountPreflightError("main_symbol_not_selected")
     if settings.get("direction") not in {"both", direction}:
         raise MainAccountPreflightError("main_direction_not_selected")
+    if market.get("market_active") is None:
+        raise MainAccountPreflightError("main_market_status_unknown")
     if market.get("market_active") is not True:
         raise MainAccountPreflightError("main_market_inactive")
+    if market.get("pool_status") == "inactive":
+        raise MainAccountPreflightError("main_liquidity_pool_inactive")
     if market.get("buy_enabled" if side == "buy" else "sell_enabled") is not True:
         raise MainAccountPreflightError("main_market_side_disabled")
 
@@ -59,6 +63,8 @@ def build_main_account_preflight(
     if requested_leverage > market_leverage:
         raise MainAccountPreflightError("requested_leverage_exceeds_market_limit")
 
+    if margin_wallet_payload.get("status") != "ok":
+        raise MainAccountPreflightError("main_margin_wallet_status_unknown")
     wallets = margin_wallet_payload.get("wallets")
     if not isinstance(wallets, list):
         raise MainAccountPreflightError("main_margin_wallet_unavailable")
@@ -72,6 +78,10 @@ def build_main_account_preflight(
     if free_margin < 0:
         raise MainAccountPreflightError("main_margin_free_balance_invalid")
 
+    if positions_payload.get("status") != "ok":
+        raise MainAccountPreflightError("main_positions_status_unknown")
+    if positions_payload.get("hasNext") is True:
+        raise MainAccountPreflightError("main_positions_incomplete")
     positions = positions_payload.get("positions")
     if not isinstance(positions, list):
         raise MainAccountPreflightError("main_positions_unavailable")
@@ -91,6 +101,8 @@ def build_main_account_preflight(
     if isinstance(open_margin_orders, bool) or open_orders < 0 or str(open_orders) != str(open_margin_orders):
         raise MainAccountPreflightError("main_open_orders_invalid")
 
+    if delegation_payload.get("status") != "ok":
+        raise MainAccountPreflightError("main_delegation_status_unknown")
     limits = delegation_payload.get("limits")
     side_limits = limits.get(side) if isinstance(limits, dict) else None
     if not isinstance(side_limits, list):
@@ -147,12 +159,15 @@ def build_main_account_preflight(
         "delegation_limit": format(delegation_limit, "f"),
         "delegation_limit_unit": "USDT" if side == "buy" else base_currency,
         "checks": checks,
-        "ready_for_manual_review": ready,
+        "account_preflight_passed": ready,
+        "ready_for_manual_review": False,
+        "order_book_checked": False,
+        "final_risk_checked": False,
         "execution_authorized": False,
         "live_order_submitted": False,
         "funds_reserved": False,
         "note": (
             "این نتیجه فقط پیش‌بررسی حساب است؛ برای محاسبه حجم نهایی، قیمت و عمق سفارش "
-            "باید تازه‌سازی شود و پیش از هر سفارش تأیید دستی جداگانه لازم است."
+            "باید تازه‌سازی شود؛ این کنترل هنوز عمق بازار و ریسک نهایی را نمی‌سنجد و مجوز سفارش نیست."
         ),
     }
