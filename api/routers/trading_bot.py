@@ -572,6 +572,7 @@ def get_main_opportunities(
         annotated = {
             **candidate,
             "market_side_enabled": side_enabled,
+            "market_max_leverage": market.get("max_leverage"),
             "account_preflight_required": True,
             "execution_authorized": False,
         }
@@ -594,6 +595,7 @@ def get_main_opportunities(
             "direction_filter": main_config["direction"],
             "risk_profile": main_config["analysis_risk_profile"],
             "strategy": "swing",
+            "max_leverage": main_config["max_leverage"],
         },
         "ranked_candidates": ranked_candidates,
         "blocked_candidates": blocked_candidates,
