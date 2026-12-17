@@ -786,7 +786,13 @@ def preview_main_account_risk(
         reference_entry = Decimal(str(candidate["price"]))
         configured_slippage = Decimal(main_config["slippage_rate"])
         effective_entry_slippage = configured_slippage
-        depth_quantity_cap = None
+        visible_levels = orderbook.asks if entry_order_side == "buy" else orderbook.bids
+        visible_depth_quantity = sum((level[1] for level in visible_levels), Decimal("0"))
+        # Never size against 100% of displayed liquidity; cap planned size at
+        # 20% of the visible side to leave room for cancellations and competition.
+        depth_quantity_cap = visible_depth_quantity * Decimal("0.20")
+        if depth_quantity_cap <= 0:
+            raise MainTradingRiskError("main_orderbook_depth_insufficient")
         risk_preview = None
         depth_fill = None
 
@@ -819,10 +825,9 @@ def preview_main_account_risk(
             if not depth_fill.complete:
                 if depth_fill.filled_quantity <= 0:
                     raise MainTradingRiskError("main_orderbook_depth_insufficient")
-                depth_quantity_cap = (
-                    depth_fill.filled_quantity
-                    if depth_quantity_cap is None
-                    else min(depth_quantity_cap, depth_fill.filled_quantity)
+                depth_quantity_cap = min(
+                    depth_quantity_cap,
+                    depth_fill.filled_quantity * Decimal("0.80"),
                 )
                 continue
 
@@ -869,7 +874,9 @@ def preview_main_account_risk(
             "orderbook_best_ask": format(orderbook.best_ask, "f"),
             "orderbook_spread_pct": format(orderbook.spread_pct, "f"),
             "orderbook_observed_at": orderbook.observed_at.isoformat(),
-            "depth_limited": depth_quantity_cap is not None,
+            "depth_limited": Decimal(risk_preview["quantity"]) >= depth_quantity_cap,
+            "visible_depth_quantity": format(visible_depth_quantity, "f"),
+            "max_visible_depth_utilization_pct": "20",
             "final_risk_checked": False,
             "ready_for_manual_review": False,
         })
