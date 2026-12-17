@@ -2688,6 +2688,7 @@ def get_trading_bot_diagnostics(
             "cost_events_in_window": int(cost_event_count or 0),
             "worker_errors": sum(int(count) for event_type, count in event_counts if event_type == "worker_error"),
             "worker_blocked": sum(int(count) for event_type, count in event_counts if event_type == "worker_blocked"),
+            "entry_rejections": sum(int(count) for event_type, count in event_counts if event_type == "paper_entry_rejected"),
             "events_by_type": {str(event_type): int(count) for event_type, count in event_counts},
         },
         "sessions": session_rows,
