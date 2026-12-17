@@ -93,6 +93,7 @@ type MainTradingSettings = {
   symbols: string[];
   timeframes: string[];
   direction: "long" | "short" | "both";
+  analysis_risk_profile: "conservative" | "aggressive";
   manual_approval_required: true;
   live_orders_enabled: false;
   withdrawals_enabled: false;
@@ -910,6 +911,7 @@ export function TradingBotPanel() {
           symbols: mainSettingsDraft.symbols,
           timeframes: mainSettingsDraft.timeframes,
           direction: mainSettingsDraft.direction,
+          analysis_risk_profile: mainSettingsDraft.analysis_risk_profile,
           manual_approval_required: true,
         }),
         cache: "no-store",
@@ -2577,6 +2579,9 @@ export function TradingBotPanel() {
             <label className="text-xs text-slate-400">نمادهای مجاز (با ویرگول جدا کنید)<Input value={mainSettingsDraft.symbols.join(", ")} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, symbols:e.target.value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"/></label>
             <label className="text-xs text-slate-400">جهت مجاز
               <select value={mainSettingsDraft.direction} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, direction:e.target.value as MainTradingSettings["direction"]}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="both">خرید و فروش</option><option value="long">فقط خرید</option><option value="short">فقط فروش</option></select>
+            </label>
+            <label className="text-xs text-slate-400">پروفایل تحلیل سوئینگ
+              <select value={mainSettingsDraft.analysis_risk_profile} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, analysis_risk_profile:e.target.value as MainTradingSettings["analysis_risk_profile"]}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="conservative">سوئینگ محتاطانه</option><option value="aggressive">سوئینگ جسورانه</option></select>
             </label>
           </div>
           <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
