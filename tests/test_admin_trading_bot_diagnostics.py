@@ -52,7 +52,14 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
         timeframe="15m",
         side="long",
         status="open",
-        state_json="{}",
+        state_json=json.dumps({
+            "entry_price": "50000",
+            "stop_loss": "49000",
+            "take_profits": [["52000", "1"]],
+            "leverage": "3",
+            "cost_profile_snapshot": {"fee_rate": "0.0013", "exit_slippage_rate": "0.0005"},
+            "private_key": "must-not-appear",
+        }),
         realized_pnl="0",
         unrealized_pnl="-3",
         net_equity_pnl="-3",
@@ -126,6 +133,9 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["user_summaries"][0]["closed_positions"] == 1
     assert report["user_summaries"][0]["fills"] == 1
     assert report["recent_closed_positions"][0]["symbol"] == "ETHUSDT"
+    assert report["open_positions"][0]["state"]["entry_price"] == "50000"
+    assert report["open_positions"][0]["state"]["cost_profile_snapshot"]["fee_rate"] == "0.0013"
+    assert "private_key" not in report["open_positions"][0]["state"]
     assert report["fills"][0]["reason"] == "tp1"
     assert report["sessions"][0]["config"]["risk_settings"]["max_daily_trades"] == 10
     assert report["events"][0]["payload"]["error_code"] == "market_candle_unavailable"
