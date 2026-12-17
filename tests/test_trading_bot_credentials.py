@@ -111,22 +111,38 @@ def test_failed_remote_verification_never_persists_credential(db_session, master
 
 
 @pytest.mark.parametrize(
-    "permissions,expected",
+    "permissions",
     [
-        (["WALLET_TRANSFER"], "read_permission_required"),
-        (["READ", "TRADE"], "unsupported_permission_requested"),
-        (["READ", "WITHDRAW"], "unsupported_permission_requested"),
-        (["READ", "WALLET_TRANSFER"], "unsupported_permission_requested"),
+        ["READ", "TRADE"],
+        ["READ", "WITHDRAW"],
+        ["READ", "DEPOSIT"],
+        ["READ", "OTP", "ADDRESS_BOOK"],
+        ["READ", "WALLET_TRANSFER"],
+        ["READ", "TRADE", "WALLET_TRANSFER"],
     ],
 )
-def test_only_read_and_optional_wallet_transfer_scopes_are_accepted(
-    db_session, master_key, permissions, expected
+def test_registration_preserves_nobitex_granted_permission_scopes(
+    db_session, master_key, permissions
 ):
     secret = base64.urlsafe_b64encode(b"c" * 32).decode("ascii").rstrip("=")
-    with pytest.raises(TradingBotCredentialError, match=expected):
+    result = register_nobitex_credential(
+        db_session, user_id=101, public_key="public-key-valid",
+        private_key=secret, permissions=permissions,
+        client_factory=FakeNobitexClient,
+    )
+    assert result["permissions"] == sorted(permissions)
+    client = build_nobitex_client_for_user(
+        db_session, user_id=101, client_factory=FakeNobitexClient
+    )
+    assert client.permissions == tuple(sorted(permissions))
+
+
+def test_registration_requires_read_scope(db_session, master_key):
+    secret = base64.urlsafe_b64encode(b"c" * 32).decode("ascii").rstrip("=")
+    with pytest.raises(TradingBotCredentialError, match="read_permission_required"):
         register_nobitex_credential(
             db_session, user_id=101, public_key="public-key-valid",
-            private_key=secret, permissions=permissions,
+            private_key=secret, permissions=["TRADE"],
             client_factory=FakeNobitexClient,
         )
     assert get_nobitex_credential(db_session, user_id=101) is None
