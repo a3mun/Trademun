@@ -261,11 +261,6 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
             "spot_usdt": "12.5", "margin_usdt": "12.5", "total_usdt": "25",
             "spot_active_usdt": "12.5", "margin_active_usdt": "12.5", "total_active_usdt": "25",
             "spot_blocked_usdt": "1.25", "margin_blocked_usdt": "1.25", "total_blocked_usdt": "2.5",
-            "total_active_usdt": "25",
-            "spot_active_usdt": "12.5",
-            "margin_active_usdt": "12.5",
-            "spot_blocked_usdt": "1.25",
-            "margin_blocked_usdt": "1.25",
             "spot_usdt_valuation_complete": "true",
             "margin_usdt_valuation_complete": "true",
             "usdt_valuation_complete": "true",
@@ -1074,6 +1069,24 @@ def test_main_settings_calculates_wallet_percentage_on_server(monkeypatch):
     assert settings["wallet_active_balance_usdt"] == "800"
     assert settings["allocation_usdt"] == "200.0000"
     assert settings["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
+def test_main_settings_rejects_invalid_wallet_percentage_before_wallet_read(monkeypatch):
+    mock_required_margin_markets(monkeypatch)
+    client, session, engine, user = build_test_client(monkeypatch)
+    payload = {
+        "allocation_mode": "wallet_pct",
+        "wallet_percentage": "100.1",
+        "max_margin_per_trade_usdt": "100",
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "manual_approval_required": True,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "wallet_percentage_out_of_range"
     session.close()
     engine.dispose()
 
