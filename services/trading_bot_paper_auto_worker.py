@@ -191,6 +191,18 @@ def process_paper_auto_entries(
                 continue
             execution_risk_profile = str(risk.get("risk_profile") or "conservative").lower()
             preferences = config.get("opportunity_preferences")
+            legacy_default_timeframes = ["۳۰ دقیقه", "۱ ساعت", "روزانه"]
+            if isinstance(preferences, dict) and preferences.get("timeframes") == legacy_default_timeframes:
+                preferences = {**preferences, "timeframes": list(_DEFAULT_TIMEFRAMES)}
+                config["opportunity_preferences"] = preferences
+                row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
+                row.updated_at = current
+                db.add(row)
+                db.commit()
+                logger.info(
+                    "[PaperAutoEntry] Migrated legacy scanner timeframes (session_id=%s)",
+                    row.id,
+                )
             # Discovery is always Aggressive + Swing + Futures. Execution risk
             # remains in risk_settings and is applied only by the paper risk engine.
             analysis_profile = "aggressive"
