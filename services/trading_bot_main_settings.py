@@ -47,7 +47,7 @@ def normalize_main_trading_settings(
 
     if margin > allocation:
         raise MainTradingSettingsError("main_margin_exceeds_allocation")
-    if not Decimal("0.1") <= risk <= Decimal("2"):
+    if not Decimal("0.1") <= risk <= Decimal("10"):
         raise MainTradingSettingsError("main_risk_per_trade_out_of_range")
     if not Decimal("0.5") <= daily_loss <= Decimal("10"):
         raise MainTradingSettingsError("main_daily_loss_out_of_range")
