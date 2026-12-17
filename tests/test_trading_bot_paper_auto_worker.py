@@ -664,7 +664,7 @@ def test_auto_worker_caps_aggregate_analysis_workload_per_cycle(auto_db, monkeyp
 
 
 
-def test_auto_worker_continues_after_candidate_direction_changes(auto_db, monkeypatch):
+def test_auto_worker_continues_after_candidate_specific_block(auto_db, monkeypatch):
     import services.trading_bot_paper_auto_worker as worker
     from services.trading_bot_paper_entry import PaperEntryError
     from api.models import TradingBotPaperEvent
@@ -746,7 +746,7 @@ def test_auto_worker_continues_after_candidate_direction_changes(auto_db, monkey
             "direction": "long",
             "analysis_profile": "aggressive",
             "outcome": "blocked",
-            "reason": "paper_candidate_direction_changed:expected=long:actual=short",
+            "reason": "market_side_not_verified",
         },
         {
             "market_symbol": "ETHUSDT",
