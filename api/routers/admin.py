@@ -44,6 +44,11 @@ from api.models import (
     User,
     Subscription,
     PaymentRequest,
+    TradingBotPaperSession,
+    TradingBotPaperPosition,
+    TradingBotPaperEvent,
+    TradingBotPaperFill,
+    TradingBotPaperCostEvent,
     Ticket,
     TicketMessage,
     RefundRequest,
@@ -2525,6 +2530,177 @@ async def update_trading_bot_sales_status(
     session.add(row)
     session.commit()
     return {"ok": True, "enabled": body.enabled}
+
+
+
+
+def _safe_bot_diagnostic_value(value, *, depth: int = 0):
+    """Bound and redact event payloads before exposing admin diagnostic exports."""
+    if depth > 5:
+        return "[depth-limited]"
+    if isinstance(value, dict):
+        cleaned = {}
+        for key, item in list(value.items())[:80]:
+            name = str(key)
+            lowered = name.lower()
+            if any(part in lowered for part in ("secret", "token", "password", "private_key", "credential", "api_key")):
+                continue
+            cleaned[name[:80]] = _safe_bot_diagnostic_value(item, depth=depth + 1)
+        return cleaned
+    if isinstance(value, list):
+        return [_safe_bot_diagnostic_value(item, depth=depth + 1) for item in value[:100]]
+    if isinstance(value, str):
+        return value[:1000]
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return str(value)[:300]
+
+
+@router.get("/trading-bot/diagnostics")
+def get_trading_bot_diagnostics(
+    hours: int = 24,
+    limit: int = 200,
+    _admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Return a bounded, secret-redacted, AI-friendly operational report for paper bot."""
+    hours = max(1, min(int(hours), 168))
+    limit = max(10, min(int(limit), 500))
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(hours=hours)
+
+    sessions = session.exec(
+        select(TradingBotPaperSession)
+        .where(
+            (TradingBotPaperSession.status == "active")
+            | (TradingBotPaperSession.updated_at >= since)
+        )
+        .order_by(TradingBotPaperSession.updated_at.desc())
+        .limit(limit)
+    ).all()
+    session_ids = [row.id for row in sessions if row.id is not None]
+    user_ids = sorted({row.user_id for row in sessions})
+    events = session.exec(
+        select(TradingBotPaperEvent)
+        .where(TradingBotPaperEvent.created_at >= since)
+        .order_by(TradingBotPaperEvent.created_at.desc())
+        .limit(limit)
+    ).all()
+    positions = session.exec(
+        select(TradingBotPaperPosition)
+        .where(TradingBotPaperPosition.status == "open")
+        .order_by(TradingBotPaperPosition.updated_at.desc())
+        .limit(limit)
+    ).all()
+
+    event_counts = session.exec(
+        select(TradingBotPaperEvent.event_type, func.count(TradingBotPaperEvent.id))
+        .where(TradingBotPaperEvent.created_at >= since)
+        .group_by(TradingBotPaperEvent.event_type)
+    ).all()
+    fill_count = session.exec(
+        select(func.count(TradingBotPaperFill.id))
+        .where(TradingBotPaperFill.created_at >= since)
+    ).one()
+    cost_event_count = session.exec(
+        select(func.count(TradingBotPaperCostEvent.id))
+        .where(TradingBotPaperCostEvent.created_at >= since)
+    ).one()
+
+    active_session_count = session.exec(
+        select(func.count(TradingBotPaperSession.id))
+        .where(TradingBotPaperSession.status == "active")
+    ).one()
+    open_position_count = session.exec(
+        select(func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "open")
+    ).one()
+
+    event_rows = []
+    for row in events:
+        try:
+            payload = json.loads(row.payload_json or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            payload = {"payload_parse_error": True}
+        event_rows.append({
+            "event_id": row.id,
+            "event_key": row.event_key,
+            "event_type": row.event_type,
+            "user_id": row.user_id,
+            "session_id": row.session_id,
+            "position_id": row.position_id,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "payload": _safe_bot_diagnostic_value(payload),
+        })
+
+    session_rows = []
+    for row in sessions:
+        try:
+            config = json.loads(row.config_json or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            config = {}
+        safe_config = {}
+        if isinstance(config, dict):
+            for key in ("risk_settings", "opportunity_preferences", "paper_execution_costs", "paper_auto_entry_enabled", "mode", "selected_account_mode"):
+                if key in config:
+                    safe_config[key] = _safe_bot_diagnostic_value(config[key])
+        session_rows.append({
+            "session_id": row.id,
+            "user_id": row.user_id,
+            "provider": row.provider,
+            "status": row.status,
+            "initial_equity": row.initial_equity,
+            "current_equity": row.current_equity,
+            "realized_pnl": row.realized_pnl,
+            "unrealized_pnl": row.unrealized_pnl,
+            "started_at": row.started_at.isoformat() if row.started_at else None,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            "config": safe_config,
+        })
+
+    position_rows = [{
+        "position_id": row.id,
+        "user_id": row.user_id,
+        "session_id": row.session_id,
+        "symbol": row.symbol,
+        "timeframe": row.timeframe,
+        "side": row.side,
+        "status": row.status,
+        "realized_pnl": row.realized_pnl,
+        "unrealized_pnl": row.unrealized_pnl,
+        "net_equity_pnl": row.net_equity_pnl,
+        "opened_at": row.opened_at.isoformat() if row.opened_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    } for row in positions]
+
+    return {
+        "ok": True,
+        "diagnostic_schema_version": 1,
+        "generated_at": now.isoformat(),
+        "window_hours": hours,
+        "truncated": len(events) >= limit or len(sessions) >= limit,
+        "summary": {
+            "active_sessions": int(active_session_count or 0),
+            "open_positions": int(open_position_count or 0),
+            "users_in_recent_sessions": len(user_ids),
+            "events_in_window_returned": len(event_rows),
+            "fills_in_window": int(fill_count or 0),
+            "cost_events_in_window": int(cost_event_count or 0),
+            "worker_errors": sum(int(count) for event_type, count in event_counts if event_type == "worker_error"),
+            "worker_blocked": sum(int(count) for event_type, count in event_counts if event_type == "worker_blocked"),
+            "events_by_type": {str(event_type): int(count) for event_type, count in event_counts},
+        },
+        "sessions": session_rows,
+        "open_positions": position_rows,
+        "events": event_rows,
+        "security": {
+            "live_orders_enabled": False,
+            "withdrawals_enabled": False,
+            "credentials_included": False,
+            "personal_contact_data_included": False,
+            "payloads_redacted": True,
+        },
+    }
 
 
 @router.delete("/site-stats/override/{key}")
