@@ -162,6 +162,10 @@ def test_background_scanner_counts_long_and_short_candidates_separately(scanner_
     import services.trading_bot_background_scanner as scanner
 
     short_candidate = {**_candidate(), "direction": "short", "analysis_fingerprint": "stable-btc-15m-short"}
+    monkeypatch.setattr(scanner, "available_nobitex_margin_symbols", lambda _: [{
+        "symbol": "BTCUSDT", "ticker": "BTC-USD", "buy_enabled": False,
+        "sell_enabled": True, "max_leverage": "5",
+    }])
     monkeypatch.setattr(scanner, "analyze_bot_symbol", lambda *args, **kwargs: {
         "candidates": [_candidate(), short_candidate],
         "rejected": [],
@@ -183,6 +187,8 @@ def test_background_scanner_counts_long_and_short_candidates_separately(scanner_
     ).one()
     payload = json.loads(scan.payload_json)
     assert payload["ranked_direction_counts"] == {"long": 1, "short": 1, "other": 0}
+    assert payload["market_side_blocked_count"] == 1
+    assert payload["market_side_blocked_direction_counts"] == {"long": 1, "short": 0}
 
 def test_background_scanner_is_tenant_scoped_and_batch_bounded(scanner_db, monkeypatch):
     _mock_analysis(monkeypatch)
