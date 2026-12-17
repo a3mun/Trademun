@@ -2814,6 +2814,7 @@ export function TradingBotPanel() {
               <h4 className="text-xs font-bold text-white">موقعیت‌های باز حساب نوبیتکس</h4>
               <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
             </div>
+            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها در خود نوبیتکس ثبت شده‌اند، نه توسط تریدمون؛ فقط برای اطلاع نمایش داده می‌شوند و در سود و زیان ربات محاسبه نمی‌شوند.</p>
             {!connection?.connected ? (
               <p className="rounded-lg bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-400">برای مشاهده موقعیت‌های واقعی، ابتدا اتصال نوبیتکس را برقرار کنید.</p>
             ) : positionsLoadError ? (
