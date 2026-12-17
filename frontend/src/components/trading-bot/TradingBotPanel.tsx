@@ -2307,6 +2307,13 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-overview"],
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-overview"] [data-bot-section] { display: block !important; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-overview"] { display: flex !important; flex-direction: column; gap: .75rem; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-activity"] { order: 1; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="wallets"] { order: 2; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="main-summary"] { order: 3; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="demo-summary"] { order: 4; }
+        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="paper"] [data-bot-section="main-summary"] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="main"] [data-bot-section="demo-summary"] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="main"] [data-bot-section] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="guide"] [data-bot-section] { display: none !important; }
@@ -2370,11 +2377,13 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="setup-guide"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="session-setup"] { display: none !important; }
 
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section]:not([data-bot-section="mode-selector"]):not([data-bot-section="account"]) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section]:not([data-bot-section="mode-selector"]):not([data-bot-section="account"]):not([data-bot-section="preferences"]) { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="mode-selector"],
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="account"] { display: block !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="account"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="preferences"] { display: block !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section]:not([data-bot-section="paper-engine"]):not([data-bot-section="risk"]):not([data-bot-section="costs"]):not([data-bot-section="settings-save"]):not([data-bot-section="advanced-settings"]):not([data-bot-section="session-setup"]):not([data-bot-section="paper-session-summary"]):not([data-bot-section="paper-session-controls"]):not([data-bot-section="market-check"]):not([data-bot-section="preferences"]) { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"][data-bot-settings-tab="demo"] [data-bot-section] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"][data-bot-settings-tab="general"] [data-bot-section="preferences"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"][data-bot-settings-tab="main"] [data-bot-section] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="general"] [data-bot-section] { display: none !important; }
@@ -2670,7 +2679,7 @@ export function TradingBotPanel() {
             <p className="text-xs font-bold text-slate-200">شیوه ورود به موقعیت</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(false)} className={`min-h-9 rounded-lg border px-3 text-xs ${!paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-white/10 text-slate-300"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
-              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled} onClick={() => void setPaperAutoEntry(true)} className="min-h-9 rounded-lg border border-white/10 px-3 text-xs text-slate-300 disabled:opacity-40">خودکار · بدون تأیید هر ورود</button>
+              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled} onClick={() => void setPaperAutoEntry(true)} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>خودکار · بدون تأیید هر ورود</button>
             </div>
             <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی هنوز فعال نشده است." : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به آماده‌بودن Workerهای سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
           </div>
@@ -3103,7 +3112,7 @@ export function TradingBotPanel() {
                 <p className="text-xs font-bold text-[#e2c17e]">برآورد کارمزد رفت‌وبرگشت + لغزش خروج</p>
                 <p className="mt-1 text-sm font-black text-white" dir="ltr">
                   {Number.isFinite(Number(paperExecutionCostDraft.fee_pct)) && Number.isFinite(Number(paperExecutionCostDraft.exit_slippage_pct))
-                    ? `$≈ {(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
+                    ? `تقریباً ${(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
                     : "—"}
                 </p>
                 <p className="mt-1 text-[11px] leading-5 text-slate-400">
