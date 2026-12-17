@@ -45,7 +45,6 @@ $env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
 $env:SCHEDULER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & $python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
