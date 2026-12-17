@@ -740,13 +740,14 @@ export function TradingBotPanel() {
   const paperEntryIdempotencyKeys = useRef(new Map<string, string>());
   const [paperRiskSettings, setPaperRiskSettings] = useState<PaperRiskSettings | null>(null);
   const [paperMaxConcurrentPositionsLimit, setPaperMaxConcurrentPositionsLimit] = useState(5);
+  const [paperMaxDailyTradesLimit, setPaperMaxDailyTradesLimit] = useState(10);
   const [confirmation, setConfirmation] = useState<{ title: string; description: string; confirmLabel: string; onConfirm: () => Promise<void> } | null>(null);
   const [confirmationLoading, setConfirmationLoading] = useState(false);
   const [paperRiskSettingsPersisted, setPaperRiskSettingsPersisted] = useState(false);
   const [paperRiskDraft, setPaperRiskDraft] = useState<PaperRiskDraft>({
     risk_profile: "conservative", allocation_usdt: "1000", max_margin_per_trade_usdt: "100", max_margin_per_trade_pct: "10", max_margin_per_trade_mode: "percentage",
     risk_per_trade_pct: "1", max_daily_loss_pct: "3", max_concurrent_positions: 2,
-    max_daily_trades: 5, max_leverage: 3, risk_acknowledged: false, risk_disclaimer_accepted: false, move_stop_to_breakeven_after_tp1: true,
+    max_daily_trades: 10, max_leverage: 3, risk_acknowledged: false, risk_disclaimer_accepted: false, move_stop_to_breakeven_after_tp1: true,
   });
   const [paperRiskSaving, setPaperRiskSaving] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
@@ -943,6 +944,7 @@ export function TradingBotPanel() {
       const settings = payload.risk_settings as PaperRiskSettings;
       setPaperRiskSettings(settings);
       setPaperMaxConcurrentPositionsLimit(Math.max(1, Math.min(10, Number(payload.max_allowed_concurrent_positions) || 5)));
+      setPaperMaxDailyTradesLimit(Math.max(1, Math.min(20, Number(payload.max_allowed_daily_trades) || 10)));
       setPaperRiskSettingsPersisted(payload.persisted === true);
       setPaperRiskDraft({
         risk_profile: settings.risk_profile,
@@ -1107,6 +1109,7 @@ export function TradingBotPanel() {
       const normalizedSettings = payload.risk_settings as PaperRiskSettings;
       setPaperRiskSettings(normalizedSettings);
       setPaperMaxConcurrentPositionsLimit(Math.max(1, Math.min(10, Number(payload.max_allowed_concurrent_positions) || 5)));
+      setPaperMaxDailyTradesLimit(Math.max(1, Math.min(20, Number(payload.max_allowed_daily_trades) || 10)));
       setPaperRiskDraft((current) => ({ ...current, max_margin_per_trade_usdt: normalizedSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: normalizedSettings.max_margin_per_trade_pct }));
       setPaperRiskSettingsPersisted(true);
       setNotice("محدودیت‌های مدیریت ریسک حساب دمو ذخیره شد؛ اجرای خودکار همچنان غیرفعال است.");
@@ -3055,7 +3058,7 @@ export function TradingBotPanel() {
                   <label className="text-[11px] text-slate-400">حداکثر زیان هر معامله (% سرمایه)<Input value={paperRiskDraft.risk_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[11px] text-slate-400">حداکثر زیان روزانه (%)<Input value={paperRiskDraft.max_daily_loss_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_loss_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[11px] text-slate-400">حداکثر موقعیت‌های باز هم‌زمان<Input type="number" min={1} max={paperMaxConcurrentPositionsLimit} value={paperRiskDraft.max_concurrent_positions} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_concurrent_positions: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[10px] leading-5 text-slate-500">اگر مقدار 2 باشد، موقعیت سوم تا زمان بستن یکی از دو موقعیت یا افزایش این سقف ثبت نمی‌شود. مقدار مجاز برای این حساب: 1 تا {paperMaxConcurrentPositionsLimit}.</span></label>
-                  <label className="text-[11px] text-slate-400">حداکثر شروع معامله در روز (بستن معامله محاسبه نمی‌شود)<Input type="number" min={1} max={20} value={paperRiskDraft.max_daily_trades} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_trades: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
+                  <label className="text-[11px] text-slate-400">حداکثر شروع معامله در روز (بستن معامله محاسبه نمی‌شود)<Input type="number" min={1} max={paperMaxDailyTradesLimit} value={paperRiskDraft.max_daily_trades} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_trades: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                 </div>
                 <label className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 text-xs leading-5 text-slate-300">
                   <input
