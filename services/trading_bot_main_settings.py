@@ -67,7 +67,7 @@ def normalize_main_trading_settings(
         raise MainTradingSettingsError("main_concurrent_position_limit_out_of_range")
     if not 1 <= max_daily_entries <= entry_cap:
         raise MainTradingSettingsError("main_daily_entry_limit_out_of_range")
-    if not 1 <= max_leverage <= 3:
+    if not 1 <= max_leverage <= 10:
         raise MainTradingSettingsError("main_leverage_limit_out_of_range")
     if risk * Decimal(max_positions) > daily_loss:
         raise MainTradingSettingsError("main_aggregate_risk_exceeds_daily_loss")
