@@ -172,8 +172,16 @@ def calculate_main_position_risk(
     )
     if notional <= ZERO:
         raise MainTradingRiskError("main_delegation_limit_exhausted")
-    margin_required = notional / lev
     quantity = notional / entry
+    # Decimal division can round a mathematically exact risk-capped quantity
+    # slightly upward. Step down by one Decimal quantum if necessary so the
+    # final fee-inclusive stop loss can never exceed the configured budget.
+    if quantity * loss_per_unit > risk_budget:
+        quantity = (risk_budget / loss_per_unit).next_minus()
+    if quantity <= ZERO:
+        raise MainTradingRiskError("main_risk_budget_exceeded")
+    notional = quantity * entry
+    margin_required = notional / lev
     estimated_price_loss = quantity * (
         (entry_fill - stop_fill) if side == "buy" else (stop_fill - entry_fill)
     )
@@ -181,7 +189,18 @@ def calculate_main_position_risk(
     stop_exit_fee = quantity * stop_exit_fee_per_unit
     stop_loss_total = estimated_price_loss + entry_fee + stop_exit_fee
     if stop_loss_total > risk_budget:
-        # Decimal rounding should not increase risk; this is a hard invariant.
+        quantity = quantity.next_minus()
+        if quantity <= ZERO:
+            raise MainTradingRiskError("main_risk_budget_exceeded")
+        notional = quantity * entry
+        margin_required = notional / lev
+        estimated_price_loss = quantity * (
+            (entry_fill - stop_fill) if side == "buy" else (stop_fill - entry_fill)
+        )
+        entry_fee = quantity * entry_fee_per_unit
+        stop_exit_fee = quantity * stop_exit_fee_per_unit
+        stop_loss_total = estimated_price_loss + entry_fee + stop_exit_fee
+    if stop_loss_total > risk_budget:
         raise MainTradingRiskError("main_risk_budget_exceeded")
 
     target_results = []
