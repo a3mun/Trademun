@@ -262,6 +262,14 @@ scheduler_instance = None
 
 def scheduler_heartbeat():
     try:
+        from api.process_metrics import read_process_rss_bytes
+
+        rss_bytes = read_process_rss_bytes()
+        if rss_bytes is not None:
+            logger.info(
+                "[ProcessMemory] service=scheduler rss_mb=%.1f",
+                rss_bytes / (1024 * 1024),
+            )
         write_scheduler_status(scheduler_instance)
     except Exception as exc:
         logger.warning("[SchedulerStatus] Heartbeat failed: %s", type(exc).__name__)
