@@ -467,6 +467,11 @@ def test_internal_transfer_validates_currency_wallets_and_amount(monkeypatch):
         json=_transfer_payload(currency="x"),
     )
     assert invalid_currency.status_code == 422
+    unsupported_currency = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(currency="btc"),
+    )
+    assert unsupported_currency.status_code == 422
 
     external = client.post(
         "/trading-bot/account/transfers",
@@ -549,7 +554,7 @@ def test_internal_transfer_is_idempotent_and_user_scoped(monkeypatch):
 
 
 
-def test_internal_transfer_accepts_any_asset_supported_by_nobitex(monkeypatch):
+def test_internal_transfer_accepts_rial_currency_supported_by_nobitex(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
@@ -558,8 +563,8 @@ def test_internal_transfer_accepts_any_asset_supported_by_nobitex(monkeypatch):
     class FakeTransferClient:
         def transfer_between_wallets(self, **kwargs):
             assert kwargs == {
-                "currency": "btc",
-                "amount": "0.001",
+                "currency": "rls",
+                "amount": "1000000",
                 "source": "spot",
                 "destination": "margin",
             }
@@ -572,12 +577,12 @@ def test_internal_transfer_accepts_any_asset_supported_by_nobitex(monkeypatch):
     )
     response = client.post(
         "/trading-bot/account/transfers",
-        json=_transfer_payload(currency="BTC", amount="0.001"),
+        json=_transfer_payload(currency="RLS", amount="1000000"),
     )
     assert response.status_code == 200
-    assert response.json()["transfer"]["currency"] == "BTC"
+    assert response.json()["transfer"]["currency"] == "RLS"
     row = session.exec(select(TradingBotWalletTransfer)).one()
-    assert row.currency == "btc"
+    assert row.currency == "rls"
     session.close()
     engine.dispose()
 
