@@ -45,7 +45,7 @@ def _config(**overrides):
             "risk_disclaimer_accepted": True,
         },
         "paper_execution_costs": {
-            "fee_rate": "0.001",
+            "fee_rate": "0.0013",
             "exit_slippage_rate": "0.0005",
             "renewal_fee_per_candle": "0",
             "cost_source": "user_estimate",
@@ -519,12 +519,12 @@ def test_confirmed_paper_entry_uses_saved_analysis_profile(entry_db, monkeypatch
         timeframe="۱۵ دقیقه",
         leverage=2,
         idempotency_key="saved-analysis-profile-001",
-        analysis_risk_profile="conservative",
+        analysis_risk_profile="aggressive",
         now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
     )
     assert result["created"] is True
     assert analyzer_calls == [{
         "timeframes": ["۱۵ دقیقه"],
-        "risk_profile": "conservative",
+        "risk_profile": "aggressive",
         "strategy": "swing",
     }]
