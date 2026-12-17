@@ -236,38 +236,8 @@ class NobitexApiKeyClient:
         return count
 
     def get_margin_markets(self) -> dict[str, Any]:
-        """Fetch public margin-market capabilities without user-token auth."""
-        try:
-            response = self._session.request(
-                "GET",
-                self._base_url + "/margin/markets/list",
-                headers={
-                    "Accept": "application/json",
-                    "User-Agent": "TraderBot/Trademun",
-                },
-                timeout=self._timeout,
-                allow_redirects=False,
-            )
-        except requests.Timeout as exc:
-            raise NobitexApiKeyError("nobitex_request_timeout") from exc
-        except requests.RequestException as exc:
-            raise NobitexApiKeyError("nobitex_network_error") from exc
-        if response.status_code >= 500:
-            raise NobitexApiKeyError("nobitex_server_error")
-        if response.status_code in {408, 429} or 300 <= response.status_code < 400:
-            raise NobitexApiKeyError("nobitex_ambiguous_http_response")
-        try:
-            payload = response.json()
-        except (ValueError, TypeError) as exc:
-            raise NobitexApiKeyError("nobitex_invalid_json_response") from exc
-        if not isinstance(payload, dict):
-            raise NobitexApiKeyError("nobitex_invalid_response_shape")
-        if response.status_code >= 400 or payload.get("status") != "ok":
-            code = str(payload.get("code") or "nobitex_request_rejected")
-            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", code):
-                code = "nobitex_request_rejected"
-            raise NobitexApiKeyError(code)
-        return payload
+        """Fetch market capabilities with API-key auth for user-specific leverage caps."""
+        return self.read("GET", "/margin/markets/list")
 
     def get_delegation_limit(self, market: str) -> dict[str, Any]:
         normalized = str(market or "").strip().upper()
