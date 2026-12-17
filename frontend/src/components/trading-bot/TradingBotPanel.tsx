@@ -2491,6 +2491,7 @@ export function TradingBotPanel() {
                       {mainPreflightLoadingKey === `${item.market_symbol}-${item.timeframe}-${item.direction}` ? "در حال بررسی…" : "پیش‌بررسی حساب"}
                     </button>
                   </div>
+                  {!mainSettingsConfigured && <p className="mt-1 text-[9px] text-amber-200/80">برای پیش‌بررسی، ابتدا تنظیمات حساب اصلی را ذخیره کنید.</p>}
                   {mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`] ? (() => {
                     const result = mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`];
                     return <div className="mt-2 rounded-lg border border-white/[0.07] bg-black/20 p-2">
