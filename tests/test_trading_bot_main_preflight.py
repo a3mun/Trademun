@@ -26,13 +26,13 @@ def inputs(**overrides):
             "max_concurrent_positions": 2,
         },
         "margin_wallet_payload": {
-            "wallets": [{"currency": "usdt", "activeBalance": "80"}],
+            "status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "80"}],
         },
         "positions_payload": {
-            "positions": [{"collateral": "25"}],
+            "status": "ok", "positions": [{"collateral": "25"}],
         },
         "delegation_payload": {
-            "limits": {"buy": [{"leverage": "2", "limit": "150"}], "sell": []},
+            "status": "ok", "limits": {"buy": [{"leverage": "2", "limit": "150"}], "sell": []},
         },
         "open_margin_orders": 0,
     }
@@ -43,7 +43,9 @@ def inputs(**overrides):
 def test_main_preflight_uses_fresh_free_margin_and_separate_allocation():
     result = build_main_account_preflight(**inputs())
 
-    assert result["ready_for_manual_review"] is True
+    assert result["account_preflight_passed"] is True
+    assert result["ready_for_manual_review"] is False
+    assert result["order_book_checked"] is False
     assert result["free_margin_usdt"] == "80"
     assert result["committed_position_collateral_usdt"] == "25"
     assert result["remaining_configured_allocation_usdt"] == "75"
@@ -99,4 +101,29 @@ def test_main_preflight_requires_side_and_delegation_capacity():
     )
 
     with pytest.raises(MainAccountPreflightError, match="main_delegation_limit_exhausted"):
+        build_main_account_preflight(**values)
+
+
+def test_main_preflight_rejects_unknown_market_active_state():
+    values = inputs(market={
+        "symbol": "BTCUSDT", "buy_enabled": True, "sell_enabled": True,
+        "max_leverage": "3",
+    })
+    with pytest.raises(MainAccountPreflightError, match="main_market_status_unknown"):
+        build_main_account_preflight(**values)
+
+
+def test_main_preflight_rejects_incomplete_positions_snapshot():
+    values = inputs(positions_payload={
+        "status": "ok", "positions": [{"collateral": "25"}], "hasNext": True,
+    })
+    with pytest.raises(MainAccountPreflightError, match="main_positions_incomplete"):
+        build_main_account_preflight(**values)
+
+
+def test_main_preflight_rejects_exchange_payload_without_ok_status():
+    values = inputs(margin_wallet_payload={
+        "wallets": [{"currency": "usdt", "activeBalance": "80"}],
+    })
+    with pytest.raises(MainAccountPreflightError, match="main_margin_wallet_status_unknown"):
         build_main_account_preflight(**values)
