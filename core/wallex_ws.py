@@ -142,7 +142,8 @@ async def _listen_wallex():
 
 def start_wallex_ws():
     loop = asyncio.get_event_loop()
-    loop.create_task(_listen_wallex())
+    task = asyncio.create_task(_listen_wallex())
+    return task
     logger.info("[WallexWS] started")
 
 
