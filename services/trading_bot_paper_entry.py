@@ -389,6 +389,9 @@ def create_confirmed_paper_entry(
         side=direction,
         leverage=leverage,
         max_allowed_concurrent_positions=max_concurrent_positions,
+        fee_rate=fee_rate,
+        entry_slippage_rate=exit_slippage_rate,
+        exit_slippage_rate=exit_slippage_rate,
     )
     quantity = _decimal(preview["quantity"], "quantity", positive=True)
     depth_fill = simulate_depth_fill(snapshot, side=side, quantity=quantity)
@@ -406,6 +409,9 @@ def create_confirmed_paper_entry(
         stop_loss=stop_loss,
         side=direction,
         leverage=leverage,
+        fee_rate=fee_rate,
+        entry_slippage_rate=abs(depth_fill.average_price - mid) / mid,
+        exit_slippage_rate=exit_slippage_rate,
     )
     final_quantity = min(quantity, _decimal(final_preview["quantity"], "quantity", positive=True))
     if final_quantity <= 0:
