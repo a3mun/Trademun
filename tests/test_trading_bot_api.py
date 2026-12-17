@@ -602,7 +602,7 @@ def test_unknown_internal_transfer_outcome_cannot_be_retried_with_same_key(monke
     engine.dispose()
 
 
-def test_internal_transfer_execution_is_disabled_by_default(monkeypatch):
+def test_internal_transfer_execution_respects_server_kill_switch(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
