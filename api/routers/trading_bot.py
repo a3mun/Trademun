@@ -2860,12 +2860,20 @@ def get_paper_performance_report(
         .order_by(TradingBotPaperPosition.closed_at.asc())
         .limit(5000)
     ).all()
+    report_position_ids = _select(TradingBotPaperPosition.id).where(
+        TradingBotPaperPosition.user_id == user.id,
+        TradingBotPaperPosition.session_id == session_id,
+        or_(
+            TradingBotPaperPosition.opened_at >= report_start,
+            TradingBotPaperPosition.closed_at >= report_start,
+        ),
+    )
     fills = session.exec(
         _select(TradingBotPaperFill)
         .where(
             TradingBotPaperFill.user_id == user.id,
             TradingBotPaperFill.session_id == session_id,
-            TradingBotPaperFill.created_at >= report_start,
+            TradingBotPaperFill.position_id.in_(report_position_ids),
         )
         .order_by(TradingBotPaperFill.created_at.asc())
         .limit(20000)
