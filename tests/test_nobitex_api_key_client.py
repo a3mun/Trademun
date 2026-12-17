@@ -125,6 +125,7 @@ def test_transfer_is_scoped_to_spot_margin_and_decimal_positive_amount(key_mater
     for args in [
         {"currency": "usdt", "amount": "10", "source": "spot", "destination": "external"},
         {"currency": "usdt", "amount": "10", "source": "spot", "destination": "spot"},
+        {"currency": "btc", "amount": "0.1", "source": "spot", "destination": "margin"},
         {"currency": "usdt", "amount": "-1", "source": "spot", "destination": "margin"},
         {"currency": "usdt", "amount": "NaN", "source": "spot", "destination": "margin"},
     ]:
