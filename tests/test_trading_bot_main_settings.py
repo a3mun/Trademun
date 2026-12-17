@@ -19,7 +19,7 @@ BASE = {
     "fee_rate": "0.0013",
     "slippage_rate": "0.0005",
     "symbols": ["BTCUSDT", "ETHUSDT"],
-    "timeframes": ["15m", "1h"],
+    "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
     "direction": "both",
     "manual_approval_required": True,
 }
@@ -27,7 +27,7 @@ BASE = {
 
 def normalize(payload=BASE, *, admin=False):
     return normalize_main_trading_settings(
-        payload, is_admin=admin, valid_timeframes={"15m", "1h", "4h", "1d"}
+        payload, is_admin=admin, valid_timeframes={"۱۵ دقیقه", "۱ ساعت", "4h", "1d"}
     )
 
 
@@ -52,7 +52,7 @@ def test_main_settings_are_separate_and_never_authorize_execution():
         ({"fee_rate": "NaN"}, "invalid_fee_rate"),
         ({"slippage_rate": "-0.01"}, "invalid_slippage_rate"),
         ({"symbols": ["BTCUSDT", "BTCUSDT"]}, "invalid_main_symbols"),
-        ({"timeframes": ["2m"]}, "invalid_main_timeframes"),
+        ({"timeframes": ["۲ دقیقه"]}, "invalid_main_timeframes"),
     ],
 )
 def test_main_settings_fail_closed(updates, error):
