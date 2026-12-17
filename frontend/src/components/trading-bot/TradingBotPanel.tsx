@@ -1889,7 +1889,7 @@ export function TradingBotPanel() {
     }
     const normalizedAmount = normalizeUsdtAmount(transferAmount);
     if (!normalizedAmount) {
-      setError("مبلغ USDT معتبر وارد کنید.");
+      setError("مبلغ معتبر برای ارز انتخاب‌شده وارد کنید.");
       return;
     }
     const idempotencyKey = transferIdempotencyKey || crypto.randomUUID();
@@ -1949,6 +1949,13 @@ export function TradingBotPanel() {
     spot: wallets.filter((wallet) => wallet.type === "spot"),
     margin: wallets.filter((wallet) => wallet.type === "margin"),
   }), [wallets]);
+
+  useEffect(() => {
+    const available = groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0);
+    if (available.length && !available.some((wallet) => wallet.currency === transferCurrency)) {
+      setTransferCurrency(available[0].currency);
+    }
+  }, [groupedWallets, transferSource, transferCurrency]);
 
   const dashboardOpenPaperPositions = paperPositions.filter((item) => item.status === "open");
   const displayedPaperPositions = activeBotView === "reports"
@@ -2243,14 +2250,14 @@ export function TradingBotPanel() {
                 </label>
                 <label className="text-[10px] text-slate-400">ارز
                   <select value={transferCurrency} onChange={(event) => setTransferCurrency(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
-                    {groupedWallets[transferSource].map((wallet) => <option key={wallet.currency} value={wallet.currency}>{wallet.currency.toUpperCase()}</option>)}
+                    {groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0).map((wallet) => <option key={wallet.currency} value={wallet.currency}>{wallet.currency.toUpperCase()}</option>)}
                   </select>
                 </label>
                 <label className="text-[10px] text-slate-400">مبلغ
                   <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder="مبلغ انتقال" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
                 </label>
                 <div className="flex items-end">
-                  <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || groupedWallets[transferSource].length === 0} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
+                  <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || !groupedWallets[transferSource].some((wallet) => Number(wallet.active_balance || 0) > 0)} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
                     {transferLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}انتقال به {transferSource === "spot" ? "تعهدی" : "اسپات"}
                   </Button>
                 </div>
@@ -2735,8 +2742,7 @@ export function TradingBotPanel() {
             <form onSubmit={handleConnect} className="space-y-3">
               <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
                 <p className="text-sm font-bold text-[#e2c17e]">پیش از اتصال نوبیتکس</p>
-                <p className="mt-1 text-xs leading-5 text-slate-300">در تنظیمات API نوبیتکس، دسترسی کلید را به IP سرور تریدمون محدود کنید:</p>
-                <code dir="ltr" className="mt-2 block select-all rounded-lg border border-white/10 bg-[#09131d] px-3 py-2 text-left font-mono text-base font-bold tracking-wide text-emerald-200">185.128.139.24</code>
+                <p className="mt-1 text-xs leading-5 text-slate-300">برای امنیت بیشتر، IP خروجی واقعی سرور تریدمون را در فهرست IPهای مجاز API Key نوبیتکس ثبت کنید. این IP باید از تنظیمات VPS یا مدیر سرور تأیید شود.</p>
                 <p className="mt-1 text-[11px] leading-5 text-slate-400">برای مشاهده کیف‌پول، مجوز READ کافی است. معاملات دمو با سرمایه مجازی انجام می‌شوند و وجهی از حساب نوبیتکس کسر نمی‌شود.</p>
               </div>
               <div>
@@ -2783,9 +2789,7 @@ export function TradingBotPanel() {
                   <ShieldCheck className="h-3.5 w-3.5" /> نحوه استفاده از مجوزها
                 </div>
                 مجوزهای انتخاب‌شده باید دقیقاً با همان کلیدی که در نوبیتکس ساخته‌اید مطابقت داشته باشند. مجوز <bdi className="font-mono text-white">READ</bdi> برای خواندن حساب الزامی است. سایر مجوزها فقط ثبت می‌شوند؛ مسیرهای معامله و برداشت در این نسخه اجرا نمی‌شوند. انتقال داخلی از API درخواست می‌شود و نوبیتکس با مجوز واقعی کلید درباره پذیرش آن تصمیم می‌گیرد.
-                <span className="mt-1 block">پیش از اتصال، IP سرور تریدمون را در نوبیتکس ثبت و دسترسی کلید را به همین IP محدود کنید:</span>
-                <code dir="ltr" className="mt-1 block select-all rounded bg-black/30 px-2 py-1.5 text-left font-mono text-sm font-bold text-emerald-200">185.128.139.24</code>
-                <span className="mt-1 block">این آدرس از IPv4 عمومی سرور دریافت شده است؛ پیش از فعال‌سازی سفارش واقعی، ثابت‌بودن IP خروجی VPS باید تأیید شود.</span>
+                <span className="mt-1 block">IP خروجی واقعی VPS را از تنظیمات سرور تأیید کنید و همان آدرس را در فهرست IPهای مجاز API Key قرار دهید؛ از IP حدسی استفاده نکنید.</span>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">راهنمای رسمی ساخت API Key</a>
                 <a href="https://apidocs.nobitex.ir/margin_trade/معاملات-تعهدی" target="_blank" rel="noreferrer" className="mr-3 mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">مستندات رسمی معاملات تعهدی</a>
               </div>
