@@ -2609,7 +2609,22 @@ export function TradingBotPanel() {
             <label className="text-xs text-slate-400">اختلاف احتمالی قیمت هر سمت (درصد)<Input value={mainSettingsDraft.slippage_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="text-xs text-slate-400">نمادهای موردنظر (با ویرگول جدا کنید)<Input value={mainSettingsDraft.symbols.join(", ")} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, symbols:e.target.value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"/></label>
+            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-slate-200">نمادهای موردنظر برای تحلیل</p>
+                <Button type="button" onClick={() => void loadMarginMarkets()} disabled={marketLoading} variant="outline" className="h-8 border-white/10 px-2 text-[10px] text-slate-200">{marketLoading ? <Loader2 className="h-3 w-3 animate-spin"/> : <RefreshCw className="h-3 w-3"/>} دریافت نمادهای نوبیتکس</Button>
+              </div>
+              {marginMarkets.filter((market) => market.market_supported && market.market_active === true).length ? (
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {marginMarkets.filter((market) => market.market_supported && market.market_active === true).map((market) => (
+                    <label key={market.symbol} className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-2.5 py-2 text-xs text-slate-300">
+                      <input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, symbols:e.target.checked ? [...v.symbols, market.symbol] : v.symbols.filter((symbol) => symbol !== market.symbol)}) : v)} className="accent-[#d6ad60]"/>
+                      <bdi dir="ltr" className="font-mono">{market.symbol}</bdi>
+                    </label>
+                  ))}
+                </div>
+              ) : <p className="mt-2 text-[11px] leading-5 text-slate-400">برای انتخاب نمادها، فهرست بازارهای فعال نوبیتکس را دریافت کنید.</p>}
+            </div>
             <label className="text-xs text-slate-400">جهت مجاز
               <select value={mainSettingsDraft.direction} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, direction:e.target.value as MainTradingSettings["direction"]}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="both">خرید و فروش</option><option value="long">فقط خرید</option><option value="short">فقط فروش</option></select>
             </label>
