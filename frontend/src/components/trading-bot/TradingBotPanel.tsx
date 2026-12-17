@@ -2090,7 +2090,7 @@ export function TradingBotPanel() {
         ] as const).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => setActiveBotView(tab.id)} className={`flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => setActiveBotView(tab.id)} className={`flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
               <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{tab.label}</span>
             </button>
           );
@@ -2197,7 +2197,7 @@ export function TradingBotPanel() {
 
         </section>
         
-        <section className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
+        <section data-bot-section="wallet-details" className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">جزئیات کیف‌پول‌های نوبیتکس</h3><p className="mt-1 text-[11px] text-slate-400">ارزش USDT در کارت‌های خلاصه بالای صفحه آمده است؛ اینجا ارزش تومانی و مقدار هر دارایی را می‌بینید{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
           {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{([{key:"total",label:"ارزش کل"},{key:"spot",label:"ارزش اسپات"},{key:"margin",label:"ارزش تعهدی"}] as const).map((item) => <div key={item.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3 text-center"><p className="text-[10px] text-slate-400">{item.label}</p><p className="mt-1 break-all font-mono text-sm font-black tabular-nums text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key],0)}</p><p className="text-[9px] text-slate-500">تومان</p></div>)}</div> : null}
           {connection?.connected && accountValueChange ? <div className="mt-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
@@ -2267,7 +2267,7 @@ export function TradingBotPanel() {
             {transferHistory.length === 0 ? <p className="mt-1 text-[11px] text-slate-500">هنوز انتقالی ثبت نشده است.</p> : <div className="mt-2 space-y-1.5">{transferHistory.slice(0,3).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#101d2a] px-2.5 py-2 text-[11px]"><span className="font-mono text-slate-200" dir="ltr">{item.amount} USDT</span><span className="text-slate-400">{item.source_wallet === "spot" ? "اسپات" : "تعهدی"} ← {item.destination_wallet === "spot" ? "اسپات" : "تعهدی"}</span><span className={item.status === "completed" ? "text-emerald-300" : item.status === "failed" ? "text-rose-300" : "text-amber-200"}>{item.status === "completed" ? "پذیرفته‌شده" : item.status === "failed" ? "ناموفق" : "نیازمند بررسی"}</span></div>)}</div>}
           </div>
         </section>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div data-bot-section="performance-charts" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <section data-bot-section="demo-performance" className="rounded-xl border border-white/[0.08] bg-[#08151f] p-3">
           <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-white">نمودار عملکرد معاملات دمو</h3><span className="text-[10px] text-slate-500">20 معامله بسته‌شده آخر</span></div>
           {dashboardDemoPnlPoints ? (
@@ -2311,7 +2311,12 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-activity"] { order: 1; }
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="wallets"] { order: 2; }
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="main-summary"] { order: 3; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="wallet-details"] { order: 2; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="main-summary"] { order: 3; }
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="demo-summary"] { order: 4; }
+        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="performance-charts"] { order: 5; }
+        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="paper"] [data-bot-section="main-performance"] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="main"] [data-bot-section="demo-performance"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="paper"] [data-bot-section="main-summary"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="main"] [data-bot-section="demo-summary"] { display: none !important; }
 
@@ -2411,7 +2416,7 @@ export function TradingBotPanel() {
         <nav aria-label="زیر‌بخش‌های مرکز ربات" className="flex flex-wrap gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
           {(activeBotView === "settings" ? [{id:"general",label:"تنظیمات کلی"},{id:"demo",label:"تنظیمات دمو"},{id:"main",label:"تنظیمات معاملات اصلی"}] : [{id:"general",label:"راهنمای کلی"},{id:"demo",label:"راهنمای معاملات دمو"},{id:"main",label:"راهنمای معاملات اصلی"}]).map((item) => {
             const selected = activeBotView === "settings" ? settingsSubtab === item.id : guideSubtab === item.id;
-            return <button key={item.id} type="button" aria-pressed={selected} onClick={() => activeBotView === "settings" ? setSettingsSubtab(item.id as "general" | "demo" | "main") : setGuideSubtab(item.id as "general" | "demo" | "main")} className={`min-h-9 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"}`}>{item.label}</button>;
+            const locked = item.id === "main" ? activeAccountMode !== "main" : item.id === "demo" ? activeAccountMode !== "paper" : false;\n            return <button key={item.id} type="button" aria-pressed={selected} disabled={locked} onClick={() => activeBotView === "settings" ? setSettingsSubtab(item.id as "general" | "demo" | "main") : setGuideSubtab(item.id as "general" | "demo" | "main")} className={`min-h-9 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"} disabled:cursor-not-allowed disabled:opacity-35`}>{item.label}</button>;
           })}
         </nav>
       )}
@@ -2424,7 +2429,7 @@ export function TradingBotPanel() {
       {activeBotView === "reports" && (
         <nav aria-label="نوع گزارش" className="flex gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
           {([{ id: "demo", label: "گزارش معاملات دمو" }, { id: "main", label: "گزارش معاملات اصلی" }] as const).map((item) => (
-            <button key={item.id} type="button" aria-pressed={reportsSubtab === item.id} onClick={() => setReportsSubtab(item.id)} className={`min-h-9 flex-1 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${reportsSubtab === item.id ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300"}`}>{item.label}</button>
+            <button key={item.id} type="button" aria-pressed={reportsSubtab === item.id} disabled={(item.id === "main" && activeAccountMode !== "main") || (item.id === "demo" && activeAccountMode !== "paper")} onClick={() => setReportsSubtab(item.id)} className={`min-h-9 flex-1 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${reportsSubtab === item.id ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300"} disabled:cursor-not-allowed disabled:opacity-35`}>{item.label}</button>
           ))}
         </nav>
       )}
