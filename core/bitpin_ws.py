@@ -233,10 +233,9 @@ async def _listen_bitpin():
 
 def start_bitpin_ws():
     """شروع WebSocket در پس‌زمینه (از lifespan صدا زده می‌شه)"""
-    loop = asyncio.get_event_loop()
     task = asyncio.create_task(_listen_bitpin())
-    return task
     logger.info("[BitpinWS] started")
+    return task
 
 
 def get_bitpin_price(ticker: str) -> Optional[float]:
