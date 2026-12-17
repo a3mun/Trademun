@@ -22,6 +22,7 @@ BASE = {
     "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
     "direction": "both",
     "analysis_risk_profile": "conservative",
+    "move_stop_to_breakeven_after_tp1": True,
     "manual_approval_required": True,
 }
 
@@ -81,3 +82,9 @@ def test_main_analysis_profile_is_validated_and_stored_separately():
     assert result["analysis_risk_profile"] == "aggressive"
     with pytest.raises(MainTradingSettingsError, match="invalid_main_analysis_risk_profile"):
         normalize({**BASE, "analysis_risk_profile": "high_leverage"})
+
+ 
+def test_main_break_even_setting_is_strict_boolean():
+    assert normalize({**BASE, "move_stop_to_breakeven_after_tp1": False})["move_stop_to_breakeven_after_tp1"] is False
+    with pytest.raises(MainTradingSettingsError, match="invalid_main_breakeven_setting"):
+        normalize({**BASE, "move_stop_to_breakeven_after_tp1": 1})
