@@ -3007,7 +3007,7 @@ export function TradingBotPanel() {
                 <div className="space-y-3 p-3">
               <div data-bot-section="risk" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div><h4 id="bot-risk" className="text-xs font-bold text-slate-200">مدیریت سرمایه و ریسک</h4><p className="mt-1 text-[11px] text-slate-400">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "گزارش زیان روزانه به سرویس پایش سرور وابسته است."}</p></div>
+                  <div id="bot-risk"><p className="text-[11px] text-slate-400">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "گزارش زیان روزانه به سرویس پایش سرور وابسته است."}</p></div>
                   {paperRiskSettings && <span className="text-[11px] text-emerald-300">ذخیره‌شده · فقط دمو</span>}
                   <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[11px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
                   {paperDailyRisk?.paper_auto_entry_enabled ? (
