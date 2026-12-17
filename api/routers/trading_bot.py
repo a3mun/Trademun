@@ -114,7 +114,7 @@ class MainTradingSettingsRequest(BaseModel):
     max_daily_loss_pct: str = Field(default="3", min_length=1, max_length=24)
     max_concurrent_positions: int = Field(default=2, strict=True, ge=1, le=10)
     max_daily_trades: int = Field(default=5, strict=True, ge=1, le=20)
-    max_leverage: int = Field(default=3, strict=True, ge=1, le=3)
+    max_leverage: int = Field(default=3, strict=True, ge=1, le=10)
     fee_rate: str = Field(default="0.0013", min_length=1, max_length=24)
     slippage_rate: str = Field(default="0.0005", min_length=1, max_length=24)
     symbols: list[str] = Field(min_length=1, max_length=30)
@@ -130,7 +130,7 @@ class MainAccountPreflightRequest(BaseModel):
 
     market_symbol: str = Field(min_length=5, max_length=24, pattern=r"^[A-Z0-9]+$")
     direction: Literal["long", "short"]
-    leverage: int = Field(strict=True, ge=1, le=3)
+    leverage: int = Field(strict=True, ge=1, le=10)
 
 
 class MainRiskPreviewRequest(BaseModel):
