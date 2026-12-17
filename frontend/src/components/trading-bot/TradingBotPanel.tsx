@@ -2135,29 +2135,6 @@ export function TradingBotPanel() {
             </div>
           )}
         </section>
-        <section data-bot-section="main-summary" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-3" aria-labelledby="bot-recent-main-title">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h3 id="bot-recent-main-title" className="text-sm font-bold text-white">خلاصه معاملات اصلی</h3>
-              <p className="mt-0.5 text-[10px] text-slate-400">موجودی و موقعیت‌های واقعی نوبیتکس · فقط‌خواندنی</p>
-            </div>
-            <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
-          </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه پنج‌گانه حساب اصلی">
-            {[
-              { label: "ارزش دارایی فعال", value: walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt), 3), note: "اسپات + تعهدی · USDT" },
-              { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.spot_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
-              { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
-              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length),  note: "موقعیت تعهدی" },
-              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "فقط موقعیت‌های USDT" },
-            ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
-              <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" && item.label !== "موقعیت‌های باز" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
-              <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
-            </div>)}
-          </div>
-
-        </section>
         <section data-bot-section="dashboard-activity" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-4" aria-labelledby="bot-dashboard-activity-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -2185,7 +2162,30 @@ export function TradingBotPanel() {
             </div>
           </div>
           <p className="mt-2 text-[10px] leading-5 text-slate-500">فعال‌بودن گزینهٔ خودکار کاربر به‌تنهایی کافی نیست؛ هر دو Worker سرور نیز باید فعال باشند. همهٔ عملیات این نسخه فقط در دفتر دمو ثبت می‌شوند.</p>
+        </section><section data-bot-section="main-summary" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-3" aria-labelledby="bot-recent-main-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h3 id="bot-recent-main-title" className="text-sm font-bold text-white">خلاصه معاملات اصلی</h3>
+              <p className="mt-0.5 text-[10px] text-slate-400">موجودی و موقعیت‌های واقعی نوبیتکس · فقط‌خواندنی</p>
+            </div>
+            <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه پنج‌گانه حساب اصلی">
+            {[
+              { label: "ارزش دارایی فعال", value: walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt), 3), note: "اسپات + تعهدی · USDT" },
+              { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.spot_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
+              { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
+              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length),  note: "موقعیت تعهدی" },
+              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "فقط موقعیت‌های USDT" },
+            ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
+              <p className="truncate text-[10px] text-slate-400">{item.label}</p>
+              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" && item.label !== "موقعیت‌های باز" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+              <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
+            </div>)}
+          </div>
+
         </section>
+        
         <section className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">جزئیات کیف‌پول‌های نوبیتکس</h3><p className="mt-1 text-[11px] text-slate-400">ارزش USDT در کارت‌های خلاصه بالای صفحه آمده است؛ اینجا ارزش تومانی و مقدار هر دارایی را می‌بینید{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
           {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{([{key:"total",label:"ارزش کل"},{key:"spot",label:"ارزش اسپات"},{key:"margin",label:"ارزش تعهدی"}] as const).map((item) => <div key={item.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3 text-center"><p className="text-[10px] text-slate-400">{item.label}</p><p className="mt-1 break-all font-mono text-sm font-black tabular-nums text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key],0)}</p><p className="text-[9px] text-slate-500">تومان</p></div>)}</div> : null}
