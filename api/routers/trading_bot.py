@@ -1266,6 +1266,8 @@ def get_paper_positions(
         live_mark_at = None
         live_unrealized_pnl_estimate = None
         live_net_equity_pnl_estimate = None
+        live_exit_fee_estimate = None
+        live_exit_slippage_estimate = None
         if row.status == "open" and row.symbol.endswith("USDT"):
             try:
                 from core.nobitex_ws import get_nobitex_price_snapshot
@@ -1310,6 +1312,8 @@ def get_paper_positions(
                         live_mark_at = observed_at.astimezone(timezone.utc).isoformat()
                         live_unrealized_pnl_estimate = format(live_unrealized, "f")
                         live_net_equity_pnl_estimate = format(live_net, "f")
+                        live_exit_fee_estimate = format(estimated_exit_fee, "f")
+                        live_exit_slippage_estimate = format(estimated_exit_slippage, "f")
             except (ArithmeticError, KeyError, TypeError, ValueError, InvalidOperation):
                 # Live marks are supplemental; persisted candle accounting remains authoritative.
                 pass
@@ -1359,8 +1363,8 @@ def get_paper_positions(
             "realized_pnl": row.realized_pnl,
             "unrealized_pnl": row.unrealized_pnl,
             "net_equity_pnl": row.net_equity_pnl,
-            "unrealized_exit_fee_estimate": str(state.get("last_unrealized_exit_fee")) if state.get("last_unrealized_exit_fee") is not None else None,
-            "unrealized_exit_slippage_estimate": str(state.get("last_unrealized_exit_slippage")) if state.get("last_unrealized_exit_slippage") is not None else None,
+            "unrealized_exit_fee_estimate": live_exit_fee_estimate or (str(state.get("last_unrealized_exit_fee")) if state.get("last_unrealized_exit_fee") is not None else None),
+            "unrealized_exit_slippage_estimate": live_exit_slippage_estimate or (str(state.get("last_unrealized_exit_slippage")) if state.get("last_unrealized_exit_slippage") is not None else None),
             "paper_fee_rate": str((state.get("cost_profile_snapshot") or {}).get("fee_rate")) if isinstance(state.get("cost_profile_snapshot"), dict) and (state.get("cost_profile_snapshot") or {}).get("fee_rate") is not None else (str((session_config.get("paper_execution_costs") or {}).get("fee_rate")) if isinstance(session_config.get("paper_execution_costs"), dict) and (session_config.get("paper_execution_costs") or {}).get("fee_rate") is not None else None),
             "paper_exit_slippage_rate": str((state.get("cost_profile_snapshot") or {}).get("exit_slippage_rate")) if isinstance(state.get("cost_profile_snapshot"), dict) and (state.get("cost_profile_snapshot") or {}).get("exit_slippage_rate") is not None else (str((session_config.get("paper_execution_costs") or {}).get("exit_slippage_rate")) if isinstance(session_config.get("paper_execution_costs"), dict) and (session_config.get("paper_execution_costs") or {}).get("exit_slippage_rate") is not None else None),
             "cost_profile_source": (state.get("cost_profile_snapshot") or {}).get("source") if isinstance(state.get("cost_profile_snapshot"), dict) else "legacy_session_settings_unavailable",
