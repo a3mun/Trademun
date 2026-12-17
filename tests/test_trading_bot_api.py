@@ -256,7 +256,11 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
         trading_bot, "value_wallet_snapshot",
         lambda rows: (rows, {
             "total_active_usdt": "12.5",
+            "spot_active_usdt": "0",
             "margin_active_usdt": "12.5",
+            "spot_blocked_usdt": "0",
+            "margin_blocked_usdt": "1.25",
+            "spot_usdt_valuation_complete": "true",
             "margin_usdt_valuation_complete": "true",
             "usdt_valuation_complete": "true",
         }),
@@ -270,6 +274,8 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
     assert "wallet_totals_toman" not in payload
     assert payload["wallet_totals_usdt"]["total_active_usdt"] == "12.5"
     assert payload["wallet_totals_usdt"]["margin_active_usdt"] == "12.5"
+    assert payload["wallet_totals_usdt"]["spot_active_usdt"] == "0"
+    assert payload["wallet_totals_usdt"]["margin_blocked_usdt"] == "1.25"
     assert "private_key" not in response.text
     assert "encrypted_private_key" not in response.text
     session.close()
