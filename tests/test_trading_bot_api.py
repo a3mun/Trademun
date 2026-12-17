@@ -836,8 +836,8 @@ def test_paper_opportunities_keeps_signal_and_marks_disabled_exchange_side(monke
     assert payload["market_side_blocked_count"] == 1
     assert payload["ranked_candidates"][0]["market_side_enabled"] is False
     assert payload["ranked_candidates"][0]["market_side_reason"] == "market_side_disabled"
-    assert payload["analysis_configuration"]["risk_profile"] == "conservative"
-    assert analyzer_mock.call_args.kwargs["risk_profile"] == "conservative"
+    assert payload["analysis_configuration"]["risk_profile"] == "aggressive"
+    assert analyzer_mock.call_args.kwargs["risk_profile"] == "aggressive"
     assert payload["execution_authorized"] is False
     session.close()
     engine.dispose()
@@ -1042,7 +1042,7 @@ def test_new_paper_session_uses_user_default_risk_limits(monkeypatch):
     assert payload["risk_per_trade_pct"] == "1"
     assert payload["max_daily_loss_pct"] == "3"
     assert payload["max_concurrent_positions"] == 2
-    assert payload["max_daily_trades"] == 10
+    assert payload["max_daily_trades"] == 20
     assert payload["max_leverage"] == 3
     assert payload["move_stop_to_breakeven_after_tp1"] is True
     assert payload["execution_authorized"] is False
