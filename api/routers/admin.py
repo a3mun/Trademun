@@ -2713,6 +2713,7 @@ def get_trading_bot_diagnostics(
         item.setdefault("active_sessions", 0)
         item.setdefault("closed_positions", 0)
         item.setdefault("fills", 0)
+        item.setdefault("opportunity_scans", 0)
     user_summaries = sorted(per_user.values(), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
 
     event_rows = []
