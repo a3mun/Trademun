@@ -2600,6 +2600,7 @@ def update_paper_auto_entry(
                 validate_paper_risk_settings(
                     risk, initial_equity=row.initial_equity,
                     max_allowed_concurrent_positions=10 if user.is_admin else 5,
+                    max_allowed_daily_trades=20 if user.is_admin else 10,
                 )
                 normalized_costs = validate_paper_execution_costs(
                     fee_rate=costs.get("fee_rate"),
