@@ -39,7 +39,17 @@ def normalize_main_trading_settings(
         raise MainTradingSettingsError("manual_order_approval_must_remain_enabled")
 
     allocation = _decimal(payload.get("allocation_usdt"), "allocation_usdt", positive=True)
-    margin = _decimal(payload.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
+    margin_mode = str(payload.get("max_margin_per_trade_mode", "fixed")).strip().lower()
+    if margin_mode not in {"fixed", "percentage"}:
+        raise MainTradingSettingsError("invalid_main_margin_mode")
+    margin_percentage = None
+    if margin_mode == "percentage":
+        margin_percentage = _decimal(payload.get("max_margin_per_trade_pct"), "max_margin_per_trade_pct", positive=True)
+        if not Decimal("0.1") <= margin_percentage <= Decimal("100"):
+            raise MainTradingSettingsError("main_margin_percentage_out_of_range")
+        margin = allocation * margin_percentage / Decimal("100")
+    else:
+        margin = _decimal(payload.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
     risk = _decimal(payload.get("risk_per_trade_pct", "1"), "risk_per_trade_pct", positive=True)
     daily_loss = _decimal(payload.get("max_daily_loss_pct", "3"), "max_daily_loss_pct", positive=True)
     fee = _decimal(payload.get("fee_rate", "0.0013"), "fee_rate")
@@ -105,6 +115,8 @@ def normalize_main_trading_settings(
         "mode": "semi_auto",
         "allocation_usdt": format(allocation, "f"),
         "max_margin_per_trade_usdt": format(margin, "f"),
+        "max_margin_per_trade_mode": margin_mode,
+        "max_margin_per_trade_pct": format(margin_percentage, "f") if margin_percentage is not None else None,
         "risk_per_trade_pct": format(risk, "f"),
         "max_daily_loss_pct": format(daily_loss, "f"),
         "max_concurrent_positions": max_positions,
