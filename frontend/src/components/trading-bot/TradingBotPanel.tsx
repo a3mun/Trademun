@@ -444,7 +444,7 @@ function errorText(detail: unknown): string {
     invalid_permissions: "مجوز انتخاب‌شده معتبر نیست.",
     read_permission_required: "کلید API باید مجوز فقط‌خواندنی READ داشته باشد.",
     unsupported_permission_requested: "یکی از مجوزهای انتخاب‌شده پشتیبانی نمی‌شود؛ مجوزها را مطابق فهرست نوبیتکس انتخاب کنید.",
-    unsupported_internal_transfer_currency: "انتقال داخلی نوبیتکس فقط برای ارزهای USDT و RLS پشتیبانی می‌شود.",
+    unsupported_internal_transfer_currency: "انتقال خودکار فقط برای تتر (USDT) پشتیبانی می‌شود. اگر نوبیتکس انتقال را نپذیرد، آن را مستقیماً در سایت نوبیتکس انجام دهید.",
     nobitex_api_key_permission_denied: "نوبیتکس مجوز لازم برای این درخواست را نپذیرفت؛ دسترسی‌های API Key را در پنل نوبیتکس بررسی کنید. مجوز برداشت را برای رفع این خطا فعال نکنید.",
     nobitex_user_inactive: "حساب نوبیتکس غیرفعال است یا دسترسی آن محدود شده است.",
     nobitex_authentication_failed: "احراز هویت API Key در نوبیتکس ناموفق بود؛ کلید و زمان سیستم را بررسی کنید.",
@@ -2093,12 +2093,10 @@ export function TradingBotPanel() {
     margin: wallets.filter((wallet) => wallet.type === "margin"),
   }), [wallets]);
 
-  const availableTransferCurrencies = groupedWallets[transferSource].filter(
-    (wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase())
+  const availableUsdtBalance = groupedWallets[transferSource].some(
+    (wallet) => wallet.currency.toLowerCase() === "usdt" && Number(wallet.active_balance || 0) > 0
   );
-  const effectiveTransferCurrency = availableTransferCurrencies.some((wallet) => wallet.currency === transferCurrency)
-    ? transferCurrency
-    : availableTransferCurrencies[0]?.currency ?? "usdt";
+  const effectiveTransferCurrency = "usdt";
 
   const dashboardOpenPaperPositions = paperPositions.filter((item) => item.status === "open");
   const displayedPaperPositions = activeBotView === "reports"
@@ -2387,20 +2385,16 @@ export function TradingBotPanel() {
             {connection?.connected && transferEnabled ? (
               <div className="mt-3 grid gap-2 sm:grid-cols-4">
                 <label className="text-[10px] text-slate-400">مبدأ
-                  <select value={transferSource} onChange={(event) => { const next = event.target.value as "spot" | "margin"; setTransferSource(next); const first = groupedWallets[next].find((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase()))?.currency; if (first) setTransferCurrency(first); }} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
+                  <select value={transferSource} onChange={(event) => { const next = event.target.value as "spot" | "margin"; setTransferSource(next); setTransferCurrency("usdt"); }} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
                     <option value="spot">اسپات</option><option value="margin">تعهدی</option>
                   </select>
                 </label>
-                <label className="text-[10px] text-slate-400">ارز
-                  <select value={effectiveTransferCurrency} onChange={(event) => setTransferCurrency(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
-                    {groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase())).map((wallet) => <option key={wallet.currency} value={wallet.currency}>{wallet.currency.toUpperCase()}</option>)}
-                  </select>
-                </label>
-                <label className="text-[10px] text-slate-400">مبلغ ({effectiveTransferCurrency.toLowerCase() === "rls" ? "ریال" : "USDT"})
-                  <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder={effectiveTransferCurrency.toLowerCase() === "rls" ? "مبلغ به ریال" : "مبلغ به USDT"} className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
+                <div className="flex items-end"><div className="w-full rounded-lg border border-white/10 bg-[#09131d] px-3 py-2.5 text-xs text-slate-300">ارز انتقال: <bdi dir="ltr" className="font-mono font-bold text-white">USDT</bdi></div></div>
+                <label className="text-[10px] text-slate-400">مبلغ (USDT)
+                  <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder="مبلغ به تتر" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
                 </label>
                 <div className="flex items-end">
-                  <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || !groupedWallets[transferSource].some((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase()))} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
+                  <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || !availableUsdtBalance} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
                     {transferLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}انتقال به {transferSource === "spot" ? "تعهدی" : "اسپات"}
                   </Button>
                 </div>
@@ -2410,6 +2404,7 @@ export function TradingBotPanel() {
             ) : (
               <p className="mt-2 text-[10px] text-slate-400">برای انتقال داخلی ابتدا حساب نوبیتکس را متصل کنید.</p>
             )}
+            {!availableUsdtBalance && connection?.connected && transferEnabled ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">در کیف‌پول مبدأ موجودی قابل‌انتقال تتر پیدا نشد. برای جابه‌جایی ارز دیگر، انتقال را مستقیماً در سایت نوبیتکس انجام دهید.</p> : null}
             {transferPendingReconciliation ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">نتیجه یک انتقال قبلی نامشخص است؛ ابتدا تاریخچه و موجودی را تطبیق دهید. انتقال جدید موقتاً متوقف شده است.</p> : null}
             {transferHistory.length ? <div className="mt-3 space-y-1.5">{transferHistory.slice(0, 5).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0b1822] px-2.5 py-2 text-[10px]"><span className="font-mono text-slate-200" dir="ltr">{item.amount} {item.currency}</span><span className="text-slate-400">{item.source_wallet === "spot" ? "اسپات" : "تعهدی"} ← {item.destination_wallet === "spot" ? "اسپات" : "تعهدی"}</span><span className={item.status === "completed" ? "text-emerald-300" : item.status === "failed" ? "text-rose-300" : "text-amber-200"}>{item.status === "completed" ? (item.reconciled ? "تطبیق‌شده" : "پذیرفته‌شده · بررسی موجودی") : item.status === "failed" ? "ناموفق" : "نیازمند بررسی"}</span></div>)}</div> : null}
           </div>
@@ -2954,7 +2949,7 @@ export function TradingBotPanel() {
                 </div>
                 <p>برای مشاهده حساب، <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. برای سفارش‌های اصلی پس از تکمیل و فعال‌سازی مسیر تأیید دستی، <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> نیاز خواهد بود. <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> برای ربات لازم نیست و برداشت وجه پشتیبانی نمی‌شود.</p>
                 <p className="mt-1">در فهرست مجوزهای فعلی پنل شما، مجوز جداگانه‌ای با نام WALLET_TRANSFER نمایش داده نمی‌شود؛ بنابراین آن را شرط قطعی نمی‌دانیم و TRADE را هم معادل قطعی آن فرض نمی‌کنیم. درخواست انتقال داخلی به نوبیتکس ارسال می‌شود و پاسخ خود صرافی مشخص می‌کند کلید شما مجاز است یا خیر. برای رفع خطای انتقال، WITHDRAW را فعال نکنید.</p>
-                <p className="mt-1">انتقال داخلی این نسخه فقط بین کیف‌پول‌های خودتان و با ارزهای USDT و RLS انجام می‌شود. انتقال و سفارش‌گذاری دو عملیات جدا هستند و انتقال نیاز به تأیید صرافی دارد.</p>
+                <p className="mt-1">انتقال خودکار این نسخه فقط برای تتر (USDT) بین کیف‌پول اسپات و تعهدی خودتان فعال است. انتقال و سفارش‌گذاری دو عملیات جدا هستند و انتقال نیاز به تأیید صرافی دارد.</p>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
               </div>
               
@@ -3092,7 +3087,7 @@ export function TradingBotPanel() {
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${connection?.connected ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{connection?.connected ? <CheckCircle2 className="h-3.5 w-3.5" /> : "1"}</span>
-              <div className="min-w-0"><p className="text-xs font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{connection?.connected ? "اتصال اطلاعات حساب برقرار است؛ انتقال داخلی از بخش کیف‌پول‌ها در دسترس است." : "اتصال برای خواندن اطلاعات حساب استفاده می‌شود؛ انتقال داخلی پس از اتصال و پذیرش مجوز توسط نوبیتکس انجام می‌شود."}</p></div>
+              <div className="min-w-0"><p className="text-xs font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{connection?.connected ? "اتصال اطلاعات حساب برقرار است؛ انتقال داخلی تتر از بخش کیف‌پول‌ها در دسترس است." : "اتصال برای خواندن اطلاعات حساب استفاده می‌شود؛ انتقال داخلی پس از اتصال و پذیرش مجوز توسط نوبیتکس انجام می‌شود."}</p></div>
             </div>
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${paperSession ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{paperSession ? <CheckCircle2 className="h-3.5 w-3.5" /> : "2"}</span>
@@ -4015,7 +4010,7 @@ export function TradingBotPanel() {
 
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-xs leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">نکته مهم درباره امنیت حساب</p>
-        <p className="mt-1">سفارش واقعی و برداشت از این نسخه اجرا نمی‌شوند. انتقال داخلی فقط بین کیف‌پول‌های خود حساب و با پذیرش مجوز API Key توسط نوبیتکس انجام می‌شود؛ حساب دمو مستقل و مجازی است.</p>
+        <p className="mt-1">سفارش واقعی و برداشت از این نسخه اجرا نمی‌شوند. انتقال خودکار فقط برای تتر بین کیف‌پول‌های اسپات و تعهدی خود حساب است؛ در صورت عدم پذیرش نوبیتکس، انتقال را در سایت صرافی انجام دهید. حساب دمو مستقل و مجازی است.</p>
       </div>
 
       <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !confirmationLoading) setConfirmation(null); }}>
