@@ -205,10 +205,9 @@ async def _listen_nobitex():
 
 def start_nobitex_ws():
     """شروع WebSocket در پس‌زمینه (از lifespan صدا زده می‌شه)"""
-    loop = asyncio.get_event_loop()
     task = asyncio.create_task(_listen_nobitex())
-    return task
     logger.info("[NobitexWS] started")
+    return task
 
 
 def get_nobitex_price(ticker: str) -> Optional[float]:
