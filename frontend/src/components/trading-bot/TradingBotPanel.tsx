@@ -2143,6 +2143,15 @@ export function TradingBotPanel() {
       return mainPositionSort.direction === "asc" ? comparison : -comparison;
     });
   }, [positions, mainPositionSort]);
+  const externalPositionPnlPercent = (item: MarginPositionRow): number | null => {
+    const entry = Number(item.entryPrice);
+    const mark = Number(item.markPrice);
+    const leverage = Number(String(item.leverage ?? "").replace(/x$/i, ""));
+    if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(mark) || mark <= 0 || !Number.isFinite(leverage) || leverage <= 0) return null;
+    const isShort = ["short", "sell"].includes(String(item.side).toLowerCase());
+    const priceMove = (mark - entry) / entry * (isShort ? -1 : 1);
+    return priceMove * leverage * 100;
+  };
   const toggleMainPositionSort = (key: typeof mainPositionSort.key) => {
     setMainPositionSort((current) => ({
       key,
@@ -2353,18 +2362,18 @@ export function TradingBotPanel() {
         </section>
         
         <section data-bot-section="wallet-details" className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">ارزش کل دارایی و موجودی کیف‌پول تعهدی به USDT{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
           {connection?.connected && walletTotals ? <div className="mt-3 grid gap-2 lg:grid-cols-3">
             {([
               {key:"spot",label:"کیف‌پول اسپات",toman:walletTotals.spot,usdt:walletTotalsUsdt?.spot_usdt,activeToman:walletTotals.spot_active,activeUsdt:walletTotalsUsdt?.spot_active_usdt,blockedToman:walletTotals.spot_blocked,blockedUsdt:walletTotalsUsdt?.spot_blocked_usdt,complete:walletTotals.spot_usdt_valuation_complete},
               {key:"margin",label:"کیف‌پول تعهدی",toman:walletTotals.margin,usdt:walletTotalsUsdt?.margin_usdt,activeToman:walletTotals.margin_active,activeUsdt:walletTotalsUsdt?.margin_active_usdt,blockedToman:walletTotals.margin_blocked,blockedUsdt:walletTotalsUsdt?.margin_blocked_usdt,complete:walletTotals.margin_usdt_valuation_complete},
               {key:"total",label:"جمع کل دو کیف‌پول",toman:walletTotals.total,usdt:walletTotalsUsdt?.total_usdt,activeToman:walletTotals.total_active,activeUsdt:walletTotalsUsdt?.total_active_usdt,blockedToman:walletTotals.total_blocked,blockedUsdt:walletTotalsUsdt?.total_blocked_usdt,complete:walletTotals.valuation_complete},
-            ]).map((wallet) => <div key={wallet.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+            ]).map((wallet) => <div key={wallet.key} className={`rounded-xl border p-3 ${wallet.key === "total" ? "lg:col-span-3 border-[#d6ad60]/35 bg-[#d6ad60]/[0.06]" : "border-[#d6ad60]/15 bg-[#0b1620]"}`}>
               <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-white">{wallet.label}</h4>{wallet.complete === "false" ? <span className="text-[9px] text-amber-200">ارزش‌گذاری ناقص</span> : <span className="text-[9px] text-emerald-300">به‌روز</span>}</div>
               <div className="mt-2 space-y-2">
                 {([{label:"موجودی فعال",toman:wallet.activeToman,usdt:wallet.activeUsdt},{label:"موجودی مسدود",toman:wallet.blockedToman,usdt:wallet.blockedUsdt},{label:"مجموع",toman:wallet.toman,usdt:wallet.usdt}]).map((row) => <div key={row.label} className="flex items-center justify-between gap-2 border-b border-white/[0.05] pb-1.5 last:border-0 last:pb-0">
                   <span className="text-[10px] text-slate-400">{row.label}</span>
-                  <div className="text-left"><p className="font-mono text-xs font-bold tabular-nums text-white" dir="ltr">{row.usdt == null ? "—" : displayAmount(String(row.usdt),3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className="font-mono text-[10px] tabular-nums text-slate-400" dir="ltr">{row.toman == null ? "—" : displayAmount(String(row.toman),0)} <span>تومان</span></p></div>
+                  <div className="text-left"><p className={`font-mono tabular-nums text-white ${wallet.key === "total" && row.label === "مجموع" ? "text-lg font-black sm:text-xl" : "text-xs font-bold"}`} dir="ltr">{row.usdt == null ? "—" : displayAmount(String(row.usdt),3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className={`font-mono tabular-nums ${wallet.key === "total" && row.label === "مجموع" ? "text-sm font-bold text-[#e2c17e]" : "text-[10px] text-slate-400"}`} dir="ltr">{row.toman == null ? "—" : displayAmount(String(row.toman),0)} <span>تومان</span></p></div>
                 </div>)}
               </div>
             </div>)}
@@ -2460,6 +2469,8 @@ export function TradingBotPanel() {
         [data-trading-bot="true"] label { min-width: 0; line-height: 1.55; }
         [data-trading-bot="true"] input:not([type="checkbox"]), [data-trading-bot="true"] select { min-width: 0; max-width: 100%; }
         [data-trading-bot="true"] [dir="ltr"] { font-variant-numeric: tabular-nums; }
+        [data-trading-bot="true"] table thead th { white-space: normal !important; overflow-wrap: anywhere; line-height: 1.35; vertical-align: middle; max-width: 7rem; }
+        [data-trading-bot="true"] table thead th button { white-space: normal; text-align: center; justify-content: center; line-height: 1.35; }
         [data-trading-bot="true"] [class~="text-[9px]"],
         [data-trading-bot="true"] [class~="text-[10px]"] { font-size: .6875rem !important; line-height: 1rem !important; }
         @media (max-width: 640px) { [data-trading-bot="true"] [data-bot-section] { border-radius: 14px; } [data-trading-bot="true"] [data-bot-section="settings-save"] { top: 7.5rem; padding: .65rem; gap: .5rem; } [data-trading-bot="true"] [data-bot-section="settings-save"] > div { flex: 1 1 100%; } [data-trading-bot="true"] [data-bot-section="settings-save"] button { min-height: 2.5rem; flex: 1 1 auto; } }
@@ -2516,11 +2527,10 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="setup-guide"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="session-setup"] { display: none !important; }
 
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section]:not([data-bot-section="mode-selector"]):not([data-bot-section="account"]):not([data-bot-section="preferences"]):not([data-bot-section="settings-save"]) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section]:not([data-bot-section="mode-selector"]):not([data-bot-section="account"]) { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="mode-selector"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="account"],
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="preferences"],
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="settings-save"] { display: block !important; }
+        
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section]:not([data-bot-section="paper-engine"]):not([data-bot-section="risk"]):not([data-bot-section="costs"]):not([data-bot-section="settings-save"]):not([data-bot-section="advanced-settings"]):not([data-bot-section="session-setup"]):not([data-bot-section="paper-session-summary"]):not([data-bot-section="paper-session-controls"]):not([data-bot-section="market-check"]):not([data-bot-section="preferences"]) { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"][data-bot-settings-tab="demo"] [data-bot-section] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"][data-bot-settings-tab="general"] [data-bot-section="preferences"] { display: none !important; }
@@ -2789,7 +2799,7 @@ export function TradingBotPanel() {
               <h4 className="text-xs font-bold text-white">موقعیت‌های باز ثبت‌شده در نوبیتکس (خارج از تریدمون)</h4>
               <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
             </div>
-            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها از API حساب نوبیتکس دریافت شده‌اند و شناسه اجرای منتسب به تریدمون ندارند؛ بنابراین خارجی محسوب می‌شوند و در سود و زیان ربات وارد نمی‌شوند.</p>
+            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها از نوبیتکس دریافت شده‌اند و به تریدمون منتسب نیستند. درصد سود/زیان زیر برآورد تغییر قیمت نسبت به قیمت ورود × اهرم است؛ کارمزد، هزینه تمدید و سایر تعدیلات را شامل نمی‌شود و سود/زیان قطعی حساب نیست.</p>
             {!connection?.connected ? (
               <p className="rounded-lg bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-400">برای مشاهده موقعیت‌های واقعی، ابتدا اتصال نوبیتکس را برقرار کنید.</p>
             ) : positionsLoadError ? (
@@ -2812,6 +2822,7 @@ export function TradingBotPanel() {
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت بازار <b className="font-mono text-slate-200" dir="ltr">{item.markPrice ?? "—"}</b></p>
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">سود/زیان تخمینی نسبت به وثیقه <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlPercent(item) === null ? "نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
                       </div>
@@ -2827,7 +2838,7 @@ export function TradingBotPanel() {
                   ))}
                 </div>
                 <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
-                  <table className="w-full min-w-[1320px] border-collapse text-right text-[11px]">
+                  <table className="w-full min-w-[1120px] table-fixed border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
                         <th className="whitespace-nowrap px-3 py-3">منبع</th><th className="whitespace-nowrap px-3 py-3">شناسه</th>
@@ -2843,6 +2854,7 @@ export function TradingBotPanel() {
                         ))}
                         <th className="whitespace-nowrap px-3 py-3">قیمت ورود</th>
                         <th className="whitespace-nowrap px-3 py-3">قیمت بازار</th>
+                        <th className="whitespace-nowrap px-3 py-3">سود/زیان تخمینی نسبت به وثیقه</th>
                         <th className="whitespace-nowrap px-3 py-3">نسبت مارجین</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان شروع</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان انقضا</th>
@@ -2860,6 +2872,7 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.liquidationPrice ?? "—"}</td>
                                                     <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entryPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.markPrice ?? "—"}</td>
+                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlPercent(item) === null ? "—" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.marginRatio ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
