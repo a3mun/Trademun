@@ -33,19 +33,6 @@ type Connection = {
   last_verified_at?: string | null;
 };
 
-type WalletTransferRow = {
-  id: number;
-  currency: string;
-  amount: string;
-  source_wallet: "spot" | "margin";
-  destination_wallet: "spot" | "margin";
-  status: string;
-  error_code: string | null;
-  exchange_transfer_id: string | null;
-  reconciled: boolean;
-  created_at: string | null;
-};
-
 type WalletRow = {
   currency: string;
   type: "spot" | "margin";
@@ -986,14 +973,6 @@ export function TradingBotPanel() {
   const [paperRiskPreviewLoading, setPaperRiskPreviewLoading] = useState<string | null>(null);
   const [publicKey, setPublicKey] = useState("");
   const [privateKey, setPrivateKey] = useState("");
-  const [transferAmount, setTransferAmount] = useState("");
-  const [transferSource, setTransferSource] = useState<"spot" | "margin">("spot");
-  const [transferHistory, setTransferHistory] = useState<WalletTransferRow[]>([]);
-  const [transferEnabled, setTransferEnabled] = useState(false);
-  const [transferLoading, setTransferLoading] = useState(false);
-  const [transferHistoryLoading, setTransferHistoryLoading] = useState(false);
-  const [transferPendingReconciliation, setTransferPendingReconciliation] = useState(false);
-  const [transferIdempotencyKey, setTransferIdempotencyKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -1166,34 +1145,6 @@ export function TradingBotPanel() {
       setError(networkAwareError(err, "دریافت موجودی کیف‌پول‌ها انجام نشد."));
     } finally {
       setWalletLoading(false);
-    }
-  }, [token, authHeaders]);
-
-  const loadTransferHistory = useCallback(async (connected: boolean) => {
-    if (!token || !connected) {
-      setTransferHistory([]);
-      setTransferEnabled(false);
-      setTransferPendingReconciliation(false);
-      return;
-    }
-    setTransferHistoryLoading(true);
-    try {
-      const response = await fetch(`${API_URL}/trading-bot/account/transfers`, {
-        headers: authHeaders,
-        cache: "no-store",
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(errorText(payload.detail));
-      const rows = Array.isArray(payload.transfers) ? payload.transfers as WalletTransferRow[] : [];
-      setTransferHistory(rows);
-      setTransferEnabled(payload.enabled === true);
-      const unresolved = rows.some((item) => item.status === "pending" || item.status === "unknown");
-      setTransferPendingReconciliation(unresolved);
-      if (!unresolved) setTransferIdempotencyKey(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت تاریخچه انتقال‌ها انجام نشد.");
-    } finally {
-      setTransferHistoryLoading(false);
     }
   }, [token, authHeaders]);
 
@@ -2005,7 +1956,6 @@ export function TradingBotPanel() {
       if (current?.connected) {
         void loadWallets();
         void loadPositions();
-        void loadTransferHistory(true);
       } else {
         setWallets([]);
         setWalletTotals(null);
@@ -2016,14 +1966,13 @@ export function TradingBotPanel() {
         setPositionsLoaded(false);
         setPositionsLoadError(false);
         setPositionsHasNext(false);
-        void loadTransferHistory(false);
-      }
+        }
     } catch (err) {
       setError(networkAwareError(err, "دریافت وضعیت اتصال انجام نشد."));
     } finally {
       setLoading(false);
     }
-  }, [token, authHeaders, loadWallets, loadPositions, loadTransferHistory]);
+  }, [token, authHeaders, loadWallets, loadPositions]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2163,7 +2112,6 @@ export function TradingBotPanel() {
       setConnection(connected);
       void loadWallets();
       void loadPositions();
-      void loadTransferHistory(true);
       setPublicKey("");
       setWallets([]);
       setWalletTotals(null);
@@ -2215,73 +2163,6 @@ export function TradingBotPanel() {
   const handleDisconnect = async () => {
     if (!token) return;
     setConfirmation({ title: "قطع اتصال نوبیتکس", description: "اتصال حساب قطع و کلید ذخیره‌شده در تریدمون از رکورد فعال حذف می‌شود. حساب دمو و سوابق آن حذف نمی‌شوند.", confirmLabel: "قطع اتصال", onConfirm: async () => { setConfirmation(null); await performDisconnect(); } });
-  };
-
-  const handleWalletTransfer = async () => {
-    if (!token || !connection?.connected) {
-      setError("ابتدا حساب نوبیتکس را متصل کنید.");
-      return;
-    }
-    if (transferPendingReconciliation) {
-      setError("یک انتقال با نتیجه نامشخص وجود دارد؛ تا تطبیق آن انتقال جدید انجام ندهید.");
-      return;
-    }
-    const normalizedAmount = normalizeUsdtAmount(transferAmount);
-    if (!normalizedAmount) {
-      setError("مبلغ معتبر برای ارز انتخاب‌شده وارد کنید.");
-      return;
-    }
-    const idempotencyKey = transferIdempotencyKey || crypto.randomUUID();
-    setTransferIdempotencyKey(idempotencyKey);
-    setTransferLoading(true);
-    setError("");
-    setNotice("");
-    try {
-      const response = await fetch(`${API_URL}/trading-bot/account/transfers`, {
-        method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        cache: "no-store",
-        body: JSON.stringify({
-          currency: "usdt",
-          amount: normalizedAmount,
-          source_wallet: transferSource,
-          destination_wallet: transferSource === "spot" ? "margin" : "spot",
-          idempotency_key: idempotencyKey,
-        }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const detail = payload.detail;
-        const code = typeof detail === "object" && detail !== null ? detail.code : detail;
-        const existingStatus = typeof detail === "object" && detail !== null ? detail.status : null;
-        const ambiguous = response.status >= 500
-          || code === "transfer_outcome_unknown_reconcile_before_retry"
-          || (code === "transfer_requires_reconciliation" && (existingStatus === "pending" || existingStatus === "unknown"));
-        if (ambiguous) {
-          setTransferPendingReconciliation(true);
-          setNotice("نتیجه انتقال هنوز قطعی نیست. موجودی هر دو کیف‌پول را بررسی کنید و درخواست را تکرار نکنید.");
-          void loadTransferHistory(hasConnectedNobitexAccount);
-          void loadWallets();
-          return;
-        }
-        setTransferIdempotencyKey(null);
-        setError(errorText(detail));
-        return;
-      }
-      setTransferIdempotencyKey(null);
-      setTransferPendingReconciliation(false);
-      setTransferAmount("");
-      setNotice("نوبیتکس انتقال داخلی را پذیرفت. برای تطبیق نهایی، موجودی هر دو کیف‌پول را تازه‌سازی کنید.");
-      await Promise.all([loadTransferHistory(hasConnectedNobitexAccount), loadWallets()]);
-    } catch {
-      // A browser/network failure after dispatch is ambiguous: retain the same
-      // idempotency key and block new transfers until history is reconciled.
-      setTransferPendingReconciliation(true);
-      setNotice("ارتباط هنگام انتقال قطع شد؛ نتیجه نامشخص است. درخواست را دوباره ارسال نکنید و موجودی/تاریخچه را بررسی کنید.");
-      void loadTransferHistory(hasConnectedNobitexAccount);
-    } finally {
-      setTransferLoading(false);
-    }
   };
 
   const groupedWallets = useMemo(() => ({
@@ -2517,16 +2398,17 @@ export function TradingBotPanel() {
             </div>
             <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-2" aria-label="خلاصه معاملات حساب اصلی">
-            {[
-              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), note: "موقعیت تعهدی" },
-              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "فقط موقعیت‌های USDT" },
-            ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
-              <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.label === "سود/زیان باز تتری" && item.value !== "—" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
-              <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
-            </div>)}
+          <div className="mt-2 grid grid-cols-2 gap-2" aria-label="عملکرد معاملات اصلی ربات">
+            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2.5">
+              <p className="text-[10px] text-slate-400">اجرای سفارش واقعی ربات</p>
+              <p className="mt-1 text-sm font-bold text-amber-200">غیرفعال</p>
+            </div>
+            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2.5">
+              <p className="text-[10px] text-slate-400">سود و زیان معاملات ربات</p>
+              <p className="mt-1 font-mono text-sm font-bold text-white" dir="ltr">— USDT</p>
+            </div>
           </div>
+          <p className="mt-2 text-[10px] leading-5 text-slate-500">این بخش فقط عملکرد معاملاتی منتسب به خود ربات را نشان می‌دهد. تا زمان فعال‌شدن مجاز اجرای واقعی و ثبت معاملات ربات، سود و زیان محاسبه نمی‌شود؛ موقعیت‌های دستی نوبیتکس در آمار ربات دخالت ندارند.</p>
           <div className="mt-3 rounded-xl border border-[#d6ad60]/15 bg-[#0b1822] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><h4 className="text-xs font-bold text-white">فرصت‌های حساب اصلی</h4><p className="mt-1 text-[10px] leading-5 text-slate-400">تحلیل مستقل از دمو؛ این مرحله فقط فرصت‌ها را رتبه‌بندی می‌کند و هنوز سفارش یا پیش‌مجوز معامله‌ای ایجاد نمی‌کند.</p></div>
@@ -2648,46 +2530,32 @@ export function TradingBotPanel() {
             ) : !connection?.connected ? <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#0b1822] p-4 text-xs text-slate-400">برای مشاهده دارایی‌ها، اتصال نوبیتکس را برقرار کنید.</p> : walletLoading ? <p className="mt-3 text-xs text-slate-400">در حال دریافت موجودی…</p> : <p className="mt-3 text-xs text-slate-400">دارایی قابل‌نمایشی در کیف‌پول‌ها پیدا نشد.</p>}
            <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
              <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز خارج از ربات <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div><p className="mb-2 text-[11px] font-semibold text-slate-300">تعهدی · {positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).length} موقعیت باز</p>
-                {positionsLoaded && !positionsLoadError && positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).length ? <div className="space-y-2">{positions.filter((item) => ["active","open"].includes(String(item.status).toLowerCase())).slice(0,4).map((item) => <div key={item.id} className="rounded-lg border border-white/[0.06] bg-[#07131c] p-2"><div className="flex justify-between gap-2"><b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b><span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "text-rose-300" : "text-emerald-300"}>{item.side}</span></div><p className="mt-1 text-[10px] text-slate-400">وثیقه: <span className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</span> · اهرم: <span className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</span></p><p className={`mt-1 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL,4)} {String(item.dstCurrency || "").toUpperCase()}</p></div>)}</div> : <p className="rounded-lg bg-[#07131c] p-2 text-[11px] text-slate-500">{positionsLoadError ? "دریافت موقعیت‌های تعهدی ناموفق بود؛ دوباره تلاش کنید." : positionsLoaded ? "موقعیت تعهدی بازی دریافت نشد." : "در حال دریافت موقعیت‌ها…"}</p>}
-              </div>
-              <div><p className="mb-2 text-[11px] font-semibold text-slate-300">اسپات · دارایی‌های نگهداری‌شده</p>{groupedWallets.spot.filter((item) => Number(item.total_balance ?? 0) > 0).length ? <div className="space-y-1.5">{groupedWallets.spot.filter((item) => Number(item.total_balance ?? 0) > 0).slice(0,5).map((item) => <div key={item.currency} className="flex items-center justify-between gap-2 rounded-lg bg-[#07131c] px-2.5 py-2"><b className="font-mono text-xs text-white" dir="ltr">{item.currency}</b><span className="font-mono text-xs text-slate-300" dir="ltr">{displayAmount(item.display_total_balance ?? item.total_balance, item.currency === "RLS" ? 0 : 6)}</span></div>)}</div> : <p className="rounded-lg bg-[#07131c] p-2 text-[11px] text-slate-500">دارایی اسپات فعالی دریافت نشد.</p>}</div>
+            <div className="mt-3">
+              {positionsLoaded && !positionsLoadError && sortedMainPositions.length ? (
+                <div className="space-y-2">
+                  {sortedMainPositions.slice(0, 5).map((item) => (
+                    <div key={item.id} className="rounded-lg border border-white/[0.06] bg-[#07131c] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b>
+                        <span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "text-rose-300" : "text-emerald-300"}>{item.side === "short" || item.side === "sell" ? "فروش" : "خرید"}</span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+                        <span className="text-slate-400">وثیقه <b className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</b></span>
+                        <span className="text-slate-400">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}×</b></span>
+                        <span className="text-slate-400">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></span>
+                        <span className="text-slate-400">قیمت لیکویید <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-lg bg-[#07131c] p-3 text-[11px] text-slate-500">
+                  {positionsLoadError ? "دریافت موقعیت‌های تعهدی ناموفق بود؛ دوباره تلاش کنید." : positionsLoaded ? "موقعیت تعهدی بازی دریافت نشد." : "در حال دریافت موقعیت‌ها…"}
+                </p>
+              )}
             </div>
             <p className="mt-2 text-[10px] leading-5 text-slate-500">موقعیت‌های دمو در بخش «آخرین معاملات دمو» و معاملات دمو نمایش داده می‌شوند؛ دارایی اسپات به‌معنی سفارش باز نیست.</p>
            </details>
-          <div className="mt-4 border-t border-white/[0.07] pt-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-bold text-slate-200">انتقال تتر بین کیف‌پول‌ها</h4>
-              <span className={transferEnabled ? "rounded-full border border-emerald-400/20 bg-emerald-400/[0.05] px-2 py-1 text-[9px] font-semibold text-emerald-200" : "rounded-full border border-amber-400/20 bg-amber-400/[0.05] px-2 py-1 text-[9px] font-semibold text-amber-200"}>{transferEnabled ? "فعال" : "غیرفعال در تنظیمات سرور"}</span>
-            </div>
-            {connection?.connected && transferEnabled ? (
-              <div className="mt-3 grid gap-2 sm:grid-cols-4">
-                <label className="text-[10px] text-slate-400">مبدأ
-                  <select value={transferSource} onChange={(event) => { const next = event.target.value as "spot" | "margin"; setTransferSource(next); }} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
-                    <option value="spot">اسپات</option><option value="margin">تعهدی</option>
-                  </select>
-                </label>
-                <div className="flex items-end"><div className="w-full rounded-lg border border-white/10 bg-[#09131d] px-3 py-2.5 text-xs text-slate-300">ارز انتقال: <bdi dir="ltr" className="font-mono font-bold text-white">USDT</bdi></div></div>
-                <label className="text-[10px] text-slate-400">مبلغ (USDT)
-                  <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder="مبلغ به تتر" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
-                </label>
-                <div className="flex items-end">
-                  <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || !availableUsdtBalance} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
-                    {transferLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}انتقال به {transferSource === "spot" ? "تعهدی" : "اسپات"}
-                  </Button>
-                </div>
-              </div>
-            ) : connection?.connected ? (
-              <p className="mt-2 text-[10px] text-amber-200">قابلیت انتقال در تنظیمات سرور غیرفعال است.</p>
-            ) : (
-              <p className="mt-2 text-[10px] text-slate-400">برای انتقال داخلی ابتدا حساب نوبیتکس را متصل کنید.</p>
-            )}
-            {!availableUsdtBalance && connection?.connected && transferEnabled ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">در کیف‌پول مبدأ موجودی قابل‌انتقال تتر پیدا نشد. برای جابه‌جایی ارز دیگر، انتقال را مستقیماً در سایت نوبیتکس انجام دهید.</p> : null}
-            <p className="mt-2 text-[10px] leading-5 text-slate-400">اگر نوبیتکس انتقال تتر را نپذیرد یا این قابلیت برای کلید شما فعال نباشد، انتقال را از بخش کیف‌پول‌های <a href="https://nobitex.ir" target="_blank" rel="noreferrer" className="font-semibold text-sky-300 underline underline-offset-2">سایت نوبیتکس</a> انجام دهید. ربات انتقال ارزهای دیگر را انجام نمی‌دهد.</p>
-            {transferPendingReconciliation ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">نتیجه یک انتقال قبلی نامشخص است؛ ابتدا تاریخچه و موجودی را تطبیق دهید. انتقال جدید موقتاً متوقف شده است.</p> : null}
-            {transferHistory.length ? <div className="mt-3 space-y-1.5">{transferHistory.slice(0, 5).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0b1822] px-2.5 py-2 text-[10px]"><span className="font-mono text-slate-200" dir="ltr">{item.amount} {item.currency}</span><span className="text-slate-400">{item.source_wallet === "spot" ? "اسپات" : "تعهدی"} ← {item.destination_wallet === "spot" ? "اسپات" : "تعهدی"}</span><span className={item.status === "completed" ? "text-emerald-300" : item.status === "failed" ? "text-rose-300" : "text-amber-200"}>{item.status === "completed" ? (item.reconciled ? "تطبیق‌شده" : "پذیرفته‌شده · بررسی موجودی") : item.status === "failed" ? "ناموفق" : "نیازمند بررسی"}</span></div>)}</div> : null}
-          </div>
         </section>
         <div data-bot-section="performance-charts" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <section data-bot-section="demo-performance" className="rounded-xl border border-white/[0.08] bg-[#08151f] p-3">
