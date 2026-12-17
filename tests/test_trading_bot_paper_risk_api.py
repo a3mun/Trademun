@@ -207,6 +207,9 @@ def test_auto_entry_and_kill_switch_changes_are_audited(monkeypatch):
 
 def test_api_persists_margin_percentage_and_enforces_five_position_cap(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    db.add(user)
+    db.commit()
     allow_requests(monkeypatch)
     create_paper_session(db, user_id=user.id, initial_equity="1000")
     saved = client.put(
@@ -234,3 +237,47 @@ def test_api_persists_margin_percentage_and_enforces_five_position_cap(monkeypat
     assert rejected.status_code == 422
     db.close()
     engine.dispose()
+
+def test_admin_can_configure_ten_concurrent_positions_and_twenty_daily_entries(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    saved = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(
+            max_concurrent_positions=10,
+            max_daily_trades=20,
+            risk_per_trade_pct="0.3",
+        ),
+    )
+    assert saved.status_code == 200, saved.text
+    payload = saved.json()
+    assert payload["risk_settings"]["max_concurrent_positions"] == 10
+    assert payload["risk_settings"]["max_daily_trades"] == 20
+    assert payload["max_allowed_concurrent_positions"] == 10
+    assert payload["max_allowed_daily_trades"] == 20
+    db.close()
+    engine.dispose()
+
+
+def test_regular_user_is_limited_to_ten_daily_entries(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    db.add(user)
+    db.commit()
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    accepted = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(max_daily_trades=10),
+    )
+    assert accepted.status_code == 200, accepted.text
+    rejected = client.put(
+        "/trading-bot/paper/risk-settings",
+        json=settings_payload(max_daily_trades=11),
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"] == "daily_trade_limit_out_of_range"
+    db.close()
+    engine.dispose()
+
