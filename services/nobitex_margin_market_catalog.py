@@ -1,8 +1,9 @@
 """Read-only Nobitex margin-market discovery.
 
-Account-specific market capabilities use the user READ-scoped API client;
-paper-only market discovery may use an explicit public transport. No order,
-transfer, edit, or cancellation endpoint is exposed. Unknown fields fail closed.
+Public market and liquidity-pool metadata are fetched without user-token auth.
+Account-specific delegation limits are queried separately through the user's
+READ-scoped API client. No order, transfer, edit, or cancellation endpoint is
+exposed. Unknown fields fail closed.
 """
 from __future__ import annotations
 
