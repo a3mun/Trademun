@@ -1016,11 +1016,15 @@ export function TradingBotPanel() {
     if (mode === "main") {
       // Main-account settings and monitoring must not depend on a demo session.
       // Selecting this view never submits an order or changes exchange funds.
-      setActiveAccountMode("main");
-      setActiveBotView("dashboard");
-      setSettingsSubtab("main");
-      setReportsSubtab("main");
-      setNotice("محیط معاملات اصلی انتخاب شد؛ تنظیمات آن مستقل از دمو است و ارسال سفارش واقعی همچنان قفل است.");
+      if (paperSession?.status === "active") {
+        await persistAccountMode("main");
+      } else {
+        setActiveAccountMode("main");
+        setActiveBotView("dashboard");
+        setSettingsSubtab("main");
+        setReportsSubtab("main");
+        setNotice("محیط معاملات اصلی انتخاب شد؛ تنظیمات آن مستقل از دمو است و ارسال سفارش واقعی همچنان قفل است.");
+      }
       return;
     }
     if (!paperSession || paperSession.status !== "active") {
@@ -1064,7 +1068,9 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       const nextSession = payload.session && typeof payload.session === "object" ? payload.session as PaperSession : null;
       setPaperSession(nextSession);
-      setActiveAccountMode(nextSession?.selected_account_mode === "main" ? "main" : "paper");
+      if (nextSession) {
+        setActiveAccountMode(nextSession.selected_account_mode === "main" ? "main" : "paper");
+      }
       if (!nextSession) {
         setPaperPositions([]);
         setPaperEvents([]);
