@@ -58,6 +58,7 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
             "take_profits": [["52000", "1"]],
             "leverage": "3",
             "cost_profile_snapshot": {"fee_rate": "0.0013", "exit_slippage_rate": "0.0005"},
+            "realized_gross_pnl": "0",
             "private_key": "must-not-appear",
         }),
         realized_pnl="0",
@@ -74,7 +75,7 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
         timeframe="1h",
         side="short",
         status="closed",
-        state_json="{}",
+        state_json=json.dumps({"realized_gross_pnl": "4.2"}),
         realized_pnl="4",
         unrealized_pnl="0",
         net_equity_pnl="4",
@@ -143,6 +144,10 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["summary"]["fills_in_window"] == 1
     assert report["summary"]["worker_errors"] == 1
     assert report["summary"]["opportunity_scans"] == 1
+    assert report["summary"]["gross_realized_pnl_usdt"] == "4.2"
+    assert report["summary"]["net_realized_pnl_usdt"] == "-2"
+    assert report["summary"]["simulated_fill_fees_usdt"] == "0.2"
+    assert report["summary"]["simulated_fill_slippage_usdt"] == "0.1"
     assert report["user_summaries"][0]["user_id"] == admin.id
     assert report["user_summaries"][0]["opportunity_scans"] == 1
     assert report["user_summaries"][0]["worker_errors"] == 1
@@ -150,6 +155,9 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["user_summaries"][0]["closed_positions"] == 1
     assert report["user_summaries"][0]["fills"] == 1
     assert report["user_summaries"][0]["realized_pnl_usdt"] == "-2"
+    assert report["user_summaries"][0]["gross_realized_pnl_usdt"] == "4.2"
+    assert report["user_summaries"][0]["simulated_fill_fees_usdt"] == "0.2"
+    assert report["user_summaries"][0]["simulated_fill_slippage_usdt"] == "0.1"
     assert report["user_summaries"][0]["unrealized_pnl_usdt"] == "-3"
     assert report["summary"]["session_realized_pnl_usdt"] == "-2"
     assert report["summary"]["session_unrealized_pnl_usdt"] == "-3"
