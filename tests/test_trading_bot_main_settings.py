@@ -76,14 +76,14 @@ def test_main_settings_reject_boolean_integer_limits():
     with pytest.raises(MainTradingSettingsError, match="main_integer_limits_required"):
         normalize({**BASE, "max_leverage": True})
 
- 
+
 def test_main_analysis_profile_is_validated_and_stored_separately():
     result = normalize({**BASE, "analysis_risk_profile": "aggressive"})
     assert result["analysis_risk_profile"] == "aggressive"
     with pytest.raises(MainTradingSettingsError, match="invalid_main_analysis_risk_profile"):
         normalize({**BASE, "analysis_risk_profile": "high_leverage"})
 
- 
+
 def test_main_break_even_setting_is_strict_boolean():
     assert normalize({**BASE, "move_stop_to_breakeven_after_tp1": False})["move_stop_to_breakeven_after_tp1"] is False
     with pytest.raises(MainTradingSettingsError, match="invalid_main_breakeven_setting"):
