@@ -106,12 +106,12 @@ def test_api_key_permission_denied_has_actionable_error_code(key_material):
     with pytest.raises(NobitexApiKeyError, match="nobitex_api_key_permission_denied"):
         client.get_profile()
 
-def test_read_client_rejects_order_and_transfer_paths_locally(key_material):
+def test_read_client_rejects_write_paths_locally(key_material):
     client = make_client(key_material, FakeSession())
     with pytest.raises(NobitexApiKeyError, match="endpoint_not_allowed"):
         client.read("POST", "/margin/orders/add")
     with pytest.raises(NobitexApiKeyError, match="endpoint_not_allowed"):
-        client.read("POST", "/wallets/transfer")
+        client.read("POST", "/users/wallets/withdraw")
 
 
 def test_list_wallets_uses_official_get_endpoint_and_wallet_type_query(key_material):
