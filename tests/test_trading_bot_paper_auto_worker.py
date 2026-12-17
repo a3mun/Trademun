@@ -79,6 +79,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     import services.trading_bot_paper_auto_worker as worker
     config = _config(True)
     config["opportunity_preferences"]["analysis_risk_profile"] = "conservative"
+    config["opportunity_preferences"]["timeframes"] = ["۳۰ دقیقه", "۱ ساعت", "روزانه"]
     create_paper_session(
         auto_db, user_id=931, initial_equity="1000", config=config
     )
@@ -115,6 +116,9 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     assert calls[0]["leverage"] == 3
     assert calls[0]["expected_direction"] == "long"
     assert calls[0]["analysis_risk_profile"] == "aggressive"
+    auto_db.refresh(paper)
+    migrated_config = json.loads(paper.config_json)
+    assert migrated_config["opportunity_preferences"]["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
 
 
 def test_auto_worker_respects_user_kill_switch_before_analysis(auto_db, monkeypatch):
