@@ -479,6 +479,7 @@ function errorText(detail: unknown): string {
     invalid_main_timeframes: "بازه‌های تحلیل نامعتبر یا تکراری هستند.",
     invalid_main_direction: "جهت مجاز معاملات اصلی معتبر نیست.",
     invalid_main_analysis_risk_profile: "پروفایل تحلیل سوئینگ معتبر نیست.",
+    invalid_main_breakeven_setting: "تنظیم انتقال حد ضرر به نقطه سربه‌سر معتبر نیست.",
     manual_order_approval_must_remain_enabled: "تأیید دستی سفارش‌های اصلی قابل غیرفعال‌کردن نیست.",
     main_integer_limits_required: "سقف تعداد موقعیت، ورود روزانه و اهرم باید عدد صحیح باشد.",
     invalid_max_margin_per_trade_usdt: "حداکثر مارجین هر موقعیت باید عددی مثبت و معتبر باشد.",
