@@ -1,0 +1,116 @@
+"""Independent, fail-closed settings for the live Nobitex semi-automatic account.
+
+These settings are intentionally separate from paper-session configuration.
+They configure risk and analysis only; they never authorize an exchange order.
+"""
+from __future__ import annotations
+
+import re
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+ZERO = Decimal("0")
+
+
+class MainTradingSettingsError(ValueError):
+    """Invalid live-account settings."""
+
+
+def _decimal(value: Any, field: str, *, positive: bool = False) -> Decimal:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise MainTradingSettingsError(f"invalid_{field}") from exc
+    if not number.is_finite() or (positive and number <= ZERO):
+        raise MainTradingSettingsError(f"invalid_{field}")
+    return number
+
+
+def normalize_main_trading_settings(
+    payload: dict[str, Any],
+    *,
+    is_admin: bool,
+    valid_timeframes: set[str],
+) -> dict[str, Any]:
+    """Validate a saved configuration without connecting to or trading on Nobitex."""
+    if not isinstance(payload, dict):
+        raise MainTradingSettingsError("invalid_main_settings")
+    if payload.get("manual_approval_required") is not True:
+        raise MainTradingSettingsError("manual_order_approval_must_remain_enabled")
+
+    allocation = _decimal(payload.get("allocation_usdt"), "allocation_usdt", positive=True)
+    margin = _decimal(payload.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
+    risk = _decimal(payload.get("risk_per_trade_pct", "1"), "risk_per_trade_pct", positive=True)
+    daily_loss = _decimal(payload.get("max_daily_loss_pct", "3"), "max_daily_loss_pct", positive=True)
+    fee = _decimal(payload.get("fee_rate", "0.0013"), "fee_rate")
+    slippage = _decimal(payload.get("slippage_rate", "0.0005"), "slippage_rate")
+
+    if margin > allocation:
+        raise MainTradingSettingsError("main_margin_exceeds_allocation")
+    if not Decimal("0.1") <= risk <= Decimal("2"):
+        raise MainTradingSettingsError("main_risk_per_trade_out_of_range")
+    if not Decimal("0.5") <= daily_loss <= Decimal("10"):
+        raise MainTradingSettingsError("main_daily_loss_out_of_range")
+    if fee < ZERO or fee > Decimal("0.1"):
+        raise MainTradingSettingsError("invalid_fee_rate")
+    if slippage < ZERO or slippage > Decimal("0.05"):
+        raise MainTradingSettingsError("invalid_slippage_rate")
+
+    max_positions = payload.get("max_concurrent_positions", 2)
+    max_daily_entries = payload.get("max_daily_trades", 5)
+    max_leverage = payload.get("max_leverage", 3)
+    if any(isinstance(v, bool) or not isinstance(v, int) for v in (max_positions, max_daily_entries, max_leverage)):
+        raise MainTradingSettingsError("main_integer_limits_required")
+    position_cap = 10 if is_admin else 5
+    entry_cap = 20 if is_admin else 10
+    if not 1 <= max_positions <= position_cap:
+        raise MainTradingSettingsError("main_concurrent_position_limit_out_of_range")
+    if not 1 <= max_daily_entries <= entry_cap:
+        raise MainTradingSettingsError("main_daily_entry_limit_out_of_range")
+    if not 1 <= max_leverage <= 3:
+        raise MainTradingSettingsError("main_leverage_limit_out_of_range")
+    if risk * Decimal(max_positions) > daily_loss:
+        raise MainTradingSettingsError("main_aggregate_risk_exceeds_daily_loss")
+
+    symbols = payload.get("symbols")
+    timeframes = payload.get("timeframes")
+    if not isinstance(symbols, list) or not 1 <= len(symbols) <= 30:
+        raise MainTradingSettingsError("invalid_main_symbols")
+    normalized_symbols = []
+    for value in symbols:
+        symbol = str(value).strip().upper()
+        if not re.fullmatch(r"[A-Z0-9]{4,24}", symbol) or symbol in normalized_symbols:
+            raise MainTradingSettingsError("invalid_main_symbols")
+        normalized_symbols.append(symbol)
+    if not isinstance(timeframes, list) or not 1 <= len(timeframes) <= 6:
+        raise MainTradingSettingsError("invalid_main_timeframes")
+    normalized_timeframes = []
+    for value in timeframes:
+        timeframe = str(value).strip()
+        if timeframe not in valid_timeframes or timeframe in normalized_timeframes:
+            raise MainTradingSettingsError("invalid_main_timeframes")
+        normalized_timeframes.append(timeframe)
+
+    direction = str(payload.get("direction", "both")).strip().lower()
+    if direction not in {"long", "short", "both"}:
+        raise MainTradingSettingsError("invalid_main_direction")
+
+    return {
+        "mode": "semi_auto",
+        "allocation_usdt": format(allocation, "f"),
+        "max_margin_per_trade_usdt": format(margin, "f"),
+        "risk_per_trade_pct": format(risk, "f"),
+        "max_daily_loss_pct": format(daily_loss, "f"),
+        "max_concurrent_positions": max_positions,
+        "max_daily_trades": max_daily_entries,
+        "max_leverage": max_leverage,
+        "fee_rate": format(fee, "f"),
+        "slippage_rate": format(slippage, "f"),
+        "symbols": normalized_symbols,
+        "timeframes": normalized_timeframes,
+        "direction": direction,
+        "manual_approval_required": True,
+        "live_orders_enabled": False,
+        "withdrawals_enabled": False,
+        "execution_authorized": False,
+    }
