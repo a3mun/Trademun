@@ -42,14 +42,9 @@ def test_manager_shutdown_cancels_and_awaits_shared_loops():
 
     async def exercise():
         manager = ws_manager_module.WSManager()
-        stopped = []
 
         async def hold():
-            try:
-                await asyncio.Event().wait()
-            except asyncio.CancelledError:
-                stopped.append(True)
-                raise
+            await asyncio.Event().wait()
 
         connection = Connection(ws=ConcurrentSendProbe(), id="ws-shutdown-test")
         connection_task = asyncio.create_task(hold())
@@ -64,10 +59,9 @@ def test_manager_shutdown_cancels_and_awaits_shared_loops():
 
         await manager.shutdown()
 
-        assert quote_task.done()
-        assert orderbook_task.done()
-        assert len(stopped) == 2
-        assert connection_task.done()
+        assert all(task.done() and task.cancelled() for task in (
+            connection_task, quote_task, orderbook_task
+        ))
         assert connection.closed is True
         assert connection.id not in manager.connections
         assert ws_manager_module._shared_quote_loop_task is None
