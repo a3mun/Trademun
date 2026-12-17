@@ -118,7 +118,7 @@ class MainTradingSettingsRequest(BaseModel):
     fee_rate: str = Field(default="0.0013", min_length=1, max_length=24)
     slippage_rate: str = Field(default="0.0005", min_length=1, max_length=24)
     symbols: list[str] = Field(min_length=1, max_length=30)
-    timeframes: list[str] = Field(min_length=1, max_length=6)
+    timeframes: list[str] = Field(min_length=1, max_length=3)
     direction: Literal["long", "short", "both"] = "both"
     analysis_risk_profile: Literal["conservative", "aggressive"] = "conservative"
     move_stop_to_breakeven_after_tp1: bool = Field(default=True, strict=True)
@@ -1001,7 +1001,7 @@ def get_wallet_snapshot(
         "ok": True,
         "provider": "nobitex",
         "fetched_at": datetime.now(timezone.utc).isoformat(),
-        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("total_active_usdt", "margin_active_usdt", "margin_usdt_valuation_complete", "usdt_valuation_complete")},
+        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("total_active_usdt", "spot_active_usdt", "margin_active_usdt", "spot_blocked_usdt", "margin_blocked_usdt", "spot_usdt_valuation_complete", "margin_usdt_valuation_complete", "usdt_valuation_complete")},
     }
 
 
