@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Callable
@@ -243,6 +244,8 @@ def process_open_paper_positions(
 
         for row in positions:
             stats["positions_seen"] += 1
+            position_started_at = time.perf_counter()
+            correlation_id = f"paper-position:{paper_session.id}:{row.id}:{int(current.timestamp())}"
             try:
                 watermark = _position_candle_watermark(row)
                 if candles_loader is not None:
@@ -428,9 +431,14 @@ def process_open_paper_positions(
                     event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
                     payload={
                         "stage": "position_update",
+                        "correlation_id": correlation_id,
+                        "position_id": row.id,
+                        "provider": "nobitex",
                         "symbol": row.symbol,
                         "timeframe": row.timeframe,
+                        "error_type": type(exc).__name__,
                         "error_code": str(exc)[:80],
+                        "duration_ms": round((time.perf_counter() - position_started_at) * 1000, 2),
                     },
                     occurred_at=current,
                 )
@@ -452,9 +460,14 @@ def process_open_paper_positions(
                     event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
                     payload={
                         "stage": "position_update",
+                        "correlation_id": correlation_id,
+                        "position_id": row.id,
+                        "provider": "nobitex",
                         "symbol": row.symbol,
                         "timeframe": row.timeframe,
+                        "error_type": type(exc).__name__,
                         "error_code": str(error_code)[:80],
+                        "duration_ms": round((time.perf_counter() - position_started_at) * 1000, 2),
                         "diagnostics": diagnostics if isinstance(diagnostics, dict) else {},
                     },
                     occurred_at=current,
@@ -475,9 +488,14 @@ def process_open_paper_positions(
                     event_key=f"paper-worker:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
                     payload={
                         "stage": "position_update",
+                        "correlation_id": correlation_id,
+                        "position_id": row.id,
+                        "provider": "nobitex",
                         "symbol": row.symbol,
                         "timeframe": row.timeframe,
+                        "error_type": type(exc).__name__,
                         "error_code": type(exc).__name__,
+                        "duration_ms": round((time.perf_counter() - position_started_at) * 1000, 2),
                     },
                     occurred_at=current,
                 )
