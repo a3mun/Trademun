@@ -259,8 +259,8 @@ def get_main_trading_settings(
         "configured": False,
         "settings": {
             "mode": "semi_auto",
-            "allocation_usdt": "0",
-            "max_margin_per_trade_usdt": "0",
+            "allocation_usdt": "1000",
+            "max_margin_per_trade_usdt": "100",
             "risk_per_trade_pct": "1",
             "max_daily_loss_pct": "3",
             "max_concurrent_positions": 2,
