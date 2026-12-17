@@ -2074,7 +2074,7 @@ function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setConnection(payload.connection as Connection);
-      setWallets([]);
+
       setWalletTotals(null);
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
