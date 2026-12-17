@@ -157,6 +157,30 @@ class WSManager:
         self.connections.pop(conn.id, None)
         logger.info(f"[WS] قطع {conn.id} — باقی‌مانده: {len(self.connections)}")
 
+    async def shutdown(self):
+        """Cancel and await every connection producer and shared loop on app shutdown."""
+        global _shared_quote_loop_task, _shared_orderbook_loop_task
+
+        for conn in list(self.connections.values()):
+            await self.disconnect(conn)
+
+        shared_tasks = [
+            task for task in (_shared_quote_loop_task, _shared_orderbook_loop_task)
+            if task is not None
+        ]
+        for task in shared_tasks:
+            if not task.done():
+                task.cancel()
+        if shared_tasks:
+            await asyncio.gather(*shared_tasks, return_exceptions=True)
+
+        _shared_quote_loop_task = None
+        _shared_orderbook_loop_task = None
+        self._loop_started = False
+        _shared_quotes.clear()
+        _shared_orderbooks.clear()
+        logger.info("[WS/shared] all background loops stopped")
+
     # ═══════════════════════════════════════════════════════
     # Producer های مشترک (Global)
     # ═══════════════════════════════════════════════════════
