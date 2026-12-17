@@ -135,6 +135,26 @@ def test_registration_preserves_nobitex_granted_permission_scopes(
     assert client.permissions == tuple(sorted(permissions))
 
 
+def test_legacy_transfer_scope_is_ignored_for_existing_read_credentials(db_session, master_key):
+    secret = base64.urlsafe_b64encode(b"l" * 32).decode("ascii").rstrip("=")
+    register_nobitex_credential(
+        db_session, user_id=101, public_key="public-key-legacy",
+        private_key=secret, permissions=["READ"],
+        client_factory=FakeNobitexClient,
+    )
+    row = get_nobitex_credential(db_session, user_id=101)
+    row.permissions_json = json.dumps(["READ", "WALLET_TRANSFER"])
+    db_session.add(row)
+    db_session.commit()
+
+    client = build_nobitex_client_for_user(
+        db_session, user_id=101, client_factory=FakeNobitexClient
+    )
+
+    assert client.permissions == ("READ",)
+    assert credential_status(row)["permissions"] == ["READ"]
+
+
 def test_registration_requires_read_scope(db_session, master_key):
     secret = base64.urlsafe_b64encode(b"c" * 32).decode("ascii").rstrip("=")
     with pytest.raises(TradingBotCredentialError, match="read_permission_required"):
