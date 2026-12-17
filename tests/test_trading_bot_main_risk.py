@@ -104,3 +104,15 @@ def test_main_risk_rejects_missing_or_invalid_target_prices():
 def test_main_risk_caps_long_size_by_quote_delegation_limit():
     result = calculate_main_position_risk(**inputs(delegation_limit="10"))
     assert Decimal(result["notional_usdt"]) <= Decimal("10")
+
+
+def test_main_risk_uses_separate_entry_slippage_and_depth_quantity_cap():
+    result = calculate_main_position_risk(**inputs(
+        entry_slippage_rate="0.002",
+        exit_slippage_rate="0.0005",
+        max_quantity="0.25",
+    ))
+
+    assert Decimal(result["quantity"]) <= Decimal("0.25")
+    assert result["entry_slippage_rate"] == "0.002"
+    assert result["exit_slippage_rate"] == "0.0005"
