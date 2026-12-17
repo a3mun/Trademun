@@ -2765,8 +2765,6 @@ export function TradingBotPanel() {
             </div>)}
           </div>
           <p className="mt-2 text-[10px] leading-5 text-slate-500">موجودی اسپات و تعهدی جداگانه گزارش می‌شوند؛ جمع کل حاصل جمع هر دو کیف‌پول است. ارزش USDT به کامل‌بودن قیمت‌گذاری دارایی‌ها وابسته است.</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="خلاصه موجودی حساب نوبیتکس">
-
           <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h4 className="text-xs font-bold text-white">موقعیت‌های باز ثبت‌شده در نوبیتکس (خارج از تریدمون)</h4>
