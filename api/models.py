@@ -130,7 +130,7 @@ class TradingBotCredential(SQLModel, table=True):
 
 
 class TradingBotWalletTransfer(SQLModel, table=True):
-    """Idempotent audit ledger for user-confirmed spot/margin transfers only."""
+    """Idempotent audit ledger for same-account spot/margin transfers."""
     __tablename__ = "trading_bot_wallet_transfers"
     __table_args__ = (
         UniqueConstraint("user_id", "event_key", name="uq_bot_wallet_transfer_user_key"),
