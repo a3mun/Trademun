@@ -97,6 +97,9 @@ def normalize_main_trading_settings(
     analysis_profile = str(payload.get("analysis_risk_profile", "conservative")).strip().lower()
     if analysis_profile not in {"conservative", "aggressive"}:
         raise MainTradingSettingsError("invalid_main_analysis_risk_profile")
+    move_to_breakeven = payload.get("move_stop_to_breakeven_after_tp1", True)
+    if not isinstance(move_to_breakeven, bool):
+        raise MainTradingSettingsError("invalid_main_breakeven_setting")
 
     return {
         "mode": "semi_auto",
@@ -113,6 +116,7 @@ def normalize_main_trading_settings(
         "timeframes": normalized_timeframes,
         "direction": direction,
         "analysis_risk_profile": analysis_profile,
+        "move_stop_to_breakeven_after_tp1": move_to_breakeven,
         "manual_approval_required": True,
         "live_orders_enabled": False,
         "withdrawals_enabled": False,
