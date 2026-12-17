@@ -134,6 +134,34 @@ def test_open_position_equity_includes_unallocated_entry_fee():
     assert result.net_equity_pnl == Decimal("-4.0000")
 
 
+def test_unrealized_long_pnl_includes_adverse_exit_slippage_and_fee():
+    opened, _ = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="95",
+        take_profits=[("110", "1")], fee_rate="0.0013",
+    )
+    result = update_paper_position(
+        opened, candle_high="100", candle_low="100", mark_price="100",
+        fee_rate="0.0013", exit_slippage_rate="0.005",
+    )
+    assert result.unrealized_exit_slippage == Decimal("0.500")
+    assert result.unrealized_exit_fee == Decimal("0.1293500")
+    assert result.net_equity_pnl == Decimal("-0.7593500")
+
+
+def test_unrealized_short_pnl_includes_adverse_exit_slippage_and_fee():
+    opened, _ = open_paper_position(
+        side="short", entry_price="100", quantity="1", stop_loss="105",
+        take_profits=[("90", "1")], fee_rate="0.0013",
+    )
+    result = update_paper_position(
+        opened, candle_high="100", candle_low="100", mark_price="100",
+        fee_rate="0.0013", exit_slippage_rate="0.005",
+    )
+    assert result.unrealized_exit_slippage == Decimal("0.500")
+    assert result.unrealized_exit_fee == Decimal("0.1306500")
+    assert result.net_equity_pnl == Decimal("-0.7606500")
+
+
 def test_renewal_fee_reduces_net_equity_not_gross_pnl():
     result = update_paper_position(
         position(), candle_high="101", candle_low="99", mark_price="100",
