@@ -2770,6 +2770,16 @@ def get_trading_bot_diagnostics(
         item["net_realized_pnl_usdt"] = format(item["net_realized_pnl_usdt"], "f")
         item["simulated_fill_fees_usdt"] = format(item["simulated_fill_fees_usdt"], "f")
         item["simulated_fill_slippage_usdt"] = format(item["simulated_fill_slippage_usdt"], "f")
+    diagnostic_user_ids = sorted(per_user)
+    diagnostic_users = session.exec(
+        select(User).where(User.id.in_(diagnostic_user_ids))
+    ).all() if diagnostic_user_ids else []
+    user_number_by_id = {
+        int(row.id): str(row.phone or "").strip() or "ثبت‌نشده"
+        for row in diagnostic_users
+    }
+    for user_id, item in per_user.items():
+        item["user_number"] = user_number_by_id.get(int(user_id), "ثبت‌نشده")
     user_summaries = sorted(per_user.values(), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
 
     event_rows = []
@@ -2783,6 +2793,7 @@ def get_trading_bot_diagnostics(
             "event_key": row.event_key,
             "event_type": row.event_type,
             "user_id": row.user_id,
+            "user_number": user_number_by_id.get(int(row.user_id), "ثبت‌نشده"),
             "session_id": row.session_id,
             "position_id": row.position_id,
             "created_at": row.created_at.isoformat() if row.created_at else None,
@@ -2803,6 +2814,7 @@ def get_trading_bot_diagnostics(
         session_rows.append({
             "session_id": row.id,
             "user_id": row.user_id,
+            "user_number": user_number_by_id.get(int(row.user_id), "ثبت‌نشده"),
             "provider": row.provider,
             "status": row.status,
             "initial_equity": row.initial_equity,
