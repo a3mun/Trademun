@@ -128,7 +128,15 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        # Stop long-lived WebSocket/prewarm tasks before the event loop closes.
+        # Stop client producers and shared WS loops before the event loop closes.
+        try:
+            from services.ws_manager import ws_manager
+
+            await ws_manager.shutdown()
+        except Exception as e:
+            logger.warning(f"[WS] shutdown cleanup failed: {e!r}")
+
+        # Stop long-lived exchange WebSocket/prewarm tasks as well.
         for task in background_tasks:
             if not task.done():
                 task.cancel()
