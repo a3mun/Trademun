@@ -33,7 +33,7 @@ type Connection = {
   last_verified_at?: string | null;
 };
 
-type WalletTotalsUsdt = { spot_active_usdt: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; total_usdt: string | null; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
+type WalletTotalsUsdt = { margin_active_usdt: string | null; total_active_usdt: string | null; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
 type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
