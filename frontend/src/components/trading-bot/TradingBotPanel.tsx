@@ -2736,9 +2736,10 @@ export function TradingBotPanel() {
                   <li>برای مشاهده موجودی، دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید.</li>
                   <li>برای انتقال داخلی بین کیف‌پول اسپات و تعهدی، <bdi dir="ltr" className="font-mono text-white">WALLET_TRANSFER</bdi> را هم فعال کنید.</li>
                   <li>در محدودیت IP، آدرس خروجی همان محیطی را ثبت کنید که بک‌اند تریدمون از آن به نوبیتکس وصل می‌شود.</li>
+                  <li>برای نسخه آنلاین تریدمون، IP تأییدشده سرور را وارد کنید: <bdi dir="ltr" className="rounded bg-black/20 px-1.5 py-0.5 font-mono font-bold text-emerald-200">185.128.139.24</bdi></li>
                   <li>کلید عمومی و خصوصی را در کادرهای پایین وارد و اتصال را ثبت کنید.</li>
                 </ol>
-                <p className="mt-2 text-[11px] leading-5 text-slate-400">برای تست لوکال، IP خروجی اینترنت همین کامپیوتری ملاک است که API را اجرا می‌کند؛ در نسخه آنلاین، IP خروجی سرور تریدمون ملاک خواهد بود.</p>
+                <p className="mt-2 text-[11px] leading-5 text-slate-400">این IP با تست مستقل از خود سرور و کانتینر API تأیید شده و برای نسخه آنلاین است. هنگام تست لوکال، IP خروجی کامپیوتری را که بک‌اند روی آن اجرا می‌شود جداگانه ثبت کنید؛ IP لوکال با IP سرور متفاوت است.</p>
               </div>
               <div>
                 <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
