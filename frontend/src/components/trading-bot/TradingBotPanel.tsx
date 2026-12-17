@@ -204,7 +204,7 @@ type PaperRiskSettings = {
   enabled: false;
   execution_authorized: false;
 };
-type PaperRiskDraft = Omit<PaperRiskSettings, "enabled" | "execution_authorized">;
+type PaperRiskDraft = Omit<PaperRiskSettings, "enabled" | "execution_authorized" | "max_concurrent_positions" | "max_daily_trades"> & { max_concurrent_positions: number | ""; max_daily_trades: number | "" };
 type PaperRiskPreview = {
   notional_usdt: string;
   margin_required_usdt: string;
@@ -1351,16 +1351,23 @@ export function TradingBotPanel() {
 
   const savePaperRiskSettings = async (): Promise<boolean> => {
     if (!token || !paperSession || paperSession.status !== "active" || paperRiskSaving) return false;
+    const paperIntegerLimitsValid = Number.isInteger(Number(paperRiskDraft.max_concurrent_positions)) && Number(paperRiskDraft.max_concurrent_positions) >= 1 && Number(paperRiskDraft.max_concurrent_positions) <= paperMaxConcurrentPositionsLimit
+      && Number.isInteger(Number(paperRiskDraft.max_daily_trades)) && Number(paperRiskDraft.max_daily_trades) >= 1 && Number(paperRiskDraft.max_daily_trades) <= paperMaxDailyTradesLimit;
+    if (!paperIntegerLimitsValid) { setError(`موقعیت‌های هم‌زمان باید بین 1 تا ${paperMaxConcurrentPositionsLimit} و ورود روزانه بین 1 تا ${paperMaxDailyTradesLimit} باشد.`); return false; }
     setPaperRiskSaving(true);
     setError("");
     try {
       const marginPayload = paperRiskDraft.max_margin_per_trade_mode === "percentage"
         ? {
             ...paperRiskDraft,
+            max_concurrent_positions: Number(paperRiskDraft.max_concurrent_positions),
+            max_daily_trades: Number(paperRiskDraft.max_daily_trades),
             max_margin_per_trade_usdt: (Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100).toFixed(8),
           }
         : {
             ...paperRiskDraft,
+            max_concurrent_positions: Number(paperRiskDraft.max_concurrent_positions),
+            max_daily_trades: Number(paperRiskDraft.max_daily_trades),
             max_margin_per_trade_pct: null,
           };
       const response = await fetch(`${API_URL}/trading-bot/paper/risk-settings`, {
@@ -3293,8 +3300,8 @@ export function TradingBotPanel() {
                   </div>
                   <label className="text-[11px] text-slate-400">حداکثر زیان هر معامله (% سرمایه)<Input value={paperRiskDraft.risk_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[11px] text-slate-400">حداکثر زیان روزانه (%)<Input value={paperRiskDraft.max_daily_loss_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_loss_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
-                  <label className="text-[11px] text-slate-400">حداکثر موقعیت‌های باز هم‌زمان<Input type="number" min={1} max={paperMaxConcurrentPositionsLimit} value={paperRiskDraft.max_concurrent_positions} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_concurrent_positions: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[10px] leading-5 text-slate-500">اگر مقدار 2 باشد، موقعیت سوم تا زمان بستن یکی از دو موقعیت یا افزایش این سقف ثبت نمی‌شود. مقدار مجاز برای این حساب: 1 تا {paperMaxConcurrentPositionsLimit}.</span></label>
-                  <label className="text-[11px] text-slate-400">حداکثر ورود جدید در روز (بستن معامله محاسبه نمی‌شود)<Input type="number" min={1} max={paperMaxDailyTradesLimit} value={paperRiskDraft.max_daily_trades} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_daily_trades: Number(e.target.value) }))} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[10px] leading-5 text-slate-500">سقف مجاز این حساب: {paperMaxDailyTradesLimit} ورود جدید در روز؛ بستن معامله در این شمارش نیست.</span></label>
+                  <label className="text-[11px] text-slate-400">حداکثر موقعیت‌های باز هم‌زمان<Input type="text" inputMode="numeric" value={String(paperRiskDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setPaperRiskDraft((v) => ({ ...v, max_concurrent_positions: raw === "" ? "" : Number(raw) })); }} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[10px] leading-5 text-slate-500">اگر مقدار 2 باشد، موقعیت سوم تا زمان بستن یکی از دو موقعیت یا افزایش این سقف ثبت نمی‌شود. مقدار مجاز برای این حساب: 1 تا {paperMaxConcurrentPositionsLimit}.</span></label>
+                  <label className="text-[11px] text-slate-400">حداکثر ورود جدید در روز (بستن معامله محاسبه نمی‌شود)<Input type="text" inputMode="numeric" value={String(paperRiskDraft.max_daily_trades)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setPaperRiskDraft((v) => ({ ...v, max_daily_trades: raw === "" ? "" : Number(raw) })); }} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[10px] leading-5 text-slate-500">سقف مجاز این حساب: {paperMaxDailyTradesLimit} ورود جدید در روز؛ بستن معامله در این شمارش نیست.</span></label>
                 </div>
                 <label className="mt-3 flex items-start gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 text-xs leading-5 text-slate-300">
                   <input
