@@ -907,6 +907,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       setActiveAccountMode(mode);
       setSettingsSubtab(mode === "paper" ? "demo" : "main");
+      setReportsSubtab(mode === "paper" ? "demo" : "main");
       if (mode === "main") await loadPaperDailyRisk();
       setNotice(mode === "paper" ? "محیط معاملات دمو انتخاب شد." : "محیط معاملات اصلی انتخاب شد؛ اجرای واقعی همچنان قفل است.");
     } catch (err) {
@@ -2101,7 +2102,7 @@ export function TradingBotPanel() {
         <section data-bot-section="demo-summary" className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4" aria-labelledby="bot-recent-demo-title">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">خلاصه حساب دمو</h3>
+              <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">خلاصه معاملات دمو</h3>
               <p className="mt-1 text-xs text-slate-400">این آمار فقط مربوط به معاملات شبیه‌سازی‌شده است.</p>
             </div>
             <div className="flex items-center gap-2">
