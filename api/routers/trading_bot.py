@@ -195,13 +195,27 @@ def _wallet_snapshot(payload: dict[str, Any], wallet_type: str) -> list[dict[str
 
 
 def _margin_market_catalog_for_user(session: Session, user_id: int) -> dict[str, Any]:
-    """Load the public Nobitex margin-market list for demo screening.
+    """Use personalized market leverage when a READ key exists; otherwise public metadata.
 
-    Paper simulation is virtual: market discovery must not depend on the user's
-    wallet, personal delegation capacity, or private-pool entitlements. Those
-    account-specific checks belong to a future live-order path only.
+    Paper mode remains independent of wallet balances and delegation capacity.
+    The authenticated market list only supplies the account-tier market leverage
+    cap; it does not authorize or submit an order.
     """
-    del session, user_id
+    row = get_nobitex_credential(session, user_id=user_id)
+    if row is not None and row.status == "active":
+        try:
+            client = build_exchange_client_for_user(session, user_id=user_id)
+            return fetch_public_margin_market_catalog(
+                api_client=client,
+                cache_key=f"user-market-catalog:{user_id}",
+            )
+        except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError):
+            raise
+        except NobitexMarketDataError:
+            raise
+        except Exception as exc:
+            raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
+
     try:
         with requests.Session() as public_session:
             return fetch_public_margin_market_catalog(
