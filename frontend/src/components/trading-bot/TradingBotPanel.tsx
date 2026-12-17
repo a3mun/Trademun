@@ -2712,7 +2712,7 @@ export function TradingBotPanel() {
             {!mainSettingsDraft.timeframes.length ? <p className="mt-2 text-[10px] text-amber-300">حداقل یک بازه تحلیل را انتخاب کنید.</p> : null}
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[11px] leading-5 text-slate-400">ربات فرصت‌ها را بررسی می‌کند؛ قبل از هر سفارش، جزئیات را می‌بینید و خودتان تأیید می‌کنید. سقف اهرم 3 برابر است.</p>
+            <p className="text-[11px] leading-5 text-slate-400">ربات فرصت‌ها را بررسی می‌کند؛ قبل از هر سفارش، جزئیات را می‌بینید و خودتان تأیید می‌کنید. سقف تنظیمات تا 10 برابر است، اما سقف واقعی هر نماد و محدودیت شخصی حساب نوبیتکس جداگانه کنترل می‌شود.</p>
             <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length} className="h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات معاملات اصلی</Button>
           </div>
           <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">ذخیره تنظیمات، سفارش‌گذاری را فعال نمی‌کند. تا تکمیل و آزمایش مسیر ایمن، سفارش واقعی غیرفعال است و هر سفارش در آینده نیز به تأیید شما نیاز خواهد داشت. برداشت وجه پشتیبانی نمی‌شود.</p>
