@@ -415,7 +415,7 @@ function errorText(detail: unknown): string {
     read_permission_required: "کلید API باید مجوز فقط‌خواندنی READ داشته باشد.",
     unsupported_permission_requested: "یکی از مجوزهای انتخاب‌شده پشتیبانی نمی‌شود؛ مجوزها را مطابق فهرست نوبیتکس انتخاب کنید.",
     unsupported_internal_transfer_currency: "انتقال داخلی نوبیتکس فقط برای ارزهای USDT و RLS پشتیبانی می‌شود.",
-    nobitex_api_key_permission_denied: "مجوز لازم روی API Key فعال نیست؛ برای انتقال داخلی، مجوز WALLET_TRANSFER را در نوبیتکس فعال کنید.",
+    nobitex_api_key_permission_denied: "نوبیتکس مجوز لازم برای این درخواست را نپذیرفت؛ برای اتصال READ و برای انتقال داخلی WALLET_TRANSFER را در API Key بررسی کنید.",
     nobitex_user_inactive: "حساب نوبیتکس غیرفعال است یا دسترسی آن محدود شده است.",
     nobitex_authentication_failed: "احراز هویت API Key در نوبیتکس ناموفق بود؛ کلید و زمان سیستم را بررسی کنید.",
     rial_transfer_amount_must_be_integer: "مبلغ انتقال ریالی باید عدد صحیح و برحسب ریال باشد.",
