@@ -212,6 +212,22 @@ def test_api_client_rejects_untrusted_hosts(key_material):
         NobitexApiKeyClient("public", private_key, base_url="https://attacker.example")
 
 
+
+def test_exchange_rejects_transfer_when_api_key_lacks_wallet_transfer_scope(key_material):
+    session = FakeSession([
+        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
+        Response({"detail": "Permission denied."}, status_code=401),
+    ])
+    client = make_client(key_material, session, permissions=("READ",))
+
+    with pytest.raises(NobitexApiKeyError, match="nobitex_api_key_permission_denied"):
+        client.transfer_between_wallets(
+            currency="usdt", amount="10", source="spot", destination="margin",
+        )
+
+    assert len(session.calls) == 2
+    assert urlparse(session.calls[1][0][1]).path == "/wallets/transfer"
+
 def test_internal_transfer_uses_fresh_available_balance_without_order_or_position_gates(key_material):
     session = FakeSession([
         Response({"status": "ok", "wallets": [{"currency": "rls", "activeBalance": "50000000"}]}),
