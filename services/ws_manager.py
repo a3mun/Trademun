@@ -87,21 +87,25 @@ class Connection:
     orderbook_task: Optional[asyncio.Task] = None
     signal_task: Optional[asyncio.Task] = None
 
+    # Starlette's send_context is not re-entrant; quote/orderbook/signal/pong
+    # producers must serialize writes to the same WebSocket connection.
+    send_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     closed: bool = False
     last_pong: float = 0.0
 
     async def send_json(self, payload: dict) -> bool:
-        if self.closed:
-            return False
-        try:
-            if self.ws.client_state != WebSocketState.CONNECTED:
+        async with self.send_lock:
+            if self.closed:
                 return False
-            await self.ws.send_text(json.dumps(payload, ensure_ascii=False))
-            return True
-        except Exception as e:
-            logger.debug(f"[WS] send error ({self.id}): {e!r}")
-            self.closed = True
-            return False
+            try:
+                if self.ws.client_state != WebSocketState.CONNECTED:
+                    return False
+                await self.ws.send_text(json.dumps(payload, ensure_ascii=False))
+                return True
+            except Exception as e:
+                logger.debug(f"[WS] send error ({self.id}): {e!r}")
+                self.closed = True
+                return False
 
     async def cancel_tasks(self):
         self.closed = True
