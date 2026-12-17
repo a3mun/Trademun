@@ -205,12 +205,12 @@ def test_api_client_rejects_untrusted_hosts(key_material):
 
 def test_internal_transfer_uses_fresh_available_balance_without_order_or_position_gates(key_material):
     session = FakeSession([
-        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
+        Response({"status": "ok", "wallets": [{"currency": "rls", "activeBalance": "50000000"}]}),
         Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
     ])
     client = make_client(key_material, session, permissions=("READ",))
     result = client.transfer_between_wallets(
-        currency="usdt", amount="10", source="margin", destination="spot",
+        currency="rls", amount="1000000", source="margin", destination="spot",
     )
     assert result["status"] == "ok"
     assert len(session.calls) == 2
