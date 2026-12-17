@@ -548,6 +548,39 @@ def test_internal_transfer_is_idempotent_and_user_scoped(monkeypatch):
     engine.dispose()
 
 
+
+def test_internal_transfer_accepts_any_asset_supported_by_nobitex(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    class FakeTransferClient:
+        def transfer_between_wallets(self, **kwargs):
+            assert kwargs == {
+                "currency": "btc",
+                "amount": "0.001",
+                "source": "spot",
+                "destination": "margin",
+            }
+            return {"status": "ok", "id": 321}
+
+    fake = FakeTransferClient()
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: fake,
+    )
+    response = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(currency="BTC", amount="0.001"),
+    )
+    assert response.status_code == 200
+    assert response.json()["transfer"]["currency"] == "BTC"
+    row = session.exec(select(TradingBotWalletTransfer)).one()
+    assert row.currency == "btc"
+    session.close()
+    engine.dispose()
+
 def test_unknown_internal_transfer_outcome_cannot_be_retried_with_same_key(monkeypatch):
     from services.nobitex_api_key_client import NobitexTransferOutcomeUnknown
 
