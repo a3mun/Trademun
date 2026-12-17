@@ -2578,7 +2578,6 @@ def get_trading_bot_diagnostics(
         .order_by(TradingBotPaperSession.updated_at.desc())
         .limit(limit)
     ).all()
-    session_ids = [row.id for row in sessions if row.id is not None]
     user_ids = sorted({row.user_id for row in sessions})
     events = session.exec(
         select(TradingBotPaperEvent)
@@ -2719,7 +2718,7 @@ def get_trading_bot_diagnostics(
         "diagnostic_schema_version": 1,
         "generated_at": now.isoformat(),
         "window_hours": hours,
-        "truncated": len(events) >= limit or len(sessions) >= limit,
+        "truncated": len(events) >= limit or len(sessions) >= limit or len(positions) >= limit,
         "summary": {
             "active_sessions": int(active_session_count or 0),
             "open_positions": int(open_position_count or 0),
