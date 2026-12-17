@@ -358,6 +358,7 @@ def process_paper_auto_entries(
         "paper_direction_not_selected",
         "paper_candidate_failed_historical_screen",
         "paper_candidate_direction_invalid",
+        "paper_candidate_direction_changed",
         "paper_take_profit_ladder_unavailable",
         "paper_market_not_publicly_available",
         "paper_orderbook_snapshot_stale",
@@ -425,7 +426,11 @@ def process_paper_auto_entries(
                         str(candidate.get(key) or "")
                         for key in ("ticker", "timeframe", "direction", "price", "stop_loss", "take_profit")
                     )
-                raw_key = f"{row.id}|{candidate.get('market_symbol')}|{candidate.get('timeframe')}|{fingerprint}"
+                candidate_direction = str(candidate.get("direction") or "").strip().lower()
+                raw_key = (
+                    f"{row.id}|{candidate.get('market_symbol')}|{candidate.get('timeframe')}|"
+                    f"{profile}|{candidate_direction}|{fingerprint}"
+                )
                 idempotency_key = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
                 try:
                     result = create_confirmed_paper_entry(
@@ -436,6 +441,8 @@ def process_paper_auto_entries(
                         leverage=int(config["risk_settings"]["max_leverage"]),
                         idempotency_key=idempotency_key,
                         auto_entry=True,
+                        expected_direction=candidate_direction,
+                        analysis_risk_profile=profile,
                         now=current,
                     )
                     if result.get("duplicate"):
@@ -449,13 +456,14 @@ def process_paper_auto_entries(
                 except PaperEntryError as exc:
                     reason = str(exc)
                     blocked_reasons.append(reason[:100])
-                    error_code = reason.split(":", 1)[0][:80]
+                    reason_code = reason.split(":", 1)[0]
+                    error_code = reason_code[:80]
                     stats["blocked"] += 1
                     logger.info(
                         "[PaperAutoEntry] blocked session=%s market=%s reason=%s",
                         row.id, candidate.get("market_symbol"), reason[:120],
                     )
-                    if reason in candidate_specific_blocks:
+                    if reason_code in candidate_specific_blocks:
                         continue
                     break
 

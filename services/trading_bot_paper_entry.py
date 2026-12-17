@@ -151,6 +151,8 @@ def create_confirmed_paper_entry(
     leverage: int,
     idempotency_key: str,
     auto_entry: bool = False,
+    expected_direction: str | None = None,
+    analysis_risk_profile: str | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Create one paper position after fresh analysis, account and depth checks."""
@@ -169,6 +171,12 @@ def create_confirmed_paper_entry(
     key = str(idempotency_key or "").strip()
     if not 16 <= len(key) <= 64 or not all(ch.isalnum() or ch in "._:-" for ch in key):
         raise PaperEntryError("invalid_idempotency_key")
+    if expected_direction is not None:
+        expected_direction = str(expected_direction).strip().lower()
+        if expected_direction not in {"long", "short"}:
+            raise PaperEntryError("paper_candidate_direction_invalid")
+    if auto_entry and expected_direction is None:
+        raise PaperEntryError("paper_expected_direction_required")
 
     # Capture the day baseline before taking the long-lived entry lock; the
     # subsequent locked read serializes concurrent entries against fresh totals.
@@ -238,8 +246,23 @@ def create_confirmed_paper_entry(
                 raise PaperEntryError("paper_symbol_not_selected")
             if not isinstance(selected_timeframes, list) or timeframe not in selected_timeframes:
                 raise PaperEntryError("paper_timeframe_not_selected")
-        elif symbol not in _LEGACY_SYMBOLS or timeframe not in _LEGACY_TIMEFRAMES:
-            raise PaperEntryError("paper_candidate_not_available")
+            configured_analysis_profile = str(
+                opportunity_preferences.get("analysis_risk_profile", "aggressive")
+            ).strip().lower()
+        else:
+            if symbol not in _LEGACY_SYMBOLS or timeframe not in _LEGACY_TIMEFRAMES:
+                raise PaperEntryError("paper_candidate_not_available")
+            configured_analysis_profile = "aggressive"
+        if configured_analysis_profile not in {"aggressive", "conservative"}:
+            raise PaperEntryError("paper_analysis_profile_invalid")
+        if analysis_risk_profile is not None:
+            analysis_risk_profile = str(analysis_risk_profile).strip().lower()
+            if analysis_risk_profile not in {"aggressive", "conservative"}:
+                raise PaperEntryError("paper_analysis_profile_invalid")
+            if analysis_risk_profile != configured_analysis_profile:
+                raise PaperEntryError("paper_analysis_profile_changed")
+        else:
+            analysis_risk_profile = configured_analysis_profile
         risk_settings = config.get("risk_settings")
         costs = config.get("paper_execution_costs")
         if not isinstance(risk_settings, dict):
@@ -280,13 +303,12 @@ def create_confirmed_paper_entry(
         db, user_id=user_id, session_id=paper_session.id, now=current
     )
 
-    # Re-run the existing analyzer; never trust client-provided prices or levels.
+    # Re-run the same analyzer profile used by the scanner; never trust
+    # client-provided prices, levels, or direction.
     analysis = analyze_bot_symbol(
         _SYMBOLS[symbol],
         timeframes=[timeframe],
-        # Signal generation is fixed to Trademun's canonical aggressive Swing
-        # engine. The user's risk profile is applied only to sizing and guards.
-        risk_profile="aggressive",
+        risk_profile=analysis_risk_profile,
         strategy="swing",
     )
     candidate = next(
@@ -307,6 +329,11 @@ def create_confirmed_paper_entry(
     side = "buy" if direction == "long" else "sell" if direction == "short" else ""
     if not side:
         raise PaperEntryError("paper_candidate_direction_invalid")
+    if expected_direction is not None and direction != expected_direction:
+        raise PaperEntryError(
+            "paper_candidate_direction_changed:"
+            f"expected={expected_direction}:actual={direction}"
+        )
     if isinstance(opportunity_preferences, dict):
         selected_direction = opportunity_preferences.get("direction", "both")
         if selected_direction not in {"long", "short", "both"}:

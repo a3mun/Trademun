@@ -446,3 +446,84 @@ def test_confirmed_paper_entry_fails_closed_on_unknown_exchange_constraints(
             idempotency_key="fail-closed-market-constraint",
             now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
         )
+
+
+
+@pytest.mark.parametrize(
+    ("candidate_direction", "expected_direction"),
+    [("long", "short"), ("short", "long")],
+)
+def test_confirmed_paper_entry_rejects_direction_different_from_scanned_candidate(
+    entry_db, monkeypatch, candidate_direction, expected_direction
+):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+
+    original_analyzer = entry.analyze_bot_symbol
+
+    def opposite_direction_analysis(*args, **kwargs):
+        result = original_analyzer(*args, **kwargs)
+        result["candidates"][0]["direction"] = candidate_direction
+        return result
+
+    monkeypatch.setattr(entry, "analyze_bot_symbol", opposite_direction_analysis)
+    create_paper_session(
+        entry_db,
+        user_id=911,
+        initial_equity="1000",
+        config=_config(),
+    )
+
+    with pytest.raises(PaperEntryError, match="paper_candidate_direction_changed"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key=f"direction-mismatch-{expected_direction}",
+            expected_direction=expected_direction,
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_confirmed_paper_entry_uses_saved_analysis_profile(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+
+    paper_config = _config(opportunity_preferences={
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "direction": "both",
+        "analysis_risk_profile": "conservative",
+    })
+    create_paper_session(
+        entry_db,
+        user_id=911,
+        initial_equity="1000",
+        config=paper_config,
+    )
+    analyzer_calls = []
+    original_analyzer = entry.analyze_bot_symbol
+
+    def capture_analyzer(*args, **kwargs):
+        analyzer_calls.append(kwargs.copy())
+        return original_analyzer(*args, **kwargs)
+
+    monkeypatch.setattr(entry, "analyze_bot_symbol", capture_analyzer)
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="saved-analysis-profile-001",
+        analysis_risk_profile="conservative",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert analyzer_calls == [{
+        "timeframes": ["۱۵ دقیقه"],
+        "risk_profile": "conservative",
+        "strategy": "swing",
+    }]
