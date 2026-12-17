@@ -23,7 +23,7 @@ from api.auth import get_current_user
 from api.config import settings
 from api.database import get_session
 from api.deps import rate_limit, rate_limit_for, require_admin
-from api.models import User
+from api.models import User, TradingBotMainSettings
 from services.nobitex_api_key_client import NobitexApiKeyError, NobitexTransferOutcomeUnknown
 from services.trading_bot_credential_crypto import CredentialEncryptionError
 from services.nobitex_margin_market_catalog import (
@@ -32,6 +32,10 @@ from services.nobitex_margin_market_catalog import (
 )
 from services.nobitex_wallet_valuation import value_wallet_snapshot
 from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
+from services.trading_bot_main_settings import (
+    MainTradingSettingsError,
+    normalize_main_trading_settings,
+)
 from services.trading_bot_credentials import (
     TradingBotCredentialError,
     credential_status,
@@ -99,6 +103,24 @@ router = APIRouter(
     tags=["Trading Bot"],
     dependencies=[Depends(require_bot_subscription)],
 )
+
+
+class MainTradingSettingsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    allocation_usdt: str = Field(min_length=1, max_length=48)
+    max_margin_per_trade_usdt: str = Field(min_length=1, max_length=48)
+    risk_per_trade_pct: str = Field(default="1", min_length=1, max_length=24)
+    max_daily_loss_pct: str = Field(default="3", min_length=1, max_length=24)
+    max_concurrent_positions: int = Field(default=2, strict=True, ge=1, le=10)
+    max_daily_trades: int = Field(default=5, strict=True, ge=1, le=20)
+    max_leverage: int = Field(default=3, strict=True, ge=1, le=3)
+    fee_rate: str = Field(default="0.0013", min_length=1, max_length=24)
+    slippage_rate: str = Field(default="0.0005", min_length=1, max_length=24)
+    symbols: list[str] = Field(min_length=1, max_length=30)
+    timeframes: list[str] = Field(min_length=1, max_length=6)
+    direction: Literal["long", "short", "both"] = "both"
+    manual_approval_required: Literal[True] = True
 
 
 class NobitexConnectionRequest(BaseModel):
@@ -206,6 +228,105 @@ def get_connection_status(
 ):
     row = get_nobitex_credential(session, user_id=user.id)
     return {"ok": True, "connection": credential_status(row)}
+
+
+@router.get("/main/settings")
+def get_main_trading_settings(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Return user-isolated main settings; never reads or mutates demo config."""
+    row = session.exec(
+        _select(TradingBotMainSettings).where(
+            TradingBotMainSettings.user_id == user.id
+        )
+    ).first()
+    if row is not None:
+        try:
+            payload = json.loads(row.settings_json or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise HTTPException(status_code=500, detail="main_settings_storage_invalid") from None
+        return {
+            "ok": True,
+            "configured": True,
+            "settings": payload,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            "execution_authorized": False,
+        }
+    return {
+        "ok": True,
+        "configured": False,
+        "settings": {
+            "mode": "semi_auto",
+            "allocation_usdt": "0",
+            "max_margin_per_trade_usdt": "0",
+            "risk_per_trade_pct": "1",
+            "max_daily_loss_pct": "3",
+            "max_concurrent_positions": 2,
+            "max_daily_trades": 5,
+            "max_leverage": 3,
+            "fee_rate": "0.0013",
+            "slippage_rate": "0.0005",
+            "symbols": list(DEFAULT_SYMBOLS),
+            "timeframes": list(DEFAULT_TIMEFRAMES),
+            "direction": "both",
+            "manual_approval_required": True,
+            "live_orders_enabled": False,
+            "withdrawals_enabled": False,
+            "execution_authorized": False,
+        },
+        "updated_at": None,
+        "execution_authorized": False,
+    }
+
+
+@router.put("/main/settings")
+def save_main_trading_settings(
+    body: MainTradingSettingsRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Persist isolated main-account policy; this endpoint never enables orders."""
+    rate_limit(f"trading_bot_main_settings_user:{user.id}", limit=20, window_sec=60)
+    owner = session.exec(_select(User).where(User.id == user.id).with_for_update()).first()
+    if owner is None:
+        raise HTTPException(status_code=404, detail="user_not_found")
+    from core.contracts import TIMEFRAME_SPECS
+
+    try:
+        normalized = normalize_main_trading_settings(
+            body.model_dump(),
+            is_admin=bool(user.is_admin),
+            valid_timeframes=set(TIMEFRAME_SPECS),
+        )
+    except MainTradingSettingsError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    row = session.exec(
+        _select(TradingBotMainSettings).where(
+            TradingBotMainSettings.user_id == user.id
+        ).with_for_update()
+    ).first()
+    now = datetime.now(timezone.utc)
+    if row is None:
+        row = TradingBotMainSettings(
+            user_id=user.id,
+            settings_json=json.dumps(normalized, separators=(",", ":"), sort_keys=True),
+            updated_at=now,
+        )
+    else:
+        row.settings_json = json.dumps(normalized, separators=(",", ":"), sort_keys=True)
+        row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return {
+        "ok": True,
+        "configured": True,
+        "settings": normalized,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else now.isoformat(),
+        "execution_authorized": False,
+    }
 
 
 @router.put("/connection")
