@@ -102,10 +102,9 @@
 - TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED
 - TRADING_BOT_PAPER_POSITION_WORKER_ENABLED
 - TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED
-- TRADING_BOT_INTERNAL_TRANSFERS_ENABLED
 
 قواعد:
-- در تست محلی، workerهای پس‌زمینه، auto-entry، internal transfers و notifications را خاموش نگه دارید مگر تست مشخصاً برای همان worker باشد.
+- در تست محلی، workerهای پس‌زمینه، auto-entry و notifications را خاموش نگه دارید مگر تست مشخصاً برای همان worker باشد.
 - در Production، API و Scheduler باید از image hash یکسان اجرا شوند.
 - برای مدیریت خودکار حد ضرر/اهداف موقعیت‌های Paper، TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true را فقط برای فرایند Scheduler فعال کنید؛ job آن هر ۱ دقیقه اجرا می‌شود. در صورت خاموش‌بودن این پرچم، UI همچنان می‌تواند snapshot قیمت/PnL را نمایش دهد اما worker مدیریت SL/TP اجرا نمی‌شود.
 - paper position manager را از مسیر Scheduler عملیاتی کنید؛ api.paper_worker را هم‌زمان با job معادل Scheduler فعال نکنید تا پردازش تکراری ایجاد نشود.
@@ -129,7 +128,6 @@ $env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 ..venv\Scripts\python.exe -m pytest tests/test_trading_bot_paper_api.py tests/test_trading_bot_paper_risk_api.py tests/test_trading_bot_paper_risk.py tests/test_trading_bot_paper_entry_guard.py tests/test_nobitex_wallet_valuation.py tests/test_trading_bot_api.py -q
 ```
