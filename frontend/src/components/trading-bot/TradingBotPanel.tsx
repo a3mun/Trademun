@@ -33,7 +33,8 @@ type Connection = {
   last_verified_at?: string | null;
 };
 
-type WalletTotalsUsdt = { spot_active_usdt?: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; spot_blocked_usdt?: string | null; margin_blocked_usdt?: string | null; spot_usdt_valuation_complete?: string; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
+type WalletTotalsUsdt = { spot_usdt?: string | null; margin_usdt?: string | null; total_usdt?: string | null; spot_active_usdt?: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; spot_blocked_usdt?: string | null; margin_blocked_usdt?: string | null; total_blocked_usdt?: string | null; spot_usdt_valuation_complete?: string; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
+type WalletTotals = { spot: string | null; margin: string | null; total: string | null; spot_active: string | null; margin_active: string | null; total_active: string | null; spot_blocked: string | null; margin_blocked: string | null; total_blocked: string | null; spot_usdt: string | null; margin_usdt: string | null; total_usdt: string | null; spot_active_usdt: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; spot_blocked_usdt: string | null; margin_blocked_usdt: string | null; total_blocked_usdt: string | null; spot_usdt_valuation_complete: string; margin_usdt_valuation_complete: string; usdt_valuation_complete: string; valuation_complete: string };
 type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
@@ -45,6 +46,10 @@ type MarginPositionRow = {
 type MainTradingSettings = {
   mode: "semi_auto";
   allocation_usdt: string;
+  allocation_mode: "fixed" | "wallet_pct";
+  wallet_percentage: string | null;
+  wallet_active_balance_usdt?: string | null;
+  wallet_snapshot_at?: string | null;
   max_margin_per_trade_usdt: string;
   risk_per_trade_pct: string;
   max_daily_loss_pct: string;
@@ -836,6 +841,7 @@ export function TradingBotPanel() {
 
   const [connection, setConnection] = useState<Connection | null>(null);
   const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
+  const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
   const [walletSnapshotAt, setWalletSnapshotAt] = useState<string | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
@@ -950,7 +956,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.settings || typeof payload.settings !== "object") throw new Error(errorText(payload.detail));
       const saved = payload.settings as MainTradingSettings;
-      const displaySettings = { ...saved, fee_rate: (Number(saved.fee_rate) * 100).toString(), slippage_rate: (Number(saved.slippage_rate) * 100).toString() };
+      const displaySettings = { ...saved, allocation_mode: saved.allocation_mode ?? "fixed", wallet_percentage: saved.wallet_percentage ?? "50", fee_rate: (Number(saved.fee_rate) * 100).toString(), slippage_rate: (Number(saved.slippage_rate) * 100).toString() };
       setMainSettings(displaySettings);
       setMainSettingsDraft(displaySettings);
       setMainSettingsConfigured(payload.configured === true);
@@ -1027,6 +1033,8 @@ export function TradingBotPanel() {
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
           allocation_usdt: mainSettingsDraft.allocation_usdt,
+          allocation_mode: mainSettingsDraft.allocation_mode,
+          wallet_percentage: mainSettingsDraft.allocation_mode === "wallet_pct" ? mainSettingsDraft.wallet_percentage : null,
           max_margin_per_trade_usdt: mainSettingsDraft.max_margin_per_trade_usdt,
           risk_per_trade_pct: mainSettingsDraft.risk_per_trade_pct,
           max_daily_loss_pct: mainSettingsDraft.max_daily_loss_pct,
@@ -1071,6 +1079,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setWalletTotalsUsdt(payload.wallet_totals_usdt && typeof payload.wallet_totals_usdt === "object" ? payload.wallet_totals_usdt as WalletTotalsUsdt : null);
+      setWalletTotals(payload.wallet_totals && typeof payload.wallet_totals === "object" ? payload.wallet_totals as WalletTotals : null);
       setWalletSnapshotAt(typeof payload.fetched_at === "string" ? payload.fetched_at : null);
       setMainPreflightResults({});
     } catch (err) {
@@ -2280,24 +2289,6 @@ export function TradingBotPanel() {
             </div>
           )}
         </section>
-        <section data-bot-section="dashboard-nobitex-wallet" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-4" aria-labelledby="bot-dashboard-nobitex-wallet-title">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 id="bot-dashboard-nobitex-wallet-title" className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی فعال و مبالغ مسدودشده · فقط‌خواندنی · USDT</p></div>
-            <button type="button" onClick={() => void loadWallets()} disabled={!connection?.connected || walletLoading} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              {label:"موجودی فعال اسپات",value:walletTotalsUsdt?.spot_active_usdt},
-              {label:"موجودی فعال تعهدی",value:walletTotalsUsdt?.margin_active_usdt},
-              {label:"مسدود اسپات",value:walletTotalsUsdt?.spot_blocked_usdt},
-              {label:"مسدود تعهدی",value:walletTotalsUsdt?.margin_blocked_usdt},
-            ].map((item) => <div key={item.label} className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3">
-              <p className="text-[10px] text-slate-400">{item.label}</p>
-              <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{!connection?.connected || walletLoading || item.value == null ? "—" : displayAmount(item.value,3)} <span className="text-[9px] font-medium text-[#e2c17e]">USDT</span></p>
-            </div>)}
-          </div>
-          <p className="mt-2 text-[10px] leading-5 text-slate-500">مبالغ مسدودشده جزو موجودی آزاد نیستند. دارایی‌ها و موقعیت‌های این بخش متعلق به حساب نوبیتکس شما هستند و به‌عنوان عملکرد یا سرمایه تریدمون محاسبه نمی‌شوند.</p>
-        </section>
         <section data-bot-section="dashboard-activity" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-4" aria-labelledby="bot-dashboard-activity-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -2433,10 +2424,21 @@ export function TradingBotPanel() {
         
         <section data-bot-section="wallet-details" className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">ارزش کل دارایی و موجودی کیف‌پول تعهدی به USDT{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
-          {connection?.connected && walletTotalsUsdt ? <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] px-3 py-3"><p className="text-[10px] font-semibold text-slate-300">ارزش کل دارایی فعال</p><p className="mt-2 font-mono text-sm font-black tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt),3)} USDT</p></div>
-            <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] px-3 py-3"><p className="text-[10px] font-semibold text-slate-300">موجودی کیف‌پول تعهدی</p><p className="mt-2 font-mono text-sm font-black tabular-nums text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt),3)} USDT</p></div>
-          </div> : null}
+          {connection?.connected && walletTotals ? <div className="mt-3 grid gap-2 lg:grid-cols-3">
+            {([
+              {key:"spot",label:"کیف‌پول اسپات",toman:walletTotals.spot,usdt:walletTotalsUsdt?.spot_usdt,activeToman:walletTotals.spot_active,activeUsdt:walletTotalsUsdt?.spot_active_usdt,blockedToman:walletTotals.spot_blocked,blockedUsdt:walletTotalsUsdt?.spot_blocked_usdt,complete:walletTotals.spot_usdt_valuation_complete},
+              {key:"margin",label:"کیف‌پول تعهدی",toman:walletTotals.margin,usdt:walletTotalsUsdt?.margin_usdt,activeToman:walletTotals.margin_active,activeUsdt:walletTotalsUsdt?.margin_active_usdt,blockedToman:walletTotals.margin_blocked,blockedUsdt:walletTotalsUsdt?.margin_blocked_usdt,complete:walletTotals.margin_usdt_valuation_complete},
+              {key:"total",label:"جمع کل دو کیف‌پول",toman:walletTotals.total,usdt:walletTotalsUsdt?.total_usdt,activeToman:walletTotals.total_active,activeUsdt:walletTotalsUsdt?.total_active_usdt,blockedToman:walletTotals.total_blocked,blockedUsdt:walletTotalsUsdt?.total_blocked_usdt,complete:walletTotals.valuation_complete},
+            ]).map((wallet) => <div key={wallet.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+              <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-white">{wallet.label}</h4>{wallet.complete === "false" ? <span className="text-[9px] text-amber-200">ارزش‌گذاری ناقص</span> : <span className="text-[9px] text-emerald-300">به‌روز</span>}</div>
+              <div className="mt-2 space-y-2">
+                {([{label:"موجودی فعال",toman:wallet.activeToman,usdt:wallet.activeUsdt},{label:"موجودی مسدود",toman:wallet.blockedToman,usdt:wallet.blockedUsdt},{label:"مجموع",toman:wallet.toman,usdt:wallet.usdt}]).map((row) => <div key={row.label} className="flex items-center justify-between gap-2 border-b border-white/[0.05] pb-1.5 last:border-0 last:pb-0">
+                  <span className="text-[10px] text-slate-400">{row.label}</span>
+                  <div className="text-left"><p className="font-mono text-xs font-bold tabular-nums text-white" dir="ltr">{row.usdt == null ? "—" : displayAmount(String(row.usdt),3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className="font-mono text-[10px] tabular-nums text-slate-400" dir="ltr">{row.toman == null ? "—" : displayAmount(String(row.toman),0)} <span>تومان</span></p></div>
+                </div>)}
+              </div>
+            </div>)}
+          </div> : <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">{connection?.connected ? "در انتظار دریافت اطلاعات کیف‌پول…" : "برای مشاهده موجودی، اتصال نوبیتکس را برقرار کنید."}</p>}
           
           {connection?.connected && walletTotalsUsdt?.usdt_valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
            <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
@@ -2658,7 +2660,26 @@ export function TradingBotPanel() {
             <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="text-xs text-slate-400">بودجه معاملات اصلی (USDT)<Input value={mainSettingsDraft.allocation_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, allocation_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-3">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold text-white">سرمایه معاملات اصلی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">مانند حساب دمو، مبلغ ثابت یا درصدی از موجودی فعال کیف‌پول تعهدی نوبیتکس را انتخاب کنید.</p></div><span className="text-[10px] text-slate-500">بدون انتقال وجه</span></div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant={mainSettingsDraft.allocation_mode === "fixed" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, allocation_mode:"fixed"}) : v)} className={mainSettingsDraft.allocation_mode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>سرمایه ثابت</Button>
+                <Button type="button" size="sm" variant={mainSettingsDraft.allocation_mode === "wallet_pct" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, allocation_mode:"wallet_pct"}) : v)} className={mainSettingsDraft.allocation_mode === "wallet_pct" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>درصد از کیف‌پول تعهدی</Button>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {mainSettingsDraft.allocation_mode === "fixed" ? (
+                  <label className="text-xs text-slate-400">بودجه معاملات اصلی (USDT)<Input value={mainSettingsDraft.allocation_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, allocation_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+                ) : (
+                  <label className="text-xs text-slate-400">درصد موجودی فعال کیف‌پول تعهدی<Input value={mainSettingsDraft.wallet_percentage ?? "50"} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, wallet_percentage:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="50"/></label>
+                )}
+                <div className="rounded-lg border border-white/[0.06] bg-[#09131d] p-3">
+                  <p className="text-[10px] text-slate-400">{mainSettingsDraft.allocation_mode === "wallet_pct" ? "برآورد سرمایه بر اساس آخرین موجودی نوبیتکس" : "سرمایه اختصاص‌یافته"}</p>
+                  <p className="mt-1 font-mono text-sm font-bold text-[#e2c17e]" dir="ltr">{mainSettingsDraft.allocation_mode === "wallet_pct" ? (walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(mainSettingsDraft.wallet_percentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(mainSettingsDraft.wallet_percentage) / 100),4) : "—") : displayAmount(mainSettingsDraft.allocation_usdt,4)} USDT</p>
+                  {mainSettingsDraft.allocation_mode === "wallet_pct" ? <p className="mt-1 text-[10px] text-slate-500">از {walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt,4) : "—"} USDT موجودی فعال تعهدی · {mainSettingsDraft.wallet_percentage || "0"}٪</p> : null}
+                </div>
+              </div>
+              {mainSettingsDraft.allocation_mode === "wallet_pct" ? <p className="mt-2 text-[10px] leading-5 text-slate-400">موجودی کیف‌پول اسپات در این محاسبه وارد نمی‌شود؛ سرور هنگام ذخیره، موجودی تعهدی را دوباره از نوبیتکس می‌خواند و سرمایه را محاسبه می‌کند.</p> : <p className="mt-2 text-[10px] leading-5 text-slate-400">این مبلغ فقط سقف سرمایه مورد استفاده در محاسبات ریسک است و از کیف‌پول شما برداشت یا منتقل نمی‌شود.</p>}
+            </div>
             <label className="text-xs text-slate-400">حداکثر مارجین هر موقعیت (USDT)<Input value={mainSettingsDraft.max_margin_per_trade_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۱۰)<Input type="number" min={1} max={10} value={mainSettingsDraft.max_leverage} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_leverage:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
