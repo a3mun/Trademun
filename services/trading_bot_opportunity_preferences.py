@@ -54,9 +54,13 @@ def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, 
         result.append({
             "symbol": symbol,
             "ticker": internal,
+            "base_currency": market.get("base_currency") or symbol[:-4],
+            "market_active": market.get("market_active") is True,
             "buy_enabled": market.get("buy_enabled") is True,
             "sell_enabled": market.get("sell_enabled") is True,
+            "pool_status": market.get("pool_status"),
             "max_leverage": market.get("max_leverage"),
+            "daily_position_fee_rate": market.get("daily_position_fee_rate"),
         })
     return sorted(result, key=lambda row: row["symbol"])
 
