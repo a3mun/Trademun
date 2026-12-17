@@ -1,9 +1,4 @@
-"""Restricted Nobitex Ed25519 API-key transport.
-
-READ endpoints are allowlisted. The only write operation implemented here is a transfer between the same
-user's spot and margin wallets; no order, conversion, withdrawal, or external
-transfer is exposed.
-"""
+"""Read-only Nobitex Ed25519 API-key transport for account and market data."""
 from __future__ import annotations
 
 import base64
@@ -33,17 +28,13 @@ _READ_ALLOWLIST = {
     ("GET", "/positions/list"),
     ("GET", "/market/orders/open-count"),
 }
-_TRANSFER_PATH = "/wallets/transfer"
 _CURRENCY_RE = re.compile(r"^[a-z0-9]{2,16}$")
-_ALLOWED_PERMISSIONS = frozenset({"READ", "TRADE", "WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT", "WALLET_TRANSFER"})
+_ALLOWED_PERMISSIONS = frozenset({"READ", "TRADE", "WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT"})
 
 
 class NobitexApiKeyError(RuntimeError):
     """Safe-to-display error code; never includes credentials or raw response."""
 
-
-class NobitexTransferOutcomeUnknown(NobitexApiKeyError):
-    """Transfer dispatch response is ambiguous; reconcile before any retry."""
 
 
 def _decode_private_key(value: str) -> bytes:
@@ -270,73 +261,3 @@ class NobitexApiKeyClient:
             # Never return a truncated account snapshot as if it were complete.
             raise NobitexApiKeyError("incomplete_position_list")
         return {**last_payload, "positions": all_positions, "hasNext": False}
-
-    def transfer_between_wallets(
-        self,
-        *,
-        currency: str,
-        amount: str | Decimal,
-        source: str,
-        destination: str,
-    ) -> dict[str, Any]:
-        """Move funds between own spot/margin wallets after a fresh free-balance check."""
-        # Nobitex is authoritative for endpoint-level permission checks.
-        normalized_currency = str(currency or "").strip().lower()
-        if not _CURRENCY_RE.fullmatch(normalized_currency):
-            raise NobitexApiKeyError("invalid_currency")
-        if normalized_currency != "usdt":
-            raise NobitexApiKeyError("unsupported_internal_transfer_currency")
-        if source not in {"spot", "margin"} or destination not in {"spot", "margin"}:
-            raise NobitexApiKeyError("invalid_wallet_type")
-        if source == destination:
-            raise NobitexApiKeyError("same_wallet_transfer_not_allowed")
-        try:
-            normalized_amount = Decimal(str(amount))
-        except (InvalidOperation, TypeError, ValueError) as exc:
-            raise NobitexApiKeyError("invalid_transfer_amount") from exc
-        if not normalized_amount.is_finite() or normalized_amount <= 0:
-            raise NobitexApiKeyError("invalid_transfer_amount")
-
-        # Fresh free-balance preflight; never trust a browser-provided balance.
-        wallet_payload = self.list_wallets(source)
-        wallets = wallet_payload.get("wallets")
-        if not isinstance(wallets, list):
-            raise NobitexApiKeyError("wallet_balance_unavailable")
-        matching = [
-            item for item in wallets
-            if isinstance(item, dict)
-            and str(item.get("currency") or "").strip().lower() == normalized_currency
-        ]
-        if len(matching) != 1:
-            raise NobitexApiKeyError("source_wallet_unavailable")
-        try:
-            active_balance = Decimal(str(matching[0].get("activeBalance")))
-        except (InvalidOperation, TypeError, ValueError) as exc:
-            raise NobitexApiKeyError("wallet_balance_unavailable") from exc
-        if not active_balance.is_finite() or normalized_amount > active_balance:
-            raise NobitexApiKeyError("insufficient_free_wallet_balance")
-
-        try:
-            return self._send(
-                "POST",
-                _TRANSFER_PATH,
-                body={
-                    "currency": normalized_currency,
-                    "amount": str(normalized_amount),
-                    "src": source,
-                    "dst": destination,
-                },
-            )
-        except NobitexApiKeyError as exc:
-            if str(exc) in {
-                "nobitex_request_timeout",
-                "nobitex_network_error",
-                "nobitex_invalid_json_response",
-                "nobitex_invalid_response_shape",
-                "nobitex_server_error",
-                "nobitex_ambiguous_http_response",
-            }:
-                raise NobitexTransferOutcomeUnknown(
-                    "transfer_outcome_unknown_reconcile_before_retry"
-                ) from None
-            raise
