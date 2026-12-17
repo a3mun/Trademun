@@ -52,6 +52,8 @@ type MainTradingSettings = {
   wallet_active_balance_usdt?: string | null;
   wallet_snapshot_at?: string | null;
   max_margin_per_trade_usdt: string;
+  max_margin_per_trade_mode: "fixed" | "percentage";
+  max_margin_per_trade_pct: string | null;
   risk_per_trade_pct: string;
   max_daily_loss_pct: string;
   max_concurrent_positions: number | "";
@@ -924,6 +926,12 @@ export function TradingBotPanel() {
 
   const mainSettingsDraftDirty = !mainSettingsConfigured || !mainSettings || !mainSettingsDraft
     || JSON.stringify(mainSettingsDraft) !== JSON.stringify(mainSettings);
+  const mainAllocationPreviewUsdt = mainSettingsDraft ? (mainSettingsDraft.allocation_mode === "wallet_pct"
+    ? Number(walletTotalsUsdt?.margin_active_usdt) * Number(mainSettingsDraft.wallet_percentage) / 100
+    : Number(mainSettingsDraft.allocation_usdt)) : NaN;
+  const mainMarginPreviewUsdt = mainSettingsDraft ? (mainSettingsDraft.max_margin_per_trade_mode === "percentage"
+    ? mainAllocationPreviewUsdt * Number(mainSettingsDraft.max_margin_per_trade_pct) / 100
+    : Number(mainSettingsDraft.max_margin_per_trade_usdt)) : NaN;
 
   const paperRiskDraftDirty = !paperRiskSettingsPersisted || !paperRiskSettings
     || paperRiskDraft.risk_profile !== paperRiskSettings.risk_profile
@@ -1045,6 +1053,8 @@ export function TradingBotPanel() {
           allocation_mode: mainSettingsDraft.allocation_mode,
           wallet_percentage: mainSettingsDraft.allocation_mode === "wallet_pct" ? mainSettingsDraft.wallet_percentage : null,
           max_margin_per_trade_usdt: mainSettingsDraft.max_margin_per_trade_usdt,
+          max_margin_per_trade_mode: mainSettingsDraft.max_margin_per_trade_mode,
+          max_margin_per_trade_pct: mainSettingsDraft.max_margin_per_trade_mode === "percentage" ? mainSettingsDraft.max_margin_per_trade_pct : null,
           risk_per_trade_pct: mainSettingsDraft.risk_per_trade_pct,
           max_daily_loss_pct: mainSettingsDraft.max_daily_loss_pct,
           max_concurrent_positions: Number(mainSettingsDraft.max_concurrent_positions),
@@ -2621,10 +2631,19 @@ export function TradingBotPanel() {
               {mainSettingsDraft.allocation_mode === "wallet_pct" ? <>
                 <p className="mt-2 text-[10px] leading-5 text-slate-400">موجودی کیف‌پول اسپات در این محاسبه وارد نمی‌شود؛ سرور هنگام ذخیره، موجودی تعهدی را دوباره از نوبیتکس می‌خواند و سرمایه را محاسبه می‌کند.</p>
                 {walletTotalsUsdt?.margin_usdt_valuation_complete !== "true" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">برای تعیین درصدی سرمایه، موجودی تعهدی باید به‌طور کامل قیمت‌گذاری شده باشد؛ ابتدا کیف‌پول را به‌روزرسانی کنید.</p> : null}
-                {walletTotalsUsdt?.margin_active_usdt && Number(mainSettingsDraft.max_margin_per_trade_usdt) > Number(walletTotalsUsdt.margin_active_usdt) * Number(mainSettingsDraft.wallet_percentage ?? 0) / 100 ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">حداکثر مارجین هر موقعیت از سرمایه انتخاب‌شده بیشتر است؛ مقدار مارجین هر موقعیت را کاهش دهید یا درصد سرمایه را افزایش دهید.</p> : null}
+                {walletTotalsUsdt?.margin_active_usdt && mainMarginPreviewUsdt > mainAllocationPreviewUsdt ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">حداکثر مارجین هر موقعیت از سرمایه انتخاب‌شده بیشتر است؛ مقدار مارجین هر موقعیت را کاهش دهید یا درصد سرمایه را افزایش دهید.</p> : null}
               </> : <p className="mt-2 text-[10px] leading-5 text-slate-400">این مبلغ فقط سقف سرمایه مورد استفاده در محاسبات ریسک است و از کیف‌پول شما برداشت یا منتقل نمی‌شود.</p>}
             </div>
-            <label className="text-xs text-slate-400">حداکثر مارجین هر موقعیت (USDT)<Input value={mainSettingsDraft.max_margin_per_trade_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+              <p className="text-xs font-bold text-slate-200">سقف مارجین هر موقعیت</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant={mainSettingsDraft.max_margin_per_trade_mode === "fixed" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_mode:"fixed"}) : v)} className={mainSettingsDraft.max_margin_per_trade_mode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>مبلغ ثابت</Button>
+                <Button type="button" size="sm" variant={mainSettingsDraft.max_margin_per_trade_mode === "percentage" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_mode:"percentage"}) : v)} className={mainSettingsDraft.max_margin_per_trade_mode === "percentage" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>درصدی از سرمایه</Button>
+              </div>
+              {mainSettingsDraft.max_margin_per_trade_mode === "fixed" ? <label className="mt-3 block text-xs text-slate-400">حداکثر مارجین ثابت (USDT)<Input value={mainSettingsDraft.max_margin_per_trade_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label> : <label className="mt-3 block text-xs text-slate-400">درصد سرمایه برای مارجین هر موقعیت<Input value={mainSettingsDraft.max_margin_per_trade_pct ?? "10"} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="10"/></label>}
+              <p className="mt-2 text-xs font-semibold text-[#e2c17e]" dir="ltr">{Number.isFinite(mainMarginPreviewUsdt) && mainMarginPreviewUsdt > 0 ? `سقف محاسبه‌شده: ${displayAmount(String(mainMarginPreviewUsdt),4)} USDT` : "مقدار قابل محاسبه نیست"}</p>
+              <p className="mt-1 text-[10px] leading-5 text-slate-500">سقف مارجین با بودجه اختصاص‌یافته محاسبه می‌شود؛ سرور هنگام ذخیره آن را دوباره اعتبارسنجی می‌کند.</p>
+            </div>
             <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۱۰)<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_leverage)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_leverage:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value.replace(/^0+(?=\d)/, "")}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/><span className="mt-1 block text-[10px] leading-5 text-slate-500">بین 0.1 تا 10 درصد؛ ریسک چند موقعیت هم‌زمان در مجموع نباید از حد زیان روزانه بیشتر شود. این عدد درصد سرمایه در معرض زیان تا حد ضرر است، نه درصد مارجین.</span></label>
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
@@ -2696,7 +2715,7 @@ export function TradingBotPanel() {
             <div className="min-w-0"><p className="text-xs font-bold text-white">ذخیره تنظیمات حساب اصلی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">این تنظیمات فقط برای معاملات اصلی ذخیره می‌شوند.</p></div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => setMainSettingsDraft(mainSettings)} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettings} className="h-10 border-white/10 px-4 text-xs text-slate-200">انصراف از تغییرات</Button>
-              <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length || (mainSettingsDraft.allocation_mode === "wallet_pct" && (!connection?.connected || !walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true" || !Number.isFinite(Number(mainSettingsDraft.wallet_percentage)) || Number(mainSettingsDraft.wallet_percentage) < 0.1 || Number(mainSettingsDraft.wallet_percentage) > 100 || Number(mainSettingsDraft.max_margin_per_trade_usdt) > Number(walletTotalsUsdt.margin_active_usdt) * Number(mainSettingsDraft.wallet_percentage) / 100))} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات</Button>
+              <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length || (mainSettingsDraft.allocation_mode === "wallet_pct" && (!connection?.connected || !walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true" || !Number.isFinite(Number(mainSettingsDraft.wallet_percentage)) || Number(mainSettingsDraft.wallet_percentage) < 0.1 || Number(mainSettingsDraft.wallet_percentage) > 100)) || (mainSettingsDraft.max_margin_per_trade_mode === "percentage" && (!Number.isFinite(Number(mainSettingsDraft.max_margin_per_trade_pct)) || Number(mainSettingsDraft.max_margin_per_trade_pct) < 0.1 || Number(mainSettingsDraft.max_margin_per_trade_pct) > 100)) || !Number.isFinite(mainMarginPreviewUsdt) || mainMarginPreviewUsdt <= 0 || mainMarginPreviewUsdt > mainAllocationPreviewUsdt} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات</Button>
             </div>
           </div>
           <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">ذخیره تنظیمات، سفارش‌گذاری را فعال نمی‌کند. تا تکمیل و آزمایش مسیر ایمن، سفارش واقعی غیرفعال است و هر سفارش در آینده نیز به تأیید شما نیاز خواهد داشت. برداشت وجه پشتیبانی نمی‌شود.</p>
