@@ -121,6 +121,7 @@ class MainTradingSettingsRequest(BaseModel):
     timeframes: list[str] = Field(min_length=1, max_length=6)
     direction: Literal["long", "short", "both"] = "both"
     analysis_risk_profile: Literal["conservative", "aggressive"] = "conservative"
+    move_stop_to_breakeven_after_tp1: bool = True
     manual_approval_required: Literal[True] = True
 
 
@@ -272,6 +273,7 @@ def get_main_trading_settings(
             "timeframes": list(DEFAULT_TIMEFRAMES),
             "direction": "both",
             "analysis_risk_profile": "conservative",
+            "move_stop_to_breakeven_after_tp1": True,
             "manual_approval_required": True,
             "live_orders_enabled": False,
             "withdrawals_enabled": False,
