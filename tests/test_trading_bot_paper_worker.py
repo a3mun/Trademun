@@ -370,6 +370,11 @@ def test_worker_persists_safe_error_event_when_market_data_loader_fails(paper_wo
     payload = json.loads(event.payload_json)
     assert payload["stage"] == "position_update"
     assert payload["error_code"] == "RuntimeError"
+    assert payload["error_type"] == "RuntimeError"
+    assert payload["provider"] == "nobitex"
+    assert payload["position_id"] == position_id
+    assert payload["correlation_id"].startswith(f"paper-position:{paper.id}:{position_id}:")
+    assert payload["duration_ms"] >= 0
     assert "sensitive exception text" not in event.payload_json
 
 
