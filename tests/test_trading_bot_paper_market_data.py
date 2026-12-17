@@ -291,5 +291,5 @@ def test_paper_catchup_keeps_ohlc_when_nobitex_volume_is_missing(monkeypatch):
         now=datetime(2026, 12, 11, 10, 15, tzinfo=timezone.utc),
     )
     assert [c.opened_at.minute for c in candles] == [0, 5, 10]
-    assert candles[1].volume == Decimal("0")
+    assert candles[1].volume == "0"
 
