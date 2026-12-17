@@ -15,7 +15,7 @@ from sqlmodel import Session, SQLModel, select
 
 from api.auth import get_current_user
 from api.database import get_session
-from api.models import User, Subscription, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
+from api.models import User, Subscription, TradingBotMainSettings, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
 from api.routers import trading_bot
 from services.trading_bot_opportunity_preferences import DEFAULT_SYMBOLS
 
@@ -1352,3 +1352,145 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
     session.close()
     engine.dispose()
 
+
+
+def test_main_account_preflight_uses_fresh_read_only_exchange_data(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot,
+        "_margin_market_catalog_for_user",
+        lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "available_nobitex_margin_symbols",
+        lambda catalog: [{
+            "symbol": "BTCUSDT",
+            "ticker": "BTC-USD",
+            "buy_enabled": True,
+            "sell_enabled": True,
+            "max_leverage": "3",
+        }],
+    )
+    session.add(TradingBotMainSettings(
+        user_id=user.id,
+        settings_json=json.dumps({
+            "mode": "semi_auto",
+            "allocation_usdt": "1000",
+            "max_margin_per_trade_usdt": "100",
+            "risk_per_trade_pct": "1",
+            "max_daily_loss_pct": "3",
+            "max_concurrent_positions": 2,
+            "max_daily_trades": 5,
+            "max_leverage": 3,
+            "fee_rate": "0.0013",
+            "slippage_rate": "0.0005",
+            "symbols": ["BTCUSDT"],
+            "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+            "direction": "both",
+            "analysis_risk_profile": "conservative",
+            "move_stop_to_breakeven_after_tp1": True,
+            "manual_approval_required": True,
+        }),
+    ))
+    session.commit()
+
+    class ReadOnlyPreflightClient:
+        def list_wallets(self, wallet_type):
+            assert wallet_type == "margin"
+            return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]}
+
+        def list_positions(self):
+            return {"status": "ok", "positions": [{"collateral": "50"}]}
+
+        def get_delegation_limit(self, market):
+            assert market == "BTCUSDT"
+            return {"status": "ok", "limits": {"buy": [{"leverage": "2", "limit": "500"}], "sell": []}}
+
+        def get_open_order_count(self, trade_type):
+            assert trade_type == "margin"
+            return 0
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: ReadOnlyPreflightClient(),
+    )
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda *args, **kwargs: None)
+
+    response = client.post(
+        "/trading-bot/main/preflight",
+        json={"market_symbol": "BTCUSDT", "direction": "long", "leverage": 2},
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["preflight"]["ready_for_manual_review"] is True
+    assert payload["preflight"]["free_margin_usdt"] == "250"
+    assert payload["preflight"]["max_margin_for_next_trade_usdt"] == "100"
+    assert payload["execution_authorized"] is False
+    assert payload["live_order_submitted"] is False
+    assert session.exec(select(TradingBotPaperSession)).first() is None
+    session.close()
+    engine.dispose()
+
+
+def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot,
+        "_margin_market_catalog_for_user",
+        lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "available_nobitex_margin_symbols",
+        lambda catalog: [{
+            "symbol": "BTCUSDT", "ticker": "BTC-USD",
+            "buy_enabled": True, "sell_enabled": True, "max_leverage": "3",
+        }],
+    )
+    session.add(TradingBotMainSettings(
+        user_id=user.id,
+        settings_json=json.dumps({
+            "mode": "semi_auto", "allocation_usdt": "1000",
+            "max_margin_per_trade_usdt": "100", "risk_per_trade_pct": "1",
+            "max_daily_loss_pct": "3", "max_concurrent_positions": 2,
+            "max_daily_trades": 5, "max_leverage": 3,
+            "fee_rate": "0.0013", "slippage_rate": "0.0005",
+            "symbols": ["BTCUSDT"], "timeframes": ["۱۵ دقیقه"],
+            "direction": "both", "analysis_risk_profile": "conservative",
+            "move_stop_to_breakeven_after_tp1": True,
+            "manual_approval_required": True,
+        }),
+    ))
+    session.commit()
+
+    class ExhaustedDelegationClient:
+        def list_wallets(self, wallet_type):
+            return {"wallets": [{"currency": "usdt", "activeBalance": "250"}]}
+
+        def list_positions(self):
+            return {"positions": []}
+
+        def get_delegation_limit(self, market):
+            return {"limits": {"buy": [{"leverage": "2", "limit": "0"}], "sell": []}}
+
+        def get_open_order_count(self, trade_type):
+            return 0
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: ExhaustedDelegationClient(),
+    )
+    response = client.post(
+        "/trading-bot/main/preflight",
+        json={"market_symbol": "BTCUSDT", "direction": "long", "leverage": 2},
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "main_delegation_limit_exhausted"
+    session.close()
+    engine.dispose()
