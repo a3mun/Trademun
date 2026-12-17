@@ -135,7 +135,7 @@ def test_registration_preserves_nobitex_granted_permission_scopes(
     assert client.permissions == tuple(sorted(permissions))
 
 
-def test_legacy_transfer_scope_is_ignored_for_existing_read_credentials(db_session, master_key):
+def test_legacy_unknown_scope_is_ignored_for_existing_read_credentials(db_session, master_key):
     secret = base64.urlsafe_b64encode(b"l" * 32).decode("ascii").rstrip("=")
     register_nobitex_credential(
         db_session, user_id=101, public_key="public-key-legacy",
@@ -143,7 +143,7 @@ def test_legacy_transfer_scope_is_ignored_for_existing_read_credentials(db_sessi
         client_factory=FakeNobitexClient,
     )
     row = get_nobitex_credential(db_session, user_id=101)
-    row.permissions_json = json.dumps(["READ", "WALLET_TRANSFER"])
+    row.permissions_json = json.dumps(["READ", "LEGACY_UNUSED_SCOPE"])
     db_session.add(row)
     db_session.commit()
 
