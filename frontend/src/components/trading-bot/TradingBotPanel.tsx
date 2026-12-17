@@ -37,6 +37,7 @@ type WalletTotalsUsdt = { spot_usdt?: string | null; margin_usdt?: string | null
 type WalletTotals = { spot: string | null; margin: string | null; total: string | null; spot_active: string | null; margin_active: string | null; total_active: string | null; spot_blocked: string | null; margin_blocked: string | null; total_blocked: string | null; spot_usdt: string | null; margin_usdt: string | null; total_usdt: string | null; spot_active_usdt: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; spot_blocked_usdt: string | null; margin_blocked_usdt: string | null; total_blocked_usdt: string | null; spot_usdt_valuation_complete: string; margin_usdt_valuation_complete: string; usdt_valuation_complete: string; valuation_complete: string };
 type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
+  source?: "nobitex_external"; attributed_to_trademun?: false;
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
   liquidationPrice?: string | null; markPrice?: string | null;
   marginRatio?: string | null; delegatedAmount?: string | null; liability?: string | null; totalAsset?: string | null;
@@ -992,7 +993,7 @@ export function TradingBotPanel() {
   const preflightMainOpportunity = async (item: MainOpportunityCandidate) => {
     if (!token || !mainSettingsConfigured || !mainSettings || mainPreflightLoadingKey) return;
     const marketLeverage = Number(item.market_max_leverage);
-    const requestedLeverage = mainSettings.max_leverage;
+    const requestedLeverage = Number(mainSettings.max_leverage);
     if (!Number.isFinite(marketLeverage) || marketLeverage < 1) {
       setError(errorText("main_market_leverage_unknown"));
       return;
@@ -1029,6 +1030,10 @@ export function TradingBotPanel() {
 
   const saveMainSettings = async () => {
     if (!token || !mainSettingsDraft || mainSettingsSaving) return;
+    const integerLimitsValid = Number.isInteger(Number(mainSettingsDraft.max_leverage)) && Number(mainSettingsDraft.max_leverage) >= 1 && Number(mainSettingsDraft.max_leverage) <= 10
+      && Number.isInteger(Number(mainSettingsDraft.max_concurrent_positions)) && Number(mainSettingsDraft.max_concurrent_positions) >= 1 && Number(mainSettingsDraft.max_concurrent_positions) <= 5
+      && Number.isInteger(Number(mainSettingsDraft.max_daily_trades)) && Number(mainSettingsDraft.max_daily_trades) >= 1 && Number(mainSettingsDraft.max_daily_trades) <= 10;
+    if (!integerLimitsValid) { setError("اهرم باید بین 1 تا 10، موقعیت‌های هم‌زمان بین 1 تا 5 و ورود روزانه بین 1 تا 10 باشد."); return; }
     setMainSettingsSaving(true);
     setError("");
     try {
