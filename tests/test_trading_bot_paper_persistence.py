@@ -517,12 +517,12 @@ def test_position_history_uses_numeric_pnl_sort_and_stable_pagination(paper_db):
     paper_db.commit()
 
     ascending = list_user_paper_positions(
-        paper_db, user_id=303, session_id=paper_session.id,
+        paper_db, user_id=101, session_id=paper_session.id,
         status="closed", limit=2, offset=0,
         sort_by="net_equity_pnl", sort_direction="asc",
     )
     next_page = list_user_paper_positions(
-        paper_db, user_id=303, session_id=paper_session.id,
+        paper_db, user_id=101, session_id=paper_session.id,
         status="closed", limit=2, offset=2,
         sort_by="net_equity_pnl", sort_direction="asc",
     )
