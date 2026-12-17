@@ -1540,6 +1540,8 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
 
     fake_book = SimpleNamespace(
         mid=Decimal("100"), best_bid=Decimal("99.9"), best_ask=Decimal("100.1"),
+        bids=((Decimal("99.9"), Decimal("10")),),
+        asks=((Decimal("100.1"), Decimal("10")),),
         spread_pct=Decimal("0.2"), observed_at=datetime(2026, 12, 18, tzinfo=timezone.utc),
     )
     monkeypatch.setattr(
