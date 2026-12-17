@@ -2598,6 +2598,25 @@ def get_trading_bot_diagnostics(
         .where(TradingBotPaperEvent.created_at >= since)
         .group_by(TradingBotPaperEvent.event_type)
     ).all()
+    user_event_counts = session.exec(
+        select(
+            TradingBotPaperEvent.user_id,
+            TradingBotPaperEvent.event_type,
+            func.count(TradingBotPaperEvent.id),
+        )
+        .where(TradingBotPaperEvent.created_at >= since)
+        .group_by(TradingBotPaperEvent.user_id, TradingBotPaperEvent.event_type)
+    ).all()
+    user_open_counts = session.exec(
+        select(TradingBotPaperPosition.user_id, func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "open")
+        .group_by(TradingBotPaperPosition.user_id)
+    ).all()
+    user_active_session_counts = session.exec(
+        select(TradingBotPaperSession.user_id, func.count(TradingBotPaperSession.id))
+        .where(TradingBotPaperSession.status == "active")
+        .group_by(TradingBotPaperSession.user_id)
+    ).all()
     fill_count = session.exec(
         select(func.count(TradingBotPaperFill.id))
         .where(TradingBotPaperFill.created_at >= since)
@@ -2615,6 +2634,28 @@ def get_trading_bot_diagnostics(
         select(func.count(TradingBotPaperPosition.id))
         .where(TradingBotPaperPosition.status == "open")
     ).one()
+
+    per_user = {}
+    for user_id, event_type, count in user_event_counts:
+        item = per_user.setdefault(int(user_id), {
+            "user_id": int(user_id), "events": 0, "worker_errors": 0,
+            "worker_blocked": 0, "entry_rejections": 0,
+        })
+        item["events"] += int(count)
+        if event_type == "worker_error":
+            item["worker_errors"] += int(count)
+        elif event_type == "worker_blocked":
+            item["worker_blocked"] += int(count)
+        elif event_type == "paper_entry_rejected":
+            item["entry_rejections"] += int(count)
+    for user_id, count in user_open_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["open_positions"] = int(count)
+    for user_id, count in user_active_session_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["active_sessions"] = int(count)
+    for item in per_user.values():
+        item.setdefault("open_positions", 0)
+        item.setdefault("active_sessions", 0)
+    user_summaries = sorted(per_user.values(), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
 
     event_rows = []
     for row in events:
@@ -2692,6 +2733,7 @@ def get_trading_bot_diagnostics(
             "events_by_type": {str(event_type): int(count) for event_type, count in event_counts},
         },
         "sessions": session_rows,
+        "user_summaries": user_summaries,
         "open_positions": position_rows,
         "events": event_rows,
         "security": {
