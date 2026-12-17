@@ -4251,7 +4251,7 @@ export function TradingBotPanel() {
                   </div>
                   <p className="mt-2 text-xs leading-6 text-slate-300">{status}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-400">خرید: {market.buy_enabled === true ? "فعال" : market.buy_enabled === false ? "غیرفعال" : "نامشخص"} · فروش: {market.sell_enabled === true ? "فعال" : market.sell_enabled === false ? "غیرفعال" : "نامشخص"}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-400">حداکثر اهرم اعلامی بازار: {market.max_leverage ? `${market.max_leverage}x` : "نامشخص"}؛ در حساب اصلی محدودیت‌های شخصی نیز بررسی می‌شود.</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-400">سقف اهرم اعلامی نوبیتکس برای این حساب: {market.max_leverage ? `${market.max_leverage}x` : "نامشخص"}؛ در حساب اصلی محدودیت‌های شخصی نیز بررسی می‌شود.</p>
                   <p className="mt-1 text-xs leading-5 text-slate-400">
                     وضعیت استخر: {market.pool_status === "active"
                       ? "فعال"
