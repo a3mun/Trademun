@@ -79,6 +79,26 @@ type MarginPositionRow = {
   extensionFee?: string | null; openedAt?: string | null; expirationDate?: string | null;
 };
 
+type MainTradingSettings = {
+  mode: "semi_auto";
+  allocation_usdt: string;
+  max_margin_per_trade_usdt: string;
+  risk_per_trade_pct: string;
+  max_daily_loss_pct: string;
+  max_concurrent_positions: number;
+  max_daily_trades: number;
+  max_leverage: number;
+  fee_rate: string;
+  slippage_rate: string;
+  symbols: string[];
+  timeframes: string[];
+  direction: "long" | "short" | "both";
+  manual_approval_required: true;
+  live_orders_enabled: false;
+  withdrawals_enabled: false;
+  execution_authorized: false;
+};
+
 type PaperSession = {
   id: number;
   status: "active" | "stopped";
@@ -750,6 +770,11 @@ export function TradingBotPanel() {
   const [positionsHasNext, setPositionsHasNext] = useState(false);
   const [mainPositionSort, setMainPositionSort] = useState<{ key: "symbol" | "side" | "collateral" | "leverage" | "liquidationPrice" | "unrealizedPNL"; direction: "asc" | "desc" }>({ key: "symbol", direction: "asc" });
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
+  const [mainSettings, setMainSettings] = useState<MainTradingSettings | null>(null);
+  const [mainSettingsDraft, setMainSettingsDraft] = useState<MainTradingSettings | null>(null);
+  const [mainSettingsSaving, setMainSettingsSaving] = useState(false);
+  const [mainSettingsConfigured, setMainSettingsConfigured] = useState(false);
+
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperExportLoading, setPaperExportLoading] = useState(false);
   const [paperClosedPage, setPaperClosedPage] = useState(0);
@@ -845,6 +870,46 @@ export function TradingBotPanel() {
   const paperSessionActive = paperSession?.status === "active";
 
   const hasConnectedNobitexAccount = connection?.connected === true;
+
+  const loadMainSettings = useCallback(async () => {
+    if (!token) return;
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/main/settings`, { headers: authHeaders, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.settings || typeof payload.settings !== "object") throw new Error(errorText(payload.detail));
+      const saved = payload.settings as MainTradingSettings;
+      setMainSettings(saved);
+      setMainSettingsDraft(saved);
+      setMainSettingsConfigured(payload.configured === true);
+    } catch (err) {
+      setError(networkAwareError(err, "دریافت تنظیمات مستقل معاملات اصلی انجام نشد."));
+    }
+  }, [token, authHeaders]);
+
+  const saveMainSettings = async () => {
+    if (!token || !mainSettingsDraft || mainSettingsSaving) return;
+    setMainSettingsSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/main/settings`, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify(mainSettingsDraft),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const saved = payload.settings as MainTradingSettings;
+      setMainSettings(saved);
+      setMainSettingsDraft(saved);
+      setMainSettingsConfigured(true);
+      setNotice("تنظیمات مستقل معاملات اصلی ذخیره شد؛ ارسال سفارش واقعی همچنان غیرفعال است.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ذخیره تنظیمات معاملات اصلی انجام نشد.");
+    } finally {
+      setMainSettingsSaving(false);
+    }
+  };
 
   const loadWallets = useCallback(async () => {
     if (!token) return;
@@ -1714,9 +1779,10 @@ export function TradingBotPanel() {
       if (cancelled) return;
       void loadConnection();
       void loadPaperSession();
+      void loadMainSettings();
     });
     return () => { cancelled = true; };
-  }, [loadConnection, loadPaperSession]);
+  }, [loadConnection, loadPaperSession, loadMainSettings]);
 
   useEffect(() => {
     if (!paperSessionId) return;
@@ -2473,22 +2539,40 @@ export function TradingBotPanel() {
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500"><span>بازه‌های گزارش: 3، 7 و 30 روز · از ابتدا</span><span>تعداد سیگنال: 10 تا 100 مورد آخر</span></div>
         </section>
       )}
-      {activeBotView === "settings" && settingsSubtab === "main" && (
+      {activeBotView === "settings" && settingsSubtab === "main" && mainSettingsDraft && (
         <section className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">این بخش فعلاً فقط پیش‌نمایش تنظیمات آینده است؛ هیچ مقدار اصلی ذخیره یا اجرا نمی‌شود و تنظیمات دمو را تغییر نمی‌دهد.</p></div>
-            <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200">قفل ایمنی</span>
+            <div><h3 className="text-sm font-bold text-white">تنظیمات مستقل معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">این تنظیمات در جدول و API جداگانه ذخیره می‌شوند و هیچ اثری روی حساب دمو ندارند.</p></div>
+            <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="text-xs text-slate-400">بودجه معاملات اصلی (USDT)<Input value={mainSettingsDraft.allocation_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, allocation_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر مارجین هر موقعیت (USDT)<Input value={mainSettingsDraft.max_margin_per_trade_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۳)<Input type="number" min={1} max={3} value={mainSettingsDraft.max_leverage} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_leverage:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="number" min={1} max={5} value={mainSettingsDraft.max_concurrent_positions} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر ورود جدید در روز<Input type="number" min={1} max={10} value={mainSettingsDraft.max_daily_trades} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_trades:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">کارمزد هر سمت (%)<Input value={(Number(mainSettingsDraft.fee_rate)*100).toString()} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate: (Number(e.target.value)/100).toString()}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">لغزش فرضی هر سمت (%)<Input value={(Number(mainSettingsDraft.slippage_rate)*100).toString()} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate: (Number(e.target.value)/100).toString()}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {[
-              {title:"سرمایه و بودجه",detail:"بودجه و سقف مبلغ هر سفارش"},
-              {title:"ریسک و اهرم",detail:"ریسک هر سفارش، زیان روزانه و اهرم"},
-              {title:"هزینه اجرا",detail:"کارمزد و اختلاف احتمالی قیمت"},
-              {title:"پایش بازار",detail:"نمادها، بازه‌ها و جهت مجاز"},
-              {title:"بازارهای تعهدی نوبیتکس",detail:"وضعیت بازار و اهرم مجاز هر نماد"},
-            ].map((item) => <div key={item.title} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3"><div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-slate-200">{item.title}</h4><LockKeyhole className="h-3.5 w-3.5 text-amber-300" /></div><p className="mt-2 text-[11px] leading-5 text-slate-400">{item.detail}</p><div className="mt-3 h-9 rounded-lg border border-white/[0.06] bg-[#0b1620] px-3 py-2 text-[11px] text-slate-600">فعلاً غیرفعال · بدون ذخیره</div></div>)}
+            <label className="text-xs text-slate-400">نمادهای مجاز (با ویرگول جدا کنید)<Input value={mainSettingsDraft.symbols.join(", ")} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, symbols:e.target.value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"/></label>
+            <label className="text-xs text-slate-400">جهت مجاز
+              <select value={mainSettingsDraft.direction} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, direction:e.target.value as MainTradingSettings["direction"]}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="both">خرید و فروش</option><option value="long">فقط خرید</option><option value="short">فقط فروش</option></select>
+            </label>
           </div>
-          <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">تنظیمات معاملات اصلی هنوز پیاده‌سازی و ذخیره نمی‌شوند. این بخش صرفاً پیش‌نمایش است؛ هیچ سفارش واقعی، انتقال یا برداشتی انجام نمی‌شود و مقادیر دمو به حساب اصلی منتقل نمی‌شوند.</p>
+          <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+            <p className="text-xs font-bold text-slate-200">بازه‌های تحلیل</p>
+            <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-300">
+              {["۱۵ دقیقه","۱ ساعت","روزانه"].map(tf => <label key={tf} className="flex items-center gap-2"><input type="checkbox" checked={mainSettingsDraft.timeframes.includes(tf)} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, timeframes:e.target.checked ? [...v.timeframes,tf] : v.timeframes.filter(x=>x!==tf)}) : v)} className="accent-[#d6ad60]"/>{tf}</label>)}
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] leading-5 text-slate-400">حالت اجرا: نیمه‌خودکار · تأیید دستی اجباری · اهرم حداکثر 3x · کارمزد و لغزش در پیش‌محاسبه ریسک لحاظ می‌شوند.</p>
+            <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length} className="h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات معاملات اصلی</Button>
+          </div>
+          <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">ذخیره این تنظیمات به معنی فعال‌شدن سفارش واقعی نیست. موتور ارسال سفارش، پیش‌نمایش نهایی و تأیید مستقل هر سفارش تا تکمیل آزمون‌های ایمنی غیرفعال می‌ماند؛ برداشت وجه نیز در این ربات وجود ندارد.</p>
         </section>
       )}
       {activeBotView === "guide" && guideSubtab === "demo" && <section className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات دمو</h3><ol className="mt-3 list-decimal space-y-2 pr-5 text-xs leading-6 text-slate-300"><li>اتصال فقط‌خواندنی نوبیتکس را برقرار و حساب دمو را ایجاد کنید.</li><li>بودجه، مارجین هر موقعیت، ریسک هر معامله، زیان روزانه و سقف موقعیت‌های هم‌زمان را ذخیره کنید.</li><li>فرصت‌ها را بررسی کنید؛ ربات حجم و مارجین را خودکار محاسبه می‌کند.</li><li>پیش‌نمایش، زیان تا حد ضرر و هزینه‌ها را بررسی و ثبت دمو را تأیید کنید.</li><li>موقعیت‌ها را پایش و در صورت نیاز ببندید؛ سود و زیان دمو معادل نتیجه واقعی صرافی نیست.</li></ol></section>}
