@@ -1352,6 +1352,8 @@ def get_paper_positions(
             "realized_pnl": row.realized_pnl,
             "unrealized_pnl": row.unrealized_pnl,
             "net_equity_pnl": row.net_equity_pnl,
+            "unrealized_exit_fee_estimate": str(state.get("last_unrealized_exit_fee")) if state.get("last_unrealized_exit_fee") is not None else None,
+            "unrealized_exit_slippage_estimate": str(state.get("last_unrealized_exit_slippage")) if state.get("last_unrealized_exit_slippage") is not None else None,
             "paper_fee_rate": str((state.get("cost_profile_snapshot") or {}).get("fee_rate")) if isinstance(state.get("cost_profile_snapshot"), dict) and (state.get("cost_profile_snapshot") or {}).get("fee_rate") is not None else (str((session_config.get("paper_execution_costs") or {}).get("fee_rate")) if isinstance(session_config.get("paper_execution_costs"), dict) and (session_config.get("paper_execution_costs") or {}).get("fee_rate") is not None else None),
             "paper_exit_slippage_rate": str((state.get("cost_profile_snapshot") or {}).get("exit_slippage_rate")) if isinstance(state.get("cost_profile_snapshot"), dict) and (state.get("cost_profile_snapshot") or {}).get("exit_slippage_rate") is not None else (str((session_config.get("paper_execution_costs") or {}).get("exit_slippage_rate")) if isinstance(session_config.get("paper_execution_costs"), dict) and (session_config.get("paper_execution_costs") or {}).get("exit_slippage_rate") is not None else None),
             "cost_profile_source": (state.get("cost_profile_snapshot") or {}).get("source") if isinstance(state.get("cost_profile_snapshot"), dict) else "legacy_session_settings_unavailable",
