@@ -380,6 +380,7 @@ type MainOpportunityCandidate = {
   take_profit?: string | number | null;
   rr_net?: string | number | null;
   market_side_enabled: boolean;
+  market_max_leverage?: string | null;
   account_preflight_required: boolean;
 };
 
@@ -449,6 +450,7 @@ type MainOpportunityResult = {
     direction_filter: string;
     risk_profile: string;
     strategy: string;
+    max_leverage: number;
   };
   ranked_candidates: MainOpportunityCandidate[];
   blocked_candidates: MainOpportunityCandidate[];
@@ -2544,6 +2546,7 @@ export function TradingBotPanel() {
                     <span className="text-slate-400">هدف: <b className="font-mono text-emerald-200" dir="ltr">{item.take_profit ?? "—"}</b></span>
                     <span className="text-slate-400">R/R خالص: <b className="font-mono text-white" dir="ltr">{item.rr_net ?? "—"}</b></span>
                   </div>
+                  <p className="mt-2 text-[10px] text-slate-400">سقف مجاز این بازار در نوبیتکس: <b className="font-mono text-white" dir="ltr">{item.market_max_leverage ?? "نامشخص"}×</b> · سقف تنظیمات ریسک: <b className="font-mono text-white" dir="ltr">{mainOpportunities.analysis_configuration.max_leverage}×</b></p>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[9px] leading-5 text-slate-400">این بررسی فقط خواندنی است و هیچ سفارشی ثبت نمی‌کند.</p>
                     <button type="button" onClick={() => void preflightMainOpportunity(item)} disabled={!mainSettingsConfigured || mainPreflightLoadingKey !== null} className="rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-3 py-2 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
