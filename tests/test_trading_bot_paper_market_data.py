@@ -157,6 +157,50 @@ def test_catchup_starts_at_next_boundary_for_mid_candle_watermark(monkeypatch):
     assert [candle.opened_at.minute for candle in candles] == [5, 10]
 
 
+def test_catchup_uses_nobitex_hourly_half_hour_anchor(monkeypatch):
+    idx = pd.to_datetime(
+        [
+            "2026-12-11T10:30:00Z",
+            "2026-12-11T11:30:00Z",
+            "2026-12-11T12:30:00Z",
+        ],
+        utc=True,
+    )
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    candles = market_data.get_closed_nobitex_candles_since(
+        "ETHUSDT",
+        "1h",
+        since=datetime(2026, 12, 11, 10, 46, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 11, 13, 30, tzinfo=timezone.utc),
+    )
+    assert [candle.opened_at for candle in candles] == [
+        datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc),
+        datetime(2026, 12, 11, 12, 30, tzinfo=timezone.utc),
+    ]
+
+
+def test_catchup_uses_nobitex_daily_2030_anchor(monkeypatch):
+    idx = pd.to_datetime(
+        [
+            "2026-12-15T20:30:00Z",
+            "2026-12-16T20:30:00Z",
+            "2026-12-17T20:30:00Z",
+        ],
+        utc=True,
+    )
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
+    candles = market_data.get_closed_nobitex_candles_since(
+        "SOLUSDT",
+        "1d",
+        since=datetime(2026, 12, 15, 21, 0, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 18, 20, 30, tzinfo=timezone.utc),
+    )
+    assert [candle.opened_at for candle in candles] == [
+        datetime(2026, 12, 16, 20, 30, tzinfo=timezone.utc),
+        datetime(2026, 12, 17, 20, 30, tzinfo=timezone.utc),
+    ]
+
+
 def test_ohlcv_validation_matches_main_volume_and_candle_contract():
     index = pd.to_datetime(
         [
