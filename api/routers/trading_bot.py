@@ -2757,6 +2757,8 @@ def get_paper_risk_settings(
     ).first()
     if row is None:
         raise HTTPException(status_code=409, detail="active_paper_session_required")
+    max_positions_cap = 10 if user.is_admin else 5
+    max_daily_cap = 20 if user.is_admin else 10
     try:
         config = json.loads(row.config_json or "{}")
         saved = config.get("risk_settings")
@@ -2772,7 +2774,7 @@ def get_paper_risk_settings(
                 "risk_per_trade_pct": "1",
                 "max_daily_loss_pct": "3",
                 "max_concurrent_positions": 2,
-                "max_daily_trades": 10,
+                "max_daily_trades": max_daily_cap,
                 "max_leverage": 3,
                 "risk_acknowledged": False,
             }
@@ -2781,14 +2783,14 @@ def get_paper_risk_settings(
             legacy_positions = saved.get("max_concurrent_positions")
             legacy_daily_trades = saved.get("max_daily_trades")
             if isinstance(legacy_positions, int) and not isinstance(legacy_positions, bool):
-                saved["max_concurrent_positions"] = min(legacy_positions, 5)
+                saved["max_concurrent_positions"] = min(legacy_positions, max_positions_cap)
             if isinstance(legacy_daily_trades, int) and not isinstance(legacy_daily_trades, bool):
-                saved["max_daily_trades"] = min(legacy_daily_trades, 10)
+                saved["max_daily_trades"] = min(legacy_daily_trades, max_daily_cap)
         normalized = validate_paper_risk_settings(
             saved, initial_equity=row.initial_equity,
             require_risk_acknowledgement=False,
-            max_allowed_concurrent_positions=5,
-            max_allowed_daily_trades=10,
+            max_allowed_concurrent_positions=max_positions_cap,
+            max_allowed_daily_trades=max_daily_cap,
         )
         if persisted:
             normalized_config = {
@@ -2807,8 +2809,8 @@ def get_paper_risk_settings(
         "ok": True,
         "session_id": row.id,
         "risk_settings": normalized,
-        "max_allowed_concurrent_positions": 5,
-        "max_allowed_daily_trades": 10,
+        "max_allowed_concurrent_positions": max_positions_cap,
+        "max_allowed_daily_trades": max_daily_cap,
         "persisted": persisted,
         "automation_enabled": False,
         "execution_authorized": False,
@@ -2833,11 +2835,13 @@ def update_paper_risk_settings(
     ).first()
     if row is None:
         raise HTTPException(status_code=409, detail="active_paper_session_required")
+    max_positions_cap = 10 if user.is_admin else 5
+    max_daily_cap = 20 if user.is_admin else 10
     try:
         settings = validate_paper_risk_settings(
             body.model_dump(), initial_equity=row.initial_equity,
-            max_allowed_concurrent_positions=5,
-            max_allowed_daily_trades=10,
+            max_allowed_concurrent_positions=max_positions_cap,
+            max_allowed_daily_trades=max_daily_cap,
         )
         config = json.loads(row.config_json or "{}")
         if not isinstance(config, dict):
@@ -2865,8 +2869,8 @@ def update_paper_risk_settings(
         "ok": True,
         "session_id": row.id,
         "risk_settings": settings,
-        "max_allowed_concurrent_positions": 5,
-        "max_allowed_daily_trades": 10,
+        "max_allowed_concurrent_positions": max_positions_cap,
+        "max_allowed_daily_trades": max_daily_cap,
         "automation_enabled": False,
         "execution_authorized": False,
     }
