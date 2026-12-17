@@ -7,7 +7,7 @@ from io import BytesIO
 
 import requests
 from datetime import datetime, timezone, timedelta
-from decimal import Decimal, InvalidOperation, ROUND_DOWN
+from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_DOWN
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -371,7 +371,7 @@ def save_main_trading_settings(
         wallet_active_balance_usdt = wallet_valuation.get("margin_active_usdt")
         if wallet_valuation.get("margin_usdt_valuation_complete") != "true" or wallet_active_balance_usdt is None:
             raise HTTPException(status_code=422, detail="wallet_active_balance_unavailable")
-        calculated_allocation = (Decimal(wallet_active_balance_usdt) * percentage / Decimal("100")).quantize(Decimal("0.0001"))
+        calculated_allocation = (Decimal(wallet_active_balance_usdt) * percentage / Decimal("100")).quantize(Decimal("0.0001"), rounding=ROUND_DOWN)
         if calculated_allocation <= 0:
             raise HTTPException(status_code=422, detail="wallet_available_equity_below_precision")
         settings_payload["allocation_usdt"] = format(calculated_allocation, "f")
