@@ -421,6 +421,15 @@ type MainRiskPreviewResult = {
     }>;
     daily_loss_guard_checked: boolean;
     order_book_checked: boolean;
+    entry_depth_checked: boolean;
+    exit_depth_checked: boolean;
+    entry_average_fill_price: string;
+    entry_depth_filled_quantity: string;
+    entry_depth_levels_consumed: number;
+    observed_entry_slippage_rate: string;
+    entry_slippage_exceeds_setting: boolean;
+    orderbook_spread_pct: string;
+    depth_limited: boolean;
     funding_or_renewal_fee_included: boolean;
     ready_for_manual_review: false;
     execution_authorized: false;
@@ -646,6 +655,10 @@ function errorText(detail: unknown): string {
     main_take_profit_levels_unavailable: "اهداف سود معتبر برای محاسبه خالص در دسترس نیستند.",
     main_risk_budget_exceeded: "محاسبه محافظه‌کارانه از بودجه ریسک مجاز عبور کرد و متوقف شد.",
     main_timeframe_not_selected: "این تایم‌فریم در تنظیمات حساب اصلی انتخاب نشده است.",
+    main_orderbook_depth_insufficient: "عمق سفارش نوبیتکس برای حجم محاسبه‌شده کافی نیست؛ حجم قابل‌اجرا وجود ندارد.",
+    main_orderbook_slippage_not_converged: "لغزش قیمت در عمق سفارش پایدار نشد؛ برای جلوگیری از برآورد نادرست محاسبه متوقف شد.",
+    orderbook_unavailable: "دفتر سفارش تازه نوبیتکس دریافت نشد.",
+    orderbook_wrong_source: "منبع دفتر سفارش با بازار انتخاب‌شده مطابقت ندارد.",
     nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
     paper_entry_kill_switch_active: "کلید توقف ورودهای دمو فعال است.",
     paper_entry_unexpected_failure: "ثبت موقعیت به‌دلیل خطای داخلی سرور کامل نشد؛ این خطا به‌معنی خرابی اتصال نوبیتکس نیست. زمان خطا را ثبت کنید و در صورت تکرار برای پشتیبانی بفرستید.",
@@ -2562,6 +2575,9 @@ export function TradingBotPanel() {
                           <span className="text-slate-400">زیان نسبت به مارجین: <b className="font-mono text-rose-200" dir="ltr">{result.risk_preview.estimated_stop_loss_margin_pct}%</b></span>
                           <span className="text-slate-400">کارمزد ورود: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_entry_fee_usdt} USDT</b></span>
                           <span className="text-slate-400">کارمزد خروج: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_stop_exit_fee_usdt} USDT</b></span>
+                          <span className="text-slate-400">میانگین اجرای ورود: <b className="font-mono text-white" dir="ltr">{result.risk_preview.entry_average_fill_price}</b></span>
+                          <span className="text-slate-400">لغزش واقعی ورود: <b className={`font-mono ${result.risk_preview.entry_slippage_exceeds_setting ? "text-amber-200" : "text-white"}`} dir="ltr">{(Number(result.risk_preview.observed_entry_slippage_rate) * 100).toFixed(4)}%</b></span>
+                          <span className="text-slate-400">اسپرد دفتر سفارش: <b className="font-mono text-white" dir="ltr">{result.risk_preview.orderbook_spread_pct}%</b></span>
                         </div>
                         <div className="mt-3 space-y-1">
                           {result.risk_preview.take_profit_estimates.map((target) => <div key={target.label} className="flex items-center justify-between gap-2 rounded-md bg-black/20 px-2 py-1.5 text-[9px]">
@@ -2571,7 +2587,7 @@ export function TradingBotPanel() {
                           </div>)}
                         </div>
                       </div>
-                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate == null ? "نامشخص" : `${(Number(result.market_daily_position_fee_rate) * 100).toFixed(4)}% در روز`} · این برآورد مجوز سفارش نیست؛ عمق دفتر سفارش، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند.</p>
+                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate == null ? "نامشخص" : `${(Number(result.market_daily_position_fee_rate) * 100).toFixed(4)}% در روز`} · دفتر سفارش ورود بررسی شده؛ عمق خروج در حدضرر، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند و این برآورد مجوز سفارش نیست.</p>
                     </div>;
                   })() : null}
                 </div>)}
