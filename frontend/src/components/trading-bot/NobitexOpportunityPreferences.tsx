@@ -188,7 +188,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-bold text-white">تنظیمات موتور تحلیل تریدمون</p>
-          <p className="mt-1 text-xs text-slate-400">موتور ثابت Aggressive + Swing؛ انتخاب نمادها، بازه زمانی و جهت معامله</p>
+          <p className="mt-1 text-xs text-slate-400">انتخاب سبک تحلیل Swing، نمادها، بازه زمانی و جهت معامله</p>
         </div>
         <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] font-bold text-emerald-300">نوبیتکس</span>
       </div>
@@ -198,13 +198,22 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
         <>
           <div className="mb-3 rounded-lg border border-white/[0.07] bg-white/[0.025] px-3 py-2">
             <p className="text-xs font-medium text-slate-200">
-              موتور ثابت <b className="font-mono text-[#e2c17e]" dir="ltr">Aggressive + Swing</b> · {preferences.symbols.length} نماد · {preferences.timeframes.length} تایم‌فریم · {preferences.direction === "both" ? "خرید و فروش" : preferences.direction === "long" ? "فقط خرید" : "فقط فروش"}
+              تحلیل <b className="font-mono text-[#e2c17e]" dir="ltr">Swing {preferences.analysis_risk_profile === "aggressive" ? "Aggressive" : "Conservative"}</b> · {preferences.symbols.length} نماد · {preferences.timeframes.length} تایم‌فریم · {preferences.direction === "both" ? "خرید و فروش" : preferences.direction === "long" ? "فقط خرید" : "فقط فروش"}
             </p>
           </div>
 
           <section className="mb-4 rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.045] p-3">
-            <p className="text-sm font-bold text-white">موتور تحلیل ثابت</p>
-            <p className="mt-1 text-xs leading-6 text-slate-300"><bdi className="font-mono text-[#e2c17e]">Aggressive + Swing</bdi> برای همه کاربران ثابت است تا شناسایی فرصت‌ها با تنظیم ریسک اجرا محدود نشود. پروفایل ریسک فقط حجم، مارجین و امکان ثبت موقعیت دمو را کنترل می‌کند.</p>
+            <p className="mb-2 text-sm font-bold text-white">سبک تحلیل Swing</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([{ value: "aggressive", label: "سوئینگ جسورانه", description: "فرصت‌های بیشتر با حساسیت پذیرش بالاتر" }, { value: "conservative", label: "سوئینگ محتاطانه", description: "فیلتر سخت‌گیرانه‌تر و انتخاب محدودتر" }] as const).map((item) => {
+                const selected = preferences.analysis_risk_profile === item.value;
+                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setPreferences((current) => current ? { ...current, analysis_risk_profile: item.value } : current)} className={`min-h-16 rounded-lg border p-3 text-right transition-colors ${selected ? "border-[#d6ad60]/50 bg-[#d6ad60]/15 text-[#f1d69b] shadow-[inset_0_0_0_1px_rgba(214,173,96,.12)]" : "border-white/[0.08] bg-[#101d2a] text-slate-300 hover:border-white/20"}`}>
+                  <span className="block text-xs font-bold">{item.label}</span>
+                  <span className="mt-1 block text-[10px] leading-4 text-slate-400">{item.description}</span>
+                </button>;
+              })}
+            </div>
+            <p className="mt-2 text-[10px] leading-5 text-slate-400">این انتخاب موتور تولید و فیلتر سیگنال را تغییر می‌دهد؛ تنظیمات ریسک معامله همچنان جداگانه حجم و مارجین ورود دمو را کنترل می‌کند.</p>
           </section>
 
           <section className="mb-4 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
