@@ -10,6 +10,7 @@ from api.models import (
     TradingBotPaperSession,
     TradingBotPaperPosition,
     TradingBotPaperEvent,
+    TradingBotPaperFill,
 )
 from api.routers.admin import get_trading_bot_diagnostics
 
@@ -59,6 +60,35 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     db.add(position)
     db.commit()
     db.refresh(position)
+    closed = TradingBotPaperPosition(
+        user_id=admin.id,
+        session_id=paper.id,
+        symbol="ETHUSDT",
+        timeframe="1h",
+        side="short",
+        status="closed",
+        state_json="{}",
+        realized_pnl="4",
+        unrealized_pnl="0",
+        net_equity_pnl="4",
+        opened_at=now,
+        closed_at=now,
+    )
+    db.add(closed)
+    db.commit()
+    db.refresh(closed)
+    db.add(TradingBotPaperFill(
+        user_id=admin.id,
+        session_id=paper.id,
+        position_id=closed.id,
+        event_key="closed-fill-1",
+        reason="tp1",
+        price="2000",
+        quantity="0.1",
+        fee="0.2",
+        slippage="0.1",
+        created_at=now,
+    ))
     db.add(TradingBotPaperEvent(
         user_id=admin.id,
         session_id=paper.id,
@@ -87,10 +117,16 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["diagnostic_schema_version"] == 1
     assert report["summary"]["active_sessions"] == 1
     assert report["summary"]["open_positions"] == 1
+    assert report["summary"]["closed_positions_in_window"] == 1
+    assert report["summary"]["fills_in_window"] == 1
     assert report["summary"]["worker_errors"] == 1
     assert report["user_summaries"][0]["user_id"] == admin.id
     assert report["user_summaries"][0]["worker_errors"] == 1
     assert report["user_summaries"][0]["open_positions"] == 1
+    assert report["user_summaries"][0]["closed_positions"] == 1
+    assert report["user_summaries"][0]["fills"] == 1
+    assert report["recent_closed_positions"][0]["symbol"] == "ETHUSDT"
+    assert report["fills"][0]["reason"] == "tp1"
     assert report["sessions"][0]["config"]["risk_settings"]["max_daily_trades"] == 10
     assert report["events"][0]["payload"]["error_code"] == "market_candle_unavailable"
     assert "api_key" not in report["events"][0]["payload"]
