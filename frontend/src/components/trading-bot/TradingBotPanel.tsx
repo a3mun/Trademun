@@ -384,6 +384,7 @@ type MainOpportunityCandidate = {
 };
 
 type MainAccountPreflightResult = {
+  preflight_at?: string;
   market_symbol: string;
   direction: "long" | "short";
   requested_leverage: string;
@@ -1001,6 +1002,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setMainOpportunities(payload as MainOpportunityResult);
+      setMainPreflightResults({});
     } catch (err) {
       setError(networkAwareError(err, "بررسی فرصت‌های حساب اصلی انجام نشد."));
     } finally {
@@ -1026,7 +1028,7 @@ export function TradingBotPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setMainPreflightResults((current) => ({ ...current, [key]: payload.preflight as MainAccountPreflightResult }));
+      setMainPreflightResults((current) => ({ ...current, [key]: { ...(payload.preflight as MainAccountPreflightResult), preflight_at: payload.preflight_at } }));
     } catch (err) {
       setError(networkAwareError(err, "پیش‌بررسی موجودی و ظرفیت حساب انجام نشد."));
     } finally {
@@ -1068,6 +1070,7 @@ export function TradingBotPanel() {
       setMainSettings(displaySettings);
       setMainSettingsDraft(displaySettings);
       setMainSettingsConfigured(true);
+      setMainPreflightResults({});
       setNotice("تنظیمات مستقل معاملات اصلی ذخیره شد؛ ارسال سفارش واقعی همچنان غیرفعال است.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "ذخیره تنظیمات معاملات اصلی انجام نشد.");
@@ -2502,7 +2505,7 @@ export function TradingBotPanel() {
                         <span className="text-slate-400">وکالت: <b className="font-mono text-white" dir="ltr">{result.delegation_limit} {result.delegation_limit_unit}</b></span>
                       </div>
                       {result.open_margin_orders > 0 && <p className="mt-2 text-[9px] text-amber-200">سفارش باز تعهدی: {result.open_margin_orders}</p>}
-                      <p className="mt-2 text-[9px] text-slate-500">این نتیجه مجوز معامله نیست؛ قیمت و عمق بازار و محاسبه نهایی ریسک هنوز باید بررسی شوند.</p>
+                      <p className="mt-2 text-[9px] text-slate-500">زمان بررسی: {result.preflight_at ? new Date(result.preflight_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · این نتیجه مجوز معامله نیست؛ قیمت و عمق بازار و محاسبه نهایی ریسک هنوز باید بررسی شوند.</p>
                     </div>;
                   })() : null}
                 </div>)}
