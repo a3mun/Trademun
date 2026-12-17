@@ -5,7 +5,7 @@ import { getToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 
 type EventRow = { event_id:number; event_key:string; event_type:string; user_id:number; session_id:number; position_id:number|null; created_at:string|null; payload:Record<string,unknown> };
-type Report = { generated_at:string; window_hours:number; truncated:boolean; summary:Record<string,number>; sessions:Array<Record<string,unknown>>; events:EventRow[]; security:Record<string,boolean> };
+type Report = { diagnostic_schema_version:number; generated_at:string; window_hours:number; truncated:boolean; summary:Record<string,number>; sessions:Array<Record<string,unknown>>; events:EventRow[]; security:Record<string,boolean> };
 const labels:Record<string,string>={worker_error:"خطای پردازش",worker_blocked:"توقف ایمن",paper_entry:"ورود دمو",paper_manual_close:"بستن دستی",candle_update:"به‌روزرسانی کندل",risk_settings_updated:"تغییر ریسک"};
 const fmt=(v:string|null)=>v?new Date(v).toLocaleString("fa-IR"):"—";
 const json=(v:unknown)=>JSON.stringify(v,null,2);
