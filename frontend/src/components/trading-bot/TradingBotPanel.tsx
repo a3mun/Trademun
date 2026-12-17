@@ -2242,7 +2242,6 @@ export function TradingBotPanel() {
               مجوز مستقلی با عنوان WALLET_TRANSFER در پنل API نوبیتکس وجود ندارد و مستندات عمومی، احراز هویت این مسیر را با Token نشان می‌دهند. تا تأیید رسمی روش مجاز برای API Key و آزمون بدون جابه‌جایی وجه، فرم انتقال قفل می‌ماند. برای این قابلیت مجوز برداشت را فعال نکنید.
             </p>
           </div>
-          </div>
         </section>
         <div data-bot-section="performance-charts" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <section data-bot-section="demo-performance" className="rounded-xl border border-white/[0.08] bg-[#08151f] p-3">
