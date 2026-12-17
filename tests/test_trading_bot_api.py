@@ -1286,3 +1286,82 @@ def test_main_settings_reject_direction_disabled_by_nobitex(monkeypatch):
     session.close()
     engine.dispose()
 
+def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
+    from unittest.mock import patch
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(
+        trading_bot,
+        "_margin_market_catalog_for_user",
+        lambda session, user_id: {"markets": [{
+            "symbol": "BTCUSDT",
+            "market_active": True,
+            "market_supported": True,
+            "buy_enabled": True,
+            "sell_enabled": True,
+            "public_market_gate_passed": True,
+        }]},
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "available_nobitex_margin_symbols",
+        lambda catalog: [{
+            "symbol": "BTCUSDT",
+            "ticker": "BTC-USD",
+            "buy_enabled": True,
+            "sell_enabled": True,
+            "max_leverage": "3",
+        }],
+    )
+    candidate = {
+        "ticker": "BTC-USD",
+        "source": "nobitex",
+        "market_type": "futures",
+        "execution_authorized": False,
+        "direction": "long",
+        "timeframe": "۱۵ دقیقه",
+        "price": "100",
+        "stop_loss": "95",
+        "take_profit": "110",
+        "rr_net": "2",
+        "confidence": 80,
+        "regime": "trend",
+        "strategy": "swing",
+        "risk_profile": "conservative",
+    }
+
+    def rank_candidates(rows, report, **kwargs):
+        ranked = list(rows)
+        return {
+            "ranked_candidates": ranked,
+            "blocked_candidates": [],
+            "candidate_count": len(ranked),
+            "screenable_count": len(ranked),
+            "blocked_count": 0,
+            "execution_authorized": False,
+        }
+
+    with patch(
+        "services.trading_bot_signal_provider.analyze_bot_symbol",
+        return_value={"candidates": [candidate], "rejected": []},
+    ) as analyzer_mock, patch(
+        "services.trading_bot_signal_benchmark.load_opportunity_signal_report",
+        return_value=({"meta": {}, "overall": {}, "by": {}}, "test"),
+    ), patch(
+        "services.trading_bot_opportunity_selector.rank_opportunity_candidates",
+        side_effect=rank_candidates,
+    ):
+        response = client.get("/trading-bot/main/opportunities")
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["screenable_count"] == 1
+    assert payload["ranked_candidates"][0]["market_symbol"] == "BTCUSDT"
+    assert payload["ranked_candidates"][0]["account_preflight_required"] is True
+    assert payload["execution_authorized"] is False
+    assert analyzer_mock.call_args.kwargs["risk_profile"] == "conservative"
+    assert analyzer_mock.call_args.kwargs["strategy"] == "swing"
+    assert session.exec(select(TradingBotPaperSession)).first() is None
+    session.close()
+    engine.dispose()
+
