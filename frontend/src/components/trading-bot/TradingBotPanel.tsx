@@ -2569,7 +2569,7 @@ export function TradingBotPanel() {
                           </div>)}
                         </div>
                       </div>
-                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate ?? "نامشخص"} · این برآورد مجوز سفارش نیست؛ عمق دفتر سفارش، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند.</p>
+                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate == null ? "نامشخص" : `${(Number(result.market_daily_position_fee_rate) * 100).toFixed(4)}% در روز`} · این برآورد مجوز سفارش نیست؛ عمق دفتر سفارش، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند.</p>
                     </div>;
                   })() : null}
                 </div>)}
