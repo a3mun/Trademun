@@ -64,7 +64,7 @@ def test_registration_verifies_then_encrypts_and_returns_safe_status(
         user_id=101,
         public_key="nobitex-public-key-123",
         private_key=secret,
-        permissions=["READ", "WALLET_TRANSFER"],
+        permissions=["READ"],
         client_factory=FakeNobitexClient,
     )
 
@@ -75,7 +75,7 @@ def test_registration_verifies_then_encrypts_and_returns_safe_status(
     assert secret not in row.encrypted_private_key
     assert result["connected"] is True
     assert result["public_key_masked"] == "…-123"
-    assert result["permissions"] == ["READ", "WALLET_TRANSFER"]
+    assert result["permissions"] == ["READ"]
     assert secret not in json.dumps(result)
     assert len(FakeNobitexClient.calls) == 1
     assert FakeNobitexClient.calls[0][1] == secret
@@ -116,6 +116,7 @@ def test_failed_remote_verification_never_persists_credential(db_session, master
         (["WALLET_TRANSFER"], "read_permission_required"),
         (["READ", "TRADE"], "unsupported_permission_requested"),
         (["READ", "WITHDRAW"], "unsupported_permission_requested"),
+        (["READ", "WALLET_TRANSFER"], "unsupported_permission_requested"),
     ],
 )
 def test_only_read_and_optional_wallet_transfer_scopes_are_accepted(
@@ -145,14 +146,14 @@ def test_replacement_updates_same_user_provider_record(db_session, master_key):
 
     register_nobitex_credential(
         db_session, user_id=101, public_key="second-public-key",
-        private_key=second, permissions=["READ", "WALLET_TRANSFER"],
+        private_key=second, permissions=["READ"],
         client_factory=FakeNobitexClient,
     )
     second_row = get_nobitex_credential(db_session, user_id=101)
     assert second_row.id == first_id
     assert second_row.public_key == "second-public-key"
     assert second_row.encrypted_private_key != first_ciphertext
-    assert second_row.permissions_json == '["READ", "WALLET_TRANSFER"]'
+    assert second_row.permissions_json == '["READ"]'
 
 
 def test_client_factory_decrypts_only_for_active_credential(db_session, master_key):
