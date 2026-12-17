@@ -52,6 +52,8 @@ def evaluate_paper_entry_guard(
     market_data_fresh: bool,
     market_enabled: bool,
     kill_switch_active: bool = False,
+    max_allowed_concurrent_positions: int = 5,
+    max_allowed_daily_trades: int = 20,
 ) -> dict[str, Any]:
     """Evaluate every known pre-entry limit; missing daily baseline blocks safely."""
     if not isinstance(settings, dict):
@@ -66,8 +68,8 @@ def evaluate_paper_entry_guard(
     leverage = _number(requested_leverage, "requested_leverage", positive=True)
     max_leverage = _number(settings.get("max_leverage"), "max_leverage", positive=True)
 
-    max_positions = _strict_count(settings.get("max_concurrent_positions"), "max_concurrent_positions", minimum=1, maximum=5)
-    max_trades = _strict_count(settings.get("max_daily_trades"), "max_daily_trades", minimum=1, maximum=20)
+    max_positions = _strict_count(settings.get("max_concurrent_positions"), "max_concurrent_positions", minimum=1, maximum=max(1, min(int(max_allowed_concurrent_positions), 10)))
+    max_trades = _strict_count(settings.get("max_daily_trades"), "max_daily_trades", minimum=1, maximum=max(1, min(int(max_allowed_daily_trades), 20)))
     positions = _strict_count(open_positions, "open_positions", minimum=0, maximum=1000000)
     trades = _strict_count(trades_today, "trades_today", minimum=0, maximum=1000000)
     if committed < ZERO:
