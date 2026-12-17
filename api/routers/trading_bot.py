@@ -12,6 +12,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import or_
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -2844,11 +2845,17 @@ def get_paper_performance_report(
     if owner_session is None:
         raise HTTPException(status_code=404, detail="paper_session_not_found")
 
+    report_end = datetime.now(timezone.utc)
+    report_start = report_end - timedelta(days=30)
     positions = session.exec(
         _select(TradingBotPaperPosition)
         .where(
             TradingBotPaperPosition.user_id == user.id,
             TradingBotPaperPosition.session_id == session_id,
+            or_(
+                TradingBotPaperPosition.opened_at >= report_start,
+                TradingBotPaperPosition.closed_at >= report_start,
+            ),
         )
         .order_by(TradingBotPaperPosition.closed_at.asc())
         .limit(5000)
@@ -2858,18 +2865,41 @@ def get_paper_performance_report(
         .where(
             TradingBotPaperFill.user_id == user.id,
             TradingBotPaperFill.session_id == session_id,
+            TradingBotPaperFill.created_at >= report_start,
         )
         .order_by(TradingBotPaperFill.created_at.asc())
         .limit(20000)
     ).all()
+    period_realized = sum(
+        (Decimal(str(position.realized_pnl or "0")) for position in positions),
+        Decimal("0"),
+    )
+    period_unrealized = sum(
+        (
+            Decimal(str(position.unrealized_pnl or "0"))
+            for position in positions
+            if position.status == "open"
+        ),
+        Decimal("0"),
+    )
+    try:
+        period_start_equity = Decimal(str(owner_session.current_equity)) - period_realized - period_unrealized
+        if not period_start_equity.is_finite() or period_start_equity <= 0:
+            raise InvalidOperation
+    except (InvalidOperation, TypeError, ValueError):
+        period_start_equity = Decimal(str(owner_session.initial_equity))
     report = build_paper_performance_report(
         positions,
         fills,
-        initial_equity=owner_session.initial_equity,
-        realized_pnl=owner_session.realized_pnl,
-        unrealized_pnl=owner_session.unrealized_pnl,
+        initial_equity=period_start_equity,
+        realized_pnl=period_realized,
+        unrealized_pnl=period_unrealized,
         current_equity=owner_session.current_equity,
+        period_days=30,
+        period_start=report_start,
+        period_end=report_end,
     )
+    report["session_initial_equity"] = str(owner_session.initial_equity)
     return {
         "ok": True,
         "session_id": session_id,
