@@ -2368,18 +2368,16 @@ export function TradingBotPanel() {
           </div>
           {activeAccountMode === "paper" ? <>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">حساب انتخاب‌شده</p><p className="mt-1 text-xs font-bold text-white">دمو · شبیه‌سازی</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">مدیریت موقعیت‌ها</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">ورود خودکار</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">Worker ورود خودکار</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
             </div>
             <p className="mt-2 text-[10px] leading-5 text-slate-500">در حالت دمو، تمام ورودها و خروج‌ها فقط در دفتر شبیه‌سازی ثبت می‌شوند و سفارش واقعی ارسال نمی‌شود.</p>
           </> : <>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">حساب انتخاب‌شده</p><p className="mt-1 text-xs font-bold text-white">اصلی · فقط‌خواندنی</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">روش اجرا</p><p className="mt-1 text-xs font-bold text-amber-200">نیمه‌خودکار · در انتظار تکمیل</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">تأیید سفارش</p><p className="mt-1 text-xs font-bold text-emerald-300">دستی اجباری</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">برداشت وجه</p><p className="mt-1 text-xs font-bold text-slate-300">پشتیبانی نمی‌شود</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">وضعیت حساب</p><p className="mt-1 text-xs font-bold text-white">اصلی · فقط‌خواندنی</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">اجرای سفارش ربات</p><p className="mt-1 text-xs font-bold text-amber-200">غیرفعال</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">موقعیت‌های دستی</p><p className="mt-1 text-xs font-bold text-slate-300">فقط نمایش</p></div>
             </div>
             <p className="mt-2 text-[10px] leading-5 text-slate-500">حساب اصلی فقط برای مشاهده موجودی و موقعیت‌ها فعال است؛ سفارش واقعی تا تکمیل و آزمون کنترل‌های ایمنی غیرفعال می‌ماند.</p>
           </>}
@@ -2493,7 +2491,10 @@ export function TradingBotPanel() {
         
         <section data-bot-section="wallet-details" className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی کل، اسپات و تعهدی به تومان و تتر{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
-          {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">{([{key:"total",label:"موجودی کل کیف‌پول‌ها",usdt:walletTotalsUsdt?.total_active_usdt},{key:"spot",label:"موجودی کیف‌پول اسپات",usdt:walletTotalsUsdt?.spot_active_usdt},{key:"margin",label:"موجودی کیف‌پول تعهدی",usdt:walletTotalsUsdt?.margin_active_usdt}] as const).map((item) => <div key={item.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] px-3 py-2.5"><p className="text-[10px] font-semibold text-slate-300">{item.label}</p><div className="mt-2 grid grid-cols-2 gap-2"><div className="min-w-0"><p className="text-[9px] text-slate-500">تومان</p><p className="mt-0.5 truncate font-mono text-sm font-black tabular-nums text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key],0)}</p></div><div className="min-w-0 border-r border-white/[0.07] pr-2"><p className="text-[9px] text-slate-500">USDT</p><p className="mt-0.5 truncate font-mono text-sm font-black tabular-nums text-white" dir="ltr">{item.usdt == null ? "—" : displayAmount(String(item.usdt),3)}</p></div></div></div>)}</div> : null}
+          {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] px-3 py-3"><p className="text-[10px] font-semibold text-slate-300">ارزش کل دارایی فعال</p><p className="mt-2 font-mono text-sm font-black tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt),3)} USDT</p></div>
+            <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] px-3 py-3"><p className="text-[10px] font-semibold text-slate-300">موجودی کیف‌پول تعهدی</p><p className="mt-2 font-mono text-sm font-black tabular-nums text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt),3)} USDT</p></div>
+          </div> : null}
           {connection?.connected && accountValueChange ? <div className="mt-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><p className="text-[10px] font-semibold text-slate-300">تغییر ارزش حساب امروز</p><p className="mt-1 text-[9px] text-slate-500">مقایسه با اولین ثبت موفق موجودی امروز</p></div>
@@ -2505,22 +2506,6 @@ export function TradingBotPanel() {
             <p className="mt-2 border-t border-white/[0.06] pt-2 text-[9px] leading-5 text-amber-200/80">این عدد تغییر ارزش کیف‌پول است، نه سود قطعی معامله؛ اثر واریز و برداشت تا زمان اتصال کامل تاریخچه مالی از آن کسر نشده است.</p>
           </div> : null}
           {connection?.connected && walletTotals?.valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
-           {connection?.connected && wallets.length > 0 ? (
-              <div className="mt-3 space-y-3">
-                {(["spot", "margin"] as const).map((type) => {
-                  const rows = groupedWallets[type];
-                  return (
-                    <div key={type}>
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <h4 className="text-[11px] font-bold text-slate-300">{type === "spot" ? "دارایی‌های اسپات" : "دارایی‌های تعهدی"}</h4>
-                        <span className="text-[10px] text-slate-500">{rows.length} دارایی</span>
-                      </div>
-                      {rows.length ? <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{rows.map((wallet) => <WalletCard key={`${wallet.type}-${wallet.currency}`} wallet={wallet} />)}</div> : <p className="rounded-lg bg-[#0b1822] p-2 text-[10px] text-slate-500">دارایی قابل‌نمایشی نیست.</p>}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : !connection?.connected ? <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#0b1822] p-4 text-xs text-slate-400">برای مشاهده دارایی‌ها، اتصال نوبیتکس را برقرار کنید.</p> : walletLoading ? <p className="mt-3 text-xs text-slate-400">در حال دریافت موجودی…</p> : <p className="mt-3 text-xs text-slate-400">دارایی قابل‌نمایشی در کیف‌پول‌ها پیدا نشد.</p>}
            <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
              <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز خارج از ربات <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
             <div className="mt-3">
@@ -2547,7 +2532,7 @@ export function TradingBotPanel() {
                 </p>
               )}
             </div>
-            <p className="mt-2 text-[10px] leading-5 text-slate-500">موقعیت‌های دمو در بخش «آخرین معاملات دمو» و معاملات دمو نمایش داده می‌شوند؛ دارایی اسپات به‌معنی سفارش باز نیست.</p>
+            <p className="mt-2 text-[10px] leading-5 text-slate-500">این فهرست فقط موقعیت‌های تعهدی حساب نوبیتکس را نشان می‌دهد و در عملکرد ربات محاسبه نمی‌شود.</p>
            </details>
         </section>
         <div data-bot-section="performance-charts" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
