@@ -1,0 +1,47 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, Download, RefreshCw, ShieldCheck, Copy, Search } from "lucide-react";
+import { getToken } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+
+type EventRow = { event_id:number; event_key:string; event_type:string; user_id:number; session_id:number; position_id:number|null; created_at:string|null; payload:Record<string,unknown> };
+type Report = { generated_at:string; window_hours:number; truncated:boolean; summary:Record<string,number>; sessions:Array<Record<string,unknown>>; events:EventRow[]; security:Record<string,boolean> };
+const labels:Record<string,string>={worker_error:"خطای پردازش",worker_blocked:"توقف ایمن",paper_entry:"ورود دمو",paper_manual_close:"بستن دستی",candle_update:"به‌روزرسانی کندل",risk_settings_updated:"تغییر ریسک"};
+const fmt=(v:string|null)=>v?new Date(v).toLocaleString("fa-IR"):"—";
+const json=(v:unknown)=>JSON.stringify(v,null,2);
+
+export function TradingBotDiagnosticsPanel(){
+ const [hours,setHours]=useState(24),[report,setReport]=useState<Report|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[query,setQuery]=useState(""),[kind,setKind]=useState("all"),[notice,setNotice]=useState("");
+ const load=useCallback(async()=>{
+  const token=getToken(); if(!token){setError("نشست مدیر معتبر نیست.");return;}
+  setLoading(true);setError("");
+  try{const base=process.env.NEXT_PUBLIC_API_URL||"http://127.0.0.1:8000";
+   const res=await fetch(`${base}/admin/trading-bot/diagnostics?hours=${hours}&limit=300`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
+   const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.detail||"دریافت گزارش ناموفق بود.");setReport(data);
+  }catch(e){setError(e instanceof Error?e.message:"دریافت گزارش ناموفق بود.");}finally{setLoading(false);}
+ },[hours]);
+ useEffect(()=>{void load();},[load]);
+ const rows=useMemo(()=> (report?.events||[]).filter(e=>{
+  if(kind!=="all"&&e.event_type!==kind)return false;const q=query.trim().toLowerCase();return !q||[e.user_id,e.session_id,e.position_id,e.event_type,e.event_key,json(e.payload)].some(v=>String(v??"").toLowerCase().includes(q));
+ }),[report,kind,query]);
+ const exportJson=()=>{if(!report)return;const url=URL.createObjectURL(new Blob([json(report)],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=`trademun-bot-diagnostics-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url);setNotice("گزارش JSON آماده شد.");};
+ const copy=async()=>{if(!report)return;try{await navigator.clipboard.writeText(json(report));setNotice("گزارش کپی شد.");}catch{setError("کپی ممکن نشد؛ خروجی JSON را دریافت کنید.");}};
+ const cards=[["نشست‌های فعال","active_sessions"],["موقعیت‌های باز","open_positions"],["کاربران فعال","users_in_recent_sessions"],["خطاهای Worker","worker_errors"],["توقف‌های ایمن","worker_blocked"],["Fillهای ثبت‌شده","fills_in_window"]];
+ return <div dir="rtl" className="space-y-4 text-right">
+  <section className="rounded-2xl border border-white/10 bg-[#0b151f] p-4">
+   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-base font-bold text-white"><Activity className="h-5 w-5 text-[#d6ad60]"/> پایش عملکرد ربات معامله‌گر</h2><p className="mt-1 text-xs leading-6 text-slate-400">گزارش عملیاتی Paper Trading همه کاربران؛ شامل خطاها، توقف‌های ایمن، موقعیت‌ها و تنظیمات غیرمحرمانه.</p></div>
+    <div className="flex flex-wrap gap-2"><select value={hours} onChange={e=>setHours(Number(e.target.value))} className="h-9 rounded-lg border border-white/10 bg-[#101d2a] px-3 text-xs text-white"><option value={6}>۶ ساعت</option><option value={24}>۲۴ ساعت</option><option value={72}>۳ روز</option><option value={168}>۷ روز</option></select><Button size="sm" variant="outline" onClick={()=>void load()} disabled={loading} className="border-white/10"><RefreshCw className="ml-1 h-3.5 w-3.5"/>به‌روزرسانی</Button><Button size="sm" onClick={exportJson} disabled={!report} className="bg-[#d6ad60] text-[#101827]"><Download className="ml-1 h-3.5 w-3.5"/>خروجی JSON</Button><Button size="sm" variant="outline" onClick={()=>void copy()} disabled={!report} className="border-white/10"><Copy className="ml-1 h-3.5 w-3.5"/>کپی</Button></div>
+   </div>{report?<p className="mt-2 text-[10px] text-slate-500">آخرین دریافت: {fmt(report.generated_at)} · نسخه گزارش {report.diagnostic_schema_version||1}</p>:null}
+   {report?.truncated?<p className="mt-2 rounded-lg border border-amber-400/20 bg-amber-400/5 p-2 text-[11px] text-amber-200">تعداد رکوردها به سقف خروجی رسیده؛ بازه کوتاه‌تری انتخاب کنید.</p>:null}
+  </section>
+  {error?<p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">{error}</p>:null}
+  {notice?<p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-xs text-emerald-200">{notice}</p>:null}
+  <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">{cards.map(([label,key])=><div key={key} className="rounded-xl border border-white/10 bg-[#0b151f] p-3"><p className="text-[10px] text-slate-400">{label}</p><p className="mt-1 font-mono text-xl font-bold text-white" dir="ltr">{report?.summary?.[key]??"—"}</p></div>)}</div>
+  <section className="rounded-2xl border border-white/10 bg-[#0b151f] p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold text-white">رویدادها و خطاهای اخیر</h3><span className="text-[10px] text-slate-500">{rows.length.toLocaleString("fa-IR")} رکورد</span></div>
+   <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_180px]"><div className="relative"><Search className="absolute right-3 top-2.5 h-4 w-4 text-slate-500"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجوی کاربر، نشست، نماد یا علت خطا" className="h-9 w-full rounded-lg border border-white/10 bg-[#101d2a] pr-9 pl-3 text-xs text-white"/></div><select value={kind} onChange={e=>setKind(e.target.value)} className="h-9 rounded-lg border border-white/10 bg-[#101d2a] px-3 text-xs text-white"><option value="all">همه رویدادها</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+   {loading&&!report?<p className="py-8 text-center text-xs text-slate-400">در حال دریافت گزارش…</p>:rows.length===0?<p className="rounded-lg bg-[#101d2a] p-4 text-center text-xs text-slate-500">در این بازه رویدادی ثبت نشده است.</p>:<div className="space-y-2">{rows.map(e=>{const p=e.payload||{};const fail=e.event_type==="worker_error";return <details key={e.event_id} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3"><summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2"><div><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${fail?"bg-rose-400/10 text-rose-200":e.event_type==="worker_blocked"?"bg-amber-400/10 text-amber-200":"bg-sky-400/10 text-sky-200"}`}>{labels[e.event_type]||e.event_type}</span><p className="mt-2 text-[10px] text-slate-400">کاربر {e.user_id} · نشست {e.session_id} · موقعیت {e.position_id??"—"} · {String(p.symbol??"—")} · {String(p.timeframe??"—")}</p></div><div className="text-left text-[10px] text-slate-400">{fmt(e.created_at)}<p className="mt-1 text-slate-300">{String(p.error_code??p.stage??p.reason??"—")}</p></div></summary><pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-black/30 p-3 text-left text-[10px] leading-5 text-slate-300" dir="ltr">{json(e)}</pre></details>})}</div>}
+  </section>
+  <section className="rounded-2xl border border-white/10 bg-[#0b151f] p-4"><h3 className="mb-3 text-sm font-bold text-white">نشست‌های ربات</h3><div className="space-y-2">{(report?.sessions||[]).map((s:any)=><div key={String(s.session_id)} className="grid gap-2 rounded-lg border border-white/[0.07] bg-[#101d2a] p-3 text-[10px] sm:grid-cols-4"><div><p className="text-slate-500">کاربر / نشست</p><p className="mt-1 font-mono text-slate-200" dir="ltr">{String(s.user_id)} / {String(s.session_id)}</p></div><div><p className="text-slate-500">وضعیت</p><p className="mt-1 text-slate-200">{String(s.status)}</p></div><div><p className="text-slate-500">ارزش فعلی / سود تحقق‌یافته</p><p className="mt-1 font-mono text-slate-200" dir="ltr">{String(s.current_equity)} / {String(s.realized_pnl)}</p></div><div><p className="text-slate-500">آخرین به‌روزرسانی</p><p className="mt-1 text-slate-200">{fmt(s.updated_at as string|null)}</p></div></div>)}</div></section>
+  <p className="flex items-start gap-2 text-[10px] leading-5 text-slate-500"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0"/> کلید API، رمز عبور، اطلاعات تماس و دسترسی سفارش واقعی در گزارش قرار نمی‌گیرد.</p>
+ </div>;
+}
