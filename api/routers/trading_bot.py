@@ -501,7 +501,7 @@ def create_internal_wallet_transfer(
     if settings.TRADING_BOT_INTERNAL_TRANSFERS_ENABLED is not True:
         raise HTTPException(status_code=503, detail="internal_wallet_transfers_not_enabled")
     normalized_currency = body.currency.strip().lower()
-    if normalized_currency not in {"usdt", "rls"}:
+    if normalized_currency != "usdt":
         raise HTTPException(status_code=422, detail="unsupported_internal_transfer_currency")
     if body.source_wallet == body.destination_wallet:
         raise HTTPException(status_code=422, detail="same_wallet_transfer_not_allowed")
