@@ -33,6 +33,15 @@ type Connection = {
   last_verified_at?: string | null;
 };
 
+const NOBITEX_PERMISSION_OPTIONS = [
+  { value: "READ", label: "خواندن اطلاعات", detail: "موجودی، موقعیت‌ها و اطلاعات حساب" },
+  { value: "TRADE", label: "معامله", detail: "مجوز صرافی؛ سفارش واقعی در این نسخه اجرا نمی‌شود" },
+  { value: "WITHDRAW", label: "برداشت", detail: "مجوز صرافی؛ مسیر برداشت در ربات پیاده‌سازی نشده است" },
+  { value: "DEPOSIT", label: "واریز", detail: "آدرس‌ها و دریافت دارایی" },
+  { value: "OTP", label: "کد یک‌بارمصرف", detail: "درخواست OTP" },
+  { value: "ADDRESS_BOOK", label: "دفتر آدرس", detail: "مدیریت آدرس‌های مجاز" },
+] as const;
+
 type WalletTransferRow = {
   id: number;
   currency: string;
@@ -766,10 +775,10 @@ export function TradingBotPanel() {
   const [paperRiskPreviewLoading, setPaperRiskPreviewLoading] = useState<string | null>(null);
   const [publicKey, setPublicKey] = useState("");
   const [privateKey, setPrivateKey] = useState("");
+  const [connectionPermissions, setConnectionPermissions] = useState<string[]>(["READ"]);
   const [transferAmount, setTransferAmount] = useState("");
   const [transferSource, setTransferSource] = useState<"spot" | "margin">("spot");
-  const [transferConfirmed, setTransferConfirmed] = useState(false);
-  const [transferConfirmationPhrase, setTransferConfirmationPhrase] = useState("");
+  const [transferCurrency, setTransferCurrency] = useState("usdt");
   const [transferHistory, setTransferHistory] = useState<WalletTransferRow[]>([]);
   const [transferEnabled, setTransferEnabled] = useState(false);
   const [transferLoading, setTransferLoading] = useState(false);
@@ -809,8 +818,7 @@ export function TradingBotPanel() {
   const paperSessionId = paperSession?.id ?? null;
   const paperSessionActive = paperSession?.status === "active";
 
-  const hasWalletTransferPermission =
-    connection?.connected === true && connection.permissions?.includes("WALLET_TRANSFER") === true;
+  const hasConnectedNobitexAccount = connection?.connected === true;
 
   const loadWallets = useCallback(async () => {
     if (!token) return;
@@ -834,8 +842,8 @@ export function TradingBotPanel() {
     }
   }, [token, authHeaders]);
 
-  const loadTransferHistory = useCallback(async (hasPermission: boolean) => {
-    if (!token || !hasPermission) {
+  const loadTransferHistory = useCallback(async (connected: boolean) => {
+    if (!token || !connected) {
       setTransferHistory([]);
       setTransferEnabled(false);
       setTransferPendingReconciliation(false);
@@ -1654,7 +1662,7 @@ export function TradingBotPanel() {
       if (current?.connected) {
         void loadWallets();
         void loadPositions();
-        void loadTransferHistory(current.permissions?.includes("WALLET_TRANSFER") === true);
+        void loadTransferHistory(true);
       } else {
         setWallets([]);
         setWalletTotals(null);
@@ -1786,12 +1794,11 @@ export function TradingBotPanel() {
       setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید.");
       return;
     }
-    setConfirmation({
-      title: "تأیید اتصال نوبیتکس",
-      description: "کلید فقط با مجوز READ ثبت می‌شود تا موجودی و موقعیت‌ها خوانده شوند. معامله، برداشت و انتقال وجه از این اتصال فعال نمی‌شود.",
-      confirmLabel: "تأیید اتصال فقط‌خواندنی",
-      onConfirm: async () => { setConfirmation(null); await connectNobitex(); },
-    });
+    if (!connectionPermissions.includes("READ")) {
+      setError("برای اتصال و خواندن اطلاعات حساب، مجوز READ لازم است.");
+      return;
+    }
+    await connectNobitex();
   };
 
   const connectNobitex = async () => {
@@ -1806,7 +1813,7 @@ export function TradingBotPanel() {
         body: JSON.stringify({
           public_key: publicKey.trim(),
           private_key: privateKey,
-          permissions: ["READ"],
+          permissions: connectionPermissions,
         }),
         cache: "no-store",
       });
@@ -1816,8 +1823,9 @@ export function TradingBotPanel() {
       setConnection(connected);
       void loadWallets();
       void loadPositions();
-      void loadTransferHistory(connected.permissions?.includes("WALLET_TRANSFER") === true);
+      void loadTransferHistory(true);
       setPublicKey("");
+      setConnectionPermissions(["READ"]);
       setWallets([]);
       setWalletTotals(null);
       setWalletTotalsUsdt(null);
@@ -1870,9 +1878,9 @@ export function TradingBotPanel() {
     setConfirmation({ title: "قطع اتصال نوبیتکس", description: "اتصال حساب قطع و کلید ذخیره‌شده در تریدمون از رکورد فعال حذف می‌شود. حساب دمو و سوابق آن حذف نمی‌شوند.", confirmLabel: "قطع اتصال", onConfirm: async () => { setConfirmation(null); await performDisconnect(); } });
   };
 
-  const handleWalletTransfer = async (confirmed = false) => {
-    if (!token || !connection?.permissions?.includes("WALLET_TRANSFER")) {
-      setError("برای انتقال داخلی باید مجوز WALLET_TRANSFER روی کلید نوبیتکس فعال باشد.");
+  const handleWalletTransfer = async () => {
+    if (!token || !connection?.connected) {
+      setError("ابتدا حساب نوبیتکس را متصل کنید.");
       return;
     }
     if (transferPendingReconciliation) {
@@ -1882,14 +1890,6 @@ export function TradingBotPanel() {
     const normalizedAmount = normalizeUsdtAmount(transferAmount);
     if (!normalizedAmount) {
       setError("مبلغ USDT معتبر وارد کنید.");
-      return;
-    }
-    if (!transferConfirmed || transferConfirmationPhrase.trim() !== "انتقال داخلی") {
-      setError("تأیید انتقال و عبارت «انتقال داخلی» الزامی است.");
-      return;
-    }
-    if (!confirmed) {
-      setConfirmation({ title: "تأیید نهایی انتقال داخلی", description: `انتقال ${normalizedAmount} USDT از کیف‌پول ${transferSource === "spot" ? "اسپات" : "تعهدی"} به کیف‌پول ${transferSource === "spot" ? "تعهدی" : "اسپات"} انجام می‌شود. انتقال فقط بین کیف‌پول‌های خود حساب نوبیتکس است، برداشت خارجی نیست؛ با این حال موجودی قابل‌استفاده را تغییر می‌دهد. در صورت نامشخص بودن نتیجه، انتقال مجدد انجام ندهید تا تطبیق شود.`, confirmLabel: "تأیید انتقال", onConfirm: async () => { setConfirmation(null); await handleWalletTransfer(true); } });
       return;
     }
     const idempotencyKey = transferIdempotencyKey || crypto.randomUUID();
@@ -1903,13 +1903,11 @@ export function TradingBotPanel() {
         headers: { ...authHeaders, "Content-Type": "application/json" },
         cache: "no-store",
         body: JSON.stringify({
-          currency: "usdt",
+          currency: transferCurrency,
           amount: normalizedAmount,
           source_wallet: transferSource,
           destination_wallet: transferSource === "spot" ? "margin" : "spot",
           idempotency_key: idempotencyKey,
-          confirmed: true,
-          confirmation_phrase: "انتقال داخلی",
         }),
       });
       const payload = await response.json().catch(() => ({}));
@@ -1923,7 +1921,7 @@ export function TradingBotPanel() {
         if (ambiguous) {
           setTransferPendingReconciliation(true);
           setNotice("نتیجه انتقال هنوز قطعی نیست. موجودی هر دو کیف‌پول را بررسی کنید و درخواست را تکرار نکنید.");
-          void loadTransferHistory(hasWalletTransferPermission);
+          void loadTransferHistory(hasConnectedNobitexAccount);
           void loadWallets();
           return;
         }
@@ -1934,16 +1932,14 @@ export function TradingBotPanel() {
       setTransferIdempotencyKey(null);
       setTransferPendingReconciliation(false);
       setTransferAmount("");
-      setTransferConfirmed(false);
-      setTransferConfirmationPhrase("");
       setNotice("نوبیتکس انتقال داخلی را پذیرفت. برای تطبیق نهایی، موجودی هر دو کیف‌پول را تازه‌سازی کنید.");
-      await Promise.all([loadTransferHistory(hasWalletTransferPermission), loadWallets()]);
+      await Promise.all([loadTransferHistory(hasConnectedNobitexAccount), loadWallets()]);
     } catch {
       // A browser/network failure after dispatch is ambiguous: retain the same
       // idempotency key and block new transfers until history is reconciled.
       setTransferPendingReconciliation(true);
       setNotice("ارتباط هنگام انتقال قطع شد؛ نتیجه نامشخص است. درخواست را دوباره ارسال نکنید و موجودی/تاریخچه را بررسی کنید.");
-      void loadTransferHistory(hasWalletTransferPermission);
+      void loadTransferHistory(hasConnectedNobitexAccount);
     } finally {
       setTransferLoading(false);
     }
@@ -2236,11 +2232,36 @@ export function TradingBotPanel() {
           <div className="mt-4 border-t border-white/[0.07] pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-bold text-slate-200">انتقال داخلی بین کیف‌پول‌ها</h4>
-              <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.05] px-2 py-1 text-[9px] font-semibold text-amber-200">فعلاً غیرفعال</span>
+              <span className={transferEnabled ? "rounded-full border border-emerald-400/20 bg-emerald-400/[0.05] px-2 py-1 text-[9px] font-semibold text-emerald-200" : "rounded-full border border-amber-400/20 bg-amber-400/[0.05] px-2 py-1 text-[9px] font-semibold text-amber-200"}>{transferEnabled ? "فعال" : "غیرفعال در تنظیمات سرور"}</span>
             </div>
-            <p className="mt-2 text-[10px] leading-5 text-slate-400">
-              مجوز مستقلی با عنوان WALLET_TRANSFER در پنل API نوبیتکس وجود ندارد و مستندات عمومی، احراز هویت این مسیر را با Token نشان می‌دهند. تا تأیید رسمی روش مجاز برای API Key و آزمون بدون جابه‌جایی وجه، فرم انتقال قفل می‌ماند. برای این قابلیت مجوز برداشت را فعال نکنید.
-            </p>
+            {connection?.connected && transferEnabled ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-4">
+                <label className="text-[10px] text-slate-400">مبدأ
+                  <select value={transferSource} onChange={(event) => { const next = event.target.value as "spot" | "margin"; setTransferSource(next); const first = groupedWallets[next][0]?.currency; if (first) setTransferCurrency(first); }} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
+                    <option value="spot">اسپات</option><option value="margin">تعهدی</option>
+                  </select>
+                </label>
+                <label className="text-[10px] text-slate-400">ارز
+                  <select value={transferCurrency} onChange={(event) => setTransferCurrency(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
+                    {groupedWallets[transferSource].map((wallet) => <option key={wallet.currency} value={wallet.currency}>{wallet.currency.toUpperCase()}</option>)}
+                  </select>
+                </label>
+                <label className="text-[10px] text-slate-400">مبلغ
+                  <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder="مبلغ انتقال" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
+                </label>
+                <div className="flex items-end">
+                  <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || groupedWallets[transferSource].length === 0} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
+                    {transferLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}انتقال به {transferSource === "spot" ? "تعهدی" : "اسپات"}
+                  </Button>
+                </div>
+              </div>
+            ) : connection?.connected ? (
+              <p className="mt-2 text-[10px] text-amber-200">قابلیت انتقال در تنظیمات سرور غیرفعال است.</p>
+            ) : (
+              <p className="mt-2 text-[10px] text-slate-400">برای انتقال داخلی ابتدا حساب نوبیتکس را متصل کنید.</p>
+            )}
+            {transferPendingReconciliation ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">نتیجه یک انتقال قبلی نامشخص است؛ ابتدا تاریخچه و موجودی را تطبیق دهید. انتقال جدید موقتاً متوقف شده است.</p> : null}
+            {transferHistory.length ? <div className="mt-3 space-y-1.5">{transferHistory.slice(0, 5).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0b1822] px-2.5 py-2 text-[10px]"><span className="font-mono text-slate-200" dir="ltr">{item.amount} {item.currency}</span><span className="text-slate-400">{item.source_wallet === "spot" ? "اسپات" : "تعهدی"} ← {item.destination_wallet === "spot" ? "اسپات" : "تعهدی"}</span><span className={item.status === "completed" ? "text-emerald-300" : item.status === "failed" ? "text-rose-300" : "text-amber-200"}>{item.status === "completed" ? "انجام‌شده" : item.status === "failed" ? "ناموفق" : "نیازمند بررسی"}</span></div>)}</div> : null}
           </div>
         </section>
         <div data-bot-section="performance-charts" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -2638,7 +2659,7 @@ export function TradingBotPanel() {
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
               <h4 className="text-xs font-bold text-white">انتقال داخلی کیف‌پول</h4>
-              <p className="mt-2 text-[10px] leading-5 text-slate-400">{hasWalletTransferPermission && transferEnabled ? "مجوز انتقال موجود است؛ فرم انتقال با تأیید مستقل در بخش کیف‌پول‌ها قرار دارد." : "انتقال داخلی فعلاً قفل است؛ مجوز مستقلی برای آن در فهرست API Key نوبیتکس وجود ندارد. پس از تأیید روش رسمی احراز هویت و با تأیید جداگانه شما بررسی می‌شود."}</p>
+              <p className="mt-2 text-[10px] leading-5 text-slate-400">{transferEnabled ? "انتقال داخلی بین کیف‌پول‌های خود حساب از بخش کیف‌پول‌ها در دسترس است؛ مجوز واقعی کلید در نوبیتکس بررسی می‌شود." : "انتقال داخلی در تنظیمات سرور غیرفعال است."}</p>
               <Button type="button" variant="outline" onClick={() => setActiveBotView("dashboard")} className="mt-2 h-9 w-full border-white/10 text-[10px] text-slate-200">رفتن به کیف‌پول‌ها</Button>
             </div>
           </div>
@@ -2745,13 +2766,23 @@ export function TradingBotPanel() {
                   className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
                 />
               </div>
+              <fieldset className="rounded-xl border border-white/[0.08] bg-[#0b1822] p-3">
+                <legend className="px-1 text-xs font-bold text-slate-200">مجوزهای همین کلید در نوبیتکس</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {NOBITEX_PERMISSION_OPTIONS.map((permission) => (
+                    <label key={permission.value} className="flex items-start gap-2 rounded-lg bg-white/[0.025] p-2">
+                      <input type="checkbox" checked={connectionPermissions.includes(permission.value)} disabled={permission.value === "READ"} onChange={(event) => setConnectionPermissions((current) => event.target.checked ? [...current, permission.value] : current.filter((item) => item !== permission.value))} className="mt-1 accent-emerald-400" />
+                      <span><bdi className="font-mono text-xs text-white">{permission.value}</bdi><span className="mr-2 text-xs font-semibold text-slate-200">{permission.label}</span><span className="mt-0.5 block text-[10px] leading-4 text-slate-500">{permission.detail}</span></span>
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-2 text-[10px] text-slate-500">مجوز READ همیشه لازم است. تریدمون هیچ مجوزی را در نوبیتکس تغییر نمی‌دهد.</p>
+              </fieldset>
               <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-xs leading-6 text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
-                  <ShieldCheck className="h-3.5 w-3.5" /> دسترسی موردنیاز
+                  <ShieldCheck className="h-3.5 w-3.5" /> نحوه استفاده از مجوزها
                 </div>
-                برای <b className="text-white">حساب دمو</b> فقط مجوز <bdi className="font-mono text-white">READ</bdi> را فعال کنید؛ همین مجوز برای مشاهده موجودی و موقعیت‌های حساب کافی است.
-                <span className="mt-1 block">برای <b className="text-white">حساب اصلی</b> پس از فعال‌سازی رسمی، مجوز <bdi className="font-mono text-amber-200">TRADE</bdi> لازم خواهد بود. حساب اصلی هنوز قفل است؛ فعلاً کلید TRADE نسازید و از این فرم هم قابل ثبت نیست.</span>
-                <span className="mt-1 block">مجوز <bdi className="font-mono">WITHDRAW</bdi> را هرگز فعال نکنید. برای انتقال داخلی نیز تا تأیید روش رسمی API Key هیچ مجوز اضافه‌ای انتخاب نکنید.</span>
+                مجوزهای انتخاب‌شده باید دقیقاً با همان کلیدی که در نوبیتکس ساخته‌اید مطابقت داشته باشند. مجوز <bdi className="font-mono text-white">READ</bdi> برای خواندن حساب الزامی است. سایر مجوزها فقط ثبت می‌شوند؛ مسیرهای معامله و برداشت در این نسخه اجرا نمی‌شوند. انتقال داخلی از API درخواست می‌شود و نوبیتکس با مجوز واقعی کلید درباره پذیرش آن تصمیم می‌گیرد.
                 <span className="mt-1 block">پیش از اتصال، IP سرور تریدمون را در نوبیتکس ثبت و دسترسی کلید را به همین IP محدود کنید:</span>
                 <code dir="ltr" className="mt-1 block select-all rounded bg-black/30 px-2 py-1.5 text-left font-mono text-sm font-bold text-emerald-200">185.128.139.24</code>
                 <span className="mt-1 block">این آدرس از IPv4 عمومی سرور دریافت شده است؛ پیش از فعال‌سازی سفارش واقعی، ثابت‌بودن IP خروجی VPS باید تأیید شود.</span>
@@ -3790,7 +3821,7 @@ export function TradingBotPanel() {
 
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-xs leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">نکته مهم درباره امنیت حساب</p>
-        <p className="mt-1">تا زمان تکمیل توسعه، هیچ سفارش واقعی، برداشت وجه یا انتقال بین کیف‌پول‌ها انجام نمی‌شود. حساب دمو فقط برای بررسی عملکرد است؛ هنگام اتصال نوبیتکس، دسترسی مشاهده اطلاعات کافی است.</p>
+        <p className="mt-1">سفارش واقعی و برداشت از این نسخه اجرا نمی‌شوند. انتقال داخلی فقط بین کیف‌پول‌های خود حساب و با پذیرش مجوز API Key توسط نوبیتکس انجام می‌شود؛ حساب دمو مستقل و مجازی است.</p>
       </div>
 
       <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !confirmationLoading) setConfirmation(null); }}>
