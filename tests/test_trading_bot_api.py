@@ -994,6 +994,8 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert defaults.json()["settings"]["allocation_mode"] == "fixed"
     assert defaults.json()["settings"]["wallet_percentage"] is None
     assert defaults.json()["settings"]["max_margin_per_trade_usdt"] == "100"
+    assert defaults.json()["settings"]["max_margin_per_trade_mode"] == "fixed"
+    assert defaults.json()["settings"]["max_margin_per_trade_pct"] is None
     assert defaults.json()["settings"]["manual_approval_required"] is True
     assert defaults.json()["settings"]["move_stop_to_breakeven_after_tp1"] is True
     assert defaults.json()["settings"]["execution_authorized"] is False
@@ -1001,6 +1003,8 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     payload = {
         "allocation_usdt": "1000",
         "max_margin_per_trade_usdt": "100",
+        "max_margin_per_trade_mode": "percentage",
+        "max_margin_per_trade_pct": "20",
         "risk_per_trade_pct": "1",
         "max_daily_loss_pct": "3",
         "max_concurrent_positions": 2,
@@ -1070,6 +1074,9 @@ def test_main_settings_calculates_wallet_percentage_on_server(monkeypatch):
     assert settings["wallet_percentage"] == "25"
     assert settings["wallet_active_balance_usdt"] == "800"
     assert settings["allocation_usdt"] == "200.0000"
+    assert settings["max_margin_per_trade_mode"] == "percentage"
+    assert settings["max_margin_per_trade_pct"] == "20"
+    assert settings["max_margin_per_trade_usdt"] == "40.0000"
     assert settings["execution_authorized"] is False
     session.close()
     engine.dispose()
