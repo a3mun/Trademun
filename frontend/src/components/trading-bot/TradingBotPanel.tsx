@@ -979,6 +979,8 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setMainOpportunities(payload as MainOpportunityResult);
+      const found = Array.isArray(payload.ranked_candidates) ? payload.ranked_candidates.length : 0;
+      setNewOpportunityAlert(found ? `${found} فرصت تازه برای معاملات اصلی شناسایی شد؛ جزئیات را در صفحه معاملات اصلی بررسی کنید.` : null);
       setMainPreflightResults({});
     } catch (err) {
       setError(networkAwareError(err, "بررسی فرصت‌های حساب اصلی انجام نشد."));
@@ -2218,7 +2220,7 @@ export function TradingBotPanel() {
         <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-emerald-100">
           <span className="flex min-w-0 items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />{newOpportunityAlert}</span>
           <div className="flex shrink-0 items-center gap-2">
-            <Button type="button" onClick={() => document.getElementById("bot-opportunities")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="h-8 bg-emerald-500/15 px-3 text-xs text-emerald-100 hover:bg-emerald-500/25">مشاهده فرصت‌ها</Button>
+            <Button type="button" onClick={() => document.getElementById(activeAccountMode === "main" ? "bot-main-opportunities" : "bot-opportunities")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="h-8 bg-emerald-500/15 px-3 text-xs text-emerald-100 hover:bg-emerald-500/25">مشاهده فرصت‌ها</Button>
             <Button type="button" variant="ghost" onClick={() => setNewOpportunityAlert(null)} className="h-8 px-2 text-xs text-slate-400">بستن</Button>
           </div>
         </div>
@@ -2861,7 +2863,7 @@ export function TradingBotPanel() {
           </div>
 
 
-                    <div className="mt-3 rounded-xl border border-[#d6ad60]/15 bg-[#0b1822] p-3">
+                    <div id="bot-main-opportunities" className="mt-3 rounded-xl border border-[#d6ad60]/15 bg-[#0b1822] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><h4 className="text-xs font-bold text-white">فرصت‌های حساب اصلی</h4><p className="mt-1 text-[10px] leading-5 text-slate-400">تحلیل مستقل از دمو؛ این مرحله فقط فرصت‌ها را رتبه‌بندی می‌کند و هنوز سفارش یا پیش‌مجوز معامله‌ای ایجاد نمی‌کند.</p></div>
               <button type="button" onClick={() => void loadMainOpportunities()} disabled={mainOpportunityLoading} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#c6a15b] px-3 text-xs font-bold text-[#111720] disabled:opacity-50">
