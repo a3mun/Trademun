@@ -35,6 +35,9 @@ def test_risk_settings_defaults_are_safe_and_tenant_scoped(monkeypatch):
     assert payload["risk_settings"]["max_leverage"] == 3
     assert payload["risk_settings"]["risk_per_trade_pct"] == "1"
     assert payload["risk_settings"]["max_concurrent_positions"] == 2
+    assert payload["risk_settings"]["max_daily_trades"] == 20
+    assert payload["max_allowed_concurrent_positions"] == 10
+    assert payload["max_allowed_daily_trades"] == 20
     assert payload["risk_settings"]["enabled"] is False
     assert payload["persisted"] is False
     assert payload["automation_enabled"] is False
@@ -278,6 +281,21 @@ def test_regular_user_is_limited_to_ten_daily_entries(monkeypatch):
     )
     assert rejected.status_code == 422
     assert rejected.json()["detail"] == "daily_trade_limit_out_of_range"
+    db.close()
+    engine.dispose()
+
+def test_regular_user_defaults_to_ten_daily_entries_and_five_position_cap(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    user.is_admin = False
+    db.add(user)
+    db.commit()
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    response = client.get("/trading-bot/paper/risk-settings")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["risk_settings"]["max_daily_trades"] == 10
+    assert payload["max_allowed_concurrent_positions"] == 5
+    assert payload["max_allowed_daily_trades"] == 10
     db.close()
     engine.dispose()
 
