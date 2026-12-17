@@ -61,8 +61,8 @@ def normalize_main_trading_settings(
     max_leverage = payload.get("max_leverage", 3)
     if any(isinstance(v, bool) or not isinstance(v, int) for v in (max_positions, max_daily_entries, max_leverage)):
         raise MainTradingSettingsError("main_integer_limits_required")
-    position_cap = 10 if is_admin else 5
-    entry_cap = 20 if is_admin else 10
+    position_cap = 5
+    entry_cap = 10
     if not 1 <= max_positions <= position_cap:
         raise MainTradingSettingsError("main_concurrent_position_limit_out_of_range")
     if not 1 <= max_daily_entries <= entry_cap:
