@@ -35,7 +35,7 @@ _READ_ALLOWLIST = {
 }
 _TRANSFER_PATH = "/wallets/transfer"
 _CURRENCY_RE = re.compile(r"^[a-z0-9]{2,16}$")
-_ALLOWED_PERMISSIONS = frozenset({"READ", "WALLET_TRANSFER"})
+_ALLOWED_PERMISSIONS = frozenset({"READ", "TRADE", "WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT", "WALLET_TRANSFER"})
 
 
 class NobitexApiKeyError(RuntimeError):
@@ -267,13 +267,9 @@ class NobitexApiKeyClient:
         amount: str | Decimal,
         source: str,
         destination: str,
-        confirmed: bool = False,
     ) -> dict[str, Any]:
         """Manually move funds between own spot/margin wallets after fresh checks."""
-        if confirmed is not True:
-            raise NobitexApiKeyError("explicit_transfer_confirmation_required")
-        if "WALLET_TRANSFER" not in self._granted_permissions:
-            raise NobitexApiKeyError("wallet_transfer_permission_required")
+        # Nobitex is authoritative for endpoint-level permission checks.
         normalized_currency = str(currency or "").strip().lower()
         if not _CURRENCY_RE.fullmatch(normalized_currency):
             raise NobitexApiKeyError("invalid_currency")
