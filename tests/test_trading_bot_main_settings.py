@@ -43,6 +43,15 @@ def test_main_settings_reject_more_than_three_timeframes():
         normalize({**BASE, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت"]})
 
 
+def test_main_margin_percentage_is_calculated_from_allocated_capital():
+    result = normalize({**BASE, "max_margin_per_trade_mode": "percentage", "max_margin_per_trade_pct": "15"})
+    assert result["max_margin_per_trade_usdt"] == "150.00"
+    assert result["max_margin_per_trade_mode"] == "percentage"
+    assert result["max_margin_per_trade_pct"] == "15"
+    with pytest.raises(MainTradingSettingsError, match="main_margin_percentage_out_of_range"):
+        normalize({**BASE, "max_margin_per_trade_mode": "percentage", "max_margin_per_trade_pct": "100.1"})
+
+
 def test_main_settings_are_separate_and_never_authorize_execution():
     result = normalize()
     assert result["mode"] == "semi_auto"
