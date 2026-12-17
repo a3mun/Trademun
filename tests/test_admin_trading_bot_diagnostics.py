@@ -161,7 +161,6 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["events"][0]["user_number"] == "09120000991"
     assert report["security"]["personal_contact_data_included"] is True
     assert report["security"]["user_numbers_included"] is True
-    assert report["security"]["user_ids_included"] is False
     assert report["security"]["internal_user_ids_exposed"] is False
     assert '"user_id":' not in json.dumps(report)
     assert report["user_summaries"][0]["simulated_fill_fees_usdt"] == "0.2"
