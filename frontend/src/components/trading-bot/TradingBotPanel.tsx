@@ -2366,7 +2366,7 @@ export function TradingBotPanel() {
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">وضعیت حساب</p><p className="mt-1 text-xs font-bold text-white">اصلی · فقط‌خواندنی</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">اجرای سفارش ربات</p><p className="mt-1 text-xs font-bold text-amber-200">غیرفعال</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">موقعیت‌های دستی</p><p className="mt-1 text-xs font-bold text-slate-300">فقط نمایش</p></div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">موقعیت‌های حساب</p><p className="mt-1 text-xs font-bold text-slate-300">فقط نمایش</p></div>
             </div>
             <p className="mt-2 text-[10px] leading-5 text-slate-500">حساب اصلی فقط برای مشاهده موجودی و موقعیت‌ها فعال است؛ سفارش واقعی تا تکمیل و آزمون کنترل‌های ایمنی غیرفعال می‌ماند.</p>
           </>}
@@ -2487,7 +2487,7 @@ export function TradingBotPanel() {
           
           {connection?.connected && walletTotals?.valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
            <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز خارج از ربات <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
+             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز نوبیتکس <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
             <div className="mt-3">
               {positionsLoaded && !positionsLoadError && sortedMainPositions.length ? (
                 <div className="space-y-2">
@@ -2845,7 +2845,7 @@ export function TradingBotPanel() {
               </div>
             ))}
           </div>
-          <p className="mt-1 text-[10px] leading-5 text-slate-500">سود و زیان موقعیت‌های دستی در عملکرد ربات محاسبه نمی‌شود.</p>
+          <p className="mt-1 text-[10px] leading-5 text-slate-500">این اطلاعات فقط برای اطلاع است و در عملکرد ربات محاسبه نمی‌شود.</p>
 
           <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
