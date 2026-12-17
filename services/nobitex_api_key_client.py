@@ -284,10 +284,6 @@ class NobitexApiKeyClient:
         if not normalized_amount.is_finite() or normalized_amount <= 0:
             raise NobitexApiKeyError("invalid_transfer_amount")
 
-        # Do not move funds while source-wallet orders may still need the balance.
-        if self.get_open_order_count(source) > 0:
-            raise NobitexApiKeyError("internal_transfer_blocked_open_orders")
-
         # Fresh free-balance preflight; never trust a browser-provided balance.
         wallet_payload = self.list_wallets(source)
         wallets = wallet_payload.get("wallets")
@@ -306,18 +302,6 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("wallet_balance_unavailable") from exc
         if not active_balance.is_finite() or normalized_amount > active_balance:
             raise NobitexApiKeyError("insufficient_free_wallet_balance")
-
-        # Conservative first-release rule: do not move collateral out while any
-        # active position exists, and fail closed if the position shape is unknown.
-        if source == "margin" and destination == "spot":
-            positions_payload = self.list_positions()
-            positions = positions_payload.get("positions")
-            if not isinstance(positions, list):
-                raise NobitexApiKeyError("active_positions_unavailable")
-            if positions_payload.get("hasNext") is True:
-                raise NobitexApiKeyError("active_positions_pagination_incomplete")
-            if positions:
-                raise NobitexApiKeyError("margin_to_spot_transfer_blocked")
 
         try:
             return self._send(
