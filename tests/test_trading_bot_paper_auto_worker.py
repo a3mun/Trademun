@@ -31,7 +31,7 @@ def _config(enabled):
         "execution_authorized": False,
         "paper_auto_entry_enabled": enabled,
         "paper_execution_costs": {
-            "fee_rate": "0.001",
+            "fee_rate": "0.0013",
             "exit_slippage_rate": "0.0005",
             "renewal_fee_per_candle": "0",
             "cost_source": "user_estimate",
@@ -91,7 +91,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     }
     monkeypatch.setattr(
         worker, "_candidate_cache_for_profiles",
-        lambda profiles, *_args: {"conservative": [candidate]},
+        lambda profiles, *_args: {"aggressive": [candidate]},
     )
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(
@@ -114,7 +114,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     assert calls[0]["market_symbol"] == "BTCUSDT"
     assert calls[0]["leverage"] == 3
     assert calls[0]["expected_direction"] == "long"
-    assert calls[0]["analysis_risk_profile"] == "conservative"
+    assert calls[0]["analysis_risk_profile"] == "aggressive"
 
 
 def test_auto_worker_respects_user_kill_switch_before_analysis(auto_db, monkeypatch):
@@ -474,14 +474,14 @@ def test_candidate_cache_uses_supported_mapping_and_selected_analysis_profile(mo
         }]}
     monkeypatch.setattr(worker, "analyze_bot_symbol", fake_analyze)
     result = worker._candidate_cache_for_profiles(
-        {"conservative"},
-        {"conservative": {"BTCUSDT", "BNBUSDT", "PAXGUSDT"}},
-        {"conservative": {"۱۵ دقیقه"}},
+        {"aggressive"},
+        {"aggressive": {"BTCUSDT", "BNBUSDT", "PAXGUSDT"}},
+        {"aggressive": {"۱۵ دقیقه"}},
     )
     assert [ticker for ticker, _ in calls] == ["BNB-USD", "BTC-USD"]
-    assert all(kwargs["risk_profile"] == "conservative" for _, kwargs in calls)
+    assert all(kwargs["risk_profile"] == "aggressive" for _, kwargs in calls)
     assert all(kwargs["strategy"] == "swing" for _, kwargs in calls)
-    assert {row["market_symbol"] for row in result["conservative"]} == {"BTCUSDT", "BNBUSDT"}
+    assert {row["market_symbol"] for row in result["aggressive"]} == {"BTCUSDT", "BNBUSDT"}
 
 
 def test_auto_worker_disables_opt_in_when_bot_subscription_is_inactive(auto_db, monkeypatch):
