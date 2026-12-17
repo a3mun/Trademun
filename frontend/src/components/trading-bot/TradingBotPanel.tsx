@@ -479,6 +479,10 @@ function errorText(detail: unknown): string {
     paper_symbol_not_selected: "این نماد در فهرست نمادهای مجاز حساب انتخاب نشده است.",
     paper_timeframe_not_selected: "این تایم‌فریم در تنظیمات پایش بازار انتخاب نشده است.",
     paper_candidate_direction_invalid: "جهت سیگنال برای ثبت موقعیت معتبر نیست.",
+    paper_candidate_direction_changed: "جهت تحلیل تازه با فرصت اسکن‌شده متفاوت بود؛ برای جلوگیری از ثبت موقعیت ناهم‌جهت، این فرصت رد شد.",
+    paper_expected_direction_required: "جهت فرصت اسکن‌شده همراه درخواست ورود ارسال نشده است؛ این چرخه ورود خودکار متوقف شد.",
+    paper_analysis_profile_changed: "پروفایل تحلیل از زمان اسکن تغییر کرده است؛ فرصت قدیمی برای ورود استفاده نشد.",
+    paper_analysis_profile_invalid: "پروفایل تحلیل ذخیره‌شده معتبر نیست؛ تنظیمات فرصت‌ها را دوباره ذخیره کنید.",
     paper_direction_preference_invalid: "تنظیم جهت‌های مجاز معامله معتبر نیست.",
     paper_direction_not_selected: "این جهت معامله در تنظیمات حساب مجاز نیست.",
     paper_position_size_too_small: "حجم محاسبه‌شده صفر یا نامعتبر است؛ قیمت، حد ضرر، مارجین و درصد تخصیص را بازبینی کنید. برای موقعیت دمو حداقل مبلغ ثابت ۱ USDT وجود ندارد.",
@@ -3458,6 +3462,11 @@ export function TradingBotPanel() {
                       const fills = typeof payload.fill_count === "number" ? payload.fill_count : null;
                       const scanned = typeof payload.candidate_count === "number" ? payload.candidate_count : null;
                       const screenable = typeof payload.screenable_count === "number" ? payload.screenable_count : null;
+                      const directionCounts = payload.candidate_direction_counts && typeof payload.candidate_direction_counts === "object"
+                        ? payload.candidate_direction_counts as Record<string, unknown>
+                        : {};
+                      const longCandidates = typeof directionCounts.long === "number" ? directionCounts.long : null;
+                      const shortCandidates = typeof directionCounts.short === "number" ? directionCounts.short : null;
                       const errorCode = typeof payload.error_code === "string" ? payload.error_code : "";
                       const activeState = typeof payload.active === "boolean" ? payload.active : null;
                       const autoEntryCreated = typeof payload.created === "boolean" ? payload.created : null;
@@ -3511,7 +3520,7 @@ export function TradingBotPanel() {
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-semibold text-slate-200">{title}{symbol ? <span className="mr-2 font-mono text-slate-400" dir="ltr">{symbol}</span> : null}</p>
-                            <p className="mt-0.5 text-[11px] text-slate-400">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "لانگ" : candidate.direction === "short" ? "شورت" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · امتیاز تحلیل ${candidate.confidence}٪` : ""}{fills !== null ? ` · ${fills} معامله دمو` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{autoEntryCreated !== null ? ` · ${autoEntryCreated ? "موقعیت ثبت شد" : "ورودی ثبت نشد"}` : ""}{maxPositions !== null ? ` · حداکثر معاملات باز: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محتاطانه" : "ریسک‌پذیر"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · ضریب: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · انتقال حد ضرر پس از هدف اول: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
+                            <p className="mt-0.5 text-[11px] text-slate-400">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "لانگ" : candidate.direction === "short" ? "شورت" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · امتیاز تحلیل ${candidate.confidence}٪` : ""}{fills !== null ? ` · ${fills} معامله دمو` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{longCandidates !== null || shortCandidates !== null ? ` · ${longCandidates ?? 0} لانگ / ${shortCandidates ?? 0} شورت` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{autoEntryCreated !== null ? ` · ${autoEntryCreated ? "موقعیت ثبت شد" : "ورودی ثبت نشد"}` : ""}{maxPositions !== null ? ` · حداکثر معاملات باز: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محتاطانه" : "ریسک‌پذیر"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · ضریب: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · انتقال حد ضرر پس از هدف اول: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
                           </div>
                           <time className="font-mono text-[11px] text-slate-400" dir="ltr">{event.created_at ? new Date(event.created_at).toLocaleString("fa-IR-u-nu-latn") : "—"}</time>
                         </div>
