@@ -87,14 +87,14 @@ def test_main_risk_rejects_stop_loss_on_wrong_side():
 
 
 def test_main_risk_rejects_open_orders_and_position_cap():
-    with __import__("pytest").raises(MainTradingRiskError, match="main_open_margin_orders_present"):
+    with pytest.raises(MainTradingRiskError, match="main_open_margin_orders_present"):
         calculate_main_position_risk(**inputs(open_orders=1))
-    with __import__("pytest").raises(MainTradingRiskError, match="main_position_capacity_exhausted"):
+    with pytest.raises(MainTradingRiskError, match="main_position_capacity_exhausted"):
         calculate_main_position_risk(**inputs(open_positions=2))
 
 
 def test_main_risk_rejects_missing_or_invalid_target_prices():
-    with __import__("pytest").raises(MainTradingRiskError, match="main_take_profit_levels_unavailable"):
+    with pytest.raises(MainTradingRiskError, match="main_take_profit_levels_unavailable"):
         calculate_main_position_risk(**inputs(
             take_profit_levels=[{"price": "99"}],
             fallback_take_profit="99",
