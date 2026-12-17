@@ -906,6 +906,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setActiveAccountMode(mode);
+      setActiveBotView("dashboard");
       setSettingsSubtab(mode === "paper" ? "demo" : "main");
       setReportsSubtab(mode === "paper" ? "demo" : "main");
       if (mode === "main") await loadPaperDailyRisk();
