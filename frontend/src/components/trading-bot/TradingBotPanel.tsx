@@ -383,27 +383,48 @@ type MainOpportunityCandidate = {
   account_preflight_required: boolean;
 };
 
-type MainAccountPreflightResult = {
-  preflight_at?: string;
-  market_symbol: string;
-  direction: "long" | "short";
-  requested_leverage: string;
-  market_max_leverage: string;
-  free_margin_usdt: string;
-  committed_position_collateral_usdt: string;
-  remaining_configured_allocation_usdt: string;
-  max_margin_for_next_trade_usdt: string;
-  open_positions: number;
-  max_concurrent_positions: number;
-  open_margin_orders: number;
-  delegation_limit: string;
-  delegation_limit_unit: string;
-  account_preflight_passed: boolean;
-  ready_for_manual_review: false;
-  order_book_checked: boolean;
-  final_risk_checked: boolean;
-  checks: Record<string, boolean>;
-  execution_authorized: false;
+type MainRiskPreviewResult = {
+  preview_at?: string;
+  account_preflight: {
+    market_symbol: string;
+    direction: "long" | "short";
+    requested_leverage: string;
+    market_max_leverage: string;
+    free_margin_usdt: string;
+    committed_position_collateral_usdt: string;
+    remaining_configured_allocation_usdt: string;
+    max_margin_for_next_trade_usdt: string;
+    open_positions: number;
+    max_concurrent_positions: number;
+    open_margin_orders: number;
+    delegation_limit: string;
+    delegation_limit_unit: string;
+    account_preflight_passed: boolean;
+    checks: Record<string, boolean>;
+  };
+  risk_preview: {
+    risk_budget_usdt: string;
+    estimated_stop_loss_usdt: string;
+    notional_usdt: string;
+    margin_required_usdt: string;
+    quantity: string;
+    quantity_currency: string;
+    estimated_risk_budget_utilization_pct: string;
+    estimated_entry_fee_usdt: string;
+    estimated_stop_exit_fee_usdt: string;
+    take_profit_estimates: Array<{
+      label: string;
+      target_price: string;
+      estimated_net_pnl_usdt: string;
+      estimated_net_return_on_margin_pct: string;
+    }>;
+    daily_loss_guard_checked: boolean;
+    order_book_checked: boolean;
+    funding_or_renewal_fee_included: boolean;
+    ready_for_manual_review: false;
+    execution_authorized: false;
+  };
+  market_daily_position_fee_rate?: string | null;
   live_order_submitted: false;
   funds_reserved: false;
 };
@@ -882,7 +903,7 @@ export function TradingBotPanel() {
   const [mainSettingsConfigured, setMainSettingsConfigured] = useState(false);
   const [mainOpportunities, setMainOpportunities] = useState<MainOpportunityResult | null>(null);
   const [mainOpportunityLoading, setMainOpportunityLoading] = useState(false);
-  const [mainPreflightResults, setMainPreflightResults] = useState<Record<string, MainAccountPreflightResult>>({});
+  const [mainPreflightResults, setMainPreflightResults] = useState<Record<string, MainRiskPreviewResult>>({});
   const [mainPreflightLoadingKey, setMainPreflightLoadingKey] = useState<string | null>(null);
 
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
@@ -1025,11 +1046,12 @@ export function TradingBotPanel() {
     setMainPreflightLoadingKey(key);
     setError("");
     try {
-      const response = await fetch(`${API_URL}/trading-bot/main/preflight`, {
+      const response = await fetch(`${API_URL}/trading-bot/main/risk-preview`, {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
           market_symbol: item.market_symbol,
+          timeframe: item.timeframe,
           direction: item.direction,
           leverage: mainSettings.max_leverage,
         }),
@@ -1037,9 +1059,9 @@ export function TradingBotPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setMainPreflightResults((current) => ({ ...current, [key]: { ...(payload.preflight as MainAccountPreflightResult), preflight_at: payload.preflight_at } }));
+      setMainPreflightResults((current) => ({ ...current, [key]: { ...(payload as MainRiskPreviewResult), preview_at: payload.preview_at } }));
     } catch (err) {
-      setError(networkAwareError(err, "پیش‌بررسی موجودی و ظرفیت حساب انجام نشد."));
+      setError(networkAwareError(err, "محاسبه حجم و سود و زیان انجام نشد."));
     } finally {
       setMainPreflightLoadingKey(null);
     }
@@ -2499,26 +2521,45 @@ export function TradingBotPanel() {
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[9px] leading-5 text-slate-400">این بررسی فقط خواندنی است و هیچ سفارشی ثبت نمی‌کند.</p>
                     <button type="button" onClick={() => void preflightMainOpportunity(item)} disabled={!mainSettingsConfigured || mainPreflightLoadingKey !== null} className="rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-3 py-2 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
-                      {mainPreflightLoadingKey === `${item.market_symbol}-${item.timeframe}-${item.direction}` ? "در حال بررسی…" : "پیش‌بررسی حساب"}
+                      {mainPreflightLoadingKey === `${item.market_symbol}-${item.timeframe}-${item.direction}` ? "در حال محاسبه…" : "محاسبه حجم و سود/زیان"}
                     </button>
                   </div>
-                  {!mainSettingsConfigured && <p className="mt-1 text-[9px] text-amber-200/80">برای پیش‌بررسی، ابتدا تنظیمات حساب اصلی را ذخیره کنید.</p>}
+                  {!mainSettingsConfigured && <p className="mt-1 text-[9px] text-amber-200/80">برای محاسبه حجم و ریسک، ابتدا تنظیمات حساب اصلی را ذخیره کنید.</p>}
                   {mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`] ? (() => {
                     const result = mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`];
                     return <div className="mt-2 rounded-lg border border-white/[0.07] bg-black/20 p-2">
                       <div className="flex items-center justify-between gap-2">
-                        <b className={`text-[10px] ${result.account_preflight_passed ? "text-emerald-300" : "text-amber-200"}`}>{result.account_preflight_passed ? "کنترل اولیه حساب موفق" : "کنترل اولیه حساب ناموفق"}</b>
-                        <span className="text-[9px] text-slate-500">اهرم {result.requested_leverage}×</span>
+                        <b className={`text-[10px] ${result.account_preflight.account_preflight_passed ? "text-emerald-300" : "text-amber-200"}`}>{result.account_preflight.account_preflight_passed ? "کنترل اولیه حساب موفق" : "کنترل اولیه حساب ناموفق"}</b>
+                        <span className="text-[9px] text-slate-500">اهرم {result.account_preflight.requested_leverage}×</span>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-5">
-                        <span className="text-slate-400">مارجین آزاد: <b className="font-mono text-white" dir="ltr">{result.free_margin_usdt} USDT</b></span>
-                        <span className="text-slate-400">سقف مارجین: <b className="font-mono text-white" dir="ltr">{result.max_margin_for_next_trade_usdt} USDT</b></span>
-                        <span className="text-slate-400">پوزیشن: <b className="font-mono text-white" dir="ltr">{result.open_positions}/{result.max_concurrent_positions}</b></span>
-                        <span className="text-slate-400">سقف وکالت: <b className="font-mono text-white" dir="ltr">{result.delegation_limit} {result.delegation_limit_unit}</b></span>
-                        <span className="text-slate-400">حداکثر اهرم بازار: <b className="font-mono text-white" dir="ltr">{result.market_max_leverage}×</b></span>
+                        <span className="text-slate-400">مارجین آزاد: <b className="font-mono text-white" dir="ltr">{result.account_preflight.free_margin_usdt} USDT</b></span>
+                        <span className="text-slate-400">سقف مارجین: <b className="font-mono text-white" dir="ltr">{result.account_preflight.max_margin_for_next_trade_usdt} USDT</b></span>
+                        <span className="text-slate-400">پوزیشن: <b className="font-mono text-white" dir="ltr">{result.account_preflight.open_positions}/{result.account_preflight.max_concurrent_positions}</b></span>
+                        <span className="text-slate-400">سقف وکالت: <b className="font-mono text-white" dir="ltr">{result.account_preflight.delegation_limit} {result.account_preflight.delegation_limit_unit}</b></span>
+                        <span className="text-slate-400">حداکثر اهرم بازار: <b className="font-mono text-white" dir="ltr">{result.account_preflight.market_max_leverage}×</b></span>
                       </div>
-                      {result.open_margin_orders > 0 && <p className="mt-2 text-[9px] text-amber-200">سفارش باز تعهدی: {result.open_margin_orders}</p>}
-                      <p className="mt-2 text-[9px] text-slate-500">زمان بررسی: {result.preflight_at ? new Date(result.preflight_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · این فقط کنترل موجودی و محدودیت‌های حساب است؛ عمق بازار و محاسبه نهایی ریسک بررسی نشده و سفارش مجاز نیست.</p>
+                      <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-2">
+                        <p className="text-[10px] font-bold text-[#e2c17e]">برآورد حجم و ریسک</p>
+                        <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-4">
+                          <span className="text-slate-400">حجم: <b className="font-mono text-white" dir="ltr">{result.risk_preview.quantity} {result.risk_preview.quantity_currency}</b></span>
+                          <span className="text-slate-400">ارزش معامله: <b className="font-mono text-white" dir="ltr">{result.risk_preview.notional_usdt} USDT</b></span>
+                          <span className="text-slate-400">مارجین لازم: <b className="font-mono text-white" dir="ltr">{result.risk_preview.margin_required_usdt} USDT</b></span>
+                          <span className="text-slate-400">بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.risk_budget_usdt} USDT</b></span>
+                          <span className="text-slate-400">زیان تخمینی حدضرر: <b className="font-mono text-rose-200" dir="ltr">{result.risk_preview.estimated_stop_loss_usdt} USDT</b></span>
+                          <span className="text-slate-400">مصرف بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_risk_budget_utilization_pct}%</b></span>
+                          <span className="text-slate-400">کارمزد ورود: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_entry_fee_usdt} USDT</b></span>
+                          <span className="text-slate-400">کارمزد خروج: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_stop_exit_fee_usdt} USDT</b></span>
+                        </div>
+                        <div className="mt-3 space-y-1">
+                          {result.risk_preview.take_profit_estimates.map((target) => <div key={target.label} className="flex items-center justify-between gap-2 rounded-md bg-black/20 px-2 py-1.5 text-[9px]">
+                            <span className="font-semibold text-slate-300">{target.label} · <bdi dir="ltr" className="font-mono">{target.target_price}</bdi></span>
+                            <span className="font-mono text-emerald-300" dir="ltr">+{target.estimated_net_pnl_usdt} USDT</span>
+                            <span className="font-mono text-slate-400" dir="ltr">{target.estimated_net_return_on_margin_pct}% مارجین</span>
+                          </div>)}
+                        </div>
+                      </div>
+                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · این برآورد مجوز سفارش نیست؛ عمق دفتر سفارش، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند. کارمزد تمدید/فاندینگ نیز جداگانه محاسبه می‌شود.</p>
                     </div>;
                   })() : null}
                 </div>)}
