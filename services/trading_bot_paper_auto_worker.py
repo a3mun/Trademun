@@ -33,7 +33,7 @@ from core.nobitex_fetcher import get_nobitex_symbols_map
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_TIMEFRAMES = ("۳۰ دقیقه", "۱ ساعت", "روزانه")
+_DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
 _MAX_ANALYSIS_ATTEMPTS_PER_CYCLE = 60
 
 
@@ -63,8 +63,8 @@ def _candidate_cache_for_profiles(
                 result = analyze_bot_symbol(
                     ticker,
                     timeframes=sorted(selected_timeframes),
-                    # The analysis profile is user-selected and remains separate from execution risk.
-                    risk_profile=profile,
+                    # Canonical Trademun discovery profile; never use execution risk here.
+                    risk_profile="aggressive",
                     strategy="swing",
                 )
                 rows = result.get("candidates", [])
@@ -191,7 +191,9 @@ def process_paper_auto_entries(
                 continue
             execution_risk_profile = str(risk.get("risk_profile") or "conservative").lower()
             preferences = config.get("opportunity_preferences")
-            analysis_profile = str(preferences.get("analysis_risk_profile", "aggressive")).lower() if isinstance(preferences, dict) else "aggressive"
+            # Discovery is always Aggressive + Swing + Futures. Execution risk
+            # remains in risk_settings and is applied only by the paper risk engine.
+            analysis_profile = "aggressive"
             if (
                 execution_risk_profile not in {"conservative", "aggressive", "high_leverage"}
                 or analysis_profile not in {"conservative", "aggressive"}
