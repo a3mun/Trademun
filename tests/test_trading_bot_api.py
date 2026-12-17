@@ -260,9 +260,9 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
     response = client.get("/trading-bot/account/wallets")
     assert response.status_code == 200
     assert fake.calls == ["spot", "margin"]
-    wallets = response.json()["wallets"]
-    assert [item["type"] for item in wallets] == ["spot", "margin"]
-    assert wallets[0]["active_balance"] == "12.50000000"
+    payload = response.json()
+    assert "wallets" not in payload
+    assert payload["wallet_totals_toman"]["valuation_complete"] == "true"
     assert "private_key" not in response.text
     assert "encrypted_private_key" not in response.text
     session.close()
