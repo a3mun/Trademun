@@ -367,6 +367,40 @@ type PaperOpportunityResult = {
   execution_authorized: false;
 };
 
+type MainOpportunityCandidate = {
+  market_symbol: string;
+  ticker: string;
+  timeframe: string;
+  direction: "long" | "short";
+  screening_score?: number;
+  confidence?: number;
+  price?: string | number | null;
+  entry_price?: string | number | null;
+  stop_loss?: string | number | null;
+  take_profit?: string | number | null;
+  rr_net?: string | number | null;
+  market_side_enabled: boolean;
+  account_preflight_required: boolean;
+};
+
+type MainOpportunityResult = {
+  scan_at: string;
+  analysis_configuration: {
+    symbols: string[];
+    analyzer_timeframes: string[];
+    direction_filter: string;
+    risk_profile: string;
+    strategy: string;
+  };
+  ranked_candidates: MainOpportunityCandidate[];
+  blocked_candidates: MainOpportunityCandidate[];
+  candidate_count: number;
+  screenable_count: number;
+  blocked_count: number;
+  analysis_errors: { symbol: string; reason: string }[];
+  execution_authorized: false;
+};
+
 type MarginMarketRow = {
   symbol: string;
   market_supported: boolean;
@@ -796,6 +830,8 @@ export function TradingBotPanel() {
   const [mainSettingsDraft, setMainSettingsDraft] = useState<MainTradingSettings | null>(null);
   const [mainSettingsSaving, setMainSettingsSaving] = useState(false);
   const [mainSettingsConfigured, setMainSettingsConfigured] = useState(false);
+  const [mainOpportunities, setMainOpportunities] = useState<MainOpportunityResult | null>(null);
+  const [mainOpportunityLoading, setMainOpportunityLoading] = useState(false);
 
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperExportLoading, setPaperExportLoading] = useState(false);
@@ -910,6 +946,25 @@ export function TradingBotPanel() {
       setError(networkAwareError(err, "دریافت تنظیمات معاملات اصلی انجام نشد."));
     }
   }, [token, authHeaders]);
+
+  const loadMainOpportunities = useCallback(async () => {
+    if (!token || mainOpportunityLoading) return;
+    setMainOpportunityLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/main/opportunities`, {
+        headers: authHeaders,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setMainOpportunities(payload as MainOpportunityResult);
+    } catch (err) {
+      setError(networkAwareError(err, "بررسی فرصت‌های حساب اصلی انجام نشد."));
+    } finally {
+      setMainOpportunityLoading(false);
+    }
+  }, [token, authHeaders, mainOpportunityLoading]);
 
   const saveMainSettings = async () => {
     if (!token || !mainSettingsDraft || mainSettingsSaving) return;
@@ -2331,6 +2386,40 @@ export function TradingBotPanel() {
               <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.label === "سود/زیان باز تتری" && item.value !== "—" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
             </div>)}
+          </div>
+          <div className="mt-3 rounded-xl border border-[#d6ad60]/15 bg-[#0b1822] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h4 className="text-xs font-bold text-white">فرصت‌های حساب اصلی</h4><p className="mt-1 text-[10px] leading-5 text-slate-400">تحلیل مستقل از دمو؛ این مرحله فقط فرصت‌ها را رتبه‌بندی می‌کند و هنوز سفارش یا پیش‌مجوز معامله‌ای ایجاد نمی‌کند.</p></div>
+              <button type="button" onClick={() => void loadMainOpportunities()} disabled={mainOpportunityLoading} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#c6a15b] px-3 text-xs font-bold text-[#111720] disabled:opacity-50">
+                {mainOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                بررسی فرصت‌ها
+              </button>
+            </div>
+            {mainOpportunities ? <>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-400">فرصت معتبر</p><p className="mt-1 font-mono text-sm text-emerald-300">{mainOpportunities.screenable_count}</p></div>
+                <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-400">مسدود / ردشده</p><p className="mt-1 font-mono text-sm text-amber-200">{mainOpportunities.blocked_count}</p></div>
+                <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-400">نمادهای بررسی‌شده</p><p className="mt-1 font-mono text-sm text-white">{mainOpportunities.analysis_configuration.symbols.length}</p></div>
+              </div>
+              {mainOpportunities.ranked_candidates.length ? <div className="mt-3 space-y-2">
+                {mainOpportunities.ranked_candidates.slice(0, 5).map((item) => <div key={`${item.market_symbol}-${item.timeframe}-${item.direction}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.025] p-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <b className="font-mono text-xs text-white" dir="ltr">{item.market_symbol}</b>
+                    <span className="text-[10px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
+                    <span className="text-[10px] text-emerald-300">رتبه {item.screening_score ?? "—"}/100</span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+                    <span className="text-slate-400">قیمت تحلیل: <b className="font-mono text-white" dir="ltr">{item.entry_price ?? item.price ?? "—"}</b></span>
+                    <span className="text-slate-400">حد ضرر: <b className="font-mono text-rose-200" dir="ltr">{item.stop_loss ?? "—"}</b></span>
+                    <span className="text-slate-400">هدف: <b className="font-mono text-emerald-200" dir="ltr">{item.take_profit ?? "—"}</b></span>
+                    <span className="text-slate-400">R/R خالص: <b className="font-mono text-white" dir="ltr">{item.rr_net ?? "—"}</b></span>
+                  </div>
+                  <p className="mt-2 text-[10px] leading-5 text-amber-200/80">پیش از هر تصمیم: موجودی آزاد، موقعیت‌های باز، سقف وکالت، اهرم مجاز، ظرفیت استخر و عمق دفتر سفارش باید دوباره بررسی شوند. سفارش واقعی غیرفعال است.</p>
+                </div>)}
+              </div> : <p className="mt-3 text-xs text-slate-400">در این اسکن فرصت واجد شرایطی پیدا نشد.</p>}
+              {mainOpportunities.analysis_errors.length > 0 && <p className="mt-2 text-[10px] text-amber-200">تحلیل ناموفق: {mainOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
+              <p className="mt-2 text-[9px] text-slate-500">آخرین بررسی: {mainOpportunities.scan_at ? new Date(mainOpportunities.scan_at).toLocaleString("fa-IR-u-nu-latn") : "—"} · امتیاز رتبه‌بندی احتمال موفقیت یا تضمین سود نیست.</p>
+            </> : <p className="mt-3 text-xs text-slate-400">برای تحلیل فرصت‌های بازار بر اساس تنظیمات اصلی، دکمه بررسی فرصت‌ها را بزنید.</p>}
           </div>
 
         </section>
