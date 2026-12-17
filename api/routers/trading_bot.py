@@ -108,7 +108,9 @@ router = APIRouter(
 class MainTradingSettingsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    allocation_usdt: str = Field(min_length=1, max_length=48)
+    allocation_usdt: str = Field(default="1000", min_length=1, max_length=48)
+    allocation_mode: Literal["fixed", "wallet_pct"] = "fixed"
+    wallet_percentage: str | None = Field(default=None, min_length=1, max_length=24)
     max_margin_per_trade_usdt: str = Field(min_length=1, max_length=48)
     risk_per_trade_pct: str = Field(default="1", min_length=1, max_length=24)
     max_daily_loss_pct: str = Field(default="3", min_length=1, max_length=24)
@@ -314,6 +316,10 @@ def get_main_trading_settings(
             "max_leverage": 3,
             "fee_rate": "0.0013",
             "slippage_rate": "0.0005",
+            "allocation_mode": "fixed",
+            "wallet_percentage": None,
+            "wallet_active_balance_usdt": None,
+            "wallet_snapshot_at": None,
             "symbols": list(DEFAULT_SYMBOLS),
             "timeframes": list(DEFAULT_TIMEFRAMES),
             "direction": "both",
@@ -342,14 +348,47 @@ def save_main_trading_settings(
         raise HTTPException(status_code=404, detail="user_not_found")
     from core.contracts import TIMEFRAME_SPECS
 
+    settings_payload = body.model_dump()
+    wallet_active_balance_usdt = None
+    wallet_snapshot_at = None
+    if body.allocation_mode == "wallet_pct":
+        try:
+            percentage = Decimal(str(body.wallet_percentage))
+        except (InvalidOperation, TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="invalid_wallet_percentage") from None
+        if not percentage.is_finite() or not Decimal("0.1") <= percentage <= Decimal("100"):
+            raise HTTPException(status_code=422, detail="wallet_percentage_out_of_range")
+        try:
+            exchange_client = build_exchange_client_for_user(session, user_id=user.id)
+            margin_payload = exchange_client.list_wallets("margin")
+            margin_wallets = _wallet_snapshot(margin_payload, "margin")
+            _, wallet_valuation = value_wallet_snapshot(margin_wallets)
+        except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+            _raise_credential_error(exc)
+        except Exception:
+            logger.warning("[TradingBot] Main capital wallet snapshot failed (user_id=%s)", user.id)
+            raise HTTPException(status_code=502, detail="wallet_snapshot_unavailable") from None
+        wallet_active_balance_usdt = wallet_valuation.get("margin_active_usdt")
+        if wallet_valuation.get("margin_usdt_valuation_complete") != "true" or wallet_active_balance_usdt is None:
+            raise HTTPException(status_code=422, detail="wallet_active_balance_unavailable")
+        calculated_allocation = (Decimal(wallet_active_balance_usdt) * percentage / Decimal("100")).quantize(Decimal("0.0001"))
+        if calculated_allocation <= 0:
+            raise HTTPException(status_code=422, detail="wallet_available_equity_below_precision")
+        settings_payload["allocation_usdt"] = format(calculated_allocation, "f")
+        settings_payload["wallet_percentage"] = format(percentage, "f")
+        wallet_snapshot_at = datetime.now(timezone.utc).isoformat()
     try:
         normalized = normalize_main_trading_settings(
-            body.model_dump(),
+            settings_payload,
             is_admin=bool(user.is_admin),
             valid_timeframes=set(TIMEFRAME_SPECS),
         )
     except MainTradingSettingsError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    normalized["allocation_mode"] = body.allocation_mode
+    normalized["wallet_percentage"] = settings_payload.get("wallet_percentage") if body.allocation_mode == "wallet_pct" else None
+    normalized["wallet_active_balance_usdt"] = wallet_active_balance_usdt
+    normalized["wallet_snapshot_at"] = wallet_snapshot_at
 
     # Settings may only reference currently supported, active Nobitex USDT
     # margin markets. Re-check the side capability server-side; frontend
@@ -1001,7 +1040,9 @@ def get_wallet_snapshot(
         "ok": True,
         "provider": "nobitex",
         "fetched_at": datetime.now(timezone.utc).isoformat(),
-        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("total_active_usdt", "spot_active_usdt", "margin_active_usdt", "spot_blocked_usdt", "margin_blocked_usdt", "spot_usdt_valuation_complete", "margin_usdt_valuation_complete", "usdt_valuation_complete")},
+        "wallets": wallets,
+        "wallet_totals": wallet_totals_toman,
+        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("spot_usdt", "margin_usdt", "total_usdt", "spot_active_usdt", "margin_active_usdt", "total_active_usdt", "spot_blocked_usdt", "margin_blocked_usdt", "total_blocked_usdt", "spot_usdt_valuation_complete", "margin_usdt_valuation_complete", "usdt_valuation_complete")},
     }
 
 
