@@ -124,6 +124,9 @@ def test_position_size_preview_never_creates_position_or_authorizes_execution(mo
     assert result["execution_ready"] is False
     assert result["execution_authorized"] is False
     assert float(result["margin_required_usdt"]) <= 100
+    assert Decimal(result["estimated_total_cost_usdt"]) > 0
+    assert Decimal(result["estimated_stop_loss_usdt"]) <= Decimal(result["risk_budget_usdt"])
+    assert Decimal(result["risk_budget_utilization_pct"]) <= Decimal("100")
     db.close()
     engine.dispose()
 
