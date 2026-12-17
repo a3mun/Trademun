@@ -2243,7 +2243,7 @@ export function TradingBotPanel() {
                   <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder={transferCurrency.toLowerCase() === "rls" ? "مبلغ به ریال" : "مبلغ به USDT"} className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
                 </label>
                 <div className="flex items-end">
-                  <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || !groupedWallets[transferSource].some((wallet) => Number(wallet.active_balance || 0) > 0)} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
+                  <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || !groupedWallets[transferSource].some((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase()))} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
                     {transferLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}انتقال به {transferSource === "spot" ? "تعهدی" : "اسپات"}
                   </Button>
                 </div>
