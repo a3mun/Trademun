@@ -315,6 +315,8 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("invalid_transfer_amount") from exc
         if not normalized_amount.is_finite() or normalized_amount <= 0:
             raise NobitexApiKeyError("invalid_transfer_amount")
+        if normalized_currency == "rls" and normalized_amount != normalized_amount.to_integral_value():
+            raise NobitexApiKeyError("rial_transfer_amount_must_be_integer")
 
         # Fresh free-balance preflight; never trust a browser-provided balance.
         wallet_payload = self.list_wallets(source)
