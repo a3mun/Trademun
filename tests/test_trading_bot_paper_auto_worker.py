@@ -80,7 +80,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     config = _config(True)
     config["opportunity_preferences"]["analysis_risk_profile"] = "conservative"
     config["opportunity_preferences"]["timeframes"] = ["۳۰ دقیقه", "۱ ساعت", "روزانه"]
-    create_paper_session(
+    paper = create_paper_session(
         auto_db, user_id=931, initial_equity="1000", config=config
     )
     candidate = {
