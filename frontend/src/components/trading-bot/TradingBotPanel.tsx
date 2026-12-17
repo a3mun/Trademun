@@ -2499,11 +2499,12 @@ export function TradingBotPanel() {
                         <b className={`text-[10px] ${result.ready_for_manual_review ? "text-emerald-300" : "text-amber-200"}`}>{result.ready_for_manual_review ? "آماده بررسی دستی" : "فعلاً غیرقابل بررسی برای سفارش"}</b>
                         <span className="text-[9px] text-slate-500">اهرم {result.requested_leverage}×</span>
                       </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-4">
-                        <span className="text-slate-400">آزاد: <b className="font-mono text-white" dir="ltr">{result.free_margin_usdt} USDT</b></span>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-5">
+                        <span className="text-slate-400">مارجین آزاد: <b className="font-mono text-white" dir="ltr">{result.free_margin_usdt} USDT</b></span>
                         <span className="text-slate-400">سقف مارجین: <b className="font-mono text-white" dir="ltr">{result.max_margin_for_next_trade_usdt} USDT</b></span>
                         <span className="text-slate-400">پوزیشن: <b className="font-mono text-white" dir="ltr">{result.open_positions}/{result.max_concurrent_positions}</b></span>
-                        <span className="text-slate-400">وکالت: <b className="font-mono text-white" dir="ltr">{result.delegation_limit} {result.delegation_limit_unit}</b></span>
+                        <span className="text-slate-400">سقف وکالت: <b className="font-mono text-white" dir="ltr">{result.delegation_limit} {result.delegation_limit_unit}</b></span>
+                        <span className="text-slate-400">حداکثر اهرم بازار: <b className="font-mono text-white" dir="ltr">{result.market_max_leverage}×</b></span>
                       </div>
                       {result.open_margin_orders > 0 && <p className="mt-2 text-[9px] text-amber-200">سفارش باز تعهدی: {result.open_margin_orders}</p>}
                       <p className="mt-2 text-[9px] text-slate-500">زمان بررسی: {result.preflight_at ? new Date(result.preflight_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · این نتیجه مجوز معامله نیست؛ قیمت و عمق بازار و محاسبه نهایی ریسک هنوز باید بررسی شوند.</p>
