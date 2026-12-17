@@ -288,6 +288,7 @@ def test_regular_user_is_limited_to_ten_daily_entries(monkeypatch):
 
 def test_regular_user_defaults_to_ten_daily_entries_and_five_position_cap(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
     user.is_admin = False
     db.add(user)
     db.commit()
