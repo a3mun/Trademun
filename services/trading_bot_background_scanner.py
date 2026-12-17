@@ -291,10 +291,15 @@ def process_background_opportunity_scans(
                 "short": sum(1 for item in ranked_candidates if str(item.get("direction") or "").lower() == "short"),
                 "other": sum(1 for item in ranked_candidates if str(item.get("direction") or "").lower() not in {"long", "short"}),
             }
-            market_side_blocked_count = sum(
-                1 for item in ranked["ranked_candidates"]
+            market_side_blocked_candidates = [
+                item for item in ranked_candidates
                 if item.get("market_side_enabled") is False
-            )
+            ]
+            market_side_blocked_count = len(market_side_blocked_candidates)
+            market_side_blocked_direction_counts = {
+                "long": sum(1 for item in market_side_blocked_candidates if str(item.get("direction") or "").lower() == "long"),
+                "short": sum(1 for item in market_side_blocked_candidates if str(item.get("direction") or "").lower() == "short"),
+            }
             scan_payload = {
                 "scan_cache_version": 8,
                 "scan_source": "background",
@@ -318,6 +323,7 @@ def process_background_opportunity_scans(
                 "screenable_count": ranked["screenable_count"],
                 "ranked_direction_counts": ranked_direction_counts,
                 "market_side_blocked_count": market_side_blocked_count,
+                "market_side_blocked_direction_counts": market_side_blocked_direction_counts,
                 "blocked_count": ranked["blocked_count"],
                 "analysis_attempt_count": 0 if shared_analysis_cached else len(selected) * len(timeframes),
                 "shared_analysis_cached": shared_analysis_cached,
