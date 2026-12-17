@@ -29,8 +29,18 @@ BASE = {
 
 def normalize(payload=BASE, *, admin=False):
     return normalize_main_trading_settings(
-        payload, is_admin=admin, valid_timeframes={"۱۵ دقیقه", "۱ ساعت", "4h", "1d"}
+        payload, is_admin=admin, valid_timeframes={"۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"}
     )
+
+
+def test_main_settings_accept_up_to_three_supported_timeframes():
+    result = normalize({**BASE, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]})
+    assert result["timeframes"] == ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]
+
+
+def test_main_settings_reject_more_than_three_timeframes():
+    with pytest.raises(MainTradingSettingsError, match="invalid_main_timeframes"):
+        normalize({**BASE, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت"]})
 
 
 def test_main_settings_are_separate_and_never_authorize_execution():
