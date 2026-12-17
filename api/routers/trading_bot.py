@@ -1001,11 +1001,8 @@ def get_wallet_snapshot(
         "ok": True,
         "provider": "nobitex",
         "fetched_at": datetime.now(timezone.utc).isoformat(),
-        "wallets": wallets,
         "wallet_totals_toman": wallet_totals_toman,
-        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("spot_usdt", "margin_usdt", "total_usdt", "spot_active_usdt", "margin_active_usdt", "total_active_usdt", "margin_usdt_valuation_complete", "usdt_valuation_complete")},
-        "account_value_change_today": account_value_change,
-        "minimum_visible_value_toman": "1000",
+        "wallet_totals_usdt": {key: wallet_totals_toman.get(key) for key in ("total_active_usdt", "margin_active_usdt", "margin_usdt_valuation_complete", "usdt_valuation_complete")},
     }
 
 
