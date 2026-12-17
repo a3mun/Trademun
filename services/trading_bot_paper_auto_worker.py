@@ -63,8 +63,8 @@ def _candidate_cache_for_profiles(
                 result = analyze_bot_symbol(
                     ticker,
                     timeframes=sorted(selected_timeframes),
-                    # Canonical Trademun discovery profile; never use execution risk here.
-                    risk_profile="aggressive",
+                    # Analysis profile is selected independently from execution risk.
+                    risk_profile=profile,
                     strategy="swing",
                 )
                 rows = result.get("candidates", [])
@@ -203,9 +203,12 @@ def process_paper_auto_entries(
                     "[PaperAutoEntry] Migrated legacy scanner timeframes (session_id=%s)",
                     row.id,
                 )
-            # Discovery is always Aggressive + Swing + Futures. Execution risk
-            # remains in risk_settings and is applied only by the paper risk engine.
-            analysis_profile = "aggressive"
+            # Analysis profile is selected in opportunity preferences;
+            # execution risk remains separate in risk_settings.
+            analysis_profile = str(
+                preferences.get("analysis_risk_profile", "aggressive")
+                if isinstance(preferences, dict) else "aggressive"
+            ).strip().lower()
             if (
                 execution_risk_profile not in {"conservative", "aggressive", "high_leverage"}
                 or analysis_profile not in {"conservative", "aggressive"}
