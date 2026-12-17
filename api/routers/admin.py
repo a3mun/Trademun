@@ -2556,6 +2556,28 @@ def _safe_bot_diagnostic_value(value, *, depth: int = 0):
     return str(value)[:300]
 
 
+def _paper_position_diagnostic_state(raw_state: str) -> dict:
+    """Expose only the deterministic paper-position fields needed for debugging."""
+    try:
+        state = json.loads(raw_state or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {"state_parse_error": True}
+    if not isinstance(state, dict):
+        return {"state_parse_error": True}
+    allowed = (
+        "side", "entry_price", "quantity", "remaining_quantity", "stop_loss",
+        "take_profits", "entry_fee_remaining", "realized_gross_pnl",
+        "realized_fees", "renewal_fees", "executed_take_profits",
+        "margin_usdt", "initial_margin_usdt", "leverage", "risk_profile",
+        "move_stop_to_breakeven_after_tp1", "breakeven_activated",
+        "cost_profile_snapshot", "last_candle_closed_at",
+    )
+    return {
+        key: _safe_bot_diagnostic_value(state[key])
+        for key in allowed if key in state
+    }
+
+
 @router.get("/trading-bot/diagnostics")
 def get_trading_bot_diagnostics(
     hours: int = 24,
@@ -2745,6 +2767,7 @@ def get_trading_bot_diagnostics(
         "net_equity_pnl": row.net_equity_pnl,
         "opened_at": row.opened_at.isoformat() if row.opened_at else None,
         "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+        "state": _paper_position_diagnostic_state(row.state_json),
     } for row in closed_positions]
 
     fill_rows = [{
@@ -2773,6 +2796,7 @@ def get_trading_bot_diagnostics(
         "net_equity_pnl": row.net_equity_pnl,
         "opened_at": row.opened_at.isoformat() if row.opened_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "state": _paper_position_diagnostic_state(row.state_json),
     } for row in positions]
 
     return {
