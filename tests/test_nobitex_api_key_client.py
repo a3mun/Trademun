@@ -354,16 +354,30 @@ def test_list_positions_paginates_all_active_positions_with_bounded_page_size(ke
         }
 
 
-def test_list_positions_stops_after_five_pages_and_preserves_has_next(key_material):
+def test_list_positions_fails_closed_when_more_than_five_pages_exist(key_material):
+    from services.nobitex_api_key_client import NobitexApiKeyError
+
     session = FakeSession([
         Response({"status": "ok", "positions": [{"id": page}], "hasNext": True})
         for page in range(1, 6)
     ])
     client = make_client(key_material, session)
 
-    payload = client.list_positions()
+    with pytest.raises(NobitexApiKeyError, match="incomplete_position_list"):
+        client.list_positions()
 
-    assert [row["id"] for row in payload["positions"]] == [1, 2, 3, 4, 5]
-    assert payload["hasNext"] is True
     assert len(session.calls) == 5
+
+
+def test_list_positions_rejects_malformed_rows(key_material):
+    from services.nobitex_api_key_client import NobitexApiKeyError
+
+    session = FakeSession([
+        Response({"status": "ok", "positions": [{"id": 1}, None], "hasNext": False})
+    ])
+    client = make_client(key_material, session)
+
+    with pytest.raises(NobitexApiKeyError, match="invalid_position_list"):
+        client.list_positions()
+
 
