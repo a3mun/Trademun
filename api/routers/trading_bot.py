@@ -133,6 +133,15 @@ class MainAccountPreflightRequest(BaseModel):
     leverage: int = Field(strict=True, ge=1, le=3)
 
 
+class MainRiskPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_symbol: str = Field(min_length=5, max_length=24, pattern=r"^[A-Z0-9]+$")
+    timeframe: str = Field(min_length=1, max_length=32)
+    direction: Literal["long", "short"]
+    leverage: int = Field(strict=True, ge=1, le=3)
+
+
 class NobitexConnectionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -646,6 +655,162 @@ def preflight_main_account_candidate(
         "preflight": result,
         "execution_authorized": False,
         "live_order_submitted": False,
+    }
+
+
+@router.post("/main/risk-preview")
+def preview_main_account_risk(
+    body: MainRiskPreviewRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Re-analyze one candidate and calculate a read-only account-backed risk estimate."""
+    rate_limit_for(request, "trading_bot_main_risk_preview_ip", limit=3, window_sec=3600)
+    rate_limit(f"trading_bot_main_risk_preview_user:{user.id}", limit=1, window_sec=60)
+
+    from core.contracts import TIMEFRAME_SPECS
+    from services.trading_bot_main_preflight import (
+        MainAccountPreflightError,
+        build_main_account_preflight,
+    )
+    from services.trading_bot_main_risk import (
+        MainTradingRiskError,
+        calculate_main_position_risk,
+    )
+    from services.trading_bot_signal_provider import analyze_bot_symbol
+
+    settings_row = session.exec(
+        _select(TradingBotMainSettings).where(
+            TradingBotMainSettings.user_id == user.id
+        )
+    ).first()
+    if settings_row is None:
+        raise HTTPException(status_code=409, detail="main_settings_required")
+    try:
+        stored = json.loads(settings_row.settings_json or "{}")
+        if not isinstance(stored, dict):
+            raise ValueError("invalid_main_settings_storage")
+        main_config = normalize_main_trading_settings(
+            stored,
+            is_admin=bool(user.is_admin),
+            valid_timeframes=set(TIMEFRAME_SPECS),
+        )
+    except (TypeError, ValueError, json.JSONDecodeError, MainTradingSettingsError):
+        raise HTTPException(status_code=409, detail="main_settings_require_review") from None
+    if body.timeframe not in main_config["timeframes"]:
+        raise HTTPException(status_code=422, detail="main_timeframe_not_selected")
+    if body.market_symbol not in main_config["symbols"]:
+        raise HTTPException(status_code=422, detail="main_symbol_not_selected")
+    if main_config["direction"] not in {"both", body.direction}:
+        raise HTTPException(status_code=422, detail="main_direction_not_selected")
+
+    try:
+        available_markets = available_nobitex_margin_symbols(
+            _margin_market_catalog_for_user(session, user.id)
+        )
+    except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
+    market_row = next(
+        (row for row in available_markets if row.get("symbol") == body.market_symbol),
+        None,
+    )
+    if market_row is None:
+        raise HTTPException(status_code=409, detail="main_market_selection_requires_update")
+    if market_row.get("buy_enabled" if body.direction == "long" else "sell_enabled") is not True:
+        raise HTTPException(status_code=409, detail="main_market_side_disabled")
+
+    try:
+        analysis = analyze_bot_symbol(
+            market_row["ticker"],
+            timeframes=(body.timeframe,),
+            risk_profile=main_config["analysis_risk_profile"],
+            strategy="swing",
+        )
+        candidates = analysis.get("candidates") if isinstance(analysis, dict) else None
+        candidate = next(
+            (
+                row for row in candidates or []
+                if isinstance(row, dict)
+                and row.get("timeframe") == body.timeframe
+                and row.get("direction") == body.direction
+                and row.get("source") == "nobitex"
+                and row.get("market_type") == "futures"
+                and row.get("execution_authorized") is False
+            ),
+            None,
+        )
+        if candidate is None:
+            raise HTTPException(status_code=409, detail="main_candidate_no_longer_valid")
+
+        client = build_exchange_client_for_user(session, user_id=user.id)
+        margin_wallet = client.list_wallets("margin")
+        positions = client.list_positions()
+        delegation = client.get_delegation_limit(body.market_symbol)
+        open_orders = client.get_open_order_count("margin")
+        account_check = build_main_account_preflight(
+            market=market_row,
+            direction=body.direction,
+            leverage=body.leverage,
+            settings=main_config,
+            margin_wallet_payload=margin_wallet,
+            positions_payload=positions,
+            delegation_payload=delegation,
+            open_margin_orders=open_orders,
+        )
+        if not account_check["account_preflight_passed"]:
+            raise MainTradingRiskError("main_account_preflight_blocked")
+
+        exchange_side = "buy" if body.direction == "long" else "sell"
+        side_limits = delegation["limits"][exchange_side]
+        matching = [
+            row for row in side_limits
+            if isinstance(row, dict)
+            and str(row.get("leverage")) == str(body.leverage)
+        ]
+        if len(matching) != 1:
+            raise MainTradingRiskError("main_delegation_limit_unknown")
+        delegation_limit = matching[0].get("limit")
+
+        risk_preview = calculate_main_position_risk(
+            settings=main_config,
+            market=market_row,
+            direction=body.direction,
+            leverage=body.leverage,
+            entry_price=candidate["price"],
+            stop_loss=candidate["stop_loss"],
+            take_profit_levels=candidate.get("take_profit_levels"),
+            fallback_take_profit=candidate.get("take_profit"),
+            free_margin_usdt=account_check["free_margin_usdt"],
+            committed_margin_usdt=account_check["committed_position_collateral_usdt"],
+            delegation_limit=delegation_limit,
+            open_positions=account_check["open_positions"],
+            open_orders=account_check["open_margin_orders"],
+        )
+        mark_nobitex_verified(session, user_id=user.id)
+    except HTTPException:
+        raise
+    except (MainAccountPreflightError, MainTradingRiskError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except Exception:
+        logger.error(
+            "[TradingBot] Main risk preview failed (user_id=%s, symbol=%s, timeframe=%s)",
+            user.id, body.market_symbol, body.timeframe,
+        )
+        raise HTTPException(status_code=502, detail="main_risk_preview_unavailable") from None
+
+    return {
+        "ok": True,
+        "preview_at": datetime.now(timezone.utc).isoformat(),
+        "candidate": candidate,
+        "account_preflight": account_check,
+        "risk_preview": risk_preview,
+        "market_daily_position_fee_rate": market_row.get("daily_position_fee_rate"),
+        "execution_authorized": False,
+        "live_order_submitted": False,
+        "funds_reserved": False,
     }
 
 
