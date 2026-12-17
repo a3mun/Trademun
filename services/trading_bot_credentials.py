@@ -13,17 +13,19 @@ from services.nobitex_api_key_client import NobitexApiKeyClient, NobitexApiKeyEr
 from services.trading_bot_credential_crypto import encrypt_private_key, decrypt_private_key
 
 
-ALLOWED_STORED_PERMISSIONS = frozenset({"READ", "TRADE", "WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT", "WALLET_TRANSFER"})
+ALLOWED_STORED_PERMISSIONS = frozenset({"READ", "TRADE", "WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT"})
 
 
 class TradingBotCredentialError(RuntimeError):
     """Safe error code for credential lifecycle operations."""
 
 
-def _normalize_permissions(permissions: Any) -> list[str]:
+def _normalize_permissions(permissions: Any, *, ignore_retired_scopes: bool = False) -> list[str]:
     if not isinstance(permissions, (list, tuple, set)):
         raise TradingBotCredentialError("invalid_permissions")
     normalized = sorted({str(item).strip().upper() for item in permissions})
+    if ignore_retired_scopes:
+        normalized = [item for item in normalized if item != "WALLET_TRANSFER"]
     if "READ" not in normalized:
         raise TradingBotCredentialError("read_permission_required")
     if not set(normalized).issubset(ALLOWED_STORED_PERMISSIONS):
@@ -149,7 +151,7 @@ def build_nobitex_client_for_user(
     if row is None or row.status != "active":
         raise TradingBotCredentialError("nobitex_not_connected")
     try:
-        permissions = _normalize_permissions(json.loads(row.permissions_json or "[]"))
+        permissions = _normalize_permissions(json.loads(row.permissions_json or "[]"), ignore_retired_scopes=True)
         private_key = decrypt_private_key(
             row.encrypted_private_key, user_id=user_id, provider="nobitex"
         )
