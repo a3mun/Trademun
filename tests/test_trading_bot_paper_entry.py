@@ -519,12 +519,12 @@ def test_confirmed_paper_entry_uses_saved_analysis_profile(entry_db, monkeypatch
         timeframe="۱۵ دقیقه",
         leverage=2,
         idempotency_key="saved-analysis-profile-001",
-        analysis_risk_profile="aggressive",
+        analysis_risk_profile="conservative",
         now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
     )
     assert result["created"] is True
     assert analyzer_calls == [{
         "timeframes": ["۱۵ دقیقه"],
-        "risk_profile": "aggressive",
+        "risk_profile": "conservative",
         "strategy": "swing",
     }]
