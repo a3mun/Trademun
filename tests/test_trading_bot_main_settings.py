@@ -43,13 +43,6 @@ def test_main_settings_reject_more_than_three_timeframes():
         normalize({**BASE, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت"]})
 
 
-def test_main_settings_accept_exactly_three_timeframes_and_reject_four():
-    result = normalize({**BASE, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]})
-    assert len(result["timeframes"]) == 3
-    with pytest.raises(MainTradingSettingsError, match="invalid_main_timeframes"):
-        normalize({**BASE, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت"]})
-
-
 def test_main_settings_are_separate_and_never_authorize_execution():
     result = normalize()
     assert result["mode"] == "semi_auto"
