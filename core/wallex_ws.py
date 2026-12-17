@@ -141,10 +141,9 @@ async def _listen_wallex():
 
 
 def start_wallex_ws():
-    loop = asyncio.get_event_loop()
     task = asyncio.create_task(_listen_wallex())
-    return task
     logger.info("[WallexWS] started")
+    return task
 
 
 def get_wallex_price(ticker: str) -> Optional[float]:
