@@ -2099,25 +2099,28 @@ export function TradingBotPanel() {
               <p className="mt-1 text-xs text-slate-400">این آمار فقط مربوط به معاملات شبیه‌سازی‌شده است.</p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-slate-400">{dashboardOpenPaperPositions.length} موقعیت باز</span>
+              <span className="rounded-full border border-sky-400/15 bg-sky-400/[0.05] px-2.5 py-1 text-[10px] font-semibold text-sky-200">Paper Trading · شبیه‌سازی</span>
               <Button type="button" variant="outline" onClick={() => setActiveBotView("trading")} className="h-8 border-white/10 px-3 text-xs text-slate-200">مشاهده همه</Button>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه وضعیت و عملکرد ربات">
-            {[
-              {label:"موقعیت‌های باز",value:!paperSession || paperPositionsLoading ? "—" : String(dashboardOpenPaperPositions.length),tone:"text-white",note:"معاملات شبیه‌سازی‌شده"},
-              {label:"سرمایه تخصیص‌یافته",value:paperRiskSettings ? displayAmount(paperRiskSettings.allocation_usdt,3) : "—",tone:"text-white",note:"بودجه حساب دمو"},
-              {label:"سود/زیان خالص دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی` : "—"},
-              {label:"سرمایه در گردش",value:paperSession && !paperPositionsLoading ? displayAmount(String(dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0)),3) : "—",tone:"text-[#e2c17e]",note:"مارجین موقعیت‌های باز"},
-              {label:"سرمایه آزاد ربات",value:paperRiskSettings ? displayAmount(String(Math.max(0, Number(paperRiskSettings.allocation_usdt) - dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0))),3) : "—",tone:"text-white",note:"بودجه تخصیصی منهای مارجین باز"},
-            ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
-              <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-              <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" && item.label !== "موقعیت‌های باز" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
-              <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
-            </div>)}
-          </div>
-          
-          {dashboardOpenPaperPositions.length === 0 ? (
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-2 xl:grid-cols-4" aria-label="خلاصه وضعیت و عملکرد ربات">
+             {[
+               {label:"وضعیت حساب دمو",value:!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف",tone:!paperSession ? "text-slate-400" : paperSession.status === "active" ? "text-emerald-300" : "text-amber-200",note:"فقط شبیه‌سازی · سفارش واقعی غیرفعال"},
+               {label:"موقعیت‌های باز",value:!paperSession || paperPositionsLoading ? "—" : String(dashboardOpenPaperPositions.length),tone:"text-white",note:`سقف مجاز: ${paperRiskSettings?.max_concurrent_positions ?? paperMaxConcurrentPositionsLimit}`},
+               {label:"سود/زیان خالص دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی` : "—"},
+               {label:"سرمایه آزاد ربات",value:paperRiskSettings ? displayAmount(String(Math.max(0, Number(paperRiskSettings.allocation_usdt) - dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0))),3) : "—",tone:"text-[#e2c17e]",note:"بودجه قابل‌استفاده برای موقعیت جدید"},
+             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-3">
+               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
+               <p className={`mt-1 truncate font-mono text-base font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" && !["موقعیت‌های باز","وضعیت حساب دمو"].includes(item.label) ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
+             </div>)}
+           </div>
+           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-white/[0.05] bg-[#0b1822]/70 px-3 py-2 text-[10px] text-slate-400">
+             <span>بودجه تخصیص‌یافته: <b className="font-mono text-slate-200" dir="ltr">{paperRiskSettings ? displayAmount(paperRiskSettings.allocation_usdt,3) : "—"} USDT</b></span>
+             <span>مارجین درگیر: <b className="font-mono text-[#e2c17e]" dir="ltr">{paperSession && !paperPositionsLoading ? displayAmount(String(dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0)),3) : "—"} USDT</b></span>
+           </div>
+           
+           {dashboardOpenPaperPositions.length === 0 ? (
             <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">
               {paperSession ? "در حال حاضر موقعیت بازی وجود ندارد." : "پس از ایجاد حساب دمو، موقعیت‌های باز اینجا نمایش داده می‌شوند."}
             </p>
