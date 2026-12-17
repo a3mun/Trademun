@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
@@ -99,6 +99,21 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     db.add(TradingBotPaperEvent(
         user_id=admin.id,
         session_id=paper.id,
+        position_id=None,
+        event_key="test-opportunity-scan",
+        event_type="opportunity_scan",
+        payload_json=json.dumps({
+            "candidate_count": 2,
+            "screenable_count": 1,
+            "blocked_count": 1,
+            "analysis_error_count": 0,
+            "analysis_configuration": {"symbols": ["BTCUSDT"], "analyzer_timeframes": ["15m", "1h"]},
+        }),
+        created_at=now - timedelta(minutes=1),
+    ))
+    db.add(TradingBotPaperEvent(
+        user_id=admin.id,
+        session_id=paper.id,
         position_id=position.id,
         event_key="test-worker-error",
         event_type="worker_error",
@@ -127,7 +142,9 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["summary"]["closed_positions_in_window"] == 1
     assert report["summary"]["fills_in_window"] == 1
     assert report["summary"]["worker_errors"] == 1
+    assert report["summary"]["opportunity_scans"] == 1
     assert report["user_summaries"][0]["user_id"] == admin.id
+    assert report["user_summaries"][0]["opportunity_scans"] == 1
     assert report["user_summaries"][0]["worker_errors"] == 1
     assert report["user_summaries"][0]["open_positions"] == 1
     assert report["user_summaries"][0]["closed_positions"] == 1
