@@ -992,7 +992,7 @@ def get_wallet_snapshot(
     except Exception:
         logger.error("[TradingBot] Nobitex wallet snapshot failed (user_id=%s)", user.id)
         raise HTTPException(status_code=502, detail="wallet_snapshot_unavailable") from None
-    account_value_change = record_wallet_equity_snapshot(
+    record_wallet_equity_snapshot(
         session,
         user_id=user.id,
         totals=wallet_totals_toman,
