@@ -430,6 +430,8 @@ type MainRiskPreviewResult = {
     entry_slippage_exceeds_setting: boolean;
     orderbook_spread_pct: string;
     depth_limited: boolean;
+    visible_depth_quantity: string;
+    max_visible_depth_utilization_pct: string;
     funding_or_renewal_fee_included: boolean;
     ready_for_manual_review: false;
     execution_authorized: false;
@@ -2578,6 +2580,8 @@ export function TradingBotPanel() {
                           <span className="text-slate-400">میانگین اجرای ورود: <b className="font-mono text-white" dir="ltr">{result.risk_preview.entry_average_fill_price}</b></span>
                           <span className="text-slate-400">لغزش واقعی ورود: <b className={`font-mono ${result.risk_preview.entry_slippage_exceeds_setting ? "text-amber-200" : "text-white"}`} dir="ltr">{(Number(result.risk_preview.observed_entry_slippage_rate) * 100).toFixed(4)}%</b></span>
                           <span className="text-slate-400">اسپرد دفتر سفارش: <b className="font-mono text-white" dir="ltr">{result.risk_preview.orderbook_spread_pct}%</b></span>
+                          <span className="text-slate-400">عمق قابل‌مشاهده: <b className="font-mono text-white" dir="ltr">{result.risk_preview.visible_depth_quantity} {result.risk_preview.quantity_currency}</b></span>
+                          <span className="text-slate-400">سقف مصرف عمق: <b className="font-mono text-white" dir="ltr">{result.risk_preview.max_visible_depth_utilization_pct}%</b></span>
                         </div>
                         <div className="mt-3 space-y-1">
                           {result.risk_preview.take_profit_estimates.map((target) => <div key={target.label} className="flex items-center justify-between gap-2 rounded-md bg-black/20 px-2 py-1.5 text-[9px]">
