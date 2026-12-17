@@ -559,36 +559,23 @@ def test_internal_transfer_is_idempotent_and_user_scoped(monkeypatch):
 
 
 
-def test_internal_transfer_accepts_rial_currency_supported_by_nobitex(monkeypatch):
+def test_internal_transfer_rejects_rial_when_product_is_usdt_only(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
 
-    class FakeTransferClient:
-        def transfer_between_wallets(self, **kwargs):
-            assert kwargs == {
-                "currency": "rls",
-                "amount": "1000000",
-                "source": "spot",
-                "destination": "margin",
-            }
-            return {"status": "ok", "id": 321}
+    def unexpected_client(*args, **kwargs):
+        raise AssertionError("RLS must be rejected before contacting Nobitex")
 
-    fake = FakeTransferClient()
-    monkeypatch.setattr(
-        trading_bot, "build_exchange_client_for_user",
-        lambda *args, **kwargs: fake,
-    )
-    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "build_exchange_client_for_user", unexpected_client)
     response = client.post(
         "/trading-bot/account/transfers",
         json=_transfer_payload(currency="RLS", amount="1000000"),
     )
-    assert response.status_code == 200
-    assert response.json()["transfer"]["currency"] == "RLS"
-    row = session.exec(select(TradingBotWalletTransfer)).one()
-    assert row.currency == "rls"
+    assert response.status_code == 422
+    assert response.json()["detail"] == "unsupported_internal_transfer_currency"
+    assert session.exec(select(TradingBotWalletTransfer)).first() is None
     session.close()
     engine.dispose()
 
