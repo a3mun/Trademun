@@ -368,6 +368,8 @@ def save_main_trading_settings(
         catalog = _margin_market_catalog_for_user(session, user.id)
         available_markets = available_nobitex_margin_symbols(catalog)
         market_by_symbol = {row["symbol"]: row for row in available_markets}
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
     except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
         raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
 
@@ -430,6 +432,8 @@ def get_main_opportunities(
         available_markets = available_nobitex_margin_symbols(
             _main_margin_market_catalog_for_user(session, user.id)
         )
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
     except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
         raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
 
@@ -650,6 +654,8 @@ def preflight_main_account_candidate(
         available_markets = available_nobitex_margin_symbols(
             _fresh_main_margin_market_catalog(session, user.id)
         )
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
     except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
         raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
     market_row = next(
@@ -752,6 +758,8 @@ def preview_main_account_risk(
         available_markets = available_nobitex_margin_symbols(
             _fresh_main_margin_market_catalog(session, user.id)
         )
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
     except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
         raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
     market_row = next(
