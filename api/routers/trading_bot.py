@@ -619,7 +619,7 @@ def preflight_main_account_candidate(
         delegation = client.get_delegation_limit(body.market_symbol)
         open_orders = client.get_open_order_count("margin")
         result = build_main_account_preflight(
-            market={**market_row, "market_active": True},
+            market=market_row,
             direction=body.direction,
             leverage=body.leverage,
             settings=main_config,
