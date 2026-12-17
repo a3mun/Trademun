@@ -2654,9 +2654,9 @@ export function TradingBotPanel() {
         </section>
       )}
       {activeBotView === "settings" && settingsSubtab === "main" && mainSettingsDraft && (
-        <section data-bot-section="main-settings" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
+        <section data-bot-section="main-settings" className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="text-sm font-bold text-white">تنظیمات مستقل معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">این موارد فقط برای حساب اصلی هستند و تنظیمات دمو را تغییر نمی‌دهند.</p></div>
+            <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">همان ساختار آشنای تنظیمات دمو؛ با سرمایه اختصاص‌یافته از حساب نوبیتکس و کنترل‌های مستقل معاملات اصلی.</p></div>
             <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -2734,7 +2734,7 @@ export function TradingBotPanel() {
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] leading-5 text-slate-400">ربات فرصت‌ها را بررسی می‌کند؛ قبل از هر سفارش، جزئیات را می‌بینید و خودتان تأیید می‌کنید. سقف تنظیمات تا 10 برابر است، اما سقف واقعی هر نماد و محدودیت شخصی حساب نوبیتکس جداگانه کنترل می‌شود.</p>
-            <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length || (mainSettingsDraft.allocation_mode === "wallet_pct" && (!connection?.connected || !walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true" || !Number.isFinite(Number(mainSettingsDraft.wallet_percentage)) || Number(mainSettingsDraft.wallet_percentage) < 0.1 || Number(mainSettingsDraft.wallet_percentage) > 100))} className="h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات معاملات اصلی</Button>
+            <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length || (mainSettingsDraft.allocation_mode === "wallet_pct" && (!connection?.connected || !walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true" || !Number.isFinite(Number(mainSettingsDraft.wallet_percentage)) || Number(mainSettingsDraft.wallet_percentage) < 0.1 || Number(mainSettingsDraft.wallet_percentage) > 100 || Number(mainSettingsDraft.max_margin_per_trade_usdt) > Number(walletTotalsUsdt.margin_active_usdt) * Number(mainSettingsDraft.wallet_percentage) / 100))} className="h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات معاملات اصلی</Button>
           </div>
           <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">ذخیره تنظیمات، سفارش‌گذاری را فعال نمی‌کند. تا تکمیل و آزمایش مسیر ایمن، سفارش واقعی غیرفعال است و هر سفارش در آینده نیز به تأیید شما نیاز خواهد داشت. برداشت وجه پشتیبانی نمی‌شود.</p>
         </section>
