@@ -2433,8 +2433,15 @@ def preview_paper_position_size(
     try:
         config = json.loads(row.config_json or "{}")
         settings = config.get("risk_settings") if isinstance(config, dict) else None
+        costs = config.get("paper_execution_costs") if isinstance(config, dict) else None
         if not isinstance(settings, dict):
             raise HTTPException(status_code=409, detail="paper_risk_settings_required")
+        if (
+            not isinstance(costs, dict)
+            or costs.get("cost_source") != "user_estimate"
+            or costs.get("user_confirmed") is not True
+        ):
+            raise HTTPException(status_code=409, detail="paper_execution_cost_profile_required")
         from services.trading_bot_paper_entry import get_paper_open_position_totals
 
         _open_count, _trades_today, committed_margin = get_paper_open_position_totals(
@@ -2454,6 +2461,9 @@ def preview_paper_position_size(
             leverage=body.leverage,
             max_allowed_concurrent_positions=10 if user.is_admin else 5,
             max_allowed_daily_trades=20 if user.is_admin else 10,
+            fee_rate=costs.get("fee_rate", "0"),
+            entry_slippage_rate=costs.get("exit_slippage_rate", "0"),
+            exit_slippage_rate=costs.get("exit_slippage_rate", "0"),
         )
     except PaperRiskError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
