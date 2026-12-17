@@ -2689,7 +2689,7 @@ def get_trading_bot_diagnostics(
     for user_id, event_type, count in user_event_counts:
         item = per_user.setdefault(int(user_id), {
             "user_id": int(user_id), "events": 0, "worker_errors": 0,
-            "worker_blocked": 0, "entry_rejections": 0,
+            "worker_blocked": 0, "entry_rejections": 0, "opportunity_scans": 0,
         })
         item["events"] += int(count)
         if event_type == "worker_error":
@@ -2698,6 +2698,8 @@ def get_trading_bot_diagnostics(
             item["worker_blocked"] += int(count)
         elif event_type == "paper_entry_rejected":
             item["entry_rejections"] += int(count)
+        elif event_type == "opportunity_scan":
+            item["opportunity_scans"] += int(count)
     for user_id, count in user_open_counts:
         per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["open_positions"] = int(count)
     for user_id, count in user_active_session_counts:
@@ -2815,6 +2817,7 @@ def get_trading_bot_diagnostics(
             "cost_events_in_window": int(cost_event_count or 0),
             "worker_errors": sum(int(count) for event_type, count in event_counts if event_type == "worker_error"),
             "worker_blocked": sum(int(count) for event_type, count in event_counts if event_type == "worker_blocked"),
+            "opportunity_scans": sum(int(count) for event_type, count in event_counts if event_type == "opportunity_scan"),
             "entry_rejections": sum(int(count) for event_type, count in event_counts if event_type == "paper_entry_rejected"),
             "events_by_type": {str(event_type): int(count) for event_type, count in event_counts},
         },
