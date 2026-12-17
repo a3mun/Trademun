@@ -1362,7 +1362,7 @@ def test_main_account_preflight_uses_fresh_read_only_exchange_data(monkeypatch):
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot,
-        "_margin_market_catalog_for_user",
+        "_fresh_main_margin_market_catalog",
         lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
     )
     monkeypatch.setattr(
@@ -1446,7 +1446,7 @@ def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot,
-        "_margin_market_catalog_for_user",
+        "_fresh_main_margin_market_catalog",
         lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
     )
     monkeypatch.setattr(
@@ -1512,7 +1512,7 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         trading_bot,
-        "_margin_market_catalog_for_user",
+        "_fresh_main_margin_market_catalog",
         lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
     )
     market = {
@@ -1635,7 +1635,7 @@ def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     monkeypatch.setattr(
-        trading_bot, "_margin_market_catalog_for_user",
+        trading_bot, "_fresh_main_margin_market_catalog",
         lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
     )
     monkeypatch.setattr(trading_bot, "available_nobitex_margin_symbols", lambda catalog: [{
