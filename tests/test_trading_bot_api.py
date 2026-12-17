@@ -484,6 +484,11 @@ def test_internal_transfer_validates_currency_wallets_and_amount(monkeypatch):
         json=_transfer_payload(amount="0.000000001"),
     )
     assert excessive_precision.status_code == 422
+    fractional_rial = client.post(
+        "/trading-bot/account/transfers",
+        json=_transfer_payload(currency="rls", amount="1000.5"),
+    )
+    assert fractional_rial.status_code == 422
     assert len(session.exec(select(TradingBotWalletTransfer)).all()) == 0
     session.close()
     engine.dispose()
