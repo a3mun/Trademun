@@ -125,6 +125,14 @@ class MainTradingSettingsRequest(BaseModel):
     manual_approval_required: Literal[True] = True
 
 
+class MainAccountPreflightRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_symbol: str = Field(min_length=5, max_length=24, pattern=r"^[A-Z0-9]+$")
+    direction: Literal["long", "short"]
+    leverage: int = Field(strict=True, ge=1, le=3)
+
+
 class NobitexConnectionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -552,6 +560,92 @@ def get_main_opportunities(
             "A fresh account, delegation, liquidity, balance and order-book preflight plus "
             "manual approval is required before any future order path."
         ),
+    }
+
+
+@router.post("/main/preflight")
+def preflight_main_account_candidate(
+    body: MainAccountPreflightRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Check fresh account, delegation and capacity constraints; never places an order."""
+    rate_limit_for(request, "trading_bot_main_preflight_ip", limit=4, window_sec=3600)
+    rate_limit(f"trading_bot_main_preflight_user:{user.id}", limit=2, window_sec=60)
+
+    from core.contracts import TIMEFRAME_SPECS
+    from services.trading_bot_main_preflight import (
+        MainAccountPreflightError,
+        build_main_account_preflight,
+    )
+
+    settings_row = session.exec(
+        _select(TradingBotMainSettings).where(
+            TradingBotMainSettings.user_id == user.id
+        )
+    ).first()
+    if settings_row is None:
+        raise HTTPException(status_code=409, detail="main_settings_required")
+    try:
+        stored = json.loads(settings_row.settings_json or "{}")
+        if not isinstance(stored, dict):
+            raise ValueError("invalid_main_settings_storage")
+        main_config = normalize_main_trading_settings(
+            stored,
+            is_admin=bool(user.is_admin),
+            valid_timeframes=set(TIMEFRAME_SPECS),
+        )
+    except (TypeError, ValueError, json.JSONDecodeError, MainTradingSettingsError):
+        raise HTTPException(status_code=409, detail="main_settings_require_review") from None
+
+    try:
+        available_markets = available_nobitex_margin_symbols(
+            _margin_market_catalog_for_user(session, user.id)
+        )
+    except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
+    market_row = next(
+        (row for row in available_markets if row.get("symbol") == body.market_symbol),
+        None,
+    )
+    if market_row is None:
+        raise HTTPException(status_code=409, detail="main_market_selection_requires_update")
+
+    try:
+        client = build_exchange_client_for_user(session, user_id=user.id)
+        margin_wallet = client.list_wallets("margin")
+        positions = client.list_positions()
+        delegation = client.get_delegation_limit(body.market_symbol)
+        open_orders = client.get_open_order_count("margin")
+        result = build_main_account_preflight(
+            market={**market_row, "market_active": True},
+            direction=body.direction,
+            leverage=body.leverage,
+            settings=main_config,
+            margin_wallet_payload=margin_wallet,
+            positions_payload=positions,
+            delegation_payload=delegation,
+            open_margin_orders=open_orders,
+        )
+        mark_nobitex_verified(session, user_id=user.id)
+    except MainAccountPreflightError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except Exception:
+        logger.error(
+            "[TradingBot] Main account preflight failed (user_id=%s, symbol=%s)",
+            user.id, body.market_symbol,
+        )
+        raise HTTPException(status_code=502, detail="main_account_preflight_unavailable") from None
+
+    return {
+        "ok": True,
+        "preflight_at": datetime.now(timezone.utc).isoformat(),
+        "preflight": result,
+        "execution_authorized": False,
+        "live_order_submitted": False,
     }
 
 
