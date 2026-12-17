@@ -836,8 +836,8 @@ def test_paper_opportunities_keeps_signal_and_marks_disabled_exchange_side(monke
     assert payload["market_side_blocked_count"] == 1
     assert payload["ranked_candidates"][0]["market_side_enabled"] is False
     assert payload["ranked_candidates"][0]["market_side_reason"] == "market_side_disabled"
-    assert payload["analysis_configuration"]["risk_profile"] == "aggressive"
-    assert analyzer_mock.call_args.kwargs["risk_profile"] == "aggressive"
+    assert payload["analysis_configuration"]["risk_profile"] == "conservative"
+    assert analyzer_mock.call_args.kwargs["risk_profile"] == "conservative"
     assert payload["execution_authorized"] is False
     session.close()
     engine.dispose()
