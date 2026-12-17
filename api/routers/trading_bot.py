@@ -250,8 +250,7 @@ def get_wallet_snapshot(
         margin_payload = client.list_wallets("margin")
         raw_wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
         wallets, wallet_totals_toman = value_wallet_snapshot(raw_wallets)
-        mark_nobitex_verified(session, user_id=user.id)
-    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
         _raise_credential_error(exc)
     except Exception:
         logger.error("[TradingBot] Nobitex wallet snapshot failed (user_id=%s)", user.id)
