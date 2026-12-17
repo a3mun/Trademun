@@ -2901,7 +2901,7 @@ export function TradingBotPanel() {
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${connection?.connected ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{connection?.connected ? <CheckCircle2 className="h-3.5 w-3.5" /> : "1"}</span>
-              <div className="min-w-0"><p className="text-xs font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{connection?.connected ? "اتصال فقط‌خواندنی برقرار است." : "اتصال فقط برای مشاهده اطلاعات حساب است؛ امکان معامله یا برداشت وجود ندارد."}</p></div>
+              <div className="min-w-0"><p className="text-xs font-bold text-white">اتصال امن نوبیتکس</p><p className="mt-1 text-[11px] leading-4 text-slate-400">{connection?.connected ? "اتصال اطلاعات حساب برقرار است؛ انتقال داخلی از بخش کیف‌پول‌ها در دسترس است." : "اتصال برای خواندن اطلاعات حساب استفاده می‌شود؛ انتقال داخلی پس از اتصال و پذیرش مجوز توسط نوبیتکس انجام می‌شود."}</p></div>
             </div>
             <div className="flex items-start gap-2 rounded-lg border border-white/[0.06] bg-[#09131d]/70 p-2">
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${paperSession ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.07] text-slate-300"}`}>{paperSession ? <CheckCircle2 className="h-3.5 w-3.5" /> : "2"}</span>
