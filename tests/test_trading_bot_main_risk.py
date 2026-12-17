@@ -66,6 +66,17 @@ def test_main_risk_caps_size_by_free_margin_allocation_and_risk():
     assert result["live_order_submitted"] is False
 
 
+def test_main_risk_allows_leverage_10_when_all_caps_allow_it():
+    result = calculate_main_position_risk(**inputs(
+        settings={"max_leverage": 10, "allocation_usdt": "1000", "max_margin_per_trade_usdt": "100", "risk_per_trade_pct": "1", "max_daily_loss_pct": "3", "max_concurrent_positions": 2, "fee_rate": "0.0013", "slippage_rate": "0.0005"},
+        market={"symbol": "BTCUSDT", "base_currency": "BTC", "market_active": True, "buy_enabled": True, "sell_enabled": True, "max_leverage": "10", "pool_status": "active"},
+        leverage=10,
+    ))
+    assert result["leverage"] == 10
+    assert result["execution_authorized"] is False
+    assert result["live_order_submitted"] is False
+
+
 def test_short_position_respects_base_currency_delegation_limit():
     result = calculate_main_position_risk(**inputs(
         direction="short",
