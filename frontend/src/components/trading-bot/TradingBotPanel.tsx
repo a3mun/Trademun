@@ -447,6 +447,7 @@ type MarginMarketRow = {
 };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const MAIN_DEFAULT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT"] as const;
 
 function normalizeUsdtAmount(raw: string): string | null {
   const digits = raw
@@ -529,7 +530,7 @@ function errorText(detail: unknown): string {
     insufficient_orderbook_depth: "تعداد سفارش‌های موجود برای مبلغ انتخاب‌شده کافی نیست.",
     paper_execution_cost_profile_required: "ابتدا برآورد کارمزد و اختلاف احتمالی قیمت را در تنظیمات ذخیره کنید.",
     main_margin_exceeds_allocation: "حداکثر مارجین هر موقعیت نمی‌تواند از بودجه معاملات اصلی بیشتر باشد.",
-    main_risk_per_trade_out_of_range: "ریسک هر موقعیت اصلی باید بین 0.1 تا 2 درصد باشد.",
+    main_risk_per_trade_out_of_range: "ریسک هر موقعیت اصلی باید بین 0.1 تا 10 درصد باشد.",
     main_daily_loss_out_of_range: "حد زیان روزانه معاملات اصلی باید بین 0.5 تا 10 درصد باشد.",
     main_concurrent_position_limit_out_of_range: "حداکثر 5 موقعیت می‌تواند هم‌زمان باز باشد.",
     main_daily_entry_limit_out_of_range: "تعداد ورودهای جدید روزانه باید بین 1 تا 10 باشد.",
@@ -852,6 +853,7 @@ export function TradingBotPanel() {
   const [paperSession, setPaperSession] = useState<PaperSession | null>(null);
   const [mainSettings, setMainSettings] = useState<MainTradingSettings | null>(null);
   const [mainSettingsDraft, setMainSettingsDraft] = useState<MainTradingSettings | null>(null);
+  const [mainSymbolSearch, setMainSymbolSearch] = useState("");
   const [mainSettingsSaving, setMainSettingsSaving] = useState(false);
   const [mainSettingsConfigured, setMainSettingsConfigured] = useState(false);
   const [mainOpportunities, setMainOpportunities] = useState<MainOpportunityResult | null>(null);
@@ -2333,92 +2335,6 @@ export function TradingBotPanel() {
             </div>
           </div>
           <p className="mt-2 text-[10px] leading-5 text-slate-500">این بخش فقط عملکرد معاملاتی منتسب به خود ربات را نشان می‌دهد. موقعیت‌های نمایش‌داده‌شده در حساب نوبیتکس، موقعیت‌های خود صرافی و خارج از تریدمون هستند؛ در آمار سود و زیان ربات دخالت ندارند.</p>
-          <div className="mt-3 rounded-xl border border-[#d6ad60]/15 bg-[#0b1822] p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div><h4 className="text-xs font-bold text-white">فرصت‌های حساب اصلی</h4><p className="mt-1 text-[10px] leading-5 text-slate-400">تحلیل مستقل از دمو؛ این مرحله فقط فرصت‌ها را رتبه‌بندی می‌کند و هنوز سفارش یا پیش‌مجوز معامله‌ای ایجاد نمی‌کند.</p></div>
-              <button type="button" onClick={() => void loadMainOpportunities()} disabled={mainOpportunityLoading} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#c6a15b] px-3 text-xs font-bold text-[#111720] disabled:opacity-50">
-                {mainOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                بررسی فرصت‌ها
-              </button>
-            </div>
-            {mainOpportunities ? <>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-400">فرصت معتبر</p><p className="mt-1 font-mono text-sm text-emerald-300">{mainOpportunities.screenable_count}</p></div>
-                <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-400">مسدود / ردشده</p><p className="mt-1 font-mono text-sm text-amber-200">{mainOpportunities.blocked_count}</p></div>
-                <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-400">نمادهای بررسی‌شده</p><p className="mt-1 font-mono text-sm text-white">{mainOpportunities.analysis_configuration.symbols.length}</p></div>
-              </div>
-              {mainOpportunities.ranked_candidates.length ? <div className="mt-3 space-y-2">
-                {mainOpportunities.ranked_candidates.slice(0, 5).map((item) => <div key={`${item.market_symbol}-${item.timeframe}-${item.direction}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.025] p-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <b className="font-mono text-xs text-white" dir="ltr">{item.market_symbol}</b>
-                    <span className="text-[10px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
-                    <span className="text-[10px] text-emerald-300">رتبه {item.screening_score ?? "—"}/100</span>
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
-                    <span className="text-slate-400">قیمت تحلیل: <b className="font-mono text-white" dir="ltr">{item.entry_price ?? item.price ?? "—"}</b></span>
-                    <span className="text-slate-400">حد ضرر: <b className="font-mono text-rose-200" dir="ltr">{item.stop_loss ?? "—"}</b></span>
-                    <span className="text-slate-400">هدف: <b className="font-mono text-emerald-200" dir="ltr">{item.take_profit ?? "—"}</b></span>
-                    <span className="text-slate-400">R/R خالص: <b className="font-mono text-white" dir="ltr">{item.rr_net ?? "—"}</b></span>
-                  </div>
-                  <p className="mt-2 text-[10px] text-slate-400">سقف مجاز این بازار در نوبیتکس: <b className="font-mono text-white" dir="ltr">{item.market_max_leverage ?? "نامشخص"}×</b> · سقف تنظیمات ریسک: <b className="font-mono text-white" dir="ltr">{mainOpportunities.analysis_configuration.max_leverage}×</b></p>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[9px] leading-5 text-slate-400">این بررسی فقط خواندنی است و هیچ سفارشی ثبت نمی‌کند.</p>
-                    <button type="button" onClick={() => void preflightMainOpportunity(item)} disabled={!mainSettingsConfigured || mainPreflightLoadingKey !== null} className="rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-3 py-2 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
-                      {mainPreflightLoadingKey === `${item.market_symbol}-${item.timeframe}-${item.direction}` ? "در حال محاسبه…" : "محاسبه حجم و سود/زیان"}
-                    </button>
-                  </div>
-                  {!mainSettingsConfigured && <p className="mt-1 text-[9px] text-amber-200/80">برای محاسبه حجم و ریسک، ابتدا تنظیمات حساب اصلی را ذخیره کنید.</p>}
-                  {mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`] ? (() => {
-                    const result = mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`];
-                    return <div className="mt-2 rounded-lg border border-white/[0.07] bg-black/20 p-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <b className={`text-[10px] ${result.account_preflight.account_preflight_passed ? "text-emerald-300" : "text-amber-200"}`}>{result.account_preflight.account_preflight_passed ? "کنترل اولیه حساب موفق" : "کنترل اولیه حساب ناموفق"}</b>
-                        <span className="text-[9px] text-slate-500">اهرم {result.account_preflight.requested_leverage}×</span>
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-5">
-                        <span className="text-slate-400">مارجین آزاد: <b className="font-mono text-white" dir="ltr">{result.account_preflight.free_margin_usdt} USDT</b></span>
-                        <span className="text-slate-400">سقف مارجین: <b className="font-mono text-white" dir="ltr">{result.account_preflight.max_margin_for_next_trade_usdt} USDT</b></span>
-                        <span className="text-slate-400">پوزیشن: <b className="font-mono text-white" dir="ltr">{result.account_preflight.open_positions}/{result.account_preflight.max_concurrent_positions}</b></span>
-                        <span className="text-slate-400">سقف وکالت: <b className="font-mono text-white" dir="ltr">{result.account_preflight.delegation_limit} {result.account_preflight.delegation_limit_unit}</b></span>
-                        <span className="text-slate-400">حداکثر اهرم بازار: <b className="font-mono text-white" dir="ltr">{result.account_preflight.market_max_leverage}×</b></span>
-                      </div>
-                      <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-2">
-                        <p className="text-[10px] font-bold text-[#e2c17e]">برآورد حجم و ریسک</p>
-                        <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-4">
-                          <span className="text-slate-400">حجم: <b className="font-mono text-white" dir="ltr">{result.risk_preview.quantity} {result.risk_preview.quantity_currency}</b></span>
-                          <span className="text-slate-400">ارزش معامله: <b className="font-mono text-white" dir="ltr">{result.risk_preview.notional_usdt} USDT</b></span>
-                          <span className="text-slate-400">مارجین لازم: <b className="font-mono text-white" dir="ltr">{result.risk_preview.margin_required_usdt} USDT</b></span>
-                          <span className="text-slate-400">بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.risk_budget_usdt} USDT</b></span>
-                          <span className="text-slate-400">زیان تخمینی حدضرر: <b className="font-mono text-rose-200" dir="ltr">{result.risk_preview.estimated_stop_loss_usdt} USDT</b></span>
-                          <span className="text-slate-400">مصرف بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_risk_budget_utilization_pct}%</b></span>
-                          <span className="text-slate-400">زیان نسبت به مارجین: <b className="font-mono text-rose-200" dir="ltr">{result.risk_preview.estimated_stop_loss_margin_pct}%</b></span>
-                          <span className="text-slate-400">کارمزد ورود: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_entry_fee_usdt} USDT</b></span>
-                          <span className="text-slate-400">کارمزد خروج: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_stop_exit_fee_usdt} USDT</b></span>
-                          <span className="text-slate-400">میانگین اجرای ورود: <b className="font-mono text-white" dir="ltr">{result.risk_preview.entry_average_fill_price}</b></span>
-                          <span className="text-slate-400">لغزش واقعی ورود: <b className={`font-mono ${result.risk_preview.entry_slippage_exceeds_setting ? "text-amber-200" : "text-white"}`} dir="ltr">{(Number(result.risk_preview.observed_entry_slippage_rate) * 100).toFixed(4)}%</b></span>
-                          <span className="text-slate-400">اسپرد دفتر سفارش: <b className="font-mono text-white" dir="ltr">{result.risk_preview.orderbook_spread_pct}%</b></span>
-                          <span className="text-slate-400">عمق قابل‌مشاهده: <b className="font-mono text-white" dir="ltr">{result.risk_preview.visible_depth_quantity} {result.risk_preview.quantity_currency}</b></span>
-                          <span className="text-slate-400">سقف مصرف عمق: <b className="font-mono text-white" dir="ltr">{result.risk_preview.max_visible_depth_utilization_pct}%</b></span>
-                        </div>
-                        <div className="mt-3 space-y-1">
-                          {result.risk_preview.take_profit_estimates.map((target) => <div key={target.label} className="flex items-center justify-between gap-2 rounded-md bg-black/20 px-2 py-1.5 text-[9px]">
-                            <span className="font-semibold text-slate-300">{target.label} · <bdi dir="ltr" className="font-mono">{target.target_price}</bdi></span>
-                            <span className={`font-mono ${Number(target.estimated_net_pnl_usdt) >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{Number(target.estimated_net_pnl_usdt) > 0 ? "+" : ""}{target.estimated_net_pnl_usdt} USDT</span>
-                            <span className={`font-mono ${Number(target.estimated_net_return_on_margin_pct) >= 0 ? "text-slate-400" : "text-rose-300"}`} dir="ltr">{target.estimated_net_return_on_margin_pct}% مارجین</span>
-                          </div>)}
-                        </div>
-                      </div>
-                      {result.risk_preview.depth_limited && <p className="mt-2 text-[9px] text-amber-200">حجم معامله به مقدار قابل‌مشاهده در دفتر سفارش محدود شده است.</p>}
-                      {result.risk_preview.entry_slippage_exceeds_setting && <p className="mt-1 text-[9px] text-amber-200">لغزش مشاهده‌شده از فرض تنظیمات بیشتر بود؛ حجم بر اساس لغزش واقعی‌تر دوباره محدود شده است.</p>}
-                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate == null ? "نامشخص" : `${(Number(result.market_daily_position_fee_rate) * 100).toFixed(4)}% در روز`} · دفتر سفارش ورود بررسی شده؛ عمق خروج در حدضرر، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند و این برآورد مجوز سفارش نیست.</p>
-                    </div>;
-                  })() : null}
-                </div>)}
-              </div> : <p className="mt-3 text-xs text-slate-400">در این اسکن فرصت واجد شرایطی پیدا نشد.</p>}
-              {mainOpportunities.analysis_errors.length > 0 && <p className="mt-2 text-[10px] text-amber-200">تحلیل ناموفق: {mainOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
-              <p className="mt-2 text-[9px] text-slate-500">آخرین بررسی: {mainOpportunities.scan_at ? new Date(mainOpportunities.scan_at).toLocaleString("fa-IR-u-nu-latn") : "—"} · امتیاز رتبه‌بندی احتمال موفقیت یا تضمین سود نیست.</p>
-            </> : <p className="mt-3 text-xs text-slate-400">برای تحلیل فرصت‌های بازار بر اساس تنظیمات اصلی، دکمه بررسی فرصت‌ها را بزنید.</p>}
-          </div>
 
         </section>
         
@@ -2449,7 +2365,7 @@ export function TradingBotPanel() {
                   {sortedMainPositions.slice(0, 5).map((item) => (
                     <div key={item.id} className="rounded-lg border border-white/[0.06] bg-[#07131c] p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b>
+                        <span className="flex items-center gap-2"><b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b><span className="rounded bg-slate-500/10 px-2 py-1 text-[9px] text-slate-400">خارجی · نوبیتکس</span></span>
                         <span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "text-rose-300" : "text-emerald-300"}>{item.side === "short" || item.side === "sell" ? "فروش" : "خرید"}</span>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
@@ -2685,8 +2601,8 @@ export function TradingBotPanel() {
               </> : <p className="mt-2 text-[10px] leading-5 text-slate-400">این مبلغ فقط سقف سرمایه مورد استفاده در محاسبات ریسک است و از کیف‌پول شما برداشت یا منتقل نمی‌شود.</p>}
             </div>
             <label className="text-xs text-slate-400">حداکثر مارجین هر موقعیت (USDT)<Input value={mainSettingsDraft.max_margin_per_trade_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۱۰)<Input type="number" min={1} max={10} value={mainSettingsDraft.max_leverage} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_leverage:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۱۰)<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_leverage)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,""); if(raw) setMainSettingsDraft(v => v ? ({...v, max_leverage:Math.min(10,Math.max(1,Number(raw)))}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value.replace(/^0+(?=\d)/, "")}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/><span className="mt-1 block text-[10px] leading-5 text-slate-500">بین 0.1 تا 10 درصد؛ ریسک چند موقعیت هم‌زمان در مجموع نباید از حد زیان روزانه بیشتر شود. این عدد درصد سرمایه در معرض زیان تا حد ضرر است، نه درصد مارجین.</span></label>
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="number" min={1} max={paperMaxConcurrentPositionsLimit} value={mainSettingsDraft.max_concurrent_positions} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر ورود جدید در روز<Input type="number" min={1} max={paperMaxDailyTradesLimit} value={mainSettingsDraft.max_daily_trades} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_trades:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
@@ -2699,16 +2615,32 @@ export function TradingBotPanel() {
                 <p className="text-xs font-bold text-slate-200">نمادهای موردنظر برای تحلیل</p>
                 <Button type="button" onClick={() => void loadMarginMarkets()} disabled={marketLoading} variant="outline" className="h-8 border-white/10 px-2 text-[10px] text-slate-200">{marketLoading ? <Loader2 className="h-3 w-3 animate-spin"/> : <RefreshCw className="h-3 w-3"/>} دریافت نمادهای نوبیتکس</Button>
               </div>
-              {marginMarkets.filter((market) => market.market_supported && market.market_active === true && (mainSettingsDraft.direction === "long" ? market.buy_enabled === true : mainSettingsDraft.direction === "short" ? market.sell_enabled === true : market.buy_enabled !== false || market.sell_enabled !== false)).length ? (
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {marginMarkets.filter((market) => market.market_supported && market.market_active === true && (mainSettingsDraft.direction === "long" ? market.buy_enabled === true : mainSettingsDraft.direction === "short" ? market.sell_enabled === true : market.buy_enabled !== false || market.sell_enabled !== false)).map((market) => (
-                    <label key={market.symbol} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-2.5 py-2 text-xs text-slate-300">
-                      <span className="flex min-w-0 items-center gap-2"><input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, symbols:e.target.checked ? [...v.symbols, market.symbol] : v.symbols.filter((symbol) => symbol !== market.symbol)}) : v)} className="accent-[#d6ad60]"/><bdi dir="ltr" className="font-mono">{market.symbol}</bdi></span>
-                      <span className="shrink-0 text-[9px] text-slate-500">{market.buy_enabled && market.sell_enabled ? "خرید/فروش" : market.buy_enabled ? "خرید" : market.sell_enabled ? "فروش" : "بررسی لازم"}</span>
-                    </label>
-                  ))}
-                </div>
-              ) : <p className="mt-2 text-[11px] leading-5 text-slate-400">بازار فعالی با امکان جهت انتخاب‌شده پیدا نشد. جهت معامله را تغییر دهید یا بعداً دوباره فهرست بازارها را دریافت کنید.</p>}
+              {(() => {
+                const eligible = marginMarkets.filter((market) => market.market_supported && market.market_active === true && (mainSettingsDraft.direction === "long" ? market.buy_enabled === true : mainSettingsDraft.direction === "short" ? market.sell_enabled === true : market.buy_enabled !== false || market.sell_enabled !== false));
+                const pinned = eligible.filter((market) => MAIN_DEFAULT_SYMBOLS.includes(market.symbol as typeof MAIN_DEFAULT_SYMBOLS[number]));
+                const query = mainSymbolSearch.trim().toUpperCase();
+                const searched = eligible.filter((market) => !MAIN_DEFAULT_SYMBOLS.includes(market.symbol as typeof MAIN_DEFAULT_SYMBOLS[number]) && query && (market.symbol.includes(query) || market.ticker.toUpperCase().includes(query))).slice(0, 20);
+                const customSelected = mainSettingsDraft.symbols.filter((symbol) => !MAIN_DEFAULT_SYMBOLS.includes(symbol as typeof MAIN_DEFAULT_SYMBOLS[number]));
+                const toggle = (symbol: string, checked: boolean) => setMainSettingsDraft(v => v ? ({...v, symbols: checked ? (v.symbols.includes(symbol) ? v.symbols : [...v.symbols, symbol]) : v.symbols.filter((item) => item !== symbol)}) : v);
+                return <>
+                  <p className="mt-2 text-[10px] leading-5 text-slate-400">هفت نماد پرکاربرد همیشه در دسترس‌اند؛ برای نمادهای دیگر جست‌وجو کنید. فقط بازارهای تعهدی فعال و سازگار با جهت انتخاب‌شده قابل انتخاب‌اند.</p>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {pinned.map((market) => <label key={market.symbol} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-2.5 py-2 text-xs text-slate-300">
+                      <span className="flex min-w-0 items-center gap-2"><input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => toggle(market.symbol,e.target.checked)} className="accent-[#d6ad60]"/><bdi dir="ltr" className="font-mono">{market.symbol}</bdi></span>
+                      <span className="shrink-0 text-[9px] text-slate-500">{market.buy_enabled && market.sell_enabled ? "خرید/فروش" : market.buy_enabled ? "خرید" : "فروش"}</span>
+                    </label>)}
+                  </div>
+                  <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#09131d] p-3">
+                    <p className="text-[10px] font-bold text-slate-300">نمادهای انتخاب‌شده خارج از فهرست اصلی</p>
+                    {customSelected.length ? <div className="mt-2 flex flex-wrap gap-2">{customSelected.map((symbol) => <button key={symbol} type="button" onClick={() => toggle(symbol,false)} className="rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] px-2 py-1.5 font-mono text-[10px] text-[#e2c17e]" dir="ltr">{symbol} ×</button>)}</div> : <p className="mt-1 text-[10px] text-slate-500">هنوز نماد اضافه‌ای انتخاب نشده است.</p>}
+                    <Input value={mainSymbolSearch} onChange={(e) => setMainSymbolSearch(e.target.value)} placeholder="جست‌وجوی نماد؛ مثل ADAUSDT" dir="ltr" inputMode="search" className="mt-3 h-9 border-white/10 bg-[#07131c] text-left font-mono text-xs text-white"/>
+                    {query ? <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">{searched.map((market) => <label key={market.symbol} className="flex items-center gap-2 rounded-lg border border-white/[0.06] px-2 py-2 text-[10px] text-slate-300"><input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => toggle(market.symbol,e.target.checked)} className="accent-[#d6ad60]"/><bdi dir="ltr" className="font-mono">{market.symbol}</bdi></label>)}</div> : <p className="mt-2 text-[10px] text-slate-500">برای نمایش سایر بازارها، نام نماد را جست‌وجو کنید.</p>}
+                    {query && searched.length === 0 ? <p className="mt-2 text-[10px] text-slate-500">نماد فعالی با این عبارت پیدا نشد.</p> : null}
+                  </div>
+                  <p className="mt-2 text-[10px] text-slate-500">تعداد انتخاب‌شده: <bdi dir="ltr">{mainSettingsDraft.symbols.length}</bdi> · حداکثر 30 نماد</p>
+                </>;
+              })()}
+
             </div>
             <label className="text-xs text-slate-400">جهت مجاز
               <select value={mainSettingsDraft.direction} onChange={(e) => { const direction = e.target.value as MainTradingSettings["direction"]; const eligible = new Set(marginMarkets.filter((market) => market.market_supported && market.market_active === true && (direction === "long" ? market.buy_enabled === true : direction === "short" ? market.sell_enabled === true : market.buy_enabled !== false || market.sell_enabled !== false)).map((market) => market.symbol)); setMainSettingsDraft(v => v ? ({...v, direction, symbols: marginMarkets.length ? v.symbols.filter((symbol) => eligible.has(symbol)) : v.symbols}) : v); }} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="both">خرید و فروش</option><option value="long">فقط خرید</option><option value="short">فقط فروش</option></select>
@@ -2817,29 +2749,30 @@ export function TradingBotPanel() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="خلاصه موجودی حساب نوبیتکس">
-            {[
-              { label: "ارزش کل دارایی فعال", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
-              { label: "موجودی کیف‌پول تعهدی", value: walletTotalsUsdt?.margin_active_usdt, suffix: "USDT" },
-              { label: "موقعیت‌های باز حساب نوبیتکس", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "موقعیت" },
-            ].map((item) => (
-              <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
-                <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-                <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">
-                  {walletLoading ? "—" : item.value == null ? "—" : item.value === "—" ? "—" : displayAmount(String(item.value), 3)}
-                  {item.suffix ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">{item.suffix}</span> : null}
-                </p>
+          <div className="mt-3 grid gap-2 lg:grid-cols-3" aria-label="جزئیات موجودی کیف‌پول‌های نوبیتکس">
+            {([
+              {key:"spot",label:"کیف‌پول اسپات",toman:walletTotals?.spot,usdt:walletTotalsUsdt?.spot_usdt,activeToman:walletTotals?.spot_active,activeUsdt:walletTotalsUsdt?.spot_active_usdt,blockedToman:walletTotals?.spot_blocked,blockedUsdt:walletTotalsUsdt?.spot_blocked_usdt,complete:walletTotalsUsdt?.spot_usdt_valuation_complete},
+              {key:"margin",label:"کیف‌پول تعهدی",toman:walletTotals?.margin,usdt:walletTotalsUsdt?.margin_usdt,activeToman:walletTotals?.margin_active,activeUsdt:walletTotalsUsdt?.margin_active_usdt,blockedToman:walletTotals?.margin_blocked,blockedUsdt:walletTotalsUsdt?.margin_blocked_usdt,complete:walletTotalsUsdt?.margin_usdt_valuation_complete},
+              {key:"total",label:"جمع کل دو کیف‌پول",toman:walletTotals?.total,usdt:walletTotalsUsdt?.total_usdt,activeToman:walletTotals?.total_active,activeUsdt:walletTotalsUsdt?.total_active_usdt,blockedToman:walletTotals?.total_blocked,blockedUsdt:walletTotalsUsdt?.total_blocked_usdt,complete:walletTotals?.valuation_complete},
+            ]).map((wallet) => <div key={wallet.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
+              <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-white">{wallet.label}</h4>{wallet.complete === "false" ? <span className="text-[9px] text-amber-200">ارزش‌گذاری ناقص</span> : <span className="text-[9px] text-emerald-300">دریافت‌شده</span>}</div>
+              <div className="mt-2 space-y-2">
+                {([{label:"موجودی فعال",toman:wallet.activeToman,usdt:wallet.activeUsdt},{label:"موجودی مسدود",toman:wallet.blockedToman,usdt:wallet.blockedUsdt},{label:"مجموع",toman:wallet.toman,usdt:wallet.usdt}]).map((row) => <div key={row.label} className="flex items-center justify-between gap-2 border-b border-white/[0.05] pb-1.5 last:border-0 last:pb-0">
+                  <span className="text-[10px] text-slate-400">{row.label}</span>
+                  <div className="text-left"><p className="font-mono text-xs font-bold tabular-nums text-white" dir="ltr">{row.usdt == null ? "—" : displayAmount(String(row.usdt),3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className="font-mono text-[10px] tabular-nums text-slate-400" dir="ltr">{row.toman == null ? "—" : displayAmount(String(row.toman),0)} <span>تومان</span></p></div>
+                </div>)}
               </div>
-            ))}
+            </div>)}
           </div>
-          <p className="mt-1 text-[10px] leading-5 text-slate-500">این اطلاعات فقط برای اطلاع است و در عملکرد ربات محاسبه نمی‌شود.</p>
+          <p className="mt-2 text-[10px] leading-5 text-slate-500">موجودی اسپات و تعهدی جداگانه گزارش می‌شوند؛ جمع کل حاصل جمع هر دو کیف‌پول است. ارزش USDT به کامل‌بودن قیمت‌گذاری دارایی‌ها وابسته است.</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="خلاصه موجودی حساب نوبیتکس">
 
           <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h4 className="text-xs font-bold text-white">موقعیت‌های باز حساب نوبیتکس</h4>
+              <h4 className="text-xs font-bold text-white">موقعیت‌های باز ثبت‌شده در نوبیتکس (خارج از تریدمون)</h4>
               <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
             </div>
-            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها در خود نوبیتکس ثبت شده‌اند، نه توسط تریدمون؛ فقط برای اطلاع نمایش داده می‌شوند و در سود و زیان ربات محاسبه نمی‌شوند.</p>
+            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها از API حساب نوبیتکس دریافت شده‌اند و شناسه اجرای منتسب به تریدمون ندارند؛ بنابراین خارجی محسوب می‌شوند و در سود و زیان ربات وارد نمی‌شوند.</p>
             {!connection?.connected ? (
               <p className="rounded-lg bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-400">برای مشاهده موقعیت‌های واقعی، ابتدا اتصال نوبیتکس را برقرار کنید.</p>
             ) : positionsLoadError ? (
@@ -2880,7 +2813,7 @@ export function TradingBotPanel() {
                   <table className="w-full min-w-[1320px] border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
-                        <th className="whitespace-nowrap px-3 py-3">شناسه</th>
+                        <th className="whitespace-nowrap px-3 py-3">منبع</th><th className="whitespace-nowrap px-3 py-3">شناسه</th>
                         {([
                           ["symbol", "نماد"], ["side", "جهت"], ["collateral", "وثیقه"], ["leverage", "اهرم"],
                           ["liquidationPrice", "قیمت لیکوییدیشن"],
@@ -2902,7 +2835,7 @@ export function TradingBotPanel() {
                     <tbody>
                       {sortedMainPositions.map((item) => (
                         <tr key={item.id} className="border-t border-white/[0.05] text-slate-200 hover:bg-white/[0.025]">
-                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.id}</td>
+                          <td className="whitespace-nowrap px-3 py-3 text-slate-400">نوبیتکس · خارجی</td><td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.id}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</td>
                           <td className="whitespace-nowrap px-3 py-3">{["short", "sell"].includes(String(item.side).toLowerCase()) ? "فروش" : "خرید"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.collateral ?? "—"} {String(item.dstCurrency || "").toUpperCase()}</td>
@@ -2922,6 +2855,98 @@ export function TradingBotPanel() {
               </>
             )}
             {positionsHasNext ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-200">بیش از 500 موقعیت باز در حساب شناسایی شده است؛ برای کنترل بار API، فعلاً 500 مورد اول نمایش داده می‌شود.</p> : null}
+          </div>
+
+          <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
+            <h4 className="text-xs font-bold text-white">موقعیت‌های منتسب به تریدمون</h4>
+            <p className="mt-2 text-[10px] leading-5 text-slate-400">در نسخه فعلی، ثبت سفارش واقعی تریدمون غیرفعال است؛ بنابراین هیچ موقعیتی را به‌عنوان معامله بازشده توسط ربات گزارش نمی‌کنیم. پس از فعال‌شدن مسیر اجرای واقعی، فقط موقعیت‌هایی با شناسه سفارش و سابقه اجرای قابل تطبیق در این بخش نمایش داده خواهند شد.</p>
+            <div className="mt-2 rounded-lg border border-dashed border-white/10 px-3 py-2 text-[11px] text-slate-500">موقعیت باز تأییدشده توسط تریدمون: 0</div>
+          </div>
+                    <div className="mt-3 rounded-xl border border-[#d6ad60]/15 bg-[#0b1822] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h4 className="text-xs font-bold text-white">فرصت‌های حساب اصلی</h4><p className="mt-1 text-[10px] leading-5 text-slate-400">تحلیل مستقل از دمو؛ این مرحله فقط فرصت‌ها را رتبه‌بندی می‌کند و هنوز سفارش یا پیش‌مجوز معامله‌ای ایجاد نمی‌کند.</p></div>
+              <button type="button" onClick={() => void loadMainOpportunities()} disabled={mainOpportunityLoading} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#c6a15b] px-3 text-xs font-bold text-[#111720] disabled:opacity-50">
+                {mainOpportunityLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                بررسی فرصت‌ها
+              </button>
+            </div>
+            {mainOpportunities ? <>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-400">فرصت معتبر</p><p className="mt-1 font-mono text-sm text-emerald-300">{mainOpportunities.screenable_count}</p></div>
+                <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-400">مسدود / ردشده</p><p className="mt-1 font-mono text-sm text-amber-200">{mainOpportunities.blocked_count}</p></div>
+                <div className="rounded-lg border border-white/[0.06] p-2"><p className="text-[10px] text-slate-400">نمادهای بررسی‌شده</p><p className="mt-1 font-mono text-sm text-white">{mainOpportunities.analysis_configuration.symbols.length}</p></div>
+              </div>
+              {mainOpportunities.ranked_candidates.length ? <div className="mt-3 space-y-2">
+                {mainOpportunities.ranked_candidates.slice(0, 5).map((item) => <div key={`${item.market_symbol}-${item.timeframe}-${item.direction}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.025] p-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <b className="font-mono text-xs text-white" dir="ltr">{item.market_symbol}</b>
+                    <span className="text-[10px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
+                    <span className="text-[10px] text-emerald-300">رتبه {item.screening_score ?? "—"}/100</span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+                    <span className="text-slate-400">قیمت تحلیل: <b className="font-mono text-white" dir="ltr">{item.entry_price ?? item.price ?? "—"}</b></span>
+                    <span className="text-slate-400">حد ضرر: <b className="font-mono text-rose-200" dir="ltr">{item.stop_loss ?? "—"}</b></span>
+                    <span className="text-slate-400">هدف: <b className="font-mono text-emerald-200" dir="ltr">{item.take_profit ?? "—"}</b></span>
+                    <span className="text-slate-400">R/R خالص: <b className="font-mono text-white" dir="ltr">{item.rr_net ?? "—"}</b></span>
+                  </div>
+                  <p className="mt-2 text-[10px] text-slate-400">سقف مجاز این بازار در نوبیتکس: <b className="font-mono text-white" dir="ltr">{item.market_max_leverage ?? "نامشخص"}×</b> · سقف تنظیمات ریسک: <b className="font-mono text-white" dir="ltr">{mainOpportunities.analysis_configuration.max_leverage}×</b></p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[9px] leading-5 text-slate-400">این بررسی فقط خواندنی است و هیچ سفارشی ثبت نمی‌کند.</p>
+                    <button type="button" onClick={() => void preflightMainOpportunity(item)} disabled={!mainSettingsConfigured || mainPreflightLoadingKey !== null} className="rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-3 py-2 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
+                      {mainPreflightLoadingKey === `${item.market_symbol}-${item.timeframe}-${item.direction}` ? "در حال محاسبه…" : "محاسبه حجم و سود/زیان"}
+                    </button>
+                  </div>
+                  {!mainSettingsConfigured && <p className="mt-1 text-[9px] text-amber-200/80">برای محاسبه حجم و ریسک، ابتدا تنظیمات حساب اصلی را ذخیره کنید.</p>}
+                  {mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`] ? (() => {
+                    const result = mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`];
+                    return <div className="mt-2 rounded-lg border border-white/[0.07] bg-black/20 p-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <b className={`text-[10px] ${result.account_preflight.account_preflight_passed ? "text-emerald-300" : "text-amber-200"}`}>{result.account_preflight.account_preflight_passed ? "کنترل اولیه حساب موفق" : "کنترل اولیه حساب ناموفق"}</b>
+                        <span className="text-[9px] text-slate-500">اهرم {result.account_preflight.requested_leverage}×</span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-5">
+                        <span className="text-slate-400">مارجین آزاد: <b className="font-mono text-white" dir="ltr">{result.account_preflight.free_margin_usdt} USDT</b></span>
+                        <span className="text-slate-400">سقف مارجین: <b className="font-mono text-white" dir="ltr">{result.account_preflight.max_margin_for_next_trade_usdt} USDT</b></span>
+                        <span className="text-slate-400">پوزیشن: <b className="font-mono text-white" dir="ltr">{result.account_preflight.open_positions}/{result.account_preflight.max_concurrent_positions}</b></span>
+                        <span className="text-slate-400">سقف وکالت: <b className="font-mono text-white" dir="ltr">{result.account_preflight.delegation_limit} {result.account_preflight.delegation_limit_unit}</b></span>
+                        <span className="text-slate-400">حداکثر اهرم بازار: <b className="font-mono text-white" dir="ltr">{result.account_preflight.market_max_leverage}×</b></span>
+                      </div>
+                      <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-2">
+                        <p className="text-[10px] font-bold text-[#e2c17e]">برآورد حجم و ریسک</p>
+                        <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-4">
+                          <span className="text-slate-400">حجم: <b className="font-mono text-white" dir="ltr">{result.risk_preview.quantity} {result.risk_preview.quantity_currency}</b></span>
+                          <span className="text-slate-400">ارزش معامله: <b className="font-mono text-white" dir="ltr">{result.risk_preview.notional_usdt} USDT</b></span>
+                          <span className="text-slate-400">مارجین لازم: <b className="font-mono text-white" dir="ltr">{result.risk_preview.margin_required_usdt} USDT</b></span>
+                          <span className="text-slate-400">بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.risk_budget_usdt} USDT</b></span>
+                          <span className="text-slate-400">زیان تخمینی حدضرر: <b className="font-mono text-rose-200" dir="ltr">{result.risk_preview.estimated_stop_loss_usdt} USDT</b></span>
+                          <span className="text-slate-400">مصرف بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_risk_budget_utilization_pct}%</b></span>
+                          <span className="text-slate-400">زیان نسبت به مارجین: <b className="font-mono text-rose-200" dir="ltr">{result.risk_preview.estimated_stop_loss_margin_pct}%</b></span>
+                          <span className="text-slate-400">کارمزد ورود: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_entry_fee_usdt} USDT</b></span>
+                          <span className="text-slate-400">کارمزد خروج: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_stop_exit_fee_usdt} USDT</b></span>
+                          <span className="text-slate-400">میانگین اجرای ورود: <b className="font-mono text-white" dir="ltr">{result.risk_preview.entry_average_fill_price}</b></span>
+                          <span className="text-slate-400">لغزش واقعی ورود: <b className={`font-mono ${result.risk_preview.entry_slippage_exceeds_setting ? "text-amber-200" : "text-white"}`} dir="ltr">{(Number(result.risk_preview.observed_entry_slippage_rate) * 100).toFixed(4)}%</b></span>
+                          <span className="text-slate-400">اسپرد دفتر سفارش: <b className="font-mono text-white" dir="ltr">{result.risk_preview.orderbook_spread_pct}%</b></span>
+                          <span className="text-slate-400">عمق قابل‌مشاهده: <b className="font-mono text-white" dir="ltr">{result.risk_preview.visible_depth_quantity} {result.risk_preview.quantity_currency}</b></span>
+                          <span className="text-slate-400">سقف مصرف عمق: <b className="font-mono text-white" dir="ltr">{result.risk_preview.max_visible_depth_utilization_pct}%</b></span>
+                        </div>
+                        <div className="mt-3 space-y-1">
+                          {result.risk_preview.take_profit_estimates.map((target) => <div key={target.label} className="flex items-center justify-between gap-2 rounded-md bg-black/20 px-2 py-1.5 text-[9px]">
+                            <span className="font-semibold text-slate-300">{target.label} · <bdi dir="ltr" className="font-mono">{target.target_price}</bdi></span>
+                            <span className={`font-mono ${Number(target.estimated_net_pnl_usdt) >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{Number(target.estimated_net_pnl_usdt) > 0 ? "+" : ""}{target.estimated_net_pnl_usdt} USDT</span>
+                            <span className={`font-mono ${Number(target.estimated_net_return_on_margin_pct) >= 0 ? "text-slate-400" : "text-rose-300"}`} dir="ltr">{target.estimated_net_return_on_margin_pct}% مارجین</span>
+                          </div>)}
+                        </div>
+                      </div>
+                      {result.risk_preview.depth_limited && <p className="mt-2 text-[9px] text-amber-200">حجم معامله به مقدار قابل‌مشاهده در دفتر سفارش محدود شده است.</p>}
+                      {result.risk_preview.entry_slippage_exceeds_setting && <p className="mt-1 text-[9px] text-amber-200">لغزش مشاهده‌شده از فرض تنظیمات بیشتر بود؛ حجم بر اساس لغزش واقعی‌تر دوباره محدود شده است.</p>}
+                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate == null ? "نامشخص" : `${(Number(result.market_daily_position_fee_rate) * 100).toFixed(4)}% در روز`} · دفتر سفارش ورود بررسی شده؛ عمق خروج در حدضرر، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند و این برآورد مجوز سفارش نیست.</p>
+                    </div>;
+                  })() : null}
+                </div>)}
+              </div> : <p className="mt-3 text-xs text-slate-400">در این اسکن فرصت واجد شرایطی پیدا نشد.</p>}
+              {mainOpportunities.analysis_errors.length > 0 && <p className="mt-2 text-[10px] text-amber-200">تحلیل ناموفق: {mainOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
+              <p className="mt-2 text-[9px] text-slate-500">آخرین بررسی: {mainOpportunities.scan_at ? new Date(mainOpportunities.scan_at).toLocaleString("fa-IR-u-nu-latn") : "—"} · امتیاز رتبه‌بندی احتمال موفقیت یا تضمین سود نیست.</p>
+            </> : <p className="mt-3 text-xs text-slate-400">برای تحلیل فرصت‌های بازار بر اساس تنظیمات اصلی، دکمه بررسی فرصت‌ها را بزنید.</p>}
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
