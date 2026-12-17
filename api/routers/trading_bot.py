@@ -736,6 +736,10 @@ def preview_main_account_risk(
                 and row.get("direction") == body.direction
                 and row.get("source") == "nobitex"
                 and row.get("market_type") == "futures"
+                and row.get("risk_profile") == main_config["analysis_risk_profile"]
+                and row.get("strategy") == "swing"
+                and row.get("is_worthwhile") is True
+                and row.get("timeframe_viable") is not False
                 and row.get("execution_authorized") is False
             ),
             None,
