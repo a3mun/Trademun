@@ -109,6 +109,7 @@ def test_catchup_returns_all_consecutive_closed_candles_after_watermark(monkeypa
         utc=True,
     )
     monkeypatch.setattr(market_data, "fetch_nobitex_history", lambda *a, **k: frame(idx))
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
     candles = market_data.get_closed_nobitex_candles_since(
         "BTCUSDT",
         "5m",
@@ -125,6 +126,7 @@ def test_catchup_fails_closed_when_first_missing_candle_is_outside_cache(monkeyp
         utc=True,
     )
     monkeypatch.setattr(market_data, "fetch_nobitex_history", lambda *a, **k: frame(idx))
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
     with pytest.raises(market_data.PaperMarketDataError, match="paper_market_data_gap_detected") as error:
         market_data.get_closed_nobitex_candles_since(
             "BTCUSDT",
@@ -147,6 +149,7 @@ def test_catchup_starts_at_next_boundary_for_mid_candle_watermark(monkeypatch):
         utc=True,
     )
     monkeypatch.setattr(market_data, "fetch_nobitex_history", lambda *a, **k: frame(idx))
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
     candles = market_data.get_closed_nobitex_candles_since(
         "BTCUSDT",
         "5m",
@@ -167,6 +170,7 @@ def test_catchup_uses_nobitex_hourly_half_hour_anchor(monkeypatch):
         utc=True,
     )
     monkeypatch.setattr(market_data, "fetch_nobitex_history", lambda *a, **k: frame(idx))
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
     candles = market_data.get_closed_nobitex_candles_since(
         "ETHUSDT",
         "1h",
@@ -189,6 +193,7 @@ def test_catchup_uses_nobitex_daily_2030_anchor(monkeypatch):
         utc=True,
     )
     monkeypatch.setattr(market_data, "fetch_nobitex_history", lambda *a, **k: frame(idx))
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
     candles = market_data.get_closed_nobitex_candles_since(
         "SOLUSDT",
         "1d",
@@ -284,6 +289,7 @@ def test_paper_catchup_keeps_ohlc_when_nobitex_volume_is_missing(monkeypatch):
     candles_frame = frame(idx)
     candles_frame.loc[idx[1], "volume"] = float("nan")
     monkeypatch.setattr(market_data, "fetch_nobitex_history", lambda *a, **k: candles_frame)
+    monkeypatch.setattr(market_data, "fetch_ohlcv", lambda *a, **k: frame(idx))
     candles = market_data.get_closed_nobitex_candles_since(
         "BTCUSDT",
         "5m",
