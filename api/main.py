@@ -30,6 +30,7 @@ from api.routers import economic_calendar
 from api.routers import analytics
 from api.config import settings
 from api.database import init_db, migrate_db
+from api.process_metrics import read_process_rss_bytes
 from api.routers import admin, subscription
 from api.routers import admin_ws
 from api.routers import notifications as notifications_router
@@ -47,6 +48,8 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+_process_memory_logger = logging.getLogger("trademun.process_memory")
+_process_memory_logger.setLevel(logging.INFO)
 
 
 # ═══════════════════════════════════════════════════════════
@@ -78,6 +81,20 @@ async def lifespan(app: FastAPI):
     app.state.background_tasks = background_tasks
     background_tasks.append(
         asyncio.create_task(_safe_prewarm_async(), name="trademun-cache-prewarm")
+    )
+
+    async def _monitor_process_memory():
+        while True:
+            rss_bytes = read_process_rss_bytes()
+            if rss_bytes is not None:
+                _process_memory_logger.info(
+                    "[ProcessMemory] service=api rss_mb=%.1f",
+                    rss_bytes / (1024 * 1024),
+                )
+            await asyncio.sleep(300)
+
+    background_tasks.append(
+        asyncio.create_task(_monitor_process_memory(), name="trademun-api-rss-monitor")
     )
 
     # 🔴 فاز ۱۶.۴ — شروع WebSocket تبدیل
