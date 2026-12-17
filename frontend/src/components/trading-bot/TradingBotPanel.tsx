@@ -844,6 +844,9 @@ export function TradingBotPanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const mainSettingsDraftDirty = !mainSettingsConfigured || !mainSettings || !mainSettingsDraft
+    || JSON.stringify(mainSettingsDraft) !== JSON.stringify(mainSettings);
+
   const paperRiskDraftDirty = !paperRiskSettingsPersisted || !paperRiskSettings
     || paperRiskDraft.risk_profile !== paperRiskSettings.risk_profile
     || paperRiskDraft.allocation_usdt !== paperRiskSettings.allocation_usdt
@@ -2551,10 +2554,10 @@ export function TradingBotPanel() {
             <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۳)<Input type="number" min={1} max={3} value={mainSettingsDraft.max_leverage} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_leverage:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="number" min={1} max={5} value={mainSettingsDraft.max_concurrent_positions} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر ورود جدید در روز<Input type="number" min={1} max={10} value={mainSettingsDraft.max_daily_trades} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_trades:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">کارمزد هر سمت (%)<Input value={(Number(mainSettingsDraft.fee_rate)*100).toString()} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate: (Number(e.target.value)/100).toString()}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">لغزش فرضی هر سمت (%)<Input value={(Number(mainSettingsDraft.slippage_rate)*100).toString()} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate: (Number(e.target.value)/100).toString()}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="number" min={1} max={paperMaxConcurrentPositionsLimit} value={mainSettingsDraft.max_concurrent_positions} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر ورود جدید در روز<Input type="number" min={1} max={paperMaxDailyTradesLimit} value={mainSettingsDraft.max_daily_trades} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_trades:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">کارمزد هر سمت (نرخ اعشاری؛ 0.0013 = 0.13٪)<Input value={mainSettingsDraft.fee_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">لغزش فرضی هر سمت (نرخ اعشاری؛ 0.0005 = 0.05٪)<Input value={mainSettingsDraft.slippage_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="text-xs text-slate-400">نمادهای مجاز (با ویرگول جدا کنید)<Input value={mainSettingsDraft.symbols.join(", ")} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, symbols:e.target.value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"/></label>
@@ -2570,7 +2573,7 @@ export function TradingBotPanel() {
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] leading-5 text-slate-400">حالت اجرا: نیمه‌خودکار · تأیید دستی اجباری · اهرم حداکثر 3x · کارمزد و لغزش در پیش‌محاسبه ریسک لحاظ می‌شوند.</p>
-            <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length} className="h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات معاملات اصلی</Button>
+            <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length} className="h-10 bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات معاملات اصلی</Button>
           </div>
           <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">ذخیره این تنظیمات به معنی فعال‌شدن سفارش واقعی نیست. موتور ارسال سفارش، پیش‌نمایش نهایی و تأیید مستقل هر سفارش تا تکمیل آزمون‌های ایمنی غیرفعال می‌ماند؛ برداشت وجه نیز در این ربات وجود ندارد.</p>
         </section>
