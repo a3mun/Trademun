@@ -398,7 +398,10 @@ type MainAccountPreflightResult = {
   open_margin_orders: number;
   delegation_limit: string;
   delegation_limit_unit: string;
-  ready_for_manual_review: boolean;
+  account_preflight_passed: boolean;
+  ready_for_manual_review: false;
+  order_book_checked: boolean;
+  final_risk_checked: boolean;
   checks: Record<string, boolean>;
   execution_authorized: false;
   live_order_submitted: false;
@@ -592,6 +595,12 @@ function errorText(detail: unknown): string {
     main_symbol_not_selected: "این نماد در تنظیمات حساب اصلی انتخاب نشده است.",
     main_direction_not_selected: "این جهت معامله در تنظیمات حساب اصلی مجاز نیست.",
     main_market_inactive: "بازار انتخاب‌شده در نوبیتکس فعال نیست.",
+    main_market_status_unknown: "وضعیت فعال بودن بازار از نوبیتکس مشخص نیست؛ بررسی متوقف شد.",
+    main_liquidity_pool_inactive: "استخر نقدینگی این بازار غیرفعال است.",
+    main_margin_wallet_status_unknown: "پاسخ کیف‌پول تعهدی وضعیت معتبر ندارد.",
+    main_positions_status_unknown: "پاسخ موقعیت‌های باز وضعیت معتبر ندارد.",
+    main_positions_incomplete: "فهرست موقعیت‌های باز کامل دریافت نشده؛ برای جلوگیری از محاسبه اشتباه ادامه ندادیم.",
+    main_delegation_status_unknown: "پاسخ سقف وکالت از نوبیتکس معتبر نیست.",
     main_market_side_disabled: "جهت خرید یا فروش این بازار در نوبیتکس غیرفعال است.",
     main_market_leverage_unknown: "سقف اهرم این بازار از نوبیتکس قابل تأیید نیست.",
     requested_leverage_exceeds_market_limit: "اهرم انتخابی از سقف مجاز این بازار بیشتر است.",
@@ -2498,7 +2507,7 @@ export function TradingBotPanel() {
                     const result = mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`];
                     return <div className="mt-2 rounded-lg border border-white/[0.07] bg-black/20 p-2">
                       <div className="flex items-center justify-between gap-2">
-                        <b className={`text-[10px] ${result.ready_for_manual_review ? "text-emerald-300" : "text-amber-200"}`}>{result.ready_for_manual_review ? "آماده بررسی دستی" : "فعلاً غیرقابل بررسی برای سفارش"}</b>
+                        <b className={`text-[10px] ${result.account_preflight_passed ? "text-emerald-300" : "text-amber-200"}`}>{result.account_preflight_passed ? "کنترل اولیه حساب موفق" : "کنترل اولیه حساب ناموفق"}</b>
                         <span className="text-[9px] text-slate-500">اهرم {result.requested_leverage}×</span>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-5">
@@ -2509,7 +2518,7 @@ export function TradingBotPanel() {
                         <span className="text-slate-400">حداکثر اهرم بازار: <b className="font-mono text-white" dir="ltr">{result.market_max_leverage}×</b></span>
                       </div>
                       {result.open_margin_orders > 0 && <p className="mt-2 text-[9px] text-amber-200">سفارش باز تعهدی: {result.open_margin_orders}</p>}
-                      <p className="mt-2 text-[9px] text-slate-500">زمان بررسی: {result.preflight_at ? new Date(result.preflight_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · این نتیجه مجوز معامله نیست؛ قیمت و عمق بازار و محاسبه نهایی ریسک هنوز باید بررسی شوند.</p>
+                      <p className="mt-2 text-[9px] text-slate-500">زمان بررسی: {result.preflight_at ? new Date(result.preflight_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · این فقط کنترل موجودی و محدودیت‌های حساب است؛ عمق بازار و محاسبه نهایی ریسک بررسی نشده و سفارش مجاز نیست.</p>
                     </div>;
                   })() : null}
                 </div>)}
