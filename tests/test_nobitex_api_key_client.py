@@ -133,7 +133,7 @@ def test_transfer_is_scoped_to_spot_margin_and_decimal_positive_amount(key_mater
     assert session.calls == []
 
 
-def test_transfer_sends_only_confirmed_spot_to_margin_request(key_material):
+def test_transfer_sends_spot_to_margin_request(key_material):
     session = FakeSession([
         Response({"status": "ok", "count": 0}),
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
@@ -220,7 +220,6 @@ def test_margin_to_spot_transfer_is_blocked_while_positions_are_open(key_materia
     with pytest.raises(NobitexApiKeyError, match="margin_to_spot_transfer_blocked"):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="margin", destination="spot",
-            confirmed=True,
         )
     assert len(session.calls) == 3
 
@@ -235,7 +234,6 @@ def test_margin_to_spot_transfer_requires_verified_empty_positions(key_material)
     client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
     result = client.transfer_between_wallets(
         currency="usdt", amount="10", source="margin", destination="spot",
-        confirmed=True,
     )
     assert result["status"] == "ok"
     assert len(session.calls) == 4
@@ -321,7 +319,6 @@ def test_ambiguous_transfer_dispatch_results_require_reconciliation(key_material
     with pytest.raises(NobitexTransferOutcomeUnknown, match="reconcile_before_retry"):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
-            confirmed=True,
         )
     assert len(session.calls) == 3
 
@@ -332,7 +329,6 @@ def test_internal_transfer_is_blocked_when_source_wallet_has_open_orders(key_mat
     with pytest.raises(NobitexApiKeyError, match="internal_transfer_blocked_open_orders"):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
-            confirmed=True,
         )
     assert len(session.calls) == 1
     assert urlparse(session.calls[0][0][1]).path == "/market/orders/open-count"
@@ -402,7 +398,6 @@ def test_margin_to_spot_transfer_fails_closed_when_position_pagination_is_incomp
             amount="10",
             source="margin",
             destination="spot",
-            confirmed=True,
         )
     assert len(session.calls) == 7
 
