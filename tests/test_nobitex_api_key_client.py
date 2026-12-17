@@ -84,7 +84,7 @@ def test_read_request_is_signed_over_exact_method_path_and_body(key_material):
     assert kwargs["headers"]["Nobitex-Key"] == "public-test-key"
 
 
-def test_read_client_can_fetch_margin_market_metadata(key_material):
+def test_read_client_fetches_public_margin_market_metadata_without_key_signature(key_material):
     session = FakeSession(Response({"status": "ok", "markets": {"BTCUSDT": {"buyEnabled": True}}}))
     client = make_client(key_material, session)
 
@@ -94,7 +94,8 @@ def test_read_client_can_fetch_margin_market_metadata(key_material):
     args, kwargs = session.calls[0]
     assert args[0] == "GET"
     assert urlparse(args[1]).path == "/margin/markets/list"
-    assert kwargs["headers"]["Nobitex-Key"] == "public-test-key"
+    assert "Nobitex-Key" not in kwargs["headers"]
+    assert kwargs["headers"]["User-Agent"] == "TraderBot/Trademun"
 
 def test_read_client_rejects_order_and_transfer_paths_locally(key_material):
     client = make_client(key_material, FakeSession())
