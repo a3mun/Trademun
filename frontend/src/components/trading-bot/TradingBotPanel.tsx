@@ -635,6 +635,16 @@ function errorText(detail: unknown): string {
     main_delegation_limit_unknown: "سقف وکالت برای اهرم انتخاب‌شده مشخص نیست.",
     main_delegation_limit_exhausted: "ظرفیت وکالت این بازار برای جهت و اهرم انتخابی کافی نیست.",
     main_account_preflight_unavailable: "اطلاعات لازم برای پیش‌بررسی حساب کامل دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
+    main_candidate_no_longer_valid: "سیگنال از زمان اسکن تغییر کرده یا دیگر معتبر نیست؛ دوباره فرصت‌ها را بررسی کنید.",
+    main_risk_preview_unavailable: "محاسبه حجم و سود و زیان با داده‌های تازه کامل نشد؛ دوباره تلاش کنید.",
+    main_account_preflight_blocked: "یکی از محدودیت‌های حساب مانع محاسبه حجم شد؛ موجودی، سفارش‌ها و موقعیت‌های باز را بررسی کنید.",
+    main_open_margin_orders_present: "سفارش تعهدی باز وجود دارد؛ ابتدا وضعیت آن را در نوبیتکس بررسی کنید.",
+    main_allocation_exhausted: "بودجه اختصاص‌یافته به معاملات اصلی با موقعیت‌های باز مصرف شده است.",
+    main_margin_capacity_exhausted: "موجودی آزاد یا سقف مارجین برای معامله جدید کافی نیست.",
+    main_position_capacity_exhausted: "سقف تعداد موقعیت‌های هم‌زمان تکمیل شده است.",
+    main_take_profit_levels_unavailable: "اهداف سود معتبر برای محاسبه خالص در دسترس نیستند.",
+    main_risk_budget_exceeded: "محاسبه محافظه‌کارانه از بودجه ریسک مجاز عبور کرد و متوقف شد.",
+    main_timeframe_not_selected: "این تایم‌فریم در تنظیمات حساب اصلی انتخاب نشده است.",
     nobitex_market_metadata_unavailable: "اطلاعات بازارهای تعهدی از نوبیتکس دریافت نشد؛ کمی بعد دوباره تلاش کنید.",
     paper_entry_kill_switch_active: "کلید توقف ورودهای دمو فعال است.",
     paper_entry_unexpected_failure: "ثبت موقعیت به‌دلیل خطای داخلی سرور کامل نشد؛ این خطا به‌معنی خرابی اتصال نوبیتکس نیست. زمان خطا را ثبت کنید و در صورت تکرار برای پشتیبانی بفرستید.",
@@ -2559,7 +2569,7 @@ export function TradingBotPanel() {
                           </div>)}
                         </div>
                       </div>
-                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · این برآورد مجوز سفارش نیست؛ عمق دفتر سفارش، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند. کارمزد تمدید/فاندینگ نیز جداگانه محاسبه می‌شود.</p>
+                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate ?? "نامشخص"} · این برآورد مجوز سفارش نیست؛ عمق دفتر سفارش، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند.</p>
                     </div>;
                   })() : null}
                 </div>)}
