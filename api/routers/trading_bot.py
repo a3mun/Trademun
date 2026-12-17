@@ -1028,7 +1028,7 @@ def get_active_margin_positions(
             "id", "srcCurrency", "dstCurrency", "side", "status", "marginType",
             "collateral", "leverage", "openedAt", "liquidationPrice", "entryPrice",
             "delegatedAmount", "liability", "totalAsset", "marginRatio",
-            "unrealizedPNL", "unrealizedPNLPercent", "expirationDate",
+            "expirationDate",
             "extensionFee", "markPrice",
         )
         normalized = []
@@ -1044,7 +1044,7 @@ def get_active_margin_positions(
             for key in (
                 "collateral", "leverage", "liquidationPrice", "entryPrice",
                 "delegatedAmount", "liability", "totalAsset", "marginRatio",
-                "unrealizedPNL", "unrealizedPNLPercent", "extensionFee", "markPrice",
+                "extensionFee", "markPrice",
             ):
                 if key in row:
                     row[key] = _safe_wallet_value(row[key])
@@ -2421,7 +2421,7 @@ def get_paper_opportunities(
                     "scan_at": scan_created_at.isoformat(),
                     "execution_authorized": False,
                     "note": (
-                        "Cached analysis only. No exchange order, transfer, or paper "
+                        "Cached analysis only. No exchange order or paper "
                         "position was created by this request."
                     ),
                 }
@@ -2957,8 +2957,8 @@ def preview_paper_position_size(
             stop_loss=body.stop_loss,
             side=body.side,
             leverage=body.leverage,
-            max_allowed_concurrent_positions=5,
-            max_allowed_daily_trades=10,
+            max_allowed_concurrent_positions=10 if user.is_admin else 5,
+            max_allowed_daily_trades=20 if user.is_admin else 10,
             fee_rate=fee_rate,
             entry_slippage_rate=slippage_rate,
             exit_slippage_rate=slippage_rate,
