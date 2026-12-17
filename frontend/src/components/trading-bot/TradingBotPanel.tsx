@@ -2614,19 +2614,19 @@ export function TradingBotPanel() {
                 <p className="text-xs font-bold text-slate-200">نمادهای موردنظر برای تحلیل</p>
                 <Button type="button" onClick={() => void loadMarginMarkets()} disabled={marketLoading} variant="outline" className="h-8 border-white/10 px-2 text-[10px] text-slate-200">{marketLoading ? <Loader2 className="h-3 w-3 animate-spin"/> : <RefreshCw className="h-3 w-3"/>} دریافت نمادهای نوبیتکس</Button>
               </div>
-              {marginMarkets.filter((market) => market.market_supported && market.market_active === true).length ? (
+              {marginMarkets.filter((market) => market.market_supported && market.market_active === true && (mainSettingsDraft.direction === "long" ? market.buy_enabled === true : mainSettingsDraft.direction === "short" ? market.sell_enabled === true : market.buy_enabled === true || market.sell_enabled === true)).length ? (
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {marginMarkets.filter((market) => market.market_supported && market.market_active === true).map((market) => (
-                    <label key={market.symbol} className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-2.5 py-2 text-xs text-slate-300">
-                      <input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, symbols:e.target.checked ? [...v.symbols, market.symbol] : v.symbols.filter((symbol) => symbol !== market.symbol)}) : v)} className="accent-[#d6ad60]"/>
-                      <bdi dir="ltr" className="font-mono">{market.symbol}</bdi>
+                  {marginMarkets.filter((market) => market.market_supported && market.market_active === true && (mainSettingsDraft.direction === "long" ? market.buy_enabled === true : mainSettingsDraft.direction === "short" ? market.sell_enabled === true : market.buy_enabled === true || market.sell_enabled === true)).map((market) => (
+                    <label key={market.symbol} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-2.5 py-2 text-xs text-slate-300">
+                      <span className="flex min-w-0 items-center gap-2"><input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, symbols:e.target.checked ? [...v.symbols, market.symbol] : v.symbols.filter((symbol) => symbol !== market.symbol)}) : v)} className="accent-[#d6ad60]"/><bdi dir="ltr" className="font-mono">{market.symbol}</bdi></span>
+                      <span className="shrink-0 text-[9px] text-slate-500">{market.buy_enabled && market.sell_enabled ? "خرید/فروش" : market.buy_enabled ? "خرید" : "فروش"}</span>
                     </label>
                   ))}
                 </div>
-              ) : <p className="mt-2 text-[11px] leading-5 text-slate-400">برای انتخاب نمادها، فهرست بازارهای فعال نوبیتکس را دریافت کنید.</p>}
+              ) : <p className="mt-2 text-[11px] leading-5 text-slate-400">بازار فعالی با امکان جهت انتخاب‌شده پیدا نشد. جهت معامله را تغییر دهید یا بعداً دوباره فهرست بازارها را دریافت کنید.</p>}
             </div>
             <label className="text-xs text-slate-400">جهت مجاز
-              <select value={mainSettingsDraft.direction} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, direction:e.target.value as MainTradingSettings["direction"]}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="both">خرید و فروش</option><option value="long">فقط خرید</option><option value="short">فقط فروش</option></select>
+              <select value={mainSettingsDraft.direction} onChange={(e) => { const direction = e.target.value as MainTradingSettings["direction"]; const eligible = new Set(marginMarkets.filter((market) => market.market_supported && market.market_active === true && (direction === "long" ? market.buy_enabled === true : direction === "short" ? market.sell_enabled === true : market.buy_enabled === true || market.sell_enabled === true)).map((market) => market.symbol)); setMainSettingsDraft(v => v ? ({...v, direction, symbols: marginMarkets.length ? v.symbols.filter((symbol) => eligible.has(symbol)) : v.symbols}) : v); }} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="both">خرید و فروش</option><option value="long">فقط خرید</option><option value="short">فقط فروش</option></select>
             </label>
             <label className="text-xs text-slate-400">پروفایل تحلیل سوئینگ
               <select value={mainSettingsDraft.analysis_risk_profile} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, analysis_risk_profile:e.target.value as MainTradingSettings["analysis_risk_profile"]}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="conservative">سوئینگ محتاطانه</option><option value="aggressive">سوئینگ جسورانه</option></select>
@@ -2641,6 +2641,7 @@ export function TradingBotPanel() {
             <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-300">
               {["۱۵ دقیقه","۱ ساعت","روزانه"].map(tf => <label key={tf} className="flex items-center gap-2"><input type="checkbox" checked={mainSettingsDraft.timeframes.includes(tf)} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, timeframes:e.target.checked ? [...v.timeframes,tf] : v.timeframes.filter(x=>x!==tf)}) : v)} className="accent-[#d6ad60]"/>{tf}</label>)}
             </div>
+            {!mainSettingsDraft.timeframes.length ? <p className="mt-2 text-[10px] text-amber-300">حداقل یک بازه تحلیل را انتخاب کنید.</p> : null}
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] leading-5 text-slate-400">ربات فرصت‌ها را بررسی می‌کند؛ قبل از هر سفارش، جزئیات را می‌بینید و خودتان تأیید می‌کنید. سقف اهرم 3 برابر است.</p>
