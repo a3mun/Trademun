@@ -563,8 +563,8 @@ function errorText(detail: unknown): string {
     main_margin_exceeds_allocation: "حداکثر مارجین هر موقعیت نمی‌تواند از بودجه معاملات اصلی بیشتر باشد.",
     main_risk_per_trade_out_of_range: "ریسک هر موقعیت اصلی باید بین 0.1 تا 2 درصد باشد.",
     main_daily_loss_out_of_range: "حد زیان روزانه معاملات اصلی باید بین 0.5 تا 10 درصد باشد.",
-    main_concurrent_position_limit_out_of_range: "سقف موقعیت‌های باز برای این حساب بیشتر از حد مجاز است.",
-    main_daily_entry_limit_out_of_range: "سقف ورود روزانه برای این حساب بیشتر از حد مجاز است.",
+    main_concurrent_position_limit_out_of_range: "حداکثر 5 موقعیت می‌تواند هم‌زمان باز باشد.",
+    main_daily_entry_limit_out_of_range: "تعداد ورودهای جدید روزانه باید بین 1 تا 10 باشد.",
     main_leverage_limit_out_of_range: "حداکثر اهرم معاملات اصلی بین 1 تا 3 است.",
     main_aggregate_risk_exceeds_daily_loss: "مجموع ریسک موقعیت‌های هم‌زمان از حد زیان روزانه بیشتر است.",
     invalid_main_symbols: "فهرست نمادها نامعتبر یا دارای موارد تکراری است.",
@@ -595,8 +595,8 @@ function errorText(detail: unknown): string {
     invalid_max_daily_loss_pct: "درصد حد زیان روزانه معتبر نیست.",
     invalid_max_leverage: "اهرم انتخاب‌شده معتبر نیست.",
     invalid_breakeven_stop_setting: "تنظیم انتقال حد ضرر معتبر نیست.",
-    concurrent_position_limit_out_of_range: "سقف موقعیت‌های باز برای حساب عادی حداکثر 5 و برای حساب مدیر حداکثر 10 است.",
-    daily_trade_limit_out_of_range: "حداکثر ورود روزانه باید بین 1 تا 20 باشد.",
+    concurrent_position_limit_out_of_range: "حداکثر 5 موقعیت می‌تواند هم‌زمان باز باشد.",
+    daily_trade_limit_out_of_range: "تعداد ورودهای جدید روزانه باید بین 1 تا 10 باشد.",
     trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک اختصاصی ربات لازم است.",
     trading_bot_addon_required: "اشتراک یک‌ماهه ربات برای حساب شما فعال نیست.",
     invalid_wallet_percentage: "درصد واردشده معتبر نیست؛ عددی بین 0.1 تا 100 وارد کنید.",
@@ -3606,7 +3606,7 @@ export function TradingBotPanel() {
                   <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">هنوز موقعیت بسته‌شده‌ای برای گزارش وجود ندارد.</p>
                 ) : (
                   <div className="space-y-3">
-                    <div className="space-y-2 md:hidden">
+                    <div className="hidden">
                       <div className="flex items-center gap-2">
                         <label className="shrink-0 text-[10px] text-slate-400">مرتب‌سازی</label>
                         <select value={paperClosedSort.key} onChange={(event) => setClosedSort(event.target.value as typeof paperClosedSort.key)} className="h-8 min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b1823] px-2 text-[10px] text-slate-200">
@@ -3661,7 +3661,7 @@ export function TradingBotPanel() {
                         );
                       })}
                     </div>
-                    <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
+                    <div className="block overflow-x-auto rounded-lg border border-white/[0.07]">
                       <table className="w-full min-w-[1120px] border-collapse text-right text-[11px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
