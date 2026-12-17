@@ -1340,7 +1340,7 @@ def get_margin_market_capabilities(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    """Return public USDT margin markets for paper mode; no personal delegation gate is applied."""
+    """Return supported USDT margin markets; use account-specific leverage metadata when connected."""
     rate_limit_for(request, "trading_bot_margin_markets_ip", limit=6, window_sec=3600)
     rate_limit(f"trading_bot_margin_markets_user:{user.id}", limit=1, window_sec=60)
 
@@ -2334,6 +2334,8 @@ def get_paper_market_universe(
     try:
         catalog = _margin_market_catalog_for_user(session, user.id)
         markets = available_nobitex_margin_symbols(catalog)
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
     except (NobitexMarketDataError, OpportunityPreferencesError):
         raise HTTPException(status_code=503, detail="nobitex_market_universe_unavailable") from None
     return {
