@@ -92,7 +92,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     }
     monkeypatch.setattr(
         worker, "_candidate_cache_for_profiles",
-        lambda profiles, *_args: {"aggressive": [candidate]},
+        lambda profiles, *_args: {"conservative": [candidate]},
     )
     monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
     monkeypatch.setattr(
@@ -115,7 +115,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     assert calls[0]["market_symbol"] == "BTCUSDT"
     assert calls[0]["leverage"] == 3
     assert calls[0]["expected_direction"] == "long"
-    assert calls[0]["analysis_risk_profile"] == "aggressive"
+    assert calls[0]["analysis_risk_profile"] == "conservative"
     auto_db.refresh(paper)
     migrated_config = json.loads(paper.config_json)
     assert migrated_config["opportunity_preferences"]["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
