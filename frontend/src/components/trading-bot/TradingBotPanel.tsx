@@ -2638,7 +2638,7 @@ export function TradingBotPanel() {
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
               <h4 className="text-xs font-bold text-white">انتقال داخلی کیف‌پول</h4>
-              <p className="mt-2 text-[10px] leading-5 text-slate-400">{hasWalletTransferPermission && transferEnabled ? "مجوز انتقال موجود است؛ فرم انتقال با تأیید مستقل در بخش کیف‌پول‌ها قرار دارد." : "انتقال فقط پس از اتصال مجدد با مجوز WALLET_TRANSFER و فعال‌سازی کنترل‌شده سمت سرور ممکن است."}</p>
+              <p className="mt-2 text-[10px] leading-5 text-slate-400">{hasWalletTransferPermission && transferEnabled ? "مجوز انتقال موجود است؛ فرم انتقال با تأیید مستقل در بخش کیف‌پول‌ها قرار دارد." : "انتقال داخلی فعلاً قفل است؛ مجوز مستقلی برای آن در فهرست API Key نوبیتکس وجود ندارد. پس از تأیید روش رسمی احراز هویت و با تأیید جداگانه شما بررسی می‌شود."}</p>
               <Button type="button" variant="outline" onClick={() => setActiveBotView("dashboard")} className="mt-2 h-9 w-full border-white/10 text-[10px] text-slate-200">رفتن به کیف‌پول‌ها</Button>
             </div>
           </div>
@@ -2751,7 +2751,7 @@ export function TradingBotPanel() {
                 </div>
                 برای <b className="text-white">حساب دمو</b> فقط مجوز <bdi className="font-mono text-white">READ</bdi> را فعال کنید؛ همین مجوز برای مشاهده موجودی و موقعیت‌های حساب کافی است.
                 <span className="mt-1 block">برای <b className="text-white">حساب اصلی</b> پس از فعال‌سازی رسمی، مجوز <bdi className="font-mono text-amber-200">TRADE</bdi> لازم خواهد بود. حساب اصلی هنوز قفل است؛ فعلاً کلید TRADE نسازید و از این فرم هم قابل ثبت نیست.</span>
-                <span className="mt-1 block">مجوز <bdi className="font-mono">WITHDRAW</bdi> را هرگز فعال نکنید. برای حساب دمو به <bdi className="font-mono">WALLET_TRANSFER</bdi> هم نیازی نیست.</span>
+                <span className="mt-1 block">مجوز <bdi className="font-mono">WITHDRAW</bdi> را هرگز فعال نکنید. برای انتقال داخلی نیز تا تأیید روش رسمی API Key هیچ مجوز اضافه‌ای انتخاب نکنید.</span>
                 <span className="mt-1 block">پیش از اتصال، IP سرور تریدمون را در نوبیتکس ثبت و دسترسی کلید را به همین IP محدود کنید:</span>
                 <code dir="ltr" className="mt-1 block select-all rounded bg-black/30 px-2 py-1.5 text-left font-mono text-sm font-bold text-emerald-200">185.128.139.24</code>
                 <span className="mt-1 block">این آدرس از IPv4 عمومی سرور دریافت شده است؛ پیش از فعال‌سازی سفارش واقعی، ثابت‌بودن IP خروجی VPS باید تأیید شود.</span>
