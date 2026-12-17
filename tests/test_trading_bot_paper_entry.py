@@ -401,6 +401,7 @@ def test_auto_paper_entry_rechecks_bot_entitlement(entry_db, monkeypatch):
             leverage=2,
             idempotency_key="auto-entry-entitlement-0001",
             auto_entry=True,
+            expected_direction="long",
         )
 
 
