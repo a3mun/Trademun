@@ -218,6 +218,12 @@ type PaperRiskPreview = {
   quantity: string;
   risk_budget_usdt: string;
   estimated_stop_loss_usdt: string;
+  estimated_price_loss_usdt?: string;
+  estimated_entry_fee_usdt?: string;
+  estimated_exit_fee_usdt?: string;
+  estimated_total_cost_usdt?: string;
+  estimated_stop_loss_margin_pct?: string;
+  risk_budget_utilization_pct?: string;
   committed_margin_usdt?: string;
   remaining_allocation_usdt?: string;
   execution_ready: false;
@@ -2735,11 +2741,12 @@ export function TradingBotPanel() {
                   <li>در پنل نوبیتکس وارد بخش API Key شوید و یک کلید جدید بسازید.</li>
                   <li>برای مشاهده موجودی، دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید.</li>
                   <li>برای انتقال داخلی بین کیف‌پول اسپات و تعهدی، <bdi dir="ltr" className="font-mono text-white">WALLET_TRANSFER</bdi> را هم فعال کنید.</li>
-                  <li>در محدودیت IP، آدرس خروجی همان محیطی را ثبت کنید که بک‌اند تریدمون از آن به نوبیتکس وصل می‌شود.</li>
-                  <li>برای نسخه آنلاین تریدمون، IP تأییدشده سرور را وارد کنید: <bdi dir="ltr" className="rounded bg-black/20 px-1.5 py-0.5 font-mono font-bold text-emerald-200">185.128.139.24</bdi></li>
+                  <li>محدودیت IP در نوبیتکس اختیاری است؛ برای تست لوکال می‌توانید این قسمت را خالی بگذارید.</li>
+                  <li>برای محدودکردن دسترسی نسخه آنلاین، فقط این IP تأییدشده سرور را ثبت کنید: <bdi dir="ltr" className="rounded bg-black/20 px-1.5 py-0.5 font-mono font-bold text-emerald-200">185.128.139.24</bdi></li>
+                  <li>در تست لوکال، اگر خواستید محدودیت IP بگذارید، IP خروجی همان کامپیوتری را ثبت کنید که بک‌اند روی آن اجرا می‌شود؛ IP سرور آنلاین برای لوکال کاربرد ندارد.</li>
                   <li>کلید عمومی و خصوصی را در کادرهای پایین وارد و اتصال را ثبت کنید.</li>
                 </ol>
-                <p className="mt-2 text-[11px] leading-5 text-slate-400">این IP با تست مستقل از خود سرور و کانتینر API تأیید شده و برای نسخه آنلاین است. هنگام تست لوکال، IP خروجی کامپیوتری را که بک‌اند روی آن اجرا می‌شود جداگانه ثبت کنید؛ IP لوکال با IP سرور متفاوت است.</p>
+                <p className="mt-2 text-[11px] leading-5 text-slate-400">IP سرور با تست مستقل از خود سرور و کانتینر API تأیید شده است. خالی‌گذاشتن محدودیت IP به معنی محدودنکردن اتصال بر اساس IP است؛ برای امنیت بیشتر، در نسخه آنلاین IP سرور را ثبت کنید.</p>
               </div>
               <div>
                 <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
