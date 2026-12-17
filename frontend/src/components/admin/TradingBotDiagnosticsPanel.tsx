@@ -5,7 +5,13 @@ import { getToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 
 type EventRow = { event_id:number; event_key:string; event_type:string; user_id:number; session_id:number; position_id:number|null; created_at:string|null; payload:Record<string,unknown> };
-type Report = { diagnostic_schema_version:number; generated_at:string; window_hours:number; truncated:boolean; summary:Record<string,number>; sessions:Array<Record<string,unknown>>; user_summaries:Array<Record<string,unknown>>; events:EventRow[]; security:Record<string,boolean> };
+type Report = {
+ diagnostic_schema_version:number; generated_at:string; window_hours:number; truncated:boolean;
+ summary:{active_sessions:number;open_positions:number;closed_positions_in_window:number;users_in_recent_sessions:number;events_in_window_returned:number;fills_in_window:number;cost_events_in_window:number;worker_errors:number;worker_blocked:number;entry_rejections:number;events_by_type:Record<string,number>};
+ sessions:Array<Record<string,unknown>>; user_summaries:Array<Record<string,unknown>>;
+ open_positions:Array<Record<string,unknown>>; recent_closed_positions:Array<Record<string,unknown>>;
+ fills:Array<Record<string,unknown>>; events:EventRow[]; security:Record<string,boolean>
+};
 const labels:Record<string,string>={worker_error:"خطای پردازش",worker_blocked:"توقف ایمن",paper_entry:"ورود دمو",paper_manual_close:"بستن دستی",paper_entry_rejected:"ورود ردشده",paper_auto_entry_toggled:"تغییر ورود خودکار",paper_kill_switch_toggled:"تغییر کلید توقف",candle_update:"به‌روزرسانی کندل",risk_settings_updated:"تغییر ریسک"};
 const fmt=(v:string|null)=>v?new Date(v).toLocaleString("fa-IR"):"—";
 const json=(v:unknown)=>JSON.stringify(v,null,2) ?? "null";
