@@ -145,6 +145,7 @@ def calculate_paper_position_size(
     allocation_equity: Any | None = None,
     committed_margin: Any = "0",
     max_allowed_concurrent_positions: int = 5,
+    max_allowed_daily_trades: int = 20,
 ) -> dict[str, Any]:
     """Return a risk-capped sizing preview; no trade or reservation is created.
 
@@ -157,6 +158,7 @@ def calculate_paper_position_size(
         settings,
         initial_equity=allocation_equity if allocation_equity is not None else initial_equity,
         max_allowed_concurrent_positions=max_allowed_concurrent_positions,
+        max_allowed_daily_trades=max_allowed_daily_trades,
     )
     entry = _decimal(entry_price, "entry_price", positive=True)
     stop = _decimal(stop_loss, "stop_loss", positive=True)
