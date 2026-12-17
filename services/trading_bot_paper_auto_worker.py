@@ -370,6 +370,14 @@ def process_paper_auto_entries(
     candidate_specific_blocks = {
         "paper_candidate_not_available",
         "unsupported_paper_market",
+        "unsupported_paper_timeframe",
+        "paper_market_not_listed",
+        "paper_market_inactive",
+        "paper_market_status_unknown",
+        "paper_market_leverage_unknown",
+        "exceeds_nobitex_market_max_leverage",
+        "requested_leverage_exceeds_user_limit",
+        "market_side_not_verified",
         "paper_symbol_not_selected",
         "paper_timeframe_not_selected",
         "paper_direction_not_selected",
@@ -386,7 +394,6 @@ def process_paper_auto_entries(
         "paper_position_size_too_small",
         "paper_depth_fill_reconciliation_failed",
         "leverage_or_delegation_capacity_unavailable",
-        "market_side_disabled",
     }
     for row, config, profile, _last_scan in enabled_sessions:
         try:
@@ -492,11 +499,13 @@ def process_paper_auto_entries(
                         now=current,
                     )
                     if result.get("duplicate"):
+                        error_code = ""
                         attempt["outcome"] = "duplicate"
                         stats["duplicates"] += 1
                         session_duplicate = True
                         break
                     if result.get("created"):
+                        error_code = ""
                         attempt["outcome"] = "created"
                         stats["created"] += 1
                         session_created = True
