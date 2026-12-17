@@ -1358,7 +1358,7 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
 
 
 
-def test_main_account_preflight_uses_fresh_read_only_exchange_data(monkeypatch):
+def test_main_account_preflight_accepts_10x_when_market_and_delegation_allow_it(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
@@ -1376,7 +1376,7 @@ def test_main_account_preflight_uses_fresh_read_only_exchange_data(monkeypatch):
             "market_active": True,
             "buy_enabled": True,
             "sell_enabled": True,
-            "max_leverage": "3",
+            "max_leverage": "10",
         }],
     )
     session.add(TradingBotMainSettings(
@@ -1389,7 +1389,7 @@ def test_main_account_preflight_uses_fresh_read_only_exchange_data(monkeypatch):
             "max_daily_loss_pct": "3",
             "max_concurrent_positions": 2,
             "max_daily_trades": 5,
-            "max_leverage": 3,
+            "max_leverage": 10,
             "fee_rate": "0.0013",
             "slippage_rate": "0.0005",
             "symbols": ["BTCUSDT"],
@@ -1412,7 +1412,7 @@ def test_main_account_preflight_uses_fresh_read_only_exchange_data(monkeypatch):
 
         def get_delegation_limit(self, market):
             assert market == "BTCUSDT"
-            return {"status": "ok", "limits": {"buy": [{"leverage": "2", "limit": "500"}], "sell": []}}
+            return {"status": "ok", "limits": {"buy": [{"leverage": "10", "limit": "500"}], "sell": []}}
 
         def get_open_order_count(self, trade_type):
             assert trade_type == "margin"
@@ -1426,13 +1426,16 @@ def test_main_account_preflight_uses_fresh_read_only_exchange_data(monkeypatch):
 
     response = client.post(
         "/trading-bot/main/preflight",
-        json={"market_symbol": "BTCUSDT", "direction": "long", "leverage": 2},
+        json={"market_symbol": "BTCUSDT", "direction": "long", "leverage": 10},
     )
 
     assert response.status_code == 200, response.text
     payload = response.json()
     assert payload["preflight"]["account_preflight_passed"] is True
     assert payload["preflight"]["ready_for_manual_review"] is False
+    assert payload["preflight"]["requested_leverage"] == "10"
+    assert payload["preflight"]["market_max_leverage"] == "10"
+    assert payload["preflight"]["delegation_limit"] == "500"
     assert payload["preflight"]["free_margin_usdt"] == "250"
     assert payload["preflight"]["max_margin_for_next_trade_usdt"] == "100"
     assert payload["execution_authorized"] is False
