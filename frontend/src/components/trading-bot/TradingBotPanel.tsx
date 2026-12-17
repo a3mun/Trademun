@@ -851,7 +851,6 @@ export function TradingBotPanel() {
   const [privateKey, setPrivateKey] = useState("");
   const [transferAmount, setTransferAmount] = useState("");
   const [transferSource, setTransferSource] = useState<"spot" | "margin">("spot");
-  const [transferCurrency, setTransferCurrency] = useState("usdt");
   const [transferHistory, setTransferHistory] = useState<WalletTransferRow[]>([]);
   const [transferEnabled, setTransferEnabled] = useState(false);
   const [transferLoading, setTransferLoading] = useState(false);
@@ -2048,7 +2047,7 @@ export function TradingBotPanel() {
         headers: { ...authHeaders, "Content-Type": "application/json" },
         cache: "no-store",
         body: JSON.stringify({
-          currency: effectiveTransferCurrency,
+          currency: "usdt",
           amount: normalizedAmount,
           source_wallet: transferSource,
           destination_wallet: transferSource === "spot" ? "margin" : "spot",
@@ -2098,7 +2097,6 @@ export function TradingBotPanel() {
   const availableUsdtBalance = groupedWallets[transferSource].some(
     (wallet) => wallet.currency.toLowerCase() === "usdt" && Number(wallet.active_balance || 0) > 0
   );
-  const effectiveTransferCurrency = "usdt";
 
   const dashboardOpenPaperPositions = paperPositions.filter((item) => item.status === "open");
   const displayedPaperPositions = activeBotView === "reports"
@@ -2381,13 +2379,13 @@ export function TradingBotPanel() {
            </details>
           <div className="mt-4 border-t border-white/[0.07] pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-bold text-slate-200">انتقال داخلی بین کیف‌پول‌ها</h4>
+              <h4 className="text-xs font-bold text-slate-200">انتقال تتر بین کیف‌پول‌ها</h4>
               <span className={transferEnabled ? "rounded-full border border-emerald-400/20 bg-emerald-400/[0.05] px-2 py-1 text-[9px] font-semibold text-emerald-200" : "rounded-full border border-amber-400/20 bg-amber-400/[0.05] px-2 py-1 text-[9px] font-semibold text-amber-200"}>{transferEnabled ? "فعال" : "غیرفعال در تنظیمات سرور"}</span>
             </div>
             {connection?.connected && transferEnabled ? (
               <div className="mt-3 grid gap-2 sm:grid-cols-4">
                 <label className="text-[10px] text-slate-400">مبدأ
-                  <select value={transferSource} onChange={(event) => { const next = event.target.value as "spot" | "margin"; setTransferSource(next); setTransferCurrency("usdt"); }} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
+                  <select value={transferSource} onChange={(event) => { const next = event.target.value as "spot" | "margin"; setTransferSource(next); }} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">
                     <option value="spot">اسپات</option><option value="margin">تعهدی</option>
                   </select>
                 </label>
@@ -2407,6 +2405,7 @@ export function TradingBotPanel() {
               <p className="mt-2 text-[10px] text-slate-400">برای انتقال داخلی ابتدا حساب نوبیتکس را متصل کنید.</p>
             )}
             {!availableUsdtBalance && connection?.connected && transferEnabled ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">در کیف‌پول مبدأ موجودی قابل‌انتقال تتر پیدا نشد. برای جابه‌جایی ارز دیگر، انتقال را مستقیماً در سایت نوبیتکس انجام دهید.</p> : null}
+            <p className="mt-2 text-[10px] leading-5 text-slate-400">اگر نوبیتکس انتقال تتر را نپذیرد یا این قابلیت برای کلید شما فعال نباشد، انتقال را از بخش کیف‌پول‌های <a href="https://nobitex.ir" target="_blank" rel="noreferrer" className="font-semibold text-sky-300 underline underline-offset-2">سایت نوبیتکس</a> انجام دهید. ربات انتقال ارزهای دیگر را انجام نمی‌دهد.</p>
             {transferPendingReconciliation ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">نتیجه یک انتقال قبلی نامشخص است؛ ابتدا تاریخچه و موجودی را تطبیق دهید. انتقال جدید موقتاً متوقف شده است.</p> : null}
             {transferHistory.length ? <div className="mt-3 space-y-1.5">{transferHistory.slice(0, 5).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0b1822] px-2.5 py-2 text-[10px]"><span className="font-mono text-slate-200" dir="ltr">{item.amount} {item.currency}</span><span className="text-slate-400">{item.source_wallet === "spot" ? "اسپات" : "تعهدی"} ← {item.destination_wallet === "spot" ? "اسپات" : "تعهدی"}</span><span className={item.status === "completed" ? "text-emerald-300" : item.status === "failed" ? "text-rose-300" : "text-amber-200"}>{item.status === "completed" ? (item.reconciled ? "تطبیق‌شده" : "پذیرفته‌شده · بررسی موجودی") : item.status === "failed" ? "ناموفق" : "نیازمند بررسی"}</span></div>)}</div> : null}
           </div>
