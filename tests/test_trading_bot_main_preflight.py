@@ -84,6 +84,22 @@ def test_main_preflight_fails_closed_when_position_collateral_is_unknown():
         build_main_account_preflight(**values)
 
 
+def test_main_preflight_accepts_leverage_10_when_market_and_account_allow_it():
+    values = inputs(
+        leverage=10,
+        market={"symbol": "BTCUSDT", "market_active": True, "buy_enabled": True, "sell_enabled": True, "max_leverage": "10"},
+        settings={"symbols": ["BTCUSDT"], "direction": "both", "max_leverage": 10, "allocation_usdt": "100", "max_margin_per_trade_usdt": "40", "max_concurrent_positions": 2},
+        delegation_payload={"status": "ok", "limits": {"buy": [{"leverage": "10", "limit": "150"}], "sell": []}},
+    )
+    result = build_main_account_preflight(**values)
+    assert result["requested_leverage"] == "10"
+    assert result["market_max_leverage"] == "10"
+    assert result["delegation_limit"] == "150"
+    assert result["account_preflight_passed"] is True
+    assert result["execution_authorized"] is False
+    assert result["live_order_submitted"] is False
+
+
 def test_main_preflight_rejects_leverage_above_exchange_limit():
     values = inputs(leverage=3, market={
         "symbol": "BTCUSDT", "market_active": True,
