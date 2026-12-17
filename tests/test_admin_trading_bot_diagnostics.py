@@ -1,0 +1,98 @@
+import json
+from datetime import datetime, timezone
+
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel
+
+from api.models import (
+    User,
+    TradingBotPaperSession,
+    TradingBotPaperPosition,
+    TradingBotPaperEvent,
+)
+from api.routers.admin import get_trading_bot_diagnostics
+
+
+def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    SQLModel.metadata.create_all(engine)
+    db = Session(engine)
+    now = datetime.now(timezone.utc)
+    admin = User(id=991, phone="09120000991", is_admin=True)
+    db.add(admin)
+    db.commit()
+
+    paper = TradingBotPaperSession(
+        user_id=admin.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="995",
+        realized_pnl="-2",
+        unrealized_pnl="-3",
+        config_json=json.dumps({
+            "risk_settings": {"max_concurrent_positions": 5, "max_daily_trades": 10},
+            "api_key": "must-not-appear",
+            "private_key": "must-not-appear",
+        }),
+    )
+    db.add(paper)
+    db.commit()
+    db.refresh(paper)
+    position = TradingBotPaperPosition(
+        user_id=admin.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="open",
+        state_json="{}",
+        realized_pnl="0",
+        unrealized_pnl="-3",
+        net_equity_pnl="-3",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add(TradingBotPaperEvent(
+        user_id=admin.id,
+        session_id=paper.id,
+        position_id=position.id,
+        event_key="test-worker-error",
+        event_type="worker_error",
+        payload_json=json.dumps({
+            "stage": "position_update",
+            "error_code": "market_candle_unavailable",
+            "api_key": "must-not-appear",
+            "symbol": "BTCUSDT",
+            "timeframe": "15m",
+        }),
+        created_at=now,
+    ))
+    db.commit()
+
+    report = get_trading_bot_diagnostics(
+        hours=24,
+        limit=200,
+        _admin=admin,
+        session=db,
+    )
+
+    assert report["ok"] is True
+    assert report["diagnostic_schema_version"] == 1
+    assert report["summary"]["active_sessions"] == 1
+    assert report["summary"]["open_positions"] == 1
+    assert report["summary"]["worker_errors"] == 1
+    assert report["sessions"][0]["config"]["risk_settings"]["max_daily_trades"] == 10
+    assert report["events"][0]["payload"]["error_code"] == "market_candle_unavailable"
+    assert "api_key" not in report["events"][0]["payload"]
+    assert report["security"]["credentials_included"] is False
+    assert "must-not-appear" not in json.dumps(report)
+
+    db.close()
+    engine.dispose()
