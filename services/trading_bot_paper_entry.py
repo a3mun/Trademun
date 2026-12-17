@@ -257,10 +257,12 @@ def create_confirmed_paper_entry(
         if not 0 <= fee_rate <= Decimal("0.1") or not 0 <= exit_slippage_rate <= Decimal("0.05"):
             raise PaperEntryError("paper_execution_cost_profile_invalid")
         max_concurrent_positions = 10 if active_user.is_admin else 5
+        max_daily_trades = 20 if active_user.is_admin else 10
         policy = validate_paper_risk_settings(
             risk_settings,
             initial_equity=paper_session.initial_equity,
             max_allowed_concurrent_positions=max_concurrent_positions,
+            max_allowed_daily_trades=max_daily_trades,
         )
     except PaperRiskError as exc:
         raise PaperEntryError(str(exc)) from exc
@@ -412,6 +414,8 @@ def create_confirmed_paper_entry(
         market_data_fresh=True,
         market_enabled=market.get("market_active") is True and market.get(f"{side}_enabled") is True,
         kill_switch_active=config.get("paper_kill_switch_active") is True,
+        max_allowed_concurrent_positions=max_concurrent_positions,
+        max_allowed_daily_trades=max_daily_trades,
     )
     if guard.get("paper_entry_gate_passed") is not True:
         raise PaperEntryError("paper_entry_blocked:" + ",".join(guard["blocked_reasons"]))
