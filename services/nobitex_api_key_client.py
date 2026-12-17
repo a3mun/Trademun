@@ -1,8 +1,8 @@
 """Restricted Nobitex Ed25519 API-key transport.
 
-READ endpoints are allowlisted. The only write operation implemented here is
-an explicitly confirmed transfer between the same user's spot and margin
-wallets; no order, conversion, withdrawal, or external transfer is exposed.
+READ endpoints are allowlisted. The only write operation implemented here is a transfer between the same
+user's spot and margin wallets; no order, conversion, withdrawal, or external
+transfer is exposed.
 """
 from __future__ import annotations
 
@@ -268,7 +268,7 @@ class NobitexApiKeyClient:
         source: str,
         destination: str,
     ) -> dict[str, Any]:
-        """Manually move funds between own spot/margin wallets after fresh checks."""
+        """Move funds between own spot/margin wallets after a fresh free-balance check."""
         # Nobitex is authoritative for endpoint-level permission checks.
         normalized_currency = str(currency or "").strip().lower()
         if not _CURRENCY_RE.fullmatch(normalized_currency):
