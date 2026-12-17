@@ -1298,7 +1298,7 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
             "market_active": True,
             "buy_enabled": True,
             "sell_enabled": True,
-            "max_leverage": "3",
+            "max_leverage": "10",
             "market_active": True,
         }],
     )
@@ -1347,6 +1347,8 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
     assert payload["screenable_count"] == 1
     assert payload["ranked_candidates"][0]["market_symbol"] == "BTCUSDT"
     assert payload["ranked_candidates"][0]["account_preflight_required"] is True
+    assert payload["ranked_candidates"][0]["market_max_leverage"] == "10"
+    assert payload["analysis_configuration"]["max_leverage"] == 3
     assert payload["execution_authorized"] is False
     assert analyzer_mock.call_args.kwargs["risk_profile"] == "conservative"
     assert analyzer_mock.call_args.kwargs["strategy"] == "swing"
