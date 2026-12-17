@@ -388,13 +388,13 @@ def main():
             "(TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED=false)"
         )
 
-    # Automatic paper entries are a separate opt-in from position management.
-    # User-level paper_auto_entry_enabled must also be true; no live order API exists here.
+    # Paper workers are available by default; actual entries still require explicit per-user opt-in.
+    # No live order API exists in this worker.
     paper_auto_entry_worker_enabled = os.getenv(
-        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     paper_position_worker_requested = os.getenv(
-        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     if paper_auto_entry_worker_enabled and not paper_position_worker_requested:
         logger.error(
@@ -418,10 +418,10 @@ def main():
     else:
         logger.info("[PaperAutoEntry] disabled (TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false)")
 
-    # Paper position manager is opt-in and only manages existing paper positions.
+    # Paper position manager runs by default and only manages existing paper positions.
     # It never opens new positions or submits exchange orders.
     paper_worker_enabled = os.getenv(
-        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     if paper_worker_enabled:
         scheduler.add_job(
