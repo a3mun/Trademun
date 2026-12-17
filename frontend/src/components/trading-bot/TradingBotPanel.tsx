@@ -823,7 +823,7 @@ function displayPnl(value: string | null | undefined, maxFractionDigits = 3): st
   return Number(value) > 0 ? `+${formatted}` : formatted;
 }
 
-function TradingBotPanel() {
+export function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
   const [settingsSubtab, setSettingsSubtab] = useState<"general" | "demo" | "main">("general");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
