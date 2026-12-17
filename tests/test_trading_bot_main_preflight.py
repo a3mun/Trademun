@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 import pytest
 
 from services.trading_bot_main_preflight import (
