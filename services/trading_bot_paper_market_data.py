@@ -103,20 +103,30 @@ def get_closed_nobitex_candles_since(
     canonical_timeframe = normalize_paper_timeframe(timeframe)
     # Reuse the normal shared cache to avoid querying Nobitex every minute when
     # no new candle has closed since the last successful position update.
-    latest_cached = get_latest_closed_nobitex_candle(
-        market, canonical_timeframe, now=current,
-        max_stale_intervals=max_stale_intervals,
-    )
+    latest_cached: ClosedMarketCandle | None
+    try:
+        latest_cached = get_latest_closed_nobitex_candle(
+            market, canonical_timeframe, now=current,
+            max_stale_intervals=max_stale_intervals,
+        )
+    except PaperMarketDataError:
+        # The analysis cache may have discarded zero-volume bars and become
+        # stale. The direct paper-only OHLC fetch below can still recover them.
+        latest_cached = None
     interval_delta = timedelta(seconds=interval)
-    cached_phase = latest_cached.opened_at.astimezone(timezone.utc)
-    watermark_delta = watermark - cached_phase
-    next_expected_open = cached_phase + (
-        -((-watermark_delta) // interval_delta)
-    ) * interval_delta
-    if next_expected_open < watermark:
-        next_expected_open += interval_delta
-    if current < next_expected_open + interval_delta:
-        return []
+    cached_phase = (
+        latest_cached.opened_at.astimezone(timezone.utc)
+        if latest_cached is not None else None
+    )
+    if cached_phase is not None:
+        watermark_delta = watermark - cached_phase
+        next_expected_open = cached_phase + (
+            -((-watermark_delta) // interval_delta)
+        ) * interval_delta
+        if next_expected_open < watermark:
+            next_expected_open += interval_delta
+        if current < next_expected_open + interval_delta:
+            return []
     # Paper position management needs every OHLC candle since its watermark.
     # The general analysis fetcher intentionally drops zero/missing-volume bars;
     # that creates artificial timestamp gaps even though OHLC is sufficient for
@@ -148,7 +158,7 @@ def get_closed_nobitex_candles_since(
     if not closed_rows:
         raise PaperMarketDataError("no_closed_candle_available")
     latest_opened, latest_row = max(closed_rows, key=lambda item: item[0])
-    if (latest_opened - cached_phase) % interval_delta != timedelta(0):
+    if cached_phase is not None and (latest_opened - cached_phase) % interval_delta != timedelta(0):
         raise PaperMarketDataError("paper_market_data_phase_mismatch")
     latest_closed_at = latest_opened + timedelta(seconds=interval)
     if current - latest_closed_at > timedelta(seconds=interval * max_stale_intervals):
