@@ -2680,15 +2680,15 @@ def get_trading_bot_diagnostics(
         per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["open_positions"] = int(count)
     for user_id, count in user_active_session_counts:
         per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["active_sessions"] = int(count)
+    for user_id, count in user_closed_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["closed_positions"] = int(count)
+    for user_id, count in user_fill_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["fills"] = int(count)
     for item in per_user.values():
         item.setdefault("open_positions", 0)
         item.setdefault("active_sessions", 0)
         item.setdefault("closed_positions", 0)
         item.setdefault("fills", 0)
-    for user_id, count in user_closed_counts:
-        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["closed_positions"] = int(count)
-    for user_id, count in user_fill_counts:
-        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["fills"] = int(count)
     user_summaries = sorted(per_user.values(), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
 
     event_rows = []
