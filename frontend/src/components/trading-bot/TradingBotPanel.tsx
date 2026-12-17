@@ -2587,6 +2587,8 @@ export function TradingBotPanel() {
                           </div>)}
                         </div>
                       </div>
+                      {result.risk_preview.depth_limited && <p className="mt-2 text-[9px] text-amber-200">حجم معامله به مقدار قابل‌مشاهده در دفتر سفارش محدود شده است.</p>}
+                      {result.risk_preview.entry_slippage_exceeds_setting && <p className="mt-1 text-[9px] text-amber-200">لغزش مشاهده‌شده از فرض تنظیمات بیشتر بود؛ حجم بر اساس لغزش واقعی‌تر دوباره محدود شده است.</p>}
                       <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate == null ? "نامشخص" : `${(Number(result.market_daily_position_fee_rate) * 100).toFixed(4)}% در روز`} · دفتر سفارش ورود بررسی شده؛ عمق خروج در حدضرر، دقت حجم صرافی و زیان تحقق‌یافته روزانه هنوز کنترل نشده‌اند و این برآورد مجوز سفارش نیست.</p>
                     </div>;
                   })() : null}
