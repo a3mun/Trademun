@@ -121,7 +121,7 @@ class MainTradingSettingsRequest(BaseModel):
     timeframes: list[str] = Field(min_length=1, max_length=6)
     direction: Literal["long", "short", "both"] = "both"
     analysis_risk_profile: Literal["conservative", "aggressive"] = "conservative"
-    move_stop_to_breakeven_after_tp1: bool = True
+    move_stop_to_breakeven_after_tp1: bool = Field(default=True, strict=True)
     manual_approval_required: Literal[True] = True
 
 
