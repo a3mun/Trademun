@@ -575,6 +575,7 @@ def test_internal_transfer_accepts_rial_currency_supported_by_nobitex(monkeypatc
         trading_bot, "build_exchange_client_for_user",
         lambda *args, **kwargs: fake,
     )
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda *args, **kwargs: None)
     response = client.post(
         "/trading-bot/account/transfers",
         json=_transfer_payload(currency="RLS", amount="1000000"),
