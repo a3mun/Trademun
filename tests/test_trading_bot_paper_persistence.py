@@ -86,6 +86,35 @@ def test_paper_session_and_position_are_persisted_for_owner_only(paper_db):
     assert Decimal(event_payload["stop_loss"]) >= Decimal("100")
 
 
+def test_persisted_unrealized_pnl_deducts_estimated_exit_slippage(paper_db):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="95",
+        take_profits=[("110", "1")], fee_rate="0.0013", margin_usdt="25",
+    )
+    update = update_paper_position(
+        original, candle_high="100", candle_low="100", mark_price="100",
+        fee_rate="0.0013", exit_slippage_rate="0.005",
+    )
+    result = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id,
+        symbol="BTCUSDT", position=original, entry_fill=entry_fill,
+        update=update, event_key="persist-slip-check",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+    row = paper_db.get(TradingBotPaperPosition, result["position_id"])
+    state = json.loads(row.state_json)
+    expected_unrealized = (
+        update.unrealized_gross_pnl
+        - update.unrealized_exit_fee
+        - update.unrealized_exit_slippage
+        - update.position.entry_fee_remaining
+    )
+    assert Decimal(row.unrealized_pnl) == expected_unrealized
+    assert Decimal(state["last_unrealized_exit_slippage"]) == update.unrealized_exit_slippage
+    assert update.unrealized_exit_slippage > 0
+
+
 def test_duplicate_candle_event_is_idempotent_and_does_not_duplicate_fills(paper_db):
     paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
     original, entry_fill, update = make_update()
