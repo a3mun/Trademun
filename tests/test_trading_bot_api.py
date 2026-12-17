@@ -1481,13 +1481,13 @@ def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(
 
     class ExhaustedDelegationClient:
         def list_wallets(self, wallet_type):
-            return {"wallets": [{"currency": "usdt", "activeBalance": "250"}]}
+            return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]}
 
         def list_positions(self):
-            return {"positions": []}
+            return {"status": "ok", "positions": [], "hasNext": False}
 
         def get_delegation_limit(self, market):
-            return {"limits": {"buy": [{"leverage": "2", "limit": "0"}], "sell": []}}
+            return {"status": "ok", "limits": {"buy": [{"leverage": "2", "limit": "0"}], "sell": []}}
 
         def get_open_order_count(self, trade_type):
             return 0
