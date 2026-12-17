@@ -71,8 +71,8 @@ def test_user_can_select_one_to_ten_symbols_and_up_to_three_timeframes():
     }, available_symbols=available)
     assert selected["symbols"] == ["XAUTUSDT"]
     assert selected["timeframes"] == ["۳۰ دقیقه"]
-    # Discovery stays Aggressive + Swing regardless of the user's execution risk profile.
-    assert selected["analysis_risk_profile"] == "aggressive"
+    # The selected Swing profile must reach the canonical analyzer unchanged.
+    assert selected["analysis_risk_profile"] == "conservative"
     assert selected["direction"] == "short"
     assert selected["execution_authorized"] is False
 
@@ -141,3 +141,15 @@ def test_direction_preference_filters_only_candidates_not_signal_generation():
     assert filter_candidate_directions(rows_to_filter, "long") == [rows_to_filter[0]]
     assert filter_candidate_directions(rows_to_filter, "short") == [rows_to_filter[1]]
     assert filter_candidate_directions(rows_to_filter, "both") == rows_to_filter
+
+
+def test_swing_analysis_profile_defaults_to_aggressive_and_can_be_switched_to_conservative():
+    available = rows(*DEFAULT_SYMBOLS)
+    defaulted = validate_opportunity_preferences({"symbols": ["BTCUSDT"], "timeframes": ["۱۵ دقیقه"]}, available_symbols=available)
+    conservative = validate_opportunity_preferences({"symbols": ["BTCUSDT"], "timeframes": ["۱۵ دقیقه"], "analysis_risk_profile": "conservative"}, available_symbols=available)
+    aggressive = validate_opportunity_preferences({"symbols": ["BTCUSDT"], "timeframes": ["۱۵ دقیقه"], "analysis_risk_profile": "aggressive"}, available_symbols=available)
+    assert defaulted["analysis_risk_profile"] == "aggressive"
+    assert conservative["analysis_risk_profile"] == "conservative"
+    assert aggressive["analysis_risk_profile"] == "aggressive"
+    assert conservative["strategy"] == aggressive["strategy"] == "swing"
+    assert conservative["execution_authorized"] is aggressive["execution_authorized"] is False
