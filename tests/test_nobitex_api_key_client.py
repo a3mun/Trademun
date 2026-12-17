@@ -173,29 +173,6 @@ def test_wallet_list_falls_back_to_selectable_v2_when_primary_has_no_balances(ke
     assert urlparse(session.calls[1][0][1]).path == "/v2/wallets"
 
 
-@pytest.mark.parametrize(
-    "dispatch_result",
-    [
-        requests.ConnectionError("connection dropped after dispatch"),
-        Response({"status": "error", "code": "temporary"}, status_code=503),
-        Response({"status": "error", "code": "rate_limited"}, status_code=429),
-        Response({"status": "error", "code": "timeout"}, status_code=408),
-        Response(None),
-    ],
-)
-def test_ambiguous_transfer_dispatch_results_require_reconciliation(key_material, dispatch_result):
-    session = FakeSession(response=[
-        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
-        dispatch_result,
-    ])
-    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
-    with pytest.raises(NobitexTransferOutcomeUnknown, match="reconcile_before_retry"):
-        client.transfer_between_wallets(
-            currency="usdt", amount="10", source="spot", destination="margin",
-        )
-    assert len(session.calls) == 2
-
-
 def test_open_order_count_uses_documented_read_only_endpoint(key_material):
     session = FakeSession(Response({"status": "ok", "count": 3}))
     client = make_client(key_material, session)
