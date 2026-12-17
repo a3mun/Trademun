@@ -25,7 +25,7 @@ def _normalize_permissions(permissions: Any, *, ignore_retired_scopes: bool = Fa
         raise TradingBotCredentialError("invalid_permissions")
     normalized = sorted({str(item).strip().upper() for item in permissions})
     if ignore_retired_scopes:
-        normalized = [item for item in normalized if item != "WALLET_TRANSFER"]
+        normalized = [item for item in normalized if item in ALLOWED_STORED_PERMISSIONS]
     if "READ" not in normalized:
         raise TradingBotCredentialError("read_permission_required")
     if not set(normalized).issubset(ALLOWED_STORED_PERMISSIONS):
