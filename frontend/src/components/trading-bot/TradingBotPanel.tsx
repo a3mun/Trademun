@@ -2239,8 +2239,8 @@ export function TradingBotPanel() {
                     {groupedWallets[transferSource].filter((wallet) => Number(wallet.active_balance || 0) > 0 && ["usdt", "rls"].includes(wallet.currency.toLowerCase())).map((wallet) => <option key={wallet.currency} value={wallet.currency}>{wallet.currency.toUpperCase()}</option>)}
                   </select>
                 </label>
-                <label className="text-[10px] text-slate-400">مبلغ
-                  <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder="مبلغ انتقال" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
+                <label className="text-[10px] text-slate-400">مبلغ ({transferCurrency.toLowerCase() === "rls" ? "ریال" : "USDT"})
+                  <Input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" placeholder={transferCurrency.toLowerCase() === "rls" ? "مبلغ به ریال" : "مبلغ به USDT"} className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" dir="ltr" />
                 </label>
                 <div className="flex items-end">
                   <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !normalizeUsdtAmount(transferAmount) || !groupedWallets[transferSource].some((wallet) => Number(wallet.active_balance || 0) > 0)} className="h-10 w-full bg-[#c6a15b] text-xs font-bold text-[#101827] hover:bg-[#d0ad6c]">
