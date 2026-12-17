@@ -2591,6 +2591,21 @@ def get_trading_bot_diagnostics(
         .order_by(TradingBotPaperPosition.updated_at.desc())
         .limit(limit)
     ).all()
+    closed_positions = session.exec(
+        select(TradingBotPaperPosition)
+        .where(
+            TradingBotPaperPosition.status == "closed",
+            TradingBotPaperPosition.closed_at >= since,
+        )
+        .order_by(TradingBotPaperPosition.closed_at.desc())
+        .limit(limit)
+    ).all()
+    fills = session.exec(
+        select(TradingBotPaperFill)
+        .where(TradingBotPaperFill.created_at >= since)
+        .order_by(TradingBotPaperFill.created_at.desc())
+        .limit(limit)
+    ).all()
 
     event_counts = session.exec(
         select(TradingBotPaperEvent.event_type, func.count(TradingBotPaperEvent.id))
@@ -2616,6 +2631,16 @@ def get_trading_bot_diagnostics(
         .where(TradingBotPaperSession.status == "active")
         .group_by(TradingBotPaperSession.user_id)
     ).all()
+    user_closed_counts = session.exec(
+        select(TradingBotPaperPosition.user_id, func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "closed", TradingBotPaperPosition.closed_at >= since)
+        .group_by(TradingBotPaperPosition.user_id)
+    ).all()
+    user_fill_counts = session.exec(
+        select(TradingBotPaperFill.user_id, func.count(TradingBotPaperFill.id))
+        .where(TradingBotPaperFill.created_at >= since)
+        .group_by(TradingBotPaperFill.user_id)
+    ).all()
     fill_count = session.exec(
         select(func.count(TradingBotPaperFill.id))
         .where(TradingBotPaperFill.created_at >= since)
@@ -2632,6 +2657,10 @@ def get_trading_bot_diagnostics(
     open_position_count = session.exec(
         select(func.count(TradingBotPaperPosition.id))
         .where(TradingBotPaperPosition.status == "open")
+    ).one()
+    closed_position_count = session.exec(
+        select(func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "closed", TradingBotPaperPosition.closed_at >= since)
     ).one()
 
     per_user = {}
@@ -2654,6 +2683,12 @@ def get_trading_bot_diagnostics(
     for item in per_user.values():
         item.setdefault("open_positions", 0)
         item.setdefault("active_sessions", 0)
+        item.setdefault("closed_positions", 0)
+        item.setdefault("fills", 0)
+    for user_id, count in user_closed_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["closed_positions"] = int(count)
+    for user_id, count in user_fill_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["fills"] = int(count)
     user_summaries = sorted(per_user.values(), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
 
     event_rows = []
@@ -2698,6 +2733,33 @@ def get_trading_bot_diagnostics(
             "config": safe_config,
         })
 
+    closed_position_rows = [{
+        "position_id": row.id,
+        "user_id": row.user_id,
+        "session_id": row.session_id,
+        "symbol": row.symbol,
+        "timeframe": row.timeframe,
+        "side": row.side,
+        "realized_pnl": row.realized_pnl,
+        "unrealized_pnl": row.unrealized_pnl,
+        "net_equity_pnl": row.net_equity_pnl,
+        "opened_at": row.opened_at.isoformat() if row.opened_at else None,
+        "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+    } for row in closed_positions]
+
+    fill_rows = [{
+        "fill_id": row.id,
+        "user_id": row.user_id,
+        "session_id": row.session_id,
+        "position_id": row.position_id,
+        "reason": row.reason,
+        "price": row.price,
+        "quantity": row.quantity,
+        "fee": row.fee,
+        "slippage": row.slippage,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    } for row in fills]
+
     position_rows = [{
         "position_id": row.id,
         "user_id": row.user_id,
@@ -2718,10 +2780,11 @@ def get_trading_bot_diagnostics(
         "diagnostic_schema_version": 1,
         "generated_at": now.isoformat(),
         "window_hours": hours,
-        "truncated": len(events) >= limit or len(sessions) >= limit or len(positions) >= limit,
+        "truncated": any(len(rows) >= limit for rows in (events, sessions, positions, closed_positions, fills)),
         "summary": {
             "active_sessions": int(active_session_count or 0),
             "open_positions": int(open_position_count or 0),
+            "closed_positions_in_window": int(closed_position_count or 0),
             "users_in_recent_sessions": len(user_ids),
             "events_in_window_returned": len(event_rows),
             "fills_in_window": int(fill_count or 0),
@@ -2734,6 +2797,8 @@ def get_trading_bot_diagnostics(
         "sessions": session_rows,
         "user_summaries": user_summaries,
         "open_positions": position_rows,
+        "recent_closed_positions": closed_position_rows,
+        "fills": fill_rows,
         "events": event_rows,
         "security": {
             "live_orders_enabled": False,
