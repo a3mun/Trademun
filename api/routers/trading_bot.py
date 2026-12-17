@@ -139,7 +139,7 @@ class MainRiskPreviewRequest(BaseModel):
     market_symbol: str = Field(min_length=5, max_length=24, pattern=r"^[A-Z0-9]+$")
     timeframe: str = Field(min_length=1, max_length=32)
     direction: Literal["long", "short"]
-    leverage: int = Field(strict=True, ge=1, le=3)
+    leverage: int = Field(strict=True, ge=1, le=10)
 
 
 class NobitexConnectionRequest(BaseModel):
