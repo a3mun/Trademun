@@ -441,7 +441,7 @@ function errorText(detail: unknown): string {
     read_permission_required: "کلید API باید مجوز فقط‌خواندنی READ داشته باشد.",
     unsupported_permission_requested: "یکی از مجوزهای انتخاب‌شده پشتیبانی نمی‌شود؛ مجوزها را مطابق فهرست نوبیتکس انتخاب کنید.",
     unsupported_internal_transfer_currency: "انتقال داخلی نوبیتکس فقط برای ارزهای USDT و RLS پشتیبانی می‌شود.",
-    nobitex_api_key_permission_denied: "نوبیتکس مجوز لازم برای این درخواست را نپذیرفت؛ برای اتصال READ و برای انتقال داخلی WALLET_TRANSFER را در API Key بررسی کنید.",
+    nobitex_api_key_permission_denied: "نوبیتکس مجوز لازم برای این درخواست را نپذیرفت؛ دسترسی‌های API Key را در پنل نوبیتکس بررسی کنید. مجوز برداشت را برای رفع این خطا فعال نکنید.",
     nobitex_user_inactive: "حساب نوبیتکس غیرفعال است یا دسترسی آن محدود شده است.",
     nobitex_authentication_failed: "احراز هویت API Key در نوبیتکس ناموفق بود؛ کلید و زمان سیستم را بررسی کنید.",
     credential_encryption_not_configured: "رمزنگاری امن در سرور هنوز پیکربندی نشده است.",
@@ -2852,8 +2852,8 @@ export function TradingBotPanel() {
                 <p className="text-sm font-bold text-[#e2c17e]">راهنمای سریع اتصال</p>
                 <ol className="mt-2 list-decimal space-y-1 pr-4 text-xs leading-6 text-slate-300">
                   <li>در پنل نوبیتکس وارد بخش API Key شوید و یک کلید جدید بسازید.</li>
-                  <li>برای مشاهده موجودی، دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید.</li>
-                  <li>برای انتقال داخلی بین کیف‌پول اسپات و تعهدی، <bdi dir="ltr" className="font-mono text-white">WALLET_TRANSFER</bdi> را هم فعال کنید.</li>
+                  <li>برای مشاهده موجودی و موقعیت‌ها، دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید.</li>
+                  <li>برای ثبت سفارش تعهدی پس از فعال‌شدن مسیر نیمه‌خودکار، دسترسی <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> لازم است؛ فعلاً این دسترسی به‌تنهایی هیچ سفارشی از طرف ربات ارسال نمی‌کند.</li>
                   <li>محدودیت IP در نوبیتکس اختیاری است؛ برای تست لوکال می‌توانید این قسمت را خالی بگذارید.</li>
                   <li>برای محدودکردن دسترسی نسخه آنلاین، فقط این IP تأییدشده سرور را ثبت کنید: <bdi dir="ltr" className="rounded bg-black/20 px-1.5 py-0.5 font-mono font-bold text-emerald-200">185.128.139.24</bdi></li>
                   <li>در تست لوکال، اگر خواستید محدودیت IP بگذارید، IP خروجی همان کامپیوتری را ثبت کنید که بک‌اند روی آن اجرا می‌شود؛ IP سرور آنلاین برای لوکال کاربرد ندارد.</li>
@@ -2892,9 +2892,9 @@ export function TradingBotPanel() {
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
                   <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
                 </div>
-                <p>برای اتصال و دیدن موجودی، <bdi dir="ltr" className="font-mono text-white">READ</bdi> کافی است. برای انتقال داخلی فقط <bdi dir="ltr" className="font-mono text-white">WALLET_TRANSFER</bdi> هم لازم می‌شود. دسترسی‌های <bdi dir="ltr" className="font-mono">TRADE</bdi> و <bdi dir="ltr" className="font-mono">WITHDRAW</bdi> را برای این امکانات فعال نکنید.</p>
-                <p className="mt-1">مجوزها را فقط در پنل نوبیتکس تعیین کنید؛ نیازی به انتخاب دوباره در تریدمون نیست. اگر کلید قبلی این دسترسی‌ها را ندارد، باید کلید جدید بسازید؛ مجوز کلید ساخته‌شده قابل تغییر نیست.</p>
-                <p className="mt-1">انتقال داخلی در این نسخه فقط بین کیف‌پول‌های خودتان و با ارزهای USDT و RLS انجام می‌شود. سفارش واقعی و برداشت از ربات فعال نیست.</p>
+                <p>برای مشاهده حساب، <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. برای سفارش‌های اصلی پس از تکمیل و فعال‌سازی مسیر تأیید دستی، <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> نیاز خواهد بود. <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> برای ربات لازم نیست و برداشت وجه پشتیبانی نمی‌شود.</p>
+                <p className="mt-1">در فهرست مجوزهای فعلی پنل شما، مجوز جداگانه‌ای با نام WALLET_TRANSFER نمایش داده نمی‌شود؛ بنابراین آن را شرط قطعی نمی‌دانیم و TRADE را هم معادل قطعی آن فرض نمی‌کنیم. درخواست انتقال داخلی به نوبیتکس ارسال می‌شود و پاسخ خود صرافی مشخص می‌کند کلید شما مجاز است یا خیر. برای رفع خطای انتقال، WITHDRAW را فعال نکنید.</p>
+                <p className="mt-1">انتقال داخلی این نسخه فقط بین کیف‌پول‌های خودتان و با ارزهای USDT و RLS انجام می‌شود. انتقال و سفارش‌گذاری دو عملیات جدا هستند و انتقال نیاز به تأیید صرافی دارد.</p>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
               </div>
               
