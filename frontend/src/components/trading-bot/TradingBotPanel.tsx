@@ -2604,7 +2604,7 @@ export function TradingBotPanel() {
         <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4 sm:p-5" aria-labelledby="bot-guide-title">
           <div>
             <h3 id="bot-guide-title" className="text-base font-black text-white">راهنمای استفاده از ربات معامله‌گر</h3>
-            <p className="mt-1 text-xs leading-6 text-slate-400">این راهنما مسیر کار، مفهوم اعداد و محدودیت‌های حساب را توضیح می‌دهد. معاملات این بخش تا اطلاع بعدی فقط شبیه‌سازی هستند.</p>
+            <p className="mt-1 text-xs leading-6 text-slate-400">این راهنما مسیر کار، مفهوم اعداد و محدودیت‌های حساب را توضیح می‌دهد. دمو شبیه‌سازی است؛ معاملات اصلی تا تکمیل مسیر تأیید دستی و کنترل سفارش‌ها قفل می‌ماند.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
@@ -2637,7 +2637,7 @@ export function TradingBotPanel() {
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">8. معاملات اصلی</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">این بخش فعلاً قفل است. سفارش واقعی، برداشت و انتقال وجه از ربات فعال نیستند؛ حالت دمو را با حساب واقعی یا سابقه سفارش‌های نوبیتکس اشتباه نگیرید.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">تنظیمات اصلی به‌صورت مستقل ذخیره می‌شوند و موجودی و موقعیت‌های واقعی نوبیتکس قابل مشاهده‌اند. ارسال سفارش واقعی تا تکمیل پیش‌نمایش، تأیید دستی، تطبیق سفارش و توقف اضطراری غیرفعال است؛ برداشت وجه نیز پشتیبانی نمی‌شود.</p>
             </article>
           </div>
           <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3">
