@@ -356,6 +356,205 @@ def save_main_trading_settings(
     }
 
 
+@router.get("/main/opportunities")
+def get_main_opportunities(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Run Trademun's swing analyzer for main-account settings, without paper sessions or orders."""
+    rate_limit_for(request, "trading_bot_main_opportunities_ip", limit=4, window_sec=3600)
+    rate_limit(f"trading_bot_main_opportunities_user:{user.id}", limit=1, window_sec=60)
+
+    from core.contracts import TIMEFRAME_SPECS
+    from services.trading_bot_opportunity_selector import rank_opportunity_candidates
+    from services.trading_bot_signal_benchmark import load_opportunity_signal_report
+    from services.trading_bot_signal_provider import analyze_bot_symbol
+
+    try:
+        available_markets = available_nobitex_margin_symbols(
+            _margin_market_catalog_for_user(session, user.id)
+        )
+    except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
+
+    settings_row = session.exec(
+        _select(TradingBotMainSettings).where(
+            TradingBotMainSettings.user_id == user.id
+        )
+    ).first()
+    if settings_row is not None:
+        try:
+            stored = json.loads(settings_row.settings_json or "{}")
+            if not isinstance(stored, dict):
+                raise ValueError("invalid_main_settings_storage")
+            main_config = normalize_main_trading_settings(
+                stored,
+                is_admin=bool(user.is_admin),
+                valid_timeframes=set(TIMEFRAME_SPECS),
+            )
+        except (TypeError, ValueError, json.JSONDecodeError, MainTradingSettingsError):
+            raise HTTPException(status_code=409, detail="main_settings_require_review") from None
+    else:
+        available_symbols = {row["symbol"] for row in available_markets}
+        selected_defaults = [symbol for symbol in DEFAULT_SYMBOLS if symbol in available_symbols]
+        if not selected_defaults and available_markets:
+            selected_defaults = [available_markets[0]["symbol"]]
+        if not selected_defaults:
+            raise HTTPException(status_code=503, detail="no_supported_margin_markets_available")
+        main_config = normalize_main_trading_settings(
+            {
+                "allocation_usdt": "1000",
+                "max_margin_per_trade_usdt": "100",
+                "risk_per_trade_pct": "1",
+                "max_daily_loss_pct": "3",
+                "max_concurrent_positions": 2,
+                "max_daily_trades": 5,
+                "max_leverage": 3,
+                "fee_rate": "0.0013",
+                "slippage_rate": "0.0005",
+                "symbols": selected_defaults,
+                "timeframes": list(DEFAULT_TIMEFRAMES),
+                "direction": "both",
+                "analysis_risk_profile": "conservative",
+                "move_stop_to_breakeven_after_tp1": True,
+                "manual_approval_required": True,
+            },
+            is_admin=bool(user.is_admin),
+            valid_timeframes=set(TIMEFRAME_SPECS),
+        )
+
+    market_by_symbol = {row["symbol"]: row for row in available_markets}
+    unavailable = [symbol for symbol in main_config["symbols"] if symbol not in market_by_symbol]
+    if unavailable:
+        raise HTTPException(status_code=409, detail="main_market_selection_requires_update")
+
+    ticker_to_symbol = {
+        row["ticker"]: row["symbol"]
+        for row in available_markets
+        if row["symbol"] in main_config["symbols"]
+    }
+    if not ticker_to_symbol:
+        raise HTTPException(status_code=409, detail="main_market_selection_empty")
+
+    candidates: list[dict[str, Any]] = []
+    analysis_errors: list[dict[str, str]] = []
+    analysis_diagnostics: list[dict[str, Any]] = []
+    for ticker, market_symbol in ticker_to_symbol.items():
+        try:
+            result = analyze_bot_symbol(
+                ticker,
+                timeframes=tuple(main_config["timeframes"]),
+                risk_profile=main_config["analysis_risk_profile"],
+                strategy="swing",
+            )
+            rows = result.get("candidates", [])
+            if isinstance(rows, list):
+                for candidate in rows:
+                    if (
+                        isinstance(candidate, dict)
+                        and candidate.get("ticker") == ticker
+                        and candidate.get("source") == "nobitex"
+                        and candidate.get("market_type") == "futures"
+                        and candidate.get("execution_authorized") is False
+                    ):
+                        candidates.append({**candidate, "market_symbol": market_symbol})
+            rejected_rows = result.get("rejected", [])
+            if isinstance(rejected_rows, list):
+                for rejected in rejected_rows:
+                    if (
+                        isinstance(rejected, dict)
+                        and rejected.get("timeframe") in main_config["timeframes"]
+                        and isinstance(rejected.get("reason"), str)
+                    ):
+                        analysis_diagnostics.append({
+                            "symbol": market_symbol,
+                            "timeframe": rejected["timeframe"],
+                            "reason": rejected["reason"][:80],
+                        })
+        except Exception as exc:
+            logger.warning(
+                "[TradingBot] Main opportunity analysis failed (symbol=%s, error=%s)",
+                market_symbol, type(exc).__name__,
+            )
+            analysis_errors.append({"symbol": market_symbol, "reason": "analysis_unavailable"})
+
+    try:
+        signal_report, benchmark_source = load_opportunity_signal_report(
+            session,
+            remote_url=settings.TRADING_BOT_BENCHMARK_URL,
+            api_key=settings.TRADING_BOT_BENCHMARK_API_KEY or settings.ADMIN_API_KEY,
+        )
+    except Exception as exc:
+        logger.warning("[TradingBot] Main opportunity benchmark unavailable (error=%s)", type(exc).__name__)
+        signal_report, benchmark_source = {"meta": {}, "by": {}, "overall": {}}, "unavailable"
+
+    filtered_candidates = filter_candidate_directions(candidates, main_config["direction"])
+    ranked_result = rank_opportunity_candidates(
+        filtered_candidates,
+        signal_report if isinstance(signal_report, dict) else {},
+        min_group_samples=20,
+    )
+
+    # Public exchange side flags are a hard screen. Personal delegation, pool
+    # capacity, fresh positions, wallet equity and order-book depth are checked
+    # separately immediately before any future manual order review.
+    ranked_candidates = []
+    blocked_candidates = list(ranked_result["blocked_candidates"])
+    for candidate in ranked_result["ranked_candidates"]:
+        symbol = str(candidate.get("market_symbol") or "").upper()
+        direction = str(candidate.get("direction") or "").lower()
+        market = market_by_symbol.get(symbol, {})
+        side_enabled = (
+            market.get("buy_enabled") is True if direction == "long"
+            else market.get("sell_enabled") is True if direction == "short"
+            else False
+        )
+        annotated = {
+            **candidate,
+            "market_side_enabled": side_enabled,
+            "account_preflight_required": True,
+            "execution_authorized": False,
+        }
+        if side_enabled:
+            ranked_candidates.append(annotated)
+        else:
+            annotated["screening_passed"] = False
+            annotated["screening_reasons"] = list(annotated.get("screening_reasons") or []) + ["market_side_disabled"]
+            blocked_candidates.append(annotated)
+
+    return {
+        "ok": True,
+        "provider": "nobitex",
+        "market_type": "futures",
+        "quote_currency": "USDT",
+        "scan_at": datetime.now(timezone.utc).isoformat(),
+        "analysis_configuration": {
+            "symbols": list(main_config["symbols"]),
+            "analyzer_timeframes": list(main_config["timeframes"]),
+            "direction_filter": main_config["direction"],
+            "risk_profile": main_config["analysis_risk_profile"],
+            "strategy": "swing",
+        },
+        "ranked_candidates": ranked_candidates,
+        "blocked_candidates": blocked_candidates,
+        "candidate_count": len(ranked_candidates) + len(blocked_candidates),
+        "screenable_count": len(ranked_candidates),
+        "blocked_count": len(blocked_candidates),
+        "analysis_errors": analysis_errors,
+        "analysis_diagnostics": analysis_diagnostics,
+        "benchmark_source": benchmark_source,
+        "account_preflight_required": True,
+        "execution_authorized": False,
+        "note": (
+            "Main-account analysis is independent of demo sessions. This scan does not "
+            "read or reserve funds, verify personal delegation, or create an exchange order. "
+            "A fresh account, delegation, liquidity, balance and order-book preflight plus "
+            "manual approval is required before any future order path."
+        ),
+    }
+
+
 @router.put("/connection")
 def connect_nobitex(
     body: NobitexConnectionRequest,
