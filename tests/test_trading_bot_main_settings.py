@@ -21,6 +21,7 @@ BASE = {
     "symbols": ["BTCUSDT", "ETHUSDT"],
     "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
     "direction": "both",
+    "analysis_risk_profile": "conservative",
     "manual_approval_required": True,
 }
 
@@ -73,3 +74,10 @@ def test_admin_caps_are_higher_but_leverage_stays_product_capped():
 def test_main_settings_reject_boolean_integer_limits():
     with pytest.raises(MainTradingSettingsError, match="main_integer_limits_required"):
         normalize({**BASE, "max_leverage": True})
+
+ 
+def test_main_analysis_profile_is_validated_and_stored_separately():
+    result = normalize({**BASE, "analysis_risk_profile": "aggressive"})
+    assert result["analysis_risk_profile"] == "aggressive"
+    with pytest.raises(MainTradingSettingsError, match="invalid_main_analysis_risk_profile"):
+        normalize({**BASE, "analysis_risk_profile": "high_leverage"})
