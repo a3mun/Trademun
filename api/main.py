@@ -61,7 +61,6 @@ async def lifespan(app: FastAPI):
 
     # 🔴 فاز ۱۶.۳ — pre-warm cache به صورت async (جلوگیری از بلاک شدن startup)
     import asyncio
-    from concurrent.futures import ThreadPoolExecutor
 
     async def _safe_prewarm_async():
         try:
@@ -74,14 +73,18 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.warning(f"[Prewarm] خطا: {e!r}")
 
-    # اجرا در پس‌زمینه، بدون await
-    asyncio.create_task(_safe_prewarm_async())
+    # Keep every lifespan-owned task so shutdown can cancel and await it.
+    background_tasks: list[asyncio.Task] = []
+    app.state.background_tasks = background_tasks
+    background_tasks.append(
+        asyncio.create_task(_safe_prewarm_async(), name="trademun-cache-prewarm")
+    )
 
     # 🔴 فاز ۱۶.۴ — شروع WebSocket تبدیل
     try:
         from core.tabdeal_ws import start_tabdeal_ws
 
-        start_tabdeal_ws()
+        background_tasks.append(start_tabdeal_ws())
         logger.info("✅ Tabdeal WebSocket started")
     except Exception as e:
         logger.warning(f"[TabdealWS] failed: {e}")
@@ -90,7 +93,7 @@ async def lifespan(app: FastAPI):
     try:
         from core.nobitex_ws import start_nobitex_ws
 
-        start_nobitex_ws()
+        background_tasks.append(start_nobitex_ws())
         logger.info("✅ Nobitex WebSocket started")
     except Exception as e:
         logger.warning(f"[NobitexWS] failed: {e}")
@@ -99,7 +102,7 @@ async def lifespan(app: FastAPI):
     try:
         from core.bitpin_ws import start_bitpin_ws
 
-        start_bitpin_ws()
+        background_tasks.append(start_bitpin_ws())
         logger.info("✅ Bitpin WebSocket started")
     except Exception as e:
         logger.warning(f"[BitpinWS] failed: {e}")
@@ -108,7 +111,7 @@ async def lifespan(app: FastAPI):
     try:
         from core.wallex_ws import start_wallex_ws
 
-        start_wallex_ws()
+        background_tasks.append(start_wallex_ws())
         logger.info("✅ Wallex WebSocket started")
     except Exception as e:
         logger.warning(f"[WallexWS] failed: {e}")
@@ -117,13 +120,22 @@ async def lifespan(app: FastAPI):
     try:
         from core.forex_ws import start_forex_ws
 
-        start_forex_ws()
+        background_tasks.append(start_forex_ws())
         logger.info("✅ Forex WebSocket started")
     except Exception as e:
         logger.warning(f"[ForexWS] failed: {e}")
 
-    yield
-    logger.info("👋 خداحافظ")
+    try:
+        yield
+    finally:
+        # Stop long-lived WebSocket/prewarm tasks before the event loop closes.
+        for task in background_tasks:
+            if not task.done():
+                task.cancel()
+        if background_tasks:
+            await asyncio.gather(*background_tasks, return_exceptions=True)
+        app.state.background_tasks = []
+        logger.info("👋 خداحافظ")
 
 
 # ═══════════════════════════════════════════════════════════
