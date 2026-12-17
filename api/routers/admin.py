@@ -2726,6 +2726,7 @@ def get_trading_bot_diagnostics(
         item["unrealized_pnl_usdt"] = item.get("unrealized_pnl_usdt", Decimal("0")) + _diagnostic_decimal(row.unrealized_pnl)
 
     gross_realized_pnl_total = Decimal("0")
+    net_realized_pnl_total = Decimal("0")
     for row in [*positions, *closed_positions]:
         item = per_user.setdefault(int(row.user_id), {
             "user_id": int(row.user_id), "events": 0, "worker_errors": 0,
@@ -2733,8 +2734,11 @@ def get_trading_bot_diagnostics(
         })
         state = _paper_position_diagnostic_state(row.state_json)
         gross_realized = _diagnostic_decimal(state.get("realized_gross_pnl"))
+        net_realized = _diagnostic_decimal(row.realized_pnl)
         gross_realized_pnl_total += gross_realized
+        net_realized_pnl_total += net_realized
         item["gross_realized_pnl_usdt"] = item.get("gross_realized_pnl_usdt", Decimal("0")) + gross_realized
+        item["net_realized_pnl_usdt"] = item.get("net_realized_pnl_usdt", Decimal("0")) + net_realized
 
     simulated_fill_fees_total = Decimal("0")
     simulated_fill_slippage_total = Decimal("0")
@@ -2757,11 +2761,13 @@ def get_trading_bot_diagnostics(
         item.setdefault("fills", 0)
         item.setdefault("opportunity_scans", 0)
         item.setdefault("gross_realized_pnl_usdt", Decimal("0"))
+        item.setdefault("net_realized_pnl_usdt", Decimal("0"))
         item.setdefault("simulated_fill_fees_usdt", Decimal("0"))
         item.setdefault("simulated_fill_slippage_usdt", Decimal("0"))
         item["realized_pnl_usdt"] = format(item.get("realized_pnl_usdt", Decimal("0")), "f")
         item["unrealized_pnl_usdt"] = format(item.get("unrealized_pnl_usdt", Decimal("0")), "f")
         item["gross_realized_pnl_usdt"] = format(item["gross_realized_pnl_usdt"], "f")
+        item["net_realized_pnl_usdt"] = format(item["net_realized_pnl_usdt"], "f")
         item["simulated_fill_fees_usdt"] = format(item["simulated_fill_fees_usdt"], "f")
         item["simulated_fill_slippage_usdt"] = format(item["simulated_fill_slippage_usdt"], "f")
     user_summaries = sorted(per_user.values(), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
@@ -2872,7 +2878,7 @@ def get_trading_bot_diagnostics(
             "entry_rejections": sum(int(count) for event_type, count in event_counts if event_type == "paper_entry_rejected"),
             "gross_realized_pnl_usdt": format(gross_realized_pnl_total, "f"),
             "session_realized_pnl_usdt": format(sum((_diagnostic_decimal(row.realized_pnl) for row in sessions), Decimal("0")), "f"),
-            "net_realized_pnl_usdt": format(sum((_diagnostic_decimal(row.realized_pnl) for row in sessions), Decimal("0")), "f"),
+            "net_realized_pnl_usdt": format(net_realized_pnl_total, "f"),
             "session_unrealized_pnl_usdt": format(sum((_diagnostic_decimal(row.unrealized_pnl) for row in sessions), Decimal("0")), "f"),
             "net_unrealized_pnl_usdt": format(sum((_diagnostic_decimal(row.unrealized_pnl) for row in sessions), Decimal("0")), "f"),
             "simulated_fill_fees_usdt": format(simulated_fill_fees_total, "f"),
