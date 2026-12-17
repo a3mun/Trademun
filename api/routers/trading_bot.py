@@ -1085,6 +1085,8 @@ def get_active_margin_positions(
             ):
                 if key in row:
                     row[key] = _safe_wallet_value(row[key])
+            row["source"] = "nobitex_external"
+            row["attributed_to_trademun"] = False
             normalized.append(row)
         mark_nobitex_verified(session, user_id=user.id)
     except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
