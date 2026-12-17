@@ -727,6 +727,11 @@ def test_auto_worker_continues_after_candidate_direction_changes(auto_db, monkey
         "paper_candidate_direction_changed:expected=long:actual=short"
     ]
     assert payload["analysis_profile"] == "aggressive"
+    assert payload["ranked_direction_counts"] == {
+        "long": 1,
+        "short": 1,
+        "other": 0,
+    }
     assert payload["candidate_direction_counts"] == {
         "long": 1,
         "short": 1,

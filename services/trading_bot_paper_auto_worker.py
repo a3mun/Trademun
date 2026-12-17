@@ -414,6 +414,11 @@ def process_paper_auto_entries(
             session_duplicate = False
             blocked_reasons: list[str] = []
             attempted_candidates: list[dict[str, Any]] = []
+            ranked_direction_counts = {
+                "long": sum(1 for item in ranked if str(item.get("direction") or "").lower() == "long"),
+                "short": sum(1 for item in ranked if str(item.get("direction") or "").lower() == "short"),
+                "other": sum(1 for item in ranked if str(item.get("direction") or "").lower() not in {"long", "short"}),
+            }
             candidate_direction_counts = {
                 "long": sum(1 for item in candidates if str(item.get("direction") or "").lower() == "long"),
                 "short": sum(1 for item in candidates if str(item.get("direction") or "").lower() == "short"),
@@ -428,7 +433,7 @@ def process_paper_auto_entries(
                     "screening_score": item.get("screening_score"),
                     "risk_profile": str(item.get("risk_profile") or profile)[:16],
                 }
-                for item in candidates[:5]
+                for item in ranked[:5]
             ]
             error_code = ""
             analysis_errors = analysis_errors_by_profile.get(profile, [])
@@ -523,6 +528,8 @@ def process_paper_auto_entries(
                         "candidate_count": len(candidates),
                         "screenable_count": len(ranked),
                         "analysis_profile": profile,
+                        "direction_filter": selected_direction,
+                        "ranked_direction_counts": ranked_direction_counts,
                         "candidate_direction_counts": candidate_direction_counts,
                         "candidate_preview": candidate_preview,
                         "attempted_candidates": attempted_candidates,
