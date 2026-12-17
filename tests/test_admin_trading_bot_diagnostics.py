@@ -88,6 +88,9 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["summary"]["active_sessions"] == 1
     assert report["summary"]["open_positions"] == 1
     assert report["summary"]["worker_errors"] == 1
+    assert report["user_summaries"][0]["user_id"] == admin.id
+    assert report["user_summaries"][0]["worker_errors"] == 1
+    assert report["user_summaries"][0]["open_positions"] == 1
     assert report["sessions"][0]["config"]["risk_settings"]["max_daily_trades"] == 10
     assert report["events"][0]["payload"]["error_code"] == "market_candle_unavailable"
     assert "api_key" not in report["events"][0]["payload"]
