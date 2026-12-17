@@ -389,6 +389,8 @@ def create_internal_wallet_transfer(
         raise HTTPException(status_code=422, detail="invalid_transfer_amount") from None
     if not amount.is_finite() or amount <= 0:
         raise HTTPException(status_code=422, detail="invalid_transfer_amount")
+    if normalized_currency == "rls" and amount != amount.to_integral_value():
+        raise HTTPException(status_code=422, detail="rial_transfer_amount_must_be_integer")
     normalized_amount = format(amount.normalize(), "f")
 
     existing = session.exec(
