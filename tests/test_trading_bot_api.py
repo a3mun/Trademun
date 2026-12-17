@@ -1502,7 +1502,10 @@ def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(
 
 
 def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(monkeypatch):
-    from services import trading_bot_signal_provider
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from services import trading_bot_signal_provider, trading_bot_paper_orderbook
 
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
@@ -1589,7 +1592,11 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
     assert risk["quantity_currency"] == "BTC"
     assert [row["label"] for row in risk["take_profit_estimates"]] == ["TP1", "TP2", "TP3"]
     assert risk["daily_loss_guard_checked"] is False
-    assert risk["order_book_checked"] is False
+    assert risk["order_book_checked"] is True
+    assert risk["entry_depth_checked"] is True
+    assert risk["exit_depth_checked"] is False
+    assert risk["entry_average_fill_price"] == "100.1"
+    assert risk["entry_slippage_exceeds_setting"] is True
     assert risk["execution_authorized"] is False
     assert payload["market_daily_position_fee_rate"] == "0.0002"
     assert payload["live_order_submitted"] is False
@@ -1625,6 +1632,26 @@ def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
         }),
     ))
     session.commit()
+    fake_book = SimpleNamespace(
+        mid=Decimal("100"), best_bid=Decimal("99.9"), best_ask=Decimal("100.1"),
+        spread_pct=Decimal("0.2"), observed_at=datetime(2026, 12, 18, tzinfo=timezone.utc),
+    )
+    monkeypatch.setattr(
+        trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook",
+        lambda ticker, depth=20: fake_book,
+    )
+
+    def fake_depth_fill(snapshot, *, side, quantity):
+        return SimpleNamespace(
+            complete=True,
+            filled_quantity=Decimal(str(quantity)),
+            average_price=Decimal("100.1") if side == "buy" else Decimal("99.9"),
+            slippage_pct_vs_mid=Decimal("0.1"),
+            levels_consumed=1,
+        )
+
+    monkeypatch.setattr(trading_bot_paper_orderbook, "simulate_depth_fill", fake_depth_fill)
+
     monkeypatch.setattr(trading_bot_signal_provider, "analyze_bot_symbol", lambda *args, **kwargs: {"candidates": []})
 
     response = client.post(
