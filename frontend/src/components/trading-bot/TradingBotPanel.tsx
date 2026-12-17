@@ -2383,10 +2383,11 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="setup-guide"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="session-setup"] { display: none !important; }
 
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section]:not([data-bot-section="mode-selector"]):not([data-bot-section="account"]):not([data-bot-section="preferences"]) { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section]:not([data-bot-section="mode-selector"]):not([data-bot-section="account"]):not([data-bot-section="preferences"]):not([data-bot-section="settings-save"]) { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="mode-selector"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="account"],
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="preferences"] { display: block !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="preferences"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="general"] [data-bot-section="settings-save"] { display: block !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-tab="demo"] [data-bot-section]:not([data-bot-section="paper-engine"]):not([data-bot-section="risk"]):not([data-bot-section="costs"]):not([data-bot-section="settings-save"]):not([data-bot-section="advanced-settings"]):not([data-bot-section="session-setup"]):not([data-bot-section="paper-session-summary"]):not([data-bot-section="paper-session-controls"]):not([data-bot-section="market-check"]):not([data-bot-section="preferences"]) { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"][data-bot-settings-tab="demo"] [data-bot-section] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"][data-bot-settings-tab="general"] [data-bot-section="preferences"] { display: none !important; }
