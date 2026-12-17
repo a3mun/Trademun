@@ -350,3 +350,23 @@ def test_admin_concurrency_policy_allows_ten_but_regular_policy_stays_at_five():
             initial_equity="1000",
             max_allowed_concurrent_positions=5,
         )
+
+def test_role_specific_daily_entry_caps_are_enforced():
+    with pytest.raises(PaperRiskError, match="daily_trade_limit_out_of_range"):
+        validate_paper_risk_settings(
+            {**BASE, "max_daily_trades": 11},
+            initial_equity="1000",
+            max_allowed_daily_trades=10,
+        )
+    regular = validate_paper_risk_settings(
+        {**BASE, "max_daily_trades": 10},
+        initial_equity="1000",
+        max_allowed_daily_trades=10,
+    )
+    admin = validate_paper_risk_settings(
+        {**BASE, "max_daily_trades": 20},
+        initial_equity="1000",
+        max_allowed_daily_trades=20,
+    )
+    assert regular["max_daily_trades"] == 10
+    assert admin["max_daily_trades"] == 20
