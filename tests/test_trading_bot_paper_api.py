@@ -333,6 +333,24 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     assert initial.json()["preferences"]["symbols"] == [
         "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT"
     ]
+    assert initial.json()["preferences"]["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
+
+    # Existing accounts with the untouched legacy default are migrated to the
+    # current Trademun scanner defaults; custom timeframe selections remain intact.
+    db.refresh(paper)
+    legacy_config = json.loads(paper.config_json)
+    legacy_config["opportunity_preferences"] = {
+        **initial.json()["preferences"],
+        "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+    }
+    paper.config_json = json.dumps(legacy_config)
+    db.add(paper)
+    db.commit()
+    migrated = client.get("/trading-bot/paper/opportunity-preferences")
+    assert migrated.status_code == 200
+    assert migrated.json()["preferences"]["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
+    db.refresh(paper)
+    assert json.loads(paper.config_json)["opportunity_preferences"]["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
 
     saved = client.put(
         "/trading-bot/paper/opportunity-preferences",
