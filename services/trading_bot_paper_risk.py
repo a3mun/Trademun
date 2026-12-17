@@ -53,6 +53,7 @@ def _strict_int(value: Any, field: str, *, minimum: int, maximum: int) -> int:
 def validate_paper_risk_settings(
     settings: dict[str, Any], *, initial_equity: Any, require_risk_acknowledgement: bool = True,
     max_allowed_concurrent_positions: int = 5,
+    max_allowed_daily_trades: int = 20,
 ) -> dict[str, Any]:
     """Normalize user limits and reject values outside product policy."""
     if not isinstance(settings, dict):
@@ -99,7 +100,7 @@ def validate_paper_risk_settings(
         "max_concurrent_positions", minimum=1,
         maximum=max(1, min(int(max_allowed_concurrent_positions), 10)),
     )
-    daily_trades = _strict_int(settings.get("max_daily_trades", 5), "max_daily_trades", minimum=1, maximum=20)
+    daily_trades = _strict_int(settings.get("max_daily_trades", 10), "max_daily_trades", minimum=1, maximum=max(1, min(int(max_allowed_daily_trades), 20)))
     if risk_pct * Decimal(concurrent) > daily_loss_pct:
         raise PaperRiskError("aggregate_open_risk_exceeds_daily_loss_limit")
     risk_disclaimer_accepted = settings.get("risk_disclaimer_accepted", False)
