@@ -145,7 +145,8 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["summary"]["worker_errors"] == 1
     assert report["summary"]["opportunity_scans"] == 1
     assert report["summary"]["gross_realized_pnl_usdt"] == "4.2"
-    assert report["summary"]["net_realized_pnl_usdt"] == "-2"
+    assert report["summary"]["net_realized_pnl_usdt"] == "4"
+    assert report["summary"]["session_realized_pnl_usdt"] == "-2"
     assert report["summary"]["simulated_fill_fees_usdt"] == "0.2"
     assert report["summary"]["simulated_fill_slippage_usdt"] == "0.1"
     assert report["user_summaries"][0]["user_id"] == admin.id
@@ -156,6 +157,7 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["user_summaries"][0]["fills"] == 1
     assert report["user_summaries"][0]["realized_pnl_usdt"] == "-2"
     assert report["user_summaries"][0]["gross_realized_pnl_usdt"] == "4.2"
+    assert report["user_summaries"][0]["net_realized_pnl_usdt"] == "4"
     assert report["user_summaries"][0]["simulated_fill_fees_usdt"] == "0.2"
     assert report["user_summaries"][0]["simulated_fill_slippage_usdt"] == "0.1"
     assert report["user_summaries"][0]["unrealized_pnl_usdt"] == "-3"
