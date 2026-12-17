@@ -494,12 +494,12 @@ def test_position_history_pagination_and_counts_include_all_rows(paper_db):
 
 def test_position_history_uses_numeric_pnl_sort_and_stable_pagination(paper_db):
     paper_session = create_paper_session(
-        paper_db, user_id=303, initial_equity="1000"
+        paper_db, user_id=101, initial_equity="1000"
     )
     now = datetime(2026, 12, 17, tzinfo=timezone.utc)
     paper_db.add_all([
         TradingBotPaperPosition(
-            user_id=303,
+            user_id=101,
             session_id=paper_session.id,
             symbol=f"COIN{index}USDT",
             timeframe="۱۵ دقیقه",
