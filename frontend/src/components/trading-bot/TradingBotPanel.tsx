@@ -33,19 +33,6 @@ type Connection = {
   last_verified_at?: string | null;
 };
 
-type WalletRow = {
-  currency: string;
-  type: "spot" | "margin";
-  active_balance: string | null;
-  blocked_balance: string | null;
-  total_balance: string | null;
-  value_toman: string;
-  unit_label: string;
-  display_active_balance: string | null;
-  display_blocked_balance: string | null;
-  display_total_balance: string | null;
-};
-
 type WalletTotals = { spot: string; margin: string; total: string; valuation_complete: string };
 type WalletTotalsUsdt = { spot_active_usdt: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; total_usdt: string | null; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
 type MarginPositionRow = {
@@ -837,46 +824,7 @@ function displayPnl(value: string | null | undefined, maxFractionDigits = 3): st
   return Number(value) > 0 ? `+${formatted}` : formatted;
 }
 
-function WalletCard({ wallet }: { wallet: WalletRow }) {
-  return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-2.5 sm:p-3">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <span className="font-mono text-sm font-bold uppercase text-white" dir="ltr">
-          {wallet.currency === "RLS" ? "تومان" : wallet.currency}
-        </span>
-        <span className={`rounded-full border px-2 py-1 text-xs font-bold ${wallet.type === "spot" ? "border-sky-400/20 bg-sky-400/10 text-sky-300" : "border-[#d6ad60]/20 bg-[#d6ad60]/10 text-[#e2c17e]"}`}>
-          {wallet.type === "spot" ? "اسپات" : "تعهدی"}
-        </span>
-      </div>
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="min-w-0">
-          <p className="text-xs text-slate-400 sm:text-xs">موجودی آزاد</p>
-          <p className="mt-1 break-all text-xs font-semibold text-white sm:text-xs" dir="ltr">
-            {displayAmount(wallet.display_active_balance ?? wallet.active_balance, wallet.currency === "RLS" ? 0 : 3)}
-          </p>
-        </div>
-        <div className="min-w-0 border-x border-white/[0.07] px-1">
-          <p className="text-xs text-slate-400 sm:text-xs">مسدود</p>
-          <p className="mt-1 break-all text-xs font-semibold text-slate-300 sm:text-xs" dir="ltr">
-            {displayAmount(wallet.display_blocked_balance ?? wallet.blocked_balance, wallet.currency === "RLS" ? 0 : 3)}
-          </p>
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs text-slate-400 sm:text-xs">کل موجودی</p>
-          <p className="mt-1 break-all text-xs font-semibold text-[#e2c17e] sm:text-xs" dir="ltr">
-            {displayAmount(wallet.display_total_balance ?? wallet.total_balance, wallet.currency === "RLS" ? 0 : 3)}
-          </p>
-        </div>
-      </div>
-      <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2">
-        <span className="text-xs text-slate-400">ارزش تقریبی به تومان</span>
-        <span className="text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(wallet.value_toman, 0)} تومان</span>
-      </div>
-    </div>
-  );
-}
-
-export function TradingBotPanel() {
+function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
   const [settingsSubtab, setSettingsSubtab] = useState<"general" | "demo" | "main">("general");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
@@ -888,7 +836,6 @@ export function TradingBotPanel() {
   }, [activeBotView, settingsSubtab, reportsSubtab, guideSubtab]);
 
   const [connection, setConnection] = useState<Connection | null>(null);
-  const [wallets, setWallets] = useState<WalletRow[]>([]);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
   const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
   const [walletSnapshotAt, setWalletSnapshotAt] = useState<string | null>(null);
@@ -1125,7 +1072,6 @@ export function TradingBotPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setWallets(Array.isArray(payload.wallets) ? payload.wallets : []);
       setWalletTotals(payload.wallet_totals_toman && typeof payload.wallet_totals_toman === "object" ? payload.wallet_totals_toman as WalletTotals : null);
       setWalletTotalsUsdt(payload.wallet_totals_usdt && typeof payload.wallet_totals_usdt === "object" ? payload.wallet_totals_usdt as WalletTotalsUsdt : null);
       setWalletSnapshotAt(typeof payload.fetched_at === "string" ? payload.fetched_at : null);
@@ -1946,7 +1892,6 @@ export function TradingBotPanel() {
         void loadWallets();
         void loadPositions();
       } else {
-        setWallets([]);
         setWalletTotals(null);
         setWalletTotalsUsdt(null);
         setWalletSnapshotAt(null);
@@ -2101,7 +2046,6 @@ export function TradingBotPanel() {
       void loadWallets();
       void loadPositions();
       setPublicKey("");
-      setWallets([]);
       setWalletTotals(null);
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
@@ -2150,11 +2094,6 @@ export function TradingBotPanel() {
     if (!token) return;
     setConfirmation({ title: "قطع اتصال نوبیتکس", description: "اتصال حساب قطع و کلید ذخیره‌شده در تریدمون از رکورد فعال حذف می‌شود. حساب دمو و سوابق آن حذف نمی‌شوند.", confirmLabel: "قطع اتصال", onConfirm: async () => { setConfirmation(null); await performDisconnect(); } });
   };
-
-  const groupedWallets = useMemo(() => ({
-    spot: wallets.filter((wallet) => wallet.type === "spot"),
-    margin: wallets.filter((wallet) => wallet.type === "margin"),
-  }), [wallets]);
 
   const dashboardOpenPaperPositions = paperPositions.filter((item) => item.status === "open");
   const displayedPaperPositions = activeBotView === "reports"
@@ -3099,68 +3038,6 @@ export function TradingBotPanel() {
           </div>
           <div className="p-3"><NobitexOpportunityPreferences sessionId={paperSession?.status === "active" ? paperSession.id : null} onRegisterSave={registerOpportunitySave} /></div>
         </section>
-        <div data-bot-section="wallets" className="rounded-2xl border border-white/[0.12] bg-[#142232] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.16)] sm:p-5">
-          <div className="mb-3 flex items-center gap-2">
-            <Wallet className="h-4 w-4 text-[#d6ad60]" />
-            <h3 id="bot-wallets" className="text-sm font-bold text-white">موجودی کیف‌پول‌ها</h3>
-          </div>
-          {connection?.connected && walletTotals && (
-            <div className="mb-4 grid grid-cols-3 gap-2">
-              {([
-                { key: "total", label: "ارزش کل" },
-                { key: "spot", label: "اسپات" },
-                { key: "margin", label: "تعهدی" },
-              ] as const).map((item) => (
-                <div key={item.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#182a3b] p-2.5 text-center">
-                  <p className="text-[11px] text-slate-400">{item.label}</p>
-                  <p className="mt-1 break-all text-xs font-black text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key], 0)}</p>
-                  <p className="text-[11px] text-slate-400">تومان</p>
-                </div>
-              ))}
-            </div>
-          )}
-          
-          {connection?.connected && walletTotals?.valuation_complete === "false" && (
-            <p className="mb-3 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[11px] leading-5 text-amber-200">
-              قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.
-            </p>
-          )}
-          {!connection?.connected ? (
-            <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#182a3b] px-4 text-center">
-              <CircleHelp className="mb-2 h-6 w-6 text-slate-400" />
-              <p className="text-xs text-slate-400">برای مشاهده موجودی، ابتدا حساب نوبیتکس را متصل کنید.</p>
-            </div>
-          ) : walletLoading && wallets.length === 0 ? (
-            <div className="flex min-h-40 items-center justify-center">
-              <Loader2 className="h-5 w-5 animate-spin text-[#d6ad60]" />
-            </div>
-          ) : wallets.length === 0 ? (
-            <div className="flex min-h-40 items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#182a3b] px-4 text-center text-xs text-slate-400">
-              دارایی با ارزش بیش از 1,000 تومان برای نمایش وجود ندارد.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {(["spot", "margin"] as const).map((type) => {
-                const rows = groupedWallets[type];
-                return (
-                  <div key={type}>
-                    <div className="mb-2 flex items-center justify-between">
-                      <h4 className="text-xs font-bold text-slate-300">{type === "spot" ? "کیف‌پول اسپات" : "کیف‌پول تعهدی"}</h4>
-                      <span className="text-[11px] text-slate-400">{rows.length} ارز</span>
-                    </div>
-                    {rows.length ? (
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {rows.map((wallet) => <WalletCard key={`${wallet.type}-${wallet.currency}`} wallet={wallet} />)}
-                      </div>
-                    ) : (
-                      <p className="rounded-lg bg-[#182a3b] p-3 text-xs text-slate-400">موردی در این کیف‌پول برنگشت.</p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
       </div>
 
       <div data-bot-section="paper-engine" className="rounded-2xl border border-[#d6ad60]/20 bg-[#142232] p-4 sm:p-5">
