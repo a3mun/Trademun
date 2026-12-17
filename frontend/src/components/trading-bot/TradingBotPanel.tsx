@@ -525,8 +525,6 @@ function errorText(detail: unknown): string {
     invalid_permissions: "مجوز انتخاب‌شده معتبر نیست.",
     read_permission_required: "کلید API باید مجوز فقط‌خواندنی READ داشته باشد.",
     unsupported_permission_requested: "یکی از مجوزهای انتخاب‌شده پشتیبانی نمی‌شود؛ مجوزها را مطابق فهرست نوبیتکس انتخاب کنید.",
-    unsupported_internal_transfer_currency: "انتقال خودکار فقط برای تتر (USDT) پشتیبانی می‌شود. اگر نوبیتکس انتقال را نپذیرد، آن را مستقیماً در سایت نوبیتکس انجام دهید.",
-    nobitex_api_key_permission_denied: "نوبیتکس انتقال را نپذیرفت. دسترسی کلید را در پنل صرافی بررسی کنید؛ اگر انتقال همچنان ممکن نبود، تتر را مستقیماً از سایت نوبیتکس جابه‌جا کنید. مجوز برداشت را فعال نکنید.",
     nobitex_user_inactive: "حساب نوبیتکس غیرفعال است یا دسترسی آن محدود شده است.",
     nobitex_authentication_failed: "احراز هویت API Key در نوبیتکس ناموفق بود؛ کلید و زمان سیستم را بررسی کنید.",
     credential_encryption_not_configured: "رمزنگاری امن در سرور هنوز پیکربندی نشده است.",
@@ -2149,7 +2147,6 @@ export function TradingBotPanel() {
       setWalletSnapshotAt(null);
       setPositions([]);
       setMarginMarkets([]);
-      void loadTransferHistory(false);
       setPrivateKey("");
       setPublicKey("");
       setNotice("اتصال قطع شد و اطلاعات کلید از رکورد فعال پاک شد.");
@@ -2169,10 +2166,6 @@ export function TradingBotPanel() {
     spot: wallets.filter((wallet) => wallet.type === "spot"),
     margin: wallets.filter((wallet) => wallet.type === "margin"),
   }), [wallets]);
-
-  const availableUsdtBalance = groupedWallets[transferSource].some(
-    (wallet) => wallet.currency.toLowerCase() === "usdt" && Number(wallet.active_balance || 0) > 0
-  );
 
   const dashboardOpenPaperPositions = paperPositions.filter((item) => item.status === "open");
   const displayedPaperPositions = activeBotView === "reports"
@@ -2872,13 +2865,11 @@ export function TradingBotPanel() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="خلاصه موجودی حساب نوبیتکس">
             {[
-              { label: "ارزش دارایی فعال", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
-              { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt, suffix: "USDT" },
-              { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt, suffix: "USDT" },
-              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "" },
-              { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), suffix: "USDT" },
+              { label: "ارزش کل دارایی فعال", value: walletTotalsUsdt?.total_active_usdt, suffix: "USDT" },
+              { label: "موجودی کیف‌پول تعهدی", value: walletTotalsUsdt?.margin_active_usdt, suffix: "USDT" },
+              { label: "موقعیت‌های باز نوبیتکس", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), suffix: "موقعیت" },
             ].map((item) => (
               <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5">
                 <p className="truncate text-[10px] text-slate-400">{item.label}</p>
@@ -2889,6 +2880,7 @@ export function TradingBotPanel() {
               </div>
             ))}
           </div>
+          <p className="mt-1 text-[10px] leading-5 text-slate-500">سود و زیان موقعیت‌های دستی در عملکرد ربات محاسبه نمی‌شود.</p>
 
           <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -2993,9 +2985,9 @@ export function TradingBotPanel() {
               <Button type="button" disabled className="mt-2 h-9 w-full cursor-not-allowed bg-white/[0.06] text-[10px] text-slate-500">ثبت سفارش آزمایشی · غیرفعال</Button>
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-              <h4 className="text-xs font-bold text-white">انتقال داخلی کیف‌پول</h4>
-              <p className="mt-2 text-[10px] leading-5 text-slate-400">{transferEnabled ? "انتقال داخلی بین کیف‌پول‌های خود حساب از بخش کیف‌پول‌ها در دسترس است؛ مجوز واقعی کلید در نوبیتکس بررسی می‌شود." : "انتقال داخلی در تنظیمات سرور غیرفعال است."}</p>
-              <Button type="button" variant="outline" onClick={() => setActiveBotView("dashboard")} className="mt-2 h-9 w-full border-white/10 text-[10px] text-slate-200">رفتن به کیف‌پول‌ها</Button>
+              <h4 className="text-xs font-bold text-white">آماده‌سازی کیف‌پول تعهدی</h4>
+              <p className="mt-2 text-[10px] leading-5 text-slate-400">پیش از استفاده از معاملات تعهدی، موجودی موردنیاز را شخصاً در پنل نوبیتکس به کیف‌پول تعهدی منتقل کنید. تریدمون هیچ جابه‌جایی بین کیف‌پول‌ها انجام نمی‌دهد.</p>
+              <a href="https://nobitex.ir" target="_blank" rel="noreferrer" className="mt-2 inline-flex h-9 items-center rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-200">ورود به پنل نوبیتکس</a>
             </div>
           </div>
           <p className="text-[10px] leading-5 text-slate-500">نمایش موجودی و موقعیت‌ها فقط‌خواندنی است. سفارش واقعی، بستن موقعیت از طریق ربات و برداشت تا تکمیل آزمون مستقل غیرفعال می‌ماند.</p>
@@ -3113,8 +3105,7 @@ export function TradingBotPanel() {
                   <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
                 </div>
                 <p>برای مشاهده حساب، <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. برای سفارش‌های اصلی پس از تکمیل و فعال‌سازی مسیر تأیید دستی، <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> نیاز خواهد بود. <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> برای ربات لازم نیست و برداشت وجه پشتیبانی نمی‌شود.</p>
-                <p className="mt-1">در فهرست مجوزهای فعلی پنل شما، مجوز جداگانه‌ای با نام WALLET_TRANSFER نمایش داده نمی‌شود؛ بنابراین آن را شرط قطعی نمی‌دانیم و TRADE را هم معادل قطعی آن فرض نمی‌کنیم. درخواست انتقال داخلی به نوبیتکس ارسال می‌شود و پاسخ خود صرافی مشخص می‌کند کلید شما مجاز است یا خیر. برای رفع خطای انتقال، WITHDRAW را فعال نکنید.</p>
-                <p className="mt-1">انتقال خودکار این نسخه فقط برای تتر (USDT) بین کیف‌پول اسپات و تعهدی خودتان فعال است. انتقال و سفارش‌گذاری دو عملیات جدا هستند و انتقال نیاز به تأیید صرافی دارد.</p>
+                <p className="mt-1">برای استفاده از معاملات تعهدی، موجودی موردنیاز را خودتان در پنل نوبیتکس به کیف‌پول تعهدی منتقل کنید. این جابه‌جایی خارج از تریدمون انجام می‌شود و ربات به مجوز انتقال یا برداشت نیاز ندارد.</p>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
               </div>
               
