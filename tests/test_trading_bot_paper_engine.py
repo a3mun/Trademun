@@ -105,6 +105,21 @@ def test_exit_fill_fee_does_not_duplicate_entry_fee_in_fill_ledger():
     assert result.position.realized_fees == Decimal("1.05")
 
 
+def test_fee_rate_013_percent_is_charged_once_per_side_and_net_pnl_is_correct():
+    opened, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="90",
+        take_profits=[("120", "1")], fee_rate="0.0013",
+    )
+    result = update_paper_position(
+        opened, candle_high="110", candle_low="110", mark_price="110",
+        fee_rate="0.0013", force_close=True,
+    )
+    assert entry_fill.fee == Decimal("0.1300")
+    assert result.fills[0].fee == Decimal("0.1430")
+    assert result.position.realized_fees == Decimal("0.2730")
+    assert result.net_realized_pnl == Decimal("9.7270")
+
+
 def test_open_position_equity_includes_unallocated_entry_fee():
     opened, entry_fill = open_paper_position(
         side="long", entry_price="100", quantity="2", stop_loss="95",
