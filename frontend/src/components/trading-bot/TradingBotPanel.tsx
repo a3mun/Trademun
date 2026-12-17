@@ -650,6 +650,32 @@ function displayPnlPercent(pnl: string | null | undefined, margin: string | null
   return `${percent > 0 ? "+" : ""}${percent.toFixed(2)}٪`;
 }
 
+function getPriceLevelProgress(
+  side: string,
+  entryValue: string | null | undefined,
+  markValue: string | null | undefined,
+  levelValue: string | null | undefined,
+  kind: "target" | "stop",
+): number | null {
+  const entry = Number(entryValue);
+  const mark = Number(markValue);
+  const level = Number(levelValue);
+  if (![entry, mark, level].every(Number.isFinite) || entry <= 0 || mark <= 0 || level <= 0) return null;
+  const normalizedSide = String(side).toLowerCase();
+  if (normalizedSide !== "long" && normalizedSide !== "short") return null;
+  let span = 0;
+  let moved = 0;
+  if (kind === "target") {
+    span = normalizedSide === "long" ? level - entry : entry - level;
+    moved = normalizedSide === "long" ? mark - entry : entry - mark;
+  } else {
+    span = normalizedSide === "long" ? entry - level : level - entry;
+    moved = normalizedSide === "long" ? entry - mark : mark - entry;
+  }
+  if (span <= 0) return null;
+  return Math.max(0, Math.min(100, (moved / span) * 100));
+}
+
 function pnlToneClass(value: string | null | undefined): string {
   const amount = Number(value);
   if (!Number.isFinite(amount) || amount === 0) return "text-slate-200";
@@ -2587,7 +2613,7 @@ export function TradingBotPanel() {
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
                       </div>
-                      <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} {String(item.dstCurrency || "").toUpperCase()} <span className="mr-1 text-[10px] font-medium text-slate-400">{item.unrealizedPNLPercent ? `(${displayPnl(item.unrealizedPNLPercent, 2)}%)` : ""}</span></p>
+                      <p className={`mt-2 font-mono text-xs font-bold ${pnlToneClass(item.unrealizedPNL)}`} dir="ltr">P/L {displayPnl(item.unrealizedPNL, 4)} {String(item.dstCurrency || "").toUpperCase()} <span className="mr-1 text-[10px] font-medium text-slate-400">{item.unrealizedPNLPercent != null && item.unrealizedPNLPercent !== "" ? `(${displayPnl(item.unrealizedPNLPercent, 2)}%)` : item.collateral ? `(${displayPnlPercent(item.unrealizedPNL, item.collateral)})` : ""}</span></p>
                       <details className="mt-2 rounded-lg border border-white/[0.06] px-2.5 py-2">
                         <summary className="cursor-pointer text-[10px] text-slate-400">زمان و هزینه تمدید</summary>
                         <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-slate-400">
@@ -3089,7 +3115,7 @@ export function TradingBotPanel() {
                   </span>
                 </label>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] text-slate-400">{paperRiskDraftDirty ? "تغییرات ذخیره نشده‌اند." : "ریسک هر معامله 0.1 تا 2٪ · زیان روزانه 0.5 تا 10٪ · حساب عادی حداکثر 5 و حساب مدیر حداکثر 10 موقعیت هم‌زمان · حداکثر 20 ورود روزانه؛ بستن موقعیت از سهمیه ورود کم نمی‌کند. مجموع بودجه ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود."}</p><span className="text-[11px] text-slate-400">ذخیره از دکمه «ذخیره همه تنظیمات»</span></div>
-                {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-xs"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">حجم اسمی موقعیت: <b className="font-mono tabular-nums text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">مارجین واقعی پیشنهادی: <b className="font-mono tabular-nums text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">زیان احتمالی تا حد ضرر: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div></div>}
+                {paperRiskPreview && <div className="mt-3 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] p-2 text-xs"><p className="font-bold text-sky-200">پیش‌نمایش حجم · بدون ثبت معامله</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><span className="text-slate-400">حجم اسمی موقعیت: <b className="font-mono tabular-nums text-white" dir="ltr">{displayAmount(paperRiskPreview.data.notional_usdt, 3)} USDT</b></span><span className="text-slate-400">مارجین واقعی پیشنهادی: <b className="font-mono tabular-nums text-white" dir="ltr">{displayAmount(paperRiskPreview.data.margin_required_usdt, 3)} USDT</b></span><span className="text-slate-400">زیان خالص تا حد ضرر با هزینه‌ها: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_stop_loss_usdt, 3)} USDT</b></span><span className="text-slate-400">مقدار دارایی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.quantity, 6)}</b></span></div><div className="mt-2 grid grid-cols-2 gap-2 border-t border-sky-400/10 pt-2 sm:grid-cols-4"><span className="text-slate-400">کارمزد ورود: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_entry_fee_usdt ?? "0", 4)}</b></span><span className="text-slate-400">کارمزد خروج: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_exit_fee_usdt ?? "0", 4)}</b></span><span className="text-slate-400">مجموع هزینه تخمینی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.estimated_total_cost_usdt ?? "0", 4)}</b></span><span className="text-slate-400">درصد بودجه ریسک مصرفی: <b className="font-mono text-white" dir="ltr">{displayAmount(paperRiskPreview.data.risk_budget_utilization_pct ?? "0", 2)}%</b></span></div><p className="mt-2 text-[10px] leading-5 text-slate-400">این برآورد شامل کارمزد هر دو سمت و لغزش فرضی ورود و خروج است؛ عمق دفتر سفارش، گردکردن مقدار و هزینه تمدید می‌تواند نتیجه واقعی را تغییر دهد.</p></div>}
               </div>
             <div data-bot-section="costs" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3370,6 +3396,32 @@ export function TradingBotPanel() {
                           </div>
                         </div>
                       </div>
+                      {item.status === "open" && item.live_mark_price && (
+                        <div className="mt-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-slate-300">پیشرفت قیمت به اهداف و حد ضرر</span>
+                            <span className="text-[10px] text-slate-500">بر اساس قیمت زنده</span>
+                          </div>
+                          <div className="space-y-2.5">
+                            {(item.take_profits ?? []).map((target, index) => {
+                              const progress = getPriceLevelProgress(item.side, item.entry_price, item.live_mark_price, target, "target");
+                              return (
+                                <div key={`tp-${index}`}>
+                                  <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
+                                    <span className="text-slate-400">هدف {index + 1} · {displayAmount(target, 5)}</span>
+                                    <b className="font-mono text-emerald-300" dir="ltr">{progress == null ? "—" : `${progress.toFixed(1)}%`}</b>
+                                  </div>
+                                  <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]"><div className="h-full rounded-full bg-emerald-400 transition-[width]" style={{ width: `${progress ?? 0}%` }} /></div>
+                                </div>
+                              );
+                            })}
+                            {item.stop_loss && (() => {
+                              const progress = getPriceLevelProgress(item.side, item.entry_price, item.live_mark_price, item.stop_loss, "stop");
+                              return <div><div className="mb-1 flex items-center justify-between gap-2 text-[10px]"><span className="text-slate-400">نزدیکی به حد ضرر · {displayAmount(item.stop_loss, 5)}</span><b className="font-mono text-rose-300" dir="ltr">{progress == null ? "—" : `${progress.toFixed(1)}%`}</b></div><div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]"><div className="h-full rounded-full bg-rose-400 transition-[width]" style={{ width: `${progress ?? 0}%` }} /></div></div>;
+                            })()}
+                          </div>
+                        </div>
+                      )}
                       <details className="mt-2 rounded-lg border border-white/[0.05] bg-white/[0.015] px-3 py-2">
                         <summary className="cursor-pointer text-[11px] font-medium text-slate-400">جزئیات موقعیت و هزینه‌ها</summary>
                         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
