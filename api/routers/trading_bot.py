@@ -24,7 +24,7 @@ from api.config import settings
 from api.database import get_session
 from api.deps import rate_limit, rate_limit_for, require_admin
 from api.models import User, TradingBotMainSettings
-from services.nobitex_api_key_client import NobitexApiKeyError, NobitexTransferOutcomeUnknown
+from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
 from services.nobitex_margin_market_catalog import (
     NobitexMarketDataError,
@@ -148,16 +148,6 @@ class NobitexConnectionRequest(BaseModel):
     public_key: str = Field(min_length=4, max_length=512)
     private_key: SecretStr
     permissions: list[str] = Field(default_factory=lambda: ["READ"], max_length=8)
-
-
-class NobitexWalletTransferRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    currency: str = Field(default="usdt", min_length=2, max_length=16, pattern=r"^[A-Za-z0-9]+$")
-    amount: str = Field(min_length=1, max_length=48, pattern=r"^\d{1,16}(\.\d{1,8})?$")
-    source_wallet: Literal["spot", "margin"]
-    destination_wallet: Literal["spot", "margin"]
-    idempotency_key: str = Field(min_length=16, max_length=128)
 
 
 def _safe_wallet_value(value: Any) -> str | None:
@@ -1072,40 +1062,6 @@ def get_active_margin_positions(
         "positions": normalized,
         "has_next": bool(payload.get("hasNext", False)),
         "execution_authorized": False,
-    }
-
-
-@router.get("/account/transfers")
-def get_wallet_transfer_history(
-    request: Request,
-    user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
-):
-    """Return only this user's internal spot/margin transfer audit records."""
-    rate_limit_for(request, "trading_bot_transfer_history_ip", limit=12, window_sec=3600)
-    rate_limit(f"trading_bot_transfer_history_user:{user.id}", limit=6, window_sec=60)
-    rows = session.exec(
-        _select(TradingBotWalletTransfer)
-        .where(TradingBotWalletTransfer.user_id == user.id)
-        .order_by(TradingBotWalletTransfer.id.desc())
-        .limit(50)
-    ).all()
-    return {
-        "ok": True,
-        "enabled": settings.TRADING_BOT_INTERNAL_TRANSFERS_ENABLED is True,
-        "transfers": [{
-            "id": row.id,
-            "currency": row.currency.upper(),
-            "amount": row.amount,
-            "source_wallet": row.source_wallet,
-            "destination_wallet": row.destination_wallet,
-            "status": row.status,
-            "error_code": row.error_code,
-            "exchange_transfer_id": row.exchange_transfer_id,
-            "reconciled": row.reconciled,
-            "created_at": row.created_at.isoformat() if row.created_at else None,
-            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
-        } for row in rows],
     }
 
 
