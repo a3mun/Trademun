@@ -1295,6 +1295,7 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
         lambda catalog: [{
             "symbol": "BTCUSDT",
             "ticker": "BTC-USD",
+            "market_active": True,
             "buy_enabled": True,
             "sell_enabled": True,
             "max_leverage": "3",
@@ -1370,6 +1371,7 @@ def test_main_account_preflight_uses_fresh_read_only_exchange_data(monkeypatch):
         lambda catalog: [{
             "symbol": "BTCUSDT",
             "ticker": "BTC-USD",
+            "market_active": True,
             "buy_enabled": True,
             "sell_enabled": True,
             "max_leverage": "3",
@@ -1452,6 +1454,7 @@ def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(
         "available_nobitex_margin_symbols",
         lambda catalog: [{
             "symbol": "BTCUSDT", "ticker": "BTC-USD",
+            "market_active": True,
             "buy_enabled": True, "sell_enabled": True, "max_leverage": "3",
         }],
     )
