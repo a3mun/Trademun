@@ -156,6 +156,34 @@ def test_background_scanner_persists_scan_and_deduplicates_signal_events(scanner
     assert all(event.position_id is None for event in events)
 
 
+
+def test_background_scanner_counts_long_and_short_candidates_separately(scanner_db, monkeypatch):
+    _mock_analysis(monkeypatch)
+    import services.trading_bot_background_scanner as scanner
+
+    short_candidate = {**_candidate(), "direction": "short", "analysis_fingerprint": "stable-btc-15m-short"}
+    monkeypatch.setattr(scanner, "analyze_bot_symbol", lambda *args, **kwargs: {
+        "candidates": [_candidate(), short_candidate],
+        "rejected": [],
+        "execution_authorized": False,
+    })
+    scanner_db.add(_session(771))
+    scanner_db.commit()
+
+    stats = process_background_opportunity_scans(
+        scanner_db, now=datetime(2026, 12, 13, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["candidates"] == 2
+    scan = scanner_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == 771,
+            TradingBotPaperEvent.event_type == "opportunity_scan",
+        )
+    ).one()
+    payload = json.loads(scan.payload_json)
+    assert payload["ranked_direction_counts"] == {"long": 1, "short": 1, "other": 0}
+
 def test_background_scanner_is_tenant_scoped_and_batch_bounded(scanner_db, monkeypatch):
     _mock_analysis(monkeypatch)
     for user_id in (771, 772):
