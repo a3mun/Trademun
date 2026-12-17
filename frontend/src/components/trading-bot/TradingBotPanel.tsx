@@ -53,9 +53,9 @@ type MainTradingSettings = {
   max_margin_per_trade_usdt: string;
   risk_per_trade_pct: string;
   max_daily_loss_pct: string;
-  max_concurrent_positions: number;
-  max_daily_trades: number;
-  max_leverage: number;
+  max_concurrent_positions: number | "";
+  max_daily_trades: number | "";
+  max_leverage: number | "";
   fee_rate: string;
   slippage_rate: string;
   symbols: string[];
@@ -1040,9 +1040,9 @@ export function TradingBotPanel() {
           max_margin_per_trade_usdt: mainSettingsDraft.max_margin_per_trade_usdt,
           risk_per_trade_pct: mainSettingsDraft.risk_per_trade_pct,
           max_daily_loss_pct: mainSettingsDraft.max_daily_loss_pct,
-          max_concurrent_positions: mainSettingsDraft.max_concurrent_positions,
-          max_daily_trades: mainSettingsDraft.max_daily_trades,
-          max_leverage: mainSettingsDraft.max_leverage,
+          max_concurrent_positions: Number(mainSettingsDraft.max_concurrent_positions),
+          max_daily_trades: Number(mainSettingsDraft.max_daily_trades),
+          max_leverage: Number(mainSettingsDraft.max_leverage),
           fee_rate: percentToRate(mainSettingsDraft.fee_rate),
           slippage_rate: percentToRate(mainSettingsDraft.slippage_rate),
           symbols: mainSettingsDraft.symbols,
@@ -2601,11 +2601,11 @@ export function TradingBotPanel() {
               </> : <p className="mt-2 text-[10px] leading-5 text-slate-400">این مبلغ فقط سقف سرمایه مورد استفاده در محاسبات ریسک است و از کیف‌پول شما برداشت یا منتقل نمی‌شود.</p>}
             </div>
             <label className="text-xs text-slate-400">حداکثر مارجین هر موقعیت (USDT)<Input value={mainSettingsDraft.max_margin_per_trade_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۱۰)<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_leverage)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,""); if(raw) setMainSettingsDraft(v => v ? ({...v, max_leverage:Math.min(10,Math.max(1,Number(raw)))}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۱۰)<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_leverage)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_leverage:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value.replace(/^0+(?=\d)/, "")}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/><span className="mt-1 block text-[10px] leading-5 text-slate-500">بین 0.1 تا 10 درصد؛ ریسک چند موقعیت هم‌زمان در مجموع نباید از حد زیان روزانه بیشتر شود. این عدد درصد سرمایه در معرض زیان تا حد ضرر است، نه درصد مارجین.</span></label>
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="number" min={1} max={paperMaxConcurrentPositionsLimit} value={mainSettingsDraft.max_concurrent_positions} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر ورود جدید در روز<Input type="number" min={1} max={paperMaxDailyTradesLimit} value={mainSettingsDraft.max_daily_trades} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_trades:Number(e.target.value)}) : v)} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر ورود جدید در روز<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_daily_trades)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_daily_trades:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">کارمزد هر سمت (درصد)<Input value={mainSettingsDraft.fee_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">اختلاف احتمالی قیمت هر سمت (درصد)<Input value={mainSettingsDraft.slippage_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
           </div>
@@ -2621,7 +2621,7 @@ export function TradingBotPanel() {
                 const query = mainSymbolSearch.trim().toUpperCase();
                 const searched = eligible.filter((market) => !MAIN_DEFAULT_SYMBOLS.includes(market.symbol as typeof MAIN_DEFAULT_SYMBOLS[number]) && query && (market.symbol.includes(query) || market.ticker.toUpperCase().includes(query))).slice(0, 20);
                 const customSelected = mainSettingsDraft.symbols.filter((symbol) => !MAIN_DEFAULT_SYMBOLS.includes(symbol as typeof MAIN_DEFAULT_SYMBOLS[number]));
-                const toggle = (symbol: string, checked: boolean) => setMainSettingsDraft(v => v ? ({...v, symbols: checked ? (v.symbols.includes(symbol) ? v.symbols : [...v.symbols, symbol]) : v.symbols.filter((item) => item !== symbol)}) : v);
+                const toggle = (symbol: string, checked: boolean) => setMainSettingsDraft(v => v ? ({...v, symbols: checked ? (v.symbols.includes(symbol) || v.symbols.length >= 30 ? v.symbols : [...v.symbols, symbol]) : v.symbols.filter((item) => item !== symbol)}) : v);
                 return <>
                   <p className="mt-2 text-[10px] leading-5 text-slate-400">هفت نماد پرکاربرد همیشه در دسترس‌اند؛ برای نمادهای دیگر جست‌وجو کنید. فقط بازارهای تعهدی فعال و سازگار با جهت انتخاب‌شده قابل انتخاب‌اند.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -2765,6 +2765,11 @@ export function TradingBotPanel() {
             </div>)}
           </div>
           <p className="mt-2 text-[10px] leading-5 text-slate-500">موجودی اسپات و تعهدی جداگانه گزارش می‌شوند؛ جمع کل حاصل جمع هر دو کیف‌پول است. ارزش USDT به کامل‌بودن قیمت‌گذاری دارایی‌ها وابسته است.</p>
+          <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
+            <h4 className="text-xs font-bold text-white">موقعیت‌های منتسب به تریدمون</h4>
+            <p className="mt-2 text-[10px] leading-5 text-slate-400">در نسخه فعلی، ثبت سفارش واقعی تریدمون غیرفعال است؛ بنابراین هیچ موقعیتی را به‌عنوان معامله بازشده توسط ربات گزارش نمی‌کنیم. پس از فعال‌شدن مسیر اجرای واقعی، فقط موقعیت‌هایی با شناسه سفارش و سابقه اجرای قابل تطبیق در این بخش نمایش داده خواهند شد.</p>
+            <div className="mt-2 rounded-lg border border-dashed border-white/10 px-3 py-2 text-[11px] text-slate-500">موقعیت باز تأییدشده توسط تریدمون: 0</div>
+          </div>
           <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h4 className="text-xs font-bold text-white">موقعیت‌های باز ثبت‌شده در نوبیتکس (خارج از تریدمون)</h4>
@@ -2785,7 +2790,7 @@ export function TradingBotPanel() {
                   {sortedMainPositions.map((item) => (
                     <article key={item.id} className="rounded-lg border border-white/[0.07] bg-[#101d2a] p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b>
+                        <span className="flex items-center gap-2"><b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b><span className="rounded bg-slate-500/10 px-2 py-1 text-[9px] text-slate-400">خارجی · نوبیتکس</span></span>
                         <span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "rounded-md bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300" : "rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300"}>{["short", "sell"].includes(String(item.side).toLowerCase()) ? "فروش" : "خرید"}</span>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
@@ -2855,11 +2860,7 @@ export function TradingBotPanel() {
             {positionsHasNext ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-[10px] leading-5 text-amber-200">بیش از 500 موقعیت باز در حساب شناسایی شده است؛ برای کنترل بار API، فعلاً 500 مورد اول نمایش داده می‌شود.</p> : null}
           </div>
 
-          <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-            <h4 className="text-xs font-bold text-white">موقعیت‌های منتسب به تریدمون</h4>
-            <p className="mt-2 text-[10px] leading-5 text-slate-400">در نسخه فعلی، ثبت سفارش واقعی تریدمون غیرفعال است؛ بنابراین هیچ موقعیتی را به‌عنوان معامله بازشده توسط ربات گزارش نمی‌کنیم. پس از فعال‌شدن مسیر اجرای واقعی، فقط موقعیت‌هایی با شناسه سفارش و سابقه اجرای قابل تطبیق در این بخش نمایش داده خواهند شد.</p>
-            <div className="mt-2 rounded-lg border border-dashed border-white/10 px-3 py-2 text-[11px] text-slate-500">موقعیت باز تأییدشده توسط تریدمون: 0</div>
-          </div>
+
                     <div className="mt-3 rounded-xl border border-[#d6ad60]/15 bg-[#0b1822] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><h4 className="text-xs font-bold text-white">فرصت‌های حساب اصلی</h4><p className="mt-1 text-[10px] leading-5 text-slate-400">تحلیل مستقل از دمو؛ این مرحله فقط فرصت‌ها را رتبه‌بندی می‌کند و هنوز سفارش یا پیش‌مجوز معامله‌ای ایجاد نمی‌کند.</p></div>
