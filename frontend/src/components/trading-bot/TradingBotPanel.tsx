@@ -391,6 +391,13 @@ function displayDailyRate(rate: string | null | undefined): string {
   return `${(value * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
 }
 
+function networkAwareError(error: unknown, fallback: string): string {
+  if (error instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(error.message)) {
+    return "ارتباط با سرور تریدمون برقرار نشد؛ وضعیت اتصال نوبیتکس و حساب دمو تغییر نکرده است. چند لحظه بعد دوباره تلاش کنید.";
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
 function errorText(detail: unknown): string {
   const code = typeof detail === "string" ? detail : "";
   const messages: Record<string, string> = {
@@ -822,7 +829,7 @@ export function TradingBotPanel() {
       setWalletSnapshotAt(typeof payload.fetched_at === "string" ? payload.fetched_at : null);
       setAccountValueChange(payload.account_value_change_today && typeof payload.account_value_change_today === "object" ? payload.account_value_change_today as AccountValueChange : null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت موجودی کیف‌پول‌ها انجام نشد.");
+      setError(networkAwareError(err, "دریافت موجودی کیف‌پول‌ها انجام نشد."));
     } finally {
       setWalletLoading(false);
     }
@@ -868,7 +875,7 @@ export function TradingBotPanel() {
       setPositionsHasNext(payload.has_next === true);
     } catch (err) {
       setPositionsLoadError(true);
-      setError(err instanceof Error ? err.message : "دریافت موقعیت‌های باز انجام نشد.");
+      setError(networkAwareError(err, "دریافت موقعیت‌های باز انجام نشد."));
     }
   }, [token, authHeaders]);
 
@@ -932,7 +939,7 @@ export function TradingBotPanel() {
         setPaperRiskPreview(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت وضعیت حساب دمو انجام نشد.");
+      setError(networkAwareError(err, "دریافت وضعیت حساب دمو انجام نشد."));
     } finally {
       if (!silent) setPaperLoading(false);
     }
@@ -1410,7 +1417,7 @@ export function TradingBotPanel() {
         });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت موقعیت‌های دمو انجام نشد.");
+      setError(networkAwareError(err, "دریافت موقعیت‌های دمو انجام نشد."));
     } finally {
       if (!silent) setPaperPositionsLoading(false);
     }
@@ -1660,7 +1667,7 @@ export function TradingBotPanel() {
         void loadTransferHistory(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت وضعیت اتصال انجام نشد.");
+      setError(networkAwareError(err, "دریافت وضعیت اتصال انجام نشد."));
     } finally {
       setLoading(false);
     }
