@@ -62,6 +62,8 @@ def calculate_main_position_risk(
     delegation_limit: Any,
     open_positions: int,
     open_orders: int,
+    entry_slippage_rate: Any | None = None,
+    exit_slippage_rate: Any | None = None,
 ) -> dict[str, Any]:
     """Calculate a risk-capped estimate using fresh account constraints."""
     side = {"long": "buy", "short": "sell"}.get(str(direction).lower())
@@ -115,8 +117,21 @@ def calculate_main_position_risk(
         raise MainTradingRiskError("main_risk_settings_invalid")
 
     fee = _d(settings.get("fee_rate"), "invalid_main_fee_rate")
-    slippage = _d(settings.get("slippage_rate"), "invalid_main_slippage_rate")
-    if fee < ZERO or fee >= ONE or slippage < ZERO or slippage >= ONE:
+    configured_slippage = _d(settings.get("slippage_rate"), "invalid_main_slippage_rate")
+    entry_slippage = _d(
+        configured_slippage if entry_slippage_rate is None else entry_slippage_rate,
+        "invalid_main_entry_slippage_rate",
+    )
+    exit_slippage = _d(
+        configured_slippage if exit_slippage_rate is None else exit_slippage_rate,
+        "invalid_main_exit_slippage_rate",
+    )
+    if (
+        fee < ZERO or fee >= ONE
+        or configured_slippage < ZERO or configured_slippage >= ONE
+        or entry_slippage < ZERO or entry_slippage >= ONE
+        or exit_slippage < ZERO or exit_slippage >= ONE
+    ):
         raise MainTradingRiskError("invalid_execution_cost_assumptions")
 
     # Use only currently free funds as the risk-equity basis. Locked collateral
@@ -128,12 +143,12 @@ def calculate_main_position_risk(
         raise MainTradingRiskError("main_margin_capacity_exhausted")
 
     if str(direction).lower() == "long":
-        entry_fill = entry * (ONE + slippage)
-        stop_fill = stop * (ONE - slippage)
+        entry_fill = entry * (ONE + entry_slippage)
+        stop_fill = stop * (ONE - exit_slippage)
         loss_per_unit = entry_fill - stop_fill
     else:
-        entry_fill = entry * (ONE - slippage)
-        stop_fill = stop * (ONE + slippage)
+        entry_fill = entry * (ONE - entry_slippage)
+        stop_fill = stop * (ONE + exit_slippage)
         loss_per_unit = stop_fill - entry_fill
     entry_fee_per_unit = entry_fill * fee
     stop_exit_fee_per_unit = stop_fill * fee
@@ -163,7 +178,7 @@ def calculate_main_position_risk(
     for label, target in _targets(take_profit_levels, fallback_take_profit):
         if (side == "buy" and target <= entry) or (side == "sell" and target >= entry):
             continue
-        target_exit = target * (ONE - slippage) if side == "buy" else target * (ONE + slippage)
+        target_exit = target * (ONE - exit_slippage) if side == "buy" else target * (ONE + exit_slippage)
         gross_pnl = quantity * (
             target_exit - entry_fill if side == "buy" else entry_fill - target_exit
         )
@@ -212,7 +227,9 @@ def calculate_main_position_risk(
         "estimated_entry_fee_usdt": format(entry_fee, "f"),
         "estimated_stop_exit_fee_usdt": format(stop_exit_fee, "f"),
         "fee_rate_per_side": format(fee, "f"),
-        "slippage_rate_per_side": format(slippage, "f"),
+        "configured_slippage_rate_per_side": format(configured_slippage, "f"),
+        "entry_slippage_rate": format(entry_slippage, "f"),
+        "exit_slippage_rate": format(exit_slippage, "f"),
         "estimated_stop_loss_margin_pct": format(
             stop_loss_total / margin_required * Decimal("100"), "f"
         ),
