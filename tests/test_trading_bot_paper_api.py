@@ -693,15 +693,7 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
 
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", True)
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", True)
-    disconnected = client.put("/trading-bot/paper/auto-entry", json={"active": True})
-    assert disconnected.status_code == 409
-    assert disconnected.json()["detail"] == "nobitex_read_connection_required"
-
-    monkeypatch.setattr(trading_bot, "get_nobitex_credential", lambda *args, **kwargs: object())
-    monkeypatch.setattr(
-        trading_bot, "credential_status",
-        lambda row: {"connected": True, "permissions": ["READ"]},
-    )
+    # Paper-only entries use public market data; a private wallet credential is not required.
     row = db.exec(select(TradingBotPaperSession).where(TradingBotPaperSession.id == paper.id)).first()
     config = json.loads(row.config_json)
     config["paper_kill_switch_active"] = True
