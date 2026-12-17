@@ -48,16 +48,6 @@ type WalletRow = {
 
 type WalletTotals = { spot: string; margin: string; total: string; valuation_complete: string };
 type WalletTotalsUsdt = { spot_active_usdt: string | null; margin_active_usdt: string | null; total_active_usdt: string | null; total_usdt: string | null; margin_usdt_valuation_complete: string; usdt_valuation_complete: string };
-type AccountValueChange = {
-  available: boolean;
-  reason?: string | null;
-  daily_change_toman?: string | null;
-  daily_change_percent?: string | null;
-  baseline_at?: string | null;
-  latest_at?: string | null;
-  is_profit: false;
-};
-
 type MarginPositionRow = {
   id: string; srcCurrency: string; dstCurrency: string; side: string; status: string;
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
@@ -902,7 +892,6 @@ export function TradingBotPanel() {
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
   const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
   const [walletSnapshotAt, setWalletSnapshotAt] = useState<string | null>(null);
-  const [accountValueChange, setAccountValueChange] = useState<AccountValueChange | null>(null);
   const [marginMarkets, setMarginMarkets] = useState<MarginMarketRow[]>([]);
   const [positions, setPositions] = useState<MarginPositionRow[]>([]);
   const [positionsLoaded, setPositionsLoaded] = useState(false);
@@ -1138,7 +1127,6 @@ export function TradingBotPanel() {
       setWalletTotalsUsdt(payload.wallet_totals_usdt && typeof payload.wallet_totals_usdt === "object" ? payload.wallet_totals_usdt as WalletTotalsUsdt : null);
       setWalletSnapshotAt(typeof payload.fetched_at === "string" ? payload.fetched_at : null);
       setMainPreflightResults({});
-      setAccountValueChange(payload.account_value_change_today && typeof payload.account_value_change_today === "object" ? payload.account_value_change_today as AccountValueChange : null);
     } catch (err) {
       setError(networkAwareError(err, "دریافت موجودی کیف‌پول‌ها انجام نشد."));
     } finally {
@@ -1959,7 +1947,6 @@ export function TradingBotPanel() {
         setWalletTotals(null);
         setWalletTotalsUsdt(null);
         setWalletSnapshotAt(null);
-        setAccountValueChange(null);
         setPositions([]);
         setPositionsLoaded(false);
         setPositionsLoadError(false);
@@ -2115,7 +2102,6 @@ export function TradingBotPanel() {
       setWalletTotals(null);
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
-      setAccountValueChange(null);
       setMarginMarkets([]);
       setNotice("حساب نوبیتکس با موفقیت اعتبارسنجی و متصل شد.");
     } catch (err) {
@@ -2495,16 +2481,7 @@ export function TradingBotPanel() {
             <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] px-3 py-3"><p className="text-[10px] font-semibold text-slate-300">ارزش کل دارایی فعال</p><p className="mt-2 font-mono text-sm font-black tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt),3)} USDT</p></div>
             <div className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] px-3 py-3"><p className="text-[10px] font-semibold text-slate-300">موجودی کیف‌پول تعهدی</p><p className="mt-2 font-mono text-sm font-black tabular-nums text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt),3)} USDT</p></div>
           </div> : null}
-          {connection?.connected && accountValueChange ? <div className="mt-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div><p className="text-[10px] font-semibold text-slate-300">تغییر ارزش حساب امروز</p><p className="mt-1 text-[9px] text-slate-500">مقایسه با اولین ثبت موفق موجودی امروز</p></div>
-              {accountValueChange.available ? <div className="text-left" dir="ltr">
-                <p className={`text-sm font-black ${Number(accountValueChange.daily_change_toman) >= 0 ? "text-emerald-300" : "text-red-300"}`}>{Number(accountValueChange.daily_change_toman) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_toman ?? null,0)} تومان</p>
-                <p className="text-[10px] text-slate-400">{Number(accountValueChange.daily_change_percent) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_percent ?? null,2)}%</p>
-              </div> : <span className="text-[10px] text-slate-500">برای محاسبه تغییر روزانه، ثبت بعدی موجودی لازم است.</span>}
-            </div>
-            <p className="mt-2 border-t border-white/[0.06] pt-2 text-[9px] leading-5 text-amber-200/80">این عدد تغییر ارزش کیف‌پول است، نه سود قطعی معامله؛ اثر واریز و برداشت تا زمان اتصال کامل تاریخچه مالی از آن کسر نشده است.</p>
-          </div> : null}
+          
           {connection?.connected && walletTotals?.valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
            <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
              <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز خارج از ربات <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
@@ -3139,29 +3116,7 @@ export function TradingBotPanel() {
               ))}
             </div>
           )}
-          {connection?.connected && accountValueChange && (
-            <div className="mb-4 rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-semibold text-slate-300">تغییر ارزش حساب امروز</p>
-                  <p className="mt-1 text-[11px] text-slate-400">مقایسه با اولین ثبت موفق موجودی در امروز</p>
-                </div>
-                {accountValueChange.available ? (
-                  <div className="text-left" dir="ltr">
-                    <p className={`text-sm font-black ${Number(accountValueChange.daily_change_toman) >= 0 ? "text-emerald-300" : "text-red-300"}`}>
-                      {Number(accountValueChange.daily_change_toman) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_toman ?? null, 0)} تومان
-                    </p>
-                    <p className="text-xs text-slate-400">{Number(accountValueChange.daily_change_percent) > 0 ? "+" : ""}{displayAmount(accountValueChange.daily_change_percent ?? null, 2)}%</p>
-                  </div>
-                ) : (
-                  <span className="text-xs text-slate-400">برای محاسبه تغییر روزانه، ثبت بعدی موجودی لازم است.</span>
-                )}
-              </div>
-              <p className="mt-2 border-t border-white/[0.06] pt-2 text-[11px] leading-5 text-amber-200/80">
-                این عدد تغییر ارزش کیف‌پول است، نه سود قطعی معامله؛ تا زمان اتصال تاریخچه واریز، برداشت و معاملات، اثر جریان‌های مالی از آن کسر نشده است.
-              </p>
-            </div>
-          )}
+          
           {connection?.connected && walletTotals?.valuation_complete === "false" && (
             <p className="mb-3 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[11px] leading-5 text-amber-200">
               قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.
