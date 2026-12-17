@@ -726,3 +726,26 @@ def test_auto_worker_continues_after_candidate_direction_changes(auto_db, monkey
     assert payload["blocked_reasons"] == [
         "paper_candidate_direction_changed:expected=long:actual=short"
     ]
+    assert payload["analysis_profile"] == "aggressive"
+    assert payload["candidate_direction_counts"] == {
+        "long": 1,
+        "short": 1,
+        "other": 0,
+    }
+    assert payload["attempted_candidates"] == [
+        {
+            "market_symbol": "BTCUSDT",
+            "timeframe": "۱۵ دقیقه",
+            "direction": "long",
+            "analysis_profile": "aggressive",
+            "outcome": "blocked",
+            "reason": "paper_candidate_direction_changed:expected=long:actual=short",
+        },
+        {
+            "market_symbol": "ETHUSDT",
+            "timeframe": "۱۵ دقیقه",
+            "direction": "short",
+            "analysis_profile": "aggressive",
+            "outcome": "created",
+        },
+    ]

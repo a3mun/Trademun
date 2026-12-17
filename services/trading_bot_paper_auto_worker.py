@@ -413,6 +413,23 @@ def process_paper_auto_entries(
             session_created = False
             session_duplicate = False
             blocked_reasons: list[str] = []
+            attempted_candidates: list[dict[str, Any]] = []
+            candidate_direction_counts = {
+                "long": sum(1 for item in candidates if str(item.get("direction") or "").lower() == "long"),
+                "short": sum(1 for item in candidates if str(item.get("direction") or "").lower() == "short"),
+                "other": sum(1 for item in candidates if str(item.get("direction") or "").lower() not in {"long", "short"}),
+            }
+            candidate_preview = [
+                {
+                    "market_symbol": str(item.get("market_symbol") or "")[:24],
+                    "timeframe": str(item.get("timeframe") or "")[:24],
+                    "direction": str(item.get("direction") or "unknown")[:12],
+                    "confidence": item.get("confidence"),
+                    "screening_score": item.get("screening_score"),
+                    "risk_profile": str(item.get("risk_profile") or profile)[:16],
+                }
+                for item in candidates[:5]
+            ]
             error_code = ""
             analysis_errors = analysis_errors_by_profile.get(profile, [])
             if not candidates:
@@ -420,6 +437,13 @@ def process_paper_auto_entries(
                 error_code = "paper_auto_entry_analysis_unavailable" if analysis_errors else "paper_auto_entry_no_candidate"
 
             for candidate in candidates[:3]:
+                attempt = {
+                    "market_symbol": str(candidate.get("market_symbol") or "")[:24],
+                    "timeframe": str(candidate.get("timeframe") or "")[:24],
+                    "direction": str(candidate.get("direction") or "unknown")[:12],
+                    "analysis_profile": profile,
+                }
+                attempted_candidates.append(attempt)
                 fingerprint = str(candidate.get("analysis_fingerprint") or "")
                 if not fingerprint:
                     fingerprint = "|".join(
@@ -446,15 +470,20 @@ def process_paper_auto_entries(
                         now=current,
                     )
                     if result.get("duplicate"):
+                        attempt["outcome"] = "duplicate"
                         stats["duplicates"] += 1
                         session_duplicate = True
                         break
                     if result.get("created"):
+                        attempt["outcome"] = "created"
                         stats["created"] += 1
                         session_created = True
                         break
+                    attempt["outcome"] = "not_created"
                 except PaperEntryError as exc:
                     reason = str(exc)
+                    attempt["outcome"] = "blocked"
+                    attempt["reason"] = reason[:120]
                     blocked_reasons.append(reason[:100])
                     reason_code = reason.split(":", 1)[0]
                     error_code = reason_code[:80]
@@ -493,6 +522,10 @@ def process_paper_auto_entries(
                     payload_json=json.dumps({
                         "candidate_count": len(candidates),
                         "screenable_count": len(ranked),
+                        "analysis_profile": profile,
+                        "candidate_direction_counts": candidate_direction_counts,
+                        "candidate_preview": candidate_preview,
+                        "attempted_candidates": attempted_candidates,
                         "filter_counts": filter_counts,
                         "analysis_error_count": len(analysis_errors),
                         "analysis_errors": analysis_errors[:5],
