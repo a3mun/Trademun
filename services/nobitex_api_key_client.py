@@ -311,7 +311,7 @@ class NobitexApiKeyClient:
         normalized_currency = str(currency or "").strip().lower()
         if not _CURRENCY_RE.fullmatch(normalized_currency):
             raise NobitexApiKeyError("invalid_currency")
-        if normalized_currency not in {"usdt", "rls"}:
+        if normalized_currency != "usdt":
             raise NobitexApiKeyError("unsupported_internal_transfer_currency")
         if source not in {"spot", "margin"} or destination not in {"spot", "margin"}:
             raise NobitexApiKeyError("invalid_wallet_type")
