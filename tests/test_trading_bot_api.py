@@ -1279,7 +1279,7 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(
         trading_bot,
-        " _main_margin_market_catalog_for_user",
+        "_main_margin_market_catalog_for_user",
         lambda session, user_id: {"markets": [{
             "symbol": "BTCUSDT",
             "market_active": True,
