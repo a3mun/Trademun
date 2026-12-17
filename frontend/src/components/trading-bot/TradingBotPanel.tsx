@@ -766,7 +766,6 @@ export function TradingBotPanel() {
   const [paperRiskPreviewLoading, setPaperRiskPreviewLoading] = useState<string | null>(null);
   const [publicKey, setPublicKey] = useState("");
   const [privateKey, setPrivateKey] = useState("");
-  const [allowWalletTransfer, setAllowWalletTransfer] = useState(false);
   const [transferAmount, setTransferAmount] = useState("");
   const [transferSource, setTransferSource] = useState<"spot" | "margin">("spot");
   const [transferConfirmed, setTransferConfirmed] = useState(false);
@@ -1789,10 +1788,8 @@ export function TradingBotPanel() {
     }
     setConfirmation({
       title: "تأیید اتصال نوبیتکس",
-      description: allowWalletTransfer
-        ? "کلید با مجوزهای READ و WALLET_TRANSFER ثبت می‌شود. READ فقط موجودی و موقعیت‌ها را می‌خواند؛ WALLET_TRANSFER فقط انتقال داخلی بین کیف‌پول‌های خود حساب را ممکن می‌کند و برداشت خارجی یا معامله را فعال نمی‌کند. این مجوز را فقط اگر واقعاً برای تست لازم دارید انتخاب کنید."
-        : "کلید فقط با مجوز READ ثبت می‌شود تا موجودی و موقعیت‌ها خوانده شوند. هیچ مجوز معامله، برداشت یا انتقال وجه درخواست نمی‌شود.",
-      confirmLabel: allowWalletTransfer ? "تأیید اتصال با انتقال داخلی" : "تأیید اتصال فقط‌خواندنی",
+      description: "کلید فقط با مجوز READ ثبت می‌شود تا موجودی و موقعیت‌ها خوانده شوند. معامله، برداشت و انتقال وجه از این اتصال فعال نمی‌شود.",
+      confirmLabel: "تأیید اتصال فقط‌خواندنی",
       onConfirm: async () => { setConfirmation(null); await connectNobitex(); },
     });
   };
@@ -1809,7 +1806,7 @@ export function TradingBotPanel() {
         body: JSON.stringify({
           public_key: publicKey.trim(),
           private_key: privateKey,
-          permissions: allowWalletTransfer ? ["READ", "WALLET_TRANSFER"] : ["READ"],
+          permissions: ["READ"],
         }),
         cache: "no-store",
       });
@@ -2154,7 +2151,7 @@ export function TradingBotPanel() {
               <h3 id="bot-dashboard-activity-title" className="text-sm font-bold text-white">نوع فعالیت ربات</h3>
               <p className="mt-1 text-xs text-slate-400">وضعیت فعلی حساب و شیوه ورود به موقعیت‌ها</p>
             </div>
-            <button type="button" onClick={() => setActiveBotView("settings")} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
+            <button type="button" onClick={() => { setSettingsSubtab("general"); setActiveBotView("settings"); }} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3">
@@ -2183,16 +2180,13 @@ export function TradingBotPanel() {
             </div>
             <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="خلاصه پنج‌گانه حساب اصلی">
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-2" aria-label="خلاصه معاملات حساب اصلی">
             {[
-              { label: "ارزش دارایی فعال", value: walletTotalsUsdt?.total_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.total_active_usdt), 3), note: "اسپات + تعهدی · USDT" },
-              { label: "موجودی اسپات", value: walletTotalsUsdt?.spot_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.spot_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
-              { label: "موجودی تعهدی", value: walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt), 3), note: "USDT · فقط‌خواندنی" },
-              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length),  note: "موقعیت تعهدی" },
+              { label: "موقعیت‌های باز", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length), note: "موقعیت تعهدی" },
               { label: "سود/زیان باز تتری", value: !connection?.connected || walletLoading || !positionsLoaded || positionsLoadError ? "—" : displayPnl(String(positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase()) && String(item.dstCurrency).toUpperCase() === "USDT").reduce((total, item) => total + Number(item.unrealizedPNL || 0), 0)), 3), note: "فقط موقعیت‌های USDT" },
             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-2.5 py-2">
               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.value !== "—" && item.label !== "موقعیت‌های باز" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
+              <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{item.value}{item.label === "سود/زیان باز تتری" && item.value !== "—" ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
             </div>)}
           </div>
@@ -2200,8 +2194,8 @@ export function TradingBotPanel() {
         </section>
         
         <section data-bot-section="wallet-details" className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">جزئیات کیف‌پول‌های نوبیتکس</h3><p className="mt-1 text-[11px] text-slate-400">ارزش USDT در کارت‌های خلاصه بالای صفحه آمده است؛ اینجا ارزش تومانی و مقدار هر دارایی را می‌بینید{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
-          {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{([{key:"total",label:"ارزش کل"},{key:"spot",label:"ارزش اسپات"},{key:"margin",label:"ارزش تعهدی"}] as const).map((item) => <div key={item.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3 text-center"><p className="text-[10px] text-slate-400">{item.label}</p><p className="mt-1 break-all font-mono text-sm font-black tabular-nums text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key],0)}</p><p className="text-[9px] text-slate-500">تومان</p></div>)}</div> : null}
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی کل، اسپات و تعهدی به تومان و تتر{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
+          {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">{([{key:"total",label:"موجودی کل کیف‌پول‌ها",usdt:walletTotalsUsdt?.total_active_usdt},{key:"spot",label:"موجودی کیف‌پول اسپات",usdt:walletTotalsUsdt?.spot_active_usdt},{key:"margin",label:"موجودی کیف‌پول تعهدی",usdt:walletTotalsUsdt?.margin_active_usdt}] as const).map((item) => <div key={item.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] px-3 py-2.5"><p className="text-[10px] font-semibold text-slate-300">{item.label}</p><div className="mt-2 grid grid-cols-2 gap-2"><div className="min-w-0"><p className="text-[9px] text-slate-500">تومان</p><p className="mt-0.5 truncate font-mono text-sm font-black tabular-nums text-[#e2c17e]" dir="ltr">{displayAmount(walletTotals[item.key],0)}</p></div><div className="min-w-0 border-r border-white/[0.07] pr-2"><p className="text-[9px] text-slate-500">USDT</p><p className="mt-0.5 truncate font-mono text-sm font-black tabular-nums text-white" dir="ltr">{item.usdt == null ? "—" : displayAmount(String(item.usdt),3)}</p></div></div></div>)}</div> : null}
           {connection?.connected && accountValueChange ? <div className="mt-2 rounded-xl border border-white/[0.08] bg-[#0b1620] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><p className="text-[10px] font-semibold text-slate-300">تغییر ارزش حساب امروز</p><p className="mt-1 text-[9px] text-slate-500">مقایسه با اولین ثبت موفق موجودی امروز</p></div>
@@ -2212,36 +2206,23 @@ export function TradingBotPanel() {
             </div>
             <p className="mt-2 border-t border-white/[0.06] pt-2 text-[9px] leading-5 text-amber-200/80">این عدد تغییر ارزش کیف‌پول است، نه سود قطعی معامله؛ اثر واریز و برداشت تا زمان اتصال کامل تاریخچه مالی از آن کسر نشده است.</p>
           </div> : null}
-          {connection?.connected && !walletLoading ? <div className="mt-2 grid grid-cols-2 gap-2">
-            {([{type:"spot",label:"تتر آزاد اسپات"},{type:"margin",label:"تتر آزاد تعهدی"}] as const).map((item) => {
-              const usdtWallet = wallets.find((wallet) => wallet.type === item.type && wallet.currency.toUpperCase() === "USDT");
-              const balance = usdtWallet?.display_active_balance ?? usdtWallet?.active_balance ?? "0";
-              return <div key={item.type} className="rounded-lg border border-sky-400/15 bg-sky-400/[0.035] px-3 py-2">
-                <p className="text-[10px] text-slate-400">{item.label}</p>
-                <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{displayAmount(balance,4)} <span className="text-[10px] text-sky-200">USDT</span></p>
-              </div>;
-            })}
-          </div> : null}
-
           {connection?.connected && walletTotals?.valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
            {connection?.connected && wallets.length > 0 ? (
-             <div className="mt-3 space-y-2">
-               {(["spot", "margin"] as const).map((type) => {
-                 const rows = groupedWallets[type];
-                 return (
-                   <details key={type} className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-                     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-slate-200">
-                       {type === "spot" ? "کیف‌پول اسپات" : "کیف‌پول تعهدی"}
-                       <span className="text-[10px] font-normal text-slate-400">{rows.length} دارایی · نمایش جزئیات</span>
-                     </summary>
-                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                       {rows.map((wallet) => <WalletCard key={`${wallet.type}-${wallet.currency}`} wallet={wallet} />)}
-                     </div>
-                   </details>
-                 );
-               })}
-             </div>
-           ) : !connection?.connected ? <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#0b1822] p-4 text-xs text-slate-400">برای مشاهده دارایی‌ها، اتصال نوبیتکس را برقرار کنید.</p> : walletLoading ? <p className="mt-3 text-xs text-slate-400">در حال دریافت موجودی…</p> : <p className="mt-3 text-xs text-slate-400">دارایی قابل‌نمایشی در کیف‌پول‌ها پیدا نشد.</p>}
+              <div className="mt-3 space-y-3">
+                {(["spot", "margin"] as const).map((type) => {
+                  const rows = groupedWallets[type];
+                  return (
+                    <div key={type}>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <h4 className="text-[11px] font-bold text-slate-300">{type === "spot" ? "دارایی‌های اسپات" : "دارایی‌های تعهدی"}</h4>
+                        <span className="text-[10px] text-slate-500">{rows.length} دارایی</span>
+                      </div>
+                      {rows.length ? <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{rows.map((wallet) => <WalletCard key={`${wallet.type}-${wallet.currency}`} wallet={wallet} />)}</div> : <p className="rounded-lg bg-[#0b1822] p-2 text-[10px] text-slate-500">دارایی قابل‌نمایشی نیست.</p>}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : !connection?.connected ? <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#0b1822] p-4 text-xs text-slate-400">برای مشاهده دارایی‌ها، اتصال نوبیتکس را برقرار کنید.</p> : walletLoading ? <p className="mt-3 text-xs text-slate-400">در حال دریافت موجودی…</p> : <p className="mt-3 text-xs text-slate-400">دارایی قابل‌نمایشی در کیف‌پول‌ها پیدا نشد.</p>}
            <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
              <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز خارج از ربات <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -2253,20 +2234,14 @@ export function TradingBotPanel() {
             <p className="mt-2 text-[10px] leading-5 text-slate-500">موقعیت‌های دمو در بخش «آخرین معاملات دمو» و معاملات دمو نمایش داده می‌شوند؛ دارایی اسپات به‌معنی سفارش باز نیست.</p>
            </details>
           <div className="mt-4 border-t border-white/[0.07] pt-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-bold text-slate-200">انتقال بین کیف‌پول‌ها</h4><span className="text-[10px] text-slate-500">فقط USDT · اسپات و تعهدی</span></div>
-            {!hasWalletTransferPermission ? <p className="mt-2 rounded-lg border border-white/[0.06] bg-[#101d2a] p-3 text-xs leading-5 text-slate-400">برای فعال‌شدن، باید اتصال را قطع و با مجوز اختیاری WALLET_TRANSFER دوباره متصل کنید. فعلاً فقط نمایش موجودی فعال است.</p> : !transferEnabled ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-3 text-xs leading-5 text-amber-100">مجوز انتقال روی کلید وجود دارد، اما قابلیت انتقال در سمت سرور هنوز فعال نشده است.</p> : transferPendingReconciliation ? <p className="mt-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.08] p-3 text-xs leading-5 text-amber-100">یک انتقال نیازمند تطبیق است؛ تا مشخص‌شدن نتیجه، انتقال جدید مسدود است.</p> : (
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <label className="text-[11px] text-slate-400">مبدأ<select value={transferSource} onChange={(event) => setTransferSource(event.target.value as "spot" | "margin")} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="spot">اسپات</option><option value="margin">تعهدی</option></select></label>
-                <div className="text-[11px] text-slate-400">مقصد<div className="mt-1 flex h-10 items-center rounded-lg border border-white/10 bg-[#09131d] px-3 text-xs text-white">{transferSource === "spot" ? "تعهدی" : "اسپات"}</div></div>
-                <label className="text-[11px] text-slate-400">مبلغ (USDT)<input value={transferAmount} onChange={(event) => setTransferAmount(event.target.value)} inputMode="decimal" dir="ltr" placeholder="10.00" className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-left font-mono text-xs text-white"/></label>
-                <label className="text-[11px] text-slate-400">عبارت تأیید: انتقال داخلی<input value={transferConfirmationPhrase} onChange={(event) => setTransferConfirmationPhrase(event.target.value)} autoComplete="off" placeholder="انتقال داخلی" className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-xs text-white"/></label>
-                <label className="sm:col-span-2 flex items-start gap-2 text-[11px] leading-5 text-slate-400"><input type="checkbox" checked={transferConfirmed} onChange={(event) => setTransferConfirmed(event.target.checked)} className="mt-1 accent-[#d6ad60]"/>مبلغ و جهت انتقال را بررسی کرده‌ام و این انتقال داخلی را شخصاً تأیید می‌کنم.</label>
-                {transferSource === "margin" && positions.length > 0 && <p className="sm:col-span-2 text-[11px] text-amber-200">به‌دلیل وجود موقعیت تعهدی باز، انتقال از تعهدی به اسپات توسط سرور مسدود می‌شود.</p>}
-                <Button type="button" onClick={() => void handleWalletTransfer()} disabled={transferLoading || transferPendingReconciliation || !transferAmount.trim() || !transferConfirmed || transferConfirmationPhrase.trim() !== "انتقال داخلی"} className="sm:col-span-2 h-10 bg-[#c6a15b] text-xs font-bold text-[#030712] hover:bg-[#d0ad6c]">{transferLoading ? <Loader2 className="h-4 w-4 animate-spin"/> : null}تأیید نهایی انتقال داخلی</Button>
-              </div>
-            )}
-            <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-2"><span className="text-[11px] text-slate-400">تاریخچه انتقال‌ها</span><button type="button" onClick={() => void loadTransferHistory(hasWalletTransferPermission)} disabled={transferHistoryLoading || !hasWalletTransferPermission} className="text-[11px] text-[#e2c17e] disabled:opacity-40">به‌روزرسانی</button></div>
-            {transferHistory.length === 0 ? <p className="mt-1 text-[11px] text-slate-500">هنوز انتقالی ثبت نشده است.</p> : <div className="mt-2 space-y-1.5">{transferHistory.slice(0,3).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#101d2a] px-2.5 py-2 text-[11px]"><span className="font-mono text-slate-200" dir="ltr">{item.amount} USDT</span><span className="text-slate-400">{item.source_wallet === "spot" ? "اسپات" : "تعهدی"} ← {item.destination_wallet === "spot" ? "اسپات" : "تعهدی"}</span><span className={item.status === "completed" ? "text-emerald-300" : item.status === "failed" ? "text-rose-300" : "text-amber-200"}>{item.status === "completed" ? "پذیرفته‌شده" : item.status === "failed" ? "ناموفق" : "نیازمند بررسی"}</span></div>)}</div>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-bold text-slate-200">انتقال داخلی بین کیف‌پول‌ها</h4>
+              <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.05] px-2 py-1 text-[9px] font-semibold text-amber-200">فعلاً غیرفعال</span>
+            </div>
+            <p className="mt-2 text-[10px] leading-5 text-slate-400">
+              مجوز مستقلی با عنوان WALLET_TRANSFER در پنل API نوبیتکس وجود ندارد و مستندات عمومی، احراز هویت این مسیر را با Token نشان می‌دهند. تا تأیید رسمی روش مجاز برای API Key و آزمون بدون جابه‌جایی وجه، فرم انتقال قفل می‌ماند. برای این قابلیت مجوز برداشت را فعال نکنید.
+            </p>
+          </div>
           </div>
         </section>
         <div data-bot-section="performance-charts" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -2687,8 +2662,8 @@ export function TradingBotPanel() {
           <div className="mt-3 rounded-lg border border-white/[0.07] bg-[#101d2a] p-3">
             <p className="text-xs font-bold text-slate-200">شیوه ورود به موقعیت</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(false)} className={`min-h-9 rounded-lg border px-3 text-xs ${!paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-white/10 text-slate-300"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
-              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled} onClick={() => void setPaperAutoEntry(true)} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>خودکار · بدون تأیید هر ورود</button>
+              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(false)} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold transition-colors ${!paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shadow-[0_2px_10px_rgba(16,185,129,0.08)]" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
+              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(true)} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>خودکار · بدون تأیید هر ورود</button>
             </div>
             <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی هنوز فعال نشده است." : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به آماده‌بودن Workerهای سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
           </div>
@@ -2784,17 +2759,7 @@ export function TradingBotPanel() {
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">راهنمای رسمی ساخت API Key</a>
                 <a href="https://apidocs.nobitex.ir/margin_trade/معاملات-تعهدی" target="_blank" rel="noreferrer" className="mr-3 mt-1 inline-block font-semibold text-sky-300 underline underline-offset-2">مستندات رسمی معاملات تعهدی</a>
               </div>
-              <label className="flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-xs leading-5 text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={allowWalletTransfer}
-                  onChange={(event) => setAllowWalletTransfer(event.target.checked)}
-                  className="mt-1 accent-[#d6ad60]"
-                />
-                <span>
-                  مجوز اختیاری <bdi className="font-mono text-amber-200">WALLET_TRANSFER</bdi> را فعال می‌کنم؛ فقط انتقال USDT بین کیف‌پول‌های داخلی اسپات و تعهدی، با تأیید مجدد در هر انتقال. برداشت به آدرس خارجی و معامله خودکار مجاز نمی‌شود.
-                </span>
-              </label>
+              
               <Button type="submit" disabled={connecting || loading || !publicKey.trim() || !privateKey} className="h-10 w-full bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
                 {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
                 اعتبارسنجی و اتصال امن
