@@ -146,8 +146,11 @@ def calculate_paper_position_size(
     committed_margin: Any = "0",
     max_allowed_concurrent_positions: int = 5,
     max_allowed_daily_trades: int = 20,
+    fee_rate: Any = "0",
+    entry_slippage_rate: Any = "0",
+    exit_slippage_rate: Any = "0",
 ) -> dict[str, Any]:
-    """Return a risk-capped sizing preview; no trade or reservation is created.
+    """Return a cost-aware risk-capped sizing preview; no funds are reserved.
 
     initial_equity is the live equity basis for the per-trade risk budget.
     allocation_equity is the immutable session starting balance used only to
@@ -183,13 +186,38 @@ def calculate_paper_position_size(
     if remaining_allocation <= ZERO:
         raise PaperRiskError("paper_allocation_exhausted")
     risk_budget = equity * Decimal(policy["risk_per_trade_pct"]) / Decimal("100")
-    stop_distance = abs(entry - stop) / entry
-    risk_limited_notional = risk_budget / stop_distance
+    fee = _decimal(fee_rate, "fee_rate")
+    entry_slippage = _decimal(entry_slippage_rate, "entry_slippage_rate")
+    exit_slippage = _decimal(exit_slippage_rate, "exit_slippage_rate")
+    if fee < ZERO or fee >= ONE or entry_slippage < ZERO or entry_slippage >= ONE or exit_slippage < ZERO or exit_slippage >= ONE:
+        raise PaperRiskError("invalid_execution_cost_assumptions")
+
+    # Model adverse fills on both sides. The quantity is based on the signal
+    # entry notional, while the risk budget includes price loss + both fees.
+    if direction == "long":
+        entry_fill = entry * (ONE + entry_slippage)
+        stop_fill = stop * (ONE - exit_slippage)
+        gross_loss_per_unit = entry_fill - stop_fill
+    else:
+        entry_fill = entry * (ONE - entry_slippage)
+        stop_fill = stop * (ONE + exit_slippage)
+        gross_loss_per_unit = stop_fill - entry_fill
+    entry_fee_per_unit = entry_fill * fee
+    exit_fee_per_unit = stop_fill * fee
+    total_loss_per_unit = gross_loss_per_unit + entry_fee_per_unit + exit_fee_per_unit
+    if total_loss_per_unit <= ZERO:
+        raise PaperRiskError("invalid_cost_adjusted_stop_loss")
+    cost_adjusted_stop_distance = total_loss_per_unit / entry
+    risk_limited_notional = risk_budget / cost_adjusted_stop_distance
     capital_limited_notional = min(remaining_allocation, margin_cap) * lev
     notional = min(risk_limited_notional, capital_limited_notional)
     margin_required = notional / lev
     quantity = notional / entry
-    estimated_stop_loss = notional * stop_distance
+    estimated_price_loss = quantity * gross_loss_per_unit
+    estimated_entry_fee = quantity * entry_fee_per_unit
+    estimated_exit_fee = quantity * exit_fee_per_unit
+    estimated_total_cost = estimated_entry_fee + estimated_exit_fee
+    estimated_stop_loss = estimated_price_loss + estimated_total_cost
     return {
         "side": direction,
         "entry_price": format(entry, "f"),
@@ -200,11 +228,24 @@ def calculate_paper_position_size(
         "margin_required_usdt": format(margin_required, "f"),
         "quantity": format(quantity, "f"),
         "estimated_stop_loss_usdt": format(estimated_stop_loss, "f"),
+        "estimated_price_loss_usdt": format(estimated_price_loss, "f"),
+        "estimated_entry_fee_usdt": format(estimated_entry_fee, "f"),
+        "estimated_exit_fee_usdt": format(estimated_exit_fee, "f"),
+        "estimated_total_cost_usdt": format(estimated_total_cost, "f"),
+        "estimated_stop_loss_margin_pct": format(
+            estimated_stop_loss / margin_required * Decimal("100") if margin_required > ZERO else ZERO, "f"
+        ),
+        "risk_budget_utilization_pct": format(
+            estimated_stop_loss / risk_budget * Decimal("100") if risk_budget > ZERO else ZERO, "f"
+        ),
+        "fee_rate_per_side": format(fee, "f"),
+        "entry_slippage_rate": format(entry_slippage, "f"),
+        "exit_slippage_rate": format(exit_slippage, "f"),
         "allocation_usdt": policy["allocation_usdt"],
         "committed_margin_usdt": format(committed, "f"),
         "remaining_allocation_usdt": format(remaining_allocation, "f"),
         "execution_ready": False,
         "position_created": False,
         "execution_authorized": False,
-        "disclaimer": "Sizing preview only. Fees, spread, depth, slippage and exchange constraints are not included.",
+        "disclaimer": "Sizing preview includes configured entry/exit fee and adverse slippage assumptions. Actual order-book depth, exchange rounding, funding/renewal fees and execution price may differ.",
     }
