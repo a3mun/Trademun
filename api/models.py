@@ -155,6 +155,19 @@ class TradingBotWalletTransfer(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=_utcnow)
 
 
+class TradingBotMainSettings(SQLModel, table=True):
+    """User-owned live-account settings, isolated from paper session config."""
+    __tablename__ = "trading_bot_main_settings"
+    __table_args__ = (
+        UniqueConstraint("user_id", name="uq_bot_main_settings_user"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    settings_json: str = Field(default="{}")
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
 class TradingBotEquitySnapshot(SQLModel, table=True):
     """Periodic read-only wallet equity snapshots for daily account-value tracking."""
     __tablename__ = "trading_bot_equity_snapshots"
