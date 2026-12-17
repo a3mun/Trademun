@@ -27,6 +27,10 @@ export function TradingBotDiagnosticsPanel(){
   }catch(e){setError(e instanceof Error?e.message:"دریافت گزارش ناموفق بود.");}finally{setLoading(false);}
  },[hours]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+  const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void load();},60000);
+  return ()=>window.clearInterval(timer);
+ },[load]);
  const rows=useMemo(()=> (report?.events||[]).filter(e=>{
   if(kind!=="all"&&e.event_type!==kind)return false;const q=query.trim().toLowerCase();return !q||[e.user_id,e.session_id,e.position_id,e.event_type,e.event_key,json(e.payload)].some(v=>String(v??"").toLowerCase().includes(q));
  }),[report,kind,query]);
