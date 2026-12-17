@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     # Never commit the value or print it in logs.
     TRADING_BOT_ENCRYPTION_KEY: str = ""
     # Internal spot/margin transfers remain disabled until Nobitex testnet validation.
-    TRADING_BOT_INTERNAL_TRANSFERS_ENABLED: bool = False
+    TRADING_BOT_INTERNAL_TRANSFERS_ENABLED: bool = True
     # Deployment-level gate for user-opted-in, analysis-only opportunity scans.
     TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED: bool = False
     # Paper position management is available by default; new entries still require per-user opt-in.
