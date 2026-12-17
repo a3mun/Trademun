@@ -111,7 +111,9 @@ class MainTradingSettingsRequest(BaseModel):
     allocation_usdt: str = Field(default="1000", min_length=1, max_length=48)
     allocation_mode: Literal["fixed", "wallet_pct"] = "fixed"
     wallet_percentage: str | None = Field(default=None, min_length=1, max_length=24)
-    max_margin_per_trade_usdt: str = Field(min_length=1, max_length=48)
+    max_margin_per_trade_usdt: str = Field(default="100", min_length=1, max_length=48)
+    max_margin_per_trade_mode: Literal["fixed", "percentage"] = "fixed"
+    max_margin_per_trade_pct: str | None = Field(default=None, min_length=1, max_length=24)
     risk_per_trade_pct: str = Field(default="1", min_length=1, max_length=24)
     max_daily_loss_pct: str = Field(default="3", min_length=1, max_length=24)
     max_concurrent_positions: int = Field(default=2, strict=True, ge=1, le=10)
@@ -309,6 +311,8 @@ def get_main_trading_settings(
             "mode": "semi_auto",
             "allocation_usdt": "1000",
             "max_margin_per_trade_usdt": "100",
+            "max_margin_per_trade_mode": "fixed",
+            "max_margin_per_trade_pct": None,
             "risk_per_trade_pct": "1",
             "max_daily_loss_pct": "3",
             "max_concurrent_positions": 2,
@@ -494,6 +498,8 @@ def get_main_opportunities(
             {
                 "allocation_usdt": "1000",
                 "max_margin_per_trade_usdt": "100",
+                "max_margin_per_trade_mode": "fixed",
+                "max_margin_per_trade_pct": None,
                 "risk_per_trade_pct": "1",
                 "max_daily_loss_pct": "3",
                 "max_concurrent_positions": 2,
