@@ -104,28 +104,23 @@ def test_read_client_rejects_order_and_transfer_paths_locally(key_material):
         client.read("POST", "/wallets/transfer")
 
 
-def test_manual_transfer_requires_confirmation_and_dedicated_permission(key_material):
-    session = FakeSession()
-    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
-
-    with pytest.raises(NobitexApiKeyError, match="explicit_transfer_confirmation_required"):
-        client.transfer_between_wallets(
-            currency="usdt", amount="25", source="spot", destination="margin",
-confirmed=False,
-        )
-    read_only_client = make_client(key_material, session)
-    with pytest.raises(NobitexApiKeyError, match="wallet_transfer_permission_required"):
-        read_only_client.transfer_between_wallets(
-            currency="usdt", amount="25", source="spot", destination="margin",
-            confirmed=True,
-        )
-    assert session.calls == []
+def test_transfer_permission_is_decided_by_nobitex_not_local_scope_metadata(key_material):
+    session = FakeSession([
+        Response({"status": "ok", "count": 0}),
+        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
+        Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
+    ])
+    client = make_client(key_material, session, permissions=("READ",))
+    result = client.transfer_between_wallets(
+        currency="usdt", amount="25", source="spot", destination="margin",
+    )
+    assert result["status"] == "ok"
+    assert len(session.calls) == 3
 
 
 def test_transfer_is_scoped_to_spot_margin_and_decimal_positive_amount(key_material):
     session = FakeSession()
     client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
-    common = {"confirmed": True}
 
     for args in [
         {"currency": "usdt", "amount": "10", "source": "spot", "destination": "external"},
@@ -134,7 +129,7 @@ def test_transfer_is_scoped_to_spot_margin_and_decimal_positive_amount(key_mater
         {"currency": "usdt", "amount": "NaN", "source": "spot", "destination": "margin"},
     ]:
         with pytest.raises(NobitexApiKeyError):
-            client.transfer_between_wallets(**args, **common)
+            client.transfer_between_wallets(**args)
     assert session.calls == []
 
 
@@ -205,7 +200,6 @@ def test_transfer_rejects_amount_above_fresh_active_balance(key_material):
     with pytest.raises(NobitexApiKeyError, match="insufficient_free_wallet_balance"):
         client.transfer_between_wallets(
             currency="usdt", amount="10", source="spot", destination="margin",
-            confirmed=True,
         )
     assert len(session.calls) == 2
 
