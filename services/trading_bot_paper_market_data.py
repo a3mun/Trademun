@@ -111,13 +111,17 @@ def get_closed_nobitex_candles_since(
     if frame is None or getattr(frame, "empty", True):
         raise PaperMarketDataError("paper_market_data_unavailable")
 
-    # A position may open part-way through a candle. That entry candle is
-    # intentionally excluded (closed_at <= watermark); the first eligible
-    # candle therefore starts at the next interval boundary, not the floor.
-    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    # Nobitex candle opens are exchange-aligned, not necessarily aligned to
+    # UTC epoch boundaries (e.g. hourly bars at :30 and daily bars at 20:30).
+    # Derive the interval phase from the validated latest candle, then find
+    # the first candle on that phase at or after the position watermark.
+    # This preserves an exact-boundary entry candle while excluding a candle
+    # that was already in progress when the position opened.
     interval_delta = timedelta(seconds=interval)
-    remainder = (watermark - epoch) % interval_delta
-    expected_open = watermark if remainder == timedelta(0) else watermark + (interval_delta - remainder)
+    phase_anchor = latest.opened_at
+    watermark_delta = watermark - phase_anchor
+    steps = -((-watermark_delta) // interval_delta)
+    expected_open = phase_anchor + steps * interval_delta
     candles: list[ClosedMarketCandle] = []
     for index, row in frame.iterrows():
         opened = index.to_pydatetime() if hasattr(index, "to_pydatetime") else index
