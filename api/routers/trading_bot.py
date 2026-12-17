@@ -213,6 +213,22 @@ def _margin_market_catalog_for_user(session: Session, user_id: int) -> dict[str,
     except Exception as exc:
         raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
 
+def _fresh_main_margin_market_catalog(session: Session, user_id: int) -> dict[str, Any]:
+    """Bypass the 60-second public catalog cache for account preflight decisions."""
+    del session, user_id
+    try:
+        with requests.Session() as public_session:
+            return fetch_public_margin_market_catalog(
+                session=public_session,
+                cache_key="main-account-preflight",
+                force_refresh=True,
+            )
+    except NobitexMarketDataError:
+        raise
+    except Exception as exc:
+        raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
+
+
 def _raise_credential_error(exc: Exception) -> None:
     code = str(exc)
     if code in {
@@ -610,7 +626,7 @@ def preflight_main_account_candidate(
 
     try:
         available_markets = available_nobitex_margin_symbols(
-            _margin_market_catalog_for_user(session, user.id)
+            _fresh_main_margin_market_catalog(session, user.id)
         )
     except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
         raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
@@ -712,7 +728,7 @@ def preview_main_account_risk(
 
     try:
         available_markets = available_nobitex_margin_symbols(
-            _margin_market_catalog_for_user(session, user.id)
+            _fresh_main_margin_market_catalog(session, user.id)
         )
     except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
         raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
