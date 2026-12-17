@@ -371,8 +371,8 @@ def create_internal_wallet_transfer(
     session: Session = Depends(get_session),
 ):
     """Execute one idempotent transfer between the authenticated user wallets."""
-    rate_limit_for(request, "trading_bot_transfer_ip", limit=30, window_sec=3600)
-    rate_limit(f"trading_bot_transfer_user:{user.id}", limit=20, window_sec=3600)
+    rate_limit_for(request, "trading_bot_transfer_ip", limit=8, window_sec=60)
+    rate_limit(f"trading_bot_transfer_user:{user.id}", limit=8, window_sec=60)
 
     if settings.TRADING_BOT_INTERNAL_TRANSFERS_ENABLED is not True:
         raise HTTPException(status_code=503, detail="internal_wallet_transfers_not_enabled")
@@ -389,8 +389,6 @@ def create_internal_wallet_transfer(
         raise HTTPException(status_code=422, detail="invalid_transfer_amount") from None
     if not amount.is_finite() or amount <= 0:
         raise HTTPException(status_code=422, detail="invalid_transfer_amount")
-    if normalized_currency == "rls" and amount != amount.to_integral_value():
-        raise HTTPException(status_code=422, detail="rial_transfer_amount_must_be_integer")
     normalized_amount = format(amount.normalize(), "f")
 
     existing = session.exec(
