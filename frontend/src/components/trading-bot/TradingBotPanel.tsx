@@ -2435,7 +2435,7 @@ export function TradingBotPanel() {
       {activeBotView === "settings" && settingsSubtab === "main" && (
         <section className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">تنظیمات اصلی مستقل از حساب دمو خواهند بود.</p></div>
+            <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">این بخش فعلاً فقط پیش‌نمایش تنظیمات آینده است؛ هیچ مقدار اصلی ذخیره یا اجرا نمی‌شود و تنظیمات دمو را تغییر نمی‌دهد.</p></div>
             <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200">قفل ایمنی</span>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -2445,9 +2445,9 @@ export function TradingBotPanel() {
               {title:"هزینه اجرا",detail:"کارمزد و اختلاف احتمالی قیمت"},
               {title:"پایش بازار",detail:"نمادها، بازه‌ها و جهت مجاز"},
               {title:"بازارهای تعهدی نوبیتکس",detail:"وضعیت بازار و اهرم مجاز هر نماد"},
-            ].map((item) => <div key={item.title} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3"><div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-slate-200">{item.title}</h4><LockKeyhole className="h-3.5 w-3.5 text-amber-300" /></div><p className="mt-2 text-[11px] leading-5 text-slate-400">{item.detail}</p><div className="mt-3 h-9 rounded-lg border border-white/[0.06] bg-[#0b1620] px-3 py-2 text-[11px] text-slate-600">پس از تأیید مسیر سفارش فعال می‌شود</div></div>)}
+            ].map((item) => <div key={item.title} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3"><div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-slate-200">{item.title}</h4><LockKeyhole className="h-3.5 w-3.5 text-amber-300" /></div><p className="mt-2 text-[11px] leading-5 text-slate-400">{item.detail}</p><div className="mt-3 h-9 rounded-lg border border-white/[0.06] bg-[#0b1620] px-3 py-2 text-[11px] text-slate-600">فعلاً غیرفعال · بدون ذخیره</div></div>)}
           </div>
-          <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">تنظیمات اصلی جدا از دمو هستند. تا پایان آزمون API، سفارشی ارسال نمی‌شود.</p>
+          <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">تنظیمات معاملات اصلی هنوز پیاده‌سازی و ذخیره نمی‌شوند. این بخش صرفاً پیش‌نمایش است؛ هیچ سفارش واقعی، انتقال یا برداشتی انجام نمی‌شود و مقادیر دمو به حساب اصلی منتقل نمی‌شوند.</p>
         </section>
       )}
       {activeBotView === "guide" && guideSubtab === "demo" && <section className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4"><h3 className="text-sm font-bold text-white">راهنمای معاملات دمو</h3><ol className="mt-3 list-decimal space-y-2 pr-5 text-xs leading-6 text-slate-300"><li>اتصال فقط‌خواندنی نوبیتکس را برقرار و حساب دمو را ایجاد کنید.</li><li>بودجه، مارجین هر موقعیت، ریسک هر معامله، زیان روزانه و سقف موقعیت‌های هم‌زمان را ذخیره کنید.</li><li>فرصت‌ها را بررسی کنید؛ ربات حجم و مارجین را خودکار محاسبه می‌کند.</li><li>پیش‌نمایش، زیان تا حد ضرر و هزینه‌ها را بررسی و ثبت دمو را تأیید کنید.</li><li>موقعیت‌ها را پایش و در صورت نیاز ببندید؛ سود و زیان دمو معادل نتیجه واقعی صرافی نیست.</li></ol></section>}
