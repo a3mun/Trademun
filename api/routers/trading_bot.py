@@ -106,19 +106,17 @@ class NobitexConnectionRequest(BaseModel):
 
     public_key: str = Field(min_length=4, max_length=512)
     private_key: SecretStr
-    permissions: list[str] = Field(default_factory=lambda: ["READ"], max_length=2)
+    permissions: list[str] = Field(default_factory=lambda: ["READ"], max_length=8)
 
 
 class NobitexWalletTransferRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    currency: str = Field(default="usdt", min_length=2, max_length=16)
+    currency: str = Field(default="usdt", min_length=2, max_length=16, pattern=r"^[A-Za-z0-9]+$")
     amount: str = Field(min_length=1, max_length=48, pattern=r"^\d{1,16}(\.\d{1,8})?$")
     source_wallet: Literal["spot", "margin"]
     destination_wallet: Literal["spot", "margin"]
     idempotency_key: str = Field(min_length=16, max_length=128)
-    confirmed: bool = False
-    confirmation_phrase: str = Field(default="", max_length=32)
 
 
 def _safe_wallet_value(value: Any) -> str | None:
@@ -372,16 +370,13 @@ def create_internal_wallet_transfer(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    """Execute one explicitly confirmed, idempotent USDT transfer between own wallets."""
-    rate_limit_for(request, "trading_bot_transfer_ip", limit=3, window_sec=3600)
-    rate_limit(f"trading_bot_transfer_user:{user.id}", limit=2, window_sec=3600)
+    """Execute one idempotent transfer between the authenticated user wallets."""
+    rate_limit_for(request, "trading_bot_transfer_ip", limit=30, window_sec=3600)
+    rate_limit(f"trading_bot_transfer_user:{user.id}", limit=20, window_sec=3600)
 
     if settings.TRADING_BOT_INTERNAL_TRANSFERS_ENABLED is not True:
         raise HTTPException(status_code=503, detail="internal_wallet_transfers_not_enabled")
-    if body.confirmed is not True or body.confirmation_phrase != "انتقال داخلی":
-        raise HTTPException(status_code=422, detail="explicit_transfer_confirmation_required")
-    if body.currency.strip().lower() != "usdt":
-        raise HTTPException(status_code=422, detail="only_usdt_internal_transfer_supported")
+    normalized_currency = body.currency.strip().lower()
     if body.source_wallet == body.destination_wallet:
         raise HTTPException(status_code=422, detail="same_wallet_transfer_not_allowed")
     if not all(char.isalnum() or char in "-_." for char in body.idempotency_key):
@@ -402,7 +397,7 @@ def create_internal_wallet_transfer(
     ).first()
     if existing is not None:
         if (
-            existing.currency != "usdt"
+            existing.currency != normalized_currency
             or existing.amount != normalized_amount
             or existing.source_wallet != body.source_wallet
             or existing.destination_wallet != body.destination_wallet
@@ -507,7 +502,7 @@ def create_internal_wallet_transfer(
     row = TradingBotWalletTransfer(
         user_id=user.id,
         event_key=body.idempotency_key,
-        currency="usdt",
+        currency=normalized_currency,
         amount=normalized_amount,
         source_wallet=body.source_wallet,
         destination_wallet=body.destination_wallet,
@@ -521,11 +516,10 @@ def create_internal_wallet_transfer(
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
         exchange_result = client.transfer_between_wallets(
-            currency="usdt",
+            currency=normalized_currency,
             amount=normalized_amount,
             source=body.source_wallet,
             destination=body.destination_wallet,
-            confirmed=True,
         )
     except NobitexTransferOutcomeUnknown as exc:
         row.status = "unknown"
