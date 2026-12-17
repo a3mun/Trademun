@@ -383,6 +383,27 @@ type MainOpportunityCandidate = {
   account_preflight_required: boolean;
 };
 
+type MainAccountPreflightResult = {
+  market_symbol: string;
+  direction: "long" | "short";
+  requested_leverage: string;
+  market_max_leverage: string;
+  free_margin_usdt: string;
+  committed_position_collateral_usdt: string;
+  remaining_configured_allocation_usdt: string;
+  max_margin_for_next_trade_usdt: string;
+  open_positions: number;
+  max_concurrent_positions: number;
+  open_margin_orders: number;
+  delegation_limit: string;
+  delegation_limit_unit: string;
+  ready_for_manual_review: boolean;
+  checks: Record<string, boolean>;
+  execution_authorized: false;
+  live_order_submitted: false;
+  funds_reserved: false;
+};
+
 type MainOpportunityResult = {
   scan_at: string;
   analysis_configuration: {
@@ -832,6 +853,8 @@ export function TradingBotPanel() {
   const [mainSettingsConfigured, setMainSettingsConfigured] = useState(false);
   const [mainOpportunities, setMainOpportunities] = useState<MainOpportunityResult | null>(null);
   const [mainOpportunityLoading, setMainOpportunityLoading] = useState(false);
+  const [mainPreflightResults, setMainPreflightResults] = useState<Record<string, MainAccountPreflightResult>>({});
+  const [mainPreflightLoadingKey, setMainPreflightLoadingKey] = useState<string | null>(null);
 
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperExportLoading, setPaperExportLoading] = useState(false);
@@ -965,6 +988,32 @@ export function TradingBotPanel() {
       setMainOpportunityLoading(false);
     }
   }, [token, authHeaders, mainOpportunityLoading]);
+
+  const preflightMainOpportunity = async (item: MainOpportunityCandidate) => {
+    if (!token || !mainSettingsConfigured || !mainSettings || mainPreflightLoadingKey) return;
+    const key = `${item.market_symbol}-${item.timeframe}-${item.direction}`;
+    setMainPreflightLoadingKey(key);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/trading-bot/main/preflight`, {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          market_symbol: item.market_symbol,
+          direction: item.direction,
+          leverage: mainSettings.max_leverage,
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      setMainPreflightResults((current) => ({ ...current, [key]: payload.preflight as MainAccountPreflightResult }));
+    } catch (err) {
+      setError(networkAwareError(err, "پیش‌بررسی موجودی و ظرفیت حساب انجام نشد."));
+    } finally {
+      setMainPreflightLoadingKey(null);
+    }
+  };
 
   const saveMainSettings = async () => {
     if (!token || !mainSettingsDraft || mainSettingsSaving) return;
@@ -2414,7 +2463,29 @@ export function TradingBotPanel() {
                     <span className="text-slate-400">هدف: <b className="font-mono text-emerald-200" dir="ltr">{item.take_profit ?? "—"}</b></span>
                     <span className="text-slate-400">R/R خالص: <b className="font-mono text-white" dir="ltr">{item.rr_net ?? "—"}</b></span>
                   </div>
-                  <p className="mt-2 text-[10px] leading-5 text-amber-200/80">پیش از هر تصمیم: موجودی آزاد، موقعیت‌های باز، سقف وکالت، اهرم مجاز، ظرفیت استخر و عمق دفتر سفارش باید دوباره بررسی شوند. سفارش واقعی غیرفعال است.</p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[9px] leading-5 text-slate-400">این بررسی فقط خواندنی است و هیچ سفارشی ثبت نمی‌کند.</p>
+                    <button type="button" onClick={() => void preflightMainOpportunity(item)} disabled={!mainSettingsConfigured || mainPreflightLoadingKey !== null} className="rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.08] px-3 py-2 text-[10px] font-semibold text-[#e2c17e] disabled:opacity-40">
+                      {mainPreflightLoadingKey === `${item.market_symbol}-${item.timeframe}-${item.direction}` ? "در حال بررسی…" : "پیش‌بررسی حساب"}
+                    </button>
+                  </div>
+                  {mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`] ? (() => {
+                    const result = mainPreflightResults[`${item.market_symbol}-${item.timeframe}-${item.direction}`];
+                    return <div className="mt-2 rounded-lg border border-white/[0.07] bg-black/20 p-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <b className={`text-[10px] ${result.ready_for_manual_review ? "text-emerald-300" : "text-amber-200"}`}>{result.ready_for_manual_review ? "آماده بررسی دستی" : "فعلاً غیرقابل بررسی برای سفارش"}</b>
+                        <span className="text-[9px] text-slate-500">اهرم {result.requested_leverage}×</span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-4">
+                        <span className="text-slate-400">آزاد: <b className="font-mono text-white" dir="ltr">{result.free_margin_usdt} USDT</b></span>
+                        <span className="text-slate-400">سقف مارجین: <b className="font-mono text-white" dir="ltr">{result.max_margin_for_next_trade_usdt} USDT</b></span>
+                        <span className="text-slate-400">پوزیشن: <b className="font-mono text-white" dir="ltr">{result.open_positions}/{result.max_concurrent_positions}</b></span>
+                        <span className="text-slate-400">وکالت: <b className="font-mono text-white" dir="ltr">{result.delegation_limit} {result.delegation_limit_unit}</b></span>
+                      </div>
+                      {result.open_margin_orders > 0 && <p className="mt-2 text-[9px] text-amber-200">سفارش باز تعهدی: {result.open_margin_orders}</p>}
+                      <p className="mt-2 text-[9px] text-slate-500">این نتیجه مجوز معامله نیست؛ قیمت و عمق بازار و محاسبه نهایی ریسک هنوز باید بررسی شوند.</p>
+                    </div>;
+                  })() : null}
                 </div>)}
               </div> : <p className="mt-3 text-xs text-slate-400">در این اسکن فرصت واجد شرایطی پیدا نشد.</p>}
               {mainOpportunities.analysis_errors.length > 0 && <p className="mt-2 text-[10px] text-amber-200">تحلیل ناموفق: {mainOpportunities.analysis_errors.map((item) => item.symbol).join("، ")}</p>}
