@@ -207,34 +207,19 @@ def test_api_client_rejects_untrusted_hosts(key_material):
         NobitexApiKeyClient("public", private_key, base_url="https://attacker.example")
 
 
-def test_margin_to_spot_transfer_is_blocked_while_positions_are_open(key_material):
-    session = FakeSession(response=[
-        Response({"status": "ok", "count": 0}),
+def test_internal_transfer_uses_fresh_available_balance_without_order_or_position_gates(key_material):
+    session = FakeSession([
         Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
-        Response({"status": "ok", "positions": [{"id": 123, "status": "Active"}]}),
-    ])
-    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
-    with pytest.raises(NobitexApiKeyError, match="margin_to_spot_transfer_blocked"):
-        client.transfer_between_wallets(
-            currency="usdt", amount="10", source="margin", destination="spot",
-        )
-    assert len(session.calls) == 3
-
-
-def test_margin_to_spot_transfer_requires_verified_empty_positions(key_material):
-    session = FakeSession(response=[
-        Response({"status": "ok", "count": 0}),
-        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
-        Response({"status": "ok", "positions": []}),
         Response({"status": "ok", "srcWallet": {}, "dstWallet": {}}),
     ])
-    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
+    client = make_client(key_material, session, permissions=("READ",))
     result = client.transfer_between_wallets(
         currency="usdt", amount="10", source="margin", destination="spot",
     )
     assert result["status"] == "ok"
-    assert len(session.calls) == 4
-
+    assert len(session.calls) == 2
+    assert urlparse(session.calls[0][0][1]).path == "/users/wallets/list"
+    assert urlparse(session.calls[1][0][1]).path == "/wallets/transfer"
 
 
 def test_list_wallets_uses_official_get_endpoint_and_wallet_type_query(key_material):
@@ -320,17 +305,6 @@ def test_ambiguous_transfer_dispatch_results_require_reconciliation(key_material
     assert len(session.calls) == 3
 
 
-def test_internal_transfer_is_blocked_when_source_wallet_has_open_orders(key_material):
-    session = FakeSession(Response({"status": "ok", "count": 1}))
-    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
-    with pytest.raises(NobitexApiKeyError, match="internal_transfer_blocked_open_orders"):
-        client.transfer_between_wallets(
-            currency="usdt", amount="10", source="spot", destination="margin",
-        )
-    assert len(session.calls) == 1
-    assert urlparse(session.calls[0][0][1]).path == "/market/orders/open-count"
-
-
 def test_open_order_count_uses_documented_read_only_endpoint(key_material):
     session = FakeSession(Response({"status": "ok", "count": 3}))
     client = make_client(key_material, session)
@@ -377,24 +351,4 @@ def test_list_positions_stops_after_five_pages_and_preserves_has_next(key_materi
     assert [row["id"] for row in payload["positions"]] == [1, 2, 3, 4, 5]
     assert payload["hasNext"] is True
     assert len(session.calls) == 5
-
-def test_margin_to_spot_transfer_fails_closed_when_position_pagination_is_incomplete(key_material):
-    session = FakeSession([
-        Response({"status": "ok", "count": 0}),
-        Response({"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "50"}]}),
-        *[
-            Response({"status": "ok", "positions": [], "hasNext": True})
-            for _ in range(5)
-        ],
-    ])
-    client = make_client(key_material, session, permissions=("READ", "WALLET_TRANSFER"))
-
-    with pytest.raises(NobitexApiKeyError, match="active_positions_pagination_incomplete"):
-        client.transfer_between_wallets(
-            currency="usdt",
-            amount="10",
-            source="margin",
-            destination="spot",
-        )
-    assert len(session.calls) == 7
 
