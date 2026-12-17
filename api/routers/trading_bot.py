@@ -306,6 +306,29 @@ def save_main_trading_settings(
     except MainTradingSettingsError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
+    # Settings may only reference currently supported, active Nobitex USDT
+    # margin markets. Re-check the side capability server-side; frontend
+    # filtering is presentation, not a security or correctness boundary.
+    try:
+        catalog = _margin_market_catalog_for_user(session, user.id)
+        available_markets = available_nobitex_margin_symbols(catalog)
+        market_by_symbol = {row["symbol"]: row for row in available_markets}
+    except (NobitexMarketDataError, OpportunityPreferencesError, ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="main_market_universe_unavailable") from None
+
+    for symbol in normalized["symbols"]:
+        market = market_by_symbol.get(symbol)
+        if market is None:
+            raise HTTPException(status_code=422, detail="main_symbol_not_available")
+        if normalized["direction"] == "long" and market.get("buy_enabled") is not True:
+            raise HTTPException(status_code=422, detail="main_symbol_buy_unavailable")
+        if normalized["direction"] == "short" and market.get("sell_enabled") is not True:
+            raise HTTPException(status_code=422, detail="main_symbol_sell_unavailable")
+        if normalized["direction"] == "both" and not (
+            market.get("buy_enabled") is True or market.get("sell_enabled") is True
+        ):
+            raise HTTPException(status_code=422, detail="main_symbol_direction_unavailable")
+
     row = session.exec(
         _select(TradingBotMainSettings).where(
             TradingBotMainSettings.user_id == user.id
