@@ -47,7 +47,7 @@ def test_main_settings_are_separate_and_never_authorize_execution():
     [
         ({"manual_approval_required": False}, "manual_order_approval_must_remain_enabled"),
         ({"max_margin_per_trade_usdt": "1001"}, "main_margin_exceeds_allocation"),
-        ({"max_leverage": 4}, "main_leverage_limit_out_of_range"),
+        ({"max_leverage": 11}, "main_leverage_limit_out_of_range"),
         ({"max_concurrent_positions": 6}, "main_concurrent_position_limit_out_of_range"),
         ({"max_concurrent_positions": 11}, "main_concurrent_position_limit_out_of_range"),
         ({"max_daily_trades": 11}, "main_daily_entry_limit_out_of_range"),
@@ -65,12 +65,12 @@ def test_main_settings_fail_closed(updates, error):
 
 
 def test_account_limits_are_uniform_for_all_roles():
-    payload = {**BASE, "max_concurrent_positions": 5, "max_daily_trades": 10, "max_daily_loss_pct": "5"}
+    payload = {**BASE, "max_concurrent_positions": 5, "max_daily_trades": 10, "max_daily_loss_pct": "5", "max_leverage": 10}
     regular = normalize(payload, admin=False)
     admin = normalize(payload, admin=True)
     assert regular["max_concurrent_positions"] == admin["max_concurrent_positions"] == 5
     assert regular["max_daily_trades"] == admin["max_daily_trades"] == 10
-    assert regular["max_leverage"] == admin["max_leverage"] == 3
+    assert regular["max_leverage"] == admin["max_leverage"] == 10
     with pytest.raises(MainTradingSettingsError, match="main_concurrent_position_limit_out_of_range"):
         normalize({**payload, "max_concurrent_positions": 6}, admin=True)
 
