@@ -81,10 +81,12 @@ def register_nobitex_credential(
     if not isinstance(private_key, str) or not private_key:
         raise TradingBotCredentialError("private_key_required")
     normalized_permissions = _normalize_permissions(permissions)
+    # Nobitex's API-key permission list has no documented WALLET_TRANSFER
+    # scope. Until the exchange confirms the supported auth model for
+    # /wallets/transfer, accept READ only and keep internal transfers gated.
+    if normalized_permissions != ["READ"]:
+        raise TradingBotCredentialError("unsupported_permission_requested")
 
-    # Only READ calls are available during connection verification. The
-    # optional WALLET_TRANSFER scope is stored server-side for the later,
-    # separately gated manual-transfer flow; it does not enable trade orders.
     try:
         client = client_factory(
             public_key,
