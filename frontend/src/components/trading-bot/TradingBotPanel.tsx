@@ -422,7 +422,7 @@ function errorText(detail: unknown): string {
     nobitex_invalid_json_response: "پاسخ دریافتی از نوبیتکس معتبر نیست.",
     invalid_permissions: "مجوز انتخاب‌شده معتبر نیست.",
     read_permission_required: "کلید API باید مجوز فقط‌خواندنی READ داشته باشد.",
-    unsupported_permission_requested: "در این مرحله فقط مجوز READ پشتیبانی می‌شود.",
+    unsupported_permission_requested: "یکی از مجوزهای انتخاب‌شده پشتیبانی نمی‌شود؛ مجوزها را مطابق فهرست نوبیتکس انتخاب کنید.",
     credential_encryption_not_configured: "رمزنگاری امن در سرور هنوز پیکربندی نشده است.",
     credential_encryption_unavailable: "سرویس رمزنگاری موقتاً در دسترس نیست.",
     credential_decryption_failed: "اطلاعات اتصال قابل خواندن نیست؛ اتصال نوبیتکس را دوباره ثبت کنید.",
@@ -893,7 +893,7 @@ export function TradingBotPanel() {
     if (mode === "main") {
       setConfirmation({
         title: "انتخاب معاملات اصلی",
-        description: "محیط معاملات اصلی فقط برای نمایش تنظیمات و گزارشات آینده است. ارسال سفارش واقعی، انتقال و برداشت در این نسخه قفل می‌ماند و هیچ معامله واقعی انجام نمی‌شود.",
+        description: "محیط معاملات اصلی فعلاً برای نمایش اطلاعات و گزارش‌هاست؛ ارسال سفارش واقعی و برداشت غیرفعال‌اند. انتقال داخلی بین کیف‌پول‌های خود حساب از بخش کیف‌پول‌ها و با پذیرش API نوبیتکس انجام می‌شود.",
         confirmLabel: "انتخاب محیط اصلی",
         onConfirm: async () => { setConfirmation(null); await persistAccountMode("main"); },
       });
