@@ -149,6 +149,10 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
     assert report["user_summaries"][0]["open_positions"] == 1
     assert report["user_summaries"][0]["closed_positions"] == 1
     assert report["user_summaries"][0]["fills"] == 1
+    assert report["user_summaries"][0]["realized_pnl_usdt"] == "-2"
+    assert report["user_summaries"][0]["unrealized_pnl_usdt"] == "-3"
+    assert report["summary"]["session_realized_pnl_usdt"] == "-2"
+    assert report["summary"]["session_unrealized_pnl_usdt"] == "-3"
     assert report["recent_closed_positions"][0]["symbol"] == "ETHUSDT"
     assert report["open_positions"][0]["state"]["entry_price"] == "50000"
     assert report["open_positions"][0]["state"]["cost_profile_snapshot"]["fee_rate"] == "0.0013"
