@@ -142,10 +142,9 @@ async def _listen_forex():
 
 
 def start_forex_ws():
-    loop = asyncio.get_event_loop()
     task = asyncio.create_task(_listen_forex())
-    return task
     logger.info("[ForexWS] started")
+    return task
 
 
 def get_forex_price(ticker: str) -> Optional[float]:
