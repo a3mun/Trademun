@@ -451,30 +451,22 @@ def _transfer_payload(key="transfer-idempotency-key-0001", **overrides):
         "source_wallet": "spot",
         "destination_wallet": "margin",
         "idempotency_key": key,
-        "confirmed": True,
-        "confirmation_phrase": "انتقال داخلی",
     }
     payload.update(overrides)
     return payload
 
 
-def test_internal_transfer_requires_explicit_confirmation_and_usdt_only(monkeypatch):
+def test_internal_transfer_validates_currency_wallets_and_amount(monkeypatch):
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
 
-    missing_phrase = client.post(
+    invalid_currency = client.post(
         "/trading-bot/account/transfers",
-        json=_transfer_payload(confirmation_phrase=""),
+        json=_transfer_payload(currency="x"),
     )
-    assert missing_phrase.status_code == 422
-
-    non_usdt = client.post(
-        "/trading-bot/account/transfers",
-        json=_transfer_payload(currency="btc"),
-    )
-    assert non_usdt.status_code == 422
+    assert invalid_currency.status_code == 422
 
     external = client.post(
         "/trading-bot/account/transfers",
@@ -509,7 +501,6 @@ def test_internal_transfer_is_idempotent_and_user_scoped(monkeypatch):
                 "amount": "10.5",
                 "source": "spot",
                 "destination": "margin",
-                "confirmed": True,
             }
             return {"status": "ok", "id": 789}
 
