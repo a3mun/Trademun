@@ -127,6 +127,8 @@ type PaperPositionRow = {
   realized_pnl: string;
   unrealized_pnl: string;
   net_equity_pnl: string;
+  unrealized_exit_fee_estimate?: string | null;
+  unrealized_exit_slippage_estimate?: string | null;
   paper_fee_rate?: string | null;
   paper_exit_slippage_rate?: string | null;
   opened_at?: string | null;
@@ -3566,7 +3568,7 @@ export function TradingBotPanel() {
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">مارجین درگیر</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">اهرم</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.leverage ?? "—"}x</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">سود/زیان قطعی</p><p className={`mt-1 font-mono text-xs font-semibold ${pnlToneClass(item.realized_pnl)}`} dir="ltr">{displayPnl(item.realized_pnl, 3)} USDT</p></div>
-                        <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">سود/زیان شناور</p><p className={`mt-1 font-mono text-xs font-semibold ${pnlToneClass(item.unrealized_pnl)}`} dir="ltr">{displayPnl(item.unrealized_pnl, 3)} USDT</p></div>
+                        <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">سود/زیان شناور</p><p className={`mt-1 font-mono text-xs font-semibold ${pnlToneClass(item.unrealized_pnl)}`} dir="ltr">{displayPnl(item.unrealized_pnl, 3)} USDT</p></div><div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">کارمزد تخمینی خروج</p><p className="mt-1 font-mono text-xs font-semibold text-slate-200" dir="ltr">{displayAmount(item.unrealized_exit_fee_estimate ?? "0", 5)} USDT</p></div><div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">لغزش تخمینی خروج</p><p className="mt-1 font-mono text-xs font-semibold text-slate-200" dir="ltr">{displayAmount(item.unrealized_exit_slippage_estimate ?? "0", 5)} USDT</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">حجم باقی‌مانده</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "—"}</p></div>
                         </div>
                       </details>
