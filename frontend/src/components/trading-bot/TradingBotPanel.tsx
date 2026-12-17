@@ -415,6 +415,7 @@ function errorText(detail: unknown): string {
     read_permission_required: "کلید API باید مجوز فقط‌خواندنی READ داشته باشد.",
     unsupported_permission_requested: "یکی از مجوزهای انتخاب‌شده پشتیبانی نمی‌شود؛ مجوزها را مطابق فهرست نوبیتکس انتخاب کنید.",
     unsupported_internal_transfer_currency: "انتقال داخلی نوبیتکس فقط برای ارزهای USDT و RLS پشتیبانی می‌شود.",
+    rial_transfer_amount_must_be_integer: "مبلغ انتقال ریالی باید عدد صحیح و برحسب ریال باشد.",
     credential_encryption_not_configured: "رمزنگاری امن در سرور هنوز پیکربندی نشده است.",
     credential_encryption_unavailable: "سرویس رمزنگاری موقتاً در دسترس نیست.",
     credential_decryption_failed: "اطلاعات اتصال قابل خواندن نیست؛ اتصال نوبیتکس را دوباره ثبت کنید.",
