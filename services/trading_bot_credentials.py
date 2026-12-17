@@ -13,7 +13,7 @@ from services.nobitex_api_key_client import NobitexApiKeyClient, NobitexApiKeyEr
 from services.trading_bot_credential_crypto import encrypt_private_key, decrypt_private_key
 
 
-ALLOWED_STORED_PERMISSIONS = frozenset({"READ"})
+ALLOWED_STORED_PERMISSIONS = frozenset({"READ", "TRADE", "WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT", "WALLET_TRANSFER"})
 
 
 class TradingBotCredentialError(RuntimeError):
@@ -81,12 +81,6 @@ def register_nobitex_credential(
     if not isinstance(private_key, str) or not private_key:
         raise TradingBotCredentialError("private_key_required")
     normalized_permissions = _normalize_permissions(permissions)
-    # Nobitex's API-key permission list has no documented WALLET_TRANSFER
-    # scope. Until the exchange confirms the supported auth model for
-    # /wallets/transfer, accept READ only and keep internal transfers gated.
-    if normalized_permissions != ["READ"]:
-        raise TradingBotCredentialError("unsupported_permission_requested")
-
     try:
         client = client_factory(
             public_key,
