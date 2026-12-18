@@ -399,8 +399,8 @@ def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
         provider="nobitex",
         status="active",
         initial_equity="1000",
-        current_equity="1010",
-        realized_pnl="10",
+        current_equity="1009.8",
+        realized_pnl="9.8",
         unrealized_pnl="0",
     )
     other_user = User(id=404, phone="09120000004", is_active=True)
@@ -427,10 +427,10 @@ def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
         timeframe="5m",
         side="long",
         status="closed",
-        state_json="{}",
-        realized_pnl="10",
+        state_json=json.dumps({"quantity": "1", "remaining_quantity": "0", "renewal_fees": "0"}),
+        realized_pnl="9.8",
         unrealized_pnl="0",
-        net_equity_pnl="10",
+        net_equity_pnl="9.8",
         opened_at=now,
         updated_at=now,
         closed_at=now,
@@ -447,14 +447,26 @@ def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
         slippage="0.02",
         created_at=now,
     ))
+    session.add(TradingBotPaperFill(
+        user_id=user.id,
+        session_id=own.id,
+        position_id=1,
+        event_key="paper-test-exit-fill",
+        reason="manual_close",
+        price="110",
+        quantity="1",
+        fee="0.1",
+        slippage="0.02",
+        created_at=now,
+    ))
     session.commit()
 
     own_response = client.get(f"/trading-bot/paper/report?session_id={own.id}")
     assert own_response.status_code == 200
     report = own_response.json()["report"]
     assert report["closed_trades"] == 1
-    assert report["net_closed_pnl"] == "10"
-    assert report["simulated_fill_fees"] == "0.1"
+    assert report["net_closed_pnl"] == "9.8"
+    assert report["simulated_fill_fees"] == "0.2"
 
     foreign_response = client.get(f"/trading-bot/paper/report?session_id={other.id}")
     assert foreign_response.status_code == 404
@@ -948,7 +960,13 @@ def test_live_paper_pnl_uses_position_entry_cost_snapshot(monkeypatch):
     monkeypatch.setattr(
         nobitex_ws,
         "get_nobitex_price_snapshot",
-        lambda ticker: {"price": "110", "observed_at": now.isoformat()},
+        lambda ticker: {
+            "price": "110",
+            "observed_at": now.isoformat(),
+            "timestamp_source": "exchange_last_update",
+            "price_observed_at": now.isoformat(),
+            "price_timestamp_source": "exchange_last_update",
+        },
     )
 
     response = client.get(
