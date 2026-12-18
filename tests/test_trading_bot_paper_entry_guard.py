@@ -208,7 +208,7 @@ def test_guard_rejects_invalid_hard_risk_caps(overrides):
 
 
 def test_guard_supports_configured_position_limit_up_to_five():
-    policy = settings(max_concurrent_positions=5)
+    policy = settings(max_concurrent_positions=5, max_daily_loss_pct="5")
     allowed = evaluate_paper_entry_guard(
         policy,
         initial_equity="1000", current_equity="1000",
@@ -342,3 +342,15 @@ def test_daily_loss_guard_reserves_risk_for_open_and_proposed_positions():
     assert result["daily_loss_pct"] == "1.5"
     assert result["paper_entry_gate_passed"] is False
     assert "daily_loss_limit_reached" in result["blocked_reasons"]
+
+
+def test_guard_rejects_aggregate_risk_above_daily_loss_limit():
+    with pytest.raises(PaperEntryGuardError, match="invalid_risk_settings"):
+        evaluate_paper_entry_guard(
+            settings(max_concurrent_positions=5, max_daily_loss_pct="3"),
+            initial_equity="1000", current_equity="1000",
+            daily_start_equity="1000", committed_margin="0",
+            requested_margin="50", requested_leverage=3,
+            open_positions=0, trades_today=0, has_stop_loss=True,
+            market_data_fresh=True, market_enabled=True,
+        )
