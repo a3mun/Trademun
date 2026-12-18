@@ -192,3 +192,18 @@ def test_quote_take_profit_executes_only_when_entire_target_quantity_is_visible(
     assert result.depth_fill.complete is True
     assert result.depth_fill.filled_quantity == Decimal(".5")
     assert result.depth_fill.average_price == Decimal("106")
+
+
+def test_partially_triggered_stop_remains_active_after_price_rebounds():
+    book = quote_snapshot(
+        bids=[{"price": 99, "quantity": ".25"}],
+        asks=[{"price": 100, "quantity": "2"}],
+    )
+    result = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity=".75", original_quantity="1",
+        stop_loss="95", take_profits=[("110", "1")],
+        last_trade_price="99", stop_already_triggered=True,
+    )
+    assert result.reason == "stop_loss"
+    assert result.depth_fill.filled_quantity == Decimal(".25")
+    assert result.depth_fill.unfilled_quantity == Decimal(".5")
