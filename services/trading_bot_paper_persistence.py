@@ -364,6 +364,10 @@ def persist_paper_update(
             "symbol": market,
             "timeframe": tf,
             **({"entry_mode": entry_mode} if event_type == "paper_entry" and entry_mode in {"manual", "automatic"} else {}),
+            **({
+                "entry_distance": cost_profile_snapshot.get("entry_distance")
+            } if event_type == "paper_entry" and isinstance(cost_profile_snapshot, dict)
+              and isinstance(cost_profile_snapshot.get("entry_distance"), dict) else {}),
             **({"quote_timestamp": candle_timestamp.isoformat()} if update_source == "quote" else {"candle_timestamp": candle_timestamp.isoformat()}),
             "processed_at": processed_at.isoformat(),
             "fill_count": len(event_fills),
