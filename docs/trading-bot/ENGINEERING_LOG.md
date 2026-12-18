@@ -89,7 +89,7 @@ These repositories were reviewed as references, not dependencies to import whole
 
 - New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, and dynamic symbol mapping/runtime subscription.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, and exchange-timestamp propagation are being revalidated. Latest observed run after account-specific 10x coverage was `50283740998`; all frontend/backend jobs were still queued at last check. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
+- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, and exchange-timestamp propagation are being revalidated. Latest observed run after the SDK compatibility bound was `50283891671`; all frontend/backend jobs were still queued at last check. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
@@ -97,7 +97,7 @@ These repositories were reviewed as references, not dependencies to import whole
 1. Confirm CI for dynamic WebSocket subscriptions and quote-exit integration; fix failures before treating the path as validated.
 2. Add end-to-end scheduler tests proving active symbols from multiple users/sessions are subscribed and that reconnect restores the dynamic set.
 3. Reconcile all price-unit boundaries: WebSocket, REST order book, candles, signals, paper entry/exit, wallet valuation, and UI display. Add factor-of-10 regression tests for IRT.
-4. Verify current Nobitex margin-market metadata and per-side leverage caps against official API responses; test symbols with 5x and 10x differences.
+4. Verify the paper UI displays account-specific market caps consistently with the authenticated API response, and keep the 5x/10x regression cases in CI.
 5. Review entry execution for order-book freshness, min notional, precision/step size, depth, and conservative sizing.
 6. Reconcile fee, slippage, realized/unrealized PnL, and session aggregates from persisted fills. Keep funding-model limitations visible.
 7. Finish the beginner-facing paper UI and admin monitoring only after backend data contracts and CI are stable.
