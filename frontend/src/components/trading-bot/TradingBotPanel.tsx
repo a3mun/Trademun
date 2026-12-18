@@ -3563,7 +3563,7 @@ export function TradingBotPanel() {
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <p className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol} <span className="text-slate-500">#{item.id}</span></p>
-                                <p className="mt-1 text-[10px] text-slate-400">{item.side === "long" ? "خرید" : "فروش"} · {fmtDate(item.closed_at)} · <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-amber-300" : "text-slate-400"}>{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف محاسبات" : "داده ناکافی"}</span></p>
+                                <p className="mt-1 text-[10px] text-slate-400">{item.side === "long" ? "خرید" : "فروش"} · {fmtDate(item.closed_at)} · <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-amber-300" : "text-slate-400"}>{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف محاسبات" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "داده ناکافی"}</span></p>
                               </div>
                               <div className="shrink-0 text-left">
                                 <p className={`font-mono text-sm font-bold ${pnlToneClass(auditedPnl)}`} dir="ltr">{auditedPnl === null || auditedPnl === undefined ? "—" : `${displayPnl(auditedPnl, 3)} USDT`}</p>
