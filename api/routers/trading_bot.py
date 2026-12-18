@@ -3222,9 +3222,9 @@ def preview_paper_position_size(
         personal_limits_checked = False
         delegation_check = None
         if body.market_symbol:
-            catalog = _margin_market_catalog_for_user(
-                session, user.id, force_refresh=True
-            )
+            # Account market capabilities are cached per user for 60s; the
+            # delegation-limit endpoint below remains a fresh account check.
+            catalog = _margin_market_catalog_for_user(session, user.id)
             markets = catalog.get("markets") if isinstance(catalog, dict) else None
             market = next(
                 (
