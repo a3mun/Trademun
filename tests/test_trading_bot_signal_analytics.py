@@ -50,7 +50,7 @@ def test_report_groups_by_symbol_timeframe_and_confidence():
     report = build_signal_report(rows, min_group_samples=2)
 
     assert report["meta"]["sample_size"] == 3
-    assert report["meta"]["return_metric_scope"] == "fee_adjusted_signal_level_estimate_not_exchange_fills"
+    assert report["meta"]["return_metric_scope"] == "modeled_round_trip_cost_adjusted_signal_estimate_not_exchange_fills"
     assert report["overall"]["wins"] == 2
     assert report["overall"]["losses"] == 1
     assert report["overall"]["win_rate_pct"] == pytest.approx(66.67)
