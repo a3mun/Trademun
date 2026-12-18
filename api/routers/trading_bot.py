@@ -1695,13 +1695,13 @@ def get_paper_positions(
                     ):
                         if row.side == "long":
                             mark = best_bid
-                            live_mark_source = "best_bid"
+                            mark_source = "best_bid"
                         else:
                             mark = best_ask
-                            live_mark_source = "best_ask"
+                            mark_source = "best_ask"
                     else:
                         mark = last_trade_price
-                        live_mark_source = "last_trade_fallback"
+                        mark_source = "last_trade_fallback"
                     observed_at = datetime.fromisoformat(str(mark_snapshot.get("observed_at")).replace("Z", "+00:00"))
                     age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
                     entry = Decimal(str(state["entry_price"]))
@@ -1736,6 +1736,7 @@ def get_paper_positions(
                         live_unrealized = gross - estimated_exit_fee - estimated_exit_slippage - entry_fee_remaining
                         live_net = Decimal(str(row.realized_pnl or "0")) + live_unrealized
                         live_mark_price = format(mark, "f")
+                        live_mark_source = mark_source
                         live_mark_at = observed_at.astimezone(timezone.utc).isoformat()
                         live_unrealized_pnl_estimate = format(live_unrealized, "f")
                         live_net_equity_pnl_estimate = format(live_net, "f")
