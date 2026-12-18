@@ -647,7 +647,9 @@ def create_confirmed_paper_entry(
             "market_rules": {
                 "source": "/v2/options",
                 "captured_at": current.isoformat(),
-                "options_min_order_reference_usdt": str(market_rules.min_notional),
+                "options_min_order_reference_usdt": (
+                    str(market_rules.min_notional) if market_rules.min_notional is not None else None
+                ),
                 "margin_min_notional_enforced": False,
                 "margin_min_notional_status": "unverified_for_margin",
                 "amount_step": str(market_rules.amount_step),
