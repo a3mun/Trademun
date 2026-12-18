@@ -119,6 +119,8 @@ class MainTradingSettingsRequest(BaseModel):
     max_concurrent_positions: int = Field(default=2, strict=True, ge=1, le=10)
     max_daily_trades: int = Field(default=5, strict=True, ge=1, le=20)
     max_leverage: int = Field(default=3, strict=True, ge=1, le=10)
+    risk_profile: Literal["conservative", "aggressive", "high_leverage"] = "conservative"
+    risk_acknowledged: bool = Field(default=False, strict=True)
     fee_rate: str = Field(default="0.0013", min_length=1, max_length=24)
     slippage_rate: str = Field(default="0.0005", min_length=1, max_length=24)
     symbols: list[str] = Field(min_length=1, max_length=30)
@@ -318,6 +320,8 @@ def get_main_trading_settings(
             "max_concurrent_positions": 2,
             "max_daily_trades": 5,
             "max_leverage": 3,
+            "risk_profile": "conservative",
+            "risk_acknowledged": False,
             "fee_rate": "0.0013",
             "slippage_rate": "0.0005",
             "allocation_mode": "fixed",
