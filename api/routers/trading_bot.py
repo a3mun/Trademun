@@ -3391,6 +3391,7 @@ def preview_paper_position_close_quote(
             "paper_execution_cost_profile_required",
             "paper_orderbook_snapshot_stale",
             "paper_close_orderbook_depth_unavailable",
+            "paper_close_partial_below_exchange_minimum",
         }:
             raise HTTPException(status_code=409, detail=code) from None
         raise HTTPException(status_code=422, detail=code) from None
@@ -3444,14 +3445,20 @@ def close_paper_position(
             "paper_execution_cost_profile_required",
             "paper_orderbook_snapshot_stale",
             "paper_close_orderbook_depth_unavailable",
+            "paper_close_partial_below_exchange_minimum",
         }:
             raise HTTPException(status_code=409, detail=code) from None
         raise HTTPException(status_code=422, detail=code) from None
     except PaperPersistenceError as exc:
         _record_paper_api_event(
-            session, user_id=user.id, event_type="paper_entry_rejected",
-            payload={"error_code": str(exc)[:80], "market_symbol": body.market_symbol,
-                     "timeframe": body.timeframe, "stage": "persistence"},
+            session,
+            user_id=user.id,
+            event_type="paper_close_rejected",
+            payload={
+                "error_code": str(exc)[:80],
+                "position_id": position_id,
+                "stage": "persistence",
+            },
         )
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except PaperOrderBookError as exc:
