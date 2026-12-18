@@ -3228,6 +3228,7 @@ def preview_paper_position_size(
             leverage_ceiling = int(min(
                 Decimal(body.leverage), market_max_leverage, Decimal("10")
             ))
+            effective_leverage = 0
             for candidate_leverage in range(leverage_ceiling, 0, -1):
                 if personal_limits_checked:
                     candidate_check = validate_margin_leverage(
@@ -3265,6 +3266,10 @@ def preview_paper_position_size(
         )
     except PaperRiskError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except NobitexMarketDataError:
+        raise HTTPException(status_code=503, detail="paper_market_metadata_unavailable") from None
     except (ValueError, TypeError, json.JSONDecodeError):
         raise HTTPException(status_code=409, detail="paper_risk_settings_invalid") from None
     if body.market_symbol:
