@@ -3952,7 +3952,7 @@ export function TradingBotPanel() {
                               <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
                               <td className="whitespace-nowrap px-3 py-3">{item.side === "long" ? "خرید" : "فروش"}</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
-                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</span><span className="mt-0.5 block text-[9px] text-slate-500">{item.live_mark_source === "best_bid" ? "بهترین خرید بازار" : item.live_mark_source === "best_ask" ? "بهترین فروش بازار" : item.live_mark_source === "last_trade_fallback" ? "آخرین معامله · جایگزین" : ""}</span></td>
+                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</span></td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span>{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</span><span className={`mt-0.5 block ${pnlToneClass(item.level_estimates?.find((level) => level.kind === "stop_loss")?.net_pnl)}`}>{item.level_estimates?.find((level) => level.kind === "stop_loss") ? `${displayPnl(item.level_estimates.find((level) => level.kind === "stop_loss")!.net_pnl, 3)} · ${displayAmount(item.level_estimates.find((level) => level.kind === "stop_loss")!.pnl_pct, 2)}%` : "—"}</span></td>
@@ -3982,7 +3982,7 @@ export function TradingBotPanel() {
               ) : (
                 <div className={paperPositionDisplayMode === "cards" ? "grid gap-3 lg:grid-cols-2" : "hidden"}>
                   {displayedPaperPositions.map((item) => (
-                    <article key={item.id} className="min-w-0 rounded-xl border border-white/[0.08] bg-[#101d2a] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_5px_16px_rgba(0,0,0,0.12)] sm:p-4">
+                    <article key={item.id} className="relative min-w-0 overflow-hidden rounded-2xl border border-slate-600/30 bg-gradient-to-br from-[#192d3e] via-[#122333] to-[#0c1925] p-3 shadow-[0_8px_24px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.045)] sm:p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-mono text-sm font-bold tracking-tight text-white" dir="ltr">{item.symbol} <span className="text-slate-500">#{item.id}</span></p>
@@ -3993,7 +3993,7 @@ export function TradingBotPanel() {
                           <span className={item.status === "open" ? "rounded-md bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300" : "rounded-md bg-slate-500/10 px-2.5 py-1 text-[11px] font-bold text-slate-300"}>{item.status === "open" ? "باز" : "بسته"}</span>
                         </div>
                       </div>
-                      <div className="mt-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
+                      <div className="mt-3 rounded-xl border border-slate-500/15 bg-[#091722]/75 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] text-slate-400">{item.live_mark_source === "best_bid" || item.live_mark_source === "best_ask" ? "سود/زیان خالص تخمینی بر اساس بهترین قیمت خروج، بدون هزینه تمدید" : item.live_mark_source === "last_trade_fallback" ? "سود/زیان تخمینی بر اساس آخرین معامله" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</span>
                           <div className="text-left">
@@ -4001,6 +4001,17 @@ export function TradingBotPanel() {
                             <span className={`mt-0.5 block text-[10px] font-semibold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)} از مارجین</span>
                           </div>
                         </div>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {([{ key: "SL", kind: "stop_loss" as const, index: null, tone: "text-rose-300", surface: "border-rose-400/15 bg-rose-500/[0.055]" }, { key: "TP1", kind: "take_profit" as const, index: 1, tone: "text-emerald-300", surface: "border-emerald-400/15 bg-emerald-500/[0.055]" }, { key: "TP2", kind: "take_profit" as const, index: 2, tone: "text-emerald-300", surface: "border-emerald-400/15 bg-emerald-500/[0.055]" }, { key: "TP3", kind: "take_profit" as const, index: 3, tone: "text-emerald-300", surface: "border-emerald-400/15 bg-emerald-500/[0.055]" }] as const).map((level) => {
+                          const estimate = item.level_estimates?.find((row) => row.kind === level.kind && row.index === level.index);
+                          const price = estimate?.price ?? (level.kind === "stop_loss" ? item.stop_loss : item.take_profits?.[level.index! - 1]);
+                          return <div key={level.key} className={`min-w-0 rounded-xl border ${level.surface} px-2.5 py-2`}>
+                            <p className={`text-[10px] font-bold ${level.tone}`}>{level.key}</p>
+                            <p className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-100" dir="ltr">{price ? displayAmount(price, 5) : "—"}</p>
+                            {estimate ? <><p className={`mt-1 truncate font-mono text-[11px] font-semibold ${pnlToneClass(estimate.net_pnl)}`} dir="ltr">{displayPnl(estimate.net_pnl, 2)} USDT</p><p className="mt-0.5 font-mono text-[9px] text-slate-400" dir="ltr">{displayAmount(estimate.pnl_pct, 1)}%</p></> : <p className="mt-1 text-[9px] text-slate-500">برآورد موجود نیست</p>}
+                          </div>;
+                        })}
                       </div>
                       {item.status === "open" && item.live_mark_price && (
                         <div className="mt-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
