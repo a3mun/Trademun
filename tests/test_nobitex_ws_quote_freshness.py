@@ -29,6 +29,29 @@ def isolate_quote_cache():
 
 
 
+def test_scheduler_can_start_process_local_websocket_without_running_event_loop(monkeypatch):
+    import threading
+    import asyncio
+    from core import nobitex_ws
+
+    started = threading.Event()
+
+    async def fake_listener():
+        started.set()
+        await asyncio.sleep(0.2)
+
+    monkeypatch.setattr(nobitex_ws, "_listen_nobitex", fake_listener)
+    monkeypatch.setattr(nobitex_ws, "_background_ws_thread", None)
+
+    thread = nobitex_ws.start_nobitex_ws_background_thread()
+    assert thread is not None
+    assert started.wait(timeout=2)
+    assert thread.is_alive()
+    assert nobitex_ws.start_nobitex_ws_background_thread() is thread
+    thread.join(timeout=2)
+    assert not thread.is_alive()
+
+
 def test_nobitex_quote_uses_fresh_websocket_last_trade():
     now = datetime.now(timezone.utc)
     snapshot = {"price": 100.5, "observed_at": now.isoformat(), "timestamp_source": "exchange_trade_time", "price_timestamp_source": "exchange_trade_time"}
