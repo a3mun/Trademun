@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlmodel import Session, select
 
+from api.config import settings
 from api.models import TradingBotCredential
 from services.nobitex_api_key_client import NobitexApiKeyClient, NobitexApiKeyError
 from services.trading_bot_credential_crypto import encrypt_private_key, decrypt_private_key
@@ -88,6 +89,7 @@ def register_nobitex_credential(
             public_key,
             private_key,
             granted_permissions=normalized_permissions,
+            base_url=settings.NOBITEX_API_BASE_URL,
         )
         client.get_profile()
     except NobitexApiKeyError as exc:
@@ -159,6 +161,7 @@ def build_nobitex_client_for_user(
             row.public_key,
             private_key,
             granted_permissions=permissions,
+            base_url=settings.NOBITEX_API_BASE_URL,
         )
     except TradingBotCredentialError:
         raise
