@@ -908,6 +908,7 @@ function displayPnl(value: string | null | undefined, maxFractionDigits = 3): st
 
 export function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
+  const [settingsSubtab, setSettingsSubtab] = useState<"general" | "account">("general");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
   const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
@@ -2390,7 +2391,7 @@ export function TradingBotPanel() {
   })();
 
   return (
-    <section id="bot-center-panel" data-trading-bot="true" data-bot-view={activeBotView} data-bot-settings-tab={activeAccountMode === "paper" ? "demo" : "main"} data-bot-reports-tab={reportsSubtab} data-bot-guide-tab={guideSubtab} data-bot-account-mode={activeAccountMode} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
+    <section id="bot-center-panel" data-trading-bot="true" data-bot-view={activeBotView} data-bot-settings-tab={activeAccountMode === "paper" ? "demo" : "main"} data-bot-settings-subtab={settingsSubtab} data-bot-reports-tab={reportsSubtab} data-bot-guide-tab={guideSubtab} data-bot-account-mode={activeAccountMode} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
       <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-3 sm:p-4">
         <div className="pointer-events-none absolute -left-12 -top-16 h-44 w-44 rounded-full border border-[#d6ad60]/10" />
         <div className="relative flex items-start gap-3">
@@ -2459,7 +2460,7 @@ export function TradingBotPanel() {
         ] as const).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => setActiveBotView(tab.id)} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => { if (tab.id === "settings") setSettingsSubtab("general"); setActiveBotView(tab.id); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
               <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
@@ -2732,7 +2733,23 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="setup-guide"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="session-setup"] { display: none !important; }
 
-        /* One settings workspace: shared connection/account controls first, then the active account's own settings. */
+        /* Settings has exactly two subtabs: shared controls, then the active account configuration. */
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="main-settings"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="paper-engine"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="paper-engine-heading"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="risk"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="costs"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="settings-save"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="advanced-settings"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="paper-session-summary"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="paper-session-controls"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="session-setup"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="market-check"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="preferences"] { display: none !important; }
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="account"] [data-bot-section="mode-selector"],
+        [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="account"] [data-bot-section="account"] { display: none !important; }
+
+        /* Active account configuration is selected by account mode, not shown together. */
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="main-settings"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="paper-engine"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="risk"],
@@ -2765,6 +2782,13 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="spot-coming-soon"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="spot-coming-soon"] { display: none !important; }
       `}</style>
+
+      {activeBotView === "settings" && (
+        <nav role="tablist" aria-label="زیرتب‌های تنظیمات ربات" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
+          <button type="button" role="tab" aria-selected={settingsSubtab === "general"} onClick={() => setSettingsSubtab("general")} className={`min-h-10 rounded-lg px-3 text-xs font-bold transition-colors ${settingsSubtab === "general" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>تنظیمات کلی</button>
+          <button type="button" role="tab" aria-selected={settingsSubtab === "account"} onClick={() => setSettingsSubtab("account")} className={`min-h-10 rounded-lg px-3 text-xs font-bold transition-colors ${settingsSubtab === "account" ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>{activeAccountMode === "paper" ? "تنظیمات دمو" : "تنظیمات اصلی"}</button>
+        </nav>
+      )}
 
       {activeBotView === "guide" && (
         <nav aria-label="زیر‌بخش‌های راهنمای ربات" className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
