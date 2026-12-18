@@ -395,8 +395,6 @@ def process_open_paper_positions(
                         force_close=expired,
                         force_close_reason="expired" if expired else "manual_close",
                     )
-                    if update.ambiguous_intrabar:
-                        stats["ambiguous_intrabar"] += 1
                     saved = persist_paper_update(
                         db,
                         user_id=paper_session.user_id,
@@ -414,6 +412,8 @@ def process_open_paper_positions(
                     db.refresh(row)
                     if saved["processed"]:
                         stats["processed"] += 1
+                        if update.ambiguous_intrabar:
+                            stats["ambiguous_intrabar"] += 1
                         if any(fill.reason == "expired" for fill in update.fills):
                             stats["expired_positions"] += 1
                     else:
