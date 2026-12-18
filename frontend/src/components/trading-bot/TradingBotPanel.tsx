@@ -455,6 +455,12 @@ type MainRiskPreviewResult = {
   funds_reserved: false;
 };
 
+type MarketCalendarStatus = {
+  observed_at: string;
+  markets: Array<{ symbol: string; reference_market: string; is_closed: boolean; closure_reason: string | null }>;
+  quote_freshness_checked: false;
+};
+
 type MainOpportunityResult = {
   scan_at: string;
   analysis_configuration: {
@@ -567,8 +573,8 @@ function errorText(detail: unknown): string {
     market_side_not_verified: "فعال بودن جهت خرید یا فروش این نماد از نوبیتکس تأیید نشد.",
     paper_user_delegation_capacity_exceeded: "ظرفیت وکالت حساب نوبیتکس برای حجم این موقعیت کافی نیست.",
     paper_order_below_exchange_minimum: "حداقل مبلغ سفارش تعهدی 0.5 USDT است و حجم محاسبه‌شده به این حداقل نمی‌رسد.",
-    paper_market_closed_weekend: "بازار این نماد در تعطیلات آخر هفته بسته است؛ موقعیت جدید ثبت نشد.",
-    main_market_closed_weekend: "بازار این نماد در تعطیلات آخر هفته بسته است؛ پیش‌بررسی معامله اصلی انجام نشد.",
+    paper_market_closed_reference: "بازار این نماد در تعطیلات آخر هفته بسته است؛ موقعیت جدید ثبت نشد.",
+    main_market_closed_reference: "بازار این نماد در تعطیلات آخر هفته بسته است؛ پیش‌بررسی معامله اصلی انجام نشد.",
     exchange_orderbook_timestamp_missing_or_invalid: "زمان به‌روزرسانی دفتر سفارش از نوبیتکس دریافت نشد؛ ورود متوقف شد.",
     exchange_orderbook_timestamp_in_future: "زمان دفتر سفارش نوبیتکس معتبر نیست؛ ورود متوقف شد.",
     exceeds_nobitex_max_leverage: "اهرم درخواستی از سقف عمومی نوبیتکس بیشتر است.",
@@ -926,6 +932,7 @@ export function TradingBotPanel() {
   const [mainSettingsSaving, setMainSettingsSaving] = useState(false);
   const [mainSettingsConfigured, setMainSettingsConfigured] = useState(false);
   const [mainOpportunities, setMainOpportunities] = useState<MainOpportunityResult | null>(null);
+  const [marketCalendarStatus, setMarketCalendarStatus] = useState<MarketCalendarStatus | null>(null);
   const [mainOpportunityLoading, setMainOpportunityLoading] = useState(false);
   const [mainPreflightResults, setMainPreflightResults] = useState<Record<string, MainRiskPreviewResult>>({});
   const [mainPreflightLoadingKey, setMainPreflightLoadingKey] = useState<string | null>(null);
@@ -2141,6 +2148,25 @@ export function TradingBotPanel() {
   }, [loadConnection, loadPaperSession, loadMainSettings]);
 
   useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    const loadCalendar = async () => {
+      try {
+        const response = await fetch(`${API_URL}/trading-bot/market-calendar`, {
+          headers: authHeaders,
+          cache: "no-store",
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (response.ok && !cancelled) setMarketCalendarStatus(payload as MarketCalendarStatus);
+      } catch {
+        // Calendar notice is informational; entry guards remain authoritative on the server.
+      }
+    };
+    void loadCalendar();
+    return () => { cancelled = true; };
+  }, [token, authHeaders]);
+
+  useEffect(() => {
     if (!paperSessionId || activeAccountMode !== "paper" || !["dashboard", "trading", "reports"].includes(activeBotView)) return;
     void loadPaperPositions(false, activeBotView !== "dashboard");
   }, [paperSessionId, activeAccountMode, activeBotView, loadPaperPositions]);
@@ -2494,8 +2520,12 @@ export function TradingBotPanel() {
         },
       ];
 
-  const tehranWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tehran", weekday: "short" }).format(new Date());
-  const traditionalMarketsClosed = tehranWeekday === "Sat" || tehranWeekday === "Sun";
+  const closedReferenceMarkets = marketCalendarStatus?.markets.filter((market) => market.is_closed) ?? [];
+  const referenceClosureLabel = closedReferenceMarkets.some((market) => market.closure_reason === "global_market_holiday")
+    ? "تعطیلی رسمی بازار جهانی"
+    : closedReferenceMarkets.some((market) => market.closure_reason === "daily_maintenance")
+      ? "وقفه روزانه بازار مرجع"
+      : "تعطیلی هفتگی بازار مرجع";
 
   return (
     <section id="bot-center-panel" data-trading-bot="true" data-bot-view={activeBotView} data-bot-settings-tab={activeAccountMode === "paper" ? "demo" : "main"} data-bot-reports-tab={reportsSubtab} data-bot-guide-tab={guideSubtab} data-bot-account-mode={activeAccountMode} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
@@ -2534,9 +2564,9 @@ export function TradingBotPanel() {
         </div>
       </div>
 
-      {traditionalMarketsClosed && (
+      {closedReferenceMarkets.length > 0 && (
         <div role="status" aria-live="polite" className="rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-3 py-2.5 text-xs leading-6 text-amber-100">
-          بازارهای وابسته به فلزات گران‌بها مانند XAUT در روزهای شنبه و یکشنبه تعطیل‌اند؛ ربات در این روزها برای این نمادها موقعیت جدید باز نمی‌کند. مدیریت موقعیت‌های باز متوقف نمی‌شود و خروج فقط با داده تازه و قابل‌اجرا انجام می‌شود.
+          {referenceClosureLabel}: {closedReferenceMarkets.map((market) => market.symbol).join("، ")}. ورود جدید برای این نمادها مسدود است؛ بازارهای رمزارزی ۲۴/۷ فعال می‌مانند. مدیریت موقعیت‌های باز ادامه دارد، اما خروج فقط با قیمت و دفتر سفارش تازه و قابل‌اجرا انجام می‌شود.
         </div>
       )}
 
