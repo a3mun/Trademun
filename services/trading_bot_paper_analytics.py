@@ -209,12 +209,9 @@ def build_paper_performance_report(
             reconstructed_count += 1
             continue
 
-        # Legacy rows without fill identifiers retain their stored value but are
-        # explicitly counted as non-reconstructed; new rows must reconcile from fills.
-        if not position_fills and getattr(position, "id", None) is None:
-            pnls.append(_decimal(getattr(position, "realized_pnl", "0")))
-        else:
-            unresolved_count += 1
+        # A closed database row without complete, quantity-matched fills is
+        # never classified as a win or loss from its stored PnL alone.
+        unresolved_count += 1
 
     wins = [value for value in pnls if value > 0]
     losses = [value for value in pnls if value < 0]
