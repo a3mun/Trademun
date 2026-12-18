@@ -125,11 +125,20 @@ def test_duplicate_candle_event_is_idempotent_and_does_not_duplicate_fills(paper
         candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
     )
     first = persist_paper_update(paper_db, **args)
+    paper_db.refresh(paper_session)
+    equity_after_first = paper_session.current_equity
+    realized_after_first = paper_session.realized_pnl
+    unrealized_after_first = paper_session.unrealized_pnl
+
     second = persist_paper_update(
         paper_db, **{**args, "position_id": first["position_id"], "entry_fill": None}
     )
+    paper_db.refresh(paper_session)
     assert first["processed"] is True
     assert second["processed"] is False
+    assert paper_session.current_equity == equity_after_first
+    assert paper_session.realized_pnl == realized_after_first
+    assert paper_session.unrealized_pnl == unrealized_after_first
     assert paper_db.exec(select(func.count()).select_from(TradingBotPaperEvent)).one() == 1
     assert paper_db.exec(select(func.count()).select_from(TradingBotPaperFill)).one() == 2
 
