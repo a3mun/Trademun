@@ -2709,7 +2709,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="main"] [data-bot-section="dashboard-overview"],
         [data-trading-bot="true"][data-bot-view="guide"] [data-bot-section="dashboard-overview"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-engine-heading"],
-        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="wallets"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-positions"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="cost-ledger"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="events"],
@@ -2725,7 +2724,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="advanced-settings"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="mode-selector"],
-        [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="wallets"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="preferences"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="risk"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="costs"],
@@ -2738,7 +2736,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-engine-heading"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-session-summary"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-session-controls"],
-        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="wallets"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="preferences"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="risk"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="costs"],
@@ -2777,9 +2774,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="advanced-settings"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="session-setup"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="paper-session-controls"] { display: block !important; }
-        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="spot-coming-soon"],
-        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="spot-coming-soon"],
-        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="spot-coming-soon"] { display: none !important; }
       `}</style>
 
       {activeBotView === "guide" && (
