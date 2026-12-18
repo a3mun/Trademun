@@ -362,6 +362,7 @@ def persist_paper_update(
                 "slippage": str(fill.slippage),
             } for fill in event_fills],
             "closed": update.position.closed,
+            "ambiguous_intrabar": update.ambiguous_intrabar,
             "remaining_quantity": str(update.position.remaining_quantity),
             "net_realized_pnl": str(update.net_realized_pnl),
             "net_equity_pnl": str(update.net_equity_pnl),
