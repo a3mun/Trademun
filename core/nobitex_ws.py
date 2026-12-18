@@ -103,16 +103,17 @@ def _process_publication(channel: str, data: dict) -> None:
                 return
 
             last_price = data.get("lastTradePrice")
-            if last_price is None:
-                return
+            price = None
+            if last_price is not None:
+                try:
+                    parsed_price = float(last_price)
+                    if parsed_price > 0 and parsed_price < float("inf"):
+                        price = parsed_price
+                except (TypeError, ValueError):
+                    price = None
 
-            try:
-                price = float(last_price)
-            except (TypeError, ValueError):
-                return
-
-            # 🔴 نوبیتکس `lastTradePrice` رو ریالی می‌ده؛ /10 برای IRT
-            if ticker_std.endswith("-IRT"):
+            # Nobitex `lastTradePrice` is in rial for IRT markets.
+            if price is not None and ticker_std.endswith("-IRT"):
                 price = price / 10.0
 
             best_bid = best_ask = mid = spread_pct = None
@@ -135,6 +136,11 @@ def _process_publication(channel: str, data: dict) -> None:
                 # Last trade remains available if the orderbook snapshot is malformed.
                 pass
 
+            # A book-only publication is still useful for executable marks.
+            # Do not replace a previously observed last trade with a missing one.
+            if price is None and (best_bid is None or best_ask is None):
+                return
+
             received_at = datetime.now(timezone.utc)
             observed_at = received_at
             timestamp_source = "received_at"
@@ -148,7 +154,8 @@ def _process_publication(channel: str, data: dict) -> None:
                 # Older payloads may omit lastUpdate; receipt time is a fallback,
                 # not proof that the exchange book itself was freshly updated.
                 pass
-            _nobitex_prices[ticker_std] = price
+            if price is not None:
+                _nobitex_prices[ticker_std] = price
             _nobitex_price_observed_at[ticker_std] = observed_at
             _nobitex_price_timestamp_sources[ticker_std] = timestamp_source
             _nobitex_best_quotes[ticker_std] = {
@@ -158,7 +165,7 @@ def _process_publication(channel: str, data: dict) -> None:
                 "spread_pct": spread_pct,
             }
             logger.debug(
-                f"[NobitexWS] {ticker_std} last={price:,.2f} "
+                f"[NobitexWS] {ticker_std} last={price if price is not None else 'unavailable'} "
                 f"bid={best_bid} ask={best_ask} (orderbook)"
             )
             return
@@ -264,7 +271,7 @@ def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
     key = ticker.upper()
     price = _nobitex_prices.get(key)
     observed_at = _nobitex_price_observed_at.get(key)
-    if price is None or observed_at is None:
+    if observed_at is None:
         return None
     quote = _nobitex_best_quotes.get(key, {})
     return {
