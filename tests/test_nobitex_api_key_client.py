@@ -64,6 +64,17 @@ def make_client(key_material, session, clock=lambda: 1_800_000_000, permissions=
     )
 
 
+def test_client_rejects_non_production_nobitex_hosts(key_material):
+    private_key, _, _ = key_material
+    with pytest.raises(NobitexApiKeyError, match="untrusted_nobitex_api_host"):
+        NobitexApiKeyClient(
+            "public-test-key",
+            private_key,
+            session=FakeSession(),
+            base_url="https://testnetapiv2.nobitex.ir",
+        )
+
+
 def test_read_request_is_signed_over_exact_method_path_and_body(key_material):
     session = FakeSession(Response({"status": "ok", "profile": {"id": 7}}))
     client = make_client(key_material, session)
