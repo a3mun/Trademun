@@ -2963,7 +2963,7 @@ export function TradingBotPanel() {
         </div>
 
       {activeBotView === "settings" && activeAccountMode === "main" && mainSettingsDraft && (
-        <section data-bot-section="main-settings" className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.12)] sm:p-3">
+        <section data-bot-section="main-settings" className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3></div>
             <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
@@ -3042,14 +3042,14 @@ export function TradingBotPanel() {
             </label>
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
               <div><p className="text-xs font-bold text-slate-200">برآورد هزینه معاملات اصلی</p></div>
-              <div className="mt-2 grid grid-cols-1 gap-2">
-                <label className="text-xs text-slate-400">کارمزد هر سمت (خرید یا فروش) (%)<Input value={mainSettingsDraft.fee_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-                <label className="text-xs text-slate-400">اختلاف احتمالی قیمت هنگام خروج (%)<Input value={mainSettingsDraft.slippage_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-              </div>
-              <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
-                <p className="text-xs font-bold text-[#e2c17e]">برآورد کارمزد رفت‌وبرگشت + لغزش خروج</p>
-                <p className="mt-1 text-sm font-black text-white" dir="ltr">{Number.isFinite(Number(mainSettingsDraft.fee_rate)) && Number.isFinite(Number(mainSettingsDraft.slippage_rate)) ? `تقریباً ${(Number(mainSettingsDraft.fee_rate) * 2 + Number(mainSettingsDraft.slippage_rate)).toFixed(3)}٪` : "—"}</p>
-                
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <label className="text-xs text-slate-400">کارمزد هر سمت (%)<Input value={mainSettingsDraft.fee_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+                <label className="text-xs text-slate-400">لغزش احتمالی خروج (%)<Input value={mainSettingsDraft.slippage_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+                <div className="rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
+                  <p className="text-xs font-bold text-[#e2c17e]">هزینه رفت‌وبرگشت</p>
+                  <p className="mt-1 text-sm font-black text-white" dir="ltr">{Number.isFinite(Number(mainSettingsDraft.fee_rate)) && Number.isFinite(Number(mainSettingsDraft.slippage_rate)) ? `تقریباً ${(Number(mainSettingsDraft.fee_rate) * 2 + Number(mainSettingsDraft.slippage_rate)).toFixed(3)}٪` : "—"}</p>
+                  <p className="mt-1 text-[10px] text-slate-500">بدون هزینه تمدید و funding</p>
+                </div>
               </div>
             </div>
           </div>
@@ -3448,7 +3448,7 @@ export function TradingBotPanel() {
   </Button>
   <Button type="button" variant="outline" onClick={discardAllBotSettings} disabled={settingsSaving || !settingsDirty} className="h-10 border-white/10 px-4 text-xs text-slate-200">انصراف از تغییرات</Button>
 </div>
-<section data-bot-section="preferences" data-bot-settings="true" className="lg:col-span-2 mt-4 overflow-hidden rounded-xl border border-white/[0.08] bg-[#182a3b] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.12)]">
+<section data-bot-section="preferences" data-bot-settings="true" className="lg:col-span-2 mt-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101d2a]">
           <div className="border-b border-white/[0.06] p-4">
             <h3 className="text-sm font-bold text-white">موتور تحلیل و انتخاب نمادها</h3>
             <p className="mt-1 text-[11px] leading-5 text-slate-400">نمادها، تایم‌فریم‌ها و جهت‌های مجاز برای بررسی فرصت‌ها.</p>
@@ -3457,7 +3457,7 @@ export function TradingBotPanel() {
         </section>
       </div>
 
-      <div data-bot-section="paper-engine" className="rounded-2xl border border-[#d6ad60]/20 bg-[#142232] p-4 sm:p-5">
+      <div data-bot-section="paper-engine" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
         <div data-bot-section="paper-engine-heading" className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 id="bot-paper" className="text-sm font-bold text-white">حساب دمو</h3>
@@ -3563,7 +3563,7 @@ export function TradingBotPanel() {
             )}
             {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-xs leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? (!paperDailyRisk.paper_position_worker_enabled || !paperDailyRisk.paper_auto_entry_worker_enabled ? "اجازه ورود خودکار ذخیره شده، اما تنظیمات Worker محلی فعال نیست؛ در این وضعیت هیچ موقعیت خودکاری ساخته نمی‌شود." : paperDailyRisk.paper_kill_switch_active ? "ورود خودکار روشن است، اما کلید توقف فعال شده و ورودهای جدید متوقف‌اند؛ مدیریت موقعیت‌های باز ادامه دارد." : "ورود خودکار شبیه‌سازی فعال است؛ موقعیت‌های جدید بدون تأیید جداگانه و فقط در دفتر Paper ثبت می‌شوند. برای توقف فوری ورودهای جدید از کلید توقف استفاده کنید. هیچ سفارش واقعی ارسال نمی‌شود.") : "ورود خودکار خاموش است؛ موقعیت‌ها فقط پس از تأیید شما ثبت می‌شوند. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
             {paperSession.status === "active" && (
-              <section data-bot-section="advanced-settings" className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#182a3b] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.12)]">
+              <section data-bot-section="advanced-settings" className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101d2a]">
                 <div className="border-b border-white/[0.06] p-4">
                   <h3 className="text-sm font-bold text-white">سرمایه، حجم و مدیریت ریسک</h3>
                   <p className="mt-1 text-[11px] leading-5 text-slate-400">محدودیت سرمایه، اهرم، زیان و تعداد موقعیت‌های هم‌زمان حساب دمو.</p>
