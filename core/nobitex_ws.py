@@ -15,6 +15,7 @@ WebSocket نوبیتکس (Centrifugo) — نسخه ۸.۰ (نهایی)
 
 import asyncio
 import logging
+import threading
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -281,11 +282,51 @@ async def _listen_nobitex():
             await asyncio.sleep(5)
 
 
+_background_ws_thread: threading.Thread | None = None
+_background_ws_lock = threading.Lock()
+
+
 def start_nobitex_ws():
-    """شروع WebSocket در پس‌زمینه (از lifespan صدا زده می‌شه)"""
+    """Start the WebSocket task on the caller's running asyncio loop."""
     task = asyncio.create_task(_listen_nobitex())
-    logger.info("[NobitexWS] started")
+    logger.info("[NobitexWS] started on current event loop")
     return task
+
+
+def start_nobitex_ws_background_thread():
+    """Start a dedicated event loop for standalone workers without an asyncio loop.
+
+    FastAPI should keep using start_nobitex_ws() from its lifespan. The
+    standalone APScheduler process calls this function so its own process-local
+    quote cache is populated as well.
+    """
+    global _background_ws_thread
+    with _background_ws_lock:
+        if _background_ws_thread is not None and _background_ws_thread.is_alive():
+            return _background_ws_thread
+
+        def _run():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            try:
+                loop.run_until_complete(_listen_nobitex())
+            finally:
+                pending = asyncio.all_tasks(loop)
+                for task in pending:
+                    task.cancel()
+                if pending:
+                    loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+                loop.close()
+
+        thread = threading.Thread(
+            target=_run,
+            name="nobitex-ws-scheduler",
+            daemon=True,
+        )
+        _background_ws_thread = thread
+        thread.start()
+        logger.info("[NobitexWS] started dedicated scheduler thread")
+        return thread
 
 
 def get_nobitex_price(ticker: str) -> Optional[float]:
