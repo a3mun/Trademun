@@ -351,12 +351,13 @@ def test_expired_position_closes_residual_after_stop_and_take_profit_processing(
     assert result.position.initial_margin_usdt == Decimal("100")
 
 
-def test_stop_loss_has_priority_over_expiry_on_same_candle():
+def test_ambiguous_stop_and_target_at_expiry_closes_as_expiry_not_guessed_stop():
     result = update_paper_position(
         position(), candle_high="106", candle_low="94", mark_price="100",
         force_close=True, force_close_reason="expired",
     )
-    assert [fill.reason for fill in result.fills] == ["stop_loss"]
+    assert result.ambiguous_intrabar is True
+    assert [fill.reason for fill in result.fills] == ["expired"]
     assert result.position.closed is True
 
 
