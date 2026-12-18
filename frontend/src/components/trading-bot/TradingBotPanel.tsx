@@ -2249,12 +2249,23 @@ export function TradingBotPanel() {
     (item) => item.live_mark_price !== null && item.live_mark_price !== undefined
       && item.live_net_equity_pnl_estimate !== null && item.live_net_equity_pnl_estimate !== undefined
   );
-  const dashboardUnrealizedPnl = paperSession && dashboardLiveMarksComplete
-    ? dashboardOpenPaperPositions.reduce(
-        (total, item) => total + Number(item.live_net_equity_pnl_estimate || 0) - Number(item.realized_pnl || 0),
-        0,
-      )
-    : Number(paperSession?.unrealized_pnl || 0);
+  const dashboardPersistedNetOpenPnl = dashboardOpenPaperPositions.reduce(
+    (total, item) => total + Number(item.net_equity_pnl || 0) - Number(item.realized_pnl || 0),
+    0,
+  );
+  const dashboardSessionNetOpenPnl = paperSession
+    ? Number(paperSession.current_equity) - Number(paperSession.initial_equity) - Number(paperSession.realized_pnl)
+    : 0;
+  const dashboardUnrealizedPnl = !paperSession
+    ? 0
+    : dashboardLiveMarksComplete
+      ? dashboardOpenPaperPositions.reduce(
+          (total, item) => total + Number(item.live_net_equity_pnl_estimate || 0) - Number(item.realized_pnl || 0),
+          0,
+        )
+      : !paperPositionsLoading
+        ? dashboardPersistedNetOpenPnl
+        : Number.isFinite(dashboardSessionNetOpenPnl) ? dashboardSessionNetOpenPnl : 0;
   const dashboardDemoPnlPoints = (() => {
     const closed = [...paperPositions]
       .filter((item) => item.status === "closed"
