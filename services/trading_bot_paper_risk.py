@@ -109,7 +109,7 @@ def validate_paper_risk_settings(
         raise PaperRiskError("invalid_risk_acknowledgement")
     if leverage * Decimal("2") != (leverage * Decimal("2")).to_integral_value() or not min_lev <= leverage <= max_lev or leverage > MAX_PRODUCT_LEVERAGE:
         raise PaperRiskError("leverage_outside_risk_profile")
-    if require_risk_acknowledgement and leverage > Decimal("5") and (profile != "high_leverage" or risk_acknowledged is not True):
+    if require_risk_acknowledgement and leverage > Decimal("5.5") and (profile != "high_leverage" or risk_acknowledged is not True):
         raise PaperRiskError("high_leverage_acknowledgement_required")
     move_stop_to_breakeven = settings.get("move_stop_to_breakeven_after_tp1", True)
     if not isinstance(move_stop_to_breakeven, bool):
