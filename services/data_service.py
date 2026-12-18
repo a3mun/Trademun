@@ -357,17 +357,18 @@ def fetch_quote(ticker, source="nobitex"):
             snapshot = get_nobitex_price_snapshot(ticker)
             if isinstance(snapshot, dict):
                 price = float(snapshot.get("price") or 0)
-                observed_raw = snapshot.get("observed_at")
+                observed_raw = snapshot.get("price_observed_at") or snapshot.get("observed_at")
+                price_timestamp_source = snapshot.get("price_timestamp_source") or snapshot.get("timestamp_source")
                 observed_at = datetime.fromisoformat(str(observed_raw).replace("Z", "+00:00"))
                 if observed_at.tzinfo is None or observed_at.utcoffset() is None:
                     raise ValueError("nobitex_ws_timestamp_timezone_missing")
                 age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
-                # Use exchange event time when available. Local receipt time alone
-                # cannot prove that a delayed WebSocket payload is current.
+                # Last trade has its own timestamp: a newer orderbook publication
+                # must never make an older last-trade value appear fresh.
                 if (
                     price > 0
                     and 0 <= age_seconds <= 5
-                    and snapshot.get("timestamp_source") == "exchange_last_update"
+                    and price_timestamp_source == "exchange_last_update"
                 ):
                     stats = get_nobitex_stats(ticker) or {}
                     try:
