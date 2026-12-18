@@ -357,13 +357,8 @@ def test_position_size_preview_uses_market_specific_leverage_cap(monkeypatch):
             "leverage": 10,
         },
     )
-    assert preview.status_code == 200, preview.text
-    result = preview.json()["preview"]
-    assert result["requested_leverage"] == 10
-    assert result["effective_leverage"] == 5
-    assert result["market_max_leverage"] == "5"
-    assert result["personal_limits_checked"] is False
-    assert Decimal(result["margin_required_usdt"]) <= Decimal("100")
+    assert preview.status_code == 409, preview.text
+    assert preview.json()["detail"] == "requested_leverage_exceeds_market_limit"
     db.close()
     engine.dispose()
 
