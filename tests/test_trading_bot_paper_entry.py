@@ -176,6 +176,8 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert state["margin_usdt"] == result["margin_usdt"]
     assert state["cost_profile_snapshot"]["market_rules"]["min_notional_usdt"] == "11"
     assert state["cost_profile_snapshot"]["market_rules"]["amount_step"] == "0.000001"
+    assert state["cost_profile_snapshot"]["margin_constraints"]["personal_limits_checked"] is True
+    assert state["cost_profile_snapshot"]["margin_constraints"]["market_max_leverage"] == "5"
 
 
 def test_confirmed_paper_entry_is_idempotent(entry_db, monkeypatch):
@@ -599,8 +601,14 @@ def _enable_read_account_constraints(monkeypatch, *, buy_limit="10000", max_leve
             return {
                 "status": "ok",
                 "limits": {
-                    "buy": [{"leverage": "2", "limit": buy_limit}],
-                    "sell": [{"leverage": "2", "limit": "10"}],
+                    "buy": [
+                        {"leverage": "2", "limit": buy_limit},
+                        {"leverage": "10", "limit": buy_limit},
+                    ],
+                    "sell": [
+                        {"leverage": "2", "limit": "10"},
+                        {"leverage": "10", "limit": "10"},
+                    ],
                 },
             }
 
@@ -677,5 +685,56 @@ def test_paper_entry_blocks_when_account_specific_market_leverage_is_lower(entry
             timeframe="۱۵ دقیقه",
             leverage=2,
             idempotency_key="read-account-low-max-leverage-001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+
+def test_paper_entry_allows_10x_when_market_and_read_account_allow_it(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(monkeypatch, buy_limit="10000", max_leverage="10")
+    config = _config()
+    config["risk_settings"].update({
+        "risk_profile": "high_leverage",
+        "max_leverage": 10,
+        "risk_acknowledged": True,
+    })
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=config
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=10,
+        idempotency_key="read-account-10x-allowed-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert result["leverage"] == "10"
+    assert result["personal_limits_checked"] is True
+
+
+def test_paper_entry_blocks_10x_when_account_market_cap_is_5x(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(monkeypatch, buy_limit="10000", max_leverage="5")
+    config = _config()
+    config["risk_settings"].update({
+        "risk_profile": "high_leverage",
+        "max_leverage": 10,
+        "risk_acknowledged": True,
+    })
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=config
+    )
+    with pytest.raises(PaperEntryError, match="paper_account_margin_constraint:exceeds_nobitex_market_max_leverage"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=10,
+            idempotency_key="read-account-10x-blocked-001",
             now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
         )
