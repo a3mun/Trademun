@@ -133,8 +133,6 @@ type PaperPositionRow = {
   remaining_quantity?: string | null;
   margin_usdt?: string | null;
   initial_margin_usdt?: string | null;
-  initial_notional_usdt?: string | null;
-  remaining_notional_usdt?: string | null;
   leverage?: string | null;
   take_profits?: string[];
   breakeven_activated?: boolean;
@@ -226,7 +224,6 @@ type PaperRiskSettings = {
 };
 type PaperRiskDraft = Omit<PaperRiskSettings, "enabled" | "execution_authorized" | "max_concurrent_positions" | "max_daily_trades"> & { max_concurrent_positions: number | ""; max_daily_trades: number | "" };
 type PaperRiskPreview = {
-  notional_usdt: string;
   margin_required_usdt: string;
   market_rules_checked?: boolean;
   options_min_order_reference_usdt?: string | null;
@@ -423,8 +420,7 @@ type MainRiskPreviewResult = {
   risk_preview: {
     risk_budget_usdt: string;
     estimated_stop_loss_usdt: string;
-    notional_usdt: string;
-    margin_required_usdt: string;
+      margin_required_usdt: string;
     quantity: string;
     quantity_currency: string;
     estimated_risk_budget_utilization_pct: string;
