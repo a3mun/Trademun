@@ -307,9 +307,9 @@ def build_paper_performance_report(
             "Metrics describe persisted paper positions only.",
             "Drawdown is calculated only when every closed position has complete fills and the sample is not truncated; it is not an intratrade equity curve.",
             "When closed-trade fills are incomplete, open-position fill coverage is incomplete, the sample is truncated, renewal charges are present or unknown, or equity inputs are invalid, drawdown is withheld instead of mixing accounting scopes.",
-            "Fee and slippage totals are hidden if any fill cost is invalid or missing."
+            "Fee and slippage totals are shown only when the sample and all closed-position fill records are complete.",
             "Profit factor is unavailable until at least one losing closed trade exists.",
-            "Drawdown is unavailable when there are no reconciled closed trades."
+            "Drawdown is unavailable when there are no reconciled closed trades.",
             "Paper results are not verified signal statistics or real trading performance.",
         ],
         "execution_authorized": False,
