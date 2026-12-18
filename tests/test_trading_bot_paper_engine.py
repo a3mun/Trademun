@@ -634,3 +634,29 @@ def test_quote_engine_rejects_below_minimum_partial_but_allows_final_settlement(
         min_notional="0.5",
     )
     assert final.position.closed is True
+
+
+def test_paper_ledger_accepts_half_step_leverage():
+    opened, _ = open_paper_position(
+        side="long",
+        entry_price="100",
+        quantity="1",
+        stop_loss="95",
+        take_profits=[("105", "0.5"), ("110", "0.5")],
+        margin_usdt="40",
+        leverage="2.5",
+    )
+    assert opened.leverage == Decimal("2.5")
+
+
+def test_paper_ledger_rejects_quarter_step_leverage():
+    with pytest.raises(PaperTradeError, match="invalid_position_risk_metadata"):
+        open_paper_position(
+            side="long",
+            entry_price="100",
+            quantity="1",
+            stop_loss="95",
+            take_profits=[("105", "0.5"), ("110", "0.5")],
+            margin_usdt="40",
+            leverage="2.25",
+        )
