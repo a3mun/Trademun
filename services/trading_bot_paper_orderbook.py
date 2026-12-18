@@ -329,6 +329,15 @@ def evaluate_nobitex_quote_exit(
         depth = simulate_depth_fill(
             snapshot, side=exit_side, quantity=remaining, quantity_step=quantity_step,
         )
+        if (
+            minimum is not None
+            and ZERO < depth.filled_quantity < remaining
+            and depth.quote_notional < minimum
+        ):
+            return PaperQuoteExit(
+                "stop_loss", None, depth, blocked=True,
+                blocked_reason="stop_partial_below_exchange_minimum",
+            )
         return PaperQuoteExit("stop_loss", None, depth)
 
     blocked_decision: PaperQuoteExit | None = None
