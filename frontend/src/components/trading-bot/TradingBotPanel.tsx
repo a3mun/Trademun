@@ -916,11 +916,6 @@ export function TradingBotPanel() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [activeBotView, reportsSubtab, guideSubtab]);
 
-  useEffect(() => {
-    setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main");
-    setGuideSubtab(activeAccountMode === "paper" ? "demo" : "main");
-  }, [activeAccountMode]);
-
   const [connection, setConnection] = useState<Connection | null>(null);
   const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
@@ -1274,6 +1269,7 @@ export function TradingBotPanel() {
         setActiveAccountMode("main");
         setActiveBotView("dashboard");
         setReportsSubtab("main");
+        setGuideSubtab("main");
         setNotice("محیط معاملات اصلی انتخاب شد؛ تنظیمات آن مستقل از دمو است و ارسال سفارش واقعی همچنان قفل است.");
       }
       return;
@@ -1282,6 +1278,7 @@ export function TradingBotPanel() {
       setActiveAccountMode("paper");
       setActiveBotView("dashboard");
       setReportsSubtab("demo");
+      setGuideSubtab("demo");
       setNotice("برای استفاده از معاملات دمو ابتدا یک حساب دمو فعال ایجاد کنید.");
       return;
     }
@@ -1301,6 +1298,7 @@ export function TradingBotPanel() {
       setActiveAccountMode(mode);
       setActiveBotView("dashboard");
       setReportsSubtab(mode === "paper" ? "demo" : "main");
+      setGuideSubtab(mode === "paper" ? "demo" : "main");
       if (mode === "main") await loadPaperDailyRisk();
       setNotice(mode === "paper" ? "محیط معاملات دمو انتخاب شد." : "محیط معاملات اصلی انتخاب شد؛ اجرای واقعی همچنان قفل است.");
     } catch (err) {
@@ -1318,7 +1316,10 @@ export function TradingBotPanel() {
       const nextSession = payload.session && typeof payload.session === "object" ? payload.session as PaperSession : null;
       setPaperSession(nextSession);
       if (nextSession) {
-        setActiveAccountMode(nextSession.selected_account_mode === "main" ? "main" : "paper");
+        const nextMode = nextSession.selected_account_mode === "main" ? "main" : "paper";
+        setActiveAccountMode(nextMode);
+        setReportsSubtab(nextMode === "paper" ? "demo" : "main");
+        setGuideSubtab(nextMode === "paper" ? "demo" : "main");
       }
       if (!nextSession) {
         setPaperPositions([]);
@@ -2128,22 +2129,27 @@ export function TradingBotPanel() {
 
   useEffect(() => {
     if (!paperSessionId || activeAccountMode !== "paper") return;
-    if (activeBotView === "dashboard") {
-      void loadPaperReport();
-      void loadPaperRiskSettings();
-      void loadPaperDailyRisk();
-    } else if (activeBotView === "trading") {
-      void loadPaperEvents();
-      void loadPaperRiskSettings();
-      void loadPaperExecutionCosts();
-      void loadPaperDailyRisk();
-    } else if (activeBotView === "reports") {
-      void loadPaperReport();
-      void loadPaperCostEvents();
-    } else if (activeBotView === "settings") {
-      void loadPaperRiskSettings();
-      void loadPaperExecutionCosts();
-    }
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      if (activeBotView === "dashboard") {
+        void loadPaperReport();
+        void loadPaperRiskSettings();
+        void loadPaperDailyRisk();
+      } else if (activeBotView === "trading") {
+        void loadPaperEvents();
+        void loadPaperRiskSettings();
+        void loadPaperExecutionCosts();
+        void loadPaperDailyRisk();
+      } else if (activeBotView === "reports") {
+        void loadPaperReport();
+        void loadPaperCostEvents();
+      } else if (activeBotView === "settings") {
+        void loadPaperRiskSettings();
+        void loadPaperExecutionCosts();
+      }
+    });
+    return () => { cancelled = true; };
   }, [paperSessionId, activeAccountMode, activeBotView, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
 
   useEffect(() => {
