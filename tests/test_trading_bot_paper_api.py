@@ -1319,11 +1319,16 @@ def test_paper_fill_reconciliation_rejects_fill_volume_below_persisted_position_
 
 
 @pytest.mark.parametrize(
-    ("side", "expected_mark", "expected_source"),
-    [("long", "99", "best_bid"), ("short", "101", "best_ask")],
+    ("side", "expected_mark", "expected_source", "last_trade"),
+    [
+        ("long", "99", "best_bid", 100),
+        ("short", "101", "best_ask", 100),
+        ("long", "99", "best_bid", None),
+        ("short", "101", "best_ask", None),
+    ],
 )
 def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
-    monkeypatch, side, expected_mark, expected_source
+    monkeypatch, side, expected_mark, expected_source, last_trade
 ):
     from datetime import datetime, timezone
 
@@ -1368,7 +1373,7 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
     monkeypatch.setattr(
         "core.nobitex_ws.get_nobitex_price_snapshot",
         lambda ticker: {
-            "price": 100,
+            "price": last_trade,
             "best_bid": 99,
             "best_ask": 101,
             "mid": 100,
@@ -1386,7 +1391,7 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
     assert item["live_mark_price"] == expected_mark
     assert item["live_mark_source"] == expected_source
     assert item["live_mark_timestamp_source"] == "exchange_last_update"
-    assert item["live_last_trade_price"] == "100"
+    assert item["live_last_trade_price"] == (str(last_trade) if last_trade is not None else None)
     assert Decimal(item["live_exit_fee_estimate"]) > 0
     assert Decimal(item["live_exit_slippage_estimate"]) > 0
     assert item["live_net_equity_pnl_estimate"] is not None
