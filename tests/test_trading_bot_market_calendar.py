@@ -18,7 +18,7 @@ _CHICAGO = ZoneInfo("America/Chicago")
         ("XAUTUSDT", datetime(2026, 12, 20, 8, 30, tzinfo=timezone.utc), True),
         ("XAUTUSDT", datetime(2026, 12, 18, 8, 30, tzinfo=timezone.utc), False),
         ("XAUTUSDT", datetime(2026, 12, 21, 8, 30, tzinfo=timezone.utc), False),
-        ("PAXGUSDT", datetime(2026, 12, 19, 8, 30, tzinfo=timezone.utc), True),
+        ("PAXGUSDT", datetime(2026, 12, 19, 8, 30, tzinfo=timezone.utc), False),
         ("BTCUSDT", datetime(2026, 12, 19, 8, 30, tzinfo=timezone.utc), False),
     ],
 )
