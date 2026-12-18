@@ -164,9 +164,9 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert result["leverage"] == "2"
     assert result["margin_usdt"] != "0"
     assert Decimal(result["notional_usdt"]) == Decimal(result["quantity"]) * Decimal(result["entry_price"])
-    assert result["min_order_notional_usdt"] is None
+    assert result["min_order_notional_usdt"] == "0.5"
     assert Decimal(result["options_min_order_reference_usdt"]) == Decimal("11")
-    assert result["margin_min_notional_enforced"] is False
+    assert result["margin_min_notional_enforced"] is True
     expected_margin = Decimal(result["quantity"]) * Decimal(result["entry_price"]) / Decimal("2")
     assert abs(Decimal(result["margin_usdt"]) - expected_margin) < Decimal("0.00000001")
     assert Decimal(result["notional_usdt"]) == Decimal(result["margin_usdt"]) * Decimal("2")
@@ -181,8 +181,9 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert state["risk_profile"] == "conservative"
     assert state["margin_usdt"] == result["margin_usdt"]
     assert state["cost_profile_snapshot"]["market_rules"]["options_min_order_reference_usdt"] == "11"
-    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_enforced"] is False
-    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_status"] == "unverified_for_margin"
+    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_usdt"] == "0.5"
+    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_enforced"] is True
+    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_status"] == "user_observed_ui_rule"
     assert state["cost_profile_snapshot"]["market_rules"]["amount_step"] == "0.000001"
     assert state["cost_profile_snapshot"]["margin_constraints"]["personal_limits_checked"] is True
     assert state["cost_profile_snapshot"]["margin_constraints"]["market_max_leverage"] == "5"
