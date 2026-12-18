@@ -384,3 +384,27 @@ def test_fresh_orderbook_does_not_make_old_last_trade_look_fresh():
 
     assert quote == rest_quote
     rest.assert_called_once_with("BTC-USD", "nobitex")
+
+
+def test_dynamic_ws_symbol_mapping_and_channel_set_is_bounded():
+    from core import nobitex_ws
+
+    assert nobitex_ws._nobitex_exchange_symbol("BTC-USD") == "BTCUSDT"
+    assert nobitex_ws._nobitex_exchange_symbol("ETH-IRT") == "ETHIRT"
+    assert nobitex_ws._nobitex_exchange_symbol("BTCUSDT") == "BTCUSDT"
+    assert nobitex_ws._nobitex_exchange_symbol("invalid") is None
+
+    assert nobitex_ws.set_nobitex_ws_symbols(["BTC-USD", "ETH-IRT", "BTCUSDT"]) == 2
+    assert nobitex_ws._dynamic_nobitex_ws_channels() == {
+        "public:orderbook-BTCUSDT",
+        "public:trades-BTCUSDT",
+        "public:orderbook-ETHIRT",
+        "public:trades-ETHIRT",
+    }
+
+    assert nobitex_ws.set_nobitex_ws_symbols(
+        [f"COIN{i}USDT" for i in range(250)]
+    ) == nobitex_ws._MAX_DYNAMIC_WS_SYMBOLS
+    assert len(nobitex_ws._dynamic_nobitex_ws_channels()) == 400
+    nobitex_ws.set_nobitex_ws_symbols([])
+
