@@ -181,7 +181,8 @@ def process_open_paper_positions(
         raise PaperWorkerError("provide_only_one_candle_loader")
     stats = {"sessions_seen": 0, "positions_seen": 0, "processed": 0,
              "expired_positions": 0, "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
-             "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0}
+             "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0,
+             "ambiguous_intrabar": 0}
     sessions = db.exec(
         select(TradingBotPaperSession)
         .where(TradingBotPaperSession.status == "active",
@@ -394,6 +395,8 @@ def process_open_paper_positions(
                         force_close=expired,
                         force_close_reason="expired" if expired else "manual_close",
                     )
+                    if update.ambiguous_intrabar:
+                        stats["ambiguous_intrabar"] += 1
                     saved = persist_paper_update(
                         db,
                         user_id=paper_session.user_id,
