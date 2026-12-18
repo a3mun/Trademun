@@ -40,6 +40,7 @@ NOBITEX_WS_URL = "wss://ws.nobitex.ir/connection/websocket"
 _nobitex_prices: dict[str, float] = {}
 _nobitex_price_observed_at: dict[str, datetime] = {}
 _nobitex_market_stats: dict[str, dict] = {}
+_nobitex_best_quotes: dict[str, dict] = {}
 
 
 # 🔴 کانال‌های اردربوک — سریع‌تر از market-stats (برای قیمت)
@@ -113,9 +114,39 @@ def _process_publication(channel: str, data: dict) -> None:
             if ticker_std.endswith("-IRT"):
                 price = price / 10.0
 
+            best_bid = best_ask = mid = spread_pct = None
+            try:
+                # The public orderbook payload contains bids/asks as [price, volume].
+                # Reuse the same normalization as REST so Nobitex's occasional
+                # bid/ask label reversal cannot corrupt side-specific exit marks.
+                from core.orderbook import normalize_orderbook
+
+                book = normalize_orderbook(ticker_std, "nobitex", data, depth=20)
+                if book:
+                    divisor = 10.0 if ticker_std.endswith("-IRT") else 1.0
+                    best_bid = float(book["best_bid"]) / divisor
+                    best_ask = float(book["best_ask"]) / divisor
+                    mid = float(book["mid"]) / divisor
+                    spread_pct = float(book["spread_pct"])
+                    if not (0 < best_bid <= best_ask and mid > 0):
+                        best_bid = best_ask = mid = spread_pct = None
+            except (ArithmeticError, KeyError, TypeError, ValueError):
+                # Last trade remains available if the orderbook snapshot is malformed.
+                pass
+
+            observed_at = datetime.now(timezone.utc)
             _nobitex_prices[ticker_std] = price
-            _nobitex_price_observed_at[ticker_std] = datetime.now(timezone.utc)
-            logger.debug(f"[NobitexWS] {ticker_std} = {price:,.2f} (orderbook)")
+            _nobitex_price_observed_at[ticker_std] = observed_at
+            _nobitex_best_quotes[ticker_std] = {
+                "best_bid": best_bid,
+                "best_ask": best_ask,
+                "mid": mid,
+                "spread_pct": spread_pct,
+            }
+            logger.debug(
+                f"[NobitexWS] {ticker_std} last={price:,.2f} "
+                f"bid={best_bid} ask={best_ask} (orderbook)"
+            )
             return
 
         # ─── کانال market-stats → change_pct ───
@@ -221,7 +252,15 @@ def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
     observed_at = _nobitex_price_observed_at.get(key)
     if price is None or observed_at is None:
         return None
-    return {"price": price, "observed_at": observed_at.isoformat()}
+    quote = _nobitex_best_quotes.get(key, {})
+    return {
+        "price": price,
+        "observed_at": observed_at.isoformat(),
+        "best_bid": quote.get("best_bid"),
+        "best_ask": quote.get("best_ask"),
+        "mid": quote.get("mid"),
+        "spread_pct": quote.get("spread_pct"),
+    }
 
 
 def get_nobitex_stats(ticker: str) -> Optional[dict]:
