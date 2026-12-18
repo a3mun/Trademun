@@ -88,9 +88,9 @@ These repositories were reviewed as references, not dependencies to import whole
 
 ## Validation status on 2026-12-18
 
-- New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, and dynamic symbol mapping/runtime subscription.
+- New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, dynamic symbol mapping/runtime subscription, options-based minimum/precision rules, exchange timestamp propagation, account-specific delegation limits, and 10x-to-5x per-market leverage capping.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, and exchange-timestamp propagation are being revalidated. Latest observed run after the SDK compatibility bound was `50283891671`; all frontend/backend jobs were still queued at last check. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
+- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, and exchange-timestamp propagation are being revalidated. Latest observed run after per-market leverage-cap tests was `50284265276`; all frontend/backend jobs were still queued at last check. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
