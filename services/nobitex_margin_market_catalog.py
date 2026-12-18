@@ -339,7 +339,7 @@ def evaluate_user_delegation(
 
 RISK_PROFILE_LEVERAGE_RANGES = {
     "conservative": (Decimal("1"), Decimal("3")),
-    "aggressive": (Decimal("3"), Decimal("5")),
+    "aggressive": (Decimal("3"), Decimal("5.5")),
     "high_leverage": (Decimal("6"), Decimal("10")),
 }
 
