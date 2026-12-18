@@ -437,3 +437,13 @@ def test_compute_net_rr_exposes_modeled_round_trip_cost_with_clear_name():
             "asks": [[100.8, 1.5], [100.7, 2.5]],
         }
         assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
+
+
+    def test_crossed_non_nobitex_orderbook_is_never_side_swapped():
+        from core.orderbook import normalize_orderbook
+
+        raw = {
+            "bids": [[101.0, 1.0], [100.5, 2.0]],
+            "asks": [[100.8, 1.5], [100.7, 2.5]],
+        }
+        assert normalize_orderbook("BTC-USD", "bitpin", raw) is None
