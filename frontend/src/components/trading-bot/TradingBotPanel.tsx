@@ -952,6 +952,10 @@ export function TradingBotPanel() {
   const [paperWalletPercentage, setPaperWalletPercentage] = useState("50");
   const [paperLoading, setPaperLoading] = useState(false);
   const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
+  const paperPositionsRequestInFlight = useRef(false);
+  const paperEventsRequestInFlight = useRef(false);
+  const paperCostEventsRequestInFlight = useRef(false);
+  const paperReportRequestInFlight = useRef(false);
   const [paperExecutionCosts, setPaperExecutionCosts] = useState<PaperExecutionCosts | null>(null);
   const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "0.13", exit_slippage_pct: "0.05" });
   const [paperExecutionCostSaving, setPaperExecutionCostSaving] = useState(false);
@@ -1825,7 +1829,8 @@ export function TradingBotPanel() {
   };
 
   const loadPaperPositions = useCallback(async (silent = false) => {
-    if (!token || !paperSessionId) return;
+    if (!token || !paperSessionId || paperPositionsRequestInFlight.current) return;
+    paperPositionsRequestInFlight.current = true;
     if (!silent) setPaperPositionsLoading(true);
     try {
       const sortKey = paperClosedSort.key;
@@ -1858,12 +1863,14 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(networkAwareError(err, "دریافت موقعیت‌های دمو انجام نشد."));
     } finally {
+      paperPositionsRequestInFlight.current = false;
       if (!silent) setPaperPositionsLoading(false);
     }
   }, [token, authHeaders, paperSessionId, paperClosedPage, paperClosedSort]);
 
   const loadPaperEvents = useCallback(async () => {
-    if (!token || !paperSessionId) return;
+    if (!token || !paperSessionId || paperEventsRequestInFlight.current) return;
+    paperEventsRequestInFlight.current = true;
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/events?session_id=${paperSessionId}&limit=30`, {
         headers: authHeaders,
@@ -1905,11 +1912,14 @@ export function TradingBotPanel() {
       setPaperEvents(events);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت رویدادهای ربات انجام نشد.");
+    } finally {
+      paperEventsRequestInFlight.current = false;
     }
   }, [token, authHeaders, paperSessionId]);
 
   const loadPaperCostEvents = useCallback(async () => {
-    if (!token || !paperSessionId) return;
+    if (!token || !paperSessionId || paperCostEventsRequestInFlight.current) return;
+    paperCostEventsRequestInFlight.current = true;
     setPaperCostEventsLoading(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSessionId}&limit=50`, {
@@ -1923,12 +1933,14 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت دفتر مالی دمو انجام نشد.");
     } finally {
+      paperCostEventsRequestInFlight.current = false;
       setPaperCostEventsLoading(false);
     }
   }, [token, authHeaders, paperSessionId]);
 
   const loadPaperReport = useCallback(async () => {
-    if (!token || !paperSessionId) return;
+    if (!token || !paperSessionId || paperReportRequestInFlight.current) return;
+    paperReportRequestInFlight.current = true;
     setPaperReportLoading(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/report?session_id=${paperSessionId}`, {
@@ -1941,6 +1953,7 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت گزارش عملکرد دمو انجام نشد.");
     } finally {
+      paperReportRequestInFlight.current = false;
       setPaperReportLoading(false);
     }
   }, [token, authHeaders, paperSessionId]);
@@ -2196,7 +2209,7 @@ export function TradingBotPanel() {
       void loadPaperReport();
       if (activeBotView === "reports") void loadPaperCostEvents();
     };
-    const timer = window.setInterval(refreshReportDetails, 60000);
+    const timer = window.setInterval(refreshReportDetails, activeBotView === "reports" ? 60000 : 300000);
     document.addEventListener("visibilitychange", refreshReportDetails);
     return () => {
       window.clearInterval(timer);
@@ -2401,8 +2414,8 @@ export function TradingBotPanel() {
     ? [
         {
           label: "موقعیت‌های باز",
-          value: paperReportLoading || !paperReport ? "—" : String(paperReport.open_positions),
-          note: "دفتر معاملات شبیه‌سازی",
+          value: !paperSession || paperPositionsLoading ? "—" : String(paperPositionCounts.open),
+          note: "دفتر معاملات شبیه‌سازی · موقعیت‌های باز",
           tone: "text-white",
           unit: "",
         },
