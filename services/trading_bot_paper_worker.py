@@ -166,6 +166,18 @@ def _position_candle_watermark(row: TradingBotPaperPosition) -> datetime:
 
 
 
+def _nobitex_ws_ticker(symbol: str) -> str:
+    """Map persisted market symbols to the normalized WebSocket cache key."""
+    value = str(symbol or "").strip().upper().replace("_", "").replace("-", "")
+    if value.endswith("USDT"):
+        return value[:-4] + "-USD"
+    if value.endswith("IRT"):
+        return value[:-3] + "-IRT"
+    if value.endswith("USD"):
+        return value[:-3] + "-USD"
+    return str(symbol or "").strip().upper()
+
+
 def process_nobitex_quote_exits(
     db: Session,
     *,
@@ -238,7 +250,7 @@ def process_nobitex_quote_exits(
             stats["positions_seen"] += 1
             try:
                 raw = get_nobitex_execution_snapshot(
-                    row.symbol,
+                    _nobitex_ws_ticker(row.symbol),
                     max_book_age_seconds=max_book_age_seconds,
                     max_trade_age_seconds=max_trade_age_seconds,
                     now=current,
