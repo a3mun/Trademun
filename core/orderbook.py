@@ -193,6 +193,15 @@ def normalize_orderbook(
     # اگر «bid» از «ask» بالاتر باشد، برچسب‌ها قطعاً جابه‌جا
     # هستند — چون خرید همیشه زیر فروش است.
     if best_bid >= best_ask:
+        # Only Nobitex has a documented/observed reversed-side payload. A
+        # crossed book from any other venue is rejected, never silently swapped.
+        if str(source).strip().lower() != "nobitex":
+            logger.warning(
+                f"[OrderBook] {source}/{ticker}: crossed orderbook "
+                f"(bid={best_bid}, ask={best_ask}) — rejected"
+            )
+            return None
+
         # If the exchange has reversed the side labels, swapping the two
         # books must produce a strictly valid market: highest buy < lowest
         # sell. Checking the max/min of the combined books cannot validate
