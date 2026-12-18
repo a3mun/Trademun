@@ -2626,7 +2626,7 @@ export function TradingBotPanel() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-white">وضعیت و کنترل ربات</h3>
-                <p className="mt-1 text-[11px] text-slate-400">وضعیت جاری حساب فعال و دسترسی‌های اجرایی</p>
+                <p className="mt-1 text-[11px] text-slate-400">وضعیت اتصال و مجوزهای ثبت‌شده حساب</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#0b1822] p-1" role="group" aria-label="انتخاب حالت حساب">
@@ -2978,7 +2978,7 @@ export function TradingBotPanel() {
                 <p className="text-xs text-slate-400">کلید عمومی متصل</p>
                 <p className="mt-1 font-mono text-sm text-white" dir="ltr">{connection.public_key_masked || "••••"}</p>
                 <p className="mt-2 text-xs text-slate-400">
-                  دسترسی خواندن تریدمون: {(connection.permissions || ["READ"]).join("، ")}
+                  مجوزهای ثبت‌شده اتصال: {(connection.permissions || ["READ"]).join("، ")}
                 </p>
                 {connection.last_verified_at && (
                   <p className="mt-1 text-xs text-slate-400">
