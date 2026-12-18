@@ -267,11 +267,15 @@ def close_paper_position_manually(
     if observed_age < 0 or observed_age > 8:
         raise PaperCloseError("paper_orderbook_snapshot_stale")
     market_rules = cost_snapshot.get("market_rules") if isinstance(cost_snapshot, dict) else None
-    quantity_step = None
+    # Margin position close uses its own documented 10-decimal settlement precision.
+    quantity_step = Decimal("0.0000000001")
     if market_rules is not None:
         if not isinstance(market_rules, dict):
             raise PaperCloseError("paper_position_market_rules_invalid")
-        quantity_step = _decimal(market_rules.get("amount_step"), "amount_step")
+        quantity_step = _decimal(
+            market_rules.get("close_amount_step", "0.0000000001"),
+            "close_amount_step",
+        )
         if quantity_step <= 0:
             raise PaperCloseError("paper_position_market_rules_invalid")
     depth_fill = simulate_depth_fill(
