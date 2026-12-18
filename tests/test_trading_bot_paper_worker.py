@@ -554,7 +554,8 @@ def test_quote_worker_applies_long_take_profit_and_keeps_candle_watermark_indepe
     assert Decimal(state["remaining_quantity"]) == Decimal("0.5")
     assert state["executed_take_profits"] == [0]
     assert state["last_quote_exit_at"] == book_at.isoformat()
-    assert state.get("last_candle_closed_at") is None
+    # The fixture already had a candle watermark; quote persistence must preserve it.
+    assert state["last_candle_closed_at"] == "2026-12-11T10:00:00+00:00"
     assert len(fills) == 1
     assert Decimal(fills[0].price) == Decimal("111")
 
