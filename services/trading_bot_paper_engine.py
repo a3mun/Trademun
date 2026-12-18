@@ -252,7 +252,15 @@ def update_paper_position(
         qty = min(qty, remaining)
         if qty <= ZERO:
             return
-        fill_price = raw_price * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
+        # Take-profit exits represent resting limit orders: they must never
+        # receive a worse price than the limit. Keep the target price as a
+        # conservative fill; market exits (stop/manual/expiry) retain adverse
+        # slippage.
+        fill_price = (
+            raw_price
+            if reason == "take_profit"
+            else raw_price * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
+        )
         exit_fee = fill_price * qty * fee_rate_d
         allocated_entry_fee = entry_fee_remaining * (qty / remaining)
         gross_realized += _gross(position, fill_price, qty)
