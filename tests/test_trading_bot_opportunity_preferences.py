@@ -78,7 +78,7 @@ def test_user_can_select_one_to_ten_symbols_and_up_to_three_timeframes():
 
     ten_symbols = validate_opportunity_preferences({
         "symbols": [*DEFAULT_SYMBOLS, "ADAUSDT", "AVAXUSDT", "DOTUSDT"],
-        "timeframes": ["۱۵ دقیقه", "۱ ساعت", "روزانه"],
+        "timeframes": ["۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت"],
         "direction": "both",
         "analysis_risk_profile": "aggressive",
     }, available_symbols=available)
@@ -100,6 +100,8 @@ def test_preferences_reject_out_of_range_symbols_timeframes_and_profiles():
         {**base, "symbols": ["NOTREALUSDT"]},
         {**base, "symbols": ["TONUSDT"]},
         {**base, "timeframes": []},
+        {**base, "timeframes": ["۱ دقیقه"]},
+        {**base, "timeframes": ["روزانه"]},
         {**base, "timeframes": ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]},
         {**base, "timeframes": ["۲ ساعت"]},
         {**base, "analysis_risk_profile": "high_leverage"},
@@ -132,7 +134,7 @@ def test_legacy_preferences_are_trimmed_to_new_symbol_and_timeframe_limits():
     }
     migrated = validate_opportunity_preferences(legacy, available_symbols=available, allow_legacy=True)
     assert migrated["symbols"] == symbols[:10]
-    assert migrated["timeframes"] == ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه"]
+    assert migrated["timeframes"] == ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]
     assert migrated["analysis_risk_profile"] == "aggressive"
 
 
