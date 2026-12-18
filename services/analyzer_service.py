@@ -68,6 +68,7 @@ def _apply_tabdeal_signal_guard(
         # Tabdeal's own live quote is fetched by /analyze/quote; never
         # substitute the fallback exchange's candle close as Tabdeal price.
         "price": 0.0,
+        "signal_entry_price": None,
         "close_series": [],
         "orderbook": None,
         "signal": "",
@@ -372,7 +373,11 @@ def _record_signal_safe(
             ticker=ticker,
             name=ticker_name or ticker,
             signal=output.get("signal", ""),
-            price=output.get("price", 0),
+            price=(
+                output.get("signal_entry_price")
+                if output.get("signal_entry_price") is not None
+                else output.get("price", 0)
+            ),
             tf_name=tf_name,
             source=source,
             market_type=market_type,
@@ -625,6 +630,10 @@ def _analyze_impl(
         "market_type": market_type,
         "risk_profile": risk_profile,
         "strategy": strategy,
+        # SL/TP and R:R are calculated from result["price"]. Keep that
+        # reference separate from the refreshed live display quote so signal
+        # history never records a different entry basis than its trade plan.
+        "signal_entry_price": result.get("price"),
         "price": _resolve_live_price(ticker, data_source, result.get("price", 0.0)),
         "signal": result.get("signal", "خنثی"),
         "direction": result.get("direction", "neutral"),
