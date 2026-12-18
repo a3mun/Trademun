@@ -994,8 +994,9 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert defaults.json()["settings"]["allocation_mode"] == "fixed"
     assert defaults.json()["settings"]["wallet_percentage"] is None
     assert defaults.json()["settings"]["max_margin_per_trade_usdt"] == "100"
-    assert defaults.json()["settings"]["max_margin_per_trade_mode"] == "fixed"
-    assert defaults.json()["settings"]["max_margin_per_trade_pct"] is None
+    assert defaults.json()["settings"]["max_margin_per_trade_mode"] == "percentage"
+    assert defaults.json()["settings"]["max_margin_per_trade_pct"] == "10"
+    assert defaults.json()["settings"]["max_daily_trades"] == 10
     assert defaults.json()["settings"]["risk_profile"] == "conservative"
     assert defaults.json()["settings"]["risk_acknowledged"] is False
     assert defaults.json()["settings"]["manual_approval_required"] is True
