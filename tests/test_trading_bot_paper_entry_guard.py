@@ -125,7 +125,7 @@ def test_missing_daily_baseline_fails_closed():
 
 
 def test_daily_loss_uses_daily_equity_baseline_not_session_initial_equity():
-    result = evaluate(current_equity="985", daily_start_equity="1000")
+    result = evaluate(current_equity="985", daily_start_equity="1000", open_positions=0)
     assert result["daily_loss_pct"] == "1.5"
     assert result["paper_entry_gate_passed"] is True
 
@@ -147,7 +147,7 @@ def test_daily_loss_limit_is_strictly_blocked_at_or_above_threshold():
     [
         {"open_positions": 1.5},
         {"trades_today": True},
-        {"current_equity": "1000", "daily_start_equity": "1000", "requested_leverage": "2.5"},
+        {"current_equity": "1000", "daily_start_equity": "1000", "requested_leverage": "2.25"},
     ],
 )
 def test_guard_rejects_fractional_or_boolean_counts_and_leverage(override):
@@ -190,7 +190,7 @@ def test_guard_rejects_allocation_above_initial_paper_equity():
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"max_leverage": "2.5"},
+        {"max_leverage": "2.25"},
         {"max_leverage": "11"},
         {"max_daily_loss_pct": "0.1"},
     ],
@@ -268,7 +268,7 @@ def test_guard_rejects_position_limit_above_five():
         )
 
 def test_admin_guard_accepts_ten_concurrent_positions_and_twenty_daily_entries():
-    policy = settings(max_concurrent_positions=10, max_daily_trades=20)
+    policy = settings(max_concurrent_positions=10, max_daily_trades=20, max_daily_loss_pct="10")
     result = evaluate_paper_entry_guard(
         policy,
         initial_equity="1000", current_equity="1000",
@@ -332,3 +332,13 @@ def test_entry_guard_accepts_half_step_leverage_and_preserves_profile_acknowledg
 def test_entry_guard_rejects_quarter_step_leverage():
     with pytest.raises(PaperEntryGuardError, match="invalid_requested_leverage"):
         evaluate(requested_leverage="2.25")
+
+def test_daily_loss_guard_reserves_risk_for_open_and_proposed_positions():
+    result = evaluate(
+        current_equity="985",
+        daily_start_equity="1000",
+        open_positions=1,
+    )
+    assert result["daily_loss_pct"] == "1.5"
+    assert result["paper_entry_gate_passed"] is False
+    assert "daily_loss_limit_reached" in result["blocked_reasons"]
