@@ -126,6 +126,15 @@ def test_main_risk_profile_matches_demo_leverage_bands():
     assert high["risk_acknowledged"] is True
 
 
+def test_legacy_main_settings_infer_profile_without_silently_approving_high_leverage():
+    aggressive = normalize({**BASE, "max_leverage": 5, "risk_profile": None})
+    assert aggressive["risk_profile"] == "aggressive"
+    with pytest.raises(MainTradingSettingsError, match="main_high_leverage_acknowledgement_required"):
+        normalize({**BASE, "max_leverage": 10, "risk_profile": None})
+    high = normalize({**BASE, "max_leverage": 10, "risk_profile": None, "risk_acknowledged": True})
+    assert high["risk_profile"] == "high_leverage"
+
+
 def test_main_high_leverage_requires_explicit_acknowledgement():
     with pytest.raises(MainTradingSettingsError, match="main_high_leverage_acknowledgement_required"):
         normalize({**BASE, "max_leverage": 6, "risk_profile": "high_leverage"})
