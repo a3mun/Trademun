@@ -303,7 +303,7 @@ def get_trading_bot_market_calendar(_user: User = Depends(get_current_user)):
 
     return {
         "ok": True,
-        **build_market_calendar_status(["XAUTUSDT", "PAXGUSDT", "BTCUSDT"]),
+        **build_market_calendar_status(["XAUTUSDT", "BTCUSDT"]),
     }
 
 
