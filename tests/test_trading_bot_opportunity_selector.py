@@ -12,6 +12,7 @@ def candidate(**overrides):
         "regime": "range",
         "strategy": "swing",
         "risk_profile": "aggressive",
+        "rr_gross": 2.4,
         "rr_net": 1.8,
         "execution_authorized": False,
     }
@@ -131,11 +132,18 @@ def test_positive_net_rr_below_one_is_not_blocked_by_duplicate_rr_gate():
     assert result["ranked_candidates"][0]["rr_net"] == 0.95
 
 
-def test_non_positive_or_missing_net_rr_is_blocked():
+def test_non_positive_or_missing_cost_adjusted_rr_does_not_block_candidate():
     for value in (None, 0, -0.1):
         result = rank_opportunity_candidates([candidate(rr_net=value)], {})
+        assert result["screenable_count"] == 1
+        assert result["ranked_candidates"][0]["rr_net"] == value
+
+
+def test_missing_or_invalid_gross_rr_is_blocked():
+    for value in (None, 0, -0.1, float("inf"), float("nan")):
+        result = rank_opportunity_candidates([candidate(rr_gross=value)], {})
         assert result["screenable_count"] == 0
-        assert "candidate_net_rr_unavailable" in result["blocked_candidates"][0]["screening_reasons"]
+        assert "candidate_gross_rr_unavailable" in result["blocked_candidates"][0]["screening_reasons"]
 
 
 def test_missing_direction_regime_strategy_or_risk_profile_is_blocked():
@@ -169,3 +177,13 @@ def test_overall_history_is_used_when_no_comparable_subgroup_exists():
     row = result["ranked_candidates"][0]
     assert row["historical_evidence"]["match_level"] == "overall"
     assert row["historical_evidence"]["signals"] == 500
+
+
+def test_gross_rr_is_not_compared_with_historical_net_rr():
+    key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|aggressive"
+    result = rank_opportunity_candidates(
+        [candidate(rr_gross=2.4, rr_net=-0.3)],
+        report({key: evidence(avg_planned_rr_net=0.4)}),
+    )
+    assert result["screenable_count"] == 1
+    assert result["ranked_candidates"][0]["screening_reasons"] == []
