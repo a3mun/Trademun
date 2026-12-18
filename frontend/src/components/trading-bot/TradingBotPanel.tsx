@@ -257,6 +257,8 @@ type PaperCloseQuote = {
 
 type PaperReport = {
   closed_trades: number;
+  auditable_closed_trades: number;
+  unreconciled_closed_trades: number;
   open_positions: number;
   wins: number;
   losses: number;
@@ -4072,19 +4074,19 @@ export function TradingBotPanel() {
                   <div className="mb-3 rounded-lg border border-white/[0.06] bg-black/10 p-3">
                     <div className="mb-2 flex items-center justify-between text-xs">
                       <span className="text-slate-400">ترکیب معاملات بسته‌شده</span>
-                      <span className="font-mono text-slate-300" dir="ltr">{paperReport.closed_trades} trades</span>
+                      <span className="font-mono text-slate-300" dir="ltr">{paperReport.auditable_closed_trades} / {paperReport.closed_trades} قابل تطبیق</span>
                     </div>
                     {paperReport.closed_trades > 0 ? (
                       <>
                         <svg viewBox="0 0 300 24" role="img" aria-label={`برد ${paperReport.wins} معامله و باخت ${paperReport.losses} معامله`} className="h-6 w-full" preserveAspectRatio="none">
                           <rect x="0" y="4" width="300" height="16" rx="8" fill="#263445" />
-                          <rect x="0" y="4" width={300 * paperReport.wins / Math.max(1, paperReport.closed_trades)} height="16" rx="8" fill="#34d399" />
-                          {paperReport.losses > 0 && <rect x={300 * paperReport.wins / Math.max(1, paperReport.closed_trades)} y="4" width={300 * paperReport.losses / Math.max(1, paperReport.closed_trades)} height="16" rx="8" fill="#f87171" />}
+                          <rect x="0" y="4" width={300 * paperReport.wins / Math.max(1, paperReport.auditable_closed_trades)} height="16" rx="8" fill="#34d399" />
+                          {paperReport.losses > 0 && <rect x={300 * paperReport.wins / Math.max(1, paperReport.auditable_closed_trades)} y="4" width={300 * paperReport.losses / Math.max(1, paperReport.auditable_closed_trades)} height="16" rx="8" fill="#f87171" />}
                         </svg>
                         <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs">
                           <span className="text-emerald-300">برد: {paperReport.wins}</span>
                           <span className="text-red-300">باخت: {paperReport.losses}</span>
-                          <span className="text-slate-400">بدون نتیجه قطعی: {Math.max(0, paperReport.closed_trades - paperReport.wins - paperReport.losses)}</span>
+                          <span className="text-slate-400">بدون نتیجه قطعی: {Math.max(0, paperReport.auditable_closed_trades - paperReport.wins - paperReport.losses)} · داده ناکافی: {paperReport.unreconciled_closed_trades}</span>
                         </div>
                       </>
                     ) : <p className="text-xs text-slate-400">پس از بسته‌شدن نخستین معامله، نمودار نتایج نمایش داده می‌شود.</p>}
@@ -4092,7 +4094,7 @@ export function TradingBotPanel() {
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {[
                       { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades) },
-                      { label: "نرخ برد", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
+                      { label: "نرخ برد (نمونه قابل تطبیق)", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
                       { label: "Profit Factor", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 4) },
                       { label: "حداکثر افت سرمایه", value: `${displayAmount(paperReport.max_drawdown_usdt, 3)} USDT` },
                     ].map((item) => <div key={item.label} className="rounded-lg border border-white/[0.06] p-2"><p className="text-[11px] text-slate-400">{item.label}</p><p className="mt-1 font-mono text-xs font-bold text-white" dir="ltr">{item.value}</p></div>)}
