@@ -184,14 +184,29 @@ class NobitexApiKeyClient:
             required = {"srcCurrency", "dstCurrency", "type", "amount", "price", "leverage"}
             if not required.issubset(body) or not set(body).issubset(allowed):
                 raise NobitexApiKeyError("invalid_margin_order_payload")
+            if not _CURRENCY_RE.fullmatch(str(body.get("srcCurrency", ""))) or not _CURRENCY_RE.fullmatch(str(body.get("dstCurrency", ""))):
+                raise NobitexApiKeyError("invalid_market_pair")
+            if str(body.get("type", "")).lower() not in {"buy", "sell"}:
+                raise NobitexApiKeyError("invalid_order_side")
+            if str(body.get("execution", "limit")).lower() not in {"limit", "market", "stop_limit", "stop_market"}:
+                raise NobitexApiKeyError("invalid_order_execution")
+            for field in ("amount", "price", "leverage"):
+                self._positive_amount(body[field], f"invalid_order_{field}")
         elif dynamic_position_close:
             allowed = {"amount", "price", "execution", "mode", "stopPrice", "stopLimitPrice"}
             if not {"amount", "price"}.issubset(body) or not set(body).issubset(allowed):
                 raise NobitexApiKeyError("invalid_position_close_payload")
-            if body.get("mode") == "oco" and not all(
-                body.get(field) for field in ("stopPrice", "stopLimitPrice")
-            ):
-                raise NobitexApiKeyError("oco_stop_prices_required")
+            for field in ("amount", "price"):
+                self._positive_amount(body[field], f"invalid_order_{field}")
+            if str(body.get("execution", "limit")).lower() not in {"limit", "market", "stop_limit", "stop_market"}:
+                raise NobitexApiKeyError("invalid_order_execution")
+            if "mode" in body and body.get("mode") != "oco":
+                raise NobitexApiKeyError("invalid_close_order_mode")
+            if body.get("mode") == "oco":
+                if not all(body.get(field) for field in ("stopPrice", "stopLimitPrice")):
+                    raise NobitexApiKeyError("oco_stop_prices_required")
+                self._positive_amount(body["stopPrice"], "invalid_stop_price")
+                self._positive_amount(body["stopLimitPrice"], "invalid_stop_limit_price")
         return self._send(key[0], key[1], params=params, body=body)
 
     @staticmethod
