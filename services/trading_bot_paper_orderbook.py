@@ -134,12 +134,27 @@ def fetch_nobitex_paper_orderbook(
         raise PaperOrderBookError("invalid_orderbook_depth")
     from core.orderbook import get_orderbook
 
-    # Timestamp before the network request. Stamping after the response makes
-    # a slow REST request look newer than it really is.
-    request_started_at = datetime.now(timezone.utc)
+    # Use Nobitex's exchange-side lastUpdate (Unix milliseconds). The
+    # normalized general-purpose order-book adapter must preserve this field;
+    # request-start/receipt time is not proof that the exchange snapshot is fresh.
     payload = get_orderbook(ticker, "nobitex", depth=depth)
+    if not isinstance(payload, dict):
+        raise PaperOrderBookError("orderbook_unavailable")
+    raw_update = payload.get("last_update")
+    try:
+        update_ms = Decimal(str(raw_update))
+        if not update_ms.is_finite() or update_ms <= 0:
+            raise InvalidOperation
+        observed_at = datetime.fromtimestamp(
+            float(update_ms / Decimal("1000")), tz=timezone.utc
+        )
+    except (InvalidOperation, TypeError, ValueError, OverflowError, OSError):
+        raise PaperOrderBookError("exchange_orderbook_timestamp_missing_or_invalid") from None
+    current = datetime.now(timezone.utc)
+    if observed_at > current:
+        raise PaperOrderBookError("exchange_orderbook_timestamp_in_future")
     return build_paper_orderbook_snapshot(
-        ticker, payload, observed_at=request_started_at
+        ticker, payload, observed_at=observed_at
     )
 
 
