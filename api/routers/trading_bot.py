@@ -33,7 +33,7 @@ from services.nobitex_margin_market_catalog import (
     validate_margin_leverage,
 )
 from services.nobitex_market_rules import (
-    MARGIN_MIN_ORDER_NOTIONAL_USDT,
+    USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
     NobitexMarketRulesError,
     fetch_public_market_rules,
 )
@@ -3297,7 +3297,7 @@ def preview_paper_position_size(
                     market_rules = fetch_public_market_rules(
                         session=public_session, symbol=body.market_symbol
                     )
-                minimum_notional = MARGIN_MIN_ORDER_NOTIONAL_USDT
+                minimum_notional = USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT
                 preview_notional = Decimal(str(preview["notional_usdt"]))
                 preview = {
                     **preview,
@@ -3323,14 +3323,14 @@ def preview_paper_position_size(
                     "options_min_order_reference_usdt": None,
                     "market_minimum_enforced": True,
                     "market_minimum_status": "user_observed_ui_rule",
-                    "margin_min_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
-                    "min_order_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
+                    "margin_min_notional_usdt": str(USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT),
+                    "min_order_notional_usdt": str(USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT),
                     "order_minimum_passed": (
-                        Decimal(str(preview["notional_usdt"])) >= MARGIN_MIN_ORDER_NOTIONAL_USDT
+                        Decimal(str(preview["notional_usdt"])) >= USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT
                     ),
                     "minimum_shortfall_usdt": str(max(
                         Decimal("0"),
-                        MARGIN_MIN_ORDER_NOTIONAL_USDT - Decimal(str(preview["notional_usdt"])),
+                        USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT - Decimal(str(preview["notional_usdt"])),
                     )),
                 }
     except PaperRiskError as exc:
