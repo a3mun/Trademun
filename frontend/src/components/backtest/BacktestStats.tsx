@@ -231,7 +231,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
       {notice && !error && (<p className="rounded-md border border-green-500/30 bg-green-500/5 p-2 text-[11px] text-green-500">✅ {notice}</p>)}
 
       <div className="rounded-md border border-border/40 bg-muted/20 px-2.5 py-1.5 text-[9px] leading-relaxed text-muted-foreground">
-        💡 <b className="text-foreground/80">راهنما:</b> «موفقیت هدف» شامل لمس TP1 یا TP کامل است؛ تعداد TP1 و TP کامل جداگانه نمایش داده می‌شود. «دقت پیش‌بینی» شامل سیگنال‌هایی است که جهت بازار را درست تشخیص داده‌اند (حتی اگر به TP نرسند).
+        💡 <b className="text-foreground/80">راهنما:</b> «موفقیت هدف» شامل لمس TP1 یا TP کامل است؛ تعداد TP1 و TP کامل جداگانه نمایش داده می‌شود. «دقت پیش‌بینی روند» فقط سیگنال‌هایی را می‌سنجد که روند اولیه آن‌ها خنثی نبوده است؛ «نتیجه همسو با جهت» بر اساس رسیدن به TP/TP1 یا نتیجه مثبت تایم‌اوت محاسبه می‌شود.
       </div>
 
       <div className="flex items-center justify-center gap-1">
@@ -284,9 +284,9 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
             </div>
           </div>
           <div className="rounded-lg border border-purple-500/20 bg-purple-500/5 p-2.5 text-center">
-            <p className="mb-1 text-[10px] text-muted-foreground">🎯 دقت پیش‌بینی</p>
+            <p className="mb-1 text-[10px] text-muted-foreground">🎯 دقت پیش‌بینی روند</p>
             <div className="flex items-center justify-center gap-2">
-              <DonutChart value={stats.direction_accuracy} color="#a78bfa" label="درست" />
+              <DonutChart value={stats.trend_accuracy} color="#a78bfa" label="درست" />
               <div className="space-y-1 text-right text-[10px]">
                 <div className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-purple-500" />
@@ -401,7 +401,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           <p className="mb-2 text-[10px] font-medium text-muted-foreground">⏱️ به تفکیک تایم‌فریم</p>
           <div className="overflow-x-auto">
             <table className="w-full text-[10px]">
-              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">تایم‌فریم</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">پیش‌بینی</th></tr></thead>
+              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">تایم‌فریم</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">نتیجه همسو با جهت</th></tr></thead>
               <tbody>{Object.entries(byTf).sort(([a], [b]) => (TF_ORDER_INDEX.get(a) ?? 999) - (TF_ORDER_INDEX.get(b) ?? 999) || a.localeCompare(b, "fa")).map(([key, s]) => (
                 <tr key={key} className="border-b border-border/20 last:border-0">
                   <td className="py-1 font-medium">{key}</td>
@@ -421,7 +421,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           <p className="mb-2 text-[10px] font-medium text-muted-foreground">📈 به تفکیک استراتژی</p>
           <div className="overflow-x-auto">
             <table className="w-full text-[10px]">
-              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">استراتژی</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">پیش‌بینی</th></tr></thead>
+              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">استراتژی</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">نتیجه همسو با جهت</th></tr></thead>
               <tbody>{Object.entries(byStrategy).map(([key, s]) => { const label = key === "scalp" ? "اسکالپ" : key === "swing" ? "سوئینگ" : key === "position" ? "پوزیشن" : key; return (
                 <tr key={key} className="border-b border-border/20 last:border-0">
                   <td className="py-1 font-medium">{label}</td>
