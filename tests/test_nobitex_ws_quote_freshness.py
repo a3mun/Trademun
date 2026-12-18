@@ -1,0 +1,45 @@
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from services import data_service
+
+
+def test_nobitex_quote_uses_fresh_websocket_last_trade():
+    now = datetime.now(timezone.utc)
+    snapshot = {"price": 100.5, "observed_at": now.isoformat()}
+    with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
+        "core.nobitex_ws.get_nobitex_stats", return_value={"dayChange": "1.2"}
+    ), patch("services.data_service.fetch_quote_by_source") as rest:
+        quote = data_service.fetch_quote("BTC-USD", "nobitex")
+
+    assert quote["price"] == 100.5
+    assert quote["price_type"] == "last_trade"
+    assert quote["observed_at"] == now.isoformat()
+    assert quote["age_seconds"] <= 5
+    rest.assert_not_called()
+
+
+def test_nobitex_quote_rejects_stale_websocket_and_uses_rest():
+    stale = datetime.now(timezone.utc) - timedelta(seconds=6)
+    snapshot = {"price": 100.5, "observed_at": stale.isoformat()}
+    rest_quote = {"ticker": "BTC-USD", "price": 101.0, "source": "nobitex"}
+    with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
+        "core.nobitex_ws.get_nobitex_stats", return_value={}
+    ), patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
+        quote = data_service.fetch_quote("BTC-USD", "nobitex")
+
+    assert quote == rest_quote
+    rest.assert_called_once_with("BTC-USD", "nobitex")
+
+
+def test_nobitex_quote_rejects_future_websocket_timestamp_and_uses_rest():
+    future = datetime.now(timezone.utc) + timedelta(seconds=2)
+    snapshot = {"price": 100.5, "observed_at": future.isoformat()}
+    rest_quote = {"ticker": "BTC-USD", "price": 101.0, "source": "nobitex"}
+    with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
+        "core.nobitex_ws.get_nobitex_stats", return_value={}
+    ), patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
+        quote = data_service.fetch_quote("BTC-USD", "nobitex")
+
+    assert quote == rest_quote
+    rest.assert_called_once_with("BTC-USD", "nobitex")
