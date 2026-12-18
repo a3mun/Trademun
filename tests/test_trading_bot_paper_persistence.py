@@ -508,6 +508,7 @@ def test_closed_paper_position_cannot_be_resurrected_by_later_update(paper_db):
         ("closed", 0, "invalid_closed"),
         ("move_stop_to_breakeven_after_tp1", "false", "invalid_move_stop_to_breakeven_after_tp1"),
         ("breakeven_activated", 1, "invalid_breakeven_activated"),
+        ("stop_triggered", "false", "invalid_stop_triggered"),
         ("executed_take_profits", [True], "invalid_executed_take_profit_index"),
         ("executed_take_profits", ["1"], "invalid_executed_take_profit_index"),
     ],
