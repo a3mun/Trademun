@@ -14,6 +14,8 @@ services/data_service.py
 """
 
 import logging
+from datetime import datetime, timezone
+
 import pandas as pd
 
 from core.contracts import (
@@ -350,26 +352,41 @@ def fetch_quote(ticker, source="nobitex"):
     # 🔴 فاز ۱۶.۵ — اول از WebSocket نوبیتکس (اگه source=nobitex)
     if source == "nobitex":
         try:
-            from core.nobitex_ws import get_nobitex_price, get_nobitex_stats
+            from core.nobitex_ws import get_nobitex_price_snapshot, get_nobitex_stats
 
-            price = get_nobitex_price(ticker)
-            if price is not None and price > 0:
-                # `price` از orderbook (سریع) — قبلاً تومانی شده
-                # `change_pct` از market-stats (دقیق) — ممکنه چند ثانیه قدیمی‌تر باشه
-                stats = get_nobitex_stats(ticker) or {}
-                try:
-                    change_pct = float(stats.get("dayChange", 0) or 0)
-                except (TypeError, ValueError):
-                    change_pct = 0.0
+            snapshot = get_nobitex_price_snapshot(ticker)
+            if isinstance(snapshot, dict):
+                price = float(snapshot.get("price") or 0)
+                observed_raw = snapshot.get("observed_at")
+                observed_at = datetime.fromisoformat(str(observed_raw).replace("Z", "+00:00"))
+                if observed_at.tzinfo is None or observed_at.utcoffset() is None:
+                    raise ValueError("nobitex_ws_timestamp_timezone_missing")
+                age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+                # Receipt-time freshness guard: stale or future-dated WS values
+                # must never be presented as a live quote. Fall through to REST.
+                if price > 0 and 0 <= age_seconds <= 5:
+                    stats = get_nobitex_stats(ticker) or {}
+                    try:
+                        change_pct = float(stats.get("dayChange", 0) or 0)
+                    except (TypeError, ValueError):
+                        change_pct = 0.0
 
-                return {
-                    "ticker": ticker,
-                    "price": price,
-                    "change_pct": change_pct,
-                    "source": "nobitex",
-                }
+                    return {
+                        "ticker": ticker,
+                        "price": price,
+                        "change_pct": change_pct,
+                        "source": "nobitex",
+                        "price_type": "last_trade",
+                        "observed_at": observed_at.astimezone(timezone.utc).isoformat(),
+                        "age_seconds": round(age_seconds, 3),
+                    }
+                logger.info(
+                    "[Quote] Nobitex WS quote rejected as stale/invalid "
+                    "(ticker=%s, age_seconds=%s)",
+                    ticker, round(age_seconds, 3),
+                )
         except Exception as e:
-            logger.debug(f"[Quote] WS nobitex: {e!r}")
+            logger.debug(f"[Quote] WS nobitex unavailable/stale: {e!r}")
 
     # 🔴 فاز ۱۶.۵ — WebSocket بیت‌پین
     if source == "bitpin":
