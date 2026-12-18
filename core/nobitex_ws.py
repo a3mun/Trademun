@@ -324,6 +324,8 @@ def _nobitex_exchange_symbol(ticker: str) -> Optional[str]:
     value = str(ticker or "").strip().upper().replace("_", "").replace("-", "")
     if value.endswith("USDT") and len(value) > 4:
         return value
+    if value.endswith("USD") and len(value) > 3:
+        return value[:-3] + "USDT"
     if value.endswith("IRT") and len(value) > 3:
         return value
     return None
