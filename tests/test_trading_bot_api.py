@@ -1025,6 +1025,10 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert saved.status_code == 200, saved.text
     result = saved.json()["settings"]
     assert result["analysis_risk_profile"] == "conservative"
+    invalid_positions = {**payload, "max_concurrent_positions": 6}
+    assert client.put("/trading-bot/main/settings", json=invalid_positions).status_code == 422
+    invalid_daily_entries = {**payload, "max_daily_trades": 11}
+    assert client.put("/trading-bot/main/settings", json=invalid_daily_entries).status_code == 422
     assert result["risk_profile"] == "conservative"
     assert result["risk_acknowledged"] is False
     assert result["max_margin_per_trade_mode"] == "fixed"
