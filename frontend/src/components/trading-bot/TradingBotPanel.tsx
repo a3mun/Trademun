@@ -1530,7 +1530,7 @@ export function TradingBotPanel() {
       setPaperRiskSettings(normalizedSettings);
       setPaperMaxConcurrentPositionsLimit(Math.max(1, Math.min(10, Number(payload.max_allowed_concurrent_positions) || 5)));
       setPaperMaxDailyTradesLimit(Math.max(1, Math.min(20, Number(payload.max_allowed_daily_trades) || 10)));
-      setPaperRiskDraft((current) => ({ ...current, max_margin_per_trade_usdt: normalizedSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: normalizedSettings.max_margin_per_trade_pct }));
+      setPaperRiskDraft((current) => ({ ...current, max_daily_loss_pct: normalizedSettings.max_daily_loss_pct, max_margin_per_trade_usdt: normalizedSettings.max_margin_per_trade_usdt, max_margin_per_trade_pct: normalizedSettings.max_margin_per_trade_pct }));
       setPaperRiskSettingsPersisted(true);
       setNotice("محدودیت‌های مدیریت ریسک حساب دمو ذخیره شد؛ اجرای خودکار همچنان غیرفعال است.");
       setPaperRiskPreview(null);
