@@ -421,3 +421,9 @@ if __name__ == "__main__":
     import sys
 
     sys.exit(pytest.main([__file__, "-v", "--tb=short"]))
+
+
+def test_compute_net_rr_exposes_modeled_round_trip_cost_with_clear_name():
+    result = compute_net_rr(100, 95, 110, 0.003)
+    assert result["fee_pct"] == pytest.approx(0.3)
+    assert result["round_trip_cost_pct"] == pytest.approx(0.3)
