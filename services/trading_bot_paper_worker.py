@@ -366,6 +366,7 @@ def process_nobitex_quote_exits(
                 # Margin position settlement has its own documented 10-decimal
                 # precision; do not reuse spot amountPrecisions here.
                 quantity_step = Decimal("0.0000000001")
+                min_notional = None
                 if market_rules is not None:
                     if not isinstance(market_rules, dict):
                         raise PaperWorkerError("position_market_rules_invalid")
@@ -373,10 +374,16 @@ def process_nobitex_quote_exits(
                         quantity_step = Decimal(str(
                             market_rules.get("close_amount_step", "0.0000000001")
                         ))
+                        raw_minimum = market_rules.get("min_notional_usdt")
+                        min_notional = Decimal(str(raw_minimum)) if raw_minimum is not None else None
                     except (TypeError, ValueError, InvalidOperation):
-                        raise PaperWorkerError("position_market_close_amount_step_invalid") from None
+                        raise PaperWorkerError("position_market_close_rules_invalid") from None
                     if not quantity_step.is_finite() or quantity_step <= 0:
                         raise PaperWorkerError("position_market_close_amount_step_invalid")
+                    if min_notional is not None and (
+                        not min_notional.is_finite() or min_notional <= 0
+                    ):
+                        raise PaperWorkerError("position_market_minimum_invalid")
 
                 decision = evaluate_nobitex_quote_exit(
                     snapshot,
@@ -389,6 +396,7 @@ def process_nobitex_quote_exits(
                     last_trade_price=raw["price"],
                     stop_already_triggered=restored.stop_triggered,
                     quantity_step=quantity_step,
+                    min_notional=min_notional,
                 )
                 quote_key = (
                     f"paper-quote:{paper_session.id}:{row.id}:"
@@ -769,6 +777,7 @@ def process_open_paper_positions(
                     market_rules = cost_snapshot.get("market_rules")
                     # Margin settlement precision is independent from spot amountPrecisions.
                     quantity_step = Decimal("0.0000000001")
+                    min_notional = None
                     if market_rules is not None:
                         if not isinstance(market_rules, dict):
                             raise PaperWorkerError("position_market_rules_invalid")
@@ -776,10 +785,16 @@ def process_open_paper_positions(
                             quantity_step = Decimal(str(
                                 market_rules.get("close_amount_step", "0.0000000001")
                             ))
+                            raw_minimum = market_rules.get("min_notional_usdt")
+                            min_notional = Decimal(str(raw_minimum)) if raw_minimum is not None else None
                         except (TypeError, ValueError, InvalidOperation):
-                            raise PaperWorkerError("position_market_close_amount_step_invalid") from None
+                            raise PaperWorkerError("position_market_close_rules_invalid") from None
                         if not quantity_step.is_finite() or quantity_step <= 0:
                             raise PaperWorkerError("position_market_close_amount_step_invalid")
+                        if min_notional is not None and (
+                            not min_notional.is_finite() or min_notional <= 0
+                        ):
+                            raise PaperWorkerError("position_market_minimum_invalid")
                     expires_at = row.opened_at.astimezone(timezone.utc) + timedelta(days=30)
                     expired = candle_closed_at >= expires_at
                     update = update_paper_position(
@@ -794,6 +809,7 @@ def process_open_paper_positions(
                         force_close=expired,
                         force_close_reason="expired" if expired else "manual_close",
                         quantity_step=quantity_step,
+                        min_notional=min_notional,
                     )
                     saved = persist_paper_update(
                         db,
