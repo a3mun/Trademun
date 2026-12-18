@@ -176,3 +176,25 @@ def test_profit_factor_is_unavailable_when_sample_has_no_losses():
         min_group_samples=1,
     )
     assert report["overall"]["profit_factor"] is None
+
+
+def test_legacy_tsetmc_net_r_is_excluded_without_verified_analysis_entry_basis():
+    rows = [
+        signal(
+            ticker="نماد",
+            source="tsetmc",
+            result="win",
+            execution_cost_json=None,
+        ),
+        signal(
+            ticker="نماد",
+            source="tsetmc",
+            result="win",
+            execution_cost_json='{"entry_price_basis":"analysis_reference"}',
+        ),
+    ]
+    report = build_signal_report(rows, min_group_samples=1)
+
+    assert report["meta"]["legacy_entry_basis_unverified"] == 1
+    assert report["overall"]["wins"] == 2
+    assert report["overall"]["realized_net_r_sample"] == 1
