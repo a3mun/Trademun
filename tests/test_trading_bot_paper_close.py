@@ -31,7 +31,10 @@ def close_db():
     engine.dispose()
 
 
-def _seed_open_position(db, *, side="long", quantity="2", fee_rate="0.001", mode="paper"):
+def _seed_open_position(
+    db, *, side="long", quantity="2", fee_rate="0.001", mode="paper",
+    enforce_margin_minimum=False,
+):
     config = {
         "mode": mode,
         "execution_authorized": False,
@@ -71,6 +74,13 @@ def _seed_open_position(db, *, side="long", quantity="2", fee_rate="0.001", mode
             "exit_slippage_rate": "0.0005",
             "captured_at": "2026-12-12T08:00:00+00:00",
             "source": "confirmed_session_settings",
+            **({
+                "market_rules": {
+                    "margin_min_notional_usdt": "0.5",
+                    "margin_min_notional_enforced": True,
+                    "close_amount_step": "0.0000000001",
+                }
+            } if enforce_margin_minimum else {}),
         },
     )
     return paper, saved["position_id"]
@@ -229,3 +239,26 @@ def test_manual_close_short_uses_ask_depth(close_db, monkeypatch):
     )
     assert result["closed"] is True
     assert result["average_exit_price"] == "101"
+
+
+def test_close_preview_blocks_partial_depth_below_margin_minimum(close_db, monkeypatch):
+    _snapshot(monkeypatch, bid_quantity="0.001")
+    _, position_id = _seed_open_position(
+        close_db, side="long", quantity="2", enforce_margin_minimum=True
+    )
+    with pytest.raises(PaperCloseError, match="paper_close_partial_below_exchange_minimum"):
+        preview_paper_position_close(close_db, user_id=921, position_id=position_id)
+
+
+def test_manual_close_blocks_partial_depth_below_margin_minimum(close_db, monkeypatch):
+    _snapshot(monkeypatch, bid_quantity="0.001")
+    _, position_id = _seed_open_position(
+        close_db, side="long", quantity="2", enforce_margin_minimum=True
+    )
+    with pytest.raises(PaperCloseError, match="paper_close_partial_below_exchange_minimum"):
+        close_paper_position_manually(
+            close_db,
+            user_id=921,
+            position_id=position_id,
+            idempotency_key="manual-close-below-minimum-01",
+        )
