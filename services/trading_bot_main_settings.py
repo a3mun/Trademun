@@ -69,6 +69,8 @@ def normalize_main_trading_settings(
     max_positions = payload.get("max_concurrent_positions", 2)
     max_daily_entries = payload.get("max_daily_trades", 5)
     max_leverage = payload.get("max_leverage", 3)
+    risk_profile = str(payload.get("risk_profile", "conservative")).strip().lower()
+    risk_acknowledged = payload.get("risk_acknowledged", False)
     if any(isinstance(v, bool) or not isinstance(v, int) for v in (max_positions, max_daily_entries, max_leverage)):
         raise MainTradingSettingsError("main_integer_limits_required")
     position_cap = 5
@@ -79,6 +81,16 @@ def normalize_main_trading_settings(
         raise MainTradingSettingsError("main_daily_entry_limit_out_of_range")
     if not 1 <= max_leverage <= 10:
         raise MainTradingSettingsError("main_leverage_limit_out_of_range")
+    profile_ranges = {"conservative": (1, 3), "aggressive": (3, 5), "high_leverage": (6, 10)}
+    if risk_profile not in profile_ranges:
+        raise MainTradingSettingsError("invalid_main_risk_profile")
+    profile_min, profile_max = profile_ranges[risk_profile]
+    if not profile_min <= max_leverage <= profile_max:
+        raise MainTradingSettingsError("main_leverage_outside_risk_profile")
+    if not isinstance(risk_acknowledged, bool):
+        raise MainTradingSettingsError("invalid_main_risk_acknowledgement")
+    if risk_profile == "high_leverage" and risk_acknowledged is not True:
+        raise MainTradingSettingsError("main_high_leverage_acknowledgement_required")
     if risk * Decimal(max_positions) > daily_loss:
         raise MainTradingSettingsError("main_aggregate_risk_exceeds_daily_loss")
 
@@ -122,6 +134,8 @@ def normalize_main_trading_settings(
         "max_concurrent_positions": max_positions,
         "max_daily_trades": max_daily_entries,
         "max_leverage": max_leverage,
+        "risk_profile": risk_profile,
+        "risk_acknowledged": risk_acknowledged,
         "fee_rate": format(fee, "f"),
         "slippage_rate": format(slippage, "f"),
         "symbols": normalized_symbols,
