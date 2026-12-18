@@ -163,8 +163,11 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert result["live_order_submitted"] is False
     assert result["leverage"] == "2"
     assert result["margin_usdt"] != "0"
+    assert Decimal(result["notional_usdt"]) == Decimal(result["quantity"]) * Decimal(result["entry_price"])
+    assert Decimal(result["notional_usdt"]) >= Decimal(result["min_order_notional_usdt"])
     expected_margin = Decimal(result["quantity"]) * Decimal(result["entry_price"]) / Decimal("2")
     assert abs(Decimal(result["margin_usdt"]) - expected_margin) < Decimal("0.00000001")
+    assert Decimal(result["notional_usdt"]) == Decimal(result["margin_usdt"]) * Decimal("2")
     positions = entry_db.exec(
         select(TradingBotPaperPosition).where(
             TradingBotPaperPosition.user_id == 911,
