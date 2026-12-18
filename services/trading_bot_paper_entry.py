@@ -10,7 +10,7 @@ import requests
 from datetime import datetime, time, timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
-from typing import Any
+from typing import Any, Callable
 
 from sqlmodel import Session, select
 
