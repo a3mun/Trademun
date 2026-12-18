@@ -262,6 +262,7 @@ async def _listen_nobitex():
                 + SUBSCRIBE_TRADES_CHANNELS
                 + SUBSCRIBE_STATS_CHANNELS
             )
+            subscribed_channels = set(all_channels)
             for channel in all_channels:
                 handler = _StatsHandler(channel)
                 sub = client.new_subscription(channel, handler)
@@ -273,15 +274,21 @@ async def _listen_nobitex():
             for sub in subscriptions:
                 await sub.subscribe()
             logger.info(
-                f"[NobitexWS] subscribed to {len(subscriptions)} channels "
-                f"({len(SUBSCRIBE_ORDERBOOK_CHANNELS)} orderbook + "
-                f"{len(SUBSCRIBE_TRADES_CHANNELS)} trades + "
-                f"{len(SUBSCRIBE_STATS_CHANNELS)} market-stats)"
+                f"[NobitexWS] subscribed to %d static channels",
+                len(subscriptions),
             )
 
-            # SDK خودش ping/pong و reconnect رو مدیریت می‌کنه
+            # Keep the active paper-position universe subscribed without
+            # restarting the connection. Each symbol needs both book and trades.
             while True:
-                await asyncio.sleep(30)
+                await asyncio.sleep(2)
+                for channel in sorted(_dynamic_nobitex_ws_channels() - subscribed_channels):
+                    handler = _StatsHandler(channel)
+                    sub = client.new_subscription(channel, handler)
+                    await sub.subscribe()
+                    subscriptions.append(sub)
+                    subscribed_channels.add(channel)
+                    logger.info("[NobitexWS] dynamically subscribed: %s", channel)
                 if not getattr(client, "connected", True):
                     logger.warning("[NobitexWS] client disconnected — reconnecting")
                     break
@@ -296,6 +303,45 @@ async def _listen_nobitex():
 
 _background_ws_thread: threading.Thread | None = None
 _background_ws_lock = threading.Lock()
+
+# Symbols held by active paper positions. The scheduler refreshes this set;
+# the WS loop subscribes to their orderbook and trade channels dynamically.
+_nobitex_dynamic_symbols: set[str] = set()
+_nobitex_dynamic_symbols_lock = threading.Lock()
+_MAX_DYNAMIC_WS_SYMBOLS = 200
+
+
+def _nobitex_exchange_symbol(ticker: str) -> Optional[str]:
+    value = str(ticker or "").strip().upper().replace("_", "").replace("-", "")
+    if value.endswith("USDT") and len(value) > 4:
+        return value
+    if value.endswith("IRT") and len(value) > 3:
+        return value
+    return None
+
+
+def set_nobitex_ws_symbols(tickers) -> int:
+    """Set the bounded dynamic subscription universe for active paper positions."""
+    normalized = {
+        symbol for ticker in (tickers or [])
+        if (symbol := _nobitex_exchange_symbol(ticker)) is not None
+    }
+    selected = set(sorted(normalized)[:_MAX_DYNAMIC_WS_SYMBOLS])
+    with _nobitex_dynamic_symbols_lock:
+        _nobitex_dynamic_symbols.clear()
+        _nobitex_dynamic_symbols.update(selected)
+    return len(selected)
+
+
+def _dynamic_nobitex_ws_channels() -> set[str]:
+    with _nobitex_dynamic_symbols_lock:
+        symbols = tuple(_nobitex_dynamic_symbols)
+    channels = set()
+    for symbol in symbols:
+        channels.add(f"public:orderbook-{symbol}")
+        channels.add(f"public:trades-{symbol}")
+    return channels
+
 
 
 def start_nobitex_ws():
