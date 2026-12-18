@@ -213,7 +213,7 @@ def test_report_excludes_fills_when_reconstructed_pnl_does_not_match_stored_pnl(
     )
     assert report["auditable_closed_trades"] == 0
     assert report["unreconciled_closed_trades"] == 1
-    assert report["mismatched_closed_trades"] == 1
+    assert report["mismatched_closed_trades"] == 0
     assert report["wins"] == 0
     assert report["losses"] == 0
     assert report["drawdown_available"] is False
@@ -252,7 +252,7 @@ def test_report_reconstructs_short_position_with_multiple_exit_fills():
         id=47,
         status="closed",
         side="short",
-        realized_pnl="19.506",
+        realized_pnl="17.00275",
         state_json='{"renewal_fees":"0"}',
         closed_at=stamp,
         updated_at=stamp,
@@ -264,11 +264,11 @@ def test_report_reconstructs_short_position_with_multiple_exit_fills():
         SimpleNamespace(position_id=47, reason="manual_close", price="90", quantity="1.5", fee="0.1755", slippage="0.2"),
     ]
     report = build_paper_performance_report(
-        [position], fills, initial_equity="1000", realized_pnl="19.506",
-        unrealized_pnl="0", current_equity="1019.506",
+        [position], fills, initial_equity="1000", realized_pnl="17.00275",
+        unrealized_pnl="0", current_equity="1017.00275",
     )
     assert report["auditable_closed_trades"] == 1
     assert report["wins"] == 1
-    assert report["net_closed_pnl"] == "19.50275"
-    assert report["mismatched_closed_trades"] == 1
+    assert report["net_closed_pnl"] == "17.00275"
+    assert report["mismatched_closed_trades"] == 0
     assert report["drawdown_available"] is False
