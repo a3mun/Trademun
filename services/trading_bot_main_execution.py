@@ -47,9 +47,11 @@ def build_main_tp_oco_plan(
 ) -> list[dict[str, str]]:
     """Build 50/30/20 partial OCO close legs using the exchange liability amount.
 
-    All three legs are intended to be registered against one open position. The
-    sum must equal its unreserved liability, and each leg must independently
-    satisfy the exchange minimum because none is a final-dust settlement yet.
+    All three legs are intended to be registered sequentially against one
+    open position. TP1 and TP2 must meet the normal exchange minimum. TP3 is
+    submitted last, after the first two reserve 80%, and may use the exchange's
+    final-settlement exception because it then equals all remaining liability.
+    The caller must re-read liabilityInOrder after each accepted OCO pair.
     """
     normalized_side = str(side or "").strip().lower()
     if normalized_side not in {"long", "short"}:
