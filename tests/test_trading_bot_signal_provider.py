@@ -13,6 +13,7 @@ def good_result(**overrides):
         "direction": "long",
         "confidence": 82,
         "price": 100.0,
+        "signal_entry_price": 100.0,
         "sl": 95.0,
         "tp": 112.0,
         "rr_net": 1.8,
@@ -226,3 +227,16 @@ def test_invalid_cost_adjusted_rr_is_not_used_as_a_candidate_gate(invalid_rr_net
 
     assert report["candidate_count"] == 1
     assert report["candidates"][0]["rr_net"] is None
+
+
+def test_candidate_entry_uses_signal_reference_not_refreshed_display_quote():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={
+            "۱۵ دقیقه": good_result(price=110.0, signal_entry_price=100.0)
+        },
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 1
+    assert report["candidates"][0]["price"] == 100.0
