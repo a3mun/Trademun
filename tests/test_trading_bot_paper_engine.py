@@ -540,3 +540,15 @@ def test_quote_take_profit_rejects_unverifiable_fill_size_or_target(kwargs, erro
     args.update(kwargs)
     with pytest.raises(PaperTradeError, match=error):
         apply_quote_exit_fill(opened, **args)
+
+
+def test_candle_update_does_not_clear_or_replace_pending_quote_stop():
+    pending = replace(position("long"), stop_triggered=True)
+    result = update_paper_position(
+        pending, candle_high="111", candle_low="99", mark_price="108",
+        fee_rate=".001",
+    )
+    assert result.fills == ()
+    assert result.position.remaining_quantity == Decimal("1")
+    assert result.position.stop_triggered is True
+    assert result.position.executed_take_profits == ()
