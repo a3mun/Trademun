@@ -30,6 +30,7 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
     diagnostic: dict[str, Any] = {}
     for key in (
         "ticker", "timeframe", "source", "source_requested", "source_used",
+        "signal_entry_price",
         "market_type", "direction", "signal", "consensus", "regime",
         "risk_profile", "strategy", "strategy_used", "is_fallback",
         "multi_tf_ok", "is_worthwhile", "timeframe_viable", "adx_ok",
@@ -146,7 +147,11 @@ def analyze_bot_symbol(
             rejected.append({"timeframe": timeframe, "reason": "invalid_confidence", "engine": _engine_diagnostic(result)})
             continue
         confidence = int(raw_confidence)
-        price = result.get("price")
+        # SL/TP are generated from the analyzer's reference price. Never
+        # substitute a separately refreshed display quote as the bot's entry basis.
+        price = result.get("signal_entry_price")
+        if not _is_finite_positive_number(price):
+            price = result.get("price")
         stop_loss = result.get("sl")
         take_profit = result.get("tp")
         rr_net = result.get("rr_net")
