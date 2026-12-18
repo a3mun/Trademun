@@ -246,7 +246,7 @@ def get_nobitex_price(ticker: str) -> Optional[float]:
 
 
 def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
-    """Return a public mark price and its UTC observation time, if available."""
+    """Return last trade plus normalized executable best bid/ask and UTC time."""
     key = ticker.upper()
     price = _nobitex_prices.get(key)
     observed_at = _nobitex_price_observed_at.get(key)
