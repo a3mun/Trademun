@@ -424,7 +424,7 @@ def create_confirmed_paper_entry(
             catalog = fetch_public_margin_market_catalog(
                 api_client=api_client,
                 session=public_session,
-                cache_key=f"user:{user_id}" if api_client is not None else "public",
+                cache_key=f"user-market-catalog:{user_id}" if api_client is not None else "public",
             )
             market_rules = fetch_public_market_rules(
                 session=public_session,
