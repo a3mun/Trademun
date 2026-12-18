@@ -2768,19 +2768,15 @@ export function TradingBotPanel() {
       `}</style>
 
       {(activeBotView === "settings" || activeBotView === "guide") && (
-        <nav aria-label="زیر‌بخش‌های مرکز ربات" className="flex flex-wrap gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
-          {(activeBotView === "settings" ? [{id:"general",label:"تنظیمات کلی"},{id:"demo",label:"تنظیمات دمو"},{id:"main",label:"تنظیمات معاملات اصلی"}] : [{id:"general",label:"راهنمای کلی"},{id:"demo",label:"راهنمای معاملات دمو"},{id:"main",label:"راهنمای معاملات اصلی"}]).map((item) => {
+        <nav aria-label="زیر‌بخش‌های مرکز ربات" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
+          {(activeBotView === "settings"
+            ? [{id:"general",label:"تنظیمات کلی"},{id:activeAccountMode === "paper" ? "demo" : "main",label:activeAccountMode === "paper" ? "تنظیمات دمو" : "تنظیمات اصلی"}]
+            : [{id:"general",label:"راهنمای کلی"},{id:activeAccountMode === "paper" ? "demo" : "main",label:activeAccountMode === "paper" ? "راهنمای معاملات دمو" : "راهنمای معاملات اصلی"}]
+          ).map((item) => {
             const selected = activeBotView === "settings" ? settingsSubtab === item.id : guideSubtab === item.id;
-            const locked = item.id === "main" ? activeAccountMode !== "main" : item.id === "demo" ? activeAccountMode !== "paper" : false;
-            return <button key={item.id} type="button" aria-pressed={selected} disabled={locked} onClick={() => activeBotView === "settings" ? setSettingsSubtab(item.id as "general" | "demo" | "main") : setGuideSubtab(item.id as "general" | "demo" | "main")} className={`min-h-9 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"} disabled:cursor-not-allowed disabled:opacity-35`}>{item.label}</button>;
+            return <button key={item.id} type="button" aria-pressed={selected} onClick={() => activeBotView === "settings" ? setSettingsSubtab(item.id as "general" | "demo" | "main") : setGuideSubtab(item.id as "general" | "demo" | "main")} className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"}`}>{item.label}</button>;
           })}
         </nav>
-      )}
-      {activeBotView === "settings" && settingsSubtab === "demo" && activeAccountMode === "main" && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3">
-          <p className="text-xs leading-6 text-sky-100">برای دیدن و ویرایش تنظیمات دمو، ابتدا حالت «معاملات دمو» را انتخاب کنید. تنظیمات دو حساب از یکدیگر جدا هستند.</p>
-          <Button type="button" onClick={() => void selectAccountMode("paper")} className="h-9 bg-[#c6a15b] px-3 text-xs font-bold text-[#101827]">بازگشت به حساب دمو</Button>
-        </section>
       )}
       {activeBotView === "reports" && (
         <nav aria-label="نوع گزارش" className="flex gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
