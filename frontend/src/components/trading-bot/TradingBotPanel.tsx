@@ -139,7 +139,10 @@ type PaperPositionRow = {
   live_mark_price?: string | null;
   live_last_trade_price?: string | null;
   live_mark_at?: string | null;
+  live_mark_timestamp_source?: "exchange_last_update" | "received_at" | null;
   live_mark_source?: "best_bid" | "best_ask" | "last_trade_fallback" | null;
+  live_exit_fee_estimate?: string | null;
+  live_exit_slippage_estimate?: string | null;
   live_unrealized_pnl_estimate?: string | null;
   live_net_equity_pnl_estimate?: string | null;
 };
