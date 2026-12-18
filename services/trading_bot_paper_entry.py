@@ -545,6 +545,14 @@ def create_confirmed_paper_entry(
     if not final_depth_fill.complete or final_depth_fill.average_price is None:
         raise PaperEntryError("insufficient_orderbook_depth_after_precision")
     depth_fill = final_depth_fill
+    # Re-check the actual depth-weighted execution price, not only the midpoint.
+    entry_distance = validate_signal_entry_distance(
+        direction=direction,
+        signal_reference_price=candidate.get("price"),
+        execution_reference_price=depth_fill.average_price,
+        stop_loss=stop_loss,
+        first_take_profit=tp_ladder[0][0],
+    )
     actual_notional = final_quantity * depth_fill.average_price
     if actual_notional < market_rules.min_notional:
         raise PaperEntryError("paper_order_below_exchange_minimum")
