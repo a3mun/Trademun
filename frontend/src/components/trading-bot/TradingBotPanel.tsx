@@ -535,7 +535,7 @@ function errorText(detail: unknown): string {
     insufficient_orderbook_depth: "تعداد سفارش‌های موجود برای مبلغ انتخاب‌شده کافی نیست.",
     paper_execution_cost_profile_required: "ابتدا برآورد کارمزد و اختلاف احتمالی قیمت را در تنظیمات ذخیره کنید.",
     main_margin_exceeds_allocation: "حداکثر مارجین هر موقعیت نمی‌تواند از بودجه معاملات اصلی بیشتر باشد.",
-    main_risk_per_trade_out_of_range: "ریسک هر موقعیت اصلی باید بین 0.1 تا 10 درصد باشد.",
+    main_risk_per_trade_out_of_range: "ریسک هر موقعیت اصلی باید بین 0.1 تا 2 درصد باشد؛ مطابق محدودیت حساب دمو.",
     main_daily_loss_out_of_range: "حد زیان روزانه معاملات اصلی باید بین 0.5 تا 10 درصد باشد.",
     main_concurrent_position_limit_out_of_range: "حداکثر 5 موقعیت می‌تواند هم‌زمان باز باشد.",
     main_daily_entry_limit_out_of_range: "تعداد ورودهای جدید روزانه باید بین 1 تا 10 باشد.",
@@ -1050,6 +1050,10 @@ export function TradingBotPanel() {
       && Number.isInteger(Number(mainSettingsDraft.max_concurrent_positions)) && Number(mainSettingsDraft.max_concurrent_positions) >= 1 && Number(mainSettingsDraft.max_concurrent_positions) <= 5
       && Number.isInteger(Number(mainSettingsDraft.max_daily_trades)) && Number(mainSettingsDraft.max_daily_trades) >= 1 && Number(mainSettingsDraft.max_daily_trades) <= 10;
     if (!integerLimitsValid) { setError("اهرم با پروفایل ریسک انتخاب‌شده سازگار نیست؛ سقف موقعیت‌ها باید 1 تا 5 و ورود روزانه 1 تا 10 باشد."); return; }
+    const riskPerTrade = Number(mainSettingsDraft.risk_per_trade_pct);
+    const dailyLossLimit = Number(mainSettingsDraft.max_daily_loss_pct);
+    if (!Number.isFinite(riskPerTrade) || riskPerTrade < 0.1 || riskPerTrade > 2) { setError("ریسک هر موقعیت باید بین 0.1 تا 2 درصد باشد؛ مطابق محدودیت حساب دمو."); return; }
+    if (!Number.isFinite(dailyLossLimit) || dailyLossLimit < 0.5 || dailyLossLimit > 10 || riskPerTrade * Number(mainSettingsDraft.max_concurrent_positions) > dailyLossLimit) { setError("حد زیان روزانه باید بین 0.5 تا 10 درصد باشد و مجموع ریسک موقعیت‌های هم‌زمان را پوشش دهد."); return; }
     if (mainSettingsDraft.risk_profile === "high_leverage" && mainSettingsDraft.risk_acknowledged !== true) { setError("برای انتخاب اهرم 6 تا 10، تأیید ریسک اهرم بالا الزامی است."); return; }
     setMainSettingsSaving(true);
     setError("");
@@ -2664,7 +2668,7 @@ export function TradingBotPanel() {
               </label>
               {mainSettingsDraft.risk_profile === "high_leverage" ? <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100"><input type="checkbox" checked={mainSettingsDraft.risk_acknowledged} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_acknowledged:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/><span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. تغییر ناگهانی بازار، لغزش قیمت و کمبود نقدشوندگی می‌تواند باعث زیان سنگین یا از دست رفتن کل وجه تضمین شود؛ سود تضمین نمی‌شود.</span></label> : null}
             </div>
-            <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value.replace(/^0+(?=\d)/, "")}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/><span className="mt-1 block text-[10px] leading-5 text-slate-500">بین 0.1 تا 10 درصد؛ ریسک چند موقعیت هم‌زمان در مجموع نباید از حد زیان روزانه بیشتر شود. این عدد درصد سرمایه در معرض زیان تا حد ضرر است، نه درصد مارجین.</span></label>
+            <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value.replace(/^0+(?=\d)/, "")}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/><span className="mt-1 block text-[10px] leading-5 text-slate-500">بین 0.1 تا 2 درصد؛ مطابق تنظیمات دمو. مجموع ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود. این عدد درصد سرمایه در معرض زیان تا حد ضرر است، نه درصد مارجین.</span></label>
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر ورود جدید در روز<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_daily_trades)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_daily_trades:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
