@@ -21,6 +21,7 @@ def isolate_quote_cache():
         nobitex_ws._nobitex_book_timestamp_sources.clear()
         nobitex_ws._nobitex_best_quotes.clear()
         nobitex_ws._nobitex_market_stats.clear()
+        nobitex_ws._nobitex_dynamic_symbols.clear()
 
     clear()
     yield
@@ -407,4 +408,56 @@ def test_dynamic_ws_symbol_mapping_and_channel_set_is_bounded():
     ) == nobitex_ws._MAX_DYNAMIC_WS_SYMBOLS
     assert len(nobitex_ws._dynamic_nobitex_ws_channels()) == 400
     nobitex_ws.set_nobitex_ws_symbols([])
+
+
+
+@pytest.mark.asyncio
+async def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
+    import asyncio
+    from core import nobitex_ws
+
+    nobitex_ws.set_nobitex_ws_symbols(["SOL-USD"])
+    clients = []
+
+    class FakeSubscription:
+        def __init__(self, channel):
+            self.channel = channel
+
+        async def subscribe(self):
+            clients[-1].subscribed.append(self.channel)
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.connected = True
+            self.subscribed = []
+            clients.append(self)
+
+        def new_subscription(self, channel, handler):
+            return FakeSubscription(channel)
+
+        async def connect(self):
+            return None
+
+    sleep_calls = 0
+
+    async def controlled_sleep(_seconds):
+        nonlocal sleep_calls
+        sleep_calls += 1
+        if sleep_calls == 1:
+            clients[-1].connected = False
+            return
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(nobitex_ws, "Client", FakeClient)
+    monkeypatch.setattr(nobitex_ws, "_NobitexClientEventHandler", lambda: None)
+    monkeypatch.setattr(nobitex_ws.asyncio, "sleep", controlled_sleep)
+
+    try:
+        await nobitex_ws._listen_nobitex()
+    finally:
+        nobitex_ws.set_nobitex_ws_symbols([])
+
+    assert "public:orderbook-SOLUSDT" in clients[0].subscribed
+    assert "public:trades-SOLUSDT" in clients[0].subscribed
+    assert len(clients[0].subscribed) == len(set(clients[0].subscribed))
 
