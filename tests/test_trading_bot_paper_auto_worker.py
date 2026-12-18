@@ -472,10 +472,14 @@ def test_candidate_cache_uses_supported_mapping_and_selected_analysis_profile(mo
     calls = []
     def fake_analyze(ticker, **kwargs):
         calls.append((ticker, kwargs))
-        return {"candidates": [{
+        valid = {
             "ticker": ticker, "source": "nobitex", "market_type": "futures",
-            "timeframe": "۱۵ دقیقه", "execution_authorized": False,
-        }]}
+            "timeframe": "۱۵ دقیقه", "risk_profile": kwargs["risk_profile"],
+            "strategy": kwargs["strategy"], "direction": "long",
+            "execution_authorized": False,
+        }
+        mismatched = {**valid, "risk_profile": "conservative" if kwargs["risk_profile"] == "aggressive" else "aggressive"}
+        return {"candidates": [valid, mismatched]}
     monkeypatch.setattr(worker, "analyze_bot_symbol", fake_analyze)
     result = worker._candidate_cache_for_profiles(
         {"aggressive"},
