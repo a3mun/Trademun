@@ -2250,12 +2250,15 @@ export function TradingBotPanel() {
     : Number(paperSession?.unrealized_pnl || 0);
   const dashboardDemoPnlPoints = (() => {
     const closed = [...paperPositions]
-      .filter((item) => item.status === "closed")
+      .filter((item) => item.status === "closed"
+        && item.reconciliation_status === "matched"
+        && item.net_pnl_recomputed_from_fills_excluding_renewal !== null
+        && item.net_pnl_recomputed_from_fills_excluding_renewal !== undefined)
       .sort((a, b) => String(a.closed_at || a.opened_at || "").localeCompare(String(b.closed_at || b.opened_at || "")))
       .slice(-20);
     const values = closed.reduce<number[]>((acc, item) => [
       ...acc,
-      (acc.at(-1) ?? 0) + (Number(item.net_equity_pnl ?? item.realized_pnl ?? 0) || 0),
+      (acc.at(-1) ?? 0) + Number(item.net_pnl_recomputed_from_fills_excluding_renewal),
     ], []);
     if (values.length < 2) return "";
     const min = Math.min(0, ...values);
@@ -2361,7 +2364,7 @@ export function TradingBotPanel() {
              {[
                {label:"وضعیت حساب دمو",value:!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف",tone:!paperSession ? "text-slate-400" : paperSession.status === "active" ? "text-emerald-300" : "text-amber-200",note:"فقط شبیه‌سازی · سفارش واقعی غیرفعال"},
                {label:"موقعیت‌های باز",value:!paperSession || paperPositionsLoading ? "—" : String(dashboardOpenPaperPositions.length),tone:"text-white",note:`سقف مجاز: ${paperRiskSettings?.max_concurrent_positions ?? paperMaxConcurrentPositionsLimit}`},
-               {label:"سود/زیان خالص دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی` : "—"},
+               {label:"سود/زیان ثبت‌شده دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی · دفتر ثبت‌شده` : "—"},
                {label:"سرمایه آزاد ربات",value:paperRiskSettings ? displayAmount(String(Math.max(0, Number(paperRiskSettings.allocation_usdt) - dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0))),3) : "—",tone:"text-[#e2c17e]",note:"بودجه قابل‌استفاده برای موقعیت جدید"},
              ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-3">
                <p className="truncate text-[10px] text-slate-400">{item.label}</p>
@@ -2492,10 +2495,10 @@ export function TradingBotPanel() {
         </section>
         <div data-bot-section="performance-charts" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <section data-bot-section="demo-performance" className="rounded-xl border border-white/[0.08] bg-[#08151f] p-3">
-          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-white">نمودار عملکرد معاملات دمو</h3><span className="text-[10px] text-slate-500">20 معامله بسته‌شده آخر</span></div>
+          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-white">نمودار عملکرد معاملات دمو</h3><span className="text-[10px] text-slate-500">20 معامله بسته‌شده قابل‌تطبیق آخر</span></div>
           {dashboardDemoPnlPoints ? (
             <svg viewBox="0 0 300 48" role="img" aria-label="نمودار سود و زیان تحقق‌یافته تجمعی حساب دمو" className="mt-2 h-16 w-full overflow-visible"><line x1="0" y1="42" x2="300" y2="42" stroke="#64748b" strokeOpacity=".35" strokeDasharray="3 4"/><polyline points={dashboardDemoPnlPoints} fill="none" stroke="#d6ad60" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-          ) : <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">پس از بسته‌شدن حداقل دو معامله دمو، نمودار عملکرد در این بخش نمایش داده می‌شود.</p>}
+          ) : <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">پس از تطبیق حداقل دو معامله بسته‌شده، نمودار عملکرد در این بخش نمایش داده می‌شود.</p>}
         </section>
         <section data-bot-section="main-performance" className="rounded-xl border border-white/[0.08] bg-[#08151f] p-3" aria-labelledby="bot-main-performance-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3527,8 +3530,13 @@ export function TradingBotPanel() {
                       </div>
                       {pagedClosedPaperPositions.map((item) => {
                         const margin = Number(item.initial_margin_usdt ?? item.margin_usdt);
-                        const pnl = Number(item.net_equity_pnl);
-                        const pnlPct = Number.isFinite(margin) && margin > 0 && Number.isFinite(pnl) ? (pnl / margin) * 100 : null;
+                        const auditedPnl = item.reconciliation_status === "matched"
+                          ? item.net_pnl_recomputed_from_fills_excluding_renewal
+                          : null;
+                        const pnlPct = auditedPnl !== null && auditedPnl !== undefined
+                          && Number.isFinite(margin) && margin > 0
+                          ? (Number(auditedPnl) / margin) * 100
+                          : null;
                         const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
                         return (
                           <article key={item.id} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
@@ -3538,8 +3546,8 @@ export function TradingBotPanel() {
                                 <p className="mt-1 text-[10px] text-slate-400">{item.side === "long" ? "خرید" : "فروش"} · {fmtDate(item.closed_at)}</p>
                               </div>
                               <div className="shrink-0 text-left">
-                                <p className={`font-mono text-sm font-bold ${pnlToneClass(item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.net_equity_pnl, 3)} USDT</p>
-                                <p className="mt-0.5 text-[10px] text-slate-500" dir="ltr">{pnlPct === null ? "—" : `${displayAmount(String(pnlPct), 2)}% از مارجین`}</p>
+                                <p className={`font-mono text-sm font-bold ${pnlToneClass(auditedPnl)}`} dir="ltr">{auditedPnl === null || auditedPnl === undefined ? "—" : `${displayPnl(auditedPnl, 3)} USDT`}</p>
+                                <p className="mt-0.5 text-[10px] text-slate-500" dir="ltr">{pnlPct === null ? "—" : `${displayAmount(String(pnlPct), 2)}% از مارجین اولیه`}</p>
                               </div>
                             </div>
                             <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
@@ -3555,7 +3563,10 @@ export function TradingBotPanel() {
                                 <p className="text-slate-500">اهرم: <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
                                 <p className="text-slate-500">حجم بسته: <b className="font-mono text-slate-200" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</b></p>
                                 <p className="text-slate-500">حجم باقی‌مانده: <b className="font-mono text-slate-200" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</b></p>
-                                <p className="text-slate-500">کارمزد Fill شبیه‌سازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "0"} USDT</b></p>
+                                <p className="text-slate-500">وضعیت تطبیق: <b className="text-slate-200">{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف دارد" : "داده ناکافی"}</b></p>
+                                <p className="text-slate-500">سود/زیان ثبت‌شده: <b className="font-mono text-slate-200" dir="ltr">{displayPnl(item.net_equity_pnl, 6)} USDT</b></p>
+                                <p className="text-slate-500">سود/زیان بازسازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal === null || item.net_pnl_recomputed_from_fills_excluding_renewal === undefined ? "—" : `${displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 6)} USDT`}</b></p>
+                                <p className="text-slate-500">کارمزد Fill شبیه‌سازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.fill_count ? `${displayAmount(item.fill_fees_verified ?? "0", 6)} USDT` : "—"}</b></p>
                                 <p className="text-slate-500">لغزش شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"} USDT</b></p>
                                 <p className="text-slate-500">کارمزد هر سمت: <b className="font-mono text-slate-200" dir="ltr">{item.paper_fee_rate ? displayAmount(String(Number(item.paper_fee_rate) * 100), 3) + "%" : "—"}</b></p>
                                 <p className="text-slate-500">لغزش خروج: <b className="font-mono text-slate-200" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</b></p>
