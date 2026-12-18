@@ -7,7 +7,7 @@ All monetary arithmetic uses Decimal; callers must persist snapshots/events.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from typing import Any, Iterable
 
 ZERO = Decimal("0")
@@ -211,6 +211,15 @@ def _gross(position: PaperPosition, exit_price: Decimal, quantity: Decimal) -> D
     return (exit_price - position.entry_price) * quantity * direction
 
 
+def _round_quantity_to_step(quantity: Decimal, quantity_step: Any | None) -> Decimal:
+    if quantity_step is None:
+        return quantity
+    step = dec(quantity_step, "quantity_step")
+    if step <= ZERO:
+        raise PaperTradeError("invalid_quantity_step")
+    return (quantity / step).to_integral_value(rounding=ROUND_DOWN) * step
+
+
 def update_paper_position(
     position: PaperPosition, *, candle_high: Any, candle_low: Any,
     mark_price: Any, candle_open: Any | None = None,
@@ -219,6 +228,7 @@ def update_paper_position(
     force_close: bool = False,
     force_close_quantity: Any | None = None,
     force_close_reason: str = "manual_close",
+    quantity_step: Any | None = None,
 ) -> PaperUpdate:
     """Apply one OHLC candle; expiry closes after normal stop/target precedence."""
 
@@ -226,6 +236,8 @@ def update_paper_position(
     high, low, mark = (dec(candle_high, "candle_high"), dec(candle_low, "candle_low"), dec(mark_price, "mark_price"))
     opening = dec(candle_open, "candle_open") if candle_open is not None else None
     fee_rate_d, slip_rate, renewal = dec(fee_rate, "fee_rate"), dec(exit_slippage_rate, "slippage_rate"), dec(renewal_fee, "renewal_fee")
+    if quantity_step is not None and dec(quantity_step, "quantity_step") <= ZERO:
+        raise PaperTradeError("invalid_quantity_step")
     if (
         low <= ZERO or high < low or not low <= mark <= high
         or (opening is not None and (opening <= ZERO or not low <= opening <= high))
@@ -266,7 +278,7 @@ def update_paper_position(
 
     def close(qty: Decimal, raw_price: Decimal, reason: str) -> None:
         nonlocal remaining, entry_fee_remaining, gross_realized, fees
-        qty = min(qty, remaining)
+        qty = _round_quantity_to_step(min(qty, remaining), quantity_step)
         if qty <= ZERO:
             return
         # Take-profit exits represent resting limit orders: they must never
@@ -314,8 +326,17 @@ def update_paper_position(
                 continue
             touched = high >= target if position.side == "long" else low <= target
             if touched and remaining > ZERO:
-                close(min(position.quantity * fraction, remaining), target, "take_profit")
-                executed_targets.add(index)
+                remaining_fraction = sum(
+                    (part for i, (_, part) in enumerate(position.take_profits) if i not in executed_targets and i >= index),
+                    ZERO,
+                )
+                target_quantity = min(position.quantity * fraction, remaining)
+                if remaining_fraction == fraction and sum((part for _, part in position.take_profits), ZERO) == ONE:
+                    target_quantity = remaining
+                target_quantity = _round_quantity_to_step(target_quantity, quantity_step)
+                if target_quantity > ZERO:
+                    close(target_quantity, target, "take_profit")
+                    executed_targets.add(index)
         # At the exchange's maximum position age, preserve normal stop/TP
         # precedence, then close any residual quantity at the latest mark.
         if force_close and force_close_reason == "expired" and remaining > ZERO:
@@ -411,6 +432,7 @@ def apply_quote_exit_fill(
     exit_slippage_rate: Any = "0",
     reference_mid: Any | None = None,
     target_index: int | None = None,
+    quantity_step: Any | None = None,
 ) -> PaperUpdate:
     """Apply one observed order-book fill to a paper position.
 
@@ -425,6 +447,8 @@ def apply_quote_exit_fill(
     fee_rate_d = dec(fee_rate, "fee_rate")
     slip_rate = dec(exit_slippage_rate, "slippage_rate")
     mid = dec(reference_mid, "reference_mid") if reference_mid is not None else price
+    if quantity_step is not None and dec(quantity_step, "quantity_step") <= ZERO:
+        raise PaperTradeError("invalid_quantity_step")
     if (
         position.closed or position.remaining_quantity <= ZERO
         or price <= ZERO or mark <= ZERO or mid <= ZERO
@@ -443,7 +467,14 @@ def apply_quote_exit_fill(
         ):
             raise PaperTradeError("invalid_quote_take_profit_index")
         target_price, fraction = position.take_profits[target_index]
+        remaining_fraction = sum(
+            (part for i, (_, part) in enumerate(position.take_profits) if i not in executed and i >= target_index),
+            ZERO,
+        )
         planned_quantity = min(position.quantity * fraction, position.remaining_quantity)
+        if remaining_fraction == fraction and sum((part for _, part in position.take_profits), ZERO) == ONE:
+            planned_quantity = position.remaining_quantity
+        planned_quantity = _round_quantity_to_step(planned_quantity, quantity_step)
         if quantity != planned_quantity:
             raise PaperTradeError("incomplete_quote_take_profit_fill")
         if position.side == "long" and price < target_price:
