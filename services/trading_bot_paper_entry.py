@@ -648,6 +648,7 @@ def create_confirmed_paper_entry(
             "version": 1,
             "fee_rate": str(fee_rate),
             "exit_slippage_rate": str(exit_slippage_rate),
+            "renewal_fee_model": "not_modeled_time_based",
             "captured_at": current.isoformat(),
             "source": "confirmed_session_settings",
             "entry_distance": entry_distance,
