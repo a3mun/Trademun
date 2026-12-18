@@ -1,4 +1,4 @@
-"""Read-only Nobitex Ed25519 API-key transport for account and market data."""
+"""Nobitex Ed25519 API-key transport with narrow READ and TRADE allowlists."""
 from __future__ import annotations
 
 import base64
@@ -27,8 +27,13 @@ _READ_ALLOWLIST = {
     ("GET", "/margin/v2/delegation-limit"),
     ("GET", "/positions/list"),
     ("GET", "/market/orders/open-count"),
+    ("GET", "/market/orders/list"),
 }
 _CURRENCY_RE = re.compile(r"^[a-z0-9]{2,16}$")
+_TRADE_ALLOWLIST = {
+    ("POST", "/margin/orders/add"),
+    ("POST", "/market/orders/update-status"),
+}
 _ALLOWED_PERMISSIONS = frozenset({"READ", "TRADE", "WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT"})
 
 
@@ -151,9 +156,134 @@ class NobitexApiKeyClient:
         key = (str(method).upper(), str(path))
         if "READ" not in self._granted_permissions:
             raise NobitexApiKeyError("read_permission_required")
-        if key not in _READ_ALLOWLIST:
+        dynamic_position_status = key[0] == "GET" and re.fullmatch(r"/positions/\\d+/status", key[1])
+        if key not in _READ_ALLOWLIST and not dynamic_position_status:
             raise NobitexApiKeyError("endpoint_not_allowed_for_read_access")
         return self._send(key[0], key[1], params=params, body=body)
+
+    def trade(self, method: str, path: str, *, params=None, body=None) -> dict[str, Any]:
+        """Send one explicitly allowlisted trade mutation; never retries writes."""
+        key = (str(method).upper(), str(path))
+        dynamic_position_close = key[0] == "POST" and re.fullmatch(r"/positions/\\d+/close", key[1])
+        if "TRADE" not in self._granted_permissions:
+            raise NobitexApiKeyError("trade_permission_required")
+        if key not in _TRADE_ALLOWLIST and not dynamic_position_close:
+            raise NobitexApiKeyError("endpoint_not_allowed_for_trade_access")
+        return self._send(key[0], key[1], params=params, body=body)
+
+    @staticmethod
+    def _positive_amount(value: Any, code: str) -> str:
+        try:
+            number = Decimal(str(value))
+        except (InvalidOperation, TypeError, ValueError) as exc:
+            raise NobitexApiKeyError(code) from exc
+        if not number.is_finite() or number <= 0:
+            raise NobitexApiKeyError(code)
+        return format(number, "f")
+
+    def add_margin_order(
+        self,
+        *,
+        src_currency: str,
+        dst_currency: str,
+        side: str,
+        amount: Any,
+        price: Any,
+        leverage: Any = "1",
+        execution: str = "limit",
+    ) -> dict[str, Any]:
+        src = str(src_currency or "").strip().lower()
+        dst = str(dst_currency or "").strip().lower()
+        normalized_side = str(side or "").strip().lower()
+        normalized_execution = str(execution or "limit").strip().lower()
+        if not _CURRENCY_RE.fullmatch(src) or not _CURRENCY_RE.fullmatch(dst):
+            raise NobitexApiKeyError("invalid_market_pair")
+        if normalized_side not in {"buy", "sell"}:
+            raise NobitexApiKeyError("invalid_order_side")
+        if normalized_execution not in {"limit", "market", "stop_limit", "stop_market"}:
+            raise NobitexApiKeyError("invalid_order_execution")
+        body = {
+            "srcCurrency": src,
+            "dstCurrency": dst,
+            "type": normalized_side,
+            "amount": self._positive_amount(amount, "invalid_order_amount"),
+            "price": self._positive_amount(price, "invalid_order_price"),
+            "leverage": self._positive_amount(leverage, "invalid_order_leverage"),
+        }
+        if normalized_execution != "limit":
+            body["execution"] = normalized_execution
+        return self.trade("POST", "/margin/orders/add", body=body)
+
+    def close_position(
+        self,
+        position_id: int,
+        *,
+        amount: Any,
+        price: Any,
+        execution: str = "limit",
+        mode: str | None = None,
+        stop_price: Any | None = None,
+        stop_limit_price: Any | None = None,
+    ) -> dict[str, Any]:
+        if isinstance(position_id, bool) or not isinstance(position_id, int) or position_id <= 0:
+            raise NobitexApiKeyError("invalid_position_id")
+        normalized_execution = str(execution or "limit").strip().lower()
+        if normalized_execution not in {"limit", "market", "stop_limit", "stop_market"}:
+            raise NobitexApiKeyError("invalid_order_execution")
+        body: dict[str, Any] = {
+            "amount": self._positive_amount(amount, "invalid_order_amount"),
+            "price": self._positive_amount(price, "invalid_order_price"),
+        }
+        if normalized_execution != "limit":
+            body["execution"] = normalized_execution
+        if mode is not None:
+            if str(mode).strip().lower() != "oco":
+                raise NobitexApiKeyError("invalid_close_order_mode")
+            body["mode"] = "oco"
+        if stop_price is not None:
+            body["stopPrice"] = self._positive_amount(stop_price, "invalid_stop_price")
+        if stop_limit_price is not None:
+            body["stopLimitPrice"] = self._positive_amount(stop_limit_price, "invalid_stop_limit_price")
+        if body.get("mode") == "oco" and not all(
+            body.get(key) for key in ("stopPrice", "stopLimitPrice")
+        ):
+            raise NobitexApiKeyError("oco_stop_prices_required")
+        return self.trade("POST", f"/positions/{position_id}/close", body=body)
+
+    def cancel_order(self, order_id: int) -> dict[str, Any]:
+        if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+            raise NobitexApiKeyError("invalid_order_id")
+        return self.trade(
+            "POST",
+            "/market/orders/update-status",
+            body={"order": order_id, "status": "canceled"},
+        )
+
+    def get_position_status(self, position_id: int) -> dict[str, Any]:
+        if isinstance(position_id, bool) or not isinstance(position_id, int) or position_id <= 0:
+            raise NobitexApiKeyError("invalid_position_id")
+        return self.read("GET", f"/positions/{position_id}/status")
+
+    def list_orders(self, *, status: str = "open", trade_type: str = "margin",
+                    src_currency: str | None = None, dst_currency: str | None = None,
+                    page: int = 1, page_size: int = 100) -> dict[str, Any]:
+        if status not in {"open", "active", "done", "all"}:
+            raise NobitexApiKeyError("invalid_order_status")
+        if trade_type not in {"margin", "spot"}:
+            raise NobitexApiKeyError("invalid_trade_type")
+        if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+            raise NobitexApiKeyError("invalid_page")
+        if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 100:
+            raise NobitexApiKeyError("invalid_page_size")
+        params: dict[str, Any] = {
+            "details": 2, "status": status, "tradeType": trade_type,
+            "page": page, "pageSize": page_size,
+        }
+        if src_currency is not None:
+            params["srcCurrency"] = str(src_currency).strip().lower()
+        if dst_currency is not None:
+            params["dstCurrency"] = str(dst_currency).strip().lower()
+        return self.read("GET", "/market/orders/list", params=params)
 
     def get_profile(self) -> dict[str, Any]:
         return self.read("GET", "/users/profile")
