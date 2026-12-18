@@ -42,7 +42,7 @@ type MarginPositionRow = {
   collateral?: string | null; leverage?: string | null; entryPrice?: string | null;
   liquidationPrice?: string | null; markPrice?: string | null;
   marginRatio?: string | null; delegatedAmount?: string | null; liability?: string | null; totalAsset?: string | null;
-  extensionFee?: string | null; openedAt?: string | null; expirationDate?: string | null;
+  extensionFee?: string | null; unrealizedPNL?: string | null; unrealizedPNLPercent?: string | null; openedAt?: string | null; expirationDate?: string | null;
 };
 
 type MainTradingSettings = {
@@ -2202,13 +2202,14 @@ export function TradingBotPanel() {
     });
   }, [positions, mainPositionSort]);
   const externalPositionPnlPercent = (item: MarginPositionRow): number | null => {
-    const entry = Number(item.entryPrice);
-    const mark = Number(item.markPrice);
-    const leverage = Number(String(item.leverage ?? "").replace(/x$/i, ""));
-    if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(mark) || mark <= 0 || !Number.isFinite(leverage) || leverage <= 0) return null;
-    const isShort = ["short", "sell"].includes(String(item.side).toLowerCase());
-    const priceMove = (mark - entry) / entry * (isShort ? -1 : 1);
-    return priceMove * leverage * 100;
+    // Prefer Nobitex's own unrealized PnL percentage. Reconstructing ROI from
+    // entry/mark × leverage omits exchange-side fees and adjustments.
+    const value = Number(item.unrealizedPNLPercent);
+    return item.unrealizedPNLPercent != null && Number.isFinite(value) ? value : null;
+  };
+  const externalPositionPnlAmount = (item: MarginPositionRow): number | null => {
+    const value = Number(item.unrealizedPNL);
+    return item.unrealizedPNL != null && Number.isFinite(value) ? value : null;
   };
   const toggleMainPositionSort = (key: typeof mainPositionSort.key) => {
     setMainPositionSort((current) => ({
@@ -2454,7 +2455,7 @@ export function TradingBotPanel() {
                         <span className="text-slate-400">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}×</b></span>
                         <span className="text-slate-400">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></span>
                         <span className="text-slate-400">قیمت لیکویید <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></span>
-                        <span className="text-slate-400">سود/زیان تخمینی <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlPercent(item) === null ? "نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></span>
+                        <span className="text-slate-400">سود/زیان تخمینی <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "—" : `${externalPositionPnlAmount(item)!.toFixed(2)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "درصد نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></span>
                       </div>
                     </div>
                   ))}
@@ -2899,7 +2900,7 @@ export function TradingBotPanel() {
               <h4 className="text-xs font-bold text-white">موقعیت‌های باز ثبت‌شده در نوبیتکس (خارج از تریدمون)</h4>
               <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
             </div>
-            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها از نوبیتکس دریافت شده‌اند و به تریدمون منتسب نیستند. درصد سود/زیان زیر برآورد تغییر قیمت نسبت به قیمت ورود × اهرم است؛ کارمزد، هزینه تمدید و سایر تعدیلات را شامل نمی‌شود و سود/زیان قطعی حساب نیست.</p>
+            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها مستقیماً از نوبیتکس دریافت شده‌اند و به تریدمون منتسب نیستند. مبلغ و درصد سود/زیان محقق‌نشده از فیلدهای رسمی خود نوبیتکس نمایش داده می‌شود؛ این ارقام تخمینی و تا زمان تسویه نهایی قطعی نیستند. هزینه تمدید در ستون جداگانه گزارش می‌شود.</p>
             {!connection?.connected ? (
               <p className="rounded-lg bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-400">برای مشاهده موقعیت‌های واقعی، ابتدا اتصال نوبیتکس را برقرار کنید.</p>
             ) : positionsLoadError ? (
@@ -2922,7 +2923,7 @@ export function TradingBotPanel() {
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت بازار <b className="font-mono text-slate-200" dir="ltr">{item.markPrice ?? "—"}</b></p>
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">سود/زیان تخمینی نسبت به وثیقه <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlPercent(item) === null ? "نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></p>
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">سود/زیان اعلامی نوبیتکس <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlPercent(item) === null ? "نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
                       </div>
@@ -2954,7 +2955,7 @@ export function TradingBotPanel() {
                         ))}
                         <th className="whitespace-nowrap px-3 py-3">قیمت ورود</th>
                         <th className="whitespace-nowrap px-3 py-3">قیمت بازار</th>
-                        <th className="whitespace-nowrap px-3 py-3">سود/زیان تخمینی نسبت به وثیقه</th>
+                        <th className="whitespace-nowrap px-3 py-3">سود/زیان اعلامی نوبیتکس</th>
                         <th className="whitespace-nowrap px-3 py-3">نسبت مارجین</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان شروع</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان انقضا</th>
@@ -2972,7 +2973,7 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.liquidationPrice ?? "—"}</td>
                                                     <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entryPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.markPrice ?? "—"}</td>
-                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlPercent(item) === null ? "—" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</td>
+                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "—" : `${externalPositionPnlAmount(item)!.toFixed(2)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "—" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.marginRatio ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
