@@ -3534,10 +3534,6 @@ def get_paper_performance_report(
         .order_by(TradingBotPaperFill.created_at.asc())
         .limit(20000)
     ).all()
-    period_realized = sum(
-        (Decimal(str(position.realized_pnl or "0")) for position in positions),
-        Decimal("0"),
-    )
     period_unrealized = sum(
         (
             Decimal(str(position.unrealized_pnl or "0"))
@@ -3546,17 +3542,11 @@ def get_paper_performance_report(
         ),
         Decimal("0"),
     )
-    try:
-        period_start_equity = Decimal(str(owner_session.current_equity)) - period_realized - period_unrealized
-        if not period_start_equity.is_finite() or period_start_equity <= 0:
-            raise InvalidOperation
-    except (InvalidOperation, TypeError, ValueError):
-        period_start_equity = Decimal(str(owner_session.initial_equity))
     report = build_paper_performance_report(
         positions,
         fills,
-        initial_equity=period_start_equity,
-        realized_pnl=period_realized,
+        initial_equity=owner_session.initial_equity,
+        realized_pnl=owner_session.realized_pnl,
         unrealized_pnl=period_unrealized,
         current_equity=owner_session.current_equity,
         period_days=30,
