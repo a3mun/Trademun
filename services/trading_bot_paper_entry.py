@@ -50,7 +50,7 @@ from services.trading_bot_paper_risk import (
 )
 from services.subscription_service import get_current_bot_subscription
 from services.nobitex_market_rules import (
-    MARGIN_MIN_ORDER_NOTIONAL_USDT,
+    USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
     MARGIN_POSITION_CLOSE_AMOUNT_STEP,
     NobitexMarketRulesError,
     fetch_public_market_rules,
@@ -559,7 +559,7 @@ def create_confirmed_paper_entry(
     # below 0.5 USDT is rejected, while 0.5 USDT is accepted. This observed
     # margin rule is independent of leverage; collateral is not the threshold.
     # Keep the generic /v2/options spot minimum as audit-only metadata.
-    if actual_notional < MARGIN_MIN_ORDER_NOTIONAL_USDT:
+    if actual_notional < USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT:
         raise PaperEntryError("paper_order_below_exchange_minimum")
     if account_delegation_check is not None:
         account_limit = _decimal(
@@ -653,7 +653,7 @@ def create_confirmed_paper_entry(
                 "options_min_order_reference_usdt": (
                     str(market_rules.min_notional) if market_rules.min_notional is not None else None
                 ),
-                "margin_min_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
+                "margin_min_notional_usdt": str(USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT),
                 "margin_min_notional_enforced": True,
                 "margin_min_notional_status": "user_observed_ui_rule",
                 "margin_min_notional_source": "user_verified_nobitex_ui_2026-12-18",
@@ -701,11 +701,11 @@ def create_confirmed_paper_entry(
         "margin_usdt": str(position.margin_usdt),
         "margin_calculation": "notional_divided_by_effective_leverage",
         "margin_includes_entry_fee": False,
-        "min_order_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
+        "min_order_notional_usdt": str(USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT),
         "options_min_order_reference_usdt": (
             str(market_rules.min_notional) if market_rules.min_notional is not None else None
         ),
-        "margin_min_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
+        "margin_min_notional_usdt": str(USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT),
         "margin_min_notional_enforced": True,
         "margin_min_notional_status": "user_observed_ui_rule",
         "leverage": str(position.leverage),
