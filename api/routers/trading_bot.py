@@ -1798,6 +1798,93 @@ def get_paper_positions(
             except (ArithmeticError, KeyError, TypeError, ValueError, InvalidOperation):
                 # Live marks are supplemental; persisted candle accounting remains authoritative.
                 pass
+        # Scenario estimates are independent of the live quote. They project the
+        # net result if the remaining position were fully closed at each SL/TP
+        # level, including already-realized PnL and snapshotted execution costs.
+        level_estimates = []
+        if row.status == "open" and row.side in {"long", "short"}:
+            try:
+                entry_for_levels = Decimal(str(state["entry_price"]))
+                remaining_for_levels = Decimal(str(state["remaining_quantity"]))
+                entry_fee_for_levels = Decimal(str(state.get("entry_fee_remaining", "0")))
+                realized_for_levels = Decimal(str(row.realized_pnl or "0"))
+                costs_for_levels = session_config.get("paper_execution_costs", {})
+                snapshot_for_levels = state.get("cost_profile_snapshot")
+                if isinstance(snapshot_for_levels, dict):
+                    fee_for_levels = Decimal(str(snapshot_for_levels.get("fee_rate", costs_for_levels.get("fee_rate", "0"))))
+                    slip_for_levels = Decimal(str(snapshot_for_levels.get("exit_slippage_rate", costs_for_levels.get("exit_slippage_rate", "0"))))
+                else:
+                    fee_for_levels = Decimal(str(costs_for_levels.get("fee_rate", "0")))
+                    slip_for_levels = Decimal(str(costs_for_levels.get("exit_slippage_rate", "0")))
+                leverage_for_levels = Decimal(str(state.get("leverage", "1")))
+                initial_margin_for_levels = Decimal(str(state.get("initial_margin_usdt"))) if state.get("initial_margin_usdt") is not None else (
+                    Decimal(str(state.get("quantity", "0"))) * entry_for_levels / leverage_for_levels
+                    if leverage_for_levels > 0 else Decimal("0")
+                )
+                valid_projection = (
+                    entry_for_levels.is_finite() and entry_for_levels > 0
+                    and remaining_for_levels.is_finite() and remaining_for_levels > 0
+                    and entry_fee_for_levels.is_finite() and entry_fee_for_levels >= 0
+                    and realized_for_levels.is_finite()
+                    and fee_for_levels.is_finite() and Decimal("0") <= fee_for_levels <= Decimal("0.1")
+                    and slip_for_levels.is_finite() and Decimal("0") <= slip_for_levels <= Decimal("0.05")
+                    and initial_margin_for_levels.is_finite() and initial_margin_for_levels > 0
+                )
+                if valid_projection:
+                    def estimate_full_close(level_price: Decimal) -> dict:
+                        adverse_exit = level_price * (
+                            Decimal("1") - slip_for_levels
+                            if row.side == "long"
+                            else Decimal("1") + slip_for_levels
+                        )
+                        gross_at_level = (
+                            (level_price - entry_for_levels) * remaining_for_levels
+                            if row.side == "long"
+                            else (entry_for_levels - level_price) * remaining_for_levels
+                        )
+                        exit_fee_at_level = adverse_exit * remaining_for_levels * fee_for_levels
+                        exit_slippage_at_level = abs(adverse_exit - level_price) * remaining_for_levels
+                        net_at_level = (
+                            realized_for_levels + gross_at_level - exit_fee_at_level
+                            - exit_slippage_at_level - entry_fee_for_levels
+                        )
+                        return {
+                            "net_pnl": format(net_at_level, "f"),
+                            "pnl_pct": format(net_at_level / initial_margin_for_levels * Decimal("100"), "f"),
+                            "exit_fee": format(exit_fee_at_level, "f"),
+                            "exit_slippage": format(exit_slippage_at_level, "f"),
+                        }
+
+                    stop_for_levels = state.get("stop_loss")
+                    if stop_for_levels is not None:
+                        stop_price = Decimal(str(stop_for_levels))
+                        if stop_price.is_finite() and stop_price > 0:
+                            level_estimates.append({
+                                "kind": "stop_loss", "index": None,
+                                "price": format(stop_price, "f"),
+                                **estimate_full_close(stop_price),
+                            })
+                    raw_targets_for_levels = state.get("take_profits")
+                    executed_for_levels = state.get("executed_take_profits", [])
+                    executed_set = {
+                        int(value) for value in executed_for_levels
+                        if isinstance(value, int) and not isinstance(value, bool) and value >= 0
+                    } if isinstance(executed_for_levels, list) else set()
+                    if isinstance(raw_targets_for_levels, list):
+                        for target_index, target_item in enumerate(raw_targets_for_levels):
+                            if target_index in executed_set or not isinstance(target_item, (list, tuple)) or not target_item:
+                                continue
+                            target_price = Decimal(str(target_item[0]))
+                            if target_price.is_finite() and target_price > 0:
+                                level_estimates.append({
+                                    "kind": "take_profit", "index": target_index + 1,
+                                    "price": format(target_price, "f"),
+                                    **estimate_full_close(target_price),
+                                })
+            except (ArithmeticError, KeyError, TypeError, ValueError, InvalidOperation):
+                # Missing or malformed cost/position metadata must not produce
+                # plausible-looking scenario numbers.
+                level_estimates = []
         position_fills = fills_by_position.get(row.id, [])
         closed_quantity = Decimal("0")
         exit_notional = Decimal("0")
@@ -2014,6 +2101,7 @@ def get_paper_positions(
             "live_exit_slippage_estimate": live_exit_slippage_estimate,
             "live_unrealized_pnl_estimate": live_unrealized_pnl_estimate,
             "live_net_equity_pnl_estimate": live_net_equity_pnl_estimate,
+            "level_estimates": level_estimates,
             "execution_authorized": False,
         })
     return {
