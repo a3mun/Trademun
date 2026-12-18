@@ -467,6 +467,7 @@ def test_position_size_rejects_notional_below_nobitex_margin_minimum():
         "allocation_usdt": "0.1",
         "max_margin_per_trade_usdt": "0.1",
         "risk_per_trade_pct": "2",
+        "max_concurrent_positions": 1,
     }
     with pytest.raises(PaperRiskError, match="position_below_exchange_minimum"):
         calculate_paper_position_size(
