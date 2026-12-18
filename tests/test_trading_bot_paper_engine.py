@@ -552,3 +552,36 @@ def test_candle_update_does_not_clear_or_replace_pending_quote_stop():
     assert result.position.remaining_quantity == Decimal("1")
     assert result.position.stop_triggered is True
     assert result.position.executed_take_profits == ()
+
+
+def test_candle_take_profit_rounds_to_amount_step_and_final_leg_closes_dust():
+    opened = open_paper_position(
+        side="long", entry_price="100", quantity=".1", stop_loss="90",
+        take_profits=[("105", ".333"), ("110", ".667")], fee_rate="0",
+    )[0]
+    first = update_paper_position(
+        opened, candle_high="106", candle_low="99", mark_price="105",
+        quantity_step=".01",
+    )
+    assert first.fills[0].quantity == Decimal(".03")
+    assert first.position.remaining_quantity == Decimal(".07")
+    second = update_paper_position(
+        first.position, candle_high="111", candle_low="106", mark_price="110",
+        quantity_step=".01",
+    )
+    assert second.fills[0].quantity == Decimal(".07")
+    assert second.position.remaining_quantity == Decimal("0")
+    assert second.position.closed is True
+
+
+def test_quote_take_profit_accepts_exchange_rounded_fraction():
+    opened = open_paper_position(
+        side="long", entry_price="100", quantity=".1", stop_loss="90",
+        take_profits=[("105", ".333"), ("110", ".667")], fee_rate="0",
+    )[0]
+    result = apply_quote_exit_fill(
+        opened, fill_price="106", fill_quantity=".03", reason="take_profit",
+        target_index=0, mark_price="106", quantity_step=".01",
+    )
+    assert result.position.remaining_quantity == Decimal(".07")
+    assert result.position.executed_take_profits == (0,)
