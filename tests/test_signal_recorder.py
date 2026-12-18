@@ -499,3 +499,19 @@ def test_analyzer_records_reference_price_used_for_sl_tp_not_live_display_price(
     assert captured["execution_cost"]["entry_price_basis"] == "analysis_reference"
     assert captured["sl_tp"]["sl"] == 95.0
     assert captured["sl_tp"]["tp"] == 110.0
+
+
+def test_timeout_uses_signal_entry_reference_and_direct_tp_field():
+    from services.analyzer_service import _compute_timeout_planned_min
+
+    timeout = _compute_timeout_planned_min(
+        {
+            "price": 110.0,
+            "signal_entry_price": 100.0,
+            "atr": 2.0,
+            "tp": 110.0,
+        },
+        tf_name="۱۵ دقیقه",
+        market_type="spot",
+    )
+    assert timeout == 112
