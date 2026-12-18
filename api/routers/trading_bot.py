@@ -3619,8 +3619,10 @@ def open_confirmed_paper_position(
     session: Session = Depends(get_session),
 ):
     """Open one explicitly confirmed paper position after fresh server-side checks."""
-    rate_limit_for(request, "trading_bot_paper_entry_ip", limit=10, window_sec=3600)
-    rate_limit(f"trading_bot_paper_entry_user:{user.id}", limit=5, window_sec=60)
+    def enforce_new_entry_limits() -> None:
+        rate_limit_for(request, "trading_bot_paper_entry_ip", limit=10, window_sec=3600)
+        rate_limit(f"trading_bot_paper_entry_user:{user.id}", limit=5, window_sec=60)
+
     try:
         result = create_confirmed_paper_entry(
             session,
@@ -3629,6 +3631,7 @@ def open_confirmed_paper_position(
             timeframe=body.timeframe,
             leverage=body.leverage,
             idempotency_key=body.idempotency_key,
+            before_new_entry=enforce_new_entry_limits,
         )
         return {"ok": True, **result}
     except PaperDailyRiskError as exc:
