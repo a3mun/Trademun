@@ -3216,13 +3216,13 @@ export function TradingBotPanel() {
           <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
             <p className="text-xs font-bold text-slate-200">تایم‌فریم تحلیل</p>
             <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-              {["۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","روزانه"].map(tf => {
+              {["۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت"].map(tf => {
                 const selected = mainSettingsDraft.timeframes.includes(tf);
                 const limitReached = mainSettingsDraft.timeframes.length >= 3 && !selected;
                 return <button key={tf} type="button" aria-pressed={selected} disabled={limitReached} onClick={() => setMainSettingsDraft(v => v ? ({...v,timeframes:selected ? v.timeframes.filter(x=>x!==tf) : v.timeframes.length < 3 ? [...v.timeframes,tf] : v.timeframes}) : v)} className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${selected ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}>{tf}</button>;
               })}
             </div>
-            <p className="mt-2 text-[10px] text-slate-400">حداکثر 3 بازه زمانی قابل انتخاب است · انتخاب فعلی: <bdi dir="ltr" className="font-mono text-[#e2c17e]">{mainSettingsDraft.timeframes.length}/3</bdi></p>
+            <p className="mt-2 text-[10px] text-slate-400">1 دقیقه و روزانه موقتاً غیرفعال‌اند · حداکثر 3 بازه · انتخاب فعلی: <bdi dir="ltr" className="font-mono text-[#e2c17e]">{mainSettingsDraft.timeframes.length}/3</bdi></p>
             {!mainSettingsDraft.timeframes.length ? <p className="mt-2 text-[10px] text-amber-300">حداقل یک بازه تحلیل را انتخاب کنید.</p> : null}
           </div>
           <div className="mt-4 sticky top-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d6ad60]/25 bg-[#142232]/95 p-3 shadow-xl backdrop-blur">
