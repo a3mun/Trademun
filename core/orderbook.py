@@ -9,7 +9,7 @@ core/orderbook.py
 هر صرافی عمق بازار را **فرمت متفاوتی** می‌دهد:
 
     نوبیتکس : {last_price, best_bid, best_ask, spread, bids, asks}
-              🔴 bid و ask برعکس! (best_bid > best_ask)
+              bids = سفارش خرید، asks = سفارش فروش (مطابق مستند رسمی)
     بیت‌پین : {bids, asks}                    ← فقط خام
     والکس   : {bids, asks}                    ← فقط خام
     تبدیل   : {bids, asks, imbalance, ...}    ← کامل‌ترین
@@ -145,23 +145,14 @@ def normalize_orderbook(
     """
     نرمال‌سازی یک عمق بازار خام به فرمت یکسان.
 
-    ═══ 🔴 کشف مهم: بعضی صرافی‌ها bids/asks را جابه‌جا می‌دهند ═══
+    قرارداد رسمی نوبیتکس:
+      • ``bids`` سفارش‌های خرید هستند و باید نزولی مرتب شوند.
+      • ``asks`` سفارش‌های فروش هستند و باید صعودی مرتب شوند.
+      • بالاترین bid باید پایین‌تر از پایین‌ترین ask باشد.
 
-    نوبیتکس (تأیید تجربی ۱۴۰۵/۰۷) در پاسخش:
-        ``bids`` → قیمت‌های **فروش** (باید نزولی باشد، صعودی است)
-        ``asks`` → قیمت‌های **خرید**  (باید صعودی باشد، نزولی است)
-        ``best_bid`` (۸۴۸۳۶) > ``best_ask`` (۸۴۵۳۰)  ← غیرممکن
-
-    این باعث spread **منفی** می‌شد.
-
-    ═══ راه‌حل: به برچسب‌ها اعتماد نکن ═══
-
-    ریاضی نمی‌تواند غلط باشد:
-      • **همیشه** بالاترین قیمت خرید = best_bid
-      • **همیشه** پایین‌ترین قیمت فروش = best_ask
-
-    فقط برای نوبیتکس، اگر جابه‌جایی دو سمت یک spread معتبر بسازد،
-    نقش‌ها عوض می‌شوند. دفتر متقاطع سایر صرافی‌ها بدون دست‌کاری رد می‌شود.
+    دفتر متقاطع یا ناسازگار از هر صرافی رد می‌شود؛ هرگز سمت‌ها را
+    حدس نمی‌زنیم یا جابه‌جا نمی‌کنیم، چون این کار می‌تواند قیمت
+    اجرای خرید و فروش و محاسبه‌ی عمق را معکوس کند.
 
     Args:
         ticker: نماد استاندارد ما (``BTC-USD``)
@@ -188,43 +179,15 @@ def normalize_orderbook(
     best_bid = bids[0]["price"]
     best_ask = asks[0]["price"]
 
-    # ═══ 🔴 تشخیص و اصلاح برچسب برعکس ═══
-    #
-    # اگر «bid» از «ask» بالاتر باشد، برچسب‌ها قطعاً جابه‌جا
-    # هستند — چون خرید همیشه زیر فروش است.
+    # A crossed book is invalid for execution and analytics. Never swap
+    # exchange sides heuristically: Nobitex documents bids as buys and asks
+    # as sells, and guessing can invert the executable side.
     if best_bid >= best_ask:
-        # Only Nobitex has a documented/observed reversed-side payload. A
-        # crossed book from any other venue is rejected, never silently swapped.
-        if str(source).strip().lower() != "nobitex":
-            logger.warning(
-                f"[OrderBook] {source}/{ticker}: crossed orderbook "
-                f"(bid={best_bid}, ask={best_ask}) — rejected"
-            )
-            return None
-
-        # If the exchange has reversed the side labels, swapping the two
-        # books must produce a strictly valid market: highest buy < lowest
-        # sell. Checking the max/min of the combined books cannot validate
-        # this condition and previously allowed malformed crossed books.
-        candidate_best_bid = max(level["price"] for level in asks)
-        candidate_best_ask = min(level["price"] for level in bids)
-        if candidate_best_bid >= candidate_best_ask:
-            logger.warning(
-                f"[OrderBook] {source}/{ticker}: crossed or malformed book "
-                f"(raw bid={best_bid}, raw ask={best_ask}, "
-                f"swapped bid={candidate_best_bid}, swapped ask={candidate_best_ask}) — rejected"
-            )
-            return None
-
-        logger.debug(
-            f"[OrderBook] {source}/{ticker}: bids/asks labels reversed "
-            f"({best_bid} >= {best_ask}) — normalized"
+        logger.warning(
+            f"[OrderBook] {source}/{ticker}: crossed orderbook "
+            f"(bid={best_bid}, ask={best_ask}) — rejected"
         )
-        bids, asks = asks, bids
-        bids.sort(key=lambda x: x["price"], reverse=True)
-        asks.sort(key=lambda x: x["price"])
-        best_bid = bids[0]["price"]
-        best_ask = asks[0]["price"]
+        return None
 
     mid = (best_bid + best_ask) / 2
     spread = best_ask - best_bid
@@ -289,14 +252,6 @@ def get_orderbook(
     raw = _fetch_raw(ticker, source, depth)
     if raw is None:
         return None
-
-    # ─── بعضی fetcherها خودشان نرمال می‌کنند ───
-    if raw.get("imbalance") is not None and raw.get("best_bid"):
-        # ─── ولی باز هم اعتبارسنجی کن ───
-        if raw.get("best_bid", 0) >= raw.get("best_ask", 0):
-            raw = dict(raw)
-            raw["best_bid"], raw["best_ask"] = raw["best_ask"], raw["best_bid"]
-            raw["spread"] = abs(raw["best_ask"] - raw["best_bid"])
 
     return normalize_orderbook(ticker, source, raw, depth)
 
