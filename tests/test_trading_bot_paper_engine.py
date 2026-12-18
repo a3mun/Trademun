@@ -585,3 +585,29 @@ def test_quote_take_profit_accepts_exchange_rounded_fraction():
     )
     assert result.position.remaining_quantity == Decimal(".07")
     assert result.position.executed_take_profits == (0,)
+
+
+def test_candle_partial_tp_respects_minimum_and_final_settlement_can_close_dust():
+    opened = open_paper_position(
+        side="long", entry_price="100", quantity=".1", stop_loss="90",
+        take_profits=[("105", ".5"), ("110", ".5")], fee_rate="0",
+    )[0]
+    partial = update_paper_position(
+        opened, candle_high="106", candle_low="99", mark_price="105",
+        quantity_step=".0000000001", min_notional="11",
+    )
+    assert partial.fills == ()
+    assert partial.position.executed_take_profits == ()
+    assert partial.blocked_exit_reasons == ("target_quantity_below_exchange_minimum",)
+
+    after_first = replace(
+        opened, remaining_quantity=Decimal(".05"),
+        executed_take_profits=(0,),
+    )
+    final = update_paper_position(
+        after_first, candle_high="111", candle_low="106", mark_price="110",
+        quantity_step=".0000000001", min_notional="11",
+    )
+    assert final.fills[0].quantity == Decimal(".05")
+    assert final.position.closed is True
+    assert final.blocked_exit_reasons == ()
