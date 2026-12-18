@@ -2201,16 +2201,22 @@ export function TradingBotPanel() {
       return mainPositionSort.direction === "asc" ? comparison : -comparison;
     });
   }, [positions, mainPositionSort]);
+  const parseExchangePnl = (raw: string | null | undefined): number | null => {
+    if (raw == null) return null;
+    // Nobitex examples may use the Unicode minus sign (U+2212), which Number() rejects.
+    const value = Number(String(raw).replace(/[−–]/g, "-").trim());
+    return Number.isFinite(value) ? value : null;
+  };
   const externalPositionPnlPercent = (item: MarginPositionRow): number | null => {
-    // Prefer Nobitex's own unrealized PnL percentage. Reconstructing ROI from
-    // entry/mark × leverage omits exchange-side fees and adjustments.
-    const value = Number(item.unrealizedPNLPercent);
-    return item.unrealizedPNLPercent != null && Number.isFinite(value) ? value : null;
+    // Use the exchange-reported ROI; never infer net PnL from price × leverage.
+    return parseExchangePnl(item.unrealizedPNLPercent);
   };
-  const externalPositionPnlAmount = (item: MarginPositionRow): number | null => {
-    const value = Number(item.unrealizedPNL);
-    return item.unrealizedPNL != null && Number.isFinite(value) ? value : null;
-  };
+  const externalPositionPnlAmount = (item: MarginPositionRow): number | null => (
+    parseExchangePnl(item.unrealizedPNL)
+  );
+  const formatExternalPnlAmount = (value: number): string => (
+    Math.abs(value) < 1 ? value.toFixed(3) : value.toFixed(2)
+  );
   const toggleMainPositionSort = (key: typeof mainPositionSort.key) => {
     setMainPositionSort((current) => ({
       key,
@@ -2455,7 +2461,7 @@ export function TradingBotPanel() {
                         <span className="text-slate-400">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}×</b></span>
                         <span className="text-slate-400">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></span>
                         <span className="text-slate-400">قیمت لیکویید <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></span>
-                        <span className="text-slate-400">سود/زیان تخمینی <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "—" : `${externalPositionPnlAmount(item)!.toFixed(2)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "درصد نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></span>
+                        <span className="text-slate-400">سود/زیان تخمینی <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "—" : `${formatExternalPnlAmount(externalPositionPnlAmount(item)!)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "درصد نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></span>
                       </div>
                     </div>
                   ))}
