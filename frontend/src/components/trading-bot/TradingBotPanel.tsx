@@ -1828,14 +1828,14 @@ export function TradingBotPanel() {
     }
   };
 
-  const loadPaperPositions = useCallback(async (silent = false) => {
+  const loadPaperPositions = useCallback(async (silent = false, includeClosed = !silent) => {
     if (!token || !paperSessionId || paperPositionsRequestInFlight.current) return;
     paperPositionsRequestInFlight.current = true;
     if (!silent) setPaperPositionsLoading(true);
     try {
       const sortKey = paperClosedSort.key;
       const base = `${API_URL}/trading-bot/paper/positions?session_id=${paperSessionId}&limit=10`;
-      const shouldLoadClosed = !silent;
+      const shouldLoadClosed = includeClosed;
       const openRequest = fetch(`${base}&status_filter=open&offset=0&sort_by=updated_at&sort_direction=desc`, { headers: authHeaders, cache: "no-store" });
       const closedRequest = shouldLoadClosed
         ? fetch(`${base}&status_filter=closed&offset=${paperClosedPage * 10}&sort_by=${sortKey}&sort_direction=${paperClosedSort.direction}`, { headers: authHeaders, cache: "no-store" })
@@ -2130,7 +2130,7 @@ export function TradingBotPanel() {
 
   useEffect(() => {
     if (!paperSessionId || activeAccountMode !== "paper" || !["dashboard", "trading", "reports"].includes(activeBotView)) return;
-    void loadPaperPositions();
+    void loadPaperPositions(false, activeBotView !== "dashboard");
   }, [paperSessionId, activeAccountMode, activeBotView, loadPaperPositions]);
 
   useEffect(() => {
