@@ -1748,9 +1748,12 @@ def get_paper_positions(
                     entry_quantity += fill_quantity
                     entry_notional += fill_price * fill_quantity
                     entry_fee += fill_fee
-                else:
+                elif fill.reason in {"manual_close", "expired", "stop_loss", "take_profit"}:
                     closed_quantity += fill_quantity
                     exit_notional += fill_price * fill_quantity
+                else:
+                    # Unknown fill reasons must never be silently interpreted as exits.
+                    fill_data_complete = False
             except (InvalidOperation, TypeError, ValueError):
                 fill_data_complete = False
                 continue
@@ -1773,7 +1776,7 @@ def get_paper_positions(
                     (Decimal(str(fill.price)) - average_entry_fill_price)
                     * Decimal(str(fill.quantity)) * direction
                     for fill in position_fills
-                    if fill.reason != "entry"
+                    if fill.reason in {"manual_close", "expired", "stop_loss", "take_profit"}
                 ),
                 Decimal("0"),
             )
@@ -1785,13 +1788,17 @@ def get_paper_positions(
             gross_pnl_from_fills - simulated_fill_fees
             if gross_pnl_from_fills is not None and fill_data_complete else None
         )
-        stored_realized = Decimal(str(row.realized_pnl))
         try:
             # The engine's realized_pnl includes any modeled renewal charges.
             # Fill reconstruction intentionally excludes renewal charges, so
             # normalize the stored value to the same accounting scope first.
+            stored_realized = Decimal(str(row.realized_pnl))
             renewal_fees_stored = Decimal(str(state.get("renewal_fees", "0")))
-            if not renewal_fees_stored.is_finite() or renewal_fees_stored < 0:
+            if (
+                not stored_realized.is_finite()
+                or not renewal_fees_stored.is_finite()
+                or renewal_fees_stored < 0
+            ):
                 raise InvalidOperation
             stored_realized_excluding_renewal = stored_realized + renewal_fees_stored
         except (InvalidOperation, TypeError, ValueError):
@@ -1804,11 +1811,14 @@ def get_paper_positions(
             else None
         )
         reconciliation_status = (
-            "insufficient_fill_data" if recomputed_net_pnl is None
+            "insufficient_fill_data" if reconciliation_delta is None
             else "matched" if abs(reconciliation_delta) <= Decimal("0.00000001")
             else "mismatch"
         )
-        exit_reasons = [fill.reason for fill in position_fills if fill.reason != "entry"]
+        exit_reasons = [
+            fill.reason for fill in position_fills
+            if fill.reason in {"manual_close", "expired", "stop_loss", "take_profit"}
+        ]
         close_reason = exit_reasons[-1] if row.status == "closed" and exit_reasons else None
         opened_at_utc = row.opened_at
         closed_at_utc = row.closed_at or datetime.now(timezone.utc)
