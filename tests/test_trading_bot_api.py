@@ -996,6 +996,8 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert defaults.json()["settings"]["max_margin_per_trade_usdt"] == "100"
     assert defaults.json()["settings"]["max_margin_per_trade_mode"] == "fixed"
     assert defaults.json()["settings"]["max_margin_per_trade_pct"] is None
+    assert defaults.json()["settings"]["risk_profile"] == "conservative"
+    assert defaults.json()["settings"]["risk_acknowledged"] is False
     assert defaults.json()["settings"]["manual_approval_required"] is True
     assert defaults.json()["settings"]["move_stop_to_breakeven_after_tp1"] is True
     assert defaults.json()["settings"]["execution_authorized"] is False
@@ -1008,6 +1010,8 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
         "max_concurrent_positions": 2,
         "max_daily_trades": 5,
         "max_leverage": 3,
+        "risk_profile": "conservative",
+        "risk_acknowledged": False,
         "fee_rate": "0.0013",
         "slippage_rate": "0.0005",
         "symbols": ["BTCUSDT", "ETHUSDT"],
@@ -1020,6 +1024,8 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert saved.status_code == 200, saved.text
     result = saved.json()["settings"]
     assert result["analysis_risk_profile"] == "conservative"
+    assert result["risk_profile"] == "conservative"
+    assert result["risk_acknowledged"] is False
     assert result["max_margin_per_trade_mode"] == "fixed"
     assert result["live_orders_enabled"] is False
     assert result["withdrawals_enabled"] is False
