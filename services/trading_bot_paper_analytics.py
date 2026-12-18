@@ -48,14 +48,16 @@ def build_paper_performance_report(
     realized_pnl: Any,
     unrealized_pnl: Any,
     current_equity: Any,
+    open_equity_contribution: Any | None = None,
     period_days: int = 30,
     period_start: datetime | None = None,
     period_end: datetime | None = None,
 ) -> dict[str, Any]:
     """Build bounded, deterministic metrics from already tenant-scoped rows.
 
-    unrealized_pnl is the net open-equity contribution (net_equity_pnl minus
-    realized_pnl), not the gross mark-to-market PnL column.
+    open_equity_contribution is the full net contribution of open positions
+    to account equity (including any partial realized PnL). It must not be
+    replaced by the gross mark-to-market PnL column.
     """
     rows = list(positions)
     fill_rows = list(fills)
@@ -229,9 +231,12 @@ def build_paper_performance_report(
     initial_equity_value = _strict_decimal(initial_equity)
     current_equity_value = _strict_decimal(current_equity)
     unrealized_equity_value = _strict_decimal(unrealized_pnl)
+    open_equity_value = _strict_decimal(
+        open_equity_contribution if open_equity_contribution is not None else unrealized_pnl
+    )
     period_start_equity = (
-        current_equity_value - net_closed - unrealized_equity_value
-        if current_equity_value is not None and unrealized_equity_value is not None
+        current_equity_value - net_closed - open_equity_value
+        if current_equity_value is not None and open_equity_value is not None
         else None
     )
     sample_complete = len(rows) < 5000 and len(fill_rows) < 20000
@@ -286,7 +291,8 @@ def build_paper_performance_report(
         "realized_pnl": str(net_closed),
         "realized_pnl_scope": "reconstructed_simulated_fills_excluding_renewal",
         "unrealized_pnl": str(unrealized_equity_value) if unrealized_equity_value is not None else None,
-        "net_open_equity_pnl": str(unrealized_equity_value) if unrealized_equity_value is not None else None,
+        "net_open_equity_pnl": str(open_equity_value) if open_equity_value is not None else None,
+        "open_equity_contribution": str(open_equity_value) if open_equity_value is not None else None,
         "account_values_complete": (
             initial_equity_value is not None
             and current_equity_value is not None
