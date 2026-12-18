@@ -58,6 +58,14 @@ class PaperDepthFill:
     complete: bool
 
 
+@dataclass(frozen=True)
+class PaperQuoteExit:
+    reason: str | None
+    target_index: int | None
+    depth_fill: PaperDepthFill | None
+    ambiguous: bool = False
+
+
 def _levels(raw: Any, field: str) -> tuple[tuple[Decimal, Decimal], ...]:
     if not isinstance(raw, list) or not raw or len(raw) > 100:
         raise PaperOrderBookError(f"invalid_{field}")
@@ -135,6 +143,7 @@ def simulate_depth_fill(
     *,
     side: str,
     quantity: Any,
+    limit_price: Any | None = None,
 ) -> PaperDepthFill:
     """Walk visible asks for a buy or bids for a sell; partial depth stays explicit."""
     direction = str(side or "").strip().lower()
@@ -144,6 +153,12 @@ def simulate_depth_fill(
     levels: Iterable[tuple[Decimal, Decimal]] = (
         snapshot.asks if direction == "buy" else snapshot.bids
     )
+    price_limit = _decimal(limit_price, "limit_price", positive=True) if limit_price is not None else None
+    if price_limit is not None:
+        levels = tuple(
+            (price, available) for price, available in levels
+            if (price >= price_limit if direction == "sell" else price <= price_limit)
+        )
     remaining = requested
     filled = ZERO
     quote = ZERO
@@ -173,3 +188,61 @@ def simulate_depth_fill(
         levels_consumed=consumed,
         complete=remaining == ZERO,
     )
+
+
+def evaluate_nobitex_quote_exit(
+    snapshot: PaperOrderBookSnapshot,
+    *,
+    side: str,
+    remaining_quantity: Any,
+    stop_loss: Any,
+    take_profits: Iterable[tuple[Any, Any]],
+    executed_take_profits: Iterable[int] = (),
+    last_trade_price: Any,
+) -> PaperQuoteExit:
+    """Evaluate one fresh quote against executable depth without inventing fills.
+
+    Stop triggers use the exchange's last trade; take-profit triggers use the
+    executable opposing best price. TP depth is restricted to target-or-better.
+    """
+    direction = str(side or "").strip().lower()
+    if direction not in {"long", "short"}:
+        raise PaperOrderBookError("invalid_position_side")
+    remaining = _decimal(remaining_quantity, "remaining_quantity", positive=True)
+    stop = _decimal(stop_loss, "stop_loss", positive=True)
+    trade = _decimal(last_trade_price, "last_trade_price", positive=True)
+    targets = tuple(
+        (_decimal(price, "take_profit_price", positive=True),
+         _decimal(fraction, "take_profit_fraction", positive=True))
+        for price, fraction in take_profits
+    )
+    completed = set(executed_take_profits)
+    if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 or i >= len(targets) for i in completed):
+        raise PaperOrderBookError("invalid_executed_take_profit_index")
+
+    stop_hit = trade <= stop if direction == "long" else trade >= stop
+    exit_side = "sell" if direction == "long" else "buy"
+    executable_best = snapshot.best_bid if direction == "long" else snapshot.best_ask
+    target_hit = any(
+        (executable_best >= price if direction == "long" else executable_best <= price)
+        for index, (price, _) in enumerate(targets) if index not in completed
+    )
+    if stop_hit and target_hit:
+        return PaperQuoteExit(None, None, None, ambiguous=True)
+
+    if stop_hit:
+        depth = simulate_depth_fill(snapshot, side=exit_side, quantity=remaining)
+        return PaperQuoteExit("stop_loss", None, depth)
+
+    for index, (target, fraction) in enumerate(targets):
+        if index in completed:
+            continue
+        touched = executable_best >= target if direction == "long" else executable_best <= target
+        if not touched:
+            continue
+        planned = min(remaining * fraction, remaining)
+        depth = simulate_depth_fill(
+            snapshot, side=exit_side, quantity=planned, limit_price=target,
+        )
+        return PaperQuoteExit("take_profit", index, depth)
+    return PaperQuoteExit(None, None, None)
