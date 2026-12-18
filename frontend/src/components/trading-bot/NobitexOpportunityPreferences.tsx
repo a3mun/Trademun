@@ -23,13 +23,11 @@ type Preferences = {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 const TIMEFRAMES = [
-  { value: "۱ دقیقه", label: "1 دقیقه" },
-  { value: "۵ دقیقه", label: "5 دقیقه" },
+    { value: "۵ دقیقه", label: "5 دقیقه" },
   { value: "۱۵ دقیقه", label: "15 دقیقه" },
   { value: "۳۰ دقیقه", label: "30 دقیقه" },
   { value: "۱ ساعت", label: "1 ساعت" },
-  { value: "روزانه", label: "روزانه" },
-];
+  ];
 
 type Props = {
   sessionId: number | null;
@@ -229,7 +227,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
                 );
               })}
             </div>
-            <p className="mt-2 text-[11px] text-slate-500">حداقل 1 و حداکثر 3 تایم‌فریم هم‌زمان؛ پیش‌فرض: 15 دقیقه و 1 ساعت.</p>
+            <p className="mt-2 text-[11px] text-slate-500">حداقل 1 و حداکثر 3 تایم‌فریم؛ 1 دقیقه و روزانه موقتاً غیرفعال‌اند. پیش‌فرض: 15 دقیقه و 1 ساعت.</p>
           </section>
 
           <section className="mb-3">
