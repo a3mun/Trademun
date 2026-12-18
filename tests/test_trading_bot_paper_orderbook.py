@@ -368,3 +368,20 @@ def test_margin_partial_tp_respects_minimum_but_final_settlement_is_exempt():
     )
     assert final.reason == "take_profit"
     assert final.depth_fill.requested_quantity == Decimal(".05")
+
+
+def test_quote_can_use_final_tp_to_settle_after_intermediate_legs_are_too_small():
+    book = quote_snapshot(
+        bids=[{"price": "116", "quantity": "2"}],
+        asks=[{"price": "117", "quantity": "2"}],
+    )
+    result = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity=".1", original_quantity=".1",
+        stop_loss="90",
+        take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
+        last_trade_price="116", quantity_step=".0000000001", min_notional="11",
+    )
+    assert result.reason == "take_profit"
+    assert result.target_index == 2
+    assert result.depth_fill.requested_quantity == Decimal(".1")
+    assert result.depth_fill.average_price == Decimal("116")
