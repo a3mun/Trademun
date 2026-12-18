@@ -92,6 +92,15 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
             "sell_enabled": True,
         }]},
     )
+    from types import SimpleNamespace
+    monkeypatch.setattr(
+        entry, "fetch_public_market_rules",
+        lambda **kwargs: SimpleNamespace(
+            min_notional=Decimal("11"),
+            amount_step=Decimal("0.000001"),
+            price_step=Decimal("0.01"),
+        ),
+    )
 
     payload = {
         "ok": True,
@@ -528,3 +537,50 @@ def test_confirmed_paper_entry_uses_saved_analysis_profile(entry_db, monkeypatch
         "risk_profile": "conservative",
         "strategy": "swing",
     }]
+
+
+def test_confirmed_paper_entry_blocks_below_exchange_minimum(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    config = _config()
+    config["risk_settings"]["max_margin_per_trade_usdt"] = "1"
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=config
+    )
+    with pytest.raises(PaperEntryError, match="paper_order_below_exchange_minimum"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="below-minimum-order-0001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_confirmed_paper_entry_persists_exchange_step_rounded_quantity(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+    from types import SimpleNamespace
+    monkeypatch.setattr(
+        entry, "fetch_public_market_rules",
+        lambda **kwargs: SimpleNamespace(
+            min_notional=Decimal("1"),
+            amount_step=Decimal("0.01"),
+            price_step=Decimal("0.01"),
+        ),
+    )
+    paper = create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="rounded-market-quantity-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert Decimal(result["quantity"]) % Decimal("0.01") == 0
