@@ -223,6 +223,7 @@ def simulate_depth_fill(
                 quote += take * price
                 remaining -= take
                 consumed += 1
+            remaining = requested - filled
     average = quote / filled if filled > ZERO else None
     slippage = (
         abs(average - snapshot.mid) / snapshot.mid * Decimal("100")
