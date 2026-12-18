@@ -3160,22 +3160,29 @@ export function TradingBotPanel() {
             </span>
           </div>
 
-          <div className="mt-3 grid gap-2 lg:grid-cols-3" aria-label="جزئیات موجودی کیف‌پول‌های نوبیتکس">
-            {([
-              {key:"spot",label:"کیف‌پول اسپات",toman:walletTotals?.spot,usdt:walletTotalsUsdt?.spot_usdt,activeToman:walletTotals?.spot_active,activeUsdt:walletTotalsUsdt?.spot_active_usdt,blockedToman:walletTotals?.spot_blocked,blockedUsdt:walletTotalsUsdt?.spot_blocked_usdt,complete:walletTotalsUsdt?.spot_usdt_valuation_complete},
-              {key:"margin",label:"کیف‌پول تعهدی",toman:walletTotals?.margin,usdt:walletTotalsUsdt?.margin_usdt,activeToman:walletTotals?.margin_active,activeUsdt:walletTotalsUsdt?.margin_active_usdt,blockedToman:walletTotals?.margin_blocked,blockedUsdt:walletTotalsUsdt?.margin_blocked_usdt,complete:walletTotalsUsdt?.margin_usdt_valuation_complete},
-              {key:"total",label:"جمع کل دو کیف‌پول",toman:walletTotals?.total,usdt:walletTotalsUsdt?.total_usdt,activeToman:walletTotals?.total_active,activeUsdt:walletTotalsUsdt?.total_active_usdt,blockedToman:walletTotals?.total_blocked,blockedUsdt:walletTotalsUsdt?.total_blocked_usdt,complete:walletTotals?.valuation_complete},
-            ]).map((wallet) => <div key={wallet.key} className="rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-3">
-              <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-white">{wallet.label}</h4>{wallet.complete === "false" ? <span className="text-[9px] text-amber-200">ارزش‌گذاری ناقص</span> : <span className="text-[9px] text-emerald-300">دریافت‌شده</span>}</div>
-              <div className="mt-2 space-y-2">
-                {([{label:"موجودی فعال",toman:wallet.activeToman,usdt:wallet.activeUsdt},{label:"موجودی مسدود",toman:wallet.blockedToman,usdt:wallet.blockedUsdt},{label:"مجموع",toman:wallet.toman,usdt:wallet.usdt}]).map((row) => <div key={row.label} className="flex items-center justify-between gap-2 border-b border-white/[0.05] pb-1.5 last:border-0 last:pb-0">
-                  <span className="text-[10px] text-slate-400">{row.label}</span>
-                  <div className="text-left"><p className="font-mono text-xs font-bold tabular-nums text-white" dir="ltr">{row.usdt == null ? "—" : displayAmount(String(row.usdt),3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className="font-mono text-[10px] tabular-nums text-slate-400" dir="ltr">{row.toman == null ? "—" : displayAmount(String(row.toman),0)} <span>تومان</span></p></div>
-                </div>)}
+          <section className="mt-3 overflow-hidden rounded-xl border border-[#d6ad60]/20 bg-[#0b1620] p-3 sm:p-4" aria-label="موجودی کیف‌پول تعهدی نوبیتکس">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h4 className="text-xs font-bold text-white">موجودی کیف‌پول تعهدی</h4><p className="mt-1 text-[10px] text-slate-400">حساب اصلی · اطلاعات دریافتی از نوبیتکس</p></div>
+              <span className={walletTotalsUsdt?.margin_usdt_valuation_complete === "false" ? "rounded-md border border-amber-400/20 bg-amber-400/[0.06] px-2 py-1 text-[10px] text-amber-200" : "rounded-md border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[10px] text-emerald-300"}>{walletTotalsUsdt?.margin_usdt_valuation_complete === "false" ? "ارزش‌گذاری ناقص" : walletTotals ? "دریافت‌شده" : "در انتظار دریافت"}</span>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="rounded-lg border border-[#d6ad60]/15 bg-black/15 p-3">
+                <p className="text-[10px] text-slate-400">موجودی فعال تعهدی</p>
+                <p className="mt-1 font-mono text-lg font-black tabular-nums text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_active_usdt),3) + " USDT"}</p>
+                <p className="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">{walletTotals?.margin_active == null ? "—" : displayAmount(String(walletTotals.margin_active),0) + " تومان"}</p>
               </div>
-            </div>)}
-          </div>
-          <p className="mt-2 text-[10px] leading-5 text-slate-500">موجودی اسپات و تعهدی جداگانه گزارش می‌شوند؛ جمع کل حاصل جمع هر دو کیف‌پول است. ارزش USDT به کامل‌بودن قیمت‌گذاری دارایی‌ها وابسته است.</p>
+              <div className="rounded-lg border border-white/[0.06] bg-black/10 p-3">
+                <p className="text-[10px] text-slate-400">موجودی کل تعهدی</p>
+                <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.margin_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_usdt),3) + " USDT"}</p>
+                <p className="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">{walletTotals?.margin == null ? "—" : displayAmount(String(walletTotals.margin),0) + " تومان"}</p>
+              </div>
+              <div className="rounded-lg border border-white/[0.06] bg-black/10 p-3">
+                <p className="text-[10px] text-slate-400">موجودی مسدود</p>
+                <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.margin_blocked == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_blocked),3) + " USDT"}</p>
+                <p className="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">{walletTotals?.margin_blocked == null ? "—" : displayAmount(String(walletTotals.margin_blocked),0) + " تومان"}</p>
+              </div>
+            </div>
+          </section>
           <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
             <h4 className="text-xs font-bold text-white">موقعیت‌های منتسب به تریدمون</h4>
             <p className="mt-2 text-[10px] leading-5 text-slate-400">در نسخه فعلی، ثبت سفارش واقعی تریدمون غیرفعال است؛ بنابراین هیچ موقعیتی را به‌عنوان معامله بازشده توسط ربات گزارش نمی‌کنیم. پس از فعال‌شدن مسیر اجرای واقعی، فقط موقعیت‌هایی با شناسه سفارش و سابقه اجرای قابل تطبیق در این بخش نمایش داده خواهند شد.</p>
