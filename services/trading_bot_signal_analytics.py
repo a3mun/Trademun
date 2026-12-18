@@ -153,7 +153,9 @@ def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
         max_drawdown_r = max(max_drawdown_r, peak_r - equity_r)
     positive_r = sum(value for value in realized_values if value > 0)
     negative_r = abs(sum(value for value in realized_values if value < 0))
-    profit_factor = positive_r / negative_r if negative_r > 0 else (10.0 if positive_r > 0 else None)
+    # Profit factor is undefined when there are no losing observations.
+    # Do not replace an undefined value with an arbitrary ceiling such as 10.
+    profit_factor = positive_r / negative_r if negative_r > 0 else None
     realized_sample = len(realized_values)
     return {
         "signals": signals,
@@ -245,14 +247,17 @@ def build_signal_report(
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "source": "signals_log",
             "scope": "latest_closed_signals",
+            "return_metric_scope": "fee_adjusted_signal_level_estimate_not_exchange_fills",
             "note": (
                 "Signal verification statistics only; not backtest results or live bot PnL. "
                 "Expired outcomes are excluded from resolved-only win-rate and realized net-R metrics, "
                 "but remain in signal_success_rate_pct denominator as neutral/non-winning outcomes. "
-                "Realized net-R requires entry, stop, exit and recorded round-trip exchange fee; "
-                "rows missing any of these values are excluded from expectancy, profit factor "
-                "and drawdown. This metric does not include 8-hour margin renewal, pool share, "
-                "funding, or unrecorded spread/slippage and is not bot PnL."
+                "Fee-adjusted signal-level return is an estimate based on recorded entry, stop, exit "
+                "and modeled round-trip fee; it is not an exchange fill or realized bot PnL. "
+                "Rows missing any required value are excluded from expectancy, profit factor "
+                "and drawdown. Spread, execution slippage, 8-hour margin renewal, pool share "
+                "and funding are not included. Profit factor is unavailable when no losing "
+                "sample exists."
             ),
         },
         "overall": _finish(overall, min_group_samples),
