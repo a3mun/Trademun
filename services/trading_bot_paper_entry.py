@@ -554,8 +554,10 @@ def create_confirmed_paper_entry(
         first_take_profit=tp_ladder[0][0],
     )
     actual_notional = final_quantity * depth_fill.average_price
-    if actual_notional < market_rules.min_notional:
-        raise PaperEntryError("paper_order_below_exchange_minimum")
+    # /v2/options exposes a quote-currency minOrders value, while the
+    # margin endpoint only documents SmallOrder as "similar to spot" and
+    # does not publish a separate numeric margin threshold. Keep the options
+    # value for audit, but do not hard-block paper margin sizing with it.
     if account_delegation_check is not None:
         account_limit = _decimal(
             account_delegation_check.get("delegation_limit"),
@@ -645,7 +647,9 @@ def create_confirmed_paper_entry(
             "market_rules": {
                 "source": "/v2/options",
                 "captured_at": current.isoformat(),
-                "min_notional_usdt": str(market_rules.min_notional),
+                "options_min_order_reference_usdt": str(market_rules.min_notional),
+                "margin_min_notional_enforced": False,
+                "margin_min_notional_status": "unverified_for_margin",
                 "amount_step": str(market_rules.amount_step),
                 "close_amount_step": str(MARGIN_POSITION_CLOSE_AMOUNT_STEP),
                 "price_step": (
@@ -686,7 +690,10 @@ def create_confirmed_paper_entry(
         "quantity": str(position.quantity),
         "notional_usdt": str(actual_notional),
         "margin_usdt": str(position.margin_usdt),
-        "min_order_notional_usdt": str(market_rules.min_notional),
+        "min_order_notional_usdt": None,
+        "options_min_order_reference_usdt": str(market_rules.min_notional),
+        "margin_min_notional_enforced": False,
+        "margin_min_notional_status": "unverified_for_margin",
         "leverage": str(position.leverage),
         "requested_leverage": str(requested_leverage),
         "stop_loss": str(position.stop_loss),
