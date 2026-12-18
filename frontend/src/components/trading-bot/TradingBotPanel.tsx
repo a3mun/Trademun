@@ -147,6 +147,7 @@ type PaperPositionRow = {
   live_exit_slippage_estimate?: string | null;
   live_unrealized_pnl_estimate?: string | null;
   live_net_equity_pnl_estimate?: string | null;
+  level_estimates?: { kind: "stop_loss" | "take_profit"; index: number | null; price: string; net_pnl: string; pnl_pct: string; exit_fee: string; exit_slippage: string }[];
 };
 
 type PaperEventRow = {
@@ -902,6 +903,7 @@ function displayPnl(value: string | null | undefined, maxFractionDigits = 3): st
 export function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
+  const [paperPositionDisplayMode, setPaperPositionDisplayMode] = useState<"table" | "cards">("table");
   const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
 
@@ -3313,7 +3315,7 @@ export function TradingBotPanel() {
                     </article>
                   ))}
                 </div>
-                <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
+                <div className={paperPositionDisplayMode === "table" ? "block overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
                   <table className="w-max min-w-[1800px] table-auto border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
@@ -3757,6 +3759,10 @@ export function TradingBotPanel() {
                   <p className="mt-1 text-[11px] text-slate-400">{activeBotView === "reports" ? "سوابق موقعیت‌های بسته‌شده و نتیجه نهایی آن‌ها." : "فقط موقعیت‌های فعال نمایش داده می‌شوند؛ سوابق بسته‌شده در گزارش‌ها قرار دارند."}</p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <div className="inline-flex rounded-lg border border-white/10 bg-[#0b1823] p-0.5" role="group" aria-label="نحوه نمایش موقعیت‌ها">
+                    <button type="button" aria-pressed={paperPositionDisplayMode === "table"} onClick={() => setPaperPositionDisplayMode("table")} className={paperPositionDisplayMode === "table" ? "rounded-md bg-[#d6ad60] px-2.5 py-1.5 text-[10px] font-bold text-[#111720]" : "rounded-md px-2.5 py-1.5 text-[10px] font-semibold text-slate-400"}>جدول</button>
+                    <button type="button" aria-pressed={paperPositionDisplayMode === "cards"} onClick={() => setPaperPositionDisplayMode("cards")} className={paperPositionDisplayMode === "cards" ? "rounded-md bg-[#d6ad60] px-2.5 py-1.5 text-[10px] font-bold text-[#111720]" : "rounded-md px-2.5 py-1.5 text-[10px] font-semibold text-slate-400"}>کارت</button>
+                  </div>
                   <span className="text-[11px] text-slate-400">{activeBotView === "reports" ? paperPositionCounts.closed : paperPositionCounts.open} مورد</span>
                   {activeBotView === "reports" && reportsSubtab === "demo" ? (
                     <Button type="button" size="sm" variant="outline" onClick={() => void exportPaperPositionsExcel()} disabled={paperExportLoading || paperPositionCounts.closed === 0} className="h-8 border-[#d6ad60]/25 px-2 text-[10px] text-[#e2c17e]">
@@ -3773,7 +3779,7 @@ export function TradingBotPanel() {
                   <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">هنوز موقعیت بسته‌شده‌ای برای گزارش وجود ندارد.</p>
                 ) : (
                   <div className="space-y-3">
-                    <div className="md:hidden">
+                    <div className={paperPositionDisplayMode === "cards" ? "block" : "hidden"}>
                       <div className="flex items-center gap-2">
                         <label className="shrink-0 text-[10px] text-slate-400">مرتب‌سازی</label>
                         <select value={paperClosedSort.key} onChange={(event) => setClosedSort(event.target.value as typeof paperClosedSort.key)} className="h-8 min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b1823] px-2 text-[10px] text-slate-200">
@@ -3837,7 +3843,7 @@ export function TradingBotPanel() {
                       })}
                     </div>
                     <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با محاسبه مستقل از Fillها مقایسه می‌شود. «تطبیق شد» یعنی اختلاف در حد دقت محاسبات است؛ «اختلاف دارد» نیازمند بررسی است و «داده ناکافی» یعنی بازسازی قابل اتکا نیست. هزینه تمدید تعهدی در این اعداد کسر نشده است و این ارقام رسید کارمزد واقعی نوبیتکس نیستند.</div>
-                    <div className="hidden max-w-full overflow-x-auto rounded-lg border border-white/[0.07] md:block">
+                    <div className={paperPositionDisplayMode === "table" ? "block max-w-full overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
                       <table className="w-full min-w-[1250px] table-auto border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
@@ -3900,7 +3906,7 @@ export function TradingBotPanel() {
                   <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">در حال حاضر موقعیت باز دمو ندارید.</p>
                 ) : (
                   <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 md:hidden">
+                    <div className={paperPositionDisplayMode === "cards" ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
                       {dashboardOpenPaperPositions.slice(0, paperRiskSettings?.max_concurrent_positions ?? 5).map((item) => (
                         <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5">
                           <div className="flex items-center justify-between gap-1">
@@ -3922,14 +3928,15 @@ export function TradingBotPanel() {
                       ))}
                     </div>
                     <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
-                      <table className="w-full min-w-[900px] border-collapse text-right text-[11px]">
+                      <table className="w-full min-w-[1180px] border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
-                            <th className="px-3 py-3">نماد</th><th className="px-3 py-3">جهت</th>
-                            <th className="px-3 py-3">ورود</th><th className="px-3 py-3">قیمت خروج تخمینی</th>
-                            <th className="px-3 py-3">اهرم</th><th className="px-3 py-3">مارجین</th>
-                            <th className="px-3 py-3">حد ضرر</th><th className="px-3 py-3">سود/زیان تخمینی</th>
-                            <th className="px-3 py-3">زمان آخرین به‌روزرسانی داده</th><th className="px-3 py-3">عملیات</th>
+                            <th className="px-2 py-2 leading-4">نماد</th><th className="px-2 py-2 leading-4">جهت</th>
+                            <th className="px-2 py-2 leading-4">قیمت<br />ورود</th><th className="px-2 py-2 leading-4">قیمت<br />خروج بازار</th>
+                            <th className="px-2 py-2 leading-4">اهرم</th><th className="px-2 py-2 leading-4">مارجین</th>
+                            <th className="px-2 py-2 leading-4">حد ضرر<br />زیان خالص</th><th className="px-2 py-2 leading-4">TP1<br />سود خالص</th>
+                            <th className="px-2 py-2 leading-4">TP2<br />سود خالص</th><th className="px-2 py-2 leading-4">TP3<br />سود خالص</th>
+                            <th className="px-2 py-2 leading-4">سود/زیان<br />فعلی</th><th className="px-2 py-2 leading-4">عملیات</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -3938,14 +3945,17 @@ export function TradingBotPanel() {
                               <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
                               <td className="whitespace-nowrap px-3 py-3">{item.side === "long" ? "خرید" : "فروش"}</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
-                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</span><span className="mt-0.5 block text-[9px] text-slate-500">{item.live_mark_source === "best_bid" ? "قیمت خرید" : item.live_mark_source === "best_ask" ? "قیمت فروش" : item.live_mark_source === "last_trade_fallback" ? "آخرین معامله" : ""}</span></td>
+                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</span><span className="mt-0.5 block text-[9px] text-slate-500">{item.live_mark_source === "best_bid" ? "بهترین خرید بازار" : item.live_mark_source === "best_ask" ? "بهترین فروش بازار" : item.live_mark_source === "last_trade_fallback" ? "آخرین معامله · جایگزین" : ""}</span></td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</td>
-                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</td>
-                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">
-                                <span className={pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}>{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 4)} USDT</span>
+                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span>{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</span><span className={`mt-0.5 block ${pnlToneClass(item.level_estimates?.find((level) => level.kind === "stop_loss")?.net_pnl)}`}>{item.level_estimates?.find((level) => level.kind === "stop_loss") ? `${displayPnl(item.level_estimates.find((level) => level.kind === "stop_loss")!.net_pnl, 3)} · ${displayAmount(item.level_estimates.find((level) => level.kind === "stop_loss")!.pnl_pct, 2)}%` : "—"}</span></td>
+                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr">{item.level_estimates?.find((level) => level.kind === "take_profit" && level.index === 1) ? <><span>{displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 1)!.price, 6)}</span><span className="mt-0.5 block text-emerald-300">{displayPnl(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 1)!.net_pnl, 3)} · {displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 1)!.pnl_pct, 2)}%</span></> : "—"}</td>
+                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr">{item.level_estimates?.find((level) => level.kind === "take_profit" && level.index === 2) ? <><span>{displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 2)!.price, 6)}</span><span className="mt-0.5 block text-emerald-300">{displayPnl(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 2)!.net_pnl, 3)} · {displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 2)!.pnl_pct, 2)}%</span></> : "—"}</td>
+                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr">{item.level_estimates?.find((level) => level.kind === "take_profit" && level.index === 3) ? <><span>{displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 3)!.price, 6)}</span><span className="mt-0.5 block text-emerald-300">{displayPnl(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 3)!.net_pnl, 3)} · {displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 3)!.pnl_pct, 2)}%</span></> : "—"}</td>
+                              <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr">
+                                <span className={pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}>{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
+                                <span className="mt-0.5 block text-[9px] text-slate-400">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)}</span>
                               </td>
-                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.live_mark_at ? new Date(item.live_mark_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"}</td>
                               <td className="whitespace-nowrap px-3 py-3">
                                 <Button type="button" size="sm" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[10px]">
                                   {paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} بستن
@@ -3956,7 +3966,7 @@ export function TradingBotPanel() {
                         </tbody>
                       </table>
                     </div>
-                    <p className="text-[10px] leading-5 text-slate-500">سود/زیان زنده برآوردی است و فقط در صورت دریافت قیمت تازه نمایش داده می‌شود؛ مقدار ثبت‌شده در دفتر دمو مرجع حسابداری است.</p>
+                    <p className="text-[10px] leading-5 text-slate-500">قیمت خروج برای خرید بر اساس بهترین سفارش فروش و برای فروش بر اساس بهترین سفارش خرید محاسبه می‌شود. سود/زیان سطوح TP و SL سناریوی خروج کامل از موقعیت باقی‌مانده است؛ کارمزد و لغزش برآوردی‌اند و هزینه تمدید در آن لحاظ نشده است.</p>
                   </div>
                 )
               ) : displayedPaperPositions.length === 0 ? (
@@ -3964,7 +3974,7 @@ export function TradingBotPanel() {
                   در حال حاضر موقعیت باز دمو ندارید.
                 </p>
               ) : (
-                <div className="grid gap-3 lg:grid-cols-2">
+                <div className={paperPositionDisplayMode === "cards" ? "grid gap-3 lg:grid-cols-2" : "hidden"}>
                   {displayedPaperPositions.map((item) => (
                     <article key={item.id} className="min-w-0 rounded-xl border border-white/[0.08] bg-[#101d2a] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_5px_16px_rgba(0,0,0,0.12)] sm:p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
