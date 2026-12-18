@@ -13,6 +13,7 @@ from services.trading_bot_paper_persistence import create_paper_session
 from services.trading_bot_paper_entry import (
     PaperEntryError,
     create_confirmed_paper_entry,
+    validate_signal_entry_distance,
 )
 
 
@@ -781,3 +782,52 @@ def test_paper_entry_caps_configured_leverage_to_public_market_limit_without_acc
     assert result["requested_leverage"] == "10"
     assert result["leverage"] == "5"
     assert result["personal_limits_checked"] is False
+
+
+@pytest.mark.parametrize(
+    ("direction", "signal", "stop", "target", "execution"),
+    [
+        ("long", "100", "95", "105", "101.2"),
+        ("short", "100", "105", "95", "98.8"),
+    ],
+)
+def test_signal_entry_distance_accepts_execution_within_quarter_r(
+    direction, signal, stop, target, execution,
+):
+    result = validate_signal_entry_distance(
+        direction=direction,
+        signal_reference_price=signal,
+        execution_reference_price=execution,
+        stop_loss=stop,
+        first_take_profit=target,
+    )
+    assert Decimal(result["entry_drift_r"]) == Decimal("0.24")
+
+
+@pytest.mark.parametrize(
+    ("direction", "signal", "stop", "target", "execution"),
+    [
+        ("long", "100", "95", "105", "101.3"),
+        ("short", "100", "105", "95", "98.7"),
+    ],
+)
+def test_signal_entry_distance_rejects_execution_beyond_quarter_r(
+    direction, signal, stop, target, execution,
+):
+    with pytest.raises(PaperEntryError, match="paper_entry_price_drift_exceeded"):
+        validate_signal_entry_distance(
+            direction=direction,
+            signal_reference_price=signal,
+            execution_reference_price=execution,
+            stop_loss=stop,
+            first_take_profit=target,
+        )
+
+
+def test_signal_entry_distance_rejects_price_outside_signal_range():
+    with pytest.raises(PaperEntryError, match="paper_entry_price_outside_signal_range"):
+        validate_signal_entry_distance(
+            direction="long", signal_reference_price="100",
+            execution_reference_price="105.1", stop_loss="95",
+            first_take_profit="105",
+        )
