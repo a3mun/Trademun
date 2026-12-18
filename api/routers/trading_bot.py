@@ -1776,9 +1776,22 @@ def get_paper_positions(
             if gross_pnl_from_fills is not None and fill_data_complete else None
         )
         stored_realized = Decimal(str(row.realized_pnl))
+        try:
+            # The engine's realized_pnl includes any modeled renewal charges.
+            # Fill reconstruction intentionally excludes renewal charges, so
+            # normalize the stored value to the same accounting scope first.
+            renewal_fees_stored = Decimal(str(state.get("renewal_fees", "0")))
+            if not renewal_fees_stored.is_finite() or renewal_fees_stored < 0:
+                raise InvalidOperation
+            stored_realized_excluding_renewal = stored_realized + renewal_fees_stored
+        except (InvalidOperation, TypeError, ValueError):
+            stored_realized_excluding_renewal = None
         reconciliation_delta = (
-            recomputed_net_pnl - stored_realized
-            if recomputed_net_pnl is not None and stored_realized.is_finite() else None
+            recomputed_net_pnl - stored_realized_excluding_renewal
+            if recomputed_net_pnl is not None
+            and stored_realized_excluding_renewal is not None
+            and stored_realized_excluding_renewal.is_finite()
+            else None
         )
         reconciliation_status = (
             "insufficient_fill_data" if recomputed_net_pnl is None
@@ -1826,6 +1839,7 @@ def get_paper_positions(
             "fill_slippage_simulated": format(total_simulated_fill_slippage, "f"),
             "gross_pnl_recomputed_from_fills": format(gross_pnl_from_fills, "f") if gross_pnl_from_fills is not None else None,
             "net_pnl_recomputed_from_fills_excluding_renewal": format(recomputed_net_pnl, "f") if recomputed_net_pnl is not None else None,
+            "stored_realized_pnl_excluding_renewal": format(stored_realized_excluding_renewal, "f") if stored_realized_excluding_renewal is not None else None,
             "reconciliation_delta_vs_stored_realized_pnl": format(reconciliation_delta, "f") if reconciliation_delta is not None else None,
             "reconciliation_status": reconciliation_status,
             "fill_data_complete": fill_data_complete,
