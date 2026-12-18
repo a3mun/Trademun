@@ -2781,6 +2781,15 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="spot-coming-soon"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="spot-coming-soon"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="spot-coming-soon"] { display: none !important; }
+         /* Subtab rules are last so they override account-mode display rules above. */
+         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="main-settings"],
+         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="paper-engine"],
+         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="settings-save"],
+         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="advanced-settings"],
+         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="market-check"],
+         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="general"] [data-bot-section="preferences"] { display: none !important; }
+         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="account"] [data-bot-section="mode-selector"],
+         [data-trading-bot="true"][data-bot-view="settings"][data-bot-settings-subtab="account"] [data-bot-section="account"] { display: none !important; }
       `}</style>
 
       {activeBotView === "settings" && (
