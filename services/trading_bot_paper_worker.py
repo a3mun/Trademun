@@ -489,6 +489,7 @@ def process_nobitex_quote_exits(
                     reference_mid=snapshot.mid,
                     target_index=decision.target_index,
                     quantity_step=quantity_step,
+                    min_notional=min_notional,
                 )
                 saved = persist_paper_update(
                     db,
