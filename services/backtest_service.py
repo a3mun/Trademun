@@ -401,7 +401,7 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
             trend_wrong += 1
 
     trend_total = trend_correct + trend_wrong
-    trend_acc = (trend_correct / trend_total * 100) if trend_total > 0 else 0.0
+    trend_acc = (trend_correct / trend_total * 100) if trend_total > 0 else None
 
     return {
         "total": total,
