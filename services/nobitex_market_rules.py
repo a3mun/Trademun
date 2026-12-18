@@ -21,7 +21,7 @@ CACHE_TTL_SECONDS = 60
 # total position notional are rejected; 0.5 USDT is accepted. This is an
 # observed UI rule, not a published numeric API contract. It is independent
 # of leverage: collateral is approximately notional / leverage.
-MARGIN_MIN_ORDER_NOTIONAL_USDT = Decimal("0.5")
+USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT = Decimal("0.5")
 
 # Nobitex margin position-close documentation specifies up to 10 decimal places
 # for final liability settlement; this is distinct from spot amountPrecisions.
