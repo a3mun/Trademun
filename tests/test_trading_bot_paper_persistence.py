@@ -86,6 +86,37 @@ def test_paper_session_and_position_are_persisted_for_owner_only(paper_db):
     assert Decimal(event_payload["stop_loss"]) >= Decimal("100")
 
 
+def test_ambiguous_intrabar_event_keeps_position_open_and_records_uncertainty(paper_db):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="95",
+        take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
+        fee_rate=".001",
+    )
+    update = update_paper_position(
+        original, candle_high="106", candle_low="94", mark_price="100",
+        fee_rate=".001",
+    )
+    assert update.ambiguous_intrabar is True
+    assert update.fills == ()
+    result = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=update,
+        event_key="ambiguous-intrabar-event",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+
+    row = paper_db.get(TradingBotPaperPosition, result["position_id"])
+    event = paper_db.get(TradingBotPaperEvent, result["event_id"])
+    payload = json.loads(event.payload_json)
+    assert row.status == "open"
+    assert Decimal(json.loads(row.state_json)["remaining_quantity"]) == Decimal("1")
+    assert payload["ambiguous_intrabar"] is True
+    assert payload["closed"] is False
+    assert payload["fill_count"] == 0
+    assert payload["fills"] == []
+
+
 def test_persisted_unrealized_pnl_deducts_estimated_exit_slippage(paper_db):
     paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
     original, entry_fill = open_paper_position(
