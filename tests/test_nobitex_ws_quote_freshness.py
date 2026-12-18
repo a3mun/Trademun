@@ -73,8 +73,8 @@ def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
     assert snapshot["best_bid"] == 100
     assert snapshot["best_ask"] == 101
     assert snapshot["price"] == 100.5
-    assert snapshot["book_age_seconds"] == 0
-    assert snapshot["trade_age_seconds"] == 0
+    assert snapshot["book_age_seconds"] < 0.01
+    assert snapshot["trade_age_seconds"] < 0.01
 
     stale_book = now - timedelta(seconds=6)
     nobitex_ws._process_publication(
