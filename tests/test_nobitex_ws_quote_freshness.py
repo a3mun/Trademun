@@ -31,7 +31,7 @@ def isolate_quote_cache():
 
 def test_nobitex_quote_uses_fresh_websocket_last_trade():
     now = datetime.now(timezone.utc)
-    snapshot = {"price": 100.5, "observed_at": now.isoformat(), "timestamp_source": "exchange_last_update"}
+    snapshot = {"price": 100.5, "observed_at": now.isoformat(), "timestamp_source": "exchange_trade_time", "price_timestamp_source": "exchange_trade_time"}
     with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
         "core.nobitex_ws.get_nobitex_stats", return_value={"dayChange": "1.2"}
     ), patch("services.data_service.fetch_quote_by_source") as rest:
@@ -46,7 +46,7 @@ def test_nobitex_quote_uses_fresh_websocket_last_trade():
 
 def test_nobitex_quote_rejects_stale_websocket_and_uses_rest():
     stale = datetime.now(timezone.utc) - timedelta(seconds=6)
-    snapshot = {"price": 100.5, "observed_at": stale.isoformat(), "timestamp_source": "exchange_last_update"}
+    snapshot = {"price": 100.5, "observed_at": stale.isoformat(), "timestamp_source": "exchange_trade_time", "price_timestamp_source": "exchange_trade_time"}
     rest_quote = {"ticker": "BTC-USD", "price": 101.0, "source": "nobitex"}
     with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
         "core.nobitex_ws.get_nobitex_stats", return_value={}
@@ -59,7 +59,7 @@ def test_nobitex_quote_rejects_stale_websocket_and_uses_rest():
 
 def test_nobitex_quote_rejects_future_websocket_timestamp_and_uses_rest():
     future = datetime.now(timezone.utc) + timedelta(seconds=2)
-    snapshot = {"price": 100.5, "observed_at": future.isoformat(), "timestamp_source": "exchange_last_update"}
+    snapshot = {"price": 100.5, "observed_at": future.isoformat(), "timestamp_source": "exchange_trade_time", "price_timestamp_source": "exchange_trade_time"}
     rest_quote = {"ticker": "BTC-USD", "price": 101.0, "source": "nobitex"}
     with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
         "core.nobitex_ws.get_nobitex_stats", return_value={}
@@ -83,16 +83,15 @@ def test_nobitex_ws_snapshot_contains_normalized_best_bid_and_ask():
         "public:orderbook-BTCUSDT",
         {
             "lastTradePrice": "100.5",
-            "bids": [["101", "1"], ["102", "1"]],
-            "asks": [["99", "1"], ["100", "1"]],
+            "bids": [["100", "1"], ["99", "1"]],
+            "asks": [["101", "1"], ["102", "1"]],
         },
     )
     snapshot = nobitex_ws.get_nobitex_price_snapshot(ticker)
 
     assert snapshot is not None
-    assert snapshot["price"] == 100.5
-    # Nobitex's WS orderbook labels can be reversed; normalization restores
-    # the executable best bid below the best ask.
+    # Orderbook lastTradePrice is not a trade event and must not refresh trade age.
+    assert snapshot["price"] is None
     assert snapshot["best_bid"] == 100.0
     assert snapshot["best_ask"] == 101.0
     assert snapshot["mid"] == 100.5
@@ -118,9 +117,40 @@ def test_nobitex_ws_irt_best_quotes_are_converted_from_rial_to_toman():
     snapshot = nobitex_ws.get_nobitex_price_snapshot(ticker)
 
     assert snapshot is not None
-    assert snapshot["price"] == 10050.0
+    assert snapshot["price"] is None
     assert snapshot["best_bid"] == 10000.0
     assert snapshot["best_ask"] == 10100.0
+
+
+def test_nobitex_ws_trade_channel_uses_actual_exchange_trade_timestamp():
+    from core import nobitex_ws
+
+    ticker = "BTC-USD"
+    trade_time = datetime.now(timezone.utc) - timedelta(seconds=2)
+    nobitex_ws._process_publication(
+        "public:trades-BTCUSDT",
+        {"price": "100.5", "time": int(trade_time.timestamp() * 1000), "type": "buy", "volume": "0.1"},
+    )
+    snapshot = nobitex_ws.get_nobitex_price_snapshot(ticker)
+
+    assert snapshot is not None
+    assert snapshot["price"] == 100.5
+    assert snapshot["price_timestamp_source"] == "exchange_trade_time"
+    observed = datetime.fromisoformat(snapshot["price_observed_at"])
+    assert abs((observed - trade_time).total_seconds()) < 0.01
+
+
+def test_nobitex_ws_irt_trade_price_is_converted_to_toman():
+    from core import nobitex_ws
+
+    nobitex_ws._process_publication(
+        "public:trades-BTCIRT",
+        {"price": "100500", "time": int(datetime.now(timezone.utc).timestamp() * 1000), "type": "buy", "volume": "0.1"},
+    )
+    snapshot = nobitex_ws.get_nobitex_price_snapshot("BTC-IRT")
+    assert snapshot is not None
+    assert snapshot["price"] == 10050.0
+    assert snapshot["price_timestamp_source"] == "exchange_trade_time"
 
 
 def test_nobitex_ws_uses_exchange_last_update_not_receipt_time():
@@ -147,9 +177,10 @@ def test_nobitex_ws_uses_exchange_last_update_not_receipt_time():
     snapshot = nobitex_ws.get_nobitex_price_snapshot(ticker)
 
     assert snapshot is not None
-    observed_at = datetime.fromisoformat(snapshot["observed_at"])
+    assert snapshot["price"] is None
+    observed_at = datetime.fromisoformat(snapshot["book_observed_at"])
     assert abs((observed_at - exchange_time).total_seconds()) < 0.01
-    assert snapshot["timestamp_source"] == "exchange_last_update"
+    assert snapshot["book_timestamp_source"] == "exchange_last_update"
 
 
 def test_nobitex_quote_rejects_receipt_time_without_exchange_timestamp():
@@ -169,6 +200,10 @@ def test_nobitex_ws_keeps_last_trade_but_rejects_crossed_orderbook():
     from core import nobitex_ws
 
     nobitex_ws._process_publication(
+        "public:trades-BTCUSDT",
+        {"price": "100.5", "time": int(datetime.now(timezone.utc).timestamp() * 1000), "type": "buy", "volume": "0.1"},
+    )
+    nobitex_ws._process_publication(
         "public:orderbook-BTCUSDT",
         {
             "lastTradePrice": "100.5",
@@ -180,6 +215,7 @@ def test_nobitex_ws_keeps_last_trade_but_rejects_crossed_orderbook():
 
     assert snapshot is not None
     assert snapshot["price"] == 100.5
+    assert snapshot["price_timestamp_source"] == "exchange_trade_time"
     assert snapshot["best_bid"] is None
     assert snapshot["best_ask"] is None
 
@@ -214,13 +250,8 @@ def test_new_book_publication_does_not_refresh_an_older_last_trade():
     channel = "public:orderbook-BTCUSDT"
 
     nobitex_ws._process_publication(
-        channel,
-        {
-            "lastTradePrice": "100.5",
-            "lastUpdate": int(old_trade_time.timestamp() * 1000),
-            "bids": [["100", "1"]],
-            "asks": [["101", "1"]],
-        },
+        "public:trades-BTCUSDT",
+        {"price": "100.5", "time": int(old_trade_time.timestamp() * 1000), "type": "buy", "volume": "0.1"},
     )
     nobitex_ws._process_publication(
         channel,
@@ -234,7 +265,7 @@ def test_new_book_publication_does_not_refresh_an_older_last_trade():
     snapshot = nobitex_ws.get_nobitex_price_snapshot(ticker)
     assert snapshot is not None
     assert snapshot["price"] == 100.5
-    assert snapshot["price_timestamp_source"] == "exchange_last_update"
+    assert snapshot["price_timestamp_source"] == "exchange_trade_time"
     price_time = datetime.fromisoformat(snapshot["price_observed_at"])
     book_time = datetime.fromisoformat(snapshot["book_observed_at"])
     assert price_time < book_time
@@ -256,7 +287,7 @@ def test_fresh_orderbook_does_not_make_old_last_trade_look_fresh():
         "observed_at": now.isoformat(),
         "timestamp_source": "exchange_last_update",
         "price_observed_at": stale_price_time.isoformat(),
-        "price_timestamp_source": "exchange_last_update",
+        "price_timestamp_source": "exchange_trade_time",
         "book_observed_at": now.isoformat(),
         "book_timestamp_source": "exchange_last_update",
         "best_bid": 100.4,
