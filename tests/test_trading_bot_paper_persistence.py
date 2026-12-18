@@ -656,3 +656,56 @@ def test_position_cost_snapshot_cannot_be_replaced_after_entry(paper_db):
             position_id=created["position_id"],
             cost_profile_snapshot=changed,
         )
+
+
+def test_quote_update_persists_without_advancing_candle_watermark(paper_db):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="95",
+        take_profits=[("110", "1")], fee_rate=".001",
+    )
+    initial_update = update_paper_position(
+        original, candle_high="101", candle_low="99", mark_price="100",
+        fee_rate=".001",
+    )
+    candle_at = datetime(2026, 12, 18, 10, tzinfo=timezone.utc)
+    created = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=initial_update,
+        event_key="quote-watermark-entry",
+        candle_timestamp=candle_at,
+    )
+    row = paper_db.get(TradingBotPaperPosition, created["position_id"])
+    quote_at = datetime(2026, 12, 18, 10, 0, 2, tzinfo=timezone.utc)
+    result = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=initial_update.position, update=initial_update,
+        event_key="quote-watermark-update",
+        candle_timestamp=quote_at,
+        position_id=created["position_id"],
+        expected_updated_at=row.updated_at,
+        update_source="quote",
+    )
+    row = paper_db.get(TradingBotPaperPosition, created["position_id"])
+    state = json.loads(row.state_json)
+    event = paper_db.get(TradingBotPaperEvent, result["event_id"])
+    payload = json.loads(event.payload_json)
+    assert result["processed"] is True
+    assert state["last_candle_closed_at"] == candle_at.isoformat()
+    assert state["last_quote_exit_at"] == quote_at.isoformat()
+    assert event.event_type == "quote_exit"
+    assert payload["quote_timestamp"] == quote_at.isoformat()
+    assert "candle_timestamp" not in payload
+
+
+def test_quote_update_requires_existing_position(paper_db):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, _, update = make_update()
+    with pytest.raises(PaperPersistenceError, match="quote_update_requires_existing_position"):
+        persist_paper_update(
+            paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+            position=update.position, update=update,
+            event_key="quote-without-position",
+            candle_timestamp=datetime(2026, 12, 18, 10, tzinfo=timezone.utc),
+            update_source="quote",
+        )
