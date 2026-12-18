@@ -377,7 +377,12 @@ def update_paper_position(
         risk_profile=position.risk_profile,
         move_stop_to_breakeven_after_tp1=position.move_stop_to_breakeven_after_tp1,
         breakeven_activated=breakeven_activated,
-        stop_triggered=position.stop_triggered or (reason == "stop_loss" and remaining > ZERO),
+        # A candle that crossed the stop but also touched a target is
+        # ambiguous; conservatively latch the stop obligation for the next
+        # exchange quote rather than guessing which intrabar event came first.
+        stop_triggered=(
+            position.stop_triggered or (not force_close and stop_hit and remaining > ZERO)
+        ),
     )
     unrealized = _gross(updated, mark, remaining)
     estimated_exit_price = mark * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
