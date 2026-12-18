@@ -5,6 +5,7 @@ All PnL figures come from simulated positions, never exchange balances or signal
 from __future__ import annotations
 
 from datetime import datetime
+import json
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable
 
@@ -50,6 +51,27 @@ def build_paper_performance_report(
     pnls: list[Decimal] = []
     reconstructed_count = 0
     unresolved_count = 0
+    renewal_fees_total = Decimal("0")
+    renewal_scope_complete = True
+    for position in rows:
+        try:
+            raw_state = getattr(position, "state_json", None)
+            if raw_state:
+                state = json.loads(raw_state)
+                if not isinstance(state, dict) or "renewal_fees" not in state:
+                    raise ValueError("renewal_fee_scope_unknown")
+                renewal_fee = Decimal(str(state["renewal_fees"]))
+            elif getattr(position, "id", None) is None:
+                # Compatibility for synthetic/legacy rows without persisted identity.
+                renewal_fee = Decimal("0")
+            else:
+                raise ValueError("renewal_fee_scope_unknown")
+            if not renewal_fee.is_finite() or renewal_fee < 0:
+                raise InvalidOperation
+            renewal_fees_total += renewal_fee
+        except (TypeError, ValueError, InvalidOperation, json.JSONDecodeError):
+            renewal_scope_complete = False
+
     for position in closed:
         position_fills = fills_by_position.get(getattr(position, "id", None), [])
         entry_qty = Decimal("0")
@@ -117,7 +139,8 @@ def build_paper_performance_report(
     )
     sample_complete = len(rows) < 5000 and len(fill_rows) < 20000
     drawdown_available = (
-        unresolved_count == 0 and sample_complete and period_start_equity.is_finite()
+        unresolved_count == 0 and sample_complete and renewal_scope_complete
+        and renewal_fees_total == 0 and period_start_equity.is_finite()
         and period_start_equity > 0
     )
     max_drawdown = Decimal("0") if drawdown_available else None
@@ -155,6 +178,8 @@ def build_paper_performance_report(
         "max_drawdown_pct": str(max_drawdown_pct.quantize(Decimal("0.01"))) if max_drawdown_pct is not None else None,
         "drawdown_available": drawdown_available,
         "period_start_equity": str(period_start_equity) if drawdown_available else None,
+        "renewal_fees_detected": str(renewal_fees_total) if renewal_scope_complete else None,
+        "renewal_fee_scope_complete": renewal_scope_complete,
         "initial_equity": str(_decimal(initial_equity)),
         "current_equity": str(_decimal(current_equity)),
         "realized_pnl": str(net_closed),
@@ -168,7 +193,7 @@ def build_paper_performance_report(
             "Closed positions without complete entry and exit fill data are excluded from win/loss metrics.",
             "Metrics describe persisted paper positions only.",
             "Drawdown is calculated only when every closed position has complete fills and the sample is not truncated; it is not an intratrade equity curve.",
-            "When closed-trade fills are incomplete, drawdown is withheld instead of mixing stored and reconstructed accounting values.",
+            "When closed-trade fills are incomplete, the sample is truncated, or renewal charges are present or unknown, drawdown is withheld instead of mixing accounting scopes.",
             "Profit factor is unavailable until at least one losing closed trade exists.",
             "Paper results are not verified signal statistics or real trading performance.",
         ],
