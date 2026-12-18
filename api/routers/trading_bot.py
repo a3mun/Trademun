@@ -294,6 +294,19 @@ def get_connection_status(
     return {"ok": True, "connection": credential_status(row)}
 
 
+@router.get("/market-calendar")
+def get_trading_bot_market_calendar(user: User = Depends(get_current_user)):
+    """Return reference-market closures for gold-backed symbols and 24/7 crypto."""
+    from services.trading_bot_market_calendar import (
+        get_market_calendar_status as build_market_calendar_status,
+    )
+
+    return {
+        "ok": True,
+        **build_market_calendar_status(["XAUTUSDT", "PAXGUSDT", "BTCUSDT"]),
+    }
+
+
 @router.get("/main/settings")
 def get_main_trading_settings(
     user: User = Depends(get_current_user),
