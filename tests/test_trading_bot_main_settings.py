@@ -85,11 +85,11 @@ def test_main_settings_fail_closed(updates, error):
         normalize({**BASE, **updates})
 
 
-def test_main_risk_can_exceed_two_percent_when_daily_risk_budget_allows_it():
-    result = normalize({**BASE, "risk_per_trade_pct": "5", "max_concurrent_positions": 2, "max_daily_loss_pct": "10"})
-    assert result["risk_per_trade_pct"] == "5"
+def test_main_risk_per_trade_matches_demo_ceiling():
+    result = normalize({**BASE, "risk_per_trade_pct": "2", "max_concurrent_positions": 2, "max_daily_loss_pct": "4"})
+    assert result["risk_per_trade_pct"] == "2"
     with pytest.raises(MainTradingSettingsError, match="main_risk_per_trade_out_of_range"):
-        normalize({**BASE, "risk_per_trade_pct": "10.1", "max_daily_loss_pct": "10", "max_concurrent_positions": 1})
+        normalize({**BASE, "risk_per_trade_pct": "2.1", "max_daily_loss_pct": "10", "max_concurrent_positions": 1})
 
 
 def test_account_limits_are_uniform_for_all_roles():
