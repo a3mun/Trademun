@@ -1618,3 +1618,15 @@ def test_leverage_request_schemas_accept_half_steps_and_reject_quarter_steps():
             market_symbol="BTCUSDT", timeframe="۱۵ دقیقه", leverage=2.25,
             idempotency_key="api-quarter-step-01",
         )
+
+def test_main_settings_schema_accepts_half_step_leverage():
+    from pydantic import ValidationError
+
+    base = {
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "max_leverage": 2.5,
+    }
+    assert trading_bot.MainTradingSettingsRequest(**base).max_leverage == Decimal("2.5")
+    with pytest.raises(ValidationError):
+        trading_bot.MainTradingSettingsRequest(**{**base, "max_leverage": 2.25})
