@@ -1025,6 +1025,16 @@ export function TradingBotPanel() {
     || paperRiskDraft.risk_disclaimer_accepted !== paperRiskSettings.risk_disclaimer_accepted
     || paperRiskDraft.move_stop_to_breakeven_after_tp1 !== paperRiskSettings.move_stop_to_breakeven_after_tp1;
 
+  const paperExecutionCostsSaved = !!paperExecutionCosts
+    && paperExecutionCostDraft.fee_pct === (Number(paperExecutionCosts.fee_rate) * 100).toString()
+    && paperExecutionCostDraft.exit_slippage_pct === (Number(paperExecutionCosts.exit_slippage_rate) * 100).toString();
+  const paperAutoEntryPrerequisites = [
+    { key: "risk", label: "تنظیمات ریسک", ready: paperRiskSettingsPersisted && !!paperRiskSettings && !paperRiskDraftDirty },
+    { key: "costs", label: "فرض هزینه‌ها", ready: paperExecutionCostsSaved },
+    { key: "kill", label: "کلید توقف", ready: !!paperDailyRisk && paperDailyRisk.paper_kill_switch_active !== true },
+    { key: "workers", label: "سرویس‌های سرور", ready: paperDailyRisk?.paper_position_worker_enabled === true && paperDailyRisk?.paper_auto_entry_worker_enabled === true },
+  ];
+
   const token = getToken();
   // Stable identity prevents callback/effect churn and repeated API requests.
   const authHeaders = useMemo(
@@ -1374,9 +1384,18 @@ export function TradingBotPanel() {
       setConfirmation({ title: active ? "فعال‌سازی ورود خودکار دمو" : "غیرفعال‌سازی ورود خودکار", description: active ? "در صورت فعال بودن تنظیمات لازم در سرور، ربات می‌تواند فرصت‌های معتبر را بدون تأیید جداگانه هر موقعیت در حساب دمو ثبت کند. این گزینه هیچ سفارش واقعی ارسال نمی‌کند و همچنان محدودیت‌های ریسک اعمال می‌شوند." : "ورودهای خودکار جدید غیرفعال می‌شوند؛ مدیریت معاملات دمو باز ادامه دارد.", confirmLabel: active ? "فعال‌سازی ورود خودکار" : "غیرفعال‌سازی", onConfirm: async () => { setConfirmation(null); await setPaperAutoEntry(active, true); } });
       return;
     }
-    if (active && (!paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active)) {
-      setError("برای فعال‌سازی، تنظیمات ریسک و هزینه باید ذخیره شده باشند و کلید توقف خاموش باشد. وضعیت Workerها از سرور بررسی می‌شود.");
-      return;
+    if (active) {
+      const missing = paperAutoEntryPrerequisites.filter((item) => !item.ready).map((item) => item.key);
+      if (missing.length) {
+        const guidance: Record<string, string> = {
+          risk: "تنظیمات ریسک را ذخیره کن",
+          costs: "فرض کارمزد و لغزش را ذخیره کن",
+          kill: paperDailyRisk ? "کلید توقف ورودهای جدید را خاموش کن" : "وضعیت حساب را تازه‌سازی کن",
+          workers: "سرویس‌های ورود خودکار و مدیریت موقعیت باید توسط مدیر سرور فعال باشند",
+        };
+        setError(`ورود خودکار هنوز آماده نیست: ${missing.map((key) => guidance[key]).join("؛ ")}.`);
+        return;
+      }
     }
     setPaperAutoEntrySaving(true);
     try {
@@ -2805,9 +2824,9 @@ export function TradingBotPanel() {
             </div>
             <label className="text-xs text-slate-400">حداکثر زیان هر معامله (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value.replace(/^0+(?=\d)/, ""), max_daily_loss_pct: Number.isFinite(Number(e.target.value) * Number(v.max_concurrent_positions)) && Number(e.target.value) * Number(v.max_concurrent_positions) <= 10 ? String(Math.max(Number(v.max_daily_loss_pct) || 0, Number(e.target.value) * Number(v.max_concurrent_positions))) : v.max_daily_loss_pct}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/><span className="mt-1 block text-[10px] leading-5 text-slate-500">بین 0.1 تا 2 درصد؛ مطابق تنظیمات دمو. مجموع ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود. این عدد درصد سرمایه در معرض زیان تا حد ضرر است، نه درصد مارجین.</span></label>
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => { if (!v) return v; const minimum=Number(v.risk_per_trade_pct)*Number(v.max_concurrent_positions); const entered=Number(e.target.value); return {...v, max_daily_loss_pct:Number.isFinite(entered) && Number.isFinite(minimum) ? String(Math.max(entered, minimum)) : e.target.value}; })} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <div className="rounded-lg border border-white/[0.07] bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-300"><div className="flex flex-wrap justify-between gap-2"><span>ریسک تجمیعی موقعیت‌های باز</span><b className="font-mono text-white" dir="ltr">{Number.isFinite(mainAggregateRiskPct) ? `${mainAggregateRiskPct.toFixed(2)}%` : "—"}</b></div><div className="mt-1 flex flex-wrap justify-between gap-2"><span>سقف زیان روزانه</span><b className="font-mono text-white" dir="ltr">{mainSettingsDraft.max_daily_loss_pct}%</b></div><p className="mt-1 text-slate-400">با تغییر ریسک هر معامله یا تعداد موقعیت‌ها، حد روزانه برای پوشش ریسک تجمیعی به‌روزرسانی می‌شود. سقف مجاز روزانه 10٪ است.</p></div>
-            <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز هم‌زمان<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:raw === "" ? "" : Number(raw), max_daily_loss_pct: Number.isFinite(Number(v.risk_per_trade_pct) * Number(raw)) && Number(v.risk_per_trade_pct) * Number(raw) <= 10 ? String(Math.max(Number(v.max_daily_loss_pct) || 0, Number(v.risk_per_trade_pct) * Number(raw))) : v.max_daily_loss_pct}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر ورود جدید در روز (بستن معامله محاسبه نمی‌شود)<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_daily_trades)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_daily_trades:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <div className="rounded-lg border border-sky-400/15 bg-sky-400/[0.035] p-3 text-[11px] leading-5 text-slate-300"><p className="font-semibold text-slate-100">ارتباط محدودیت‌های ریسک</p><p className="mt-1 text-slate-400">ریسک هر معامله × تعداد معاملات هم‌زمان = حداقل سقف زیان روزانه</p><div className="mt-2 grid grid-cols-2 gap-2"><div><span className="block text-slate-500">حداقل زیان روزانه لازم</span><b className="font-mono text-white" dir="ltr">{Number.isFinite(mainAggregateRiskPct) ? `${mainAggregateRiskPct.toFixed(2)}%` : "—"}</b></div><div><span className="block text-slate-500">سقف انتخابی شما</span><b className="font-mono text-white" dir="ltr">{mainSettingsDraft.max_daily_loss_pct}%</b></div></div><p className="mt-1 text-slate-400">مثال: 1٪ × 2 موقعیت = حداقل 2٪. با تغییر تعداد یا ریسک هر معامله، حداقل لازم به‌روز می‌شود؛ سقف مجاز 10٪ است.</p></div>
+            <label className="text-xs text-slate-400">حداکثر معاملات باز هم‌زمان<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:raw === "" ? "" : Number(raw), max_daily_loss_pct: Number.isFinite(Number(v.risk_per_trade_pct) * Number(raw)) && Number(v.risk_per_trade_pct) * Number(raw) <= 10 ? String(Math.max(Number(v.max_daily_loss_pct) || 0, Number(v.risk_per_trade_pct) * Number(raw))) : v.max_daily_loss_pct}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر ورود در روز (معامله بسته‌شده از سهمیه کم نمی‌کند)<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_daily_trades)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_daily_trades:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
               <div><p className="text-xs font-bold text-slate-200">برآورد هزینه معاملات اصلی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">پیش‌فرض کارمزد 0.13٪ برای هر سمت و لغزش خروج 0.05٪ است؛ این مقادیر برای محاسبه برآوردها هستند و نرخ قطعی صرافی محسوب نمی‌شوند.</p></div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -3464,7 +3483,7 @@ export function TradingBotPanel() {
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-lg border border-sky-400/30 bg-sky-400/10 px-2 py-1.5 text-[10px] font-bold text-sky-200">حالت نیمه‌خودکار · تأیید هر ورود</span>
-                      <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving || !paperRiskSettings || paperRiskDraftDirty || !paperExecutionCosts || paperDailyRisk?.paper_kill_switch_active} className="h-9 border border-emerald-300/40 bg-emerald-500 px-3 text-[11px] font-black text-[#04140d] shadow-[0_3px_12px_rgba(16,185,129,.18)] hover:bg-emerald-400 disabled:border-white/10 disabled:bg-white/10 disabled:text-slate-500">فعال‌سازی معاملات خودکار</Button>
+                      <Button type="button" onClick={() => void setPaperAutoEntry(true)} disabled={paperAutoEntrySaving} className="h-9 border border-emerald-300/40 bg-emerald-500 px-3 text-[11px] font-black text-[#04140d] shadow-[0_3px_12px_rgba(16,185,129,.18)] hover:bg-emerald-400 disabled:border-white/10 disabled:bg-white/10 disabled:text-slate-500">فعال‌سازی ورود خودکار دمو</Button>
                     </div>
                   )}
                 </div>
@@ -3472,6 +3491,15 @@ export function TradingBotPanel() {
                   <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_position_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>مدیریت موقعیت: {paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</span>
                   <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>ورود خودکار: {paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</span>
                 </div>
+                {!paperDailyRisk?.paper_auto_entry_enabled && (
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]" aria-live="polite">
+                    {paperAutoEntryPrerequisites.map((item) => (
+                      <span key={item.key} className={`rounded-md px-2 py-1 ${item.ready ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>
+                        {item.label}: {item.ready ? "آماده" : "نیازمند اقدام"}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {paperRiskDraft.risk_profile === "high_leverage" && (
                   <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100">
                     <input type="checkbox" checked={paperRiskDraft.risk_acknowledged} onChange={(event) => setPaperRiskDraft((current) => ({ ...current, risk_acknowledged: event.target.checked }))} className="mt-1 h-4 w-4 shrink-0 accent-amber-400" />
@@ -3512,7 +3540,7 @@ export function TradingBotPanel() {
                   </div>
                   <label className="text-[11px] text-slate-400">حداکثر زیان هر معامله (% سرمایه)<Input value={paperRiskDraft.risk_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_per_trade_pct: e.target.value, max_daily_loss_pct: Number.isFinite(Number(e.target.value) * Number(v.max_concurrent_positions)) && Number(e.target.value) * Number(v.max_concurrent_positions) <= 10 ? String(Math.max(Number(v.max_daily_loss_pct) || 0, Number(e.target.value) * Number(v.max_concurrent_positions))) : v.max_daily_loss_pct }))} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
                   <label className="text-[11px] text-slate-400">حداکثر زیان روزانه (%)<Input value={paperRiskDraft.max_daily_loss_pct} onChange={(e) => setPaperRiskDraft((v) => { const minimum=Number(v.risk_per_trade_pct)*Number(v.max_concurrent_positions); const entered=Number(e.target.value); return {...v, max_daily_loss_pct:Number.isFinite(entered) && Number.isFinite(minimum) ? String(Math.max(entered, minimum)) : e.target.value}; })} inputMode="decimal" dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /></label>
-                  <div className="rounded-lg border border-white/[0.07] bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-300 sm:col-span-2"><div className="flex flex-wrap justify-between gap-2"><span>ریسک تجمیعی موقعیت‌های باز</span><b className="font-mono text-white" dir="ltr">{Number.isFinite(paperAggregateRiskPct) ? `${paperAggregateRiskPct.toFixed(2)}%` : "—"}</b></div><div className="mt-1 flex flex-wrap justify-between gap-2"><span>سقف زیان روزانه</span><b className="font-mono text-white" dir="ltr">{paperRiskDraft.max_daily_loss_pct}%</b></div><p className="mt-1 text-slate-400">تغییر ریسک هر معامله یا تعداد موقعیت‌ها، حد روزانه را برای پوشش ریسک تجمیعی به‌روزرسانی می‌کند. سقف روزانه 10٪ است؛ اگر ریسک تجمیعی بیشتر شود، باید ریسک هر معامله یا تعداد موقعیت‌ها کاهش یابد.</p></div>
+                  <div className="rounded-lg border border-sky-400/15 bg-sky-400/[0.035] p-3 text-[11px] leading-5 text-slate-300 sm:col-span-2"><p className="font-semibold text-slate-100">این 3 عدد به هم وابسته‌اند</p><p className="mt-1 text-slate-400">ریسک هر معامله × تعداد معاملات هم‌زمان = حداقل سقف زیان روزانه</p><div className="mt-2 grid grid-cols-2 gap-2"><div><span className="block text-slate-500">حداقل زیان روزانه لازم</span><b className="font-mono text-white" dir="ltr">{Number.isFinite(paperAggregateRiskPct) ? `${paperAggregateRiskPct.toFixed(2)}%` : "—"}</b></div><div><span className="block text-slate-500">سقف انتخابی شما</span><b className="font-mono text-white" dir="ltr">{paperRiskDraft.max_daily_loss_pct}%</b></div></div><p className="mt-1 text-slate-400">مثال: 1٪ ریسک × 2 موقعیت = حداقل 2٪ سقف روزانه. با تغییر هرکدام، حداقل لازم خودکار به‌روز می‌شود؛ حداکثر مجاز 10٪ است.</p></div>
                   <label className="text-[11px] text-slate-400">حداکثر موقعیت‌های باز هم‌زمان<Input type="text" inputMode="numeric" value={String(paperRiskDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setPaperRiskDraft((v) => ({ ...v, max_concurrent_positions: raw === "" ? "" : Number(raw), max_daily_loss_pct: Number.isFinite(Number(v.risk_per_trade_pct) * Number(raw)) && Number(v.risk_per_trade_pct) * Number(raw) <= 10 ? String(Math.max(Number(v.max_daily_loss_pct) || 0, Number(v.risk_per_trade_pct) * Number(raw))) : v.max_daily_loss_pct })); }} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[10px] leading-5 text-slate-500">اگر مقدار 2 باشد، موقعیت سوم تا زمان بستن یکی از دو موقعیت یا افزایش این سقف ثبت نمی‌شود. مقدار مجاز برای این حساب: 1 تا {paperMaxConcurrentPositionsLimit}.</span></label>
                   <label className="text-[11px] text-slate-400">حداکثر ورود جدید در روز (بستن معامله محاسبه نمی‌شود)<Input type="text" inputMode="numeric" value={String(paperRiskDraft.max_daily_trades)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setPaperRiskDraft((v) => ({ ...v, max_daily_trades: raw === "" ? "" : Number(raw) })); }} dir="ltr" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" /><span className="mt-1 block text-[10px] leading-5 text-slate-500">سقف مجاز این حساب: {paperMaxDailyTradesLimit} ورود جدید در روز؛ بستن معامله در این شمارش نیست.</span></label>
                 </div>
