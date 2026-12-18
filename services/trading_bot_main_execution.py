@@ -84,9 +84,6 @@ def build_main_tp_oco_plan(
         not on_step(target, price_increment) for target in targets
     ):
         raise MainExecutionPlanError("main_oco_price_step_invalid")
-    if not on_step(available, amount_increment):
-        raise MainExecutionPlanError("main_position_liability_precision_untradeable")
-
     if normalized_side == "long":
         if not (targets[0] > current and targets[1] > targets[0] and targets[2] > targets[1] > current):
             raise MainExecutionPlanError("main_long_take_profit_order_invalid")
@@ -118,8 +115,13 @@ def build_main_tp_oco_plan(
 
     result = []
     for index, (target, fraction, amount) in enumerate(zip(targets, TP_FRACTIONS, amounts), start=1):
-        if amount * target < minimum:
+        # TP3 is submitted last, after TP1/TP2 reserve 80%; it is then the
+        # complete remaining liability and qualifies for Nobitex final-settlement
+        # minimum-size exception. TP1 and TP2 must each meet the normal minimum.
+        if index < 3 and amount * target < minimum:
             raise MainExecutionPlanError(f"main_tp{index}_below_exchange_minimum")
+        if index == 3 and -amount.as_tuple().exponent > 10:
+            raise MainExecutionPlanError("main_tp3_final_amount_precision_exceeded")
         # OCO's limit target and stop trigger must bracket the current market.
         if normalized_side == "long" and not target > current > stop > stop_limit:
             raise MainExecutionPlanError("main_long_oco_price_condition_invalid")
@@ -129,6 +131,7 @@ def build_main_tp_oco_plan(
             "target_index": str(index),
             "fraction": format(fraction, "f"),
             "amount": format(amount, "f"),
+            "is_final_remainder": "true" if index == 3 else "false",
             "price": format(target, "f"),
             "stopPrice": format(stop, "f"),
             "stopLimitPrice": format(stop_limit, "f"),
