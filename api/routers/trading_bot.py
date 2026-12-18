@@ -1917,6 +1917,24 @@ def get_paper_positions(
         duration_seconds = max(0, int((closed_at_utc - opened_at_utc).total_seconds())) if opened_at_utc else None
         duration_hours = (Decimal(duration_seconds) / Decimal("3600")) if duration_seconds is not None else None
         renewal_periods_elapsed = int(duration_seconds // (8 * 3600)) if duration_seconds is not None else None
+        try:
+            entry_reference = Decimal(str(state.get("entry_price")))
+            initial_quantity = Decimal(str(state.get("quantity")))
+            remaining_quantity_for_notional = Decimal(str(state.get("remaining_quantity")))
+            current_exit_reference = (
+                Decimal(str(live_mark_price)) if live_mark_price is not None
+                else entry_reference
+            )
+            if any(not value.is_finite() or value < 0 for value in (
+                entry_reference, initial_quantity,
+                remaining_quantity_for_notional, current_exit_reference,
+            )):
+                raise InvalidOperation
+            initial_notional_usdt = entry_reference * initial_quantity
+            remaining_notional_usdt = current_exit_reference * remaining_quantity_for_notional
+        except (InvalidOperation, TypeError, ValueError):
+            initial_notional_usdt = None
+            remaining_notional_usdt = None
         positions.append({
             "id": row.id,
             "symbol": row.symbol,
@@ -1961,6 +1979,8 @@ def get_paper_positions(
             "quantity": str(state.get("quantity")) if state.get("quantity") is not None else None,
             "remaining_quantity": str(state.get("remaining_quantity")) if state.get("remaining_quantity") is not None else None,
             "margin_usdt": str(state.get("margin_usdt")) if state.get("margin_usdt") is not None else None,
+            "initial_notional_usdt": format(initial_notional_usdt, "f") if initial_notional_usdt is not None else None,
+            "remaining_notional_usdt": format(remaining_notional_usdt, "f") if remaining_notional_usdt is not None else None,
             "initial_margin_usdt": str(
                 state.get("initial_margin_usdt")
                 if state.get("initial_margin_usdt") is not None
