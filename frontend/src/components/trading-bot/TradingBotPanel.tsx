@@ -2171,8 +2171,8 @@ export function TradingBotPanel() {
   }, [paperSessionId, paperSession?.status, activeAccountMode, activeBotView, loadPaperSession]);
 
   useEffect(() => {
-    const needsWalletSnapshot = activeBotView === "settings" || activeBotView === "dashboard"
-      || (activeAccountMode === "main" && activeBotView === "main");
+    const needsWalletSnapshot = activeBotView === "settings"
+      || (activeAccountMode === "main" && (activeBotView === "dashboard" || activeBotView === "main"));
     if (!connection?.connected || !needsWalletSnapshot) return;
     const refreshAccountSnapshot = () => {
       if (document.visibilityState !== "visible" || walletRequestInFlight.current) return;
@@ -2390,6 +2390,9 @@ export function TradingBotPanel() {
     ? dashboardLiveMarksComplete
       ? Number(paperSession.current_equity) + dashboardUnrealizedPnl - dashboardPersistedNetOpenPnl
       : Number(paperSession.current_equity)
+    : null;
+  const dashboardTotalPnl = paperSession && dashboardEquityEstimate !== null
+    ? dashboardEquityEstimate - Number(paperSession.initial_equity)
     : null;
 
   const mainPositionPnlRows = sortedMainPositions
@@ -2631,6 +2634,39 @@ export function TradingBotPanel() {
             )}
           </section>
 
+          {activeAccountMode === "paper" ? (
+            <section data-bot-section="demo-capital" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white">سرمایه فرضی حساب دمو</h3>
+                  <p className="mt-1 text-[10px] text-slate-400">موجودی دفتر شبیه‌سازی؛ مستقل از موجودی فعلی کیف‌پول نوبیتکس</p>
+                </div>
+                <span className="rounded-full border border-sky-400/15 bg-sky-400/[0.06] px-2.5 py-1 text-[10px] font-semibold text-sky-200">Paper · USDT</span>
+              </div>
+              {paperSession ? (
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                    <p className="text-[10px] text-slate-400">سرمایه فرضی اولیه</p>
+                    <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{displayAmount(paperSession.initial_equity, 4)} USDT</p>
+                  </div>
+                  <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                    <p className="text-[10px] text-slate-400">{dashboardHasLivePositionMarks ? "ارزش برآوردی زنده حساب" : "ارزش ثبت‌شده حساب"}</p>
+                    <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{displayAmount(String(dashboardEquityEstimate ?? Number(paperSession.current_equity)), 4)} USDT</p>
+                  </div>
+                  <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                    <p className="text-[10px] text-slate-400">سود/زیان کل حساب دمو</p>
+                    <p className={`mt-1 break-all font-mono text-sm font-bold tabular-nums ${dashboardTotalPnl == null ? "text-slate-400" : pnlToneClass(String(dashboardTotalPnl))}`} dir="ltr">{dashboardTotalPnl == null ? "—" : displayPnl(String(dashboardTotalPnl), 4)} USDT</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-white/10 bg-[#0b1822] p-3">
+                  <p className="text-xs text-slate-400">هنوز حساب دمو و سرمایه فرضی ایجاد نشده است.</p>
+                  <button type="button" onClick={() => setActiveBotView("settings")} className="rounded-lg border border-[#d6ad60]/20 px-3 py-2 text-xs font-semibold text-[#e2c17e]">تعیین سرمایه دمو</button>
+                </div>
+              )}
+              {paperSession ? <p className="mt-2 text-[10px] leading-5 text-slate-500">{paperSession.status === "active" ? "حساب دمو فعال است." : "حساب دمو متوقف است؛ سوابق و مانده شبیه‌سازی‌شده حفظ شده‌اند."} اعداد این بخش از دفتر دمو محاسبه می‌شوند و موجودی واقعی صرافی را نشان نمی‌دهند.</p> : null}
+            </section>
+          ) : (
           <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT{walletSnapshotAt ? ` · آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}</p></div>
@@ -2653,6 +2689,7 @@ export function TradingBotPanel() {
             </div> : <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">{connection?.connected ? "در انتظار دریافت اطلاعات کیف‌پول…" : "برای مشاهده موجودی، اتصال نوبیتکس را برقرار کنید."}</p>}
             {connection?.connected && walletTotalsUsdt?.usdt_valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
           </section>
+          )}
 
           {activeAccountMode === "paper" ? (
             <section data-bot-section="dashboard-positions" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
