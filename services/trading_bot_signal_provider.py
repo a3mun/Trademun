@@ -43,6 +43,7 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
     for key in (
         "confidence", "score", "raw_score", "adx", "votes_long",
         "votes_short", "votes_neutral", "required_votes", "rr_net", "rr_gross",
+        "signal_entry_price",
         "round_trip_cost_pct",
     ):
         value = result.get(key)
