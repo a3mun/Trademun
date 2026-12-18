@@ -111,6 +111,9 @@ type PaperPositionRow = {
   duration_seconds?: number | null;
   duration_hours?: string | null;
   renewal_periods_elapsed?: number | null;
+  renewal_fee_model_supported?: boolean;
+  renewal_fee_included?: boolean;
+  net_pnl_scope?: "simulated_fills_excluding_renewal" | string;
   entry_price?: string | null;
   exit_price?: string | null;
   closed_quantity?: string | null;
@@ -3546,7 +3549,7 @@ export function TradingBotPanel() {
                                 <p className="text-slate-500">لغزش خروج: <b className="font-mono text-slate-200" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</b></p>
                                 <p className="text-slate-500">حد ضرر: <b className="font-mono text-slate-200" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</b></p>
                                 <p className="text-slate-500">اهداف سود: <b className="font-mono text-slate-200" dir="ltr">{item.take_profits?.length ? item.take_profits.map((value) => displayAmount(value, 6)).join(" / ") : "—"}</b></p>
-                                <p className="text-slate-500">دوره‌های ۸ساعته: <b className="font-mono text-slate-200" dir="ltr">{item.renewal_periods_elapsed ?? "—"}</b></p>
+                                <p className="text-slate-500">دوره‌های ۸ساعته (بدون کسر هزینه تمدید): <b className="font-mono text-slate-200" dir="ltr">{item.renewal_periods_elapsed ?? "—"}</b></p>
                                 <p className="text-slate-500">نوع ورود: <b className="text-slate-200">{item.entry_mode === "automatic" ? "خودکار" : item.entry_mode === "manual" ? "نیمه‌خودکار" : "نامشخص"}</b></p>
                               </div>
                             </details>
@@ -3554,6 +3557,7 @@ export function TradingBotPanel() {
                         );
                       })}
                     </div>
+                    <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان این سوابق بر اساس Fillهای شبیه‌سازی‌شده و کارمزد و لغزش ثبت‌شده محاسبه شده است؛ هزینه تمدید تعهدی در این اعداد کسر نشده و این ارقام سود خالص کامل یا هزینه تأییدشده نوبیتکس نیستند. تعداد دوره‌های ۸ساعته فقط مدت نگهداری را نشان می‌دهد.</div>
                     <div className="block overflow-x-auto rounded-lg border border-white/[0.07]">
                       <table className="w-full min-w-[1900px] table-auto border-collapse text-right text-[11px]">
                         <thead className="bg-[#0b1823] text-slate-400">
