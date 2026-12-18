@@ -2875,7 +2875,7 @@ export function TradingBotPanel() {
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">6. پیگیری سود و زیان</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">سود/زیان تحقق‌نیافته با قیمت زنده برآورد می‌شود و ممکن است با اجرای واقعی تفاوت داشته باشد. سود/زیان قطعی پس از بسته‌شدن موقعیت ثبت می‌شود. کارمزد و لغزش شبیه‌سازی‌شده را با هزینه واقعی صرافی یکسان فرض نکنید.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">برای برآورد خروج، در موقعیت خرید بهترین قیمت خرید و در موقعیت فروش بهترین قیمت فروش دفتر سفارش استفاده می‌شود؛ اگر دفتر سفارش تازه در دسترس نباشد، آخرین معامله فقط مبنای تخمین است. سود/زیان باز شامل کارمزد و لغزش تخمینی است و با اجرای واقعی تفاوت دارد. سود/زیان قطعی پس از بسته‌شدن موقعیت ثبت و با Fillها تطبیق می‌شود.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">7. ورود خودکار</h4>
