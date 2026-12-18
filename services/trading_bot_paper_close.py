@@ -139,6 +139,7 @@ def preview_paper_position_close(
     )
     if depth_fill.filled_quantity <= 0 or depth_fill.average_price is None:
         raise PaperCloseError("paper_close_orderbook_depth_unavailable")
+    _validate_partial_close_minimum(depth_fill, position, market_rules)
 
     slippage_rate = abs(depth_fill.average_price - snapshot.mid) / snapshot.mid
     estimate = update_paper_position(
@@ -302,6 +303,7 @@ def close_paper_position_manually(
     )
     if depth_fill.filled_quantity <= 0 or depth_fill.average_price is None:
         raise PaperCloseError("paper_close_orderbook_depth_unavailable")
+    _validate_partial_close_minimum(depth_fill, position, market_rules)
 
     slippage_rate = abs(depth_fill.average_price - snapshot.mid) / snapshot.mid
     update = update_paper_position(
