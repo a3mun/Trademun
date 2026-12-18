@@ -2631,8 +2631,8 @@ def get_paper_opportunities(
     }
 
     # A completed scan is an immutable observation for this session/risk profile.
-    # Reuse it for 65 seconds so refreshes and repeated clicks do not consume the
-    # expensive-analysis quota or turn a successful result into a misleading 429.
+    # Reuse it for 185 seconds; the cross-user market-analysis cache below lasts
+    # 180 seconds, so repeated clicks do not trigger duplicate expensive analysis.
     latest_scan = session.exec(
         _select(TradingBotPaperEvent)
         .where(
