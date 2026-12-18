@@ -385,12 +385,13 @@ export function SignalCard() {
   }, []);
 
   // ═══ livePrice ═══
-  const entryPrice = data?.price ?? 0;
+  const liveFallbackPrice = data?.price ?? 0;
+  const analysisReferencePrice = data?.signal_entry_price ?? liveFallbackPrice;
   const quoteMatchesCurrent = quote != null && quote.price > 0 && quote.ticker === ticker && quote.source === source;
   const livePrice = (() => {
     const fromWs = quoteMatchesCurrent ? quote.price : 0;
     const fromPoll = polledPrice > 0 ? polledPrice : 0;
-    const fromData = entryPrice > 0 ? entryPrice : 0;
+    const fromData = liveFallbackPrice > 0 ? liveFallbackPrice : 0;
     const fallback = lastKnownPriceRef.current;
     let final = fromWs || fromPoll || fallback;
     if (final === 0 && fromData > 0) final = fromData;
@@ -457,7 +458,7 @@ export function SignalCard() {
           ticker: data.ticker, name: data.name, source: data.source_used || data.source,
           tf: data.timeframe, signal: data.signal, direction: data.direction,
           confidence: data.confidence, strategy: data.strategy, market_type: data.market_type,
-          risk_profile: data.risk_profile, price: data.price, sl: data.sl, tp: data.tp,
+          risk_profile: data.risk_profile, price: analysisReferencePrice, sl: data.sl, tp: data.tp,
           rr: data.rr, rr_net: data.rr_net, tp_levels: data.tp_levels, traps: data.traps,
         });
         if (captionRes.data.ok && captionRes.data.caption) captionText = captionRes.data.caption;
@@ -763,7 +764,7 @@ export function SignalCard() {
           {!isAnalysisUnavailable && (
           <div className="shrink-0">
             {series ? (
-              <Sparkline data={series} height={sparklineHeight} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
+              <Sparkline data={series} height={sparklineHeight} showArea showDot sl={sl} tp={tp} entry={analysisReferencePrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
             ) : (
               <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: sparklineHeight }}>
                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
