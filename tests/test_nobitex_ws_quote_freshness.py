@@ -180,3 +180,23 @@ def test_nobitex_ws_keeps_last_trade_but_rejects_crossed_orderbook():
     assert snapshot["price"] == 100.5
     assert snapshot["best_bid"] is None
     assert snapshot["best_ask"] is None
+
+
+def test_nobitex_ws_accepts_book_update_without_last_trade_price():
+    from core import nobitex_ws
+
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastUpdate": str(int(datetime.now(timezone.utc).timestamp() * 1000)),
+            "bids": [["99", "1"]],
+            "asks": [["101", "1"]],
+        },
+    )
+    snapshot = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+
+    assert snapshot is not None
+    assert snapshot["price"] is None
+    assert snapshot["best_bid"] == 99.0
+    assert snapshot["best_ask"] == 101.0
+    assert snapshot["timestamp_source"] == "exchange_last_update"
