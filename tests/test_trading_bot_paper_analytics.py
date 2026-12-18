@@ -127,6 +127,9 @@ def test_report_reconstructs_closed_trade_metrics_from_fills_and_excludes_renewa
     assert report["realized_pnl_scope"] == "reconstructed_simulated_fills_excluding_renewal"
     assert report["simulated_fill_fees"] == "0.546"
     assert report["simulated_fill_slippage"] == "0.1"
+    assert report["renewal_fees_detected"] == "0.5"
+    assert report["drawdown_available"] is False
+    assert report["max_drawdown_usdt"] is None
 
 
 def test_report_excludes_closed_positions_with_incomplete_fill_coverage():
