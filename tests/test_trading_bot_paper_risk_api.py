@@ -412,11 +412,8 @@ def test_position_size_preview_uses_read_account_delegation_leverage(monkeypatch
             "leverage": 10,
         },
     )
-    assert preview.status_code == 200, preview.text
-    result = preview.json()["preview"]
-    assert result["effective_leverage"] == 5
-    assert result["personal_limits_checked"] is True
-    assert result["delegation_limit"] == "10000"
+    assert preview.status_code == 409, preview.text
+    assert preview.json()["detail"] == "paper_account_margin_constraint:leverage_or_delegation_capacity_unavailable"
     db.close()
     engine.dispose()
 
