@@ -199,8 +199,9 @@ def build_paper_performance_report(
             if peak > 0:
                 max_drawdown_pct = max(max_drawdown_pct, drawdown / peak * Decimal("100"))
 
-    fees = _sum_fill_costs(fill_rows, "fee")
-    slippage = _sum_fill_costs(fill_rows, "slippage")
+    costs_complete = sample_complete and unresolved_count == 0
+    fees = _sum_fill_costs(fill_rows, "fee") if costs_complete else None
+    slippage = _sum_fill_costs(fill_rows, "slippage") if costs_complete else None
     trade_count = len(pnls)
     return {
         "scope": "paper_trading_only",
