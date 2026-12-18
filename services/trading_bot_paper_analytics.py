@@ -274,7 +274,7 @@ def build_paper_performance_report(
         "net_closed_pnl": format(net_closed.normalize(), "f"),
         "expectancy_per_closed_trade": str((net_closed / Decimal(trade_count)).quantize(Decimal("0.00000001"))) if trade_count else None,
         "profit_factor": str(profit_factor.quantize(Decimal("0.0001"))) if profit_factor is not None else None,
-        "max_drawdown_usdt": str(max_drawdown) if max_drawdown is not None else None,
+        "max_drawdown_usdt": format(max_drawdown.normalize(), "f") if max_drawdown is not None else None,
         "max_drawdown_pct": str(max_drawdown_pct.quantize(Decimal("0.01"))) if max_drawdown_pct is not None else None,
         "drawdown_available": drawdown_available,
         "period_start_equity": str(period_start_equity) if drawdown_available else None,
