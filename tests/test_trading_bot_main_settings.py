@@ -16,6 +16,8 @@ BASE = {
     "max_concurrent_positions": 2,
     "max_daily_trades": 5,
     "max_leverage": 3,
+    "risk_profile": "conservative",
+    "risk_acknowledged": False,
     "fee_rate": "0.0013",
     "slippage_rate": "0.0005",
     "symbols": ["BTCUSDT", "ETHUSDT"],
@@ -111,6 +113,26 @@ def test_main_analysis_profile_is_validated_and_stored_separately():
     assert result["analysis_risk_profile"] == "aggressive"
     with pytest.raises(MainTradingSettingsError, match="invalid_main_analysis_risk_profile"):
         normalize({**BASE, "analysis_risk_profile": "high_leverage"})
+
+
+
+def test_main_risk_profile_matches_demo_leverage_bands():
+    conservative = normalize({**BASE, "max_leverage": 3, "risk_profile": "conservative"})
+    aggressive = normalize({**BASE, "max_leverage": 5, "risk_profile": "aggressive"})
+    high = normalize({**BASE, "max_leverage": 10, "risk_profile": "high_leverage", "risk_acknowledged": True})
+    assert conservative["risk_profile"] == "conservative"
+    assert aggressive["risk_profile"] == "aggressive"
+    assert high["risk_profile"] == "high_leverage"
+    assert high["risk_acknowledged"] is True
+
+
+def test_main_high_leverage_requires_explicit_acknowledgement():
+    with pytest.raises(MainTradingSettingsError, match="main_high_leverage_acknowledgement_required"):
+        normalize({**BASE, "max_leverage": 6, "risk_profile": "high_leverage"})
+    with pytest.raises(MainTradingSettingsError, match="main_leverage_outside_risk_profile"):
+        normalize({**BASE, "max_leverage": 4, "risk_profile": "conservative"})
+    with pytest.raises(MainTradingSettingsError, match="main_leverage_outside_risk_profile"):
+        normalize({**BASE, "max_leverage": 6, "risk_profile": "aggressive"})
 
 
 def test_main_break_even_setting_is_strict_boolean():
