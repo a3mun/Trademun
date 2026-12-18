@@ -611,3 +611,26 @@ def test_candle_partial_tp_respects_minimum_and_final_settlement_can_close_dust(
     assert final.fills[0].quantity == Decimal(".05")
     assert final.position.closed is True
     assert final.blocked_exit_reasons == ()
+
+
+def test_quote_engine_rejects_below_minimum_partial_but_allows_final_settlement():
+    opened = open_paper_position(
+        side="long", entry_price="100", quantity=".1", stop_loss="90",
+        take_profits=[("105", ".5"), ("110", ".5")], fee_rate="0",
+    )[0]
+    with pytest.raises(PaperTradeError, match="quote_take_profit_below_exchange_minimum"):
+        apply_quote_exit_fill(
+            opened, fill_price="106", fill_quantity=".05", reason="take_profit",
+            target_index=0, mark_price="106", quantity_step=".0000000001",
+            min_notional="11",
+        )
+    after_first = replace(
+        opened, remaining_quantity=Decimal(".05"),
+        executed_take_profits=(0,),
+    )
+    final = apply_quote_exit_fill(
+        after_first, fill_price="111", fill_quantity=".05", reason="take_profit",
+        target_index=1, mark_price="111", quantity_step=".0000000001",
+        min_notional="11",
+    )
+    assert final.position.closed is True
