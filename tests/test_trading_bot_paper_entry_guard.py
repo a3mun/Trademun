@@ -318,9 +318,13 @@ def test_regular_user_guard_rejects_admin_only_limits():
 
 
 def test_entry_guard_accepts_half_step_leverage_and_preserves_profile_acknowledgement():
-    result = evaluate(
-        settings=settings(max_leverage="2.5"),
-        requested_leverage="2.5",
+    result = evaluate_paper_entry_guard(
+        settings(max_leverage="2.5"),
+        initial_equity="1000", current_equity="1000",
+        daily_start_equity="1000", committed_margin="200",
+        requested_margin="100", requested_leverage="2.5",
+        open_positions=1, trades_today=2, has_stop_loss=True,
+        market_data_fresh=True, market_enabled=True,
     )
     assert result["paper_entry_gate_passed"] is True
 
