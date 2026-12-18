@@ -1294,9 +1294,9 @@ def test_paper_excel_export_does_not_present_mismatched_pnl_as_verified(monkeypa
     sheet = workbook.active
     assert sheet.cell(row=2, column=12).value is None
     assert Decimal(str(sheet.cell(row=2, column=29).value)) == Decimal("9.727")
+    assert sheet.max_column == 32
     assert sheet.cell(row=2, column=32).value == "مغایرت"
-    assert Decimal(str(sheet.cell(row=2, column=33).value)) == Decimal("100")
-    assert Decimal(str(sheet.cell(row=2, column=34).value)) == Decimal("0")
+    assert all("اسمی" not in str(cell.value or "") for cell in sheet[1])
     db.close()
     engine.dispose()
 
