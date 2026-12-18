@@ -126,7 +126,7 @@ class MainTradingSettingsRequest(BaseModel):
     symbols: list[str] = Field(min_length=1, max_length=30)
     timeframes: list[str] = Field(min_length=1, max_length=3)
     direction: Literal["long", "short", "both"] = "both"
-    analysis_risk_profile: Literal["conservative", "aggressive"] = "conservative"
+    analysis_risk_profile: Literal["conservative", "aggressive"] = "aggressive"
     move_stop_to_breakeven_after_tp1: bool = Field(default=True, strict=True)
     manual_approval_required: Literal[True] = True
 
@@ -331,7 +331,7 @@ def get_main_trading_settings(
             "symbols": list(DEFAULT_SYMBOLS),
             "timeframes": list(DEFAULT_TIMEFRAMES),
             "direction": "both",
-            "analysis_risk_profile": "conservative",
+            "analysis_risk_profile": "aggressive",
             "move_stop_to_breakeven_after_tp1": True,
             "manual_approval_required": True,
             "live_orders_enabled": False,
@@ -502,12 +502,12 @@ def get_main_opportunities(
             {
                 "allocation_usdt": "1000",
                 "max_margin_per_trade_usdt": "100",
-                "max_margin_per_trade_mode": "fixed",
-                "max_margin_per_trade_pct": None,
+                "max_margin_per_trade_mode": "percentage",
+                "max_margin_per_trade_pct": "10",
                 "risk_per_trade_pct": "1",
                 "max_daily_loss_pct": "3",
                 "max_concurrent_positions": 2,
-                "max_daily_trades": 5,
+                "max_daily_trades": 10,
                 "max_leverage": 3,
                 "fee_rate": "0.0013",
                 "slippage_rate": "0.0005",
