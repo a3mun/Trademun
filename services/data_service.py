@@ -368,7 +368,7 @@ def fetch_quote(ticker, source="nobitex"):
                 if (
                     price > 0
                     and 0 <= age_seconds <= 5
-                    and price_timestamp_source == "exchange_last_update"
+                    and price_timestamp_source == "exchange_trade_time"
                 ):
                     stats = get_nobitex_stats(ticker) or {}
                     try:
