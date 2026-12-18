@@ -170,3 +170,7 @@ def test_main_settings_accept_half_step_leverage_and_reject_quarter_steps():
 
     with pytest.raises(MainTradingSettingsError, match="main_leverage_half_step_required"):
         normalize({**BASE, "max_leverage": "2.25", "risk_profile": "conservative"})
+
+def test_main_aggressive_profile_accepts_5_5x():
+    result = normalize({**BASE, "max_leverage": "5.5", "risk_profile": "aggressive"})
+    assert result["max_leverage"] == 5.5
