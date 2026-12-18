@@ -39,6 +39,7 @@ NOBITEX_WS_URL = "wss://ws.nobitex.ir/connection/websocket"
 # کش‌های سراسری
 _nobitex_prices: dict[str, float] = {}
 _nobitex_price_observed_at: dict[str, datetime] = {}
+_nobitex_price_timestamp_sources: dict[str, str] = {}
 _nobitex_market_stats: dict[str, dict] = {}
 _nobitex_best_quotes: dict[str, dict] = {}
 
@@ -134,9 +135,22 @@ def _process_publication(channel: str, data: dict) -> None:
                 # Last trade remains available if the orderbook snapshot is malformed.
                 pass
 
-            observed_at = datetime.now(timezone.utc)
+            received_at = datetime.now(timezone.utc)
+            observed_at = received_at
+            timestamp_source = "received_at"
+            raw_last_update = data.get("lastUpdate")
+            try:
+                last_update_ms = float(raw_last_update)
+                if last_update_ms > 0 and last_update_ms < float("inf"):
+                    observed_at = datetime.fromtimestamp(last_update_ms / 1000.0, tz=timezone.utc)
+                    timestamp_source = "exchange_last_update"
+            except (OverflowError, OSError, TypeError, ValueError):
+                # Older payloads may omit lastUpdate; receipt time is a fallback,
+                # not proof that the exchange book itself was freshly updated.
+                pass
             _nobitex_prices[ticker_std] = price
             _nobitex_price_observed_at[ticker_std] = observed_at
+            _nobitex_price_timestamp_sources[ticker_std] = timestamp_source
             _nobitex_best_quotes[ticker_std] = {
                 "best_bid": best_bid,
                 "best_ask": best_ask,
@@ -256,6 +270,7 @@ def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
     return {
         "price": price,
         "observed_at": observed_at.isoformat(),
+        "timestamp_source": _nobitex_price_timestamp_sources.get(key, "received_at"),
         "best_bid": quote.get("best_bid"),
         "best_ask": quote.get("best_ask"),
         "mid": quote.get("mid"),
