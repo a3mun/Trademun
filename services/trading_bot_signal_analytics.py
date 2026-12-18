@@ -56,7 +56,11 @@ def _outcome(row: Any) -> str:
 
 
 def _realized_net_result(row: Any) -> tuple[float, float, str, int] | None:
-    """Calculate realized net R from recorded entry/SL/exit and round-trip fee."""
+    """Estimate net R from signal levels and the recorded modeled round-trip cost.
+
+    This is not a fill-based realized result. The stored legacy fee_pct can
+    include modeled spread/slippage when order-book cost data was available.
+    """
     if _outcome(row) not in {"win", "loss"}:
         return None
     try:
@@ -248,17 +252,18 @@ def build_signal_report(
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "source": "signals_log",
             "scope": "latest_closed_signals",
-            "return_metric_scope": "fee_adjusted_signal_level_estimate_not_exchange_fills",
+            "return_metric_scope": "modeled_round_trip_cost_adjusted_signal_estimate_not_exchange_fills",
             "note": (
                 "Signal verification statistics only; not backtest results or live bot PnL. "
                 "Expired outcomes are excluded from resolved-only win-rate and realized net-R metrics, "
                 "but remain in signal_success_rate_pct denominator as neutral/non-winning outcomes. "
-                "Fee-adjusted signal-level return is an estimate based on recorded entry, stop, exit "
-                "and modeled round-trip fee; it is not an exchange fill or realized bot PnL. "
+                "Fee/cost-adjusted signal return is an estimate based on recorded entry, stop, exit "
+                "and modeled round-trip cost. When order-book data exists, that cost may include "
+                "exchange fee, spread and assumed slippage; otherwise it uses the configured "
+                "round-trip exchange-fee assumption. It is not an exchange fill or realized bot PnL. "
                 "Rows missing any required value are excluded from expectancy, profit factor "
-                "and drawdown. Spread, execution slippage, 8-hour margin renewal, pool share "
-                "and funding are not included. Profit factor is unavailable when no losing "
-                "sample exists."
+                "and drawdown. Margin renewal, pool share and funding are not included. "
+                "Profit factor is unavailable when no losing sample exists."
             ),
         },
         "overall": _finish(overall, min_group_samples),
