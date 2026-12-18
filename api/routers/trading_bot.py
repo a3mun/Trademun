@@ -2665,7 +2665,7 @@ def get_paper_opportunities(
                 cache_ttl = min(cache_ttl, 5)
             if (
                 0 <= cache_age < cache_ttl
-                and cached_payload.get("scan_cache_version") == 8
+                and cached_payload.get("scan_cache_version") == 9
                 and cached_symbols == expected_symbols
                 and cached_payload.get("analysis_configuration", {}).get("analyzer_timeframes") == preferences["timeframes"]
                 and cached_payload.get("analysis_configuration", {}).get("direction_filter") == preferences["direction"]
