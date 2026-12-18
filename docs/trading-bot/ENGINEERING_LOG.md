@@ -55,6 +55,14 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 - Dynamic channel cleanup calls Centrifuge Python's `remove_subscription()` after unsubscribe. The dependency floor is therefore raised from `centrifuge-python>=0.2.0` to `centrifuge-python>=0.7.0`, the release whose documented lifecycle API includes subscription removal. CI must still verify the installed runtime and lifecycle tests.
 - The worker currently bounds each cycle to 20 active sessions and 10 open positions per session (at most 200 symbols). Session/position selection is ordered by oldest update; a future multi-user scale-out should add a persisted fair-rotation cursor so inactive-but-open positions cannot be starved when the limits are exceeded.
 
+### Entry market rules and exchange timestamp integrity
+
+- Official Nobitex `/v2/options` exposes `minOrders`, `amountPrecisions`, and `pricePrecisions`. Paper entry now reads the current public options snapshot, uses the USDT minimum and the exact per-symbol amount increment, rounds quantity down (never up), re-walks the same order-book snapshot at the rounded quantity, and blocks below-minimum orders.
+- The minimum is read dynamically (currently documented as 11 USDT for USDT markets); it is not hard-coded, and the IRT/Rial minimum is never applied to USDT pairs.
+- The applied market-rule snapshot is stored with the immutable entry cost assumptions for later audit. Missing/invalid options or missing per-symbol precision block entry.
+- Nobitex raw order-book `lastUpdate` and `lastTradePrice` now survive the fetcher and shared normalizer. Paper entry uses the exchange's `lastUpdate` (Unix milliseconds) as the observation time and rejects missing, malformed, or future timestamps. Request-start time is no longer misrepresented as exchange observation time; network latency naturally makes the snapshot older.
+- The public margin order documentation identifies `SmallOrder` as a margin-order failure similar to spot, while the public options endpoint supplies the current minimum and amount precision. This is the basis for using the dynamic options rule in paper simulation; no real order endpoint is called.
+
 ## Public GitHub research and reusable findings
 
 These repositories were reviewed as references, not dependencies to import wholesale:
@@ -79,7 +87,7 @@ These repositories were reviewed as references, not dependencies to import whole
 
 - New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, and dynamic symbol mapping/runtime subscription.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- The corrected candle-watermark test, dynamic-subscription reconciliation, REST request-start timestamp, USD-to-USDT channel mapping, and blocked-TP depth audit are being revalidated. Latest observed run: `50281316759` (queued at last check). Do not describe the latest changes as CI-passing until all relevant jobs finish green.
+- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, and exchange-timestamp propagation are being revalidated. Latest observed run after the quote-worker/SDK commits was `50282462112`; frontend build and both Windows/Linux backend jobs were still queued at last check. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
