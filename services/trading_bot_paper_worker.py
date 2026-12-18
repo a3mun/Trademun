@@ -229,10 +229,13 @@ def process_nobitex_quote_exits(
     active_session_ids = [paper_session.id for paper_session in sessions]
     all_open_positions = (
         db.exec(
-            select(TradingBotPaperPosition).where(
+            select(TradingBotPaperPosition)
+            .where(
                 TradingBotPaperPosition.session_id.in_(active_session_ids),
                 TradingBotPaperPosition.status == "open",
             )
+            .order_by(TradingBotPaperPosition.updated_at.asc())
+            .limit(max_sessions * max_positions_per_session)
         ).all()
         if active_session_ids else []
     )
