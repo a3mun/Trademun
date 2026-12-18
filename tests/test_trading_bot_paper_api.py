@@ -1392,3 +1392,41 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
     assert item["live_net_equity_pnl_estimate"] is not None
     db.close()
     engine.dispose()
+
+
+def test_paper_report_keeps_unrealized_pnl_separate_from_open_equity_contribution(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    paper.current_equity = "1010.5"
+    db.add(paper)
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="open",
+        state_json=json.dumps({
+            "quantity": "1",
+            "remaining_quantity": "1",
+            "renewal_fees": "0",
+        }),
+        realized_pnl="2.5",
+        unrealized_pnl="8",
+        net_equity_pnl="10.5",
+    )
+    db.add(position)
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/report",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    report = response.json()["report"]
+    assert report["unrealized_pnl"] == "8"
+    assert report["net_open_equity_pnl"] == "10.5"
+    assert report["open_equity_contribution"] == "10.5"
+    db.close()
+    engine.dispose()
