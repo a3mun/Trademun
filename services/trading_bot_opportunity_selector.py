@@ -100,10 +100,12 @@ def rank_opportunity_candidates(
     min_win_rate_pct: float = 50.0,
     min_planned_rr_net: float = 1.0,
 ) -> dict[str, Any]:
-    """Rank valid analyzer candidates; historical evidence never blocks them.
+    """Rank directional candidates using gross plan geometry and historical evidence.
 
-    min_win_rate_pct and min_planned_rr_net remain accepted for call compatibility;
-    the analyzer's own worthwhile/cost checks are the candidate quality gate.
+    Cost-adjusted R:R depends on the user's actual fee tier. It is reported but
+    never used as a mandatory gate here; the confirmed paper-session cost profile
+    is applied by position sizing and simulated PnL. Legacy threshold arguments
+    remain accepted for call compatibility.
     """
     if min_group_samples < 1:
         raise ValueError("min_group_samples must be positive")
@@ -123,7 +125,7 @@ def rank_opportunity_candidates(
         regime = str(candidate.get("regime") or "unknown").strip().lower()
         strategy = str(candidate.get("strategy") or "unknown").strip().lower()
         risk_profile = str(candidate.get("risk_profile") or "unknown").strip().lower()
-        planned_rr = _finite_positive(candidate.get("rr_net"))
+        planned_rr = _finite_positive(candidate.get("rr_gross"))
 
         reasons: list[str] = []
         if direction not in {"long", "short"}:
@@ -135,7 +137,7 @@ def rank_opportunity_candidates(
         if risk_profile not in {"conservative", "aggressive"}:
             reasons.append("candidate_risk_profile_unavailable")
         if planned_rr is None:
-            reasons.append("candidate_net_rr_unavailable")
+            reasons.append("candidate_gross_rr_unavailable")
 
         match_level, group_key, evidence = _historical_evidence(
             candidate, signal_report if isinstance(signal_report, dict) else {},
@@ -165,7 +167,9 @@ def rank_opportunity_candidates(
             ) / (signals + PRIOR_STRENGTH)
             if signal_success_rate is not None else 50.0
         )
-        rr_reference = min(planned_rr, historical_rr) if planned_rr and historical_rr else planned_rr
+        # Compare gross plan geometry only with the same gross basis. Historical
+        # net R:R includes assumptions about fees that may not match this user.
+        rr_reference = planned_rr
         rr_component = min((rr_reference or 0.0) / 2.0, 1.0) * 100.0
         expectancy_component = (
             max(0.0, min(100.0, 50.0 + net_expectancy_r * 50.0))
