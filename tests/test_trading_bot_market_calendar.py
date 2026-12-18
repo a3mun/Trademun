@@ -70,6 +70,7 @@ def test_calendar_status_explains_gold_holiday_without_claiming_quote_freshness(
 
 def test_paper_entry_rejects_xaut_on_closed_global_reference_session(monkeypatch):
     import services.trading_bot_paper_entry as paper_entry
+    from services.trading_bot_paper_entry import PaperEntryError
 
     monkeypatch.setattr(paper_entry, "_SYMBOLS", {"XAUTUSDT": "XAUT-USD"})
     with pytest.raises(PaperEntryError, match="paper_market_closed_reference"):
@@ -86,6 +87,7 @@ def test_paper_entry_rejects_xaut_on_closed_global_reference_session(monkeypatch
 
 def test_main_account_preflight_blocks_xaut_on_closed_reference_session(monkeypatch):
     import services.trading_bot_main_preflight as main_preflight
+    from services.trading_bot_main_preflight import MainAccountPreflightError
 
     monkeypatch.setattr(main_preflight, "is_traditional_market_closed", lambda symbol: symbol == "XAUTUSDT")
     with pytest.raises(MainAccountPreflightError, match="main_market_closed_reference"):
