@@ -17,7 +17,7 @@ from typing import Callable
 from sqlmodel import Session, select
 
 from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingBotPaperEvent
-from services.trading_bot_paper_engine import update_paper_position, apply_quote_exit_fill
+from services.trading_bot_paper_engine import PaperUpdate, update_paper_position, apply_quote_exit_fill
 from services.trading_bot_paper_market_data import (
     ClosedMarketCandle,
     get_latest_closed_nobitex_candle,
