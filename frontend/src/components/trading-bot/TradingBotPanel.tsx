@@ -118,8 +118,8 @@ type PaperPositionRow = {
   exit_price?: string | null;
   closed_quantity?: string | null;
   quantity?: string | null;
-  entry_fee_verified?: string | null;
-  fill_fees_verified?: string | null;
+  entry_fee_simulated?: string | null;
+  fill_fees_simulated?: string | null;
   fill_slippage_simulated?: string | null;
   gross_pnl_recomputed_from_fills?: string | null;
   net_pnl_recomputed_from_fills_excluding_renewal?: string | null;
@@ -3589,7 +3589,7 @@ export function TradingBotPanel() {
                                 <p className="text-slate-500">وضعیت تطبیق: <b className="text-slate-200">{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف دارد" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "داده ناکافی"}</b></p>
                                 <p className="text-slate-500">سود/زیان ثبت‌شده: <b className="font-mono text-slate-200" dir="ltr">{displayPnl(item.net_equity_pnl, 6)} USDT</b></p>
                                 <p className="text-slate-500">سود/زیان بازسازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal === null || item.net_pnl_recomputed_from_fills_excluding_renewal === undefined ? "—" : `${displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 6)} USDT`}</b></p>
-                                <p className="text-slate-500">کارمزد Fill شبیه‌سازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.fill_count ? `${displayAmount(item.fill_fees_verified ?? "0", 6)} USDT` : "—"}</b></p>
+                                <p className="text-slate-500">کارمزد Fill شبیه‌سازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.fill_count ? `${displayAmount(item.fill_fees_simulated ?? "0", 6)} USDT` : "—"}</b></p>
                                 <p className="text-slate-500">لغزش شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"} USDT</b></p>
                                 <p className="text-slate-500">کارمزد هر سمت: <b className="font-mono text-slate-200" dir="ltr">{item.paper_fee_rate ? displayAmount(String(Number(item.paper_fee_rate) * 100), 3) + "%" : "—"}</b></p>
                                 <p className="text-slate-500">لغزش خروج: <b className="font-mono text-slate-200" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</b></p>
@@ -3614,7 +3614,7 @@ export function TradingBotPanel() {
                               ["closed_at", "تاریخ و زمان خروج"], ["side", "جهت"], ["entry_price", "قیمت ورود"],
                               ["exit_price", "میانگین قیمت خروج"], ["leverage", "اهرم"],
                               ["net_equity_pnl", "سود/زیان ثبت‌شده"], ["gross_pnl_recomputed_from_fills", "سود ناخالص بازسازی‌شده"], ["net_pnl_recomputed_from_fills_excluding_renewal", "سود خالص بازسازی‌شده"], ["reconciliation_status", "تطبیق محاسبات"], ["reconciliation_delta_vs_stored_realized_pnl", "اختلاف محاسبات"], ["closed_quantity", "حجم بسته"],
-                              ["remaining_quantity", "حجم باقی‌مانده"], ["fill_fees_verified", "کارمزد Fill شبیه‌سازی‌شده"], ["fill_slippage_simulated", "لغزش شبیه‌سازی‌شده"],
+                              ["remaining_quantity", "حجم باقی‌مانده"], ["fill_fees_simulated", "کارمزد Fill شبیه‌سازی‌شده"], ["fill_slippage_simulated", "لغزش شبیه‌سازی‌شده"],
                               ["paper_fee_rate", "کارمزد هر سمت"], ["paper_exit_slippage_rate", "لغزش خروج"],
                               ["stop_loss", "حد ضرر"], ["take_profits", "اهداف سود"],
                               ["close_reason", "دلیل بسته‌شدن"], ["entry_mode", "نوع ورود"],
@@ -3659,7 +3659,7 @@ export function TradingBotPanel() {
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.reconciliation_delta_vs_stored_realized_pnl == null ? "—" : displayPnl(item.reconciliation_delta_vs_stored_realized_pnl, 6)}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "0"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_fees_simulated ? displayAmount(item.fill_fees_simulated, 6) : "0"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.paper_fee_rate ? displayAmount(String(Number(item.paper_fee_rate) * 100), 3) + "%" : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</td>
