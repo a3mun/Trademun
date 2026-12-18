@@ -206,6 +206,7 @@ def create_confirmed_paper_entry(
     expected_direction: str | None = None,
     analysis_risk_profile: str | None = None,
     now: datetime | None = None,
+    before_new_entry: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     """Create one paper position after fresh analysis, account and depth checks."""
     current = now or datetime.now(timezone.utc)
