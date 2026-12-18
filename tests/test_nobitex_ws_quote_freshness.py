@@ -95,6 +95,14 @@ def test_nobitex_ws_snapshot_contains_normalized_best_bid_and_ask():
     assert snapshot["best_bid"] == 100.0
     assert snapshot["best_ask"] == 101.0
     assert snapshot["mid"] == 100.5
+    assert snapshot["bids"] == [
+        {"price": 100.0, "quantity": 1.0},
+        {"price": 99.0, "quantity": 1.0},
+    ]
+    assert snapshot["asks"] == [
+        {"price": 101.0, "quantity": 1.0},
+        {"price": 102.0, "quantity": 1.0},
+    ]
 
 
 def test_nobitex_ws_irt_best_quotes_are_converted_from_rial_to_toman():
