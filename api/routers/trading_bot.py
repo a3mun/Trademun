@@ -3558,8 +3558,13 @@ def get_paper_performance_report(
         if position.status != "open":
             continue
         try:
-            value = Decimal(str(position.unrealized_pnl))
-            if not value.is_finite():
+            # unrealized_pnl is the gross mark-to-market amount. For equity
+            # reconciliation use net_equity_pnl minus realized_pnl, which also
+            # includes the remaining entry fee and estimated exit costs.
+            net_equity_value = Decimal(str(position.net_equity_pnl))
+            realized_value = Decimal(str(position.realized_pnl))
+            value = net_equity_value - realized_value
+            if not all(number.is_finite() for number in (net_equity_value, realized_value, value)):
                 raise InvalidOperation
             period_unrealized += value
         except (InvalidOperation, TypeError, ValueError):
