@@ -58,6 +58,7 @@ class PaperPosition:
     risk_profile: str = "conservative"
     move_stop_to_breakeven_after_tp1: bool = True
     breakeven_activated: bool = False
+    stop_triggered: bool = False
 
 
 @dataclass(frozen=True)
@@ -370,6 +371,7 @@ def update_paper_position(
         risk_profile=position.risk_profile,
         move_stop_to_breakeven_after_tp1=position.move_stop_to_breakeven_after_tp1,
         breakeven_activated=breakeven_activated,
+        stop_triggered=position.stop_triggered or (reason == "stop_loss" and remaining > ZERO),
     )
     unrealized = _gross(updated, mark, remaining)
     estimated_exit_price = mark * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
