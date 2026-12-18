@@ -137,6 +137,7 @@ type PaperPositionRow = {
   take_profits?: string[];
   breakeven_activated?: boolean;
   live_mark_price?: string | null;
+  live_last_trade_price?: string | null;
   live_mark_at?: string | null;
   live_mark_source?: "best_bid" | "best_ask" | "last_trade_fallback" | null;
   live_unrealized_pnl_estimate?: string | null;
@@ -3799,6 +3800,7 @@ export function TradingBotPanel() {
                         <summary className="cursor-pointer text-[11px] font-medium text-slate-400">جزئیات موقعیت و هزینه‌ها</summary>
                         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت ورود</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</p></div>
+                        <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت آخرین معامله</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.live_last_trade_price ? displayAmount(item.live_last_trade_price, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت خروج تخمینی</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">حد ضرر</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">اهداف سود</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.take_profits?.length ? item.take_profits.map((target) => displayAmount(target, 4)).join(" / ") : "—"}</p></div>
