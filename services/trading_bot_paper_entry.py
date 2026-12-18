@@ -284,6 +284,12 @@ def create_confirmed_paper_entry(
             "execution_authorized": False,
         }
 
+    # Charge entry quotas only for a genuinely new idempotency key. A retried
+    # confirmation after a timeout must return the original result without
+    # consuming another manual-entry slot.
+    if before_new_entry is not None:
+        before_new_entry()
+
     try:
         config = json.loads(paper_session.config_json or "{}")
         if not isinstance(config, dict) or config.get("mode") != "paper" or config.get("execution_authorized") is not False:
