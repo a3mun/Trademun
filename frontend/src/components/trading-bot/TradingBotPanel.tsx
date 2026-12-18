@@ -2629,6 +2629,8 @@ export function TradingBotPanel() {
                 <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${connection?.connected ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{connection?.connected ? "اتصال برقرار" : "اتصال برقرار نیست"}</span>
               </div>
             )}
+          </section>
+
           <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT{walletSnapshotAt ? ` · آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}</p></div>
