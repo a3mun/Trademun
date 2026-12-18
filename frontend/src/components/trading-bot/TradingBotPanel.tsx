@@ -2248,6 +2248,7 @@ export function TradingBotPanel() {
   const dashboardLiveMarksComplete = !paperPositionsLoading && dashboardOpenPaperPositions.every(
     (item) => item.live_mark_price !== null && item.live_mark_price !== undefined
       && item.live_net_equity_pnl_estimate !== null && item.live_net_equity_pnl_estimate !== undefined
+      && (item.live_mark_source === "best_bid" || item.live_mark_source === "best_ask")
   );
   const dashboardPersistedNetOpenPnl = dashboardOpenPaperPositions.reduce(
     (total, item) => total + Number(item.net_equity_pnl || 0) - Number(item.realized_pnl || 0),
@@ -3761,7 +3762,7 @@ export function TradingBotPanel() {
                       </div>
                       <div className="mt-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-slate-400">{item.live_mark_price ? "سود/زیان خالص تخمینی لحظه‌ای" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</span>
+                          <span className="text-[11px] text-slate-400">{item.live_mark_source === "best_bid" || item.live_mark_source === "best_ask" ? "سود/زیان خالص بر اساس بهترین قیمت خروج" : item.live_mark_source === "last_trade_fallback" ? "سود/زیان تخمینی بر اساس آخرین معامله" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</span>
                           <div className="text-left">
                             <span className={`block font-mono text-base font-bold tabular-nums ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
                             <span className={`mt-0.5 block text-[10px] font-semibold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)} از مارجین</span>
