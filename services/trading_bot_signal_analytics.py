@@ -204,6 +204,10 @@ def build_signal_report(
         raise ValueError("min_group_samples must be positive")
 
     selected = list(rows)[:sample_size]
+    unverified_entry_basis_count = sum(
+        1 for row in selected
+        if _outcome(row) in {"win", "loss"} and not _has_verified_entry_basis(row)
+    )
     dimensions: dict[str, dict[str, dict[str, Any]]] = {
         key: defaultdict(_new_bucket)
         for key in ("symbol", "timeframe", "confidence", "direction", "strategy",
