@@ -78,8 +78,8 @@ def calculate_main_position_risk(
     delegation = _d(delegation_limit, "invalid_delegation_limit", positive=True)
     if free_margin <= ZERO or committed < ZERO:
         raise MainTradingRiskError("main_margin_unavailable")
-    if lev != lev.to_integral_value():
-        raise MainTradingRiskError("fractional_leverage_not_supported")
+    if lev * Decimal("2") != (lev * Decimal("2")).to_integral_value():
+        raise MainTradingRiskError("leverage_half_step_required")
     if lev > _d(settings.get("max_leverage"), "invalid_configured_leverage", positive=True):
         raise MainTradingRiskError("requested_leverage_exceeds_user_limit")
     market_leverage = _d(market.get("max_leverage"), "main_market_leverage_unknown", positive=True)
@@ -236,7 +236,7 @@ def calculate_main_position_risk(
         "stop_loss_reference": format(stop, "f"),
         "entry_fill_estimate": format(entry_fill, "f"),
         "stop_fill_estimate": format(stop_fill, "f"),
-        "leverage": int(lev),
+        "leverage": float(lev),
         "risk_equity_basis_usdt": format(risk_equity, "f"),
         "risk_budget_usdt": format(risk_budget, "f"),
         "estimated_stop_loss_usdt": format(stop_loss_total, "f"),
