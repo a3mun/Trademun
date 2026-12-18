@@ -21,6 +21,7 @@ from services.trading_bot_paper_persistence import (
     persist_paper_update,
 )
 from services.trading_bot_paper_market_data import normalize_paper_timeframe
+from services.nobitex_market_rules import MARGIN_POSITION_CLOSE_AMOUNT_STEP
 from services.trading_bot_paper_entry import PaperEntryError, _SYMBOLS
 
 
@@ -105,12 +106,12 @@ def preview_paper_position_close(
         raise PaperCloseError("paper_orderbook_snapshot_stale")
     market_rules = cost_snapshot.get("market_rules") if isinstance(cost_snapshot, dict) else None
     # Margin position close uses its own documented 10-decimal settlement precision.
-    quantity_step = Decimal("0.0000000001")
+    quantity_step = MARGIN_POSITION_CLOSE_AMOUNT_STEP
     if market_rules is not None:
         if not isinstance(market_rules, dict):
             raise PaperCloseError("paper_position_market_rules_invalid")
         quantity_step = _decimal(
-            market_rules.get("close_amount_step", "0.0000000001"),
+            market_rules.get("close_amount_step", str(MARGIN_POSITION_CLOSE_AMOUNT_STEP)),
             "close_amount_step",
         )
         if quantity_step <= 0:
