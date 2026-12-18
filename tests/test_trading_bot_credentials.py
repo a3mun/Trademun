@@ -20,10 +20,11 @@ from services.trading_bot_credentials import (
 class FakeNobitexClient:
     calls = []
 
-    def __init__(self, public_key, private_key, *, granted_permissions):
+    def __init__(self, public_key, private_key, *, granted_permissions, base_url="https://apiv2.nobitex.ir"):
         self.public_key = public_key
         self.private_key = private_key
         self.permissions = tuple(granted_permissions)
+        self.base_url = base_url
         self.calls.append((public_key, private_key, self.permissions))
 
     def get_profile(self):
@@ -108,6 +109,29 @@ def test_failed_remote_verification_never_persists_credential(db_session, master
             client_factory=RejectedClient,
         )
     assert get_nobitex_credential(db_session, user_id=101) is None
+
+
+def test_user_credential_client_uses_configured_nobitex_testnet_base_url(db_session, master_key, monkeypatch):
+    import services.trading_bot_credentials as credentials
+
+    monkeypatch.setattr(
+        credentials.settings,
+        "NOBITEX_API_BASE_URL",
+        "https://testnetapiv2.nobitex.ir",
+    )
+    secret = base64.urlsafe_b64encode(b"t" * 32).decode("ascii").rstrip("=")
+    register_nobitex_credential(
+        db_session,
+        user_id=101,
+        public_key="testnet-public-key",
+        private_key=secret,
+        permissions=["READ", "TRADE"],
+        client_factory=FakeNobitexClient,
+    )
+    client = build_nobitex_client_for_user(
+        db_session, user_id=101, client_factory=FakeNobitexClient
+    )
+    assert client.base_url == "https://testnetapiv2.nobitex.ir"
 
 
 def test_registration_rejects_withdrawal_and_unrelated_scopes(db_session, master_key):
