@@ -87,6 +87,22 @@ def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
     )
     assert nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now) is None
 
+    # A fresh book cannot refresh an old last-trade timestamp.
+    old_trade = now - timedelta(seconds=6)
+    nobitex_ws._process_publication(
+        "public:trades-BTCUSDT",
+        {"price": "100.4", "time": int(old_trade.timestamp() * 1000), "type": "sell", "volume": "0.1"},
+    )
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastUpdate": int(now.timestamp() * 1000),
+            "bids": [["100", "1"], ["99", "2"]],
+            "asks": [["101", "1"], ["102", "2"]],
+        },
+    )
+    assert nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now) is None
+
 
 def test_nobitex_quote_uses_fresh_websocket_last_trade():
     now = datetime.now(timezone.utc)
