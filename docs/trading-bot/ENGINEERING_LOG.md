@@ -48,6 +48,14 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 - Never infer that every market supports 5x or 10x. Unknown metadata blocks a paper entry until refreshed.
 - Continue testing asymmetric buy/sell capabilities and per-symbol limits, especially symbols with a 10x cap.
 
+### Exit amount precision and partial-fill accounting
+
+- The market's `amountPrecisions[symbol]` step is now applied to quote depth fills, candle TP fills, quote TP fills, and manual close depth simulation whenever the entry snapshot contains the exchange step.
+- Partial depth is rounded down to an exchange-valid aggregate quantity and the book is re-walked at that exact quantity so VWAP, filled amount, and unfilled residual stay internally consistent.
+- TP legs are rounded down; a final TP leg absorbs residual step dust when the ladder allocates the full original quantity. A TP leg below one amount step is explicitly blocked and audited rather than marked executed. Stop partials retain the remainder for retry.
+- Legacy positions without a stored amount step retain their historical behavior; new positions carry the rule snapshot. This is a compatibility fallback, not proof of current exchange precision.
+- Added regression coverage for partial depth rounding, fractional TP sizing, final-leg dust closure, and precision-blocked TP. CI is required before this work is considered validated.
+
 ### Quote-worker integration and SDK compatibility
 
 - The Scheduler starts its own process-local public Nobitex WebSocket feed and registers `trading_bot_paper_quote_exit_manager` every 2 seconds when the paper position worker is enabled.
@@ -57,9 +65,10 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 
 ### Entry market rules and exchange timestamp integrity
 
-- Official Nobitex `/v2/options` exposes `minOrders`, `amountPrecisions`, and `pricePrecisions`. Paper entry now reads the current public options snapshot, uses the USDT minimum and the exact per-symbol amount increment, rounds quantity down (never up), re-walks the same order-book snapshot at the rounded quantity, and blocks below-minimum orders.
-- The minimum is read dynamically (currently documented as 11 USDT for USDT markets); it is not hard-coded, and the IRT/Rial minimum is never applied to USDT pairs.
-- The applied market-rule snapshot is stored with the immutable entry cost assumptions for later audit. Missing/invalid options or missing per-symbol precision block entry.
+- Official Nobitex `/v2/options` exposes `minOrders`, `amountPrecisions`, and `pricePrecisions`. Paper entry reads the current public options snapshot and per-symbol amount increment, rounds quantity down (never up), re-walks the same order-book snapshot at the rounded quantity, and stores the rule snapshot with the entry for audit.
+- The public documentation's example currently shows `minOrders.usdt = 11`; spot `SmallOrder` describes a minimum total order notional, and margin docs say the analogous `SmallOrder` constraint applies. This is a quote-notional threshold, not a token unit/price. It is fetched dynamically, not hard-coded. However, the exact 10-cent transaction report must be reconciled against the exact product, quote currency, order endpoint, and whether 10 cents means total notional or asset quantity/price before treating this sample as universal.
+- Keep exchange-order eligibility distinct from synthetic paper-ledger sizing. Do not silently relax or universalize the 11 USDT threshold: a paper-only position can be simulated independently, but any claim that it could be submitted as a real Nobitex order must pass the exchange's current rule for that exact market/product. If the exchange minimum is not proven for a route, surface it as unverified rather than inventing acceptance.
+- The applied market-rule snapshot is stored with immutable entry assumptions for later audit. Missing/invalid options or missing per-symbol precision block exchange-compatibility validation; precision and actual notional are separate constraints.
 - When a user has an active READ-only Nobitex API key, paper entry now refreshes that user's authenticated margin-market metadata and reads the current per-market delegation limits. It validates the requested leverage against the account-specific market cap, risk profile, correct buy/sell side, and remaining delegation capacity (buy limit in quote currency; sell limit in base currency). No TRADE permission is required and no exchange order is submitted.
 - The configured leverage is treated as a ceiling. For each paper entry, the engine selects the highest whole-number leverage not exceeding the user's ceiling, that market's cap, and (when available) the account's positive delegation levels. Thus a 10x setting can open a 10x-cap market at 10x and a 5x-cap market at 5x, rather than rejecting every 5x market or falsely assuming all symbols support 10x. The requested and effective leverage are both returned and persisted.
 - The paper risk-preview API now accepts the market symbol and applies the same per-market/account leverage selection before calculating margin and risk. The confirmation dialog shows both requested and effective leverage and states whether personal READ limits were checked; it no longer previews 10x and then silently opens at 5x.
@@ -96,7 +105,7 @@ These repositories were reviewed as references, not dependencies to import whole
 
 ## Next engineering priorities
 
-1. Confirm CI for dynamic WebSocket subscriptions and quote-exit integration; fix failures before treating the path as validated.
+1. Confirm CI for dynamic WebSocket subscriptions, quote-exit integration, and the new amount-step exit tests; fix failures before treating the path as validated.
 2. Add end-to-end scheduler tests proving active symbols from multiple users/sessions are subscribed and that reconnect restores the dynamic set.
 3. Reconcile all price-unit boundaries: WebSocket, REST order book, candles, signals, paper entry/exit, wallet valuation, and UI display. Add factor-of-10 regression tests for IRT.
 4. Verify the paper UI displays account-specific market caps consistently with the authenticated API response, and keep the 5x/10x regression cases in CI.
