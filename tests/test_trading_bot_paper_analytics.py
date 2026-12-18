@@ -155,3 +155,31 @@ def test_report_excludes_closed_positions_with_incomplete_fill_coverage():
     assert report["wins"] == 0
     assert report["losses"] == 0
     assert report["win_rate_pct"] is None
+
+
+def test_report_does_not_treat_unknown_fill_reason_as_an_exit():
+    stamp = datetime(2026, 12, 14, tzinfo=timezone.utc)
+    position = SimpleNamespace(
+        id=44,
+        status="closed",
+        side="long",
+        realized_pnl="100",
+        state_json="{}",
+        closed_at=stamp,
+        updated_at=stamp,
+        opened_at=stamp,
+    )
+    fills = [
+        SimpleNamespace(position_id=44, reason="entry", price="100", quantity="1", fee="0.13", slippage="0"),
+        SimpleNamespace(position_id=44, reason="exchange_adjustment", price="120", quantity="1", fee="0", slippage="0"),
+    ]
+    report = build_paper_performance_report(
+        [position], fills, initial_equity="1000", realized_pnl="100",
+        unrealized_pnl="0", current_equity="1100",
+    )
+    assert report["closed_trades"] == 1
+    assert report["auditable_closed_trades"] == 0
+    assert report["unreconciled_closed_trades"] == 1
+    assert report["wins"] == 0
+    assert report["losses"] == 0
+    assert report["win_rate_pct"] is None
