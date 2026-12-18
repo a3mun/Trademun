@@ -547,6 +547,23 @@ def process_nobitex_quote_exits(
                 if depth.filled_quantity <= 0 or depth.average_price is None:
                     stats["blocked_depth"] += 1
                     if decision.reason == "stop_loss":
+                        latched = _persist_quote_stop_latch(
+                            db,
+                            row=row,
+                            paper_session=paper_session,
+                            position=restored,
+                            snapshot=snapshot,
+                            fee_rate=fee_rate,
+                            exit_slippage=exit_slippage,
+                            cost_snapshot=cost_snapshot,
+                            event_key=f"{quote_key}:stop-latch",
+                            book_at=book_at,
+                        )
+                        if latched["processed"]:
+                            stats["stop_latches"] += 1
+                        else:
+                            stats["duplicates"] += 1
+                        db.refresh(row)
                         _record_worker_event(
                             db, user_id=paper_session.user_id, session_id=paper_session.id,
                             position_id=row.id, event_type="quote_exit_blocked",
