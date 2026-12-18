@@ -386,15 +386,6 @@ def create_confirmed_paper_entry(
     )
     if api_client is not None and market is not None:
         account_market_constraints = evaluate_user_delegation(market, delegation_payload)
-        account_delegation_check = validate_margin_leverage(
-            account_market_constraints,
-            side=side,
-            leverage=leverage,
-            risk_profile=policy["risk_profile"],
-        )
-        if account_delegation_check.get("valid") is not True:
-            reason = str(account_delegation_check.get("reason") or "account_margin_limit_unavailable")
-            raise PaperEntryError("paper_account_margin_constraint:" + reason)
         market = account_market_constraints
     if market is None:
         raise PaperEntryError("paper_market_not_listed")
@@ -405,7 +396,8 @@ def create_confirmed_paper_entry(
     # Exchange side flags are authoritative. Missing/unknown is not permission.
     if market.get(f"{side}_enabled") is not True:
         raise PaperEntryError("market_side_not_verified")
-    if leverage > int(policy["max_leverage"]):
+    requested_leverage = leverage
+    if requested_leverage > int(policy["max_leverage"]):
         raise PaperEntryError("requested_leverage_exceeds_user_limit")
     if market.get("max_leverage") is None:
         raise PaperEntryError("paper_market_leverage_unknown")
@@ -414,8 +406,34 @@ def create_confirmed_paper_entry(
         "market_max_leverage",
         positive=True,
     )
-    if Decimal(leverage) > min(market_max_leverage, Decimal("10")):
-        raise PaperEntryError("exceeds_nobitex_market_max_leverage")
+    # The configured leverage is a ceiling, not a demand that every market
+    # support that exact value. Select the highest whole-number leverage that
+    # both the symbol and (when connected) the user's READ delegation allow.
+    leverage_ceiling = int(min(
+        Decimal(requested_leverage),
+        market_max_leverage,
+        Decimal("10"),
+    ))
+    for candidate_leverage in range(leverage_ceiling, 0, -1):
+        if account_market_constraints is not None:
+            candidate_check = validate_margin_leverage(
+                account_market_constraints,
+                side=side,
+                leverage=candidate_leverage,
+                risk_profile=policy["risk_profile"],
+                allow_below_profile_min=True,
+            )
+            if candidate_check.get("valid") is not True:
+                continue
+            account_delegation_check = candidate_check
+        leverage = candidate_leverage
+        break
+    if leverage == requested_leverage and account_market_constraints is not None and account_delegation_check is None:
+        raise PaperEntryError("paper_account_margin_constraint:leverage_or_delegation_capacity_unavailable")
+    if leverage_ceiling < 1:
+        raise PaperEntryError("no_supported_leverage_for_market")
+    if leverage > requested_leverage or leverage > int(policy["max_leverage"]):
+        raise PaperEntryError("effective_leverage_exceeds_user_limit")
 
     snapshot = fetch_nobitex_paper_orderbook(_SYMBOLS[symbol], depth=10)
     observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
@@ -579,6 +597,8 @@ def create_confirmed_paper_entry(
                 "source": "authenticated_read_api" if account_delegation_check is not None else "public_market_metadata",
                 "personal_limits_checked": account_delegation_check is not None,
                 "market_max_leverage": str(market.get("max_leverage")),
+                "requested_leverage": str(requested_leverage),
+                "effective_leverage": str(leverage),
                 "side": side,
                 "delegation_limit": (
                     str(account_delegation_check["delegation_limit"])
@@ -603,6 +623,7 @@ def create_confirmed_paper_entry(
         "quantity": str(position.quantity),
         "margin_usdt": str(position.margin_usdt),
         "leverage": str(position.leverage),
+        "requested_leverage": str(requested_leverage),
         "stop_loss": str(position.stop_loss),
         "take_profits": [{"price": str(price), "fraction": str(fraction)} for price, fraction in position.take_profits],
         "entry_fee_usdt": str(entry_fill.fee),
