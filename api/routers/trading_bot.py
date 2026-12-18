@@ -3301,7 +3301,9 @@ def preview_paper_position_size(
                     **preview,
                     "market_rules_checked": True,
                     "market_rules_source": "/v2/options",
-                    "options_min_order_reference_usdt": str(minimum_notional),
+                    "options_min_order_reference_usdt": (
+                        str(minimum_notional) if minimum_notional is not None else None
+                    ),
                     "market_minimum_enforced": False,
                     "market_minimum_status": "unverified_for_margin",
                     "options_min_order_reference_usdt": None,
