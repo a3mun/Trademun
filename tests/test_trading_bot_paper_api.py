@@ -598,6 +598,38 @@ def test_paper_entry_endpoint_requires_explicit_request_and_returns_paper_only(m
     engine.dispose()
 
 
+def test_paper_entry_rate_limit_preserves_http_429(monkeypatch):
+    from fastapi import HTTPException
+    from api.routers import trading_bot
+
+    client, db, engine, _user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    def reject_rate_limit(*args, **kwargs):
+        raise HTTPException(status_code=429, detail="rate_limited")
+
+    def invoke_admission_callback(db_arg, **kwargs):
+        kwargs["before_new_entry"]()
+        return {"created": False, "duplicate": True, "position_id": 1}
+
+    monkeypatch.setattr(trading_bot, "rate_limit", reject_rate_limit)
+    monkeypatch.setattr(trading_bot, "create_confirmed_paper_entry", invoke_admission_callback)
+
+    response = client.post(
+        "/trading-bot/paper/positions/open",
+        json={
+            "market_symbol": "BTCUSDT",
+            "timeframe": "۱۵ دقیقه",
+            "leverage": 2,
+            "idempotency_key": "rate-limit-paper-entry-0001",
+        },
+    )
+    assert response.status_code == 429
+    assert response.json()["detail"] == "rate_limited"
+    db.close()
+    engine.dispose()
+
+
 def test_paper_kill_switch_stops_new_entries_only(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
