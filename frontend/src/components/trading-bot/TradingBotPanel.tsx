@@ -3939,7 +3939,7 @@ export function TradingBotPanel() {
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
                             <th className="px-2 py-2 leading-4">نماد</th><th className="px-2 py-2 leading-4">جهت</th>
-                            <th className="px-2 py-2 leading-4">قیمت<br />ورود</th><th className="px-2 py-2 leading-4">قیمت<br />خروج بازار</th>
+                            <th className="px-2 py-2 leading-4">قیمت<br />ورود</th><th className="px-2 py-2 leading-4">قیمت<br />خروج لحظه‌ای</th>
                             <th className="px-2 py-2 leading-4">اهرم</th><th className="px-2 py-2 leading-4">مارجین</th>
                             <th className="px-2 py-2 leading-4">حد ضرر<br />زیان خالص</th><th className="px-2 py-2 leading-4">TP1<br />سود خالص</th>
                             <th className="px-2 py-2 leading-4">TP2<br />سود خالص</th><th className="px-2 py-2 leading-4">TP3<br />سود خالص</th>
@@ -3999,7 +3999,7 @@ export function TradingBotPanel() {
                           <p className="mt-1 truncate font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 5) : "—"}</p>
                         </div>
                         <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.045] px-3 py-2">
-                          <p className="text-[10px] text-slate-500">قیمت خروج بازار</p>
+                          <p className="text-[10px] text-slate-500">قیمت خروج لحظه‌ای</p>
                           <p className="mt-1 truncate font-mono text-xs font-semibold text-sky-200" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 5) : "داده تازه موجود نیست"}</p>
                         </div>
                       </div>
