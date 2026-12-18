@@ -450,6 +450,7 @@ def apply_quote_exit_fill(
     reference_mid: Any | None = None,
     target_index: int | None = None,
     quantity_step: Any | None = None,
+    min_notional: Any | None = None,
 ) -> PaperUpdate:
     """Apply one observed order-book fill to a paper position.
 
@@ -466,6 +467,9 @@ def apply_quote_exit_fill(
     mid = dec(reference_mid, "reference_mid") if reference_mid is not None else price
     if quantity_step is not None and dec(quantity_step, "quantity_step") <= ZERO:
         raise PaperTradeError("invalid_quantity_step")
+    minimum_notional = dec(min_notional, "min_notional") if min_notional is not None else None
+    if minimum_notional is not None and minimum_notional <= ZERO:
+        raise PaperTradeError("invalid_min_notional")
     if (
         position.closed or position.remaining_quantity <= ZERO
         or price <= ZERO or mark <= ZERO or mid <= ZERO
@@ -490,12 +494,21 @@ def apply_quote_exit_fill(
             (part for i, (_, part) in enumerate(position.take_profits) if i not in executed and i >= target_index),
             ZERO,
         )
+        final_settlement = (
+            remaining_fraction == fraction
+            and sum((part for _, part in position.take_profits), ZERO) == ONE
+        )
         planned_quantity = min(position.quantity * fraction, position.remaining_quantity)
-        if remaining_fraction == fraction and sum((part for _, part in position.take_profits), ZERO) == ONE:
+        if final_settlement:
             planned_quantity = position.remaining_quantity
         planned_quantity = _round_quantity_to_step(planned_quantity, quantity_step)
         if quantity != planned_quantity:
             raise PaperTradeError("incomplete_quote_take_profit_fill")
+        if (
+            minimum_notional is not None and not final_settlement
+            and target_price * quantity < minimum_notional
+        ):
+            raise PaperTradeError("quote_take_profit_below_exchange_minimum")
         if position.side == "long" and price < target_price:
             raise PaperTradeError("quote_take_profit_below_limit")
         if position.side == "short" and price > target_price:
