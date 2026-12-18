@@ -603,10 +603,12 @@ def _enable_read_account_constraints(monkeypatch, *, buy_limit="10000", max_leve
                 "limits": {
                     "buy": [
                         {"leverage": "2", "limit": buy_limit},
+                        {"leverage": "5", "limit": buy_limit},
                         {"leverage": "10", "limit": buy_limit},
                     ],
                     "sell": [
                         {"leverage": "2", "limit": "10"},
+                        {"leverage": "5", "limit": "10"},
                         {"leverage": "10", "limit": "10"},
                     ],
                 },
@@ -716,7 +718,7 @@ def test_paper_entry_allows_10x_when_market_and_read_account_allow_it(entry_db, 
     assert result["personal_limits_checked"] is True
 
 
-def test_paper_entry_blocks_10x_when_account_market_cap_is_5x(entry_db, monkeypatch):
+def test_paper_entry_caps_10x_request_to_symbol_and_account_5x(entry_db, monkeypatch):
     _mock_dependencies(monkeypatch)
     _enable_read_account_constraints(monkeypatch, buy_limit="10000", max_leverage="5")
     config = _config()
@@ -728,13 +730,15 @@ def test_paper_entry_blocks_10x_when_account_market_cap_is_5x(entry_db, monkeypa
     create_paper_session(
         entry_db, user_id=911, initial_equity="1000", config=config
     )
-    with pytest.raises(PaperEntryError, match="paper_account_margin_constraint:exceeds_nobitex_market_max_leverage"):
-        create_confirmed_paper_entry(
-            entry_db,
-            user_id=911,
-            market_symbol="BTCUSDT",
-            timeframe="۱۵ دقیقه",
-            leverage=10,
-            idempotency_key="read-account-10x-blocked-001",
-            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
-        )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=10,
+        idempotency_key="read-account-10x-capped-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert result["requested_leverage"] == "10"
+    assert result["leverage"] == "5"
