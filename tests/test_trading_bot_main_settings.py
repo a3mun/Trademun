@@ -111,8 +111,8 @@ def test_account_limits_are_uniform_for_all_roles():
         normalize({**payload, "max_concurrent_positions": 6}, admin=True)
 
 
-def test_main_settings_reject_boolean_integer_limits():
-    with pytest.raises(MainTradingSettingsError, match="main_integer_limits_required"):
+def test_main_settings_reject_boolean_leverage():
+    with pytest.raises(MainTradingSettingsError, match="invalid_max_leverage"):
         normalize({**BASE, "max_leverage": True})
 
 
