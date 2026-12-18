@@ -151,7 +151,6 @@ def rank_opportunity_candidates(
         if signal_success_rate is None and signals > 0:
             # Backward compatibility with older aggregate reports.
             signal_success_rate = wins / signals * 100.0
-        historical_rr = _finite_positive(evidence.get("avg_planned_rr_net"))
         realized_sample = int(evidence.get("realized_net_r_sample") or 0)
         net_expectancy_r = _finite_number(evidence.get("net_expectancy_r"))
         profit_factor = _finite_nonnegative(evidence.get("profit_factor"))
