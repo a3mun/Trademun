@@ -82,7 +82,8 @@ class AnalyzeResponse(BaseModel):
     # ═══ کارمزد و R:R واقعی ═══
     rr_gross: Optional[float] = None
     rr_net: Optional[float] = None
-    fee_pct: Optional[float] = None
+    fee_pct: Optional[float] = None  # نام قدیمی؛ ممکن است هزینه اجرای مدل‌شده را هم شامل شود
+    round_trip_cost_pct: Optional[float] = None
     fee_ratio: Optional[float] = None
     breakeven_pct: Optional[float] = None
     is_worthwhile: Optional[bool] = None
