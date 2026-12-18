@@ -266,8 +266,12 @@ type PaperReport = {
   net_closed_pnl: string;
   expectancy_per_closed_trade: string | null;
   profit_factor: string | null;
-  max_drawdown_usdt: string;
-  max_drawdown_pct: string;
+  max_drawdown_usdt: string | null;
+  max_drawdown_pct: string | null;
+  drawdown_available: boolean;
+  period_start_equity: string | null;
+  renewal_fees_detected: string | null;
+  renewal_fee_scope_complete: boolean;
   simulated_fill_fees: string;
   simulated_fill_slippage: string;
   execution_authorized: false;
@@ -4004,7 +4008,7 @@ export function TradingBotPanel() {
                           <details className="mt-2 rounded-lg border border-white/[0.06] bg-black/10 px-3 py-2">
                             <summary className="cursor-pointer text-xs font-medium text-slate-300">جزئیات سابقه و کیفیت آماری</summary>
                             <p className="mt-2 text-xs leading-6 text-slate-400">
-                              امتیاز رتبه‌بندی، احتمال موفقیت نیست و از ترکیب نرخ موفقیت تعدیل‌شده (40٪)، نسبت سود به زیان (25٪)، امید ریاضی (20٪)، Profit Factor (10٪) و افت سرمایه (5٪) ساخته می‌شود. · سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · برد از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · برد در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
+                              امتیاز رتبه‌بندی، احتمال موفقیت نیست و از ترکیب نرخ موفقیت تعدیل‌شده (40٪)، نسبت سود به زیان (25٪)، امید ریاضی (20٪)، Profit Factor (10٪) و افت سرمایه (5٪) ساخته می‌شود. · سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · برد از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · رسیدن به هدف در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
                               {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
                               {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
                               {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
@@ -4096,14 +4100,14 @@ export function TradingBotPanel() {
                       { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades) },
                       { label: "نرخ برد (نمونه قابل تطبیق)", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
                       { label: "Profit Factor", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 4) },
-                      { label: "حداکثر افت سرمایه", value: `${displayAmount(paperReport.max_drawdown_usdt, 3)} USDT` },
+                      { label: "حداکثر افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? `${displayAmount(paperReport.max_drawdown_usdt, 3)} USDT` : "—" },
                     ].map((item) => <div key={item.label} className="rounded-lg border border-white/[0.06] p-2"><p className="text-[11px] text-slate-400">{item.label}</p><p className="mt-1 font-mono text-xs font-bold text-white" dir="ltr">{item.value}</p></div>)}
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
                     <p className="text-slate-400">میانگین سود یا زیان هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
                     <p className="text-slate-400">کارمزد ثبت‌شده: <b className="font-mono text-white" dir="ltr">{displayAmount(paperReport.simulated_fill_fees, 4)} USDT</b></p>
                   </div>
-                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">افت سرمایه فعلاً از معاملات بسته‌شده بازسازی می‌شود و هنوز نمودار افت لحظه‌ای درون معامله نیست؛ نتایج صرفاً شبیه‌سازی‌اند.</p>
+                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل‌تطبیق محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : "افت سرمایه فعلاً قابل محاسبه دقیق نیست؛ بخشی از سوابق یا هزینه‌های تمدید قابل تطبیق نیست و به‌جای نمایش عدد گمراه‌کننده، نتیجه پنهان شده است."} نتایج صرفاً شبیه‌سازی‌اند.</p>
                 </>
               ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
             </div>
