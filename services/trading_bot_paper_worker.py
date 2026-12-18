@@ -180,6 +180,67 @@ def _nobitex_ws_ticker(symbol: str) -> str:
     return str(symbol or "").strip().upper()
 
 
+
+
+def _persist_quote_stop_latch(
+    db: Session,
+    *,
+    row: TradingBotPaperPosition,
+    paper_session: TradingBotPaperSession,
+    position,
+    snapshot,
+    fee_rate: Decimal,
+    exit_slippage: Decimal,
+    cost_snapshot: dict,
+    event_key: str,
+    book_at: datetime,
+) -> dict:
+    """Persist a triggered stop even when current depth cannot fill any valid amount."""
+    latched = replace(position, stop_triggered=True)
+    mark = snapshot.best_bid if position.side == "long" else snapshot.best_ask
+    remaining = position.remaining_quantity
+    direction = Decimal("1") if position.side == "long" else Decimal("-1")
+    unrealized = (mark - position.entry_price) * remaining * direction
+    estimated_exit_price = mark * (
+        Decimal("1") - exit_slippage
+        if position.side == "long"
+        else Decimal("1") + exit_slippage
+    )
+    unrealized_exit_fee = estimated_exit_price * remaining * fee_rate
+    unrealized_exit_slippage = abs(estimated_exit_price - mark) * remaining
+    net_realized = (
+        position.realized_gross_pnl - position.realized_fees - position.renewal_fees
+    )
+    net_equity = (
+        net_realized + unrealized - unrealized_exit_fee
+        - unrealized_exit_slippage - position.entry_fee_remaining
+    )
+    update = PaperUpdate(
+        latched,
+        (),
+        unrealized,
+        unrealized_exit_fee,
+        net_realized,
+        net_equity,
+        unrealized_exit_slippage,
+        False,
+    )
+    return persist_paper_update(
+        db,
+        user_id=paper_session.user_id,
+        session_id=paper_session.id,
+        symbol=row.symbol,
+        timeframe=row.timeframe,
+        position=latched,
+        update=update,
+        event_key=event_key,
+        candle_timestamp=book_at,
+        position_id=row.id,
+        expected_updated_at=row.updated_at,
+        cost_profile_snapshot=cost_snapshot,
+        update_source="quote",
+    )
+
 def process_nobitex_quote_exits(
     db: Session,
     *,
