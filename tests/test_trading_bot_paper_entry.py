@@ -601,11 +601,19 @@ def test_confirmed_paper_entry_persists_exchange_step_rounded_quantity(entry_db,
     assert Decimal(result["quantity"]) % Decimal("0.01") == 0
 
 
-def _enable_read_account_constraints(monkeypatch, *, buy_limit="10000", max_leverage="5"):
+def _enable_read_account_constraints(
+    monkeypatch, *, buy_limit="10000", max_leverage="5",
+    delegation_max_leverage="10",
+):
     import services.trading_bot_paper_entry as entry
 
     from types import SimpleNamespace
     credential = SimpleNamespace(status="active", permissions_json='["READ"]')
+    delegation_levels = (
+        ("2", "5", "10")
+        if delegation_max_leverage == "10"
+        else (str(delegation_max_leverage),)
+    )
     class ReadClient:
         def get_delegation_limit(self, symbol):
             assert symbol == "BTCUSDT"
@@ -613,14 +621,12 @@ def _enable_read_account_constraints(monkeypatch, *, buy_limit="10000", max_leve
                 "status": "ok",
                 "limits": {
                     "buy": [
-                        {"leverage": "2", "limit": buy_limit},
-                        {"leverage": "5", "limit": buy_limit},
-                        {"leverage": "10", "limit": buy_limit},
+                        {"leverage": level, "limit": buy_limit}
+                        for level in delegation_levels
                     ],
                     "sell": [
-                        {"leverage": "2", "limit": "10"},
-                        {"leverage": "5", "limit": "10"},
-                        {"leverage": "10", "limit": "10"},
+                        {"leverage": level, "limit": "10"}
+                        for level in delegation_levels
                     ],
                 },
             }
