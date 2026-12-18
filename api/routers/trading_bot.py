@@ -1764,8 +1764,22 @@ def get_paper_positions(
         # fill.slippage again from PnL; doing so would double-count execution impact.
         # Reconcile only fully closed positions. An open position has not
         # realized its entry fee and exit PnL as one completed round trip yet.
+        try:
+            expected_quantity = Decimal(str(state.get("quantity")))
+            remaining_quantity_state = Decimal(str(state.get("remaining_quantity")))
+            state_quantity_complete = (
+                expected_quantity.is_finite()
+                and expected_quantity > 0
+                and remaining_quantity_state.is_finite()
+                and remaining_quantity_state == 0
+                and abs(entry_quantity - expected_quantity) <= Decimal("0.00000001")
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            state_quantity_complete = False
         fills_cover_closed_position = (
             row.status == "closed"
+            and fill_data_complete
+            and state_quantity_complete
             and entry_quantity > 0
             and closed_quantity > 0
             and abs(entry_quantity - closed_quantity) <= Decimal("0.00000001")
