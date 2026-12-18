@@ -558,6 +558,17 @@ def test_quote_worker_applies_long_take_profit_and_keeps_candle_watermark_indepe
     assert len(fills) == 1
     assert Decimal(fills[0].price) == Decimal("111")
 
+    # Replaying the same exchange book/trade timestamps cannot create a second fill.
+    replay = process_nobitex_quote_exits(
+        paper_worker_db, now=now + timedelta(seconds=1),
+    )
+    assert replay["duplicates"] == 1
+    assert paper_worker_db.exec(
+        select(func.count()).select_from(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+        )
+    ).one() == 2  # one entry fill plus one quote exit fill
+
 
 def test_quote_worker_retries_partial_stop_after_rebound_and_persists_latch(
     paper_worker_db, monkeypatch,
