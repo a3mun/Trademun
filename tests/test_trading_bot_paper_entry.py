@@ -698,7 +698,7 @@ def test_paper_entry_blocks_when_account_specific_market_leverage_is_lower(entry
     create_paper_session(
         entry_db, user_id=911, initial_equity="1000", config=_config()
     )
-    with pytest.raises(PaperEntryError, match="paper_account_margin_constraint:exceeds_nobitex_market_max_leverage"):
+    with pytest.raises(PaperEntryError, match="paper_account_margin_constraint:leverage_or_delegation_capacity_unavailable"):
         create_confirmed_paper_entry(
             entry_db,
             user_id=911,
