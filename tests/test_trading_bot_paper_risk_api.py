@@ -513,5 +513,44 @@ def test_risk_preview_uses_half_usdt_notional_minimum_independent_of_leverage(mo
     assert preview["margin_min_notional_usdt"] == "0.5"
     assert preview["order_minimum_passed"] is True
     assert preview["options_min_order_reference_usdt"] == "11"
+    assert preview["margin_calculation"] == "notional_divided_by_effective_leverage"
+    assert preview["margin_includes_entry_fee"] is False
+
+    one_x_settings = settings_payload(
+        allocation_usdt="1", max_margin_per_trade_usdt="0.5", max_leverage=2,
+    )
+    saved = client.put("/trading-bot/paper/risk-settings", json=one_x_settings)
+    assert saved.status_code == 200, saved.text
+    one_x_response = client.post(
+        "/trading-bot/paper/risk-preview",
+        json={
+            "market_symbol": "BTCUSDT", "side": "long",
+            "entry_price": "100", "stop_loss": "95", "leverage": 1,
+        },
+    )
+    assert one_x_response.status_code == 200, one_x_response.text
+    one_x = one_x_response.json()["preview"]
+    assert Decimal(one_x["notional_usdt"]) == Decimal("0.5")
+    assert Decimal(one_x["margin_required_usdt"]) == Decimal("0.5")
+    assert one_x["order_minimum_passed"] is True
+
+    below_floor_settings = settings_payload(
+        allocation_usdt="1", max_margin_per_trade_usdt="0.2", max_leverage=2,
+    )
+    saved = client.put("/trading-bot/paper/risk-settings", json=below_floor_settings)
+    assert saved.status_code == 200, saved.text
+    below_response = client.post(
+        "/trading-bot/paper/risk-preview",
+        json={
+            "market_symbol": "BTCUSDT", "side": "long",
+            "entry_price": "100", "stop_loss": "95", "leverage": 2,
+        },
+    )
+    assert below_response.status_code == 200, below_response.text
+    below = below_response.json()["preview"]
+    assert Decimal(below["notional_usdt"]) == Decimal("0.4")
+    assert Decimal(below["margin_required_usdt"]) == Decimal("0.2")
+    assert below["order_minimum_passed"] is False
+    assert Decimal(below["minimum_shortfall_usdt"]) == Decimal("0.1")
     db.close()
     engine.dispose()
