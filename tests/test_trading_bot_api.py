@@ -725,7 +725,7 @@ def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(mo
     session.commit()
     now = datetime.now(timezone.utc)
     background_payload = {
-        "scan_cache_version": 8,
+        "scan_cache_version": 9,
         "scan_source": "background",
         "scan_at": now.isoformat(),
         "analysis_configuration": {
