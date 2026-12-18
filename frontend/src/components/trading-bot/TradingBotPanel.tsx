@@ -2725,7 +2725,7 @@ export function TradingBotPanel() {
               <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
                 <p className="text-xs font-bold text-[#e2c17e]">برآورد کارمزد رفت‌وبرگشت + لغزش خروج</p>
                 <p className="mt-1 text-sm font-black text-white" dir="ltr">{Number.isFinite(Number(mainSettingsDraft.fee_rate)) && Number.isFinite(Number(mainSettingsDraft.slippage_rate)) ? `تقریباً ${(Number(mainSettingsDraft.fee_rate) * 2 + Number(mainSettingsDraft.slippage_rate)).toFixed(3)}٪` : "—"}</p>
-                <p className="mt-1 text-[10px] leading-5 text-slate-400">هزینه تمدید روزانه موقعیت تعهدی و funding تا زمانی که مدل زمانی آن‌ها فعال نشده باشد در این برآورد لحاظ نمی‌شود.</p>
+                <p className="mt-1 text-[10px] leading-5 text-slate-400">لغزش ورود و اثر اسپرد از میانگین پرشدن دفتر سفارش همان لحظه سنجیده می‌شود؛ لغزش خروج فعلاً فرضی است. هزینه تمدید روزانه و funding در این برآورد لحاظ نمی‌شود.</p>
               </div>
             </div>
           </div>
@@ -3462,7 +3462,7 @@ export function TradingBotPanel() {
                     : "—"}
                 </p>
                 <p className="mt-1 text-[11px] leading-5 text-slate-400">
-                  این جمع، تخمین ساده‌ی کارمزد ورود و خروج به‌علاوه لغزش خروج است؛ کارمزد نوبیتکس از دارایی دریافتی هر سمت کسر می‌شود، پس مقدار دقیق دلاری/تتری هر Fill ممکن است با این درصد تقریبی تفاوت جزئی داشته باشد. لغزش ورود جداگانه از عمق دفتر سفارش محاسبه و ثبت می‌شود.
+                  این جمع، کارمزد دو سمت به‌علاوه لغزش فرضی خروج است؛ لغزش ورود و اثر اسپرد جداگانه از میانگین پرشدن دفتر سفارش شبیه‌سازی می‌شود. کارمزد تمدید روزانه در این جمع نیست و مبلغ هر Fill ممکن است متفاوت باشد.
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
