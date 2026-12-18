@@ -1942,7 +1942,6 @@ def get_paper_positions(
             "live_last_trade_price": live_last_trade_price,
             "live_mark_source": live_mark_source,
             "live_mark_at": live_mark_at,
-            "live_mark_source": "nobitex_websocket" if live_mark_price is not None else None,
             "live_unrealized_pnl_estimate": live_unrealized_pnl_estimate,
             "live_net_equity_pnl_estimate": live_net_equity_pnl_estimate,
             "execution_authorized": False,
