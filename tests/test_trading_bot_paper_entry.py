@@ -551,12 +551,13 @@ def test_confirmed_paper_entry_uses_saved_analysis_profile(entry_db, monkeypatch
     }]
 
 
-def test_confirmed_paper_entry_blocks_below_exchange_minimum(entry_db, monkeypatch):
+def test_confirmed_paper_entry_blocks_below_observed_margin_minimum(entry_db, monkeypatch):
     _mock_dependencies(monkeypatch)
     config = _config()
-    config["risk_settings"]["max_margin_per_trade_usdt"] = "1"
+    config["risk_settings"]["allocation_usdt"] = "1"
+    config["risk_settings"]["max_margin_per_trade_usdt"] = "0.1"
     create_paper_session(
-        entry_db, user_id=911, initial_equity="1000", config=config
+        entry_db, user_id=911, initial_equity="1", config=config
     )
     with pytest.raises(PaperEntryError, match="paper_order_below_exchange_minimum"):
         create_confirmed_paper_entry(
@@ -858,6 +859,9 @@ def test_paper_margin_entry_allows_notional_below_generic_options_reference(entr
         now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
     )
     assert result["created"] is True
+    assert Decimal(result["notional_usdt"]) >= Decimal("0.5")
     assert Decimal(result["notional_usdt"]) < Decimal("11")
     assert Decimal(result["margin_usdt"]) < Decimal("11")
-    assert result["margin_min_notional_enforced"] is False
+    assert result["min_order_notional_usdt"] == "0.5"
+    assert result["margin_min_notional_enforced"] is True
+    assert result["margin_min_notional_status"] == "user_observed_ui_rule"
