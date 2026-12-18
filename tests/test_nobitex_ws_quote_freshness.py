@@ -391,7 +391,7 @@ def test_dynamic_ws_symbol_mapping_and_channel_set_is_bounded():
     from core import nobitex_ws
 
     assert nobitex_ws._nobitex_exchange_symbol("BTC-USD") == "BTCUSDT"
-    assert nobitex_ws._nobitex_exchange_symbol("BTC-USD") == "BTCUSDT"
+    assert nobitex_ws._nobitex_exchange_symbol("SOLUSD") == "SOLUSDT"
     assert nobitex_ws._nobitex_exchange_symbol("ETH-IRT") == "ETHIRT"
     assert nobitex_ws._nobitex_exchange_symbol("BTCUSDT") == "BTCUSDT"
     assert nobitex_ws._nobitex_exchange_symbol("invalid") is None
