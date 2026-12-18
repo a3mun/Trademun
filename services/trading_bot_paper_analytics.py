@@ -99,10 +99,12 @@ def build_paper_performance_report(
                 exited_quantity += quantity
         try:
             raw_state = json.loads(getattr(position, "state_json", None) or "{}")
+            expected_quantity = _strict_decimal(raw_state.get("quantity"))
             remaining_quantity = _strict_decimal(raw_state.get("remaining_quantity"))
             if (
-                entry_quantity <= 0 or remaining_quantity is None
-                or remaining_quantity <= 0
+                expected_quantity is None or expected_quantity <= 0
+                or abs(entry_quantity - expected_quantity) > Decimal("0.00000001")
+                or remaining_quantity is None or remaining_quantity <= 0
                 or abs(entry_quantity - exited_quantity - remaining_quantity) > Decimal("0.00000001")
             ):
                 open_fill_data_complete = False
