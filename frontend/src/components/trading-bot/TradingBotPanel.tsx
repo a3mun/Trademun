@@ -265,6 +265,10 @@ type PaperReport = {
   losses: number;
   win_rate_pct: string | null;
   net_closed_pnl: string;
+  initial_equity: string | null;
+  current_equity: string | null;
+  unrealized_pnl: string | null;
+  account_values_complete: boolean;
   expectancy_per_closed_trade: string | null;
   profit_factor: string | null;
   max_drawdown_usdt: string | null;
