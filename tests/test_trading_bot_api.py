@@ -1250,8 +1250,10 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
     assert payload["ranked_candidates"][0]["account_preflight_required"] is True
     assert payload["ranked_candidates"][0]["market_max_leverage"] == "10"
     assert payload["analysis_configuration"]["max_leverage"] == 3
+    assert payload["analysis_configuration"]["risk_profile"] == "aggressive"
+    assert payload["analysis_configuration"]["analyzer_timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
     assert payload["execution_authorized"] is False
-    assert analyzer_mock.call_args.kwargs["risk_profile"] == "conservative"
+    assert analyzer_mock.call_args.kwargs["risk_profile"] == "aggressive"
     assert analyzer_mock.call_args.kwargs["strategy"] == "swing"
     assert session.exec(select(TradingBotPaperSession)).first() is None
     session.close()
