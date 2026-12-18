@@ -610,6 +610,48 @@ def test_quote_worker_ignores_legacy_generic_minimum_without_margin_verification
     assert Decimal(state["remaining_quantity"]) == Decimal("0.0005")
     assert state["executed_take_profits"] == [0]
 
+
+
+def test_quote_worker_enforces_observed_half_usdt_minimum_for_partial_tp(
+    paper_worker_db, monkeypatch,
+):
+    paper, position_id = _seed_open_position(paper_worker_db, quantity="0.001")
+    import json
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    state = json.loads(row.state_json)
+    state["cost_profile_snapshot"]["market_rules"] = {
+        "margin_min_notional_usdt": "0.5",
+        "margin_min_notional_enforced": True,
+        "margin_min_notional_status": "user_observed_ui_rule",
+        "close_amount_step": "0.0000000001",
+    }
+    row.state_json = json.dumps(state)
+    paper_worker_db.add(row)
+    paper_worker_db.commit()
+
+    now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
+    book_at = now - timedelta(milliseconds=200)
+    trade_at = now - timedelta(milliseconds=300)
+    payload = _quote_payload(
+        bids=[{"price": "111", "quantity": "0.001"}],
+        asks=[{"price": "112", "quantity": "0.001"}],
+        trade_price="111", book_at=book_at, trade_at=trade_at,
+    )
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    paper_worker_db.refresh(row)
+    state = json.loads(row.state_json)
+    assert stats["fills"] == 0
+    assert stats["blocked_depth"] == 1
+    assert row.status == "open"
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.001")
+    assert state["executed_take_profits"] == []
+
 def test_quote_worker_audits_unfilled_take_profit_depth(
     paper_worker_db, monkeypatch,
 ):
