@@ -7,6 +7,7 @@ from services.trading_bot_paper_engine import (
     PaperTradeError,
     open_paper_position,
     update_paper_position,
+    apply_quote_exit_fill,
 )
 
 
@@ -472,3 +473,69 @@ def test_market_update_rejects_candle_open_outside_ohlc_range():
             candle_low="94",
             mark_price="100",
         )
+
+
+def test_long_quote_take_profit_fill_updates_realized_accounting_and_breakeven():
+    opened = position("long")
+    result = apply_quote_exit_fill(
+        opened, fill_price="106", fill_quantity=".5",
+        reason="take_profit", target_index=0,
+        mark_price="106", reference_mid="105.5",
+        fee_rate=".001", exit_slippage_rate=".0005",
+    )
+    assert result.position.remaining_quantity == Decimal(".5")
+    assert result.position.executed_take_profits == (0,)
+    assert result.position.breakeven_activated is True
+    assert result.position.stop_loss >= Decimal("100")
+    assert result.fills[0].price == Decimal("106")
+    assert result.fills[0].fee == Decimal(".053")
+    assert result.fills[0].slippage == Decimal(".25")
+    assert result.net_realized_pnl == Decimal("2.897")
+
+
+def test_short_quote_take_profit_fill_uses_buy_side_pnl_direction():
+    opened = position("short")
+    result = apply_quote_exit_fill(
+        opened, fill_price="94", fill_quantity=".5",
+        reason="take_profit", target_index=0,
+        mark_price="94", reference_mid="94.5",
+        fee_rate=".001",
+    )
+    assert result.position.remaining_quantity == Decimal(".5")
+    assert result.position.executed_take_profits == (0,)
+    assert result.net_realized_pnl == Decimal("2.903")
+
+
+def test_quote_stop_can_persist_partial_depth_fill_without_double_slippage():
+    opened = position("long")
+    result = apply_quote_exit_fill(
+        opened, fill_price="94", fill_quantity=".4",
+        reason="stop_loss", mark_price="94", reference_mid="95",
+        fee_rate=".001", exit_slippage_rate=".0005",
+    )
+    assert result.position.remaining_quantity == Decimal(".6")
+    assert result.position.closed is False
+    assert result.position.executed_take_profits == ()
+    assert result.fills[0].quantity == Decimal(".4")
+    assert result.fills[0].slippage == Decimal(".4")
+    # Realized PnL uses the observed depth VWAP once; no second 0.05% haircut.
+    assert result.net_realized_pnl == Decimal("-2.776")
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "error"),
+    [
+        ({"reason": "take_profit", "target_index": 0, "fill_quantity": ".4"}, "incomplete_quote_take_profit_fill"),
+        ({"reason": "take_profit", "target_index": 8, "fill_quantity": ".5"}, "invalid_quote_take_profit_index"),
+    ],
+)
+def test_quote_take_profit_rejects_unverifiable_fill_size_or_target(kwargs, error):
+    opened = position("long")
+    args = {
+        "fill_price": "106", "fill_quantity": ".5",
+        "reason": "take_profit", "target_index": 0,
+        "mark_price": "106", "fee_rate": ".001",
+    }
+    args.update(kwargs)
+    with pytest.raises(PaperTradeError, match=error):
+        apply_quote_exit_fill(opened, **args)
