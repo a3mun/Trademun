@@ -427,3 +427,13 @@ def test_compute_net_rr_exposes_modeled_round_trip_cost_with_clear_name():
     result = compute_net_rr(100, 95, 110, 0.003)
     assert result["fee_pct"] == pytest.approx(0.3)
     assert result["round_trip_cost_pct"] == pytest.approx(0.3)
+
+
+    def test_crossed_orderbook_is_rejected_when_swapping_cannot_restore_spread():
+        from core.orderbook import normalize_orderbook
+
+        raw = {
+            "bids": [[101.0, 1.0], [100.5, 2.0]],
+            "asks": [[100.8, 1.5], [100.7, 2.5]],
+        }
+        assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
