@@ -1683,8 +1683,12 @@ def get_paper_positions(
                     last_trade_price = Decimal(str(mark_snapshot.get("price")))
                     best_bid_raw = mark_snapshot.get("best_bid")
                     best_ask_raw = mark_snapshot.get("best_ask")
-                    best_bid = Decimal(str(best_bid_raw)) if best_bid_raw is not None else None
-                    best_ask = Decimal(str(best_ask_raw)) if best_ask_raw is not None else None
+                    best_bid = best_ask = None
+                    try:
+                        best_bid = Decimal(str(best_bid_raw)) if best_bid_raw is not None else None
+                        best_ask = Decimal(str(best_ask_raw)) if best_ask_raw is not None else None
+                    except (InvalidOperation, TypeError, ValueError):
+                        best_bid = best_ask = None
                     # Value an open long at the bid (the side it can sell into)
                     # and an open short at the ask (the side it must buy back at).
                     # If the book is absent/invalid, retain last-trade fallback.
