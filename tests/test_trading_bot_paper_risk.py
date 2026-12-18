@@ -144,11 +144,11 @@ def test_risk_policy_rejects_fractional_or_boolean_integer_limits(updates):
         validate_paper_risk_settings({**BASE, **updates}, initial_equity="1000")
 
 
-def test_position_preview_rejects_fractional_leverage():
-    with pytest.raises(PaperRiskError, match="invalid_leverage"):
+def test_position_preview_rejects_quarter_step_leverage():
+    with pytest.raises(PaperRiskError, match="invalid_leverage_half_step"):
         calculate_paper_position_size(
             BASE, initial_equity="1000", entry_price="100",
-            stop_loss="95", side="long", leverage="2.5",
+            stop_loss="95", side="long", leverage="2.25",
         )
 
 
