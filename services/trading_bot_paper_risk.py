@@ -226,6 +226,8 @@ def calculate_paper_position_size(
         "risk_budget_usdt": format(risk_budget, "f"),
         "notional_usdt": format(notional, "f"),
         "margin_required_usdt": format(margin_required, "f"),
+        "margin_calculation": "notional_divided_by_effective_leverage",
+        "margin_includes_entry_fee": False,
         "quantity": format(quantity, "f"),
         "estimated_stop_loss_usdt": format(estimated_stop_loss, "f"),
         "estimated_price_loss_usdt": format(estimated_price_loss, "f"),
