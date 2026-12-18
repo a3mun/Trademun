@@ -558,7 +558,7 @@ function errorText(detail: unknown): string {
     credential_encryption_unavailable: "سرویس رمزنگاری موقتاً در دسترس نیست.",
     credential_decryption_failed: "اطلاعات اتصال قابل خواندن نیست؛ اتصال نوبیتکس را دوباره ثبت کنید.",
     nobitex_key_verification_failed: "اعتبارسنجی کلید نوبیتکس ناموفق بود.",
-    nobitex_request_rejected: "نوبیتکس درخواست را نپذیرفت؛ وضعیت کلید و مجوز READ را در پنل صرافی بررسی کنید.",
+    nobitex_request_rejected: "نوبیتکس درخواست را نپذیرفت؛ وضعیت کلید و مجوزهای انتخاب‌شده را در پنل صرافی بررسی کنید.",
     paper_candidate_not_available: "در بررسی تازه، برای این نماد و بازه زمانی سیگنال قابل ثبت پیدا نشد.",
     paper_account_mode_inactive: "حساب دمو فعال نیست؛ برای ثبت موقعیت، حساب دمو را انتخاب کنید.",
     invalid_max_margin_per_trade_mode: "روش تعیین مارجین هر معامله معتبر نیست.",
@@ -918,6 +918,7 @@ export function TradingBotPanel() {
   }, [activeBotView, reportsSubtab, guideSubtab]);
 
   const [connection, setConnection] = useState<Connection | null>(null);
+  const [tradePermissionRequested, setTradePermissionRequested] = useState(false);
   const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
   const [walletSnapshotAt, setWalletSnapshotAt] = useState<string | null>(null);
@@ -2301,7 +2302,7 @@ export function TradingBotPanel() {
         body: JSON.stringify({
           public_key: publicKey.trim(),
           private_key: privateKey,
-          permissions: ["READ"],
+          permissions: tradePermissionRequested ? ["READ", "TRADE"] : ["READ"],
         }),
         cache: "no-store",
       });
@@ -2313,7 +2314,7 @@ export function TradingBotPanel() {
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
       setMarginMarkets([]);
-      setNotice("حساب نوبیتکس با موفقیت اعتبارسنجی و متصل شد.");
+      setNotice(tradePermissionRequested ? "کلید با مجوزهای اعلام‌شده READ و TRADE ثبت شد؛ هنوز هیچ سفارش واقعی ارسال نشده است." : "حساب نوبیتکس با دسترسی READ متصل شد.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "اتصال حساب انجام نشد.");
     } finally {
@@ -2992,7 +2993,7 @@ export function TradingBotPanel() {
             <form onSubmit={handleConnect} className="space-y-3">
               <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
                 <p className="text-sm font-bold text-[#e2c17e]">راهنمای سریع اتصال</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-300">در نوبیتکس API Key بسازید، فقط دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید و کلیدها را وارد کنید.</p><p className="mt-1 text-[10px] leading-5 text-slate-500">IP سرور آنلاین: <bdi dir="ltr" className="font-mono text-emerald-200">185.128.139.24</bdi>؛ برای لوکال، IP خروجی همان سیستم بک‌اند را وارد کنید.</p>
+                <p className="mt-1 text-[11px] leading-5 text-slate-300">در نوبیتکس API Key بسازید و دسترسی READ را حتماً فعال کنید. اگر می‌خواهید مسیر معاملات اصلی را هم آزمایش کنید، TRADE را نیز در نوبیتکس فعال و گزینه زیر را انتخاب کنید.</p><p className="mt-1 text-[10px] leading-5 text-slate-500">IP سرور آنلاین: <bdi dir="ltr" className="font-mono text-emerald-200">185.128.139.24</bdi>؛ برای لوکال، IP خروجی همان سیستم بک‌اند را وارد کنید.</p>
               </div>
               <div>
                 <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
@@ -3021,6 +3022,18 @@ export function TradingBotPanel() {
                   className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
                 />
               </div>
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-3 text-xs leading-5 text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={tradePermissionRequested}
+                  onChange={(event) => setTradePermissionRequested(event.target.checked)}
+                  className="mt-1 h-4 w-4 accent-[#c6a15b]"
+                />
+                <span>
+                  <b className="text-amber-200">ثبت مجوز TRADE برای آزمایش معاملات اصلی</b>
+                  <span className="mt-1 block text-[10px] text-slate-400">این گزینه فقط مجوز اعلام‌شده را در اتصال ذخیره می‌کند؛ ثبت سفارش واقعی هنوز فعال نیست و هیچ سفارشی ارسال نمی‌شود.</span>
+                </span>
+              </label>
               <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-xs leading-6 text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
                   <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
