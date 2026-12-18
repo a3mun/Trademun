@@ -127,3 +127,15 @@ def test_main_risk_uses_separate_entry_slippage_and_depth_quantity_cap():
     assert Decimal(result["quantity"]) <= Decimal("0.25")
     assert result["entry_slippage_rate"] == "0.002"
     assert result["exit_slippage_rate"] == "0.0005"
+
+
+def test_main_risk_preserves_half_step_leverage():
+    settings = {**inputs()["settings"], "max_leverage": "2.5"}
+    result = calculate_main_position_risk(**inputs(settings=settings, leverage="2.5"))
+    assert result["leverage"] == 2.5
+    assert Decimal(result["margin_required_usdt"]) == Decimal(result["notional_usdt"]) / Decimal("2.5")
+
+
+def test_main_risk_rejects_quarter_step_leverage():
+    with pytest.raises(MainTradingRiskError, match="leverage_half_step_required"):
+        calculate_main_position_risk(**inputs(leverage="2.25"))
