@@ -526,13 +526,6 @@ function percentToRate(percent: string): string {
   return (Number(percent) / 100).toFixed(10).replace(/\.?0+$/, "") || "0";
 }
 
-function displayDailyRate(rate: string | null | undefined): string {
-  if (rate === null || rate === undefined || rate.trim() === "") return "نامشخص";
-  const value = Number(rate);
-  if (!Number.isFinite(value) || value < 0) return "نامشخص";
-  return `${(value * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
-}
-
 function networkAwareError(error: unknown, fallback: string): string {
   if (error instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(error.message)) {
     return "ارتباط با سرور تریدمون برقرار نشد؛ وضعیت اتصال نوبیتکس و حساب دمو تغییر نکرده است. چند لحظه بعد دوباره تلاش کنید.";
