@@ -103,8 +103,17 @@ def preview_paper_position_close(
     observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
     if observed_age < 0 or observed_age > 8:
         raise PaperCloseError("paper_orderbook_snapshot_stale")
+    market_rules = cost_snapshot.get("market_rules") if isinstance(cost_snapshot, dict) else None
+    quantity_step = None
+    if market_rules is not None:
+        if not isinstance(market_rules, dict):
+            raise PaperCloseError("paper_position_market_rules_invalid")
+        quantity_step = _decimal(market_rules.get("amount_step"), "amount_step")
+        if quantity_step <= 0:
+            raise PaperCloseError("paper_position_market_rules_invalid")
     depth_fill = simulate_depth_fill(
-        snapshot, side=close_side, quantity=position.remaining_quantity
+        snapshot, side=close_side, quantity=position.remaining_quantity,
+        quantity_step=quantity_step,
     )
     if depth_fill.filled_quantity <= 0 or depth_fill.average_price is None:
         raise PaperCloseError("paper_close_orderbook_depth_unavailable")
@@ -119,6 +128,7 @@ def preview_paper_position_close(
         exit_slippage_rate=slippage_rate,
         force_close=True,
         force_close_quantity=depth_fill.filled_quantity,
+        quantity_step=quantity_step,
     )
     return {
         "position_id": position_id,
@@ -252,8 +262,17 @@ def close_paper_position_manually(
     observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
     if observed_age < 0 or observed_age > 8:
         raise PaperCloseError("paper_orderbook_snapshot_stale")
+    market_rules = cost_snapshot.get("market_rules") if isinstance(cost_snapshot, dict) else None
+    quantity_step = None
+    if market_rules is not None:
+        if not isinstance(market_rules, dict):
+            raise PaperCloseError("paper_position_market_rules_invalid")
+        quantity_step = _decimal(market_rules.get("amount_step"), "amount_step")
+        if quantity_step <= 0:
+            raise PaperCloseError("paper_position_market_rules_invalid")
     depth_fill = simulate_depth_fill(
-        snapshot, side=side, quantity=position.remaining_quantity
+        snapshot, side=side, quantity=position.remaining_quantity,
+        quantity_step=quantity_step,
     )
     if depth_fill.filled_quantity <= 0 or depth_fill.average_price is None:
         raise PaperCloseError("paper_close_orderbook_depth_unavailable")
