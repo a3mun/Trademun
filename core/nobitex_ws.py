@@ -144,6 +144,7 @@ def _process_publication(channel: str, data: dict) -> None:
                 return
 
             best_bid = best_ask = mid = spread_pct = None
+            normalized_bids = normalized_asks = None
             try:
                 # Official Nobitex semantics: bids are buys, asks are sells.
                 # A crossed or malformed book is rejected, never side-swapped.
@@ -156,8 +157,17 @@ def _process_publication(channel: str, data: dict) -> None:
                     best_ask = float(book["best_ask"]) / divisor
                     mid = float(book["mid"]) / divisor
                     spread_pct = float(book["spread_pct"])
+                    normalized_bids = [
+                        {"price": float(level["price"]) / divisor, "quantity": float(level["quantity"])}
+                        for level in book["bids"]
+                    ]
+                    normalized_asks = [
+                        {"price": float(level["price"]) / divisor, "quantity": float(level["quantity"])}
+                        for level in book["asks"]
+                    ]
                     if not (0 < best_bid < best_ask and mid > 0):
                         best_bid = best_ask = mid = spread_pct = None
+                        normalized_bids = normalized_asks = None
             except (ArithmeticError, KeyError, TypeError, ValueError):
                 pass
 
@@ -186,6 +196,8 @@ def _process_publication(channel: str, data: dict) -> None:
                 "best_ask": best_ask,
                 "mid": mid,
                 "spread_pct": spread_pct,
+                "bids": normalized_bids,
+                "asks": normalized_asks,
             }
             logger.debug(
                 f"[NobitexWS] {ticker_std} bid={best_bid} ask={best_ask} (orderbook)"
@@ -359,6 +371,8 @@ def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
         "best_ask": quote.get("best_ask"),
         "mid": quote.get("mid"),
         "spread_pct": quote.get("spread_pct"),
+        "bids": quote.get("bids"),
+        "asks": quote.get("asks"),
     }
 
 
