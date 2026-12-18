@@ -222,6 +222,7 @@ def build_paper_performance_report(
     # The period baseline must use the same reconstructed PnL scope as
     # the curve. Stored realized PnL may include renewal charges or legacy
     # adjustments and must not be mixed into this calculation.
+    initial_equity_value = _strict_decimal(initial_equity)
     current_equity_value = _strict_decimal(current_equity)
     unrealized_equity_value = _strict_decimal(unrealized_pnl)
     period_start_equity = (
@@ -276,11 +277,16 @@ def build_paper_performance_report(
         "period_start_equity": str(period_start_equity) if drawdown_available else None,
         "renewal_fees_detected": str(renewal_fees_total) if renewal_scope_complete else None,
         "renewal_fee_scope_complete": renewal_scope_complete,
-        "initial_equity": str(_decimal(initial_equity)),
-        "current_equity": str(_decimal(current_equity)),
+        "initial_equity": str(initial_equity_value) if initial_equity_value is not None else None,
+        "current_equity": str(current_equity_value) if current_equity_value is not None else None,
         "realized_pnl": str(net_closed),
         "realized_pnl_scope": "reconstructed_simulated_fills_excluding_renewal",
-        "unrealized_pnl": str(_decimal(unrealized_pnl)),
+        "unrealized_pnl": str(unrealized_equity_value) if unrealized_equity_value is not None else None,
+        "account_values_complete": (
+            initial_equity_value is not None
+            and current_equity_value is not None
+            and unrealized_equity_value is not None
+        ),
         "simulated_fill_fees": str(fees) if fees is not None else None,
         "simulated_fill_slippage": str(slippage) if slippage is not None else None,
         "sample_complete": sample_complete,
