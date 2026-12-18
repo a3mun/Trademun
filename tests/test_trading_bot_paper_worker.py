@@ -781,3 +781,91 @@ def test_quote_worker_fails_closed_and_audits_simultaneous_stop_and_target(
     ).all()
     assert len(events) == 1
 
+
+
+def test_quote_worker_latches_stop_when_initial_orderbook_has_no_valid_fill(
+    paper_worker_db, monkeypatch,
+):
+    _, position_id = _seed_open_position(paper_worker_db)
+    first_now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
+    second_now = first_now + timedelta(seconds=2)
+    snapshots = [
+        _quote_payload(
+            bids=[{"price": "89", "quantity": "0.00000000001"}],
+            asks=[{"price": "90", "quantity": "2"}],
+            trade_price="89",
+            book_at=first_now - timedelta(milliseconds=200),
+            trade_at=first_now - timedelta(milliseconds=300),
+        ),
+        _quote_payload(
+            bids=[{"price": "99", "quantity": "2"}],
+            asks=[{"price": "100", "quantity": "2"}],
+            trade_price="99",
+            book_at=second_now - timedelta(milliseconds=200),
+            trade_at=second_now - timedelta(milliseconds=300),
+        ),
+    ]
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: snapshots.pop(0),
+    )
+
+    first = process_nobitex_quote_exits(paper_worker_db, now=first_now)
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    import json
+    state = json.loads(row.state_json)
+    assert first["stop_latches"] == 1
+    assert row.status == "open"
+    assert state["stop_triggered"] is True
+    assert Decimal(state["remaining_quantity"]) == Decimal("1")
+
+    second = process_nobitex_quote_exits(paper_worker_db, now=second_now)
+    paper_worker_db.refresh(row)
+    state = json.loads(row.state_json)
+    assert second["closed_positions"] == 1
+    assert row.status == "closed"
+    assert state["stop_triggered"] is False
+    assert Decimal(state["remaining_quantity"]) == Decimal("0")
+
+
+def test_quote_worker_latches_stop_when_partial_fill_is_below_margin_minimum(
+    paper_worker_db, monkeypatch,
+):
+    _, position_id = _seed_open_position(paper_worker_db, quantity="0.001")
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    import json
+    state = json.loads(row.state_json)
+    state["cost_profile_snapshot"]["market_rules"] = {
+        "margin_min_notional_usdt": "0.5",
+        "margin_min_notional_enforced": True,
+        "close_amount_step": "0.0000000001",
+    }
+    row.state_json = json.dumps(state)
+    paper_worker_db.add(row)
+    paper_worker_db.commit()
+
+    now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
+    payload = _quote_payload(
+        bids=[{"price": "89", "quantity": "0.0001"}],
+        asks=[{"price": "90", "quantity": "2"}],
+        trade_price="89",
+        book_at=now - timedelta(milliseconds=200),
+        trade_at=now - timedelta(milliseconds=300),
+    )
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    paper_worker_db.refresh(row)
+    state = json.loads(row.state_json)
+    assert stats["blocked_depth"] == 1
+    assert stats["stop_latches"] == 1
+    assert row.status == "open"
+    assert state["stop_triggered"] is True
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.001")
