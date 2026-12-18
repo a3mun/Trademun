@@ -41,7 +41,8 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
 
     for key in (
         "confidence", "score", "raw_score", "adx", "votes_long",
-        "votes_short", "votes_neutral", "required_votes", "rr_net",
+        "votes_short", "votes_neutral", "required_votes", "rr_net", "rr_gross",
+        "round_trip_cost_pct",
     ):
         value = result.get(key)
         if _is_finite_number(value):
@@ -149,20 +150,12 @@ def analyze_bot_symbol(
         stop_loss = result.get("sl")
         take_profit = result.get("tp")
         rr_net = result.get("rr_net")
+        rr_gross = result.get("rr_gross", result.get("rr"))
         if direction not in SUPPORTED_DIRECTIONS:
             rejected.append({"timeframe": timeframe, "reason": "no_directional_signal", "engine": _engine_diagnostic(result)})
             continue
-        if not result.get("is_worthwhile"):
-            rejected.append({"timeframe": timeframe, "reason": "not_worthwhile_after_costs", "engine": _engine_diagnostic(result)})
-            continue
-        if result.get("timeframe_viable") is False:
-            rejected.append({"timeframe": timeframe, "reason": "timeframe_not_viable", "engine": _engine_diagnostic(result)})
-            continue
         if not all(_is_finite_positive_number(v) for v in (price, stop_loss, take_profit)):
             rejected.append({"timeframe": timeframe, "reason": "invalid_trade_levels", "engine": _engine_diagnostic(result)})
-            continue
-        if not _is_finite_positive_number(rr_net):
-            rejected.append({"timeframe": timeframe, "reason": "non_positive_net_rr", "engine": _engine_diagnostic(result)})
             continue
         if direction == "long" and not (stop_loss < price < take_profit):
             rejected.append({"timeframe": timeframe, "reason": "invalid_long_geometry", "engine": _engine_diagnostic(result)})
@@ -170,6 +163,22 @@ def analyze_bot_symbol(
         if direction == "short" and not (take_profit < price < stop_loss):
             rejected.append({"timeframe": timeframe, "reason": "invalid_short_geometry", "engine": _engine_diagnostic(result)})
             continue
+
+        # Candidate qualification is based on the directional plan and its
+        # gross geometry. Cost-adjusted flags depend on assumed fees; the actual
+        # confirmed paper-session cost profile is applied later by risk sizing
+        # and PnL accounting, so a user's fee tier cannot erase a valid signal.
+        computed_rr_gross = abs(float(take_profit) - float(price)) / abs(float(price) - float(stop_loss))
+        safe_rr_net = (
+            float(rr_net)
+            if _is_finite_number(rr_net)
+            else None
+        )
+        safe_rr_gross = (
+            float(rr_gross)
+            if _is_finite_positive_number(rr_gross)
+            else computed_rr_gross
+        )
 
         candidates.append({
             "ticker": symbol,
@@ -185,7 +194,8 @@ def analyze_bot_symbol(
             "stop_loss": float(stop_loss),
             "take_profit": float(take_profit),
             "take_profit_levels": result.get("tp_levels"),
-            "rr_net": float(rr_net),
+            "rr_gross": safe_rr_gross,
+            "rr_net": safe_rr_net,
             "fee_pct": result.get("fee_pct"),
             "fee_ratio": result.get("fee_ratio"),
             "breakeven_pct": result.get("breakeven_pct"),
@@ -195,7 +205,7 @@ def analyze_bot_symbol(
             "multi_tf_ok": result.get("multi_tf_ok"),
             "analyzer_version": result.get("analyzer_version"),
             "analysis_fingerprint": result.get("fingerprint"),
-            "is_worthwhile": True,
+            "is_worthwhile": result.get("is_worthwhile"),
             "timeframe_viable": result.get("timeframe_viable"),
             # Candidate means passed analyzer-level checks only. It is not
             # authorization to send an order.
@@ -214,8 +224,9 @@ def analyze_bot_symbol(
         "rejected": rejected,
         "execution_authorized": False,
         "note": (
-            "Existing Trademun analyzer output only. Exchange contract limits, "
-            "account permissions, live spread/liquidity, margin, funding, and "
-            "portfolio risk must pass separate checks before any order."
+            "Directional signals are not rejected solely by fee-assumption flags. "
+            "The confirmed paper-session fee and slippage profile is applied during "
+            "risk sizing and simulated PnL. Exchange contract limits, permissions, "
+            "live spread/liquidity, margin, funding, and portfolio risk remain separate gates."
         ),
     }
