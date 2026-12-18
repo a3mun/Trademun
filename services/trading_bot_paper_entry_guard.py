@@ -115,7 +115,22 @@ def evaluate_paper_entry_guard(
     else:
         daily_start = _number(daily_start_equity, "daily_start_equity", positive=True)
         daily_loss_pct = max(ZERO, (daily_start - current) / daily_start * Decimal("100"))
-        add("daily_loss_limit", daily_loss_pct < daily_limit, "daily_loss_limit_reached")
+        # Reserve one full per-trade risk budget for every currently open
+        # position plus the proposed entry. This intentionally conservative
+        # projection prevents realized/intraday drawdown from consuming the
+        # same daily-loss budget already reserved for open exposure.
+        risk_per_trade_pct = _number(
+            settings.get("risk_per_trade_pct", "1"),
+            "risk_per_trade_pct",
+            positive=True,
+        )
+        projected_open_risk_pct = risk_per_trade_pct * Decimal(positions + 1)
+        projected_daily_risk_pct = daily_loss_pct + projected_open_risk_pct
+        add(
+            "daily_loss_limit",
+            daily_loss_pct < daily_limit and projected_daily_risk_pct <= daily_limit,
+            "daily_loss_limit_reached",
+        )
 
     blocked = [item["reason"] for item in checks if not item["passed"]]
     return {
