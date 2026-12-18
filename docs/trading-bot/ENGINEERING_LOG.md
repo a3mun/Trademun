@@ -52,7 +52,7 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 
 - Entry uses the market's `amountPrecisions[symbol]` step. Margin position settlement is a different API route: the official close-position documentation specifies liability precision up to 10 decimal places. Exits therefore use a separate `close_amount_step=0.0000000001` rather than reusing spot amount precision.
 - Partial depth is rounded down to the applicable close precision and the book is re-walked at that exact quantity so VWAP, filled amount, and unfilled residual stay internally consistent.
-- TP legs are rounded down; a final TP leg absorbs residual precision dust when the ladder allocates the full original quantity. A TP leg below one close-precision step is blocked and audited rather than marked executed. Intermediate partial TP notional below the current exchange minimum is blocked; the worker can continue to a later touched target, and final full settlement is exempt. Stop partials retain the remainder for retry.
+- TP legs are rounded down; a final TP leg absorbs residual precision dust when the ladder allocates the full original quantity. A TP leg below one close-precision step is blocked and audited rather than marked executed. Intermediate partial TP notional below the observed 0.5 USDT margin minimum is blocked; the worker can continue to a later touched target, and final full settlement is exempt. Stop partials retain the remainder for retry.
 - Legacy positions without a stored amount step retain their historical behavior; new positions carry the rule snapshot. This is a compatibility fallback, not proof of current exchange precision.
 - Added regression coverage for partial depth rounding, fractional TP sizing, final-leg dust closure, and precision-blocked TP. CI is required before this work is considered validated.
 
@@ -68,7 +68,7 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 - Entry responses now return `notional_usdt` and `min_order_notional_usdt` separately from `margin_usdt`. This prevents a leveraged trade's collateral from being confused with its exchange order notional.
 - The symbol-specific risk preview fetches `/v2/options` for market precision and retains `minOrders.usdt` as a generic spot reference only. A user manually verified on the live Nobitex margin UI on 2026-12-18 that total position notional below 0.5 USDT is rejected and 0.5 USDT is accepted; at 2x, the collateral was approximately 0.2–0.25 USDT while the position notional was 0.5 USDT. The paper engine therefore uses an observed `0.5 USDT` minimum notional independent of leverage; collateral is calculated as notional / effective leverage. This is empirical UI evidence, not a published numeric API guarantee.
 - Position API now returns `initial_notional_usdt` and `remaining_notional_usdt`. Initial notional uses the actual entry fill price × original quantity; remaining notional uses the latest executable-side mark when available, otherwise the stored entry fill as a reference fallback.
-- The open-position detail card and closed-trade XLSX export expose both notional values. Regression tests assert API and export arithmetic, and risk-preview tests verify the minimum is compared to notional rather than margin.
+- The open-position detail card and closed-trade XLSX export expose both notional values. Regression tests assert API and export arithmetic, and risk-preview tests verify the 0.5 USDT floor is compared to notional rather than margin, including the 2x case where 0.25 USDT collateral represents 0.5 USDT notional.
 - IRT margin execution remains unsupported. Although Trademun's shared market data layer maps and converts IRT quotes, the paper ledger, fee/PnL currency basis, market minimums, and buy-side delegation capacity are currently USDT-centric. Supporting IRT requires a complete quote-currency normalization and USDT conversion model across entry, risk, PnL, costs, and reporting; adding an IRT ticker alone would create unit errors.
 
 ### Signal-price execution parity
@@ -116,18 +116,18 @@ These repositories were reviewed as references, not dependencies to import whole
 
 ## Validation status on 2026-12-18
 
-- New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, dynamic symbol mapping/runtime subscription, optional generic options minimum references, USDT amount precision, exchange timestamp propagation, account-specific delegation limits, 10x-to-5x per-market leverage capping, risk-preview parity, sub-11-USDT paper margin entry, and legacy position snapshots that must not enforce an unverified generic minimum.
+- New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, dynamic symbol mapping/runtime subscription, optional generic options minimum references, USDT amount precision, exchange timestamp propagation, account-specific delegation limits, 10x-to-5x per-market leverage capping, risk-preview parity, the observed 0.5 USDT margin notional floor at 1x/2x, below-floor entry rejection, partial TP minimum handling, and legacy snapshots that must not inherit the generic 11 USDT spot minimum.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- Latest branch head for this policy change is `9147a935d2a718cb7f83a98d321b7322dab7489c`. Six PR checks observed for this head were queued at the last poll; CI is not green and the new tests have not yet been verified. Do not describe the latest changes as passing until the relevant jobs finish green.
+- Latest branch head for this policy change is `afa4624f050be331691318439c5345b218ad5da1`. Eighteen PR checks observed for this head were queued at the last poll; CI is not green and the new tests have not yet been verified. Do not describe the latest changes as passing until the relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
 
 1. Confirm CI for dynamic WebSocket subscriptions, quote-exit integration, amount-step handling, and the new small-notional paper-entry/legacy-snapshot tests; fix failures before treating the path as validated.
 2. Add end-to-end scheduler tests proving active USDT margin symbols from multiple users/sessions are subscribed and that reconnect restores the dynamic set.
-3. Verify the user's sub-1-USDT example by distinguishing margin collateral from total position notional; do not infer exchange acceptance from the paper simulator.
+3. Keep the empirically observed 0.5 USDT total-notional floor under regression coverage at boundary values (below 0.5, exactly 0.5, above 0.5) and across leverage values; distinguish collateral from notional in all UI and API fields.
 4. Verify the paper UI displays account-specific market caps consistently with the authenticated API response, and keep the 5x/10x regression cases in CI.
-5. Review USDT entry execution for order-book freshness, amount precision/step size, depth, delegation capacity, collateral and conservative sizing. Keep the generic `minOrders.usdt` reference non-enforcing unless a margin-specific numeric rule is verified.
+5. Review USDT entry execution for order-book freshness, amount precision/step size, depth, delegation capacity, collateral and conservative sizing. Keep generic `minOrders.usdt = 11` as spot-only audit metadata; the paper margin model uses the observed 0.5 USDT notional rule.
 6. Reconcile fee, slippage, realized/unrealized PnL, and session aggregates from persisted fills. Keep renewal-fee and funding-model limitations visible.
 7. Finish the beginner-facing paper UI and admin monitoring only after backend data contracts and CI are stable.
 
