@@ -370,6 +370,7 @@ def process_paper_auto_entries(
 
     candidate_specific_blocks = {
         "paper_candidate_not_available",
+        "paper_market_closed_weekend",
         "unsupported_paper_market",
         "unsupported_paper_timeframe",
         "paper_market_not_listed",
