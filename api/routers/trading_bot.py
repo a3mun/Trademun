@@ -3534,14 +3534,22 @@ def get_paper_performance_report(
         .order_by(TradingBotPaperFill.created_at.asc())
         .limit(20000)
     ).all()
-    period_unrealized = sum(
-        (
-            Decimal(str(position.unrealized_pnl or "0"))
-            for position in positions
-            if position.status == "open"
-        ),
-        Decimal("0"),
-    )
+    period_unrealized = Decimal("0")
+    period_unrealized_complete = True
+    for position in positions:
+        if position.status != "open":
+            continue
+        try:
+            value = Decimal(str(position.unrealized_pnl))
+            if not value.is_finite():
+                raise InvalidOperation
+            period_unrealized += value
+        except (InvalidOperation, TypeError, ValueError):
+            period_unrealized_complete = False
+    if not period_unrealized_complete:
+        # Keep the report available, but make drawdown unavailable rather than
+        # silently replacing a corrupt open-position value with zero.
+        period_unrealized = None
     report = build_paper_performance_report(
         positions,
         fills,
