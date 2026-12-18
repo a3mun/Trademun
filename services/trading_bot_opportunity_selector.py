@@ -126,6 +126,22 @@ def rank_opportunity_candidates(
         strategy = str(candidate.get("strategy") or "unknown").strip().lower()
         risk_profile = str(candidate.get("risk_profile") or "unknown").strip().lower()
         planned_rr = _finite_positive(candidate.get("rr_gross"))
+        if planned_rr is None:
+            # Older analyzer adapters may expose only the entry/SL/TP levels.
+            # Reconstruct gross geometry from those levels; never substitute
+            # cost-adjusted rr_net, which depends on user-specific fee assumptions.
+            entry = _finite_positive(candidate.get("price"))
+            stop = _finite_positive(candidate.get("stop_loss"))
+            target = _finite_positive(candidate.get("take_profit"))
+            valid_geometry = (
+                entry is not None and stop is not None and target is not None
+                and (
+                    (direction == "long" and stop < entry < target)
+                    or (direction == "short" and target < entry < stop)
+                )
+            )
+            if valid_geometry:
+                planned_rr = abs(target - entry) / abs(entry - stop)
 
         reasons: list[str] = []
         if direction not in {"long", "short"}:
