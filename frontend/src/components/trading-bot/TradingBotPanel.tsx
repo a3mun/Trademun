@@ -4126,7 +4126,7 @@ export function TradingBotPanel() {
                     <p className="text-slate-400">میانگین سود یا زیان هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
                     <p className="text-slate-400">کارمزد ثبت‌شده: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_fees === null ? "—" : `${displayAmount(paperReport.simulated_fill_fees, 4)} USDT`}</b></p>
                   </div>
-                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل‌تطبیق محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : "افت سرمایه فعلاً قابل محاسبه دقیق نیست؛ بخشی از سوابق یا هزینه‌های تمدید قابل تطبیق نیست و به‌جای نمایش عدد گمراه‌کننده، نتیجه پنهان شده است."} نتایج صرفاً شبیه‌سازی‌اند.</p>
+                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل‌تطبیق محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل‌تطبیق نداریم." : "افت سرمایه فعلاً قابل محاسبه دقیق نیست؛ بخشی از سوابق، محاسبات ثبت‌شده یا هزینه‌های تمدید قابل تطبیق نیست؛ به‌جای نمایش عدد گمراه‌کننده، نتیجه پنهان شده است."} نتایج صرفاً شبیه‌سازی‌اند.</p>
                 </>
               ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
             </div>
