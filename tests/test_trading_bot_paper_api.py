@@ -1388,6 +1388,13 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
             "margin_usdt": "100",
             "initial_margin_usdt": "100",
             "leverage": "1",
+            "stop_loss": "90" if side == "long" else "110",
+            "take_profits": (
+                [["110", "0.5"], ["120", "0.3"], ["130", "0.2"]]
+                if side == "long"
+                else [["90", "0.5"], ["80", "0.3"], ["70", "0.2"]]
+            ),
+            "executed_take_profits": [],
             "cost_profile_snapshot": {
                 "fee_rate": "0.0013",
                 "exit_slippage_rate": "0.0005",
@@ -1439,6 +1446,14 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
         assert Decimal(item["live_exit_fee_estimate"]) > 0
         assert Decimal(item["live_exit_slippage_estimate"]) > 0
         assert item["live_net_equity_pnl_estimate"] is not None
+    estimates = item["level_estimates"]
+    stop_estimate = next(level for level in estimates if level["kind"] == "stop_loss")
+    tp1_estimate = next(level for level in estimates if level["kind"] == "take_profit" and level["index"] == 1)
+    assert Decimal(stop_estimate["net_pnl"]) < 0
+    assert Decimal(tp1_estimate["net_pnl"]) > 0
+    assert Decimal(stop_estimate["pnl_pct"]) < 0
+    assert Decimal(tp1_estimate["pnl_pct"]) > 0
+    assert len([level for level in estimates if level["kind"] == "take_profit"]) == 3
     db.close()
     engine.dispose()
 
