@@ -2522,7 +2522,7 @@ export function TradingBotPanel() {
               <h3 id="bot-dashboard-activity-title" className="text-sm font-bold text-white">نوع حساب و فعالیت ربات</h3>
               <p className="mt-1 text-xs text-slate-400">وضعیت فعلی حساب و شیوه ورود به موقعیت‌ها</p>
             </div>
-            <button type="button" onClick={() => setActiveBotView("settings")} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
+            <button type="button" onClick={() => { setSettingsSubtab("general"); setActiveBotView("settings"); }} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
           </div>
           {activeAccountMode === "paper" ? <>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
