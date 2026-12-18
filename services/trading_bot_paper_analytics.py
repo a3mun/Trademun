@@ -232,7 +232,7 @@ def build_paper_performance_report(
     )
     sample_complete = len(rows) < 5000 and len(fill_rows) < 20000
     drawdown_available = (
-        unresolved_count == 0 and sample_complete and renewal_scope_complete
+        bool(pnls) and unresolved_count == 0 and sample_complete and renewal_scope_complete
         and open_fill_data_complete and renewal_fees_total == 0
         and period_start_equity is not None
         and period_start_equity.is_finite() and period_start_equity > 0
@@ -298,6 +298,7 @@ def build_paper_performance_report(
             "When closed-trade fills are incomplete, open-position fill coverage is incomplete, the sample is truncated, renewal charges are present or unknown, or equity inputs are invalid, drawdown is withheld instead of mixing accounting scopes.",
             "Fee and slippage totals are hidden if any fill cost is invalid or missing."
             "Profit factor is unavailable until at least one losing closed trade exists.",
+            "Drawdown is unavailable when there are no reconciled closed trades."
             "Paper results are not verified signal statistics or real trading performance.",
         ],
         "execution_authorized": False,
