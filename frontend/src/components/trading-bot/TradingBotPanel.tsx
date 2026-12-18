@@ -3837,22 +3837,18 @@ export function TradingBotPanel() {
                       })}
                     </div>
                     <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با محاسبه مستقل از Fillها مقایسه می‌شود. «تطبیق شد» یعنی اختلاف در حد دقت محاسبات است؛ «اختلاف دارد» نیازمند بررسی است و «داده ناکافی» یعنی بازسازی قابل اتکا نیست. هزینه تمدید تعهدی در این اعداد کسر نشده است و این ارقام رسید کارمزد واقعی نوبیتکس نیستند.</div>
-                    <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
-                      <table className="w-full min-w-[1500px] table-auto border-collapse text-right text-[10px]">
+                    <div className="hidden max-w-full overflow-x-auto rounded-lg border border-white/[0.07] md:block">
+                      <table className="w-full min-w-[1250px] table-auto border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
                             {([
-                              ["id", "شماره معامله"], ["symbol", "نماد"], ["opened_at", "تاریخ و زمان ورود"],
-                              ["duration_hours", "مدت معامله (ساعت)"], ["renewal_periods_elapsed", "دوره‌های ۸ساعته (بدون کسر تمدید)"],
-                              ["closed_at", "تاریخ و زمان خروج"], ["side", "جهت"], ["entry_price", "قیمت ورود"],
-                              ["exit_price", "میانگین قیمت خروج"], ["leverage", "اهرم"],
-                              ["net_equity_pnl", "سود/زیان ثبت‌شده"], ["gross_pnl_recomputed_from_fills", "سود ناخالص بازسازی‌شده"], ["net_pnl_recomputed_from_fills_excluding_renewal", "سود خالص بازسازی‌شده"], ["reconciliation_status", "تطبیق محاسبات"], ["reconciliation_delta_vs_stored_realized_pnl", "اختلاف محاسبات"], ["closed_quantity", "حجم بسته"],
-                              ["remaining_quantity", "حجم باقی‌مانده"], ["fill_fees_simulated", "کارمزد Fill شبیه‌سازی‌شده"], ["fill_slippage_simulated", "لغزش شبیه‌سازی‌شده"],
-                              ["paper_fee_rate", "کارمزد هر سمت"], ["paper_exit_slippage_rate", "لغزش خروج"],
-                              ["stop_loss", "حد ضرر"], ["take_profits", "اهداف سود"],
-                              ["close_reason", "دلیل بسته‌شدن"], ["entry_mode", "نوع ورود"],
+                              ["id", "شناسه"], ["symbol", "نماد"], ["opened_at", "ورود"], ["closed_at", "خروج"],
+                              ["side", "جهت"], ["entry_price", "قیمت ورود"], ["exit_price", "میانگین خروج"],
+                              ["leverage", "اهرم"], ["net_equity_pnl", "سود/زیان ثبت‌شده"],
+                              ["net_pnl_recomputed_from_fills_excluding_renewal", "سود خالص بازسازی‌شده"],
+                              ["reconciliation_status", "تطبیق"], ["close_reason", "دلیل خروج"], ["entry_mode", "نوع ورود"],
                             ] as const).map(([key, label]) => (
-                              <th key={key} className="whitespace-nowrap border-b border-white/[0.07] px-3 py-3 font-semibold">
+                              <th key={key} className="whitespace-nowrap border-b border-white/[0.07] px-2.5 py-2.5 font-semibold">
                                 {(["symbol", "opened_at", "closed_at", "side", "net_equity_pnl"].includes(key)) ? (
                                   <button type="button" onClick={() => setClosedSort(key as typeof paperClosedSort.key)} className="inline-flex items-center gap-1 hover:text-white">
                                     {label}{paperClosedSort.key === key ? (paperClosedSort.direction === "asc" ? " ↑" : " ↓") : ""}
@@ -3864,42 +3860,26 @@ export function TradingBotPanel() {
                         </thead>
                         <tbody>
                           {pagedClosedPaperPositions.map((item) => {
-                            const margin = Number(item.initial_margin_usdt ?? item.margin_usdt);
-                            const pnl = Number(item.net_equity_pnl);
-                            const pnlPct = Number.isFinite(margin) && margin > 0 && Number.isFinite(pnl) ? (pnl / margin) * 100 : null;
                             const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
                             return (
                               <tr key={item.id} className="border-b border-white/[0.05] text-slate-200 last:border-0 hover:bg-white/[0.025]">
-                                <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">#{item.id}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.opened_at)}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.duration_hours ?? "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.renewal_periods_elapsed ?? "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{fmtDate(item.closed_at)}</td>
-                                <td className="whitespace-nowrap px-3 py-3">{item.side === "long" ? "خرید" : "فروش"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.exit_price ? displayAmount(item.exit_price, 6) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ? `${item.leverage}x` : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3">
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">#{item.id}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono font-bold" dir="ltr">{item.symbol}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{fmtDate(item.opened_at)}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{fmtDate(item.closed_at)}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5">{item.side === "long" ? "خرید" : "فروش"}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.exit_price ? displayAmount(item.exit_price, 6) : "—"}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.leverage ? `${item.leverage}x` : "—"}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono">
                                   <span className={pnlToneClass(item.net_equity_pnl)} dir="ltr">{displayPnl(item.net_equity_pnl, 4)} USDT</span>
-                                  <span className="mr-1 text-slate-500" dir="ltr">{pnlPct === null ? "—" : `${displayAmount(String(pnlPct), 2)}%`}</span>
                                 </td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.gross_pnl_recomputed_from_fills == null ? "—" : displayPnl(item.gross_pnl_recomputed_from_fills, 5)}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal == null ? "—" : displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 5)}</td>
-                                <td className="whitespace-nowrap px-3 py-3">
-                                  <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-rose-300" : "text-amber-300"}>{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف دارد" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "داده ناکافی"}</span>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal == null ? "—" : displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 5)}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5">
+                                  <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-rose-300" : "text-amber-300"}>{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "مغایرت" : "داده ناکافی"}</span>
                                 </td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.reconciliation_delta_vs_stored_realized_pnl == null ? "—" : displayPnl(item.reconciliation_delta_vs_stored_realized_pnl, 6)}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_fees_simulated ? displayAmount(item.fill_fees_simulated, 6) : "0"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.paper_fee_rate ? displayAmount(String(Number(item.paper_fee_rate) * 100), 3) + "%" : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.take_profits?.length ? item.take_profits.map((value) => displayAmount(value, 6)).join(" / ") : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3">{item.close_reason === "take_profit" ? "حد سود (TP)" : item.close_reason === "stop_loss" ? "حد ضرر (SL)" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</td>
-                                <td className="whitespace-nowrap px-3 py-3">{item.entry_mode === "automatic" ? "خودکار" : item.entry_mode === "manual" ? "نیمه‌خودکار" : "نامشخص"}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5">{item.close_reason === "take_profit" ? "حد سود" : item.close_reason === "stop_loss" ? "حد ضرر" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5">{item.entry_mode === "automatic" ? "خودکار" : item.entry_mode === "manual" ? "نیمه‌خودکار" : "نامشخص"}</td>
                               </tr>
                             );
                           })}
