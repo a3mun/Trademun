@@ -264,11 +264,11 @@ class BacktestStats(BaseModel):
 
     # ─── معیارهای اصلی ───
     win_rate: float = 0.0  # (TP + Timeout Win) / closed
-    tp_hit_rate: float = 0.0  # 🆕 فقط TP / closed
+    tp_hit_rate: Optional[float] = None  # محاسبه‌نشده در گزارش برخورد سیگنال
     direction_accuracy: float = 0.0  # (TP + Timeout Win) / closed
 
     # ─── 🆕 فاز ۱۴.۷.۱ ───
-    avg_tp_level: float = 0.0  # میانگین TP لمس‌شده (1-3)
+    avg_tp_level: Optional[float] = None  # میانگین TP لمس‌شده (1-3)
 
     # ─── روند ───
     trend_correct: int = 0
@@ -276,10 +276,10 @@ class BacktestStats(BaseModel):
     trend_accuracy: float = 0.0
 
     # ─── بقیه ───
-    profit_factor: float = 0.0
-    avg_rr: float = 0.0
-    avg_rr_net: float = 0.0
-    expectancy: float = 0.0
+    profit_factor: Optional[float] = None
+    avg_rr: Optional[float] = None
+    avg_rr_net: Optional[float] = None
+    expectancy: Optional[float] = None
 
 
 class BacktestResponse(BaseModel):
