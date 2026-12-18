@@ -59,6 +59,8 @@ type MainTradingSettings = {
   max_concurrent_positions: number | "";
   max_daily_trades: number | "";
   max_leverage: number | "";
+  risk_profile: "conservative" | "aggressive" | "high_leverage";
+  risk_acknowledged: boolean;
   fee_rate: string;
   slippage_rate: string;
   symbols: string[];
@@ -967,7 +969,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.settings || typeof payload.settings !== "object") throw new Error(errorText(payload.detail));
       const saved = payload.settings as MainTradingSettings;
-      const displaySettings = { ...saved, allocation_mode: saved.allocation_mode ?? "fixed", wallet_percentage: saved.wallet_percentage ?? "50", fee_rate: (Number(saved.fee_rate) * 100).toString(), slippage_rate: (Number(saved.slippage_rate) * 100).toString() };
+      const displaySettings = { ...saved, allocation_mode: saved.allocation_mode ?? "fixed", wallet_percentage: saved.wallet_percentage ?? "50", risk_profile: saved.risk_profile ?? "conservative", risk_acknowledged: saved.risk_acknowledged === true, fee_rate: (Number(saved.fee_rate) * 100).toString(), slippage_rate: (Number(saved.slippage_rate) * 100).toString() };
       setMainSettings(displaySettings);
       setMainSettingsDraft(displaySettings);
       setMainSettingsConfigured(payload.configured === true);
@@ -1038,10 +1040,12 @@ export function TradingBotPanel() {
 
   const saveMainSettings = async () => {
     if (!token || !mainSettingsDraft || mainSettingsSaving) return;
-    const integerLimitsValid = Number.isInteger(Number(mainSettingsDraft.max_leverage)) && Number(mainSettingsDraft.max_leverage) >= 1 && Number(mainSettingsDraft.max_leverage) <= 10
+    const leverageRange = mainSettingsDraft.risk_profile === "conservative" ? [1, 3] : mainSettingsDraft.risk_profile === "aggressive" ? [3, 5] : [6, 10];
+    const integerLimitsValid = Number.isInteger(Number(mainSettingsDraft.max_leverage)) && Number(mainSettingsDraft.max_leverage) >= leverageRange[0] && Number(mainSettingsDraft.max_leverage) <= leverageRange[1]
       && Number.isInteger(Number(mainSettingsDraft.max_concurrent_positions)) && Number(mainSettingsDraft.max_concurrent_positions) >= 1 && Number(mainSettingsDraft.max_concurrent_positions) <= 5
       && Number.isInteger(Number(mainSettingsDraft.max_daily_trades)) && Number(mainSettingsDraft.max_daily_trades) >= 1 && Number(mainSettingsDraft.max_daily_trades) <= 10;
-    if (!integerLimitsValid) { setError("اهرم باید بین 1 تا 10، موقعیت‌های هم‌زمان بین 1 تا 5 و ورود روزانه بین 1 تا 10 باشد."); return; }
+    if (!integerLimitsValid) { setError("اهرم با پروفایل ریسک انتخاب‌شده سازگار نیست؛ سقف موقعیت‌ها باید 1 تا 5 و ورود روزانه 1 تا 10 باشد."); return; }
+    if (mainSettingsDraft.risk_profile === "high_leverage" && mainSettingsDraft.risk_acknowledged !== true) { setError("برای انتخاب اهرم 6 تا 10، تأیید ریسک اهرم بالا الزامی است."); return; }
     setMainSettingsSaving(true);
     setError("");
     try {
@@ -1060,6 +1064,8 @@ export function TradingBotPanel() {
           max_concurrent_positions: Number(mainSettingsDraft.max_concurrent_positions),
           max_daily_trades: Number(mainSettingsDraft.max_daily_trades),
           max_leverage: Number(mainSettingsDraft.max_leverage),
+          risk_profile: mainSettingsDraft.risk_profile,
+          risk_acknowledged: mainSettingsDraft.risk_acknowledged,
           fee_rate: percentToRate(mainSettingsDraft.fee_rate),
           slippage_rate: percentToRate(mainSettingsDraft.slippage_rate),
           symbols: mainSettingsDraft.symbols,
@@ -1074,7 +1080,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       const saved = payload.settings as MainTradingSettings;
-      const displaySettings = { ...saved, fee_rate: (Number(saved.fee_rate) * 100).toString(), slippage_rate: (Number(saved.slippage_rate) * 100).toString() };
+      const displaySettings = { ...saved, risk_profile: saved.risk_profile ?? "conservative", risk_acknowledged: saved.risk_acknowledged === true, fee_rate: (Number(saved.fee_rate) * 100).toString(), slippage_rate: (Number(saved.slippage_rate) * 100).toString() };
       setMainSettings(displaySettings);
       setMainSettingsDraft(displaySettings);
       setMainSettingsConfigured(true);
@@ -2644,7 +2650,15 @@ export function TradingBotPanel() {
               <p className="mt-2 text-xs font-semibold text-[#e2c17e]" dir="ltr">{Number.isFinite(mainMarginPreviewUsdt) && mainMarginPreviewUsdt > 0 ? `سقف محاسبه‌شده: ${displayAmount(String(mainMarginPreviewUsdt),4)} USDT` : "مقدار قابل محاسبه نیست"}</p>
               <p className="mt-1 text-[10px] leading-5 text-slate-500">سقف مارجین با بودجه اختصاص‌یافته محاسبه می‌شود؛ سرور هنگام ذخیره آن را دوباره اعتبارسنجی می‌کند.</p>
             </div>
-            <label className="text-xs text-slate-400">حداکثر اهرم (۱ تا ۱۰)<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_leverage)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_leverage:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+              <label className="text-xs text-slate-400">میزان ریسک
+                <select value={mainSettingsDraft.risk_profile} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_profile:e.target.value as MainTradingSettings["risk_profile"], max_leverage:e.target.value === "high_leverage" ? 6 : e.target.value === "aggressive" ? 5 : 3, risk_acknowledged:false}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="conservative">محتاطانه · 1 تا 3 برابر</option><option value="aggressive">ریسک‌پذیر · 3 تا 5 برابر</option><option value="high_leverage">اهرم بالا · 6 تا 10 برابر</option></select>
+              </label>
+              <label className="mt-3 block text-xs text-slate-400">ضریب مجاز
+                <select value={mainSettingsDraft.max_leverage} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_leverage:Number(e.target.value)}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white">{(mainSettingsDraft.risk_profile === "conservative" ? [1,2,3] : mainSettingsDraft.risk_profile === "high_leverage" ? [6,7,8,9,10] : [3,4,5]).map(value => <option key={value} value={value}>{value}x</option>)}</select>
+              </label>
+              {mainSettingsDraft.risk_profile === "high_leverage" ? <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100"><input type="checkbox" checked={mainSettingsDraft.risk_acknowledged} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_acknowledged:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/><span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. تغییر ناگهانی بازار، لغزش قیمت و کمبود نقدشوندگی می‌تواند باعث زیان سنگین یا از دست رفتن کل وجه تضمین شود؛ سود تضمین نمی‌شود.</span></label> : null}
+            </div>
             <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value.replace(/^0+(?=\d)/, "")}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/><span className="mt-1 block text-[10px] leading-5 text-slate-500">بین 0.1 تا 10 درصد؛ ریسک چند موقعیت هم‌زمان در مجموع نباید از حد زیان روزانه بیشتر شود. این عدد درصد سرمایه در معرض زیان تا حد ضرر است، نه درصد مارجین.</span></label>
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
@@ -2715,7 +2729,7 @@ export function TradingBotPanel() {
             <div className="min-w-0"><p className="text-xs font-bold text-white">ذخیره تنظیمات حساب اصلی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">این تنظیمات فقط برای معاملات اصلی ذخیره می‌شوند.</p></div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => setMainSettingsDraft(mainSettings)} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettings} className="h-10 border-white/10 px-4 text-xs text-slate-200">انصراف از تغییرات</Button>
-              <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length || (mainSettingsDraft.allocation_mode === "wallet_pct" && (!connection?.connected || !walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true" || !Number.isFinite(Number(mainSettingsDraft.wallet_percentage)) || Number(mainSettingsDraft.wallet_percentage) < 0.1 || Number(mainSettingsDraft.wallet_percentage) > 100)) || (mainSettingsDraft.max_margin_per_trade_mode === "percentage" && (!Number.isFinite(Number(mainSettingsDraft.max_margin_per_trade_pct)) || Number(mainSettingsDraft.max_margin_per_trade_pct) < 0.1 || Number(mainSettingsDraft.max_margin_per_trade_pct) > 100)) || !Number.isFinite(mainMarginPreviewUsdt) || mainMarginPreviewUsdt <= 0 || mainMarginPreviewUsdt > mainAllocationPreviewUsdt} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات</Button>
+              <Button type="button" onClick={() => void saveMainSettings()} disabled={mainSettingsSaving || !mainSettingsDraftDirty || !mainSettingsDraft.symbols.length || !mainSettingsDraft.timeframes.length || (mainSettingsDraft.allocation_mode === "wallet_pct" && (!connection?.connected || !walletTotalsUsdt?.margin_active_usdt || walletTotalsUsdt.margin_usdt_valuation_complete !== "true" || !Number.isFinite(Number(mainSettingsDraft.wallet_percentage)) || Number(mainSettingsDraft.wallet_percentage) < 0.1 || Number(mainSettingsDraft.wallet_percentage) > 100)) || (mainSettingsDraft.max_margin_per_trade_mode === "percentage" && (!Number.isFinite(Number(mainSettingsDraft.max_margin_per_trade_pct)) || Number(mainSettingsDraft.max_margin_per_trade_pct) < 0.1 || Number(mainSettingsDraft.max_margin_per_trade_pct) > 100)) || !Number.isFinite(mainMarginPreviewUsdt) || mainMarginPreviewUsdt <= 0 || mainMarginPreviewUsdt > mainAllocationPreviewUsdt || (mainSettingsDraft.risk_profile === "high_leverage" && !mainSettingsDraft.risk_acknowledged)} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">{mainSettingsSaving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} ذخیره تنظیمات</Button>
             </div>
           </div>
           <p className="mt-3 rounded-lg border border-amber-500/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">ذخیره تنظیمات، سفارش‌گذاری را فعال نمی‌کند. تا تکمیل و آزمایش مسیر ایمن، سفارش واقعی غیرفعال است و هر سفارش در آینده نیز به تأیید شما نیاز خواهد داشت. برداشت وجه پشتیبانی نمی‌شود.</p>
