@@ -169,6 +169,29 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("trade_permission_required")
         if key not in _TRADE_ALLOWLIST and not dynamic_position_close:
             raise NobitexApiKeyError("endpoint_not_allowed_for_trade_access")
+        if params:
+            raise NobitexApiKeyError("trade_params_not_supported")
+        if not isinstance(body, dict):
+            raise NobitexApiKeyError("invalid_trade_payload")
+        if key == ("POST", "/market/orders/update-status"):
+            if set(body) != {"order", "status"} or body.get("status") != "canceled":
+                raise NobitexApiKeyError("only_specific_order_cancellation_is_allowed")
+            order_id = body.get("order")
+            if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+                raise NobitexApiKeyError("invalid_order_id")
+        elif key == ("POST", "/margin/orders/add"):
+            allowed = {"srcCurrency", "dstCurrency", "type", "amount", "price", "leverage", "execution"}
+            required = {"srcCurrency", "dstCurrency", "type", "amount", "price", "leverage"}
+            if not required.issubset(body) or not set(body).issubset(allowed):
+                raise NobitexApiKeyError("invalid_margin_order_payload")
+        elif dynamic_position_close:
+            allowed = {"amount", "price", "execution", "mode", "stopPrice", "stopLimitPrice"}
+            if not {"amount", "price"}.issubset(body) or not set(body).issubset(allowed):
+                raise NobitexApiKeyError("invalid_position_close_payload")
+            if body.get("mode") == "oco" and not all(
+                body.get(field) for field in ("stopPrice", "stopLimitPrice")
+            ):
+                raise NobitexApiKeyError("oco_stop_prices_required")
         return self._send(key[0], key[1], params=params, body=body)
 
     @staticmethod
