@@ -1261,7 +1261,6 @@ export function TradingBotPanel() {
       } else {
         setActiveAccountMode("main");
         setActiveBotView("dashboard");
-        setSettingsSubtab("main");
         setReportsSubtab("main");
         setNotice("محیط معاملات اصلی انتخاب شد؛ تنظیمات آن مستقل از دمو است و ارسال سفارش واقعی همچنان قفل است.");
       }
@@ -1270,7 +1269,6 @@ export function TradingBotPanel() {
     if (!paperSession || paperSession.status !== "active") {
       setActiveAccountMode("paper");
       setActiveBotView("dashboard");
-      setSettingsSubtab("demo");
       setReportsSubtab("demo");
       setNotice("برای استفاده از معاملات دمو ابتدا یک حساب دمو فعال ایجاد کنید.");
       return;
@@ -1290,7 +1288,6 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       setActiveAccountMode(mode);
       setActiveBotView("dashboard");
-      setSettingsSubtab(mode === "paper" ? "demo" : "main");
       setReportsSubtab(mode === "paper" ? "demo" : "main");
       if (mode === "main") await loadPaperDailyRisk();
       setNotice(mode === "paper" ? "محیط معاملات دمو انتخاب شد." : "محیط معاملات اصلی انتخاب شد؛ اجرای واقعی همچنان قفل است.");
@@ -2462,7 +2459,7 @@ export function TradingBotPanel() {
         ] as const).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => { if (tab.id === "settings") setSettingsSubtab("general"); setActiveBotView(tab.id); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => setActiveBotView(tab.id)} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
               <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
@@ -2524,7 +2521,7 @@ export function TradingBotPanel() {
               <h3 id="bot-dashboard-activity-title" className="text-sm font-bold text-white">نوع حساب و فعالیت ربات</h3>
               <p className="mt-1 text-xs text-slate-400">وضعیت فعلی حساب و شیوه ورود به موقعیت‌ها</p>
             </div>
-            <button type="button" onClick={() => { setSettingsSubtab("general"); setActiveBotView("settings"); }} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
+            <button type="button" onClick={() => setActiveBotView("settings")} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
           </div>
           {activeAccountMode === "paper" ? <>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
