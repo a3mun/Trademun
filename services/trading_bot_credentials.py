@@ -8,7 +8,6 @@ from typing import Any
 
 from sqlmodel import Session, select
 
-from api.config import settings
 from api.models import TradingBotCredential
 from services.nobitex_api_key_client import NobitexApiKeyClient, NobitexApiKeyError
 from services.trading_bot_credential_crypto import encrypt_private_key, decrypt_private_key
