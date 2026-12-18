@@ -386,3 +386,126 @@ def update_paper_position(
         updated, tuple(fills), unrealized, exit_fee_estimate,
         net_realized, net_equity, exit_slippage_estimate, ambiguous_intrabar,
     )
+
+def apply_quote_exit_fill(
+    position: PaperPosition,
+    *,
+    fill_price: Any,
+    fill_quantity: Any,
+    reason: str,
+    mark_price: Any,
+    fee_rate: Any = "0",
+    exit_slippage_rate: Any = "0",
+    reference_mid: Any | None = None,
+    target_index: int | None = None,
+) -> PaperUpdate:
+    """Apply one observed order-book fill to a paper position.
+
+    The supplied fill price is already the depth-walk VWAP. Do not apply a
+    second market-impact adjustment to it. exit_slippage_rate estimates only
+    the cost of closing the still-open remainder at the mark.
+    """
+    _validate_position(position)
+    price = dec(fill_price, "quote_fill_price")
+    quantity = dec(fill_quantity, "quote_fill_quantity")
+    mark = dec(mark_price, "quote_mark_price")
+    fee_rate_d = dec(fee_rate, "fee_rate")
+    slip_rate = dec(exit_slippage_rate, "slippage_rate")
+    mid = dec(reference_mid, "reference_mid") if reference_mid is not None else price
+    if (
+        position.closed or position.remaining_quantity <= ZERO
+        or price <= ZERO or mark <= ZERO or mid <= ZERO
+        or quantity <= ZERO or quantity > position.remaining_quantity
+        or fee_rate_d < ZERO or fee_rate_d >= ONE
+        or slip_rate < ZERO or slip_rate >= ONE
+        or reason not in {"stop_loss", "take_profit"}
+    ):
+        raise PaperTradeError("invalid_quote_exit_fill")
+    executed = set(position.executed_take_profits)
+    if reason == "take_profit":
+        if (
+            isinstance(target_index, bool) or not isinstance(target_index, int)
+            or target_index < 0 or target_index >= len(position.take_profits)
+            or target_index in executed
+        ):
+            raise PaperTradeError("invalid_quote_take_profit_index")
+        target_price, fraction = position.take_profits[target_index]
+        planned_quantity = min(position.quantity * fraction, position.remaining_quantity)
+        if quantity != planned_quantity:
+            raise PaperTradeError("incomplete_quote_take_profit_fill")
+        if position.side == "long" and price < target_price:
+            raise PaperTradeError("quote_take_profit_below_limit")
+        if position.side == "short" and price > target_price:
+            raise PaperTradeError("quote_take_profit_above_limit")
+        executed.add(target_index)
+    elif target_index is not None:
+        raise PaperTradeError("stop_fill_cannot_have_target_index")
+
+    remaining_before = position.remaining_quantity
+    remaining = remaining_before - quantity
+    allocated_entry_fee = position.entry_fee_remaining * (quantity / remaining_before)
+    exit_fee = price * quantity * fee_rate_d
+    direction = ONE if position.side == "long" else Decimal("-1")
+    gross_delta = (price - position.entry_price) * quantity * direction
+    gross_realized = position.realized_gross_pnl + gross_delta
+    realized_fees = position.realized_fees + exit_fee + allocated_entry_fee
+    entry_fee_remaining = position.entry_fee_remaining - allocated_entry_fee
+    margin_remaining = position.margin_usdt * (remaining / remaining_before)
+    stop_loss = position.stop_loss
+    breakeven_activated = position.breakeven_activated
+    if (
+        reason == "take_profit" and target_index == 0
+        and position.move_stop_to_breakeven_after_tp1
+        and not breakeven_activated and remaining > ZERO
+    ):
+        realized_net = gross_realized - realized_fees - position.renewal_fees
+        if position.side == "long":
+            denominator = remaining * (ONE - slip_rate) * (ONE - fee_rate_d)
+            numerator = position.entry_price * remaining + entry_fee_remaining - realized_net
+            candidate = numerator / denominator if denominator > ZERO else position.entry_price
+            stop_loss = max(position.entry_price, candidate)
+            later_targets = [p for i, (p, _) in enumerate(position.take_profits) if i not in executed]
+            if later_targets and stop_loss >= min(later_targets):
+                stop_loss = position.entry_price
+        else:
+            denominator = remaining * (ONE + slip_rate) * (ONE + fee_rate_d)
+            numerator = position.entry_price * remaining - entry_fee_remaining + realized_net
+            candidate = numerator / denominator if denominator > ZERO else position.entry_price
+            stop_loss = min(position.entry_price, candidate) if candidate > ZERO else position.entry_price
+            later_targets = [p for i, (p, _) in enumerate(position.take_profits) if i not in executed]
+            if later_targets and stop_loss <= max(later_targets):
+                stop_loss = position.entry_price
+        breakeven_activated = True
+
+    updated = PaperPosition(
+        side=position.side, entry_price=position.entry_price,
+        quantity=position.quantity, remaining_quantity=remaining,
+        stop_loss=stop_loss, take_profits=position.take_profits,
+        entry_fee_remaining=entry_fee_remaining,
+        realized_gross_pnl=gross_realized, realized_fees=realized_fees,
+        renewal_fees=position.renewal_fees, closed=remaining == ZERO,
+        executed_take_profits=tuple(sorted(executed)),
+        margin_usdt=margin_remaining,
+        initial_margin_usdt=position.initial_margin_usdt or position.margin_usdt,
+        leverage=position.leverage, risk_profile=position.risk_profile,
+        move_stop_to_breakeven_after_tp1=position.move_stop_to_breakeven_after_tp1,
+        breakeven_activated=breakeven_activated,
+    )
+    unrealized = _gross(updated, mark, remaining)
+    estimated_exit_price = mark * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
+    exit_fee_estimate = estimated_exit_price * remaining * fee_rate_d
+    exit_slippage_estimate = abs(estimated_exit_price - mark) * remaining
+    net_realized = gross_realized - realized_fees - updated.renewal_fees
+    net_equity = (
+        net_realized + unrealized - exit_fee_estimate
+        - exit_slippage_estimate - updated.entry_fee_remaining
+    )
+    fill = PaperFill(
+        price=price, quantity=quantity, fee=exit_fee,
+        slippage=abs(price - mid) * quantity, reason=reason,
+    )
+    return PaperUpdate(
+        updated, (fill,), unrealized, exit_fee_estimate,
+        net_realized, net_equity, exit_slippage_estimate, False,
+    )
+
