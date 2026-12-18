@@ -57,3 +57,37 @@ def test_quantity_rounds_down_to_exchange_step_without_rounding_up_risk():
 def test_quantity_below_precision_is_rejected():
     with pytest.raises(NobitexMarketRulesError, match="quantity_below_market_precision"):
         round_quantity_down("0.0000004", "0.000001")
+
+
+
+def test_public_options_fetch_uses_unauthenticated_endpoint_and_cache(monkeypatch):
+    from services import nobitex_market_rules as adapter
+
+    adapter.clear_market_rules_cache()
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return options_payload()
+
+    class Session:
+        def __init__(self):
+            self.calls = []
+
+        def get(self, url, **kwargs):
+            self.calls.append((url, kwargs))
+            return Response()
+
+    session = Session()
+    first = adapter.fetch_public_market_rules(session=session, symbol="BTCUSDT")
+    second = adapter.fetch_public_market_rules(session=session, symbol="ETHUSDT")
+
+    assert first.min_notional == Decimal("11")
+    assert second.amount_step == Decimal("0.00001")
+    assert len(session.calls) == 1
+    assert session.calls[0][0] == adapter.NOBITEX_OPTIONS_URL
+    assert session.calls[0][1]["timeout"] == adapter.HTTP_TIMEOUT_SECONDS
+    assert "Authorization" not in session.calls[0][1]["headers"]
+    adapter.clear_market_rules_cache()
