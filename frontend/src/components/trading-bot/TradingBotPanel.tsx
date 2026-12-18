@@ -583,7 +583,7 @@ function errorText(detail: unknown): string {
     exceeds_nobitex_market_max_leverage: "اهرم انتخابی از سقف مجاز همین نماد در نوبیتکس بیشتر است.",
     market_side_disabled: "جهت خرید یا فروش انتخاب‌شده در این بازار غیرفعال است.",
     requested_leverage_exceeds_user_limit: "اهرم انتخابی از سقفی که در تنظیمات ریسک تعیین کرده‌اید بیشتر است.",
-    high_leverage_acknowledgement_required: "برای اهرم بالاتر از 5 برابر، پذیرش جداگانه ریسک الزامی است.",
+    high_leverage_acknowledgement_required: "برای اهرم بالاتر از 5.5 برابر، پذیرش جداگانه ریسک الزامی است.",
     paper_orderbook_snapshot_stale: "اطلاعات سفارش‌های بازار به‌روز نیست؛ دوباره تلاش کنید.",
     paper_entry_price_drift_exceeded: "قیمت اجرایی از محدودهٔ مجاز نسبت به قیمت مرجع سیگنال فاصله گرفته است؛ برای جلوگیری از ورود دیرهنگام، موقعیت باز نشد.",
     paper_entry_price_outside_signal_range: "قیمت فعلی از محدودهٔ حدضرر تا حدسود اول عبور کرده است؛ این سیگنال دیگر نقطهٔ ورود معتبر ندارد.",
@@ -1139,7 +1139,7 @@ export function TradingBotPanel() {
 
   const saveMainSettings = async () => {
     if (!token || !mainSettingsDraft || mainSettingsSaving) return;
-    const leverageRange = mainSettingsDraft.risk_profile === "conservative" ? [1, 3] : mainSettingsDraft.risk_profile === "aggressive" ? [3, 5] : [6, 10];
+    const leverageRange = mainSettingsDraft.risk_profile === "conservative" ? [1, 3] : mainSettingsDraft.risk_profile === "aggressive" ? [3, 5.5] : [6, 10];
     const integerLimitsValid = Number.isFinite(Number(mainSettingsDraft.max_leverage)) && Math.abs(Number(mainSettingsDraft.max_leverage) * 2 - Math.round(Number(mainSettingsDraft.max_leverage) * 2)) < 1e-8 && Number(mainSettingsDraft.max_leverage) >= leverageRange[0] && Number(mainSettingsDraft.max_leverage) <= leverageRange[1]
       && Number.isInteger(Number(mainSettingsDraft.max_concurrent_positions)) && Number(mainSettingsDraft.max_concurrent_positions) >= 1 && Number(mainSettingsDraft.max_concurrent_positions) <= 5
       && Number.isInteger(Number(mainSettingsDraft.max_daily_trades)) && Number(mainSettingsDraft.max_daily_trades) >= 1 && Number(mainSettingsDraft.max_daily_trades) <= 10;
@@ -3477,7 +3477,7 @@ export function TradingBotPanel() {
                 )}
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="text-[11px] text-slate-400">میزان ریسک
-                    <select value={paperRiskDraft.risk_profile} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_profile: e.target.value as PaperRiskDraft["risk_profile"], max_leverage: e.target.value === "high_leverage" ? 6 : e.target.value === "aggressive" ? 5 : 3, risk_acknowledged: false }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white"><option value="conservative">محتاطانه · 1 تا 3 برابر</option><option value="aggressive">ریسک‌پذیر · 3 تا 5 برابر</option><option value="high_leverage">اهرم بالا · 6 تا 10 برابر</option></select>
+                    <select value={paperRiskDraft.risk_profile} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, risk_profile: e.target.value as PaperRiskDraft["risk_profile"], max_leverage: e.target.value === "high_leverage" ? 6 : e.target.value === "aggressive" ? 5 : 3, risk_acknowledged: false }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white"><option value="conservative">محتاطانه · 1 تا 3 برابر</option><option value="aggressive">ریسک‌پذیر · 3 تا 5.5 برابر</option><option value="high_leverage">اهرم بالا · 6 تا 10 برابر</option></select>
                   </label>
                   <label className="text-[11px] text-slate-400">ضریب مجاز
                     <select value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-2 text-xs text-white">{(paperRiskDraft.risk_profile === "conservative" ? Array.from({length:5},(_,i)=>1+i*0.5) : paperRiskDraft.risk_profile === "high_leverage" ? Array.from({length:9},(_,i)=>6+i*0.5) : Array.from({length:6},(_,i)=>3+i*0.5)).map((v) => <option key={v} value={v}>{v}x</option>)}</select>
