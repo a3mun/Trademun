@@ -23,6 +23,7 @@ from api.database import engine
 from api.models import SignalLog, SiteStatsOverride
 from core.contracts import get_signal_timeout
 from core.data_fetcher import fetch_history_by_source
+from services.signal_entry_basis import has_verified_signal_entry_basis
 
 logger = logging.getLogger(__name__)
 
@@ -242,6 +243,15 @@ def _mark_expired(
     log.exit_reason = "timeout"
     log.expired_at_price = current_price
     log.exit_price = current_price
+
+    if not has_verified_signal_entry_basis(log):
+        # The old TSETMC displayed price may have been refreshed after SL/TP
+        # levels were calculated. Do not invent a timeout return from that basis.
+        log.expired_pnl_pct = None
+        log.expired_bias = "unknown"
+        log.result = None
+        log.result_time = result_time or _utcnow()
+        return "expired"
 
     if log.price == 0:
         log.expired_pnl_pct = 0.0
