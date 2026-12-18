@@ -1,6 +1,6 @@
 """Reference-market trading calendar for gold-backed instruments.
 
-XAUT/PAXG follow a conservative CME Globex gold reference session, not
+XAUT follows a conservative CME Globex gold reference session, not
 Tehran weekdays. Crypto markets remain 24/7. This calendar is an entry guard;
 quote/candle freshness and exchange market status are checked independently.
 """
@@ -11,7 +11,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 _CHICAGO = ZoneInfo("America/Chicago")
-_GOLD_REFERENCE_SYMBOLS = frozenset({"XAUTUSDT", "PAXGUSDT"})
+_GOLD_REFERENCE_SYMBOLS = frozenset({"XAUTUSDT"})
 _GOLD_REFERENCE_NAME = "CME Globex Gold reference"
 
 
