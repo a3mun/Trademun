@@ -392,7 +392,8 @@ def update_paper_position(
                         minimum_notional is not None and not final_settlement
                         and target * target_quantity < minimum_notional
                     ):
-                        blocked_exit_reasons.append("target_quantity_below_exchange_minimum")
+                        if "target_quantity_below_exchange_minimum" not in blocked_exit_reasons:
+                            blocked_exit_reasons.append("target_quantity_below_exchange_minimum")
                     else:
                         close(target_quantity, target, "take_profit")
                         executed_targets.add(index)
