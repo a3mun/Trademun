@@ -2127,7 +2127,6 @@ export function TradingBotPanel() {
       if (cancelled) return;
       if (activeBotView === "dashboard") {
         void loadPaperReport();
-        void loadPaperRiskSettings();
         void loadPaperDailyRisk();
       } else if (activeBotView === "trading") {
         void loadPaperEvents();
@@ -2400,21 +2399,21 @@ export function TradingBotPanel() {
         {
           label: "معاملات بسته‌شده",
           value: paperReportLoading || !paperReport ? "—" : String(paperReport.closed_trades),
-          note: paperReport ? `${paperReport.auditable_closed_trades} مورد قابل‌تطبیق` : "گزارش هنوز دریافت نشده است",
+          note: paperReport ? `30 روز اخیر · ${paperReport.auditable_closed_trades} مورد قابل‌تطبیق` : "گزارش هنوز دریافت نشده است",
           tone: "text-white",
           unit: "",
         },
         {
           label: "نرخ برد",
           value: paperReport?.win_rate_pct == null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪`,
-          note: "فقط معاملات بسته‌شده قابل‌تطبیق",
+          note: "30 روز اخیر · فقط معاملات بسته‌شده قابل‌تطبیق",
           tone: "text-emerald-300",
           unit: "",
         },
         {
           label: "سود خالص تحقق‌یافته",
           value: paperReport ? displayPnl(paperReport.net_closed_pnl, 3) : "—",
-          note: "دفتر دمو · بدون هزینه تمدید",
+          note: "30 روز اخیر · دفتر دمو · بدون هزینه تمدید",
           tone: paperReport ? pnlToneClass(paperReport.net_closed_pnl) : "text-slate-400",
           unit: paperReport ? "USDT" : "",
         },
