@@ -16,6 +16,9 @@ import requests
 NOBITEX_OPTIONS_URL = "https://apiv2.nobitex.ir/v2/options"
 HTTP_TIMEOUT_SECONDS = 5
 CACHE_TTL_SECONDS = 60
+# Nobitex margin position-close documentation specifies up to 10 decimal places
+# for final liability settlement; this is distinct from spot amountPrecisions.
+MARGIN_POSITION_CLOSE_AMOUNT_STEP = Decimal("0.0000000001")
 
 _cache_lock = threading.Lock()
 _cached_payload: dict[str, Any] | None = None
