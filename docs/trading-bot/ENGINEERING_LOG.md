@@ -117,7 +117,7 @@ These repositories were reviewed as references, not dependencies to import whole
 
 - New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, dynamic symbol mapping/runtime subscription, optional generic options minimum references, USDT amount precision, exchange timestamp propagation, account-specific delegation limits, 10x-to-5x per-market leverage capping, risk-preview parity, sub-11-USDT paper margin entry, and legacy position snapshots that must not enforce an unverified generic minimum.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- Latest branch head for this policy change is `e5a459dca18d5f85debdb12938cec11af9270bcb`. All 18 PR checks observed for this head were queued at the last poll; CI is not green and the new tests have not yet been verified. Do not describe the latest changes as passing until the relevant jobs finish green.
+- Latest branch head for this policy change is `9147a935d2a718cb7f83a98d321b7322dab7489c`. Six PR checks observed for this head were queued at the last poll; CI is not green and the new tests have not yet been verified. Do not describe the latest changes as passing until the relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
