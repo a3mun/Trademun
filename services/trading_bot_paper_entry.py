@@ -51,16 +51,24 @@ from services.trading_bot_paper_risk import (
 from services.subscription_service import get_current_bot_subscription
 from services.nobitex_margin_market_catalog import (
     NobitexMarketDataError,
+    evaluate_user_delegation,
     fetch_public_margin_market_catalog,
+    validate_margin_leverage,
 )
+from services.trading_bot_credentials import (
+    TradingBotCredentialError,
+    build_nobitex_client_for_user,
+    get_nobitex_credential,
+)
+from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_signal_provider import analyze_bot_symbol
 from services.trading_bot_paper_market_data import normalize_paper_timeframe
 from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map
 
 _TEHRAN = ZoneInfo("Asia/Tehran")
-# Reuse Trademun's canonical internal-symbol mapping. Paper entries validate
-# public market availability; personal delegation checks are reserved for live execution.
+# Reuse Trademun's canonical internal-symbol mapping. When a READ-only account
+# key is connected, paper entries also validate that user's current margin caps.
 _SYMBOLS = {
     market_symbol.upper(): ticker
     for ticker, market_symbol in get_nobitex_symbols_map().items()
@@ -338,25 +346,55 @@ def create_confirmed_paper_entry(
         if selected_direction != "both" and direction != selected_direction:
             raise PaperEntryError("paper_direction_not_selected")
 
-    # Demo uses public market status and order-book depth only. It does not
-    # require a connected wallet, real delegation capacity, or live orders.
+    # Paper mode never needs TRADE permission. If the user has connected a
+    # READ-scoped key, use authenticated margin metadata and current delegation
+    # limits so simulated leverage/capacity match that account. Without a key,
+    # retain public market-only simulation and label that limitation explicitly.
+    account_market_constraints = None
+    account_delegation_check = None
+    credential = get_nobitex_credential(db, user_id=user_id)
+    api_client = None
+    if credential is not None and credential.status == "active":
+        try:
+            stored_permissions = json.loads(credential.permissions_json or "[]")
+            if not isinstance(stored_permissions, list) or "READ" not in stored_permissions:
+                raise TradingBotCredentialError("read_permission_required")
+            api_client = build_nobitex_client_for_user(db, user_id=user_id)
+        except (TradingBotCredentialError, NobitexApiKeyError, TypeError, ValueError) as exc:
+            raise PaperEntryError("paper_account_read_constraints_unavailable") from exc
+
     try:
         with requests.Session() as public_session:
             catalog = fetch_public_margin_market_catalog(
+                api_client=api_client,
                 session=public_session,
-                cache_key="public",
+                cache_key=f"user:{user_id}" if api_client is not None else "public",
             )
             market_rules = fetch_public_market_rules(
                 session=public_session,
                 symbol=symbol,
             )
-    except NobitexMarketRulesError as exc:
-        raise PaperEntryError(str(exc)) from exc
+            if api_client is not None:
+                delegation_payload = api_client.get_delegation_limit(symbol)
+    except (NobitexMarketRulesError, NobitexMarketDataError, NobitexApiKeyError) as exc:
+        raise PaperEntryError("paper_exchange_constraints_unavailable") from exc
     markets = catalog.get("markets") if isinstance(catalog, dict) else None
     market = next(
         (item for item in markets or [] if isinstance(item, dict) and item.get("symbol") == symbol),
         None,
     )
+    if api_client is not None and market is not None:
+        account_market_constraints = evaluate_user_delegation(market, delegation_payload)
+        account_delegation_check = validate_margin_leverage(
+            account_market_constraints,
+            side=side,
+            leverage=leverage,
+            risk_profile=policy["risk_profile"],
+        )
+        if account_delegation_check.get("valid") is not True:
+            reason = str(account_delegation_check.get("reason") or "account_margin_limit_unavailable")
+            raise PaperEntryError("paper_account_margin_constraint:" + reason)
+        market = account_market_constraints
     if market is None:
         raise PaperEntryError("paper_market_not_listed")
     if market.get("market_active") is False:
@@ -441,6 +479,15 @@ def create_confirmed_paper_entry(
     actual_notional = final_quantity * depth_fill.average_price
     if actual_notional < market_rules.min_notional:
         raise PaperEntryError("paper_order_below_exchange_minimum")
+    if account_delegation_check is not None:
+        account_limit = _decimal(
+            account_delegation_check.get("delegation_limit"),
+            "account_delegation_limit",
+            positive=True,
+        )
+        required_capacity = actual_notional if side == "buy" else final_quantity
+        if required_capacity > account_limit:
+            raise PaperEntryError("paper_user_delegation_capacity_exceeded")
     actual_margin = actual_notional / Decimal(leverage)
     duplicate_open = db.exec(
         select(TradingBotPaperPosition).where(
@@ -527,6 +574,20 @@ def create_confirmed_paper_entry(
                     if market_rules.price_step is not None else None
                 ),
             },
+            "margin_constraints": {
+                "source": "authenticated_read_api" if account_delegation_check is not None else "public_market_metadata",
+                "personal_limits_checked": account_delegation_check is not None,
+                "market_max_leverage": str(market.get("max_leverage")),
+                "side": side,
+                "delegation_limit": (
+                    str(account_delegation_check["delegation_limit"])
+                    if account_delegation_check is not None else None
+                ),
+                "delegation_limit_unit": (
+                    account_delegation_check["limit_unit"]
+                    if account_delegation_check is not None else None
+                ),
+            },
         },
     )
     return {
@@ -545,6 +606,14 @@ def create_confirmed_paper_entry(
         "take_profits": [{"price": str(price), "fraction": str(fraction)} for price, fraction in position.take_profits],
         "entry_fee_usdt": str(entry_fill.fee),
         "entry_slippage_usdt": str(entry_fill.slippage),
+        "market_constraints_source": (
+            "authenticated_read_api" if account_delegation_check is not None else "public_market_metadata"
+        ),
+        "personal_limits_checked": account_delegation_check is not None,
+        "personal_delegation_limit": (
+            account_delegation_check["delegation_limit"]
+            if account_delegation_check is not None else None
+        ),
         "risk_checks": guard["checks"],
         "execution_authorized": False,
         "live_order_submitted": False,
