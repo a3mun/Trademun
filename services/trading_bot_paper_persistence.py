@@ -154,13 +154,18 @@ def persist_paper_update(
     expected_updated_at: datetime | None = None,
     entry_mode: str | None = None,
     cost_profile_snapshot: dict[str, Any] | None = None,
+    update_source: str = "candle",
 ) -> dict[str, Any]:
-    """Atomically persist one candle result; duplicate user/event keys are no-ops."""
+    """Atomically persist one candle or quote result; duplicate keys are no-ops."""
     key = str(event_key).strip()
     market = str(symbol).strip().upper()
     tf = str(timeframe).strip().lower()
     if not key or len(key) > 178 or not market or len(market) > 32 or not tf or len(tf) > 16:
         raise PaperPersistenceError("invalid_paper_event_identity")
+    if update_source not in {"candle", "quote"}:
+        raise PaperPersistenceError("invalid_paper_update_source")
+    if update_source == "quote" and (position_id is None or entry_fill is not None):
+        raise PaperPersistenceError("quote_update_requires_existing_position")
 
     owner_session = db.exec(
         select(TradingBotPaperSession).where(
@@ -231,7 +236,10 @@ def persist_paper_update(
         state["cost_profile_snapshot"] = previous_snapshot
     elif cost_profile_snapshot is not None:
         state["cost_profile_snapshot"] = cost_profile_snapshot
-    state["last_candle_closed_at"] = candle_timestamp.isoformat()
+    if update_source == "candle":
+        state["last_candle_closed_at"] = candle_timestamp.isoformat()
+    else:
+        state["last_quote_exit_at"] = candle_timestamp.isoformat()
     position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
     position_unrealized = _decimal(
         update.unrealized_gross_pnl
@@ -332,6 +340,7 @@ def persist_paper_update(
     event_type = (
         "paper_entry" if key.startswith("paper-entry:")
         else "paper_manual_close" if key.startswith("paper-manual-close:")
+        else "quote_exit" if update_source == "quote"
         else "candle_update"
     )
     event_fills = list(update.fills)
@@ -348,7 +357,7 @@ def persist_paper_update(
             "symbol": market,
             "timeframe": tf,
             **({"entry_mode": entry_mode} if event_type == "paper_entry" and entry_mode in {"manual", "automatic"} else {}),
-            "candle_timestamp": candle_timestamp.isoformat(),
+            **({"quote_timestamp": candle_timestamp.isoformat()} if update_source == "quote" else {"candle_timestamp": candle_timestamp.isoformat()}),
             "processed_at": processed_at.isoformat(),
             "fill_count": len(event_fills),
             "stop_loss": str(update.position.stop_loss),
