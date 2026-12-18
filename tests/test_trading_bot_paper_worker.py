@@ -571,6 +571,42 @@ def test_quote_worker_applies_long_take_profit_and_keeps_candle_watermark_indepe
     ).one() == 2  # one entry fill plus one quote exit fill
 
 
+def test_quote_worker_audits_unfilled_take_profit_depth(
+    paper_worker_db, monkeypatch,
+):
+    _seed_open_position(paper_worker_db)
+    now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
+    book_at = now - timedelta(milliseconds=200)
+    trade_at = now - timedelta(milliseconds=300)
+    payload = _quote_payload(
+        bids=[{"price": "111", "quantity": "0.2"}],
+        asks=[{"price": "112", "quantity": "2"}],
+        trade_price="111", book_at=book_at, trade_at=trade_at,
+    )
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    events = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_type == "quote_exit_blocked",
+        )
+    ).all()
+
+    assert stats["blocked_depth"] == 1
+    assert stats["fills"] == 0
+    assert len(events) == 1
+    import json
+    evidence = json.loads(events[0].payload_json)
+    assert evidence["reason"] == "insufficient_target_price_depth"
+    assert evidence["target_price"] == "110"
+    assert evidence["requested_quantity"] == "0.5"
+    assert evidence["available_quantity"] == "0.2"
+    assert evidence["unfilled_quantity"] == "0.3"
+
+
 def test_quote_worker_retries_partial_stop_after_rebound_and_persists_latch(
     paper_worker_db, monkeypatch,
 ):
