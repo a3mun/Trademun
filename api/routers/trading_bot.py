@@ -28,7 +28,9 @@ from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
 from services.nobitex_margin_market_catalog import (
     NobitexMarketDataError,
+    evaluate_user_delegation,
     fetch_public_margin_market_catalog,
+    validate_margin_leverage,
 )
 from services.nobitex_wallet_valuation import value_wallet_snapshot
 from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
@@ -190,7 +192,9 @@ def _wallet_snapshot(payload: dict[str, Any], wallet_type: str) -> list[dict[str
     return result
 
 
-def _margin_market_catalog_for_user(session: Session, user_id: int) -> dict[str, Any]:
+def _margin_market_catalog_for_user(
+    session: Session, user_id: int, *, force_refresh: bool = False
+) -> dict[str, Any]:
     """Use personalized market leverage when a READ key exists; otherwise public metadata.
 
     Paper mode remains independent of wallet balances and delegation capacity.
@@ -204,6 +208,7 @@ def _margin_market_catalog_for_user(session: Session, user_id: int) -> dict[str,
             return fetch_public_margin_market_catalog(
                 api_client=client,
                 cache_key=f"user-market-catalog:{user_id}",
+                force_refresh=force_refresh,
             )
         except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError):
             raise
@@ -217,6 +222,7 @@ def _margin_market_catalog_for_user(session: Session, user_id: int) -> dict[str,
             return fetch_public_margin_market_catalog(
                 session=public_session,
                 cache_key="public",
+                force_refresh=force_refresh,
             )
     except NobitexMarketDataError:
         raise
@@ -1351,6 +1357,7 @@ class PaperRiskPreviewRequest(BaseModel):
     entry_price: str = Field(min_length=1, max_length=48)
     stop_loss: str = Field(min_length=1, max_length=48)
     leverage: int = Field(ge=1, le=10)
+    market_symbol: str | None = Field(default=None, min_length=5, max_length=24, pattern=r"^[A-Z0-9]{5,24}$")
 
 
 def _paper_session_payload(row: TradingBotPaperSession) -> dict[str, Any]:
@@ -3183,6 +3190,64 @@ def preview_paper_position_size(
             session_id=row.id,
             now=datetime.now(timezone.utc),
         )
+        effective_leverage = body.leverage
+        market_max_leverage = None
+        personal_limits_checked = False
+        delegation_check = None
+        if body.market_symbol:
+            catalog = _margin_market_catalog_for_user(
+                session, user.id, force_refresh=True
+            )
+            markets = catalog.get("markets") if isinstance(catalog, dict) else None
+            market = next(
+                (
+                    item for item in markets or []
+                    if isinstance(item, dict) and item.get("symbol") == body.market_symbol
+                ),
+                None,
+            )
+            if market is None or market.get("market_active") is not True:
+                raise HTTPException(status_code=409, detail="paper_market_not_available")
+            exchange_side = "buy" if body.side == "long" else "sell"
+            if market.get(f"{exchange_side}_enabled") is not True:
+                raise HTTPException(status_code=409, detail="market_side_not_verified")
+            try:
+                market_max_leverage = Decimal(str(market.get("max_leverage")))
+            except (InvalidOperation, TypeError, ValueError):
+                market_max_leverage = Decimal("0")
+            if not market_max_leverage.is_finite() or market_max_leverage <= 0:
+                raise HTTPException(status_code=409, detail="paper_market_leverage_unknown")
+
+            credential = get_nobitex_credential(session, user_id=user.id)
+            if credential is not None and credential.status == "active":
+                client = build_exchange_client_for_user(session, user_id=user.id)
+                delegation_payload = client.get_delegation_limit(body.market_symbol)
+                market = evaluate_user_delegation(market, delegation_payload)
+                personal_limits_checked = True
+
+            leverage_ceiling = int(min(
+                Decimal(body.leverage), market_max_leverage, Decimal("10")
+            ))
+            for candidate_leverage in range(leverage_ceiling, 0, -1):
+                if personal_limits_checked:
+                    candidate_check = validate_margin_leverage(
+                        market,
+                        side=exchange_side,
+                        leverage=candidate_leverage,
+                        risk_profile=str(settings.get("risk_profile", "conservative")),
+                        allow_below_profile_min=True,
+                    )
+                    if candidate_check.get("valid") is not True:
+                        continue
+                    delegation_check = candidate_check
+                effective_leverage = candidate_leverage
+                break
+            if effective_leverage < 1:
+                raise HTTPException(
+                    status_code=409,
+                    detail="paper_account_margin_constraint:leverage_or_delegation_capacity_unavailable",
+                )
+
         preview = calculate_paper_position_size(
             settings,
             initial_equity=row.current_equity,
@@ -3191,7 +3256,7 @@ def preview_paper_position_size(
             entry_price=body.entry_price,
             stop_loss=body.stop_loss,
             side=body.side,
-            leverage=body.leverage,
+            leverage=effective_leverage,
             max_allowed_concurrent_positions=10 if user.is_admin else 5,
             max_allowed_daily_trades=20 if user.is_admin else 10,
             fee_rate=fee_rate,
@@ -3202,6 +3267,22 @@ def preview_paper_position_size(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except (ValueError, TypeError, json.JSONDecodeError):
         raise HTTPException(status_code=409, detail="paper_risk_settings_invalid") from None
+    if body.market_symbol:
+        preview = {
+            **preview,
+            "requested_leverage": body.leverage,
+            "effective_leverage": effective_leverage,
+            "market_max_leverage": str(market_max_leverage),
+            "personal_limits_checked": personal_limits_checked,
+            "delegation_limit": (
+                str(delegation_check["delegation_limit"])
+                if delegation_check is not None else None
+            ),
+            "delegation_limit_unit": (
+                delegation_check["limit_unit"]
+                if delegation_check is not None else None
+            ),
+        }
     return {
         "ok": True,
         "session_id": row.id,
