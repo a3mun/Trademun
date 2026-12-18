@@ -300,7 +300,7 @@ def run_paper_quote_exit_management():
 
     try:
         with Session(engine) as db:
-            stats = process_nobitex_quote_exits(db, max_sessions=50, max_positions_per_session=100)
+            stats = process_nobitex_quote_exits(db, max_sessions=20, max_positions_per_session=10)
         logger.info("[PaperQuoteWorker] cycle complete: %s", stats)
     except Exception as exc:
         logger.error("[PaperQuoteWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
