@@ -429,34 +429,34 @@ def test_compute_net_rr_exposes_modeled_round_trip_cost_with_clear_name():
     assert result["round_trip_cost_pct"] == pytest.approx(0.3)
 
 
-    def test_crossed_orderbook_is_rejected_when_swapping_cannot_restore_spread():
-        from core.orderbook import normalize_orderbook
+def test_crossed_orderbook_is_rejected_when_swapping_cannot_restore_spread():
+    from core.orderbook import normalize_orderbook
 
-        raw = {
-            "bids": [[101.0, 1.0], [100.5, 2.0]],
-            "asks": [[100.8, 1.5], [100.7, 2.5]],
-        }
-        assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
-
-
-    def test_crossed_non_nobitex_orderbook_is_never_side_swapped():
-        from core.orderbook import normalize_orderbook
-
-        raw = {
-            "bids": [[101.0, 1.0], [100.5, 2.0]],
-            "asks": [[100.8, 1.5], [100.7, 2.5]],
-        }
-        assert normalize_orderbook("BTC-USD", "bitpin", raw) is None
+    raw = {
+        "bids": [[101.0, 1.0], [100.5, 2.0]],
+        "asks": [[100.8, 1.5], [100.7, 2.5]],
+    }
+    assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
 
 
-    @pytest.mark.parametrize(
-        "raw",
-        [
-            {"bids": [[float("inf"), 1]], "asks": [[101.0, 1]]},
-            {"bids": [[100.0, float("inf")]], "asks": [[101.0, 1]]},
-        ],
-    )
-    def test_non_finite_orderbook_levels_are_rejected(raw):
-        from core.orderbook import normalize_orderbook
+def test_crossed_non_nobitex_orderbook_is_never_side_swapped():
+    from core.orderbook import normalize_orderbook
 
-        assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
+    raw = {
+        "bids": [[101.0, 1.0], [100.5, 2.0]],
+        "asks": [[100.8, 1.5], [100.7, 2.5]],
+    }
+    assert normalize_orderbook("BTC-USD", "bitpin", raw) is None
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"bids": [[float("inf"), 1]], "asks": [[101.0, 1]]},
+        {"bids": [[100.0, float("inf")]], "asks": [[101.0, 1]]},
+    ],
+)
+def test_non_finite_orderbook_levels_are_rejected(raw):
+    from core.orderbook import normalize_orderbook
+
+    assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
