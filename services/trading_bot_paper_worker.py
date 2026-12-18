@@ -362,6 +362,18 @@ def process_nobitex_quote_exits(
                         "source": "legacy_session_settings_fallback",
                     }
 
+                market_rules = cost_snapshot.get("market_rules")
+                quantity_step = None
+                if market_rules is not None:
+                    if not isinstance(market_rules, dict):
+                        raise PaperWorkerError("position_market_rules_invalid")
+                    try:
+                        quantity_step = Decimal(str(market_rules["amount_step"]))
+                    except (KeyError, TypeError, ValueError, InvalidOperation):
+                        raise PaperWorkerError("position_market_amount_step_invalid") from None
+                    if not quantity_step.is_finite() or quantity_step <= 0:
+                        raise PaperWorkerError("position_market_amount_step_invalid")
+
                 decision = evaluate_nobitex_quote_exit(
                     snapshot,
                     side=restored.side,
@@ -372,6 +384,7 @@ def process_nobitex_quote_exits(
                     executed_take_profits=restored.executed_take_profits,
                     last_trade_price=raw["price"],
                     stop_already_triggered=restored.stop_triggered,
+                    quantity_step=quantity_step,
                 )
                 quote_key = (
                     f"paper-quote:{paper_session.id}:{row.id}:"
@@ -424,7 +437,7 @@ def process_nobitex_quote_exits(
                                 str(decision.depth_fill.unfilled_quantity)
                                 if decision.depth_fill is not None else None
                             ),
-                            "reason": "insufficient_target_price_depth",
+                            "reason": decision.blocked_reason or "insufficient_target_price_depth",
                         },
                         occurred_at=book_at,
                     )
@@ -463,6 +476,7 @@ def process_nobitex_quote_exits(
                     exit_slippage_rate=exit_slippage,
                     reference_mid=snapshot.mid,
                     target_index=decision.target_index,
+                    quantity_step=quantity_step,
                 )
                 saved = persist_paper_update(
                     db,
@@ -748,6 +762,17 @@ def process_open_paper_positions(
                             "captured_at": current.isoformat(),
                             "source": "legacy_session_settings_fallback",
                         }
+                    market_rules = cost_snapshot.get("market_rules")
+                    quantity_step = None
+                    if market_rules is not None:
+                        if not isinstance(market_rules, dict):
+                            raise PaperWorkerError("position_market_rules_invalid")
+                        try:
+                            quantity_step = Decimal(str(market_rules["amount_step"]))
+                        except (KeyError, TypeError, ValueError, InvalidOperation):
+                            raise PaperWorkerError("position_market_amount_step_invalid") from None
+                        if not quantity_step.is_finite() or quantity_step <= 0:
+                            raise PaperWorkerError("position_market_amount_step_invalid")
                     expires_at = row.opened_at.astimezone(timezone.utc) + timedelta(days=30)
                     expired = candle_closed_at >= expires_at
                     update = update_paper_position(
@@ -761,6 +786,7 @@ def process_open_paper_positions(
                         renewal_fee=renewal_fee,
                         force_close=expired,
                         force_close_reason="expired" if expired else "manual_close",
+                        quantity_step=quantity_step,
                     )
                     saved = persist_paper_update(
                         db,
