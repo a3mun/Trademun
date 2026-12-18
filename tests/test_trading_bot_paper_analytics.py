@@ -87,6 +87,8 @@ def test_report_does_not_count_unclosed_position_as_a_closed_trade():
     assert report["closed_trades"] == 0
     assert report["open_positions"] == 1
     assert report["net_closed_pnl"] == "0"
+    assert report["open_fill_data_complete"] is False
+    assert report["drawdown_available"] is False
 
 
 
