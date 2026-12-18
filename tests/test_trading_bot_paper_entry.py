@@ -140,6 +140,9 @@ def test_confirmed_paper_entry_rejects_stale_closed_candle(entry_db, monkeypatch
     from services.trading_bot_paper_market_data import PaperMarketDataError
 
     _mock_dependencies(monkeypatch)
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
     monkeypatch.setattr(
         entry,
         "get_latest_closed_nobitex_candle",
