@@ -87,3 +87,71 @@ def test_report_does_not_count_unclosed_position_as_a_closed_trade():
     assert report["closed_trades"] == 0
     assert report["open_positions"] == 1
     assert report["net_closed_pnl"] == "0"
+
+
+
+def test_report_reconstructs_closed_trade_metrics_from_fills_and_excludes_renewal():
+    import json
+
+    stamp = datetime(2026, 12, 12, tzinfo=timezone.utc)
+    position = SimpleNamespace(
+        id=42,
+        status="closed",
+        side="long",
+        realized_pnl="18.954",
+        state_json=json.dumps({"renewal_fees": "0.5"}),
+        closed_at=stamp,
+        updated_at=stamp,
+        opened_at=stamp,
+    )
+    fills = [
+        SimpleNamespace(position_id=42, reason="entry", price="100", quantity="2", fee="0.260", slippage="0"),
+        SimpleNamespace(position_id=42, reason="manual_close", price="110", quantity="2", fee="0.286", slippage="0.1"),
+    ]
+
+    report = build_paper_performance_report(
+        [position],
+        fills,
+        initial_equity="1000",
+        realized_pnl="18.954",
+        unrealized_pnl="0",
+        current_equity="1018.954",
+    )
+
+    assert report["closed_trades"] == 1
+    assert report["auditable_closed_trades"] == 1
+    assert report["unreconciled_closed_trades"] == 0
+    assert report["wins"] == 1
+    assert report["net_closed_pnl"] == "19.454"
+    assert report["realized_pnl"] == "19.454"
+    assert report["realized_pnl_scope"] == "reconstructed_simulated_fills_excluding_renewal"
+    assert report["simulated_fill_fees"] == "0.546"
+    assert report["simulated_fill_slippage"] == "0.1"
+
+
+def test_report_excludes_closed_positions_with_incomplete_fill_coverage():
+    stamp = datetime(2026, 12, 13, tzinfo=timezone.utc)
+    position = SimpleNamespace(
+        id=43,
+        status="closed",
+        side="long",
+        realized_pnl="50",
+        state_json="{}",
+        closed_at=stamp,
+        updated_at=stamp,
+        opened_at=stamp,
+    )
+    fills = [
+        SimpleNamespace(position_id=43, reason="entry", price="100", quantity="2", fee="0.26", slippage="0"),
+        SimpleNamespace(position_id=43, reason="manual_close", price="110", quantity="1", fee="0.143", slippage="0"),
+    ]
+    report = build_paper_performance_report(
+        [position], fills, initial_equity="1000", realized_pnl="50",
+        unrealized_pnl="0", current_equity="1050",
+    )
+    assert report["closed_trades"] == 1
+    assert report["auditable_closed_trades"] == 0
+    assert report["unreconciled_closed_trades"] == 1
+    assert report["wins"] == 0
+    assert report["losses"] == 0
+    assert report["win_rate_pct"] is None
