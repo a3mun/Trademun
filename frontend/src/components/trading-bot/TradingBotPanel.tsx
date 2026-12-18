@@ -2704,7 +2704,7 @@ export function TradingBotPanel() {
                     const margin = item.initial_margin_usdt ?? item.margin_usdt;
                     return <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-gradient-to-br from-[#132536] to-[#0b1823] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,.035)]">
                       <div className="flex items-center justify-between gap-2"><span className="truncate font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${item.side === "long" ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{item.side === "long" ? "خرید" : "فروش"}</span></div>
-                      <div className="mt-1.5 flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] text-slate-500">{item.timeframe} · {item.leverage ?? "—"}x</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-300" dir="ltr">مارجین {margin ? displayAmount(margin, 2) : "—"} · ارزش {item.initial_notional_usdt ? displayAmount(item.initial_notional_usdt, 2) : "—"} USDT</p></div><div className="shrink-0 text-left"><p className={`font-mono text-xs font-bold ${pnlToneClass(pnl)}`} dir="ltr">{displayPnl(pnl, 2)} USDT</p><p className={`mt-0.5 font-mono text-[9px] ${pnlToneClass(pnl)}`} dir="ltr">{displayPnlPercent(pnl, margin)}</p></div></div>
+                      <div className="mt-1.5 flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] text-slate-500">{item.timeframe} · {item.leverage ?? "—"}x</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-300" dir="ltr">وجه تضمین {margin ? displayAmount(margin, 2) : "—"} · ارزش اسمی {item.initial_notional_usdt ? displayAmount(item.initial_notional_usdt, 2) : "—"} USDT</p></div><div className="shrink-0 text-left"><p className={`font-mono text-xs font-bold ${pnlToneClass(pnl)}`} dir="ltr">{displayPnl(pnl, 2)} USDT</p><p className={`mt-0.5 font-mono text-[9px] ${pnlToneClass(pnl)}`} dir="ltr">{displayPnlPercent(pnl, margin)}</p></div></div>
                     </div>;
                   })}
                 </div>
@@ -3792,7 +3792,7 @@ export function TradingBotPanel() {
                       </div>
                       {pagedClosedPaperPositions.map((item) => {
                         const margin = Number(item.initial_margin_usdt ?? item.margin_usdt);
-                        const recordedPnl = Number(item.net_equity_pnl);
+                        const recordedPnl = item.net_equity_pnl == null ? Number.NaN : Number(item.net_equity_pnl);
                         const recordedPnlValid = Number.isFinite(recordedPnl);
                         const pnlPct = recordedPnlValid && Number.isFinite(margin) && margin > 0 ? (recordedPnl / margin) * 100 : null;
                         const auditedPnl = item.reconciliation_status === "matched" ? item.net_pnl_recomputed_from_fills_excluding_renewal : null;
@@ -3845,7 +3845,7 @@ export function TradingBotPanel() {
                     </div>
                     <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با محاسبه مستقل از Fillها مقایسه می‌شود. «تطبیق شد» یعنی اختلاف در حد دقت محاسبات است؛ «اختلاف دارد» نیازمند بررسی است و «داده ناکافی» یعنی بازسازی قابل اتکا نیست. هزینه تمدید تعهدی در این اعداد کسر نشده است و این ارقام رسید کارمزد واقعی نوبیتکس نیستند.</div>
                     <div className={paperPositionDisplayMode === "table" ? "block max-w-full overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
-                      <table className="w-full min-w-[1250px] table-auto border-collapse text-right text-[10px]">
+                      <table className="w-full min-w-[1850px] table-auto border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
                             {([
@@ -3858,7 +3858,7 @@ export function TradingBotPanel() {
                               ["reconciliation_status", "تطبیق"], ["close_reason", "دلیل خروج"], ["entry_mode", "نوع ورود"],
                             ] as const).map(([key, label]) => (
                               <th key={key} className="whitespace-nowrap border-b border-white/[0.07] px-2.5 py-2.5 font-semibold">
-                                {(["symbol", "opened_at", "closed_at", "side", "net_equity_pnl"].includes(key)) ? (
+                                {((["symbol", "opened_at", "closed_at", "side", "net_equity_pnl"] as readonly string[]).includes(key)) ? (
                                   <button type="button" onClick={() => setClosedSort(key as typeof paperClosedSort.key)} className="inline-flex items-center gap-1 hover:text-white">
                                     {label}{paperClosedSort.key === key ? (paperClosedSort.direction === "asc" ? " ↑" : " ↓") : ""}
                                   </button>
@@ -3929,12 +3929,12 @@ export function TradingBotPanel() {
                       })}
                     </div>
                     <div className={paperPositionDisplayMode === "table" ? "block overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
-                      <table className="w-full min-w-[1180px] border-collapse text-right text-[10px]">
+                      <table className="w-full min-w-[1320px] border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
                             <th className="px-2 py-2 leading-4">نماد</th><th className="px-2 py-2 leading-4">جهت</th>
                             <th className="px-2 py-2 leading-4">قیمت<br />ورود</th><th className="px-2 py-2 leading-4">قیمت<br />خروج لحظه‌ای</th>
-                            <th className="px-2 py-2 leading-4">اهرم</th><th className="px-2 py-2 leading-4">وجه تضمین</th><th className="px-2 py-2 leading-4">ارزش موقعیت<br />بدون کسر اهرم</th>
+                            <th className="px-2 py-2 leading-4">اهرم</th><th className="px-2 py-2 leading-4">وجه تضمین</th><th className="px-2 py-2 leading-4">ارزش اسمی<br />موقعیت</th>
                             <th className="px-2 py-2 leading-4">حد ضرر<br />زیان خالص</th><th className="px-2 py-2 leading-4">TP1<br />سود خالص</th>
                             <th className="px-2 py-2 leading-4">TP2<br />سود خالص</th><th className="px-2 py-2 leading-4">TP3<br />سود خالص</th>
                             <th className="px-2 py-2 leading-4">سود/زیان<br />فعلی</th><th className="px-2 py-2 leading-4">عملیات</th>
