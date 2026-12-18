@@ -13,7 +13,7 @@ ONE = Decimal("1")
 MAX_PRODUCT_LEVERAGE = Decimal("10")
 RISK_PROFILES = {
     "conservative": (Decimal("1"), Decimal("3")),
-    "aggressive": (Decimal("3"), Decimal("5")),
+    "aggressive": (Decimal("3"), Decimal("5.5")),
     "high_leverage": (Decimal("6"), Decimal("10")),
 }
 
