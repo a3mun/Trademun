@@ -1741,6 +1741,7 @@ def get_paper_positions(
                         and fee_rate.is_finite() and Decimal("0") <= fee_rate <= Decimal("0.1")
                         and slippage_rate.is_finite() and Decimal("0") <= slippage_rate <= Decimal("0.05")
                         and observed_at.tzinfo is not None and observed_at.utcoffset() is not None
+                        and mark_snapshot.get("timestamp_source") == "exchange_last_update"
                         and 0 <= age_seconds <= 15
                     ):
                         gross = (mark - entry) * remaining if row.side == "long" else (entry - mark) * remaining
