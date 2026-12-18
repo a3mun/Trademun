@@ -64,6 +64,7 @@ class PaperQuoteExit:
     target_index: int | None
     depth_fill: PaperDepthFill | None
     ambiguous: bool = False
+    blocked: bool = False
 
 
 def _levels(raw: Any, field: str) -> tuple[tuple[Decimal, Decimal], ...]:
@@ -250,5 +251,10 @@ def evaluate_nobitex_quote_exit(
         depth = simulate_depth_fill(
             snapshot, side=exit_side, quantity=planned, limit_price=target,
         )
+        # Partial TP execution needs a persisted per-target residual ledger.
+        # Until that ledger exists, do not consume partial depth and risk
+        # replaying the full target quantity on the next quote.
+        if not depth.complete:
+            return PaperQuoteExit(None, index, None, blocked=True)
         return PaperQuoteExit("take_profit", index, depth)
     return PaperQuoteExit(None, None, None)
