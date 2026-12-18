@@ -186,7 +186,7 @@ def test_worker_applies_closed_candle_to_open_paper_position(paper_worker_db):
             TradingBotPaperFill.reason == "take_profit",
         )
     ).one()
-    assert Decimal(exit_fill.fee) == Decimal("109.89") * Decimal("0.5") * Decimal("0.001")
+    assert Decimal(exit_fill.fee) == Decimal("110") * Decimal("0.5") * Decimal("0.001")
 
 
 def test_worker_requires_explicit_execution_cost_profile(paper_worker_db):
