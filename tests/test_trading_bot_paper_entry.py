@@ -692,7 +692,9 @@ def test_paper_entry_blocks_when_read_account_delegation_capacity_is_too_small(e
 
 def test_paper_entry_blocks_when_account_specific_market_leverage_is_lower(entry_db, monkeypatch):
     _mock_dependencies(monkeypatch)
-    _enable_read_account_constraints(monkeypatch, max_leverage="1.5")
+    _enable_read_account_constraints(
+        monkeypatch, max_leverage="5", delegation_max_leverage="1.5"
+    )
     create_paper_session(
         entry_db, user_id=911, initial_equity="1000", config=_config()
     )
