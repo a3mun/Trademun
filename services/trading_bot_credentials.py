@@ -89,7 +89,6 @@ def register_nobitex_credential(
             public_key,
             private_key,
             granted_permissions=normalized_permissions,
-            base_url=settings.NOBITEX_API_BASE_URL,
         )
         client.get_profile()
     except NobitexApiKeyError as exc:
@@ -161,7 +160,6 @@ def build_nobitex_client_for_user(
             row.public_key,
             private_key,
             granted_permissions=permissions,
-            base_url=settings.NOBITEX_API_BASE_URL,
         )
     except TradingBotCredentialError:
         raise
