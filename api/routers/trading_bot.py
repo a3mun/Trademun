@@ -841,6 +841,20 @@ def preview_main_account_risk(
         raise HTTPException(status_code=409, detail="main_market_side_disabled")
 
     try:
+        from services.trading_bot_paper_market_data import (
+            PaperMarketDataError,
+            get_latest_closed_nobitex_candle,
+        )
+        try:
+            get_latest_closed_nobitex_candle(
+                body.market_symbol,
+                body.timeframe,
+                now=datetime.now(timezone.utc),
+                max_stale_intervals=2,
+            )
+        except PaperMarketDataError as exc:
+            raise HTTPException(status_code=409, detail="main_market_data_stale_or_unavailable") from exc
+
         analysis = analyze_bot_symbol(
             market_row["ticker"],
             timeframes=(body.timeframe,),
