@@ -152,7 +152,7 @@ class MainRiskPreviewRequest(BaseModel):
     market_symbol: str = Field(min_length=5, max_length=24, pattern=r"^[A-Z0-9]+$")
     timeframe: str = Field(min_length=1, max_length=32)
     direction: Literal["long", "short"]
-    leverage: int = Field(strict=True, ge=1, le=10)
+    leverage: Decimal = Field(ge=Decimal("1"), le=Decimal("10"), multiple_of=Decimal("0.5"))
 
 
 class NobitexConnectionRequest(BaseModel):
@@ -1361,7 +1361,7 @@ class PaperRiskPreviewRequest(BaseModel):
     # Decimal sizing service performs finite/positive and geometry validation.
     entry_price: str = Field(min_length=1, max_length=48)
     stop_loss: str = Field(min_length=1, max_length=48)
-    leverage: int = Field(ge=1, le=10)
+    leverage: Decimal = Field(ge=Decimal("1"), le=Decimal("10"), multiple_of=Decimal("0.5"))
     market_symbol: str | None = Field(default=None, min_length=5, max_length=24, pattern=r"^[A-Z0-9]{5,24}$")
 
 
