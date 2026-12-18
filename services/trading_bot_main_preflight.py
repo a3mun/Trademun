@@ -56,8 +56,8 @@ def build_main_account_preflight(
     configured_leverage = _decimal(settings.get("max_leverage"), "invalid_configured_leverage", positive=True)
     market_leverage_raw = market.get("max_leverage")
     market_leverage = _decimal(market_leverage_raw, "main_market_leverage_unknown", positive=True)
-    if requested_leverage != requested_leverage.to_integral_value():
-        raise MainAccountPreflightError("fractional_leverage_not_supported")
+    if requested_leverage * Decimal("2") != (requested_leverage * Decimal("2")).to_integral_value():
+        raise MainAccountPreflightError("leverage_half_step_required")
     if requested_leverage > configured_leverage:
         raise MainAccountPreflightError("requested_leverage_exceeds_user_limit")
     if requested_leverage > market_leverage:
