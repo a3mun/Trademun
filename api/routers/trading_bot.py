@@ -117,7 +117,7 @@ class MainTradingSettingsRequest(BaseModel):
     risk_per_trade_pct: str = Field(default="1", min_length=1, max_length=24)
     max_daily_loss_pct: str = Field(default="3", min_length=1, max_length=24)
     max_concurrent_positions: int = Field(default=2, strict=True, ge=1, le=10)
-    max_daily_trades: int = Field(default=5, strict=True, ge=1, le=20)
+    max_daily_trades: int = Field(default=10, strict=True, ge=1, le=20)
     max_leverage: int = Field(default=3, strict=True, ge=1, le=10)
     risk_profile: Literal["conservative", "aggressive", "high_leverage"] | None = None
     risk_acknowledged: bool = Field(default=False, strict=True)
@@ -313,12 +313,12 @@ def get_main_trading_settings(
             "mode": "semi_auto",
             "allocation_usdt": "1000",
             "max_margin_per_trade_usdt": "100",
-            "max_margin_per_trade_mode": "fixed",
-            "max_margin_per_trade_pct": None,
+            "max_margin_per_trade_mode": "percentage",
+            "max_margin_per_trade_pct": "10",
             "risk_per_trade_pct": "1",
             "max_daily_loss_pct": "3",
             "max_concurrent_positions": 2,
-            "max_daily_trades": 5,
+            "max_daily_trades": 10,
             "max_leverage": 3,
             "risk_profile": "conservative",
             "risk_acknowledged": False,
