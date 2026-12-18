@@ -2254,6 +2254,7 @@ export function TradingBotPanel() {
       && item.live_net_equity_pnl_estimate !== null && item.live_net_equity_pnl_estimate !== undefined
       && (item.live_mark_source === "best_bid" || item.live_mark_source === "best_ask")
   );
+  const dashboardHasLivePositionMarks = dashboardLiveMarksComplete && dashboardOpenPaperPositions.length > 0;
   const dashboardPersistedNetOpenPnl = dashboardOpenPaperPositions.reduce(
     (total, item) => total + Number(item.net_equity_pnl || 0) - Number(item.realized_pnl || 0),
     0,
@@ -2392,7 +2393,7 @@ export function TradingBotPanel() {
              {[
                {label:"وضعیت حساب دمو",value:!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف",tone:!paperSession ? "text-slate-400" : paperSession.status === "active" ? "text-emerald-300" : "text-amber-200",note:"فقط شبیه‌سازی · سفارش واقعی غیرفعال"},
                {label:"موقعیت‌های باز",value:!paperSession || paperPositionsLoading ? "—" : String(dashboardOpenPaperPositions.length),tone:"text-white",note:`سقف مجاز: ${paperRiskSettings?.max_concurrent_positions ?? paperMaxConcurrentPositionsLimit}`},
-               {label:"سود/زیان کل دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی · ${dashboardLiveMarksComplete ? "برآورد با قیمت دفتر سفارش" : "آخرین مقادیر ثبت‌شده"}` : "—"},
+               {label:"سود/زیان کل دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی · ${dashboardHasLivePositionMarks ? "برآورد با قیمت دفتر سفارش" : "آخرین مقادیر ثبت‌شده"}` : "—"},
                {label:"سرمایه آزاد ربات",value:paperRiskSettings ? displayAmount(String(Math.max(0, Number(paperRiskSettings.allocation_usdt) - dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0))),3) : "—",tone:"text-[#e2c17e]",note:"بودجه قابل‌استفاده برای موقعیت جدید"},
              ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-3">
                <p className="truncate text-[10px] text-slate-400">{item.label}</p>
@@ -3358,7 +3359,7 @@ export function TradingBotPanel() {
             <div data-bot-section="paper-session-summary" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
                 { label: "سرمایه اولیه", value: paperSession.initial_equity },
-                { label: dashboardLiveMarksComplete ? "ارزش حساب برآوردی زنده" : "ارزش حساب ثبت‌شده", value: String(dashboardEquityEstimate ?? paperSession.current_equity) },
+                { label: dashboardHasLivePositionMarks ? "ارزش حساب برآوردی زنده" : "ارزش حساب ثبت‌شده", value: String(dashboardEquityEstimate ?? paperSession.current_equity) },
                 { label: "سود/زیان تحقق‌یافته", value: paperSession.realized_pnl },
                 { label: "سهم خالص موقعیت‌های باز", value: String(dashboardUnrealizedPnl) },
               ].map((item) => <div key={item.label} className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3"><p className="text-[11px] text-slate-400">{item.label}</p><p className={`mt-1 break-all font-mono tabular-nums text-xs font-bold ${item.label.startsWith("سود/زیان") ? pnlToneClass(item.value) : "text-white"}`} dir="ltr">{item.label.startsWith("سود/زیان") ? displayPnl(item.value, 3) : displayAmount(item.value, 3)} USDT</p></div>)}
