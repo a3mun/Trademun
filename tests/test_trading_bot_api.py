@@ -998,6 +998,7 @@ def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
     assert defaults.json()["settings"]["max_margin_per_trade_pct"] == "10"
     assert defaults.json()["settings"]["max_daily_trades"] == 10
     assert defaults.json()["settings"]["risk_profile"] == "conservative"
+    assert defaults.json()["settings"]["analysis_risk_profile"] == "aggressive"
     assert defaults.json()["settings"]["risk_acknowledged"] is False
     assert defaults.json()["settings"]["manual_approval_required"] is True
     assert defaults.json()["settings"]["move_stop_to_breakeven_after_tp1"] is True
@@ -1290,6 +1291,8 @@ def test_main_account_preflight_accepts_10x_when_market_and_delegation_allow_it(
             "max_concurrent_positions": 2,
             "max_daily_trades": 5,
             "max_leverage": 10,
+            "risk_profile": "high_leverage",
+            "risk_acknowledged": True,
             "fee_rate": "0.0013",
             "slippage_rate": "0.0005",
             "symbols": ["BTCUSDT"],
