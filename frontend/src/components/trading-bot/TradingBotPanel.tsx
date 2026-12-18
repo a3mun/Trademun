@@ -560,6 +560,15 @@ function errorText(detail: unknown): string {
     paper_market_not_listed: "این نماد در فهرست بازارهای تعهدی نوبیتکس وجود ندارد.",
     paper_market_inactive: "بازار این نماد در نوبیتکس غیرفعال است.",
     paper_market_status_unknown: "وضعیت فعال بودن این بازار از نوبیتکس تأیید نشد.",
+    paper_market_not_available: "این نماد در فهرست بازارهای فعال نوبیتکس پیدا نشد؛ فهرست بازارها را تازه‌سازی کنید.",
+    paper_market_leverage_unknown: "سقف اهرم این نماد از نوبیتکس قابل تأیید نیست.",
+    paper_market_metadata_unavailable: "اطلاعات بازار نوبیتکس برای محاسبه حجم کامل دریافت نشد؛ دوباره تلاش کنید.",
+    paper_exchange_constraints_unavailable: "محدودیت‌های اجرای این بازار از نوبیتکس دریافت نشد؛ ثبت موقعیت متوقف شد.",
+    market_side_not_verified: "فعال بودن جهت خرید یا فروش این نماد از نوبیتکس تأیید نشد.",
+    paper_user_delegation_capacity_exceeded: "ظرفیت وکالت حساب نوبیتکس برای حجم این موقعیت کافی نیست.",
+    paper_order_below_exchange_minimum: "ارزش سفارش پس از اعمال دقت مجاز بازار از حداقل سفارش نوبیتکس کمتر است.",
+    exchange_orderbook_timestamp_missing_or_invalid: "زمان به‌روزرسانی دفتر سفارش از نوبیتکس دریافت نشد؛ ورود متوقف شد.",
+    exchange_orderbook_timestamp_in_future: "زمان دفتر سفارش نوبیتکس معتبر نیست؛ ورود متوقف شد.",
     exceeds_nobitex_max_leverage: "اهرم درخواستی از سقف عمومی نوبیتکس بیشتر است.",
     exceeds_nobitex_market_max_leverage: "اهرم انتخابی از سقف مجاز همین نماد در نوبیتکس بیشتر است.",
     market_side_disabled: "جهت خرید یا فروش انتخاب‌شده در این بازار غیرفعال است.",
@@ -710,6 +719,9 @@ function errorText(detail: unknown): string {
     paper_close_orderbook_depth_unavailable: "برای بستن موقعیت، عمق سفارش کافی در دسترس نیست.",
 
   };
+  if (code.startsWith("paper_account_margin_constraint:")) {
+    return "اهرم یا ظرفیت وکالت این حساب برای این نماد و جهت معامله در نوبیتکس تأیید نشد؛ اهرم پایین‌تر یا ظرفیت آزاد را بررسی کنید.";
+  }
   if (code.startsWith("paper_entry_blocked:")) {
     const reasonMessages: Record<string, string> = {
       paper_allocation_exceeded: "مجموع مارجین موقعیت‌های باز و موقعیت جدید از بودجه تخصیص‌یافته بیشتر می‌شود.",
