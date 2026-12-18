@@ -288,3 +288,33 @@ def test_report_reconstructs_short_position_with_multiple_exit_fills():
     assert report["mismatched_closed_trades"] == 0
     assert report["drawdown_available"] is True
     assert report["max_drawdown_usdt"] == "0"
+
+
+def test_report_equity_baseline_includes_partial_realized_pnl_from_open_positions():
+    stamp = datetime(2026, 12, 18, tzinfo=timezone.utc)
+    closed = SimpleNamespace(
+        id=48, status="closed", side="long", realized_pnl="9.727",
+        state_json='{"renewal_fees":"0","quantity":"1","remaining_quantity":"0"}',
+        closed_at=stamp, updated_at=stamp, opened_at=stamp,
+    )
+    open_position = SimpleNamespace(
+        id=49, status="open", side="long", realized_pnl="3",
+        unrealized_pnl="8",
+        net_equity_pnl="10.5",
+        state_json='{"renewal_fees":"0","quantity":"2","remaining_quantity":"1.5"}',
+        closed_at=None, updated_at=stamp, opened_at=stamp,
+    )
+    fills = [
+        SimpleNamespace(position_id=48, reason="entry", price="100", quantity="1", fee="0.13", slippage="0"),
+        SimpleNamespace(position_id=48, reason="manual_close", price="110", quantity="1", fee="0.143", slippage="0"),
+        SimpleNamespace(position_id=49, reason="entry", price="100", quantity="2", fee="0.26", slippage="0"),
+        SimpleNamespace(position_id=49, reason="take_profit", price="105", quantity="0.5", fee="0.065", slippage="0.1"),
+    ]
+    report = build_paper_performance_report(
+        [closed, open_position], fills, initial_equity="1000",
+        realized_pnl="12.727", unrealized_pnl="8",
+        open_equity_contribution="10.5", current_equity="1020.227",
+    )
+    assert report["net_closed_pnl"] == "9.727"
+    assert report["period_start_equity"] == "1000.000"
+    assert report["drawdown_available"] is True
