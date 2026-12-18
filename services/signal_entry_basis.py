@@ -18,7 +18,8 @@ def has_verified_signal_entry_basis(row: Any) -> bool:
     if not is_tsetmc:
         return True
     try:
-        metadata = json.loads(getattr(row, "execution_cost_json", None) or "{}")
+        raw_metadata = getattr(row, "execution_cost_json", None)
+        metadata = raw_metadata if isinstance(raw_metadata, dict) else json.loads(raw_metadata or "{}")
         return isinstance(metadata, dict) and metadata.get("entry_price_basis") == "analysis_reference"
     except (TypeError, ValueError, json.JSONDecodeError):
         return False
