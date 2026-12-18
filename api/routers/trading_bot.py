@@ -3296,7 +3296,6 @@ def preview_paper_position_size(
                     market_rules = fetch_public_market_rules(
                         session=public_session, symbol=body.market_symbol
                     )
-                preview_notional = Decimal(str(preview["notional_usdt"]))
                 minimum_notional = market_rules.min_notional
                 preview = {
                     **preview,
