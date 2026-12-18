@@ -82,3 +82,27 @@ def test_nobitex_ws_snapshot_contains_normalized_best_bid_and_ask():
     assert snapshot["best_bid"] == 100.0
     assert snapshot["best_ask"] == 101.0
     assert snapshot["mid"] == 100.5
+
+
+def test_nobitex_ws_irt_best_quotes_are_converted_from_rial_to_toman():
+    from core import nobitex_ws
+
+    ticker = "BTC-IRT"
+    nobitex_ws._nobitex_prices.pop(ticker, None)
+    nobitex_ws._nobitex_price_observed_at.pop(ticker, None)
+    nobitex_ws._nobitex_best_quotes.pop(ticker, None)
+
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCIRT",
+        {
+            "lastTradePrice": "100500",
+            "bids": [["100000", "1"]],
+            "asks": [["101000", "1"]],
+        },
+    )
+    snapshot = nobitex_ws.get_nobitex_price_snapshot(ticker)
+
+    assert snapshot is not None
+    assert snapshot["price"] == 10050.0
+    assert snapshot["best_bid"] == 10000.0
+    assert snapshot["best_ask"] == 10100.0
