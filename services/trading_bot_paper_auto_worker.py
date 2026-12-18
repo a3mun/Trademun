@@ -78,6 +78,9 @@ def _candidate_cache_for_profiles(
                         and row.get("market_type") == "futures"
                         and row.get("execution_authorized") is False
                         and str(row.get("timeframe") or "") in selected_timeframes
+                        and row.get("risk_profile") == profile
+                        and row.get("strategy") == "swing"
+                        and row.get("direction") in {"long", "short"}
                     ):
                         candidates.append({**row, "market_symbol": market_symbol})
             except Exception as exc:
