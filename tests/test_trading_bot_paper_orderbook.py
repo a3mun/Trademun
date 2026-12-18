@@ -348,26 +348,26 @@ def test_quote_tp_blocks_when_fraction_is_below_amount_step():
 
 def test_margin_partial_tp_respects_minimum_but_final_settlement_is_exempt():
     book = quote_snapshot(
-        bids=[{"price": "111", "quantity": "2"}],
-        asks=[{"price": "112", "quantity": "2"}],
+        bids=[{"price": "111", "quantity": "0.01"}],
+        asks=[{"price": "112", "quantity": "0.01"}],
     )
     partial = evaluate_nobitex_quote_exit(
-        book, side="long", remaining_quantity=".1", original_quantity=".1",
+        book, side="long", remaining_quantity=".001", original_quantity=".001",
         stop_loss="90", take_profits=[("105", ".5"), ("110", ".5")],
-        last_trade_price="111", quantity_step=".0000000001", min_notional="11",
+        last_trade_price="111", quantity_step=".0000000001", min_notional="0.5",
     )
     assert partial.blocked is True
     assert partial.blocked_reason == "target_quantity_below_exchange_minimum"
     assert partial.depth_fill is None
 
     final = evaluate_nobitex_quote_exit(
-        book, side="long", remaining_quantity=".05", original_quantity=".1",
+        book, side="long", remaining_quantity=".0005", original_quantity=".001",
         stop_loss="90", take_profits=[("105", ".5"), ("110", ".5")],
         executed_take_profits=(0,), last_trade_price="111",
-        quantity_step=".0000000001", min_notional="11",
+        quantity_step=".0000000001", min_notional="0.5",
     )
     assert final.reason == "take_profit"
-    assert final.depth_fill.requested_quantity == Decimal(".05")
+    assert final.depth_fill.requested_quantity == Decimal(".0005")
 
 
 def test_quote_can_use_final_tp_to_settle_after_intermediate_legs_are_too_small():
@@ -376,12 +376,12 @@ def test_quote_can_use_final_tp_to_settle_after_intermediate_legs_are_too_small(
         asks=[{"price": "117", "quantity": "2"}],
     )
     result = evaluate_nobitex_quote_exit(
-        book, side="long", remaining_quantity=".1", original_quantity=".1",
+        book, side="long", remaining_quantity=".001", original_quantity=".001",
         stop_loss="90",
         take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
-        last_trade_price="116", quantity_step=".0000000001", min_notional="11",
+        last_trade_price="116", quantity_step=".0000000001", min_notional="0.5",
     )
     assert result.reason == "take_profit"
     assert result.target_index == 2
-    assert result.depth_fill.requested_quantity == Decimal(".1")
+    assert result.depth_fill.requested_quantity == Decimal(".001")
     assert result.depth_fill.average_price == Decimal("116")
