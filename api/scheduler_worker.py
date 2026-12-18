@@ -424,6 +424,18 @@ def main():
         "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     if paper_worker_enabled:
+        # Scheduler is a separate process from FastAPI and has an independent
+        # in-memory quote cache. Start its own public Nobitex feed here.
+        try:
+            from core.nobitex_ws import start_nobitex_ws_background_thread
+
+            start_nobitex_ws_background_thread()
+        except Exception as exc:
+            logger.error(
+                "[NobitexWS] scheduler feed startup failed: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
         scheduler.add_job(
             run_paper_position_management,
             IntervalTrigger(minutes=1),
