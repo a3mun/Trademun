@@ -16,15 +16,19 @@ def row(status, pnl, stamp):
 
 def test_report_calculates_closed_trade_metrics_and_realized_drawdown():
     base = datetime(2026, 12, 11, tzinfo=timezone.utc)
+    open_position = row("open", "0", None)
+    open_position.id = 99
+    open_position.state_json = '{"renewal_fees":"0","quantity":"1","remaining_quantity":"1"}'
     positions = [
         row("closed", "10", base),
         row("closed", "-4", base.replace(minute=5)),
         row("closed", "2", base.replace(minute=10)),
-        row("open", "0", None),
+        open_position,
     ]
     fills = [
         SimpleNamespace(fee="0.1", slippage="0.02"),
         SimpleNamespace(fee="0.2", slippage="0.03"),
+        SimpleNamespace(position_id=99, reason="entry", price="100", quantity="1", fee="0", slippage="0"),
     ]
 
     report = build_paper_performance_report(
