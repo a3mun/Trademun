@@ -1374,6 +1374,7 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
             "mid": 100,
             "spread_pct": 2,
             "observed_at": now.isoformat(),
+            "timestamp_source": "exchange_last_update",
         },
     )
     response = client.get(
