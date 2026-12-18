@@ -46,7 +46,7 @@ def build_main_account_preflight(
     if settings.get("direction") not in {"both", direction}:
         raise MainAccountPreflightError("main_direction_not_selected")
     if is_traditional_market_closed(symbol):
-        raise MainAccountPreflightError("main_market_closed_weekend")
+        raise MainAccountPreflightError("main_market_closed_reference")
     if market.get("market_active") is None:
         raise MainAccountPreflightError("main_market_status_unknown")
     if market.get("market_active") is not True:
