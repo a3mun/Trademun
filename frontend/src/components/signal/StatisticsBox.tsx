@@ -229,9 +229,9 @@ export function StatisticsBox() {
           <p className="mt-0.5 text-[8px] text-gray-500">{count(stats.tp1_hits)} از {count(closedSignals)} قطعی</p>
         </div>
         <div className="rounded-lg border border-white/5 bg-black/20 p-2.5 text-center">
-          <p className="text-[9px] text-gray-500 mb-1">دقت پیش‌بینی روند</p>
+          <p className="text-[9px] text-gray-500 mb-1">نتیجه همسو با جهت</p>
           <p className="num text-lg font-bold text-sky-400/80">{pct(stats.real_direction_accuracy)}</p>
-          <p className="mt-0.5 text-[8px] text-gray-500">جهت درست</p>
+          <p className="mt-0.5 text-[8px] text-gray-500">TP/TP1 یا تایم‌اوت مثبت</p>
         </div>
       </div>
 
