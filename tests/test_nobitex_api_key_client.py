@@ -332,3 +332,11 @@ def test_order_list_rejects_obsolete_active_status(key_material):
     client = make_client(key_material, FakeSession(), permissions=("READ", "TRADE"))
     with pytest.raises(NobitexApiKeyError, match="invalid_order_status"):
         client.list_orders(status="active")
+
+
+def test_trade_client_only_cancels_specific_orders(key_material):
+    client = make_client(key_material, FakeSession(), permissions=("READ", "TRADE"))
+    with pytest.raises(NobitexApiKeyError, match="only_specific_order_cancellation_is_allowed"):
+        client.trade("POST", "/market/orders/update-status", body={"order": 12, "status": "active"})
+    with pytest.raises(NobitexApiKeyError, match="invalid_margin_order_payload"):
+        client.trade("POST", "/margin/orders/add", body={"withdraw": "1"})
