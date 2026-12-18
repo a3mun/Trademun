@@ -161,3 +161,22 @@ def test_nobitex_quote_rejects_receipt_time_without_exchange_timestamp():
 
     assert quote == rest_quote
     rest.assert_called_once_with("BTC-USD", "nobitex")
+
+
+def test_nobitex_ws_keeps_last_trade_but_rejects_crossed_orderbook():
+    from core import nobitex_ws
+
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastTradePrice": "100.5",
+            "bids": [["101", "1"], ["100.5", "1"]],
+            "asks": [["100.8", "1"], ["100.7", "1"]],
+        },
+    )
+    snapshot = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+
+    assert snapshot is not None
+    assert snapshot["price"] == 100.5
+    assert snapshot["best_bid"] is None
+    assert snapshot["best_ask"] is None
