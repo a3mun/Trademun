@@ -2698,15 +2698,15 @@ export function TradingBotPanel() {
             <section data-bot-section="dashboard-positions" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">موقعیت‌های باز دمو</h3><p className="mt-1 text-[10px] text-slate-400">نمایش موقعیت‌های دفتر شبیه‌سازی</p></div><button type="button" onClick={() => setActiveBotView("trading")} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-semibold text-slate-300">جزئیات معاملات</button></div>
               {paperPositionsLoading ? <p className="mt-3 rounded-lg bg-[#0b1822] p-3 text-xs text-slate-400">در حال دریافت موقعیت‌ها…</p> : dashboardOpenPaperPositions.length ? (
-                <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {dashboardOpenPaperPositions.slice(0, 6).map((item) => (
-                    <div key={item.id} className="rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                      <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${item.side === "long" ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{item.side === "long" ? "خرید" : "فروش"}</span></div>
-                      <p className="mt-2 text-[10px] text-slate-400">{item.timeframe} · اهرم {item.leverage ?? "—"}x · مارجین {item.margin_usdt ? `${displayAmount(item.margin_usdt, 3)} USDT` : "—"}</p>
-                      <p className={`mt-2 font-mono text-sm font-bold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p>
-                      <p className="mt-1 text-[9px] text-slate-500">{item.live_mark_at ? `آخرین قیمت: ${new Date(item.live_mark_at).toLocaleTimeString("fa-IR-u-nu-latn")}` : "قیمت تازه برای این موقعیت دریافت نشده است."}</p>
-                    </div>
-                  ))}
+                <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+                  {dashboardOpenPaperPositions.slice(0, 5).map((item) => {
+                    const pnl = item.live_net_equity_pnl_estimate ?? item.net_equity_pnl;
+                    const margin = item.initial_margin_usdt ?? item.margin_usdt;
+                    return <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-gradient-to-br from-[#132536] to-[#0b1823] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,.035)]">
+                      <div className="flex items-center justify-between gap-2"><span className="truncate font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${item.side === "long" ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{item.side === "long" ? "خرید" : "فروش"}</span></div>
+                      <div className="mt-1.5 flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] text-slate-500">{item.timeframe} · {item.leverage ?? "—"}x</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-300" dir="ltr">مارجین {margin ? displayAmount(margin, 2) : "—"} · ارزش {item.initial_notional_usdt ? displayAmount(item.initial_notional_usdt, 2) : "—"} USDT</p></div><div className="shrink-0 text-left"><p className={`font-mono text-xs font-bold ${pnlToneClass(pnl)}`} dir="ltr">{displayPnl(pnl, 2)} USDT</p><p className={`mt-0.5 font-mono text-[9px] ${pnlToneClass(pnl)}`} dir="ltr">{displayPnlPercent(pnl, margin)}</p></div></div>
+                    </div>;
+                  })}
                 </div>
               ) : <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">{paperSession ? "در حال حاضر موقعیت بازی وجود ندارد." : "پس از ایجاد حساب دمو، موقعیت‌ها اینجا نمایش داده می‌شوند."}</p>}
             </section>
@@ -3792,13 +3792,10 @@ export function TradingBotPanel() {
                       </div>
                       {pagedClosedPaperPositions.map((item) => {
                         const margin = Number(item.initial_margin_usdt ?? item.margin_usdt);
-                        const auditedPnl = item.reconciliation_status === "matched"
-                          ? item.net_pnl_recomputed_from_fills_excluding_renewal
-                          : null;
-                        const pnlPct = auditedPnl !== null && auditedPnl !== undefined
-                          && Number.isFinite(margin) && margin > 0
-                          ? (Number(auditedPnl) / margin) * 100
-                          : null;
+                        const recordedPnl = Number(item.net_equity_pnl);
+                        const recordedPnlValid = Number.isFinite(recordedPnl);
+                        const pnlPct = recordedPnlValid && Number.isFinite(margin) && margin > 0 ? (recordedPnl / margin) * 100 : null;
+                        const auditedPnl = item.reconciliation_status === "matched" ? item.net_pnl_recomputed_from_fills_excluding_renewal : null;
                         const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
                         return (
                           <article key={item.id} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
@@ -3808,15 +3805,18 @@ export function TradingBotPanel() {
                                 <p className="mt-1 text-[10px] text-slate-400">{item.side === "long" ? "خرید" : "فروش"} · {fmtDate(item.closed_at)} · <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-amber-300" : "text-slate-400"}>{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف محاسبات" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "داده ناکافی"}</span></p>
                               </div>
                               <div className="shrink-0 text-left">
-                                <p className={`font-mono text-sm font-bold ${pnlToneClass(auditedPnl)}`} dir="ltr">{auditedPnl === null || auditedPnl === undefined ? "—" : `${displayPnl(auditedPnl, 3)} USDT`}</p>
-                                <p className="mt-0.5 text-[10px] text-slate-500" dir="ltr">{pnlPct === null ? "—" : `${displayAmount(String(pnlPct), 2)}% از مارجین اولیه`}</p>
+                                <p className={`font-mono text-sm font-bold ${pnlToneClass(recordedPnlValid ? String(recordedPnl) : null)}`} dir="ltr">{recordedPnlValid ? `${displayPnl(String(recordedPnl), 3)} USDT` : "—"}</p>
+                                <p className="mt-0.5 text-[10px] text-slate-400" dir="ltr">{pnlPct === null ? "درصد نامشخص" : `${displayAmount(String(pnlPct), 2)}% بازده مارجین`}</p>
+                                {auditedPnl != null ? <p className="mt-0.5 text-[9px] text-emerald-300" dir="ltr">تطبیق مستقل: {displayPnl(auditedPnl, 3)} USDT</p> : null}
                               </div>
                             </div>
-                            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
-                              <div className="rounded-lg bg-black/15 p-2"><p className="text-slate-500">مدت معامله</p><p className="mt-1 font-mono text-slate-200" dir="ltr">{item.duration_hours ?? "—"} ساعت</p></div>
-                              <div className="rounded-lg bg-black/15 p-2"><p className="text-slate-500">دلیل خروج</p><p className="mt-1 text-slate-200">{item.close_reason === "take_profit" ? "حد سود" : item.close_reason === "stop_loss" ? "حد ضرر" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</p></div>
-                              <div className="rounded-lg bg-black/15 p-2"><p className="text-slate-500">ورود</p><p className="mt-1 font-mono text-slate-200" dir="ltr">{fmtDate(item.opened_at)}</p></div>
-                              <div className="rounded-lg bg-black/15 p-2"><p className="text-slate-500">خروج میانگین</p><p className="mt-1 font-mono text-slate-200" dir="ltr">{item.exit_price ? displayAmount(item.exit_price, 6) : "—"}</p></div>
+                            <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px] sm:grid-cols-3">
+                              <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">وجه تضمین اولیه</p><p className="mt-0.5 font-mono font-semibold text-slate-200" dir="ltr">{Number.isFinite(margin) && margin > 0 ? `${displayAmount(String(margin), 3)} USDT` : "—"}</p></div>
+                              <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">ارزش موقعیت</p><p className="mt-0.5 font-mono font-semibold text-slate-200" dir="ltr">{item.initial_notional_usdt ? `${displayAmount(item.initial_notional_usdt, 3)} USDT` : "—"}</p></div>
+                              <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">مدت معامله</p><p className="mt-0.5 font-mono font-semibold text-slate-200" dir="ltr">{item.duration_hours ?? "—"} ساعت</p></div>
+                              <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">دلیل خروج</p><p className="mt-0.5 text-slate-200">{item.close_reason === "take_profit" ? "حد سود" : item.close_reason === "stop_loss" ? "حد ضرر" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</p></div>
+                              <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">قیمت ورود</p><p className="mt-0.5 font-mono text-slate-200" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</p></div>
+                              <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">میانگین خروج</p><p className="mt-0.5 font-mono text-slate-200" dir="ltr">{item.exit_price ? displayAmount(item.exit_price, 6) : "—"}</p></div>
                             </div>
                             <details className="mt-2 rounded-lg border border-white/[0.06] px-2.5 py-2">
                               <summary className="cursor-pointer text-[10px] font-semibold text-slate-400">جزئیات معامله و هزینه‌ها</summary>
@@ -3828,6 +3828,7 @@ export function TradingBotPanel() {
                                 <p className="text-slate-500">وضعیت تطبیق: <b className="text-slate-200">{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف دارد" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "داده ناکافی"}</b></p>
                                 <p className="text-slate-500">سود/زیان ثبت‌شده: <b className="font-mono text-slate-200" dir="ltr">{displayPnl(item.net_equity_pnl, 6)} USDT</b></p>
                                 <p className="text-slate-500">سود/زیان بازسازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal === null || item.net_pnl_recomputed_from_fills_excluding_renewal === undefined ? "—" : `${displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 6)} USDT`}</b></p>
+                                <p className="text-slate-500">اختلاف با دفتر ثبت‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.reconciliation_delta_vs_stored_realized_pnl == null ? "—" : `${displayPnl(item.reconciliation_delta_vs_stored_realized_pnl, 6)} USDT`}</b></p>
                                 <p className="text-slate-500">کارمزد Fill شبیه‌سازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.fill_count ? `${displayAmount(item.fill_fees_simulated ?? "0", 6)} USDT` : "—"}</b></p>
                                 <p className="text-slate-500">لغزش شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"} USDT</b></p>
                                 <p className="text-slate-500">کارمزد هر سمت: <b className="font-mono text-slate-200" dir="ltr">{item.paper_fee_rate ? displayAmount(String(Number(item.paper_fee_rate) * 100), 3) + "%" : "—"}</b></p>
@@ -3850,8 +3851,10 @@ export function TradingBotPanel() {
                             {([
                               ["id", "شناسه"], ["symbol", "نماد"], ["opened_at", "ورود"], ["closed_at", "خروج"],
                               ["side", "جهت"], ["entry_price", "قیمت ورود"], ["exit_price", "میانگین خروج"],
-                              ["leverage", "اهرم"], ["net_equity_pnl", "سود/زیان ثبت‌شده"],
+                              ["leverage", "اهرم"], ["initial_margin_usdt", "وجه تضمین اولیه"], ["initial_notional_usdt", "ارزش موقعیت"],
+                              ["net_equity_pnl", "سود/زیان ثبت‌شده"], ["return_pct", "بازده مارجین"],
                               ["net_pnl_recomputed_from_fills_excluding_renewal", "سود خالص بازسازی‌شده"],
+                              ["fill_fees_simulated", "کارمزد شبیه‌سازی"], ["fill_slippage_simulated", "لغزش شبیه‌سازی"], ["duration_hours", "مدت معامله"],
                               ["reconciliation_status", "تطبیق"], ["close_reason", "دلیل خروج"], ["entry_mode", "نوع ورود"],
                             ] as const).map(([key, label]) => (
                               <th key={key} className="whitespace-nowrap border-b border-white/[0.07] px-2.5 py-2.5 font-semibold">
@@ -3867,6 +3870,9 @@ export function TradingBotPanel() {
                         <tbody>
                           {pagedClosedPaperPositions.map((item) => {
                             const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
+                            const margin = Number(item.initial_margin_usdt ?? item.margin_usdt);
+                            const recordedPnl = Number(item.net_equity_pnl);
+                            const returnPct = Number.isFinite(recordedPnl) && Number.isFinite(margin) && margin > 0 ? (recordedPnl / margin) * 100 : null;
                             return (
                               <tr key={item.id} className="border-b border-white/[0.05] text-slate-200 last:border-0 hover:bg-white/[0.025]">
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">#{item.id}</td>
@@ -3877,10 +3883,14 @@ export function TradingBotPanel() {
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.exit_price ? displayAmount(item.exit_price, 6) : "—"}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.leverage ? `${item.leverage}x` : "—"}</td>
-                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono">
-                                  <span className={pnlToneClass(item.net_equity_pnl)} dir="ltr">{displayPnl(item.net_equity_pnl, 4)} USDT</span>
-                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{Number.isFinite(margin) && margin > 0 ? `${displayAmount(String(margin), 4)} USDT` : "—"}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.initial_notional_usdt == null ? "—" : `${displayAmount(item.initial_notional_usdt, 4)} USDT`}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono"><span className={pnlToneClass(item.net_equity_pnl)} dir="ltr">{displayPnl(item.net_equity_pnl, 4)} USDT</span></td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{returnPct == null ? "—" : `${displayAmount(String(returnPct), 2)}%`}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal == null ? "—" : displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 5)}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.fill_fees_simulated == null ? "—" : `${displayAmount(item.fill_fees_simulated, 5)} USDT`}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.fill_slippage_simulated == null ? "—" : `${displayAmount(item.fill_slippage_simulated, 5)} USDT`}</td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.duration_hours == null ? "—" : `${displayAmount(item.duration_hours, 2)} h`}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5">
                                   <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-rose-300" : "text-amber-300"}>{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "مغایرت" : "داده ناکافی"}</span>
                                 </td>
@@ -3906,33 +3916,17 @@ export function TradingBotPanel() {
                   <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">در حال حاضر موقعیت باز دمو ندارید.</p>
                 ) : (
                   <div className="space-y-3">
-                    <div className={paperPositionDisplayMode === "cards" ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
-                      {dashboardOpenPaperPositions.slice(0, paperRiskSettings?.max_concurrent_positions ?? 5).map((item) => (
-                        <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="truncate font-mono text-[11px] font-bold text-white" dir="ltr">{item.symbol}</span>
-                            <span className={item.side === "long" ? "text-[10px] text-emerald-300" : "text-[10px] text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span>
-                          </div>
-                          <p className={`mt-2 truncate font-mono text-sm font-bold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">
-                            {displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT
-                          </p>
-                          <p className={`mt-0.5 text-[10px] font-semibold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)} از مارجین</p>
-                          <div className="mt-2 grid grid-cols-2 gap-1 text-[9px]">
-                            <div className="rounded bg-black/15 px-1.5 py-1"><span className="text-slate-500">SL</span><span className="block font-mono text-rose-300" dir="ltr">{item.level_estimates?.find((level) => level.kind === "stop_loss") ? `${displayAmount(item.level_estimates.find((level) => level.kind === "stop_loss")!.price, 5)} · ${displayPnl(item.level_estimates.find((level) => level.kind === "stop_loss")!.net_pnl, 2)} USDT` : "—"}</span></div>
-                            {[1, 2, 3].map((targetIndex) => {
-                              const estimate = item.level_estimates?.find((level) => level.kind === "take_profit" && level.index === targetIndex);
-                              return <div key={targetIndex} className="rounded bg-black/15 px-1.5 py-1"><span className="text-slate-500">TP{targetIndex}</span><span className="block font-mono text-emerald-300" dir="ltr">{estimate ? `${displayAmount(estimate.price, 5)} · ${displayPnl(estimate.net_pnl, 2)} USDT · ${displayAmount(estimate.pnl_pct, 1)}%` : "—"}</span></div>;
-                            })}
-                          </div>
-                          <div className="mt-2 flex items-center justify-between gap-1">
-                            <p className="truncate text-[10px] text-slate-500">{item.leverage ?? "—"}x · {item.timeframe}</p>
-                            <Button type="button" size="sm" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 shrink-0 px-2 text-[10px]">
-                              {paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                              بستن
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
+                    <div className={paperPositionDisplayMode === "cards" ? "grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" : "hidden"}>
+                      {dashboardOpenPaperPositions.slice(0, paperRiskSettings?.max_concurrent_positions ?? 5).map((item) => {
+                        const pnl = item.live_net_equity_pnl_estimate ?? item.net_equity_pnl;
+                        const margin = item.initial_margin_usdt ?? item.margin_usdt;
+                        return <article key={item.id} className="min-w-0 rounded-xl border border-slate-500/15 bg-[#101e2b] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]">
+                          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2"><div className="min-w-0"><p className="truncate font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</p><p className="mt-0.5 text-[9px] text-slate-500">{item.timeframe} · #{item.id}</p></div><span className={item.side === "long" ? "rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-1 text-[9px] font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"} · {item.leverage ?? "—"}x</span></div>
+                          <div className="mt-2 grid grid-cols-3 gap-1.5"><div className="rounded-md bg-[#091722] px-2 py-1.5"><p className="text-[8px] text-slate-500">وجه تضمین</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-200" dir="ltr">{margin ? displayAmount(margin, 2) : "—"}</p></div><div className="rounded-md bg-[#091722] px-2 py-1.5"><p className="text-[8px] text-slate-500">ارزش موقعیت</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-200" dir="ltr">{item.initial_notional_usdt ? displayAmount(item.initial_notional_usdt, 2) : "—"}</p></div><div className="rounded-md bg-[#091722] px-2 py-1.5"><p className="text-[8px] text-slate-500">سود/زیان</p><p className={`mt-0.5 truncate font-mono text-[10px] font-bold ${pnlToneClass(pnl)}`} dir="ltr">{displayPnl(pnl, 2)}</p></div></div>
+                          <div className="mt-2 grid grid-cols-4 gap-1">{([{ key: "SL", kind: "stop_loss" as const, index: null }, { key: "TP1", kind: "take_profit" as const, index: 1 }, { key: "TP2", kind: "take_profit" as const, index: 2 }, { key: "TP3", kind: "take_profit" as const, index: 3 }] as const).map((level) => { const estimate = item.level_estimates?.find((row) => row.kind === level.kind && row.index === level.index); return <div key={level.key} className={`min-w-0 rounded-md px-1.5 py-1 ${level.kind === "stop_loss" ? "bg-rose-500/[0.07]" : "bg-emerald-500/[0.06]"}`}><p className={`text-[8px] font-bold ${level.kind === "stop_loss" ? "text-rose-300" : "text-emerald-300"}`}>{level.key}</p><p className="mt-0.5 truncate font-mono text-[9px] text-slate-200" dir="ltr">{estimate ? displayAmount(estimate.price, 4) : "—"}</p><p className={`mt-0.5 truncate font-mono text-[8px] ${estimate ? pnlToneClass(estimate.net_pnl) : "text-slate-500"}`} dir="ltr">{estimate ? `${displayPnl(estimate.net_pnl, 1)} · ${displayAmount(estimate.pnl_pct, 1)}%` : "—"}</p></div>; })}</div>
+                          <div className="mt-2 flex items-center justify-between gap-2"><p className={`text-[9px] font-semibold ${pnlToneClass(pnl)}`} dir="ltr">{displayPnlPercent(pnl, margin)} از مارجین</p><Button type="button" size="sm" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[9px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null}بستن</Button></div>
+                        </article>;
+                      })}
                     </div>
                     <div className={paperPositionDisplayMode === "table" ? "block overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
                       <table className="w-full min-w-[1180px] border-collapse text-right text-[10px]">
@@ -3940,7 +3934,7 @@ export function TradingBotPanel() {
                           <tr>
                             <th className="px-2 py-2 leading-4">نماد</th><th className="px-2 py-2 leading-4">جهت</th>
                             <th className="px-2 py-2 leading-4">قیمت<br />ورود</th><th className="px-2 py-2 leading-4">قیمت<br />خروج لحظه‌ای</th>
-                            <th className="px-2 py-2 leading-4">اهرم</th><th className="px-2 py-2 leading-4">مارجین</th>
+                            <th className="px-2 py-2 leading-4">اهرم</th><th className="px-2 py-2 leading-4">وجه تضمین</th><th className="px-2 py-2 leading-4">ارزش موقعیت<br />بدون کسر اهرم</th>
                             <th className="px-2 py-2 leading-4">حد ضرر<br />زیان خالص</th><th className="px-2 py-2 leading-4">TP1<br />سود خالص</th>
                             <th className="px-2 py-2 leading-4">TP2<br />سود خالص</th><th className="px-2 py-2 leading-4">TP3<br />سود خالص</th>
                             <th className="px-2 py-2 leading-4">سود/زیان<br />فعلی</th><th className="px-2 py-2 leading-4">عملیات</th>
@@ -3954,7 +3948,8 @@ export function TradingBotPanel() {
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</span></td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
-                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.initial_margin_usdt ? displayAmount(item.initial_margin_usdt, 3) : item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.initial_notional_usdt ? displayAmount(item.initial_notional_usdt, 3) : "—"} USDT</td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span>{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</span><span className={`mt-0.5 block ${pnlToneClass(item.level_estimates?.find((level) => level.kind === "stop_loss")?.net_pnl)}`}>{item.level_estimates?.find((level) => level.kind === "stop_loss") ? `${displayPnl(item.level_estimates.find((level) => level.kind === "stop_loss")!.net_pnl, 3)} · ${displayAmount(item.level_estimates.find((level) => level.kind === "stop_loss")!.pnl_pct, 2)}%` : "—"}</span></td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr">{item.level_estimates?.find((level) => level.kind === "take_profit" && level.index === 1) ? <><span>{displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 1)!.price, 6)}</span><span className="mt-0.5 block text-emerald-300">{displayPnl(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 1)!.net_pnl, 3)} · {displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 1)!.pnl_pct, 2)}%</span></> : "—"}</td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr">{item.level_estimates?.find((level) => level.kind === "take_profit" && level.index === 2) ? <><span>{displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 2)!.price, 6)}</span><span className="mt-0.5 block text-emerald-300">{displayPnl(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 2)!.net_pnl, 3)} · {displayAmount(item.level_estimates.find((level) => level.kind === "take_profit" && level.index === 2)!.pnl_pct, 2)}%</span></> : "—"}</td>
