@@ -101,6 +101,39 @@ def test_unsafe_or_low_quality_analyzer_output_is_rejected(overrides, reason):
         assert engine["thresholds_used"]["min_adx"] == 18
 
 
+def test_adapter_derives_three_targets_when_analyzer_only_returns_final_tp():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={"۱۵ دقیقه": good_result(tp_levels=None)},
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 1
+    candidate = report["candidates"][0]
+    assert candidate["take_profit_levels_source"] == "derived_from_analyzer_final_target"
+    levels = candidate["take_profit_levels"]
+    assert levels["tp1"] == pytest.approx(103.96)
+    assert levels["tp2"] == pytest.approx(107.92)
+    assert levels["tp3"] == 112.0
+
+
+def test_adapter_replaces_malformed_tp_ladder_with_valid_final_target_ladder():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={
+            "۱ ساعت": good_result(
+                tp_levels={"tp1": 120, "tp2": 108, "tp3": 112}
+            )
+        },
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱ ساعت"])
+
+    assert report["candidate_count"] == 1
+    candidate = report["candidates"][0]
+    assert candidate["take_profit_levels_source"] == "derived_from_analyzer_final_target"
+    assert candidate["take_profit_levels"]["tp1"] < candidate["take_profit_levels"]["tp2"] < candidate["take_profit_levels"]["tp3"]
+
+
 def test_short_geometry_is_validated():
     with patch(
         "services.analyzer_service.analyze_multi_tf",
