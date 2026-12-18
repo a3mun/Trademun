@@ -77,6 +77,45 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
         }
     return diagnostic
 
+def _validated_take_profit_levels(
+    *,
+    direction: str,
+    entry_price: float,
+    final_target: float,
+    raw_levels: Any,
+) -> tuple[dict[str, float] | None, str | None]:
+    """Normalize analyzer TP levels or derive the same 33/66/100 ladder from its final TP."""
+    def ordered(levels: dict[str, Any]) -> dict[str, float] | None:
+        values = [levels.get(key) for key in ("tp1", "tp2", "tp3")]
+        if not all(_is_finite_positive_number(value) for value in values):
+            return None
+        first, second, third = (float(value) for value in values)
+        tolerance = max(abs(final_target) * 1e-9, 1e-12)
+        if abs(third - final_target) > tolerance:
+            return None
+        if direction == "long" and entry_price < first < second < third:
+            return {"tp1": first, "tp2": second, "tp3": final_target}
+        if direction == "short" and entry_price > first > second > third:
+            return {"tp1": first, "tp2": second, "tp3": final_target}
+        return None
+
+    if isinstance(raw_levels, dict):
+        normalized = ordered(raw_levels)
+        if normalized is not None:
+            return normalized, "analyzer"
+
+    distance = final_target - entry_price
+    derived = {
+        "tp1": entry_price + distance * 0.33,
+        "tp2": entry_price + distance * 0.66,
+        "tp3": final_target,
+    }
+    normalized = ordered(derived)
+    if normalized is None:
+        return None, None
+    return normalized, "derived_from_analyzer_final_target"
+
+
 def analyze_bot_symbol(
     ticker: str,
     *,
