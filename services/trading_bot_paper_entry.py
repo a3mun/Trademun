@@ -49,6 +49,12 @@ from services.trading_bot_paper_risk import (
     validate_paper_risk_settings,
 )
 from services.subscription_service import get_current_bot_subscription
+from services.nobitex_market_rules import (
+    MARGIN_POSITION_CLOSE_AMOUNT_STEP,
+    NobitexMarketRulesError,
+    fetch_public_market_rules,
+    round_quantity_down,
+)
 from services.nobitex_margin_market_catalog import (
     NobitexMarketDataError,
     evaluate_user_delegation,
@@ -588,7 +594,7 @@ def create_confirmed_paper_entry(
                 "captured_at": current.isoformat(),
                 "min_notional_usdt": str(market_rules.min_notional),
                 "amount_step": str(market_rules.amount_step),
-                "close_amount_step": "0.0000000001",
+                "close_amount_step": str(MARGIN_POSITION_CLOSE_AMOUNT_STEP),
                 "price_step": (
                     str(market_rules.price_step)
                     if market_rules.price_step is not None else None
