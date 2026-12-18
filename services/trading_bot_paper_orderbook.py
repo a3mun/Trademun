@@ -264,6 +264,6 @@ def evaluate_nobitex_quote_exit(
         # Until that ledger exists, do not consume partial depth and risk
         # replaying the full target quantity on the next quote.
         if not depth.complete:
-            return PaperQuoteExit(None, index, None, blocked=True)
+            return PaperQuoteExit(None, index, depth, blocked=True)
         return PaperQuoteExit("take_profit", index, depth)
     return PaperQuoteExit(None, None, None)
