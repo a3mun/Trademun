@@ -492,7 +492,7 @@ def process_paper_auto_entries(
                         user_id=row.user_id,
                         market_symbol=str(candidate["market_symbol"]),
                         timeframe=str(candidate["timeframe"]),
-                        leverage=int(config["risk_settings"]["max_leverage"]),
+                        leverage=config["risk_settings"]["max_leverage"],
                         idempotency_key=idempotency_key,
                         auto_entry=True,
                         expected_direction=candidate_direction,
