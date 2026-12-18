@@ -296,6 +296,11 @@ def update_paper_position(
         # close only as an explicit expiry at candle close, never as a guessed SL.
         if force_close and force_close_reason == "expired":
             close(remaining, mark, "expired")
+    elif position.stop_triggered:
+        # A stop already triggered by a live quote remains a market-exit
+        # obligation. Candle OHLC cannot safely replace its pending depth fill.
+        if force_close and force_close_reason == "expired":
+            close(remaining, mark, "expired")
     elif stop_hit:
         # A stop-market order cannot be filled at the stop price after a gap
         # through it. Use the candle open when it is already beyond the stop;
@@ -492,6 +497,7 @@ def apply_quote_exit_fill(
         leverage=position.leverage, risk_profile=position.risk_profile,
         move_stop_to_breakeven_after_tp1=position.move_stop_to_breakeven_after_tp1,
         breakeven_activated=breakeven_activated,
+        stop_triggered=position.stop_triggered,
     )
     unrealized = _gross(updated, mark, remaining)
     estimated_exit_price = mark * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
