@@ -267,7 +267,7 @@ class NobitexApiKeyClient:
     def list_orders(self, *, status: str = "open", trade_type: str = "margin",
                     src_currency: str | None = None, dst_currency: str | None = None,
                     page: int = 1, page_size: int = 100) -> dict[str, Any]:
-        if status not in {"open", "active", "done", "all"}:
+        if status not in {"open", "done", "close", "all"}:
             raise NobitexApiKeyError("invalid_order_status")
         if trade_type not in {"margin", "spot"}:
             raise NobitexApiKeyError("invalid_trade_type")
