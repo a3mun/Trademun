@@ -2559,51 +2559,6 @@ export function TradingBotPanel() {
       </div>
       {activeBotView === "dashboard" && (
         <div data-bot-section="dashboard-overview" className="flex flex-col gap-3">
-          <section data-bot-section="dashboard-kpis" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-white">{activeAccountMode === "paper" ? "عملکرد حساب دمو" : "وضعیت حساب اصلی"}</h3>
-                <p className="mt-1 text-[11px] text-slate-400">
-                  {activeAccountMode === "paper"
-                    ? "تمام اعداد از دفتر شبیه‌سازی تریدمون محاسبه می‌شوند؛ سفارش واقعی ارسال نمی‌شود."
-                    : "اطلاعات حساب از نوبیتکس خوانده می‌شود؛ موقعیت‌ها به معاملات ربات منتسب نیستند."}
-                </p>
-              </div>
-              <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${activeAccountMode === "paper" ? "border-sky-400/20 bg-sky-400/[0.06] text-sky-200" : "border-amber-400/20 bg-amber-400/[0.06] text-amber-200"}`}>
-                {activeAccountMode === "paper" ? "Paper Trading · دمو" : "Nobitex · فقط‌خواندنی"}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="شاخص‌های اصلی حساب">
-              {dashboardMetrics.map((item) => (
-                <div key={item.label} className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] px-3 py-3">
-                  <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-                  <p className={`mt-1 truncate font-mono text-lg font-bold tabular-nums ${item.tone}`} dir="ltr">
-                    {item.value}{item.unit ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">{item.unit}</span> : null}
-                  </p>
-                  <p className="mt-1 text-[9px] leading-4 text-slate-500">{item.note}</p>
-                </div>
-              ))}
-            </div>
-            {activeAccountMode === "paper" && paperReport ? (
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {[
-                  { label: "ضریب سودآوری", value: paperReport.profit_factor == null ? "—" : displayAmount(paperReport.profit_factor, 2) },
-                  { label: "افت سرمایه", value: paperReport.max_drawdown_pct == null || !paperReport.drawdown_available ? "—" : `${displayAmount(paperReport.max_drawdown_pct, 2)}٪` },
-                  { label: "امید ریاضی", value: paperReport.expectancy_per_closed_trade == null ? "—" : `${displayPnl(paperReport.expectancy_per_closed_trade, 3)} USDT` },
-                ].map((item) => (
-                  <div key={item.label} className="rounded-lg border border-white/[0.05] bg-[#0b1822]/70 px-2.5 py-2">
-                    <p className="text-[9px] text-slate-500">{item.label}</p>
-                    <p className="mt-1 truncate font-mono text-xs font-semibold text-slate-200" dir="ltr">{item.value}</p>
-                  </div>
-                ))}
-              </div>
-            ) : activeAccountMode === "main" ? (
-              <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-100/80">
-                سابقه معاملات بسته‌شده، نرخ برد و سود تحقق‌یافته ربات در حساب اصلی هنوز قابل گزارش نیست؛ چون اجرای سفارش واقعی ربات غیرفعال است.
-              </p>
-            ) : null}
-          </section>
-
           <section data-bot-section="dashboard-activity" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -2639,40 +2594,69 @@ export function TradingBotPanel() {
             )}
           </section>
 
-          {activeAccountMode === "paper" ? (
-            <section data-bot-section="demo-capital" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-white">سرمایه فرضی حساب دمو</h3>
-                  <p className="mt-1 text-[10px] text-slate-400">موجودی دفتر شبیه‌سازی؛ مستقل از موجودی فعلی کیف‌پول نوبیتکس</p>
-                </div>
-                <span className="rounded-full border border-sky-400/15 bg-sky-400/[0.06] px-2.5 py-1 text-[10px] font-semibold text-sky-200">Paper · USDT</span>
+          <section data-bot-section="dashboard-kpis" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-white">{activeAccountMode === "paper" ? "سرمایه و عملکرد حساب دمو" : "وضعیت حساب اصلی"}</h3>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  {activeAccountMode === "paper"
+                    ? "تمام اعداد از دفتر شبیه‌سازی تریدمون محاسبه می‌شوند؛ سفارش واقعی ارسال نمی‌شود."
+                    : "اطلاعات حساب از نوبیتکس خوانده می‌شود؛ موقعیت‌ها به معاملات ربات منتسب نیستند."}
+                </p>
               </div>
-              {paperSession ? (
-                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                    <p className="text-[10px] text-slate-400">سرمایه فرضی اولیه</p>
-                    <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{displayAmount(paperSession.initial_equity, 4)} USDT</p>
-                  </div>
-                  <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                    <p className="text-[10px] text-slate-400">{dashboardHasLivePositionMarks ? "ارزش برآوردی زنده حساب" : "ارزش ثبت‌شده حساب"}</p>
-                    <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{displayAmount(String(dashboardEquityEstimate ?? Number(paperSession.current_equity)), 4)} USDT</p>
-                  </div>
-                  <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                    <p className="text-[10px] text-slate-400">سود/زیان کل حساب دمو</p>
-                    <p className={`mt-1 break-all font-mono text-sm font-bold tabular-nums ${dashboardTotalPnl == null ? "text-slate-400" : pnlToneClass(String(dashboardTotalPnl))}`} dir="ltr">{dashboardTotalPnl == null ? "—" : displayPnl(String(dashboardTotalPnl), 4)} USDT</p>
-                  </div>
+              <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${activeAccountMode === "paper" ? "border-sky-400/20 bg-sky-400/[0.06] text-sky-200" : "border-amber-400/20 bg-amber-400/[0.06] text-amber-200"}`}>
+                {activeAccountMode === "paper" ? "Paper Trading · دمو" : "Nobitex · فقط‌خواندنی"}
+              </span>
+            </div>
+            {activeAccountMode === "paper" ? (
+              <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="سرمایه فرضی حساب دمو">
+                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <p className="text-[10px] text-slate-400">سرمایه فرضی اولیه</p>
+                  <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{paperSession ? `${displayAmount(paperSession.initial_equity, 4)} USDT` : "—"}</p>
                 </div>
-              ) : (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-white/10 bg-[#0b1822] p-3">
-                  <p className="text-xs text-slate-400">هنوز حساب دمو و سرمایه فرضی ایجاد نشده است.</p>
-                  <button type="button" onClick={() => setActiveBotView("settings")} className="rounded-lg border border-[#d6ad60]/20 px-3 py-2 text-xs font-semibold text-[#e2c17e]">تعیین سرمایه دمو</button>
+                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <p className="text-[10px] text-slate-400">{dashboardHasLivePositionMarks ? "ارزش برآوردی زنده حساب" : "ارزش ثبت‌شده حساب"}</p>
+                  <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{paperSession ? `${displayAmount(String(dashboardEquityEstimate ?? Number(paperSession.current_equity)), 4)} USDT` : "—"}</p>
                 </div>
-              )}
-              {paperSession ? <p className="mt-2 text-[10px] leading-5 text-slate-500">{paperSession.status === "active" ? "حساب دمو فعال است." : "حساب دمو متوقف است؛ سوابق و مانده شبیه‌سازی‌شده حفظ شده‌اند."} اعداد این بخش از دفتر دمو محاسبه می‌شوند و موجودی واقعی صرافی را نشان نمی‌دهند.</p> : null}
-            </section>
-          ) : (
-          <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <p className="text-[10px] text-slate-400">سود/زیان کل حساب دمو</p>
+                  <p className={`mt-1 break-all font-mono text-sm font-bold tabular-nums ${dashboardTotalPnl == null ? "text-slate-400" : pnlToneClass(String(dashboardTotalPnl))}`} dir="ltr">{dashboardTotalPnl == null ? "—" : `${displayPnl(String(dashboardTotalPnl), 4)} USDT`}</p>
+                </div>
+              </div>
+            ) : null}
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="شاخص‌های اصلی حساب">
+              {dashboardMetrics.map((item) => (
+                <div key={item.label} className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] px-3 py-3">
+                  <p className="truncate text-[10px] text-slate-400">{item.label}</p>
+                  <p className={`mt-1 truncate font-mono text-lg font-bold tabular-nums ${item.tone}`} dir="ltr">
+                    {item.value}{item.unit ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">{item.unit}</span> : null}
+                  </p>
+                  <p className="mt-1 text-[9px] leading-4 text-slate-500">{item.note}</p>
+                </div>
+              ))}
+            </div>
+            {activeAccountMode === "paper" && paperReport ? (
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {[
+                  { label: "ضریب سودآوری", value: paperReport.profit_factor == null ? "—" : displayAmount(paperReport.profit_factor, 2) },
+                  { label: "افت سرمایه", value: paperReport.max_drawdown_pct == null || !paperReport.drawdown_available ? "—" : `${displayAmount(paperReport.max_drawdown_pct, 2)}٪` },
+                  { label: "امید ریاضی", value: paperReport.expectancy_per_closed_trade == null ? "—" : `${displayPnl(paperReport.expectancy_per_closed_trade, 3)} USDT` },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-lg border border-white/[0.05] bg-[#0b1822]/70 px-2.5 py-2">
+                    <p className="text-[9px] text-slate-500">{item.label}</p>
+                    <p className="mt-1 truncate font-mono text-xs font-semibold text-slate-200" dir="ltr">{item.value}</p>
+                  </div>
+                ))}
+              </div>
+            ) : activeAccountMode === "main" ? (
+              <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-100/80">
+                سابقه معاملات بسته‌شده، نرخ برد و سود تحقق‌یافته ربات در حساب اصلی هنوز قابل گزارش نیست؛ چون اجرای سفارش واقعی ربات غیرفعال است.
+              </p>
+            ) : null}
+          </section>
+
+          {activeAccountMode === "paper" ? null : (
+                    <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT{walletSnapshotAt ? ` · آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}</p></div>
               <button type="button" onClick={() => { void loadWallets(); if (activeAccountMode === "main") void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button>
@@ -2734,6 +2718,7 @@ export function TradingBotPanel() {
             </>
           )}
 
+          {activeAccountMode === "main" ? (
           <section data-bot-section="dashboard-performance" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
             <h3 className="text-sm font-bold text-white">{activeAccountMode === "paper" ? "شاخص‌های تکمیلی عملکرد دمو" : "عملکرد معاملات منتسب به ربات"}</h3>
             {activeAccountMode === "paper" ? (
@@ -2742,6 +2727,7 @@ export function TradingBotPanel() {
               <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs leading-5 text-slate-400">تا زمانی که اجرای سفارش واقعی و تاریخچه معاملات منتسب به ربات فعال و ممیزی نشده‌اند، سود، زیان، نرخ برد و نمودار عملکرد اصلی نمایش داده نمی‌شود.</p>
             )}
           </section>
+          ) : null}
         </div>
       )}
 
