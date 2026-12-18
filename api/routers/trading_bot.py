@@ -1972,7 +1972,11 @@ def export_paper_positions_excel(
         pnl_pct = None
         try:
             margin = Decimal(str(item.get("initial_margin_usdt") or item.get("margin_usdt") or "0"))
-            pnl_value = item.get("net_pnl_recomputed_from_fills_excluding_renewal")
+            pnl_value = (
+                item.get("net_pnl_recomputed_from_fills_excluding_renewal")
+                if item.get("reconciliation_status") == "matched"
+                else None
+            )
             pnl = Decimal(str(pnl_value)) if pnl_value is not None else None
             pnl_pct = (pnl / margin * Decimal("100")) if pnl is not None and margin > 0 else None
         except (InvalidOperation, TypeError, ValueError, ArithmeticError):
