@@ -693,7 +693,9 @@ def create_confirmed_paper_entry(
         "notional_usdt": str(actual_notional),
         "margin_usdt": str(position.margin_usdt),
         "min_order_notional_usdt": None,
-        "options_min_order_reference_usdt": str(market_rules.min_notional),
+        "options_min_order_reference_usdt": (
+            str(market_rules.min_notional) if market_rules.min_notional is not None else None
+        ),
         "margin_min_notional_enforced": False,
         "margin_min_notional_status": "unverified_for_margin",
         "leverage": str(position.leverage),
