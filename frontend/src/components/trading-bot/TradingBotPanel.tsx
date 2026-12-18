@@ -3098,7 +3098,7 @@ export function TradingBotPanel() {
           <div className="grid gap-3 sm:grid-cols-2">
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">1. اتصال امن نوبیتکس</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">برای خواندن موجودی و اطلاعات حساب، کلید API با مجوز <bdi className="font-mono text-sky-200">READ</bdi> کافی است. کلید خصوصی در مرورگر ذخیره نمی‌شود. در این مرحله مجوز معامله و برداشت فعال نیست.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">برای خواندن موجودی و اطلاعات حساب، مجوز <bdi className="font-mono text-sky-200">READ</bdi> کافی است؛ کلید خصوصی در مرورگر ذخیره نمی‌شود و مجوز برداشت لازم نیست. در صورت محدودسازی IP، برای سرور آنلاین از <bdi dir="ltr" className="font-mono text-sky-200">185.128.139.24</bdi> و برای اجرای لوکال از IP خروجی همان سیستم بک‌اند استفاده کنید.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">2. ساخت حساب دمو</h4>
