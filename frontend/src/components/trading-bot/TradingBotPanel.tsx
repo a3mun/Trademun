@@ -3629,24 +3629,24 @@ export function TradingBotPanel() {
                 </div>
                 {paperExecutionCosts && <span className="text-[11px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
               </div>
-              <div className="mt-3 grid grid-cols-1 gap-2">
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <label className="text-[11px] text-slate-400">کارمزد هر سمت (خرید یا فروش) (%)
                   <Input value={paperExecutionCostDraft.fee_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, fee_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="0.13" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
                 </label>
                 <label className="text-[11px] text-slate-400">اختلاف احتمالی قیمت هنگام خروج (%)
                   <Input value={paperExecutionCostDraft.exit_slippage_pct} onChange={(e) => setPaperExecutionCostDraft((v) => ({ ...v, exit_slippage_pct: e.target.value }))} inputMode="decimal" dir="ltr" placeholder="مثلاً 0.05" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white" />
                 </label>
-              </div>
-              <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
+              <div className="rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-2.5">
                 <p className="text-xs font-bold text-[#e2c17e]">برآورد کارمزد رفت‌وبرگشت + لغزش خروج</p>
                 <p className="mt-1 text-sm font-black text-white" dir="ltr">
                   {Number.isFinite(Number(paperExecutionCostDraft.fee_pct)) && Number.isFinite(Number(paperExecutionCostDraft.exit_slippage_pct))
                     ? `تقریباً ${(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
                     : "—"}
                 </p>
-                <p className="mt-1 text-[10px] text-slate-500">برآوردی است؛ هزینه تمدید و funding در آن محاسبه نمی‌شود.</p>
+                <p className="mt-1 text-[10px] text-slate-500">بدون هزینه تمدید و funding</p>
               </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="max-w-2xl text-[10px] text-slate-500">نرخ‌ها برآوردی‌اند؛ هزینه تمدید و funding در محاسبه سود دمو لحاظ نمی‌شوند.</p>
                 <span className="text-[11px] text-slate-400">ذخیره از دکمه «ذخیره همه تنظیمات»</span>
               </div>
