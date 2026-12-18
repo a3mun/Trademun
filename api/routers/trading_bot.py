@@ -1843,6 +1843,7 @@ def get_paper_positions(
             state_quantity_complete = False
         fills_cover_closed_position = (
             row.status == "closed"
+            and row.side in {"long", "short"}
             and fill_data_complete
             and state_quantity_complete
             and entry_quantity > 0
