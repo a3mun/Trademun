@@ -234,3 +234,95 @@ def test_list_positions_rejects_malformed_rows(key_material):
         client.list_positions()
 
 
+
+
+def test_trade_permission_is_required_before_any_write_request(key_material):
+    session = FakeSession()
+    client = make_client(key_material, session, permissions=("READ",))
+    with pytest.raises(NobitexApiKeyError, match="trade_permission_required"):
+        client.add_margin_order(
+            src_currency="btc", dst_currency="usdt", side="buy",
+            amount="0.01", price="50000", leverage="2",
+        )
+    assert session.calls == []
+
+
+def test_margin_order_is_signed_and_uses_the_allowlisted_trade_endpoint(key_material):
+    session = FakeSession(Response({"status": "ok", "order": {"id": 17}}))
+    client = make_client(key_material, session, permissions=("READ", "TRADE"))
+    result = client.add_margin_order(
+        src_currency="BTC", dst_currency="USDT", side="buy",
+        amount="0.01000000", price="50000.00", leverage="2.5", execution="market",
+    )
+    args, kwargs = session.calls[0]
+    method, url = args
+    raw_body = kwargs["data"]
+    path = urlparse(url).path
+    timestamp = kwargs["headers"]["Nobitex-Timestamp"]
+    signature = base64.urlsafe_b64decode(kwargs["headers"]["Nobitex-Signature"])
+    key_material[1].verify(signature, f"{timestamp}{method}{path}{raw_body}".encode())
+    assert result["order"]["id"] == 17
+    assert method == "POST"
+    assert path == "/margin/orders/add"
+    assert json.loads(raw_body) == {
+        "srcCurrency": "btc", "dstCurrency": "usdt", "type": "buy",
+        "amount": "0.01000000", "price": "50000.00", "leverage": "2.5",
+        "execution": "market",
+    }
+
+
+def test_close_position_supports_partial_oco_with_exact_decimal_strings(key_material):
+    session = FakeSession(Response({"status": "ok", "orders": [{"id": 21}, {"id": 22}]}))
+    client = make_client(key_material, session, permissions=("READ", "TRADE"))
+    result = client.close_position(
+        123, amount="0.00500000", price="52000.00",
+        mode="oco", stop_price="48000.00", stop_limit_price="47950.00",
+    )
+    method, url = session.calls[0][0]
+    body = json.loads(session.calls[0][1]["data"])
+    assert result["orders"][0]["id"] == 21
+    assert method == "POST"
+    assert urlparse(url).path == "/positions/123/close"
+    assert body == {
+        "amount": "0.00500000", "price": "52000.00", "mode": "oco",
+        "stopPrice": "48000.00", "stopLimitPrice": "47950.00",
+    }
+
+
+def test_trade_allowlist_does_not_allow_withdrawal_or_transfer(key_material):
+    session = FakeSession()
+    client = make_client(key_material, session, permissions=("READ", "TRADE"))
+    with pytest.raises(NobitexApiKeyError, match="endpoint_not_allowed_for_trade_access"):
+        client.trade("POST", "/users/wallets/withdraw", body={"amount": "1"})
+    with pytest.raises(NobitexApiKeyError, match="endpoint_not_allowed_for_trade_access"):
+        client.trade("POST", "/users/wallets/transfer", body={"amount": "1"})
+    assert session.calls == []
+
+
+def test_oco_requires_both_stop_prices(key_material):
+    client = make_client(key_material, FakeSession(), permissions=("READ", "TRADE"))
+    with pytest.raises(NobitexApiKeyError, match="oco_stop_prices_required"):
+        client.close_position(123, amount="0.01", price="50000", mode="oco")
+
+
+def test_position_status_and_order_list_are_read_only(key_material):
+    session = FakeSession([
+        Response({"status": "ok", "position": {"id": 123}}),
+        Response({"status": "ok", "orders": []}),
+    ])
+    client = make_client(key_material, session, permissions=("READ", "TRADE"))
+    assert client.get_position_status(123)["position"]["id"] == 123
+    assert client.list_orders(src_currency="btc", dst_currency="usdt")["orders"] == []
+    assert urlparse(session.calls[0][0][1]).path == "/positions/123/status"
+    assert urlparse(session.calls[1][0][1]).path == "/market/orders/list"
+
+
+def test_trade_writes_are_not_retried_after_ambiguous_response(key_material):
+    session = FakeSession(Response({"status": "failed", "code": "DuplicateOrder"}, status_code=400))
+    client = make_client(key_material, session, permissions=("READ", "TRADE"))
+    with pytest.raises(NobitexApiKeyError, match="DuplicateOrder"):
+        client.add_margin_order(
+            src_currency="btc", dst_currency="usdt", side="buy",
+            amount="0.01", price="50000", leverage="1",
+        )
+    assert len(session.calls) == 1
