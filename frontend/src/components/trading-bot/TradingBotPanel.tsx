@@ -436,6 +436,7 @@ type MainOpportunityResult = {
 
 type MarginMarketRow = {
   symbol: string;
+  ticker: string;
   market_supported: boolean;
   market_active?: boolean | null;
   buy_enabled?: boolean | null;
