@@ -458,6 +458,8 @@ def apply_quote_exit_fill(
         or reason not in {"stop_loss", "take_profit"}
     ):
         raise PaperTradeError("invalid_quote_exit_fill")
+    if quantity_step is not None and _round_quantity_to_step(quantity, quantity_step) != quantity:
+        raise PaperTradeError("quote_fill_quantity_not_aligned_to_market_step")
     executed = set(position.executed_take_profits)
     if reason == "take_profit":
         if (
