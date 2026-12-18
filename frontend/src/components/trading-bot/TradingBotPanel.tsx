@@ -234,6 +234,12 @@ type PaperRiskPreview = {
   estimated_total_cost_usdt?: string;
   estimated_stop_loss_margin_pct?: string;
   risk_budget_utilization_pct?: string;
+  requested_leverage?: number;
+  effective_leverage?: number;
+  market_max_leverage?: string;
+  personal_limits_checked?: boolean;
+  delegation_limit?: string | null;
+  delegation_limit_unit?: string | null;
   committed_margin_usdt?: string;
   remaining_allocation_usdt?: string;
   execution_ready: false;
@@ -1621,7 +1627,7 @@ export function TradingBotPanel() {
         : Math.max(0, Number(preview.remaining_allocation_usdt) - Number(preview.margin_required_usdt));
       setConfirmation({
         title: "تأیید ثبت معامله دمو",
-        description: `${item.market_symbol} · ${item.timeframe} · ${item.direction === "long" ? "خرید (Long)" : "فروش (Short)"} · اهرم ${paperRiskSettings.max_leverage}x. مارجین پیشنهادی: ${displayAmount(preview.margin_required_usdt, 4)} USDT · حجم اسمی: ${displayAmount(preview.notional_usdt, 4)} USDT · زیان برآوردی تا حد ضرر: ${displayAmount(preview.estimated_stop_loss_usdt, 4)} USDT.${remainingAfterEntry == null ? "" : ` بودجه تخصیص پس از این ورود: ${displayAmount(remainingAfterEntry.toFixed(4), 4)} USDT.`} اندازه موقعیت با توجه به ریسک و مارجین مصرف‌شده قبلی به‌صورت خودکار محاسبه شد. سرور پیش از ثبت، تحلیل تازه، سرمایه، ریسک و عمق بازار را دوباره کنترل می‌کند. فقط شبیه‌سازی است؛ هیچ سفارش واقعی ارسال نمی‌شود.`,
+        description: `${item.market_symbol} · ${item.timeframe} · ${item.direction === "long" ? "خرید (Long)" : "فروش (Short)"} · اهرم درخواستی ${preview.requested_leverage ?? paperRiskSettings.max_leverage}x، اهرم قابل‌استفاده برای این نماد ${preview.effective_leverage ?? paperRiskSettings.max_leverage}x. ${preview.personal_limits_checked ? "محدودیت حساب نوبیتکس نیز بررسی شد." : "سقف عمومی بازار بررسی شد؛ محدودیت شخصی حساب در این پیش‌نمایش تأیید نشده است."} مارجین پیشنهادی: ${displayAmount(preview.margin_required_usdt, 4)} USDT · حجم اسمی: ${displayAmount(preview.notional_usdt, 4)} USDT · زیان برآوردی تا حد ضرر: ${displayAmount(preview.estimated_stop_loss_usdt, 4)} USDT.${remainingAfterEntry == null ? "" : ` بودجه تخصیص پس از این ورود: ${displayAmount(remainingAfterEntry.toFixed(4), 4)} USDT.`} اندازه موقعیت با توجه به ریسک و مارجین مصرف‌شده قبلی به‌صورت خودکار محاسبه شد. سرور پیش از ثبت، تحلیل تازه، سرمایه، ریسک و عمق بازار را دوباره کنترل می‌کند. فقط شبیه‌سازی است؛ هیچ سفارش واقعی ارسال نمی‌شود.`,
         confirmLabel: "تأیید و ثبت دمو",
         onConfirm: async () => { setConfirmation(null); await openPaperOpportunity(item, true, preview!); },
       });
@@ -1678,6 +1684,7 @@ export function TradingBotPanel() {
       const response = await fetch(`${API_URL}/trading-bot/paper/risk-preview`, {
         method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
+          market_symbol: item.market_symbol,
           side: item.direction,
           entry_price: String(item.price),
           stop_loss: String(item.stop_loss),
