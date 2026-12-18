@@ -95,6 +95,7 @@ def test_direction_accuracy_counts_timeout_win_loss_and_flat():
     assert stats["timeout_flats"] == 1
     # (2 TP + 1 timeout-positive) / all 6 closed outcomes
     assert stats["direction_accuracy"] == 50.0
+    assert stats["trend_accuracy"] is None
 
 
 def test_uncomputed_backtest_profitability_metrics_are_unavailable_not_zero():
