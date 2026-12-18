@@ -117,6 +117,12 @@ def build_paper_performance_report(
                 state = json.loads(raw_state)
                 if not isinstance(state, dict) or "renewal_fees" not in state:
                     raise ValueError("renewal_fee_scope_unknown")
+                cost_snapshot = state.get("cost_profile_snapshot")
+                if cost_snapshot is not None and (
+                    not isinstance(cost_snapshot, dict)
+                    or cost_snapshot.get("renewal_fee_model") != "verified"
+                ):
+                    renewal_scope_complete = False
                 renewal_fee = Decimal(str(state["renewal_fees"]))
             elif getattr(position, "id", None) is None:
                 # Compatibility for synthetic/legacy rows without persisted identity.
