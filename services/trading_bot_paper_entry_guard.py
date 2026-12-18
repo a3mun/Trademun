@@ -80,13 +80,13 @@ def evaluate_paper_entry_guard(
         margin_cap > allocation
         or daily_limit < Decimal("0.5")
         or daily_limit > Decimal("10")
-        or max_leverage != max_leverage.to_integral_value()
+        or max_leverage * Decimal("2") != (max_leverage * Decimal("2")).to_integral_value()
         or max_leverage > Decimal("10")
     ):
         raise PaperEntryGuardError("invalid_risk_settings")
-    if leverage != leverage.to_integral_value() or leverage > Decimal("10"):
+    if leverage * Decimal("2") != (leverage * Decimal("2")).to_integral_value() or not Decimal("1") <= leverage <= Decimal("10"):
         raise PaperEntryGuardError("invalid_requested_leverage")
-    if leverage > Decimal("5") and (
+    if leverage > Decimal("5.5") and (
         settings.get("risk_profile") != "high_leverage"
         or settings.get("risk_acknowledged") is not True
     ):
