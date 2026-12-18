@@ -2384,9 +2384,13 @@ export function TradingBotPanel() {
     .filter((value): value is number => value !== null);
   const mainProfitablePositionCount = mainPositionPnlRows.filter((value) => value > 0).length;
   const mainLosingPositionCount = mainPositionPnlRows.filter((value) => value < 0).length;
-  const mainPnlCoverageNote = positionsLoaded && !positionsLoadError
-    ? `${mainPositionPnlRows.length} از ${sortedMainPositions.length} موقعیت دارای داده سود/زیان صرافی`
-    : "داده موقعیت‌های حساب هنوز دریافت نشده است";
+  const mainPnlCoverageNote = !positionsLoaded || positionsLoadError
+    ? "داده موقعیت‌های حساب هنوز دریافت نشده است"
+    : mainPositionPnlRows.length
+      ? `${displayAmount(String((mainPositionPnlRows.length / Math.max(1, sortedMainPositions.length)) * 100), 1)}٪ از ${mainPositionPnlRows.length} موقعیت دارای داده سود/زیان صرافی`
+      : sortedMainPositions.length
+        ? "سود/زیان موقعیت‌ها از صرافی دریافت نشده است"
+        : "موقعیت بازی برای ارزیابی وجود ندارد";
   const dashboardMetrics = activeAccountMode === "paper"
     ? [
         {
@@ -2399,7 +2403,7 @@ export function TradingBotPanel() {
         {
           label: "معاملات بسته‌شده",
           value: paperReportLoading || !paperReport ? "—" : String(paperReport.closed_trades),
-          note: paperReport ? `30 روز اخیر · ${paperReport.auditable_closed_trades} مورد قابل‌تطبیق` : "گزارش هنوز دریافت نشده است",
+          note: paperReport ? `30 روز اخیر · ${paperReport.wins} برد / ${paperReport.losses} باخت · ${paperReport.auditable_closed_trades} مورد قابل‌تطبیق` : "گزارش هنوز دریافت نشده است",
           tone: "text-white",
           unit: "",
         },
