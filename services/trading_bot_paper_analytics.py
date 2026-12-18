@@ -51,8 +51,10 @@ def build_paper_performance_report(
     pnls: list[Decimal] = []
     reconstructed_count = 0
     unresolved_count = 0
+    mismatched_count = 0
     renewal_fees_total = Decimal("0")
     renewal_scope_complete = True
+    renewal_fees_by_position: dict[Any, Decimal] = {}
     for position in rows:
         try:
             raw_state = getattr(position, "state_json", None)
@@ -69,6 +71,9 @@ def build_paper_performance_report(
             if not renewal_fee.is_finite() or renewal_fee < 0:
                 raise InvalidOperation
             renewal_fees_total += renewal_fee
+            position_id = getattr(position, "id", None)
+            if position_id is not None:
+                renewal_fees_by_position[position_id] = renewal_fee
         except (TypeError, ValueError, InvalidOperation, json.JSONDecodeError):
             renewal_scope_complete = False
 
@@ -114,7 +119,23 @@ def build_paper_performance_report(
             # Fill fees already include entry-fee allocation and exit fees.
             # Fill prices already include simulated slippage, so no extra
             # slippage deduction is applied here. Renewal is outside this scope.
-            pnls.append(gross - fees_for_position)
+            reconstructed_net = gross - fees_for_position
+            try:
+                stored_net_excluding_renewal = (
+                    Decimal(str(getattr(position, "realized_pnl")))
+                    + renewal_fees_by_position[getattr(position, "id", None)]
+                )
+                if (
+                    not stored_net_excluding_renewal.is_finite()
+                    or abs(reconstructed_net - stored_net_excluding_renewal) > Decimal("0.00000001")
+                ):
+                    mismatched_count += 1
+                    unresolved_count += 1
+                    continue
+            except (KeyError, AttributeError, InvalidOperation, TypeError, ValueError):
+                unresolved_count += 1
+                continue
+            pnls.append(reconstructed_net)
             reconstructed_count += 1
             continue
 
@@ -167,6 +188,7 @@ def build_paper_performance_report(
         "closed_trades": len(closed),
         "auditable_closed_trades": reconstructed_count,
         "unreconciled_closed_trades": unresolved_count,
+        "mismatched_closed_trades": mismatched_count,
         "open_positions": len(open_rows),
         "wins": len(wins),
         "losses": len(losses),
@@ -190,7 +212,7 @@ def build_paper_performance_report(
         "sample_complete": sample_complete,
         "caveats": [
             "Closed-trade wins, losses, expectancy and profit factor use reconstructed simulated fills and exclude renewal fees.",
-            "Closed positions without complete entry and exit fill data are excluded from win/loss metrics.",
+            "Closed positions without complete fills or with a mismatch against stored PnL (after renewal normalization) are excluded from win/loss metrics.",
             "Metrics describe persisted paper positions only.",
             "Drawdown is calculated only when every closed position has complete fills and the sample is not truncated; it is not an intratrade equity curve.",
             "When closed-trade fills are incomplete, the sample is truncated, or renewal charges are present or unknown, drawdown is withheld instead of mixing accounting scopes.",
