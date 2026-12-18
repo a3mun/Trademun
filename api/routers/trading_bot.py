@@ -2072,7 +2072,7 @@ def export_paper_positions_excel(
             numeric(item.get("net_pnl_recomputed_from_fills_excluding_renewal")),
             numeric(item.get("stored_realized_pnl_excluding_renewal")),
             numeric(item.get("reconciliation_delta_vs_stored_realized_pnl")),
-            {"matched": "تطبیق‌شده", "mismatch": "مغایرت", "insufficient_fill_data": "داده ناکافی"}.get(item.get("reconciliation_status"), "نامشخص"),
+            {"matched": "تطبیق‌شده", "mismatch": "مغایرت", "insufficient_fill_data": "داده ناکافی", "not_applicable_open": "موقعیت باز"}.get(item.get("reconciliation_status"), "نامشخص"),
         ])
     if truncated:
         sheet.append([])
