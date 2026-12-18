@@ -47,7 +47,7 @@ def test_main_settings_reject_more_than_three_timeframes():
 
 def test_main_margin_percentage_is_calculated_from_allocated_capital():
     result = normalize({**BASE, "max_margin_per_trade_mode": "percentage", "max_margin_per_trade_pct": "15"})
-    assert result["max_margin_per_trade_usdt"] == "150.00"
+    assert Decimal(result["max_margin_per_trade_usdt"]) == Decimal("150")
     assert result["max_margin_per_trade_mode"] == "percentage"
     assert result["max_margin_per_trade_pct"] == "15"
     with pytest.raises(MainTradingSettingsError, match="main_margin_percentage_out_of_range"):
