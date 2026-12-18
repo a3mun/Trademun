@@ -25,7 +25,7 @@ interface CoreStats {
   direction_accuracy: number;
   trend_correct: number;
   trend_wrong: number;
-  trend_accuracy: number;
+  trend_accuracy: number | null;
   pending?: number;
 }
 interface StrategyStats {
@@ -286,7 +286,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           <div className="rounded-lg border border-purple-500/20 bg-purple-500/5 p-2.5 text-center">
             <p className="mb-1 text-[10px] text-muted-foreground">🎯 دقت پیش‌بینی روند</p>
             <div className="flex items-center justify-center gap-2">
-              <DonutChart value={stats.trend_accuracy} color="#a78bfa" label="درست" />
+              {stats.trend_accuracy === null ? <span className="num text-sm text-slate-400">—</span> : <DonutChart value={stats.trend_accuracy} color="#a78bfa" label="درست" />}
               <div className="space-y-1 text-right text-[10px]">
                 <div className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-purple-500" />
