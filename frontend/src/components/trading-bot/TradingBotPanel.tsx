@@ -2171,8 +2171,13 @@ export function TradingBotPanel() {
   }, [paperSessionId, paperSession?.status, activeAccountMode, activeBotView, loadPaperSession]);
 
   useEffect(() => {
-    const needsWalletSnapshot = activeBotView === "settings"
-      || (activeAccountMode === "main" && (activeBotView === "dashboard" || activeBotView === "main"));
+    const needsWalletSnapshot = (
+      activeBotView === "settings"
+      && (activeAccountMode === "main" || paperEquityMode === "wallet_pct")
+    ) || (
+      activeAccountMode === "main"
+      && (activeBotView === "dashboard" || activeBotView === "main")
+    );
     if (!connection?.connected || !needsWalletSnapshot) return;
     const refreshAccountSnapshot = () => {
       if (document.visibilityState !== "visible" || walletRequestInFlight.current) return;
@@ -2186,7 +2191,7 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshAccountSnapshot);
     };
-  }, [connection?.connected, activeAccountMode, activeBotView, loadWallets, loadPositions]);
+  }, [connection?.connected, activeAccountMode, activeBotView, paperEquityMode, loadWallets, loadPositions]);
 
   useEffect(() => {
     if (!paperSessionId || activeAccountMode !== "paper" || paperSession?.status !== "active" || activeBotView !== "trading") return;
