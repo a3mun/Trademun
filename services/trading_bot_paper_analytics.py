@@ -5,6 +5,7 @@ All PnL figures come from simulated positions, never exchange balances or signal
 from __future__ import annotations
 
 from datetime import datetime
+import json
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable
 
@@ -41,14 +42,82 @@ def build_paper_performance_report(
         key=lambda row: (_stamp(row) is None, _stamp(row)),
     )
     open_rows = [row for row in rows if getattr(row, "status", None) == "open"]
-    pnls = [_decimal(getattr(row, "realized_pnl", "0")) for row in closed]
+    fills_by_position: dict[Any, list[Any]] = {}
+    for fill in fill_rows:
+        position_id = getattr(fill, "position_id", None)
+        if position_id is not None:
+            fills_by_position.setdefault(position_id, []).append(fill)
+
+    pnls: list[Decimal] = []
+    reconstructed_count = 0
+    unresolved_count = 0
+    for position in closed:
+        position_fills = fills_by_position.get(getattr(position, "id", None), [])
+        state = {}
+        try:
+            raw_state = getattr(position, "state_json", None)
+            state = json.loads(raw_state or "{}") if raw_state else {}
+            if not isinstance(state, dict):
+                state = {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            state = {}
+
+        entry_qty = Decimal("0")
+        entry_notional = Decimal("0")
+        exit_qty = Decimal("0")
+        gross = Decimal("0")
+        fees_for_position = Decimal("0")
+        complete = bool(position_fills)
+        parsed_fills = []
+        for fill in position_fills:
+            try:
+                price = Decimal(str(fill.price))
+                quantity = Decimal(str(fill.quantity))
+                fee = Decimal(str(fill.fee))
+                if not all(value.is_finite() for value in (price, quantity, fee)) or price <= 0 or quantity <= 0 or fee < 0:
+                    complete = False
+                    break
+                parsed_fills.append((fill, price, quantity, fee))
+                fees_for_position += fee
+                if fill.reason == "entry":
+                    entry_qty += quantity
+                    entry_notional += price * quantity
+                else:
+                    exit_qty += quantity
+            except (AttributeError, InvalidOperation, TypeError, ValueError):
+                complete = False
+                break
+
+        side = getattr(position, "side", None)
+        if complete and entry_qty > 0 and abs(entry_qty - exit_qty) <= Decimal("0.00000001") and side in ("long", "short"):
+            avg_entry = entry_notional / entry_qty
+            direction = Decimal("1") if side == "long" else Decimal("-1")
+            for fill, price, quantity, fee in parsed_fills:
+                if fill.reason != "entry":
+                    gross += (price - avg_entry) * quantity * direction
+            try:
+                renewal_fees = Decimal(str(state.get("renewal_fees", "0")))
+                if not renewal_fees.is_finite() or renewal_fees < 0:
+                    raise InvalidOperation
+                pnls.append(gross - fees_for_position)
+                reconstructed_count += 1
+                continue
+            except (InvalidOperation, TypeError, ValueError):
+                pass
+
+        # Legacy rows without fill identifiers retain their stored value but are
+        # explicitly counted as non-reconstructed; new rows must reconcile from fills.
+        if not position_fills and getattr(position, "id", None) is None:
+            pnls.append(_decimal(getattr(position, "realized_pnl", "0")))
+        else:
+            unresolved_count += 1
+
     wins = [value for value in pnls if value > 0]
     losses = [value for value in pnls if value < 0]
     net_closed = sum(pnls, Decimal("0"))
     gross_wins = sum(wins, Decimal("0"))
     gross_losses = abs(sum(losses, Decimal("0")))
     profit_factor = (gross_wins / gross_losses) if gross_losses else None
-
     starting = _decimal(initial_equity)
     curve = starting
     peak = starting
@@ -64,13 +133,15 @@ def build_paper_performance_report(
 
     fees = sum((_decimal(getattr(row, "fee", "0")) for row in fill_rows), Decimal("0"))
     slippage = sum((_decimal(getattr(row, "slippage", "0")) for row in fill_rows), Decimal("0"))
-    trade_count = len(closed)
+    trade_count = len(pnls)
     return {
         "scope": "paper_trading_only",
         "period_days": period_days,
         "period_start": period_start.isoformat() if period_start is not None else None,
         "period_end": period_end.isoformat() if period_end is not None else None,
-        "closed_trades": trade_count,
+        "closed_trades": len(closed),
+        "auditable_closed_trades": reconstructed_count,
+        "unreconciled_closed_trades": unresolved_count,
         "open_positions": len(open_rows),
         "wins": len(wins),
         "losses": len(losses),
@@ -82,12 +153,15 @@ def build_paper_performance_report(
         "max_drawdown_pct": str(max_drawdown_pct.quantize(Decimal("0.01"))),
         "initial_equity": str(_decimal(initial_equity)),
         "current_equity": str(_decimal(current_equity)),
-        "realized_pnl": str(_decimal(realized_pnl)),
+        "realized_pnl": str(net_closed),
+        "realized_pnl_scope": "reconstructed_simulated_fills_excluding_renewal",
         "unrealized_pnl": str(_decimal(unrealized_pnl)),
         "simulated_fill_fees": str(fees),
         "simulated_fill_slippage": str(slippage),
         "sample_complete": len(rows) < 5000,
         "caveats": [
+            "Closed-trade wins, losses, expectancy and profit factor use reconstructed simulated fills and exclude renewal fees.",
+            "Closed positions without complete entry and exit fill data are excluded from win/loss metrics.",
             "Metrics describe persisted paper positions only.",
             "Drawdown is reconstructed from closed-trade realized PnL; it is not an intratrade equity curve.",
             "Profit factor is unavailable until at least one losing closed trade exists.",
