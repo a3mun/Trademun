@@ -347,7 +347,15 @@ def evaluate_nobitex_quote_exit(
         # rounded partial targets, so a fully allocated ladder does not strand dust.
         final_settlement = (
             remaining_fraction == fraction
-            and sum((part for _, part in targets), ZERO) == Decimal("1")
+            and _can_final_tp_settle_remaining(
+                targets,
+                index=index,
+                executed_targets=completed,
+                original_quantity=original,
+                remaining_quantity=remaining,
+                quantity_step=quantity_step,
+                min_notional=minimum,
+            )
         )
         if final_settlement:
             planned = remaining
