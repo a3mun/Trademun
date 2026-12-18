@@ -77,12 +77,24 @@ def build_main_tp_oco_plan(
         # The ladder must be reconciled from the current exchange position first.
         raise MainExecutionPlanError("main_position_has_existing_close_orders")
 
+    def on_step(value: Decimal, step: Decimal) -> bool:
+        return value % step == ZERO
+
+    if not on_step(stop, price_increment) or any(
+        not on_step(target, price_increment) for target in targets
+    ):
+        raise MainExecutionPlanError("main_oco_price_step_invalid")
+    if not on_step(available, amount_increment):
+        raise MainExecutionPlanError("main_position_liability_precision_untradeable")
+
     if normalized_side == "long":
         if not (targets[0] > current and targets[1] > targets[0] and targets[2] > targets[1] > current):
             raise MainExecutionPlanError("main_long_take_profit_order_invalid")
         if not stop < current:
             raise MainExecutionPlanError("main_long_stop_price_invalid")
         stop_limit = _floor_step(stop * (ONE - slippage), price_increment)
+        if stop_limit >= stop:
+            stop_limit = stop - price_increment
         if not ZERO < stop_limit < stop < current:
             raise MainExecutionPlanError("main_long_stop_limit_order_invalid")
     else:
@@ -90,7 +102,9 @@ def build_main_tp_oco_plan(
             raise MainExecutionPlanError("main_short_take_profit_order_invalid")
         if not stop > current:
             raise MainExecutionPlanError("main_short_stop_price_invalid")
-        stop_limit = _floor_step(stop * (ONE + slippage) / price_increment, ONE) * price_increment
+        stop_limit = _floor_step(stop * (ONE + slippage), price_increment)
+        if stop_limit <= stop:
+            stop_limit = stop + price_increment
         if not current < stop < stop_limit:
             raise MainExecutionPlanError("main_short_stop_limit_order_invalid")
 
