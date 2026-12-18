@@ -20,7 +20,7 @@ def options_payload():
     }
 
 
-def test_market_rules_read_usdt_minimum_and_symbol_amount_step():
+def test_market_rules_keep_generic_minimum_as_reference_and_read_symbol_step():
     rules = parse_nobitex_market_rules(options_payload(), "BTCUSDT")
     assert rules.min_notional == Decimal("11")
     assert rules.amount_step == Decimal("0.000001")
@@ -28,7 +28,7 @@ def test_market_rules_read_usdt_minimum_and_symbol_amount_step():
     assert rules.quote_currency == "USDT"
 
 
-def test_market_rules_do_not_apply_rial_minimum_to_usdt_pair():
+def test_market_rules_keep_generic_usdt_reference_and_symbol_step():
     rules = parse_nobitex_market_rules(options_payload(), "ETHUSDT")
     assert rules.min_notional == Decimal("11")
     assert rules.amount_step == Decimal("0.00001")
@@ -48,6 +48,20 @@ def test_market_rules_fail_closed_on_missing_or_unsupported_data(payload, symbol
     with pytest.raises(NobitexMarketRulesError, match=reason):
         parse_nobitex_market_rules(payload, symbol)
 
+
+
+
+def test_margin_market_rules_do_not_require_generic_options_minimum():
+    payload = {
+        "status": "ok",
+        "nobitex": {
+            "amountPrecisions": {"BTCUSDT": "0.000001"},
+            "pricePrecisions": {"BTCUSDT": "0.01"},
+        },
+    }
+    rules = parse_nobitex_market_rules(payload, "BTCUSDT")
+    assert rules.min_notional is None
+    assert rules.amount_step == Decimal("0.000001")
 
 def test_quantity_rounds_down_to_exchange_step_without_rounding_up_risk():
     assert round_quantity_down("0.12345678", "0.00001") == Decimal("0.12345")
