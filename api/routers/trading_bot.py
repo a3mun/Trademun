@@ -1080,7 +1080,7 @@ def get_active_margin_positions(
             "collateral", "leverage", "openedAt", "liquidationPrice", "entryPrice",
             "delegatedAmount", "liability", "totalAsset", "marginRatio",
             "expirationDate",
-            "extensionFee", "markPrice",
+            "extensionFee", "markPrice", "unrealizedPNL", "unrealizedPNLPercent",
         )
         normalized = []
         for item in positions:
@@ -1095,7 +1095,7 @@ def get_active_margin_positions(
             for key in (
                 "collateral", "leverage", "liquidationPrice", "entryPrice",
                 "delegatedAmount", "liability", "totalAsset", "marginRatio",
-                "extensionFee", "markPrice",
+                "extensionFee", "markPrice", "unrealizedPNL", "unrealizedPNLPercent",
             ):
                 if key in row:
                     row[key] = _safe_wallet_value(row[key])
