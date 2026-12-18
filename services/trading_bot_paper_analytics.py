@@ -39,7 +39,7 @@ def build_paper_performance_report(
     fill_rows = list(fills)
     closed = sorted(
         (row for row in rows if getattr(row, "status", None) == "closed"),
-        key=lambda row: (_stamp(row) is None, _stamp(row)),
+        key=lambda row: (_stamp(row) is None, _stamp(row), getattr(row, "id", 0) or 0),
     )
     open_rows = [row for row in rows if getattr(row, "status", None) == "open"]
     fills_by_position: dict[Any, list[Any]] = {}
@@ -99,15 +99,12 @@ def build_paper_performance_report(
             for fill, price, quantity, fee in parsed_fills:
                 if fill.reason in {"manual_close", "expired", "stop_loss", "take_profit"}:
                     gross += (price - avg_entry) * quantity * direction
-            try:
-                renewal_fees = Decimal(str(state.get("renewal_fees", "0")))
-                if not renewal_fees.is_finite() or renewal_fees < 0:
-                    raise InvalidOperation
-                pnls.append(gross - fees_for_position)
-                reconstructed_count += 1
-                continue
-            except (InvalidOperation, TypeError, ValueError):
-                pass
+            # Fill fees already include entry-fee allocation and exit fees.
+            # Fill prices already include simulated slippage, so no extra
+            # slippage deduction is applied here. Renewal is outside this scope.
+            pnls.append(gross - fees_for_position)
+            reconstructed_count += 1
+            continue
 
         # Legacy rows without fill identifiers retain their stored value but are
         # explicitly counted as non-reconstructed; new rows must reconcile from fills.
@@ -122,18 +119,29 @@ def build_paper_performance_report(
     gross_wins = sum(wins, Decimal("0"))
     gross_losses = abs(sum(losses, Decimal("0")))
     profit_factor = (gross_wins / gross_losses) if gross_losses else None
-    starting = _decimal(initial_equity)
-    curve = starting
-    peak = starting
-    max_drawdown = Decimal("0")
-    max_drawdown_pct = Decimal("0")
-    for pnl in pnls:
-        curve += pnl
-        peak = max(peak, curve)
-        drawdown = peak - curve
-        max_drawdown = max(max_drawdown, drawdown)
-        if peak > 0:
-            max_drawdown_pct = max(max_drawdown_pct, drawdown / peak * Decimal("100"))
+    # The period baseline must use the same reconstructed PnL scope as
+    # the curve. Stored realized PnL may include renewal charges or legacy
+    # adjustments and must not be mixed into this calculation.
+    period_start_equity = (
+        _decimal(current_equity) - net_closed - _decimal(unrealized_pnl)
+    )
+    sample_complete = len(rows) < 5000 and len(fill_rows) < 20000
+    drawdown_available = (
+        unresolved_count == 0 and sample_complete and period_start_equity.is_finite()
+        and period_start_equity > 0
+    )
+    max_drawdown = Decimal("0") if drawdown_available else None
+    max_drawdown_pct = Decimal("0") if drawdown_available else None
+    if drawdown_available:
+        curve = period_start_equity
+        peak = period_start_equity
+        for pnl in pnls:
+            curve += pnl
+            peak = max(peak, curve)
+            drawdown = peak - curve
+            max_drawdown = max(max_drawdown, drawdown)
+            if peak > 0:
+                max_drawdown_pct = max(max_drawdown_pct, drawdown / peak * Decimal("100"))
 
     fees = sum((_decimal(getattr(row, "fee", "0")) for row in fill_rows), Decimal("0"))
     slippage = sum((_decimal(getattr(row, "slippage", "0")) for row in fill_rows), Decimal("0"))
@@ -153,8 +161,10 @@ def build_paper_performance_report(
         "net_closed_pnl": str(net_closed),
         "expectancy_per_closed_trade": str((net_closed / Decimal(trade_count)).quantize(Decimal("0.00000001"))) if trade_count else None,
         "profit_factor": str(profit_factor.quantize(Decimal("0.0001"))) if profit_factor is not None else None,
-        "max_drawdown_usdt": str(max_drawdown),
-        "max_drawdown_pct": str(max_drawdown_pct.quantize(Decimal("0.01"))),
+        "max_drawdown_usdt": str(max_drawdown) if max_drawdown is not None else None,
+        "max_drawdown_pct": str(max_drawdown_pct.quantize(Decimal("0.01"))) if max_drawdown_pct is not None else None,
+        "drawdown_available": drawdown_available,
+        "period_start_equity": str(period_start_equity) if drawdown_available else None,
         "initial_equity": str(_decimal(initial_equity)),
         "current_equity": str(_decimal(current_equity)),
         "realized_pnl": str(net_closed),
@@ -162,12 +172,13 @@ def build_paper_performance_report(
         "unrealized_pnl": str(_decimal(unrealized_pnl)),
         "simulated_fill_fees": str(fees),
         "simulated_fill_slippage": str(slippage),
-        "sample_complete": len(rows) < 5000,
+        "sample_complete": sample_complete,
         "caveats": [
             "Closed-trade wins, losses, expectancy and profit factor use reconstructed simulated fills and exclude renewal fees.",
             "Closed positions without complete entry and exit fill data are excluded from win/loss metrics.",
             "Metrics describe persisted paper positions only.",
-            "Drawdown is reconstructed from closed-trade realized PnL; it is not an intratrade equity curve.",
+            "Drawdown is calculated only when every closed position has complete fills and the sample is not truncated; it is not an intratrade equity curve.",
+            "When closed-trade fills are incomplete, drawdown is withheld instead of mixing stored and reconstructed accounting values.",
             "Profit factor is unavailable until at least one losing closed trade exists.",
             "Paper results are not verified signal statistics or real trading performance.",
         ],
