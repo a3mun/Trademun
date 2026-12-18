@@ -74,6 +74,7 @@ def build_paper_performance_report(
             open_fill_data_complete = False
             continue
         entry_quantity = Decimal("0")
+        exited_quantity = Decimal("0")
         for fill in position_fills:
             price = _strict_decimal(getattr(fill, "price", None))
             quantity = _strict_decimal(getattr(fill, "quantity", None))
@@ -88,7 +89,18 @@ def build_paper_performance_report(
                 break
             if reason == "entry":
                 entry_quantity += quantity
-        if entry_quantity <= 0:
+            else:
+                exited_quantity += quantity
+        try:
+            raw_state = json.loads(getattr(position, "state_json", None) or "{}")
+            remaining_quantity = _strict_decimal(raw_state.get("remaining_quantity"))
+            if (
+                entry_quantity <= 0 or remaining_quantity is None
+                or remaining_quantity <= 0
+                or abs(entry_quantity - exited_quantity - remaining_quantity) > Decimal("0.00000001")
+            ):
+                open_fill_data_complete = False
+        except (TypeError, ValueError, AttributeError):
             open_fill_data_complete = False
 
     pnls: list[Decimal] = []
