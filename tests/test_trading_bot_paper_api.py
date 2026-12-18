@@ -1315,3 +1315,74 @@ def test_paper_fill_reconciliation_rejects_fill_volume_below_persisted_position_
     assert item["reconciliation_status"] == "insufficient_fill_data"
     db.close()
     engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("side", "expected_mark", "expected_source"),
+    [("long", "99", "best_bid"), ("short", "101", "best_ask")],
+)
+def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
+    monkeypatch, side, expected_mark, expected_source
+):
+    from datetime import datetime, timezone
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side=side,
+        status="open",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "1",
+            "remaining_quantity": "1",
+            "entry_fee_remaining": "0.1",
+            "margin_usdt": "100",
+            "initial_margin_usdt": "100",
+            "leverage": "1",
+            "cost_profile_snapshot": {
+                "fee_rate": "0.0013",
+                "exit_slippage_rate": "0.0005",
+            },
+        }),
+        realized_pnl="0",
+        unrealized_pnl="0",
+        net_equity_pnl="0",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add(TradingBotPaperFill(
+        user_id=user.id, session_id=paper.id, position_id=position.id,
+        event_key=f"ws-mark-{side}-entry", reason="entry", price="100", quantity="1",
+        fee="0.1", slippage="0",
+    ))
+    db.commit()
+
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_price_snapshot",
+        lambda ticker: {
+            "price": 100,
+            "best_bid": 99,
+            "best_ask": 101,
+            "mid": 100,
+            "spread_pct": 2,
+            "observed_at": now.isoformat(),
+        },
+    )
+    response = client.get(
+        "/trading-bot/paper/positions",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    item = response.json()["positions"][0]
+    assert item["live_mark_price"] == expected_mark
+    assert item["live_mark_source"] == expected_source
+    assert item["live_net_equity_pnl_estimate"] is not None
+    db.close()
+    engine.dispose()
