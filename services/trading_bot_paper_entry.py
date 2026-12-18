@@ -69,7 +69,11 @@ from services.trading_bot_credentials import (
 )
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_signal_provider import analyze_bot_symbol
-from services.trading_bot_paper_market_data import normalize_paper_timeframe
+from services.trading_bot_paper_market_data import (
+    PaperMarketDataError,
+    get_latest_closed_nobitex_candle,
+    normalize_paper_timeframe,
+)
 from services.trading_bot_market_calendar import is_traditional_market_closed
 from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map
@@ -369,6 +373,18 @@ def create_confirmed_paper_entry(
 
     # Re-run the same analyzer profile used by the scanner; never trust
     # client-provided prices, levels, or direction.
+    try:
+        # A fresh analyzer result is not sufficient if its underlying closed candle
+        # is stale after a global reference-market holiday or session gap.
+        get_latest_closed_nobitex_candle(
+            symbol,
+            timeframe,
+            now=current,
+            max_stale_intervals=2,
+        )
+    except PaperMarketDataError as exc:
+        raise PaperEntryError("paper_market_data_stale_or_unavailable") from exc
+
     analysis = analyze_bot_symbol(
         _SYMBOLS[symbol],
         timeframes=[timeframe],
