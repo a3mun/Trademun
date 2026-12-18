@@ -3559,7 +3559,7 @@ export function TradingBotPanel() {
                       <p className="mt-2 text-[10px] leading-5 text-slate-400">ریسک هر موقعیت × تعداد موقعیت‌های باز. این سقف خودکار برای موتور ثبت می‌شود و نمی‌تواند از 10٪ سرمایه بیشتر شود.</p>
                     </div>
                     <label className="block rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3 text-[11px] text-slate-400">حداکثر ورود جدید در روز
-                      <Input type="text" inputMode="numeric" value={String(paperRiskDraft.max_daily_trades)} onChange={(e) => {const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,"");setPaperRiskDraft((v)=>({...v,max_daily_trades:raw===""?"":Number(raw)}));}} dir="ltr" placeholder="مثلاً 5" className="mt-1 h-9 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" />
+                      <select value={String(paperRiskDraft.max_daily_trades)} onChange={(e) => setPaperRiskDraft((v) => ({...v,max_daily_trades:Number(e.target.value)}))} dir="ltr" className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-[#09131d] px-3 text-left font-mono text-sm text-white">{Array.from({length:paperMaxDailyTradesLimit},(_,index)=>index+1).map((value)=><option key={value} value={value}>{value}</option>)}</select>
                       <span className="mt-1 block text-[10px] text-slate-500">بستن معامله از سهمیه ورود روزانه کم نمی‌کند؛ سقف این حساب {paperMaxDailyTradesLimit} است.</span>
                     </label>
                   </div>
