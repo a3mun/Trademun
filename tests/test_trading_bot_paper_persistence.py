@@ -710,3 +710,38 @@ def test_quote_update_requires_existing_position(paper_db):
             candle_timestamp=datetime(2026, 12, 18, 10, tzinfo=timezone.utc),
             update_source="quote",
         )
+
+
+def test_triggered_quote_stop_survives_persistence_and_restart(paper_db):
+    from dataclasses import replace
+
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="95",
+        take_profits=[("110", "1")], fee_rate=".001",
+    )
+    initial_update = update_paper_position(
+        original, candle_high="101", candle_low="99", mark_price="100",
+        fee_rate=".001",
+    )
+    candle_at = datetime(2026, 12, 18, 10, tzinfo=timezone.utc)
+    created = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=initial_update,
+        event_key="stop-latch-entry", candle_timestamp=candle_at,
+    )
+    row = paper_db.get(TradingBotPaperPosition, created["position_id"])
+    triggered_position = replace(initial_update.position, stop_triggered=True)
+    triggered_update = replace(initial_update, position=triggered_position)
+    persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=triggered_position, update=triggered_update,
+        event_key="stop-latch-quote", candle_timestamp=candle_at.replace(second=2),
+        position_id=created["position_id"], expected_updated_at=row.updated_at,
+        update_source="quote",
+    )
+    restored = load_user_paper_position(
+        paper_db, user_id=101, session_id=paper_session.id,
+        position_id=created["position_id"],
+    )
+    assert restored.stop_triggered is True
