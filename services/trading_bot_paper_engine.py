@@ -210,7 +210,8 @@ def _gross(position: PaperPosition, exit_price: Decimal, quantity: Decimal) -> D
 
 def update_paper_position(
     position: PaperPosition, *, candle_high: Any, candle_low: Any,
-    mark_price: Any, fee_rate: Any = "0", exit_slippage_rate: Any = "0",
+    mark_price: Any, candle_open: Any | None = None,
+    fee_rate: Any = "0", exit_slippage_rate: Any = "0",
     renewal_fee: Any = "0",
     force_close: bool = False,
     force_close_quantity: Any | None = None,
@@ -220,8 +221,14 @@ def update_paper_position(
 
     _validate_position(position)
     high, low, mark = (dec(candle_high, "candle_high"), dec(candle_low, "candle_low"), dec(mark_price, "mark_price"))
+    opening = dec(candle_open, "candle_open") if candle_open is not None else None
     fee_rate_d, slip_rate, renewal = dec(fee_rate, "fee_rate"), dec(exit_slippage_rate, "slippage_rate"), dec(renewal_fee, "renewal_fee")
-    if low <= ZERO or high < low or not low <= mark <= high or fee_rate_d < ZERO or fee_rate_d >= ONE or slip_rate < ZERO or slip_rate >= ONE or renewal < ZERO:
+    if (
+        low <= ZERO or high < low or not low <= mark <= high
+        or (opening is not None and (opening <= ZERO or not low <= opening <= high))
+        or fee_rate_d < ZERO or fee_rate_d >= ONE
+        or slip_rate < ZERO or slip_rate >= ONE or renewal < ZERO
+    ):
         raise PaperTradeError("invalid_market_update")
     if force_close_reason not in {"manual_close", "expired"}:
         raise PaperTradeError("invalid_force_close_reason")
@@ -260,7 +267,16 @@ def update_paper_position(
             raise PaperTradeError("invalid_force_close_quantity")
         close(close_quantity, mark, "manual_close")
     elif stop_hit:
-        close(remaining, position.stop_loss, "stop_loss")
+        # A stop-market order cannot be filled at the stop price after a gap
+        # through it. Use the candle open when it is already beyond the stop;
+        # otherwise the stop level remains the conservative trigger price.
+        stop_fill_price = position.stop_loss
+        if opening is not None and (
+            (position.side == "long" and opening <= position.stop_loss)
+            or (position.side == "short" and opening >= position.stop_loss)
+        ):
+            stop_fill_price = opening
+        close(remaining, stop_fill_price, "stop_loss")
     else:
         for index, (target, fraction) in enumerate(position.take_profits):
             if index in executed_targets:
