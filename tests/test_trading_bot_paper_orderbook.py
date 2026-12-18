@@ -292,3 +292,55 @@ def test_rest_orderbook_fails_closed_on_future_exchange_timestamp(monkeypatch):
     with pytest.raises(PaperOrderBookError, match="exchange_orderbook_timestamp_in_future"):
         adapter.fetch_nobitex_paper_orderbook("BTC-USD", depth=10)
 
+
+
+def test_depth_fill_rounds_partial_visible_liquidity_down_to_exchange_step():
+    book = quote_snapshot(
+        bids=[{"price": "99", "quantity": ".019"}],
+        asks=[{"price": "100", "quantity": "2"}],
+    )
+    result = simulate_depth_fill(
+        book, side="sell", quantity=".05", quantity_step=".01",
+    )
+    assert result.requested_quantity == Decimal(".05")
+    assert result.filled_quantity == Decimal(".01")
+    assert result.unfilled_quantity == Decimal(".04")
+    assert result.quote_notional == Decimal(".99")
+    assert result.average_price == Decimal("99")
+
+
+def test_quote_tp_rounds_fractional_quantity_down_and_final_leg_closes_residual():
+    book = quote_snapshot(
+        bids=[{"price": "111", "quantity": "2"}],
+        asks=[{"price": "112", "quantity": "2"}],
+    )
+    first = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity=".1", original_quantity=".1",
+        stop_loss="90", take_profits=[("105", ".333"), ("110", ".667")],
+        last_trade_price="111", quantity_step=".01",
+    )
+    assert first.reason == "take_profit"
+    assert first.depth_fill.requested_quantity == Decimal(".03")
+    second = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity=".07", original_quantity=".1",
+        stop_loss="90", take_profits=[("105", ".333"), ("110", ".667")],
+        executed_take_profits=(0,), last_trade_price="111", quantity_step=".01",
+    )
+    assert second.reason == "take_profit"
+    assert second.target_index == 1
+    assert second.depth_fill.requested_quantity == Decimal(".07")
+
+
+def test_quote_tp_blocks_when_fraction_is_below_amount_step():
+    book = quote_snapshot(
+        bids=[{"price": "111", "quantity": "2"}],
+        asks=[{"price": "112", "quantity": "2"}],
+    )
+    result = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity=".01", original_quantity=".01",
+        stop_loss="90", take_profits=[("105", ".1"), ("110", ".9")],
+        last_trade_price="111", quantity_step=".01",
+    )
+    assert result.blocked is True
+    assert result.blocked_reason == "target_quantity_below_amount_precision"
+    assert result.depth_fill is None
