@@ -496,5 +496,6 @@ def test_analyzer_records_reference_price_used_for_sl_tp_not_live_display_price(
         skip_record=False,
     )
     assert captured["price"] == 100.0
+    assert captured["execution_cost"]["entry_price_basis"] == "analysis_reference"
     assert captured["sl_tp"]["sl"] == 95.0
     assert captured["sl_tp"]["tp"] == 110.0
