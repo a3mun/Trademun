@@ -2662,7 +2662,7 @@ def get_paper_opportunities(
             )
             cache_ttl = 660 if cached_payload.get("scan_source") == "background" else 185
             if cached_payload.get("analysis_errors"):
-                cache_ttl = min(cache_ttl, 5)
+                cache_ttl = min(cache_ttl, 60)
             if (
                 0 <= cache_age < cache_ttl
                 and cached_payload.get("scan_cache_version") == 9
