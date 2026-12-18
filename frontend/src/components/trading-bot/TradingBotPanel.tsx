@@ -1071,73 +1071,6 @@ export function TradingBotPanel() {
     }
   };
 
-  const copyDemoSettingsToMain = async () => {
-    if (!token || !paperSessionActive || mainSettingsSaving) return;
-    setMainSettingsSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      const [riskResponse, costResponse, preferencesResponse] = await Promise.all([
-        fetch(`${API_URL}/trading-bot/paper/risk-settings`, { headers: authHeaders, cache: "no-store" }),
-        fetch(`${API_URL}/trading-bot/paper/execution-costs`, { headers: authHeaders, cache: "no-store" }),
-        fetch(`${API_URL}/trading-bot/paper/opportunity-preferences`, { headers: authHeaders, cache: "no-store" }),
-      ]);
-      const [riskPayload, costPayload, preferencesPayload] = await Promise.all([
-        riskResponse.json().catch(() => ({})),
-        costResponse.json().catch(() => ({})),
-        preferencesResponse.json().catch(() => ({})),
-      ]);
-      if (!riskResponse.ok) throw new Error(errorText(riskPayload.detail));
-      if (!costResponse.ok) throw new Error(errorText(costPayload.detail));
-      if (!preferencesResponse.ok) throw new Error(errorText(preferencesPayload.detail));
-      const risk = riskPayload.risk_settings as PaperRiskSettings;
-      const costs = costPayload.execution_costs as PaperExecutionCosts | null;
-      const preferences = preferencesPayload.preferences as {
-        symbols: string[]; timeframes: string[]; direction: "long" | "short" | "both";
-        analysis_risk_profile: "conservative" | "aggressive";
-      };
-      if (!risk || !preferences || !Array.isArray(preferences.symbols) || !Array.isArray(preferences.timeframes)) {
-        throw new Error("دریافت کامل تنظیمات دمو انجام نشد.");
-      }
-      if (risk.max_concurrent_positions > 5 || risk.max_daily_trades > 10 || preferences.symbols.length > 10 || preferences.timeframes.length > 3) {
-        throw new Error("برخی محدودیت‌های دمو از سقف مجاز حساب اصلی بیشتر است؛ ابتدا سقف موقعیت، ورود روزانه و نمادها را در دمو اصلاح کنید.");
-      }
-      setMainSettingsDraft((current) => current ? ({
-        ...current,
-        allocation_usdt: risk.allocation_usdt,
-        allocation_mode: "fixed",
-        wallet_percentage: null,
-        max_margin_per_trade_usdt: risk.max_margin_per_trade_usdt,
-        max_margin_per_trade_mode: risk.max_margin_per_trade_mode ?? (risk.max_margin_per_trade_pct ? "percentage" : "fixed"),
-        max_margin_per_trade_pct: risk.max_margin_per_trade_pct ?? null,
-        risk_per_trade_pct: risk.risk_per_trade_pct,
-        max_daily_loss_pct: risk.max_daily_loss_pct,
-        max_concurrent_positions: risk.max_concurrent_positions,
-        max_daily_trades: risk.max_daily_trades,
-        max_leverage: risk.max_leverage,
-        risk_profile: risk.risk_profile,
-        risk_acknowledged: risk.risk_acknowledged === true,
-        fee_rate: (Number(costs?.fee_rate ?? "0.0013") * 100).toString(),
-        slippage_rate: (Number(costs?.exit_slippage_rate ?? "0.0005") * 100).toString(),
-        symbols: [...preferences.symbols],
-        timeframes: [...preferences.timeframes],
-        direction: preferences.direction,
-        analysis_risk_profile: preferences.analysis_risk_profile,
-        move_stop_to_breakeven_after_tp1: risk.move_stop_to_breakeven_after_tp1,
-        manual_approval_required: true,
-        live_orders_enabled: false,
-        withdrawals_enabled: false,
-        execution_authorized: false,
-      }) : current);
-      setMainPreflightResults({});
-      setNotice("تنظیمات فعلی دمو در پیش‌نویس حساب اصلی کپی شد؛ برای ذخیره مستقل، دکمه ذخیره تنظیمات حساب اصلی را بزنید.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "کپی تنظیمات دمو انجام نشد.");
-    } finally {
-      setMainSettingsSaving(false);
-    }
-  };
-
   const saveMainSettings = async () => {
     if (!token || !mainSettingsDraft || mainSettingsSaving) return;
     const leverageRange = mainSettingsDraft.risk_profile === "conservative" ? [1, 3] : mainSettingsDraft.risk_profile === "aggressive" ? [3, 5] : [6, 10];
@@ -2724,16 +2657,12 @@ export function TradingBotPanel() {
             <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">همان ساختار آشنای تنظیمات دمو؛ با سرمایه اختصاص‌یافته از حساب نوبیتکس و کنترل‌های مستقل معاملات اصلی.</p></div>
             <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[10px] leading-5 text-slate-400">برای همسان‌کردن مقادیر با دمو، تنظیمات ذخیره‌شده حساب دمو را به پیش‌نویس اصلی کپی کنید.</p>
-            <Button type="button" variant="outline" onClick={() => void copyDemoSettingsToMain()} disabled={!paperSessionActive || mainSettingsSaving} className="h-9 border-[#d6ad60]/25 px-3 text-xs text-[#e2c17e]">{mainSettingsSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin"/> : null} کپی تنظیمات دمو به حساب اصلی</Button>
-          </div>
           <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold text-white">روش ورود و استراتژی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">ساختار مشابه دمو؛ تنظیمات این حساب مستقل ذخیره می‌شوند.</p></div><span className="rounded-full border border-sky-400/20 bg-sky-400/[0.06] px-2 py-1 text-[10px] font-bold text-sky-200">Swing · نیمه‌خودکار</span></div>
             <p className="mt-2 text-[10px] leading-5 text-slate-400">هر اقدام معاملاتی اصلی در آینده فقط با تأیید دستی شما مجاز خواهد بود. ورود خودکار و ارسال سفارش تا تکمیل آزمون‌های ایمنی غیرفعال می‌ماند.</p>
           </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-2">
+            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold text-white">سرمایه معاملات اصلی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">مانند حساب دمو، مبلغ ثابت یا درصدی از موجودی فعال کیف‌پول تعهدی نوبیتکس را انتخاب کنید.</p></div><span className="text-[10px] text-slate-500">بدون انتقال وجه</span></div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant={mainSettingsDraft.allocation_mode === "fixed" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, allocation_mode:"fixed"}) : v)} className={mainSettingsDraft.allocation_mode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>سرمایه ثابت</Button>
@@ -2780,7 +2709,7 @@ export function TradingBotPanel() {
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز هم‌زمان<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
             <label className="text-xs text-slate-400">حداکثر ورود جدید در روز (بستن معامله محاسبه نمی‌شود)<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_daily_trades)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_daily_trades:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-3">
+            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-2">
               <div><p className="text-xs font-bold text-slate-200">برآورد هزینه معاملات اصلی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">پیش‌فرض کارمزد 0.13٪ برای هر سمت و لغزش خروج 0.05٪ است؛ این مقادیر برای محاسبه برآوردها هستند و نرخ قطعی صرافی محسوب نمی‌شوند.</p></div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className="text-xs text-slate-400">کارمزد هر سمت (خرید یا فروش) (%)<Input value={mainSettingsDraft.fee_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
