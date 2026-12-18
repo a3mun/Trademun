@@ -5,7 +5,6 @@ All PnL figures come from simulated positions, never exchange balances or signal
 from __future__ import annotations
 
 from datetime import datetime
-import json
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable
 
@@ -53,15 +52,6 @@ def build_paper_performance_report(
     unresolved_count = 0
     for position in closed:
         position_fills = fills_by_position.get(getattr(position, "id", None), [])
-        state = {}
-        try:
-            raw_state = getattr(position, "state_json", None)
-            state = json.loads(raw_state or "{}") if raw_state else {}
-            if not isinstance(state, dict):
-                state = {}
-        except (TypeError, ValueError, json.JSONDecodeError):
-            state = {}
-
         entry_qty = Decimal("0")
         entry_notional = Decimal("0")
         exit_qty = Decimal("0")
