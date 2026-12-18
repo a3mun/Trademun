@@ -1575,7 +1575,9 @@ export function TradingBotPanel() {
       if (!riskOk) return;
       const costsOk = paperExecutionCostDraftDirty ? await savePaperExecutionCosts() : true;
       if (!costsOk) return;
-      const preferencesOk = opportunitySave ? (opportunitySave.dirty ? await opportunitySave.save() : true) : false;
+      // Risk and cost settings can be saved independently; preferences are optional
+      // when their panel is not mounted (there is no unsaved child draft to persist).
+      const preferencesOk = opportunitySave ? (opportunitySave.dirty ? await opportunitySave.save() : true) : true;
       if (!preferencesOk) return;
       setNotice("همه تنظیمات ریسک، هزینه و پایش با موفقیت ذخیره شدند.");
     } finally {
@@ -3343,7 +3345,7 @@ export function TradingBotPanel() {
     <p className="text-xs font-bold text-white">ذخیره یک‌جای تنظیمات</p>
     <p className="mt-1 text-xs text-slate-400">تنظیمات را پس از اعمال تغییرات ذخیره کنید.</p>
   </div>
-  <Button type="button" onClick={() => void saveAllBotSettings()} disabled={settingsSaving || paperRiskSaving || paperExecutionCostSaving || !settingsDirty || !paperSession || paperSession.status !== "active" || !opportunitySave || !opportunitySave.valid || (paperRiskDraft.risk_profile === "high_leverage" && !paperRiskDraft.risk_acknowledged) || normalizeRatePercent(paperExecutionCostDraft.fee_pct, 10) === null || normalizeRatePercent(paperExecutionCostDraft.exit_slippage_pct, 5) === null} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">
+  <Button type="button" onClick={() => void saveAllBotSettings()} disabled={settingsSaving || paperRiskSaving || paperExecutionCostSaving || !settingsDirty || !paperSession || paperSession.status !== "active" || (opportunitySave !== null && !opportunitySave.valid) || (paperRiskDraft.risk_profile === "high_leverage" && !paperRiskDraft.risk_acknowledged) || normalizeRatePercent(paperExecutionCostDraft.fee_pct, 10) === null || normalizeRatePercent(paperExecutionCostDraft.exit_slippage_pct, 5) === null} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">
     {settingsSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
     ذخیره همه تنظیمات
   </Button>
