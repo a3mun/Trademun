@@ -2524,7 +2524,7 @@ export function TradingBotPanel() {
             <button type="button" onClick={() => setActiveBotView("settings")} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
           </div>
           {activeAccountMode === "paper" ? <>
-            <div className="mt-3 grid grid-cols-1 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3"><p className="text-[10px] text-slate-400">نوع حساب فعال</p><p className="mt-1 text-xs font-bold text-[#e2c17e]">دمو · شبیه‌سازی</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">مدیریت موقعیت‌ها</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
@@ -2536,7 +2536,7 @@ export function TradingBotPanel() {
             </div>
             <p className="mt-2 text-[10px] leading-5 text-slate-500">در حالت دمو، تمام ورودها و خروج‌ها فقط در دفتر شبیه‌سازی ثبت می‌شوند و سفارش واقعی ارسال نمی‌شود.</p>
           </> : <>
-            <div className="mt-3 grid grid-cols-1 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div className="rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-3"><p className="text-[10px] text-slate-400">نوع حساب فعال</p><p className="mt-1 text-xs font-bold text-amber-100">اصلی · نوبیتکس</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">وضعیت حساب</p><p className="mt-1 text-xs font-bold text-white">فقط‌خواندنی</p></div>
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">اجرای سفارش ربات</p><p className="mt-1 text-xs font-bold text-amber-200">غیرفعال</p></div>
@@ -2552,7 +2552,7 @@ export function TradingBotPanel() {
             </div>
             <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
           </div>
-          <div className="mt-2 grid grid-cols-1 gap-2" aria-label="عملکرد معاملات اصلی ربات">
+          <div className="mt-2 grid grid-cols-2 gap-2" aria-label="عملکرد معاملات اصلی ربات">
             <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2.5">
               <p className="text-[10px] text-slate-400">اجرای سفارش واقعی ربات</p>
               <p className="mt-1 text-sm font-bold text-amber-200">غیرفعال</p>
