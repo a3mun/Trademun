@@ -427,7 +427,7 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
         "direction_accuracy": round(direction_acc, 2),
         "trend_correct": trend_correct,
         "trend_wrong": trend_wrong,
-        "trend_accuracy": round(trend_acc, 2),
+        "trend_accuracy": round(trend_acc, 2) if trend_acc is not None else None,
     }
 
 
