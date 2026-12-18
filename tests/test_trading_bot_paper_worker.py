@@ -27,7 +27,7 @@ def paper_worker_db():
     engine.dispose()
 
 
-def _seed_open_position(db):
+def _seed_open_position(db, *, quantity="1"):
     paper = create_paper_session(
         db, user_id=801, initial_equity="1000",
         config={"mode": "paper", "execution_authorized": False, "paper_execution_costs": {
@@ -39,7 +39,7 @@ def _seed_open_position(db):
         }},
     )
     position, entry_fill = open_paper_position(
-        side="long", entry_price="100", quantity="1", stop_loss="90",
+        side="long", entry_price="100", quantity=quantity, stop_loss="90",
         take_profits=[("110", "0.5"), ("120", "0.5")],
         fee_rate="0.001",
     )
@@ -570,6 +570,45 @@ def test_quote_worker_applies_long_take_profit_and_keeps_candle_watermark_indepe
         )
     ).one() == 2  # one entry fill plus one quote exit fill
 
+
+
+
+def test_quote_worker_ignores_legacy_generic_minimum_without_margin_verification(
+    paper_worker_db, monkeypatch,
+):
+    paper, position_id = _seed_open_position(paper_worker_db, quantity="0.1")
+    import json
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    state = json.loads(row.state_json)
+    state["cost_profile_snapshot"]["market_rules"] = {
+        "min_notional_usdt": "11",
+        "close_amount_step": "0.0000000001",
+    }
+    row.state_json = json.dumps(state)
+    paper_worker_db.add(row)
+    paper_worker_db.commit()
+
+    now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
+    book_at = now - timedelta(milliseconds=200)
+    trade_at = now - timedelta(milliseconds=300)
+    payload = _quote_payload(
+        bids=[{"price": "111", "quantity": "0.1"}],
+        asks=[{"price": "112", "quantity": "0.1"}],
+        trade_price="111", book_at=book_at, trade_at=trade_at,
+    )
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    paper_worker_db.refresh(row)
+    state = json.loads(row.state_json)
+    assert stats["fills"] == 1
+    assert row.status == "open"
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.05")
+    assert state["executed_take_profits"] == [0]
 
 def test_quote_worker_audits_unfilled_take_profit_depth(
     paper_worker_db, monkeypatch,
