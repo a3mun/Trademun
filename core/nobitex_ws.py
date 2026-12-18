@@ -262,7 +262,9 @@ async def _listen_nobitex():
                 + SUBSCRIBE_TRADES_CHANNELS
                 + SUBSCRIBE_STATS_CHANNELS
             )
-            subscribed_channels = set(all_channels)
+            static_channels = set(all_channels)
+            subscribed_channels = set(static_channels)
+            dynamic_subscriptions = {}
             for channel in all_channels:
                 handler = _StatsHandler(channel)
                 sub = client.new_subscription(channel, handler)
@@ -278,20 +280,27 @@ async def _listen_nobitex():
                 len(subscriptions),
             )
 
-            # Keep the active paper-position universe subscribed without
-            # restarting the connection. Each symbol needs both book and trades.
+            # Reconcile the bounded active paper-position universe. Unsubscribe
+            # closed markets so symbol churn cannot exhaust the channel budget.
             while True:
                 await asyncio.sleep(2)
-                for channel in sorted(_dynamic_nobitex_ws_channels() - subscribed_channels):
-                    handler = _StatsHandler(channel)
-                    sub = client.new_subscription(channel, handler)
-                    await sub.subscribe()
-                    subscriptions.append(sub)
-                    subscribed_channels.add(channel)
-                    logger.info("[NobitexWS] dynamically subscribed: %s", channel)
                 if not getattr(client, "connected", True):
                     logger.warning("[NobitexWS] client disconnected — reconnecting")
                     break
+                desired_channels = _dynamic_nobitex_ws_channels()
+                for channel in sorted(desired_channels - subscribed_channels):
+                    handler = _StatsHandler(channel)
+                    sub = client.new_subscription(channel, handler)
+                    await sub.subscribe()
+                    dynamic_subscriptions[channel] = sub
+                    subscribed_channels.add(channel)
+                    logger.info("[NobitexWS] dynamically subscribed: %s", channel)
+                for channel in sorted(set(dynamic_subscriptions) - desired_channels):
+                    sub = dynamic_subscriptions.pop(channel)
+                    await sub.unsubscribe()
+                    client.remove_subscription(sub)
+                    subscribed_channels.discard(channel)
+                    logger.info("[NobitexWS] dynamically unsubscribed: %s", channel)
 
         except asyncio.CancelledError:
             logger.info("[NobitexWS] listen cancelled")
