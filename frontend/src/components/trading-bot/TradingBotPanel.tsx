@@ -1077,6 +1077,11 @@ export function TradingBotPanel() {
       && Number.isInteger(Number(mainSettingsDraft.max_concurrent_positions)) && Number(mainSettingsDraft.max_concurrent_positions) >= 1 && Number(mainSettingsDraft.max_concurrent_positions) <= 5
       && Number.isInteger(Number(mainSettingsDraft.max_daily_trades)) && Number(mainSettingsDraft.max_daily_trades) >= 1 && Number(mainSettingsDraft.max_daily_trades) <= 10;
     if (!integerLimitsValid) { setError("اهرم با پروفایل ریسک انتخاب‌شده سازگار نیست؛ سقف موقعیت‌ها باید 1 تا 5 و ورود روزانه 1 تا 10 باشد."); return; }
+    if (mainSettingsDraft.symbols.length < 1 || mainSettingsDraft.symbols.length > 10 || new Set(mainSettingsDraft.symbols).size !== mainSettingsDraft.symbols.length) { setError("برای هماهنگی با اسکن دمو، بین 1 تا 10 نماد یکتا انتخاب کنید."); return; }
+    if (mainSettingsDraft.timeframes.length < 1 || mainSettingsDraft.timeframes.length > 3 || new Set(mainSettingsDraft.timeframes).size !== mainSettingsDraft.timeframes.length) { setError("بین 1 تا 3 بازه زمانی یکتا انتخاب کنید."); return; }
+    const feePct = normalizeRatePercent(mainSettingsDraft.fee_rate, 10);
+    const slippagePct = normalizeRatePercent(mainSettingsDraft.slippage_rate, 5);
+    if (feePct === null || slippagePct === null) { setError("کارمزد هر سمت باید بین صفر تا 10٪ و لغزش خروج بین صفر تا 5٪ باشد."); return; }
     const riskPerTrade = Number(mainSettingsDraft.risk_per_trade_pct);
     const dailyLossLimit = Number(mainSettingsDraft.max_daily_loss_pct);
     if (!Number.isFinite(riskPerTrade) || riskPerTrade < 0.1 || riskPerTrade > 2) { setError("ریسک هر موقعیت باید بین 0.1 تا 2 درصد باشد؛ مطابق محدودیت حساب دمو."); return; }
@@ -2415,17 +2420,17 @@ export function TradingBotPanel() {
         
         <section data-bot-section="wallet-details" className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
-          {connection?.connected && walletTotals ? <div className="mt-3 grid gap-2 lg:grid-cols-3">
+          {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-3 gap-2">
             {([
               {key:"spot",label:"کیف‌پول اسپات",toman:walletTotals.spot,usdt:walletTotalsUsdt?.spot_usdt,activeToman:walletTotals.spot_active,activeUsdt:walletTotalsUsdt?.spot_active_usdt,blockedToman:walletTotals.spot_blocked,blockedUsdt:walletTotalsUsdt?.spot_blocked_usdt,complete:walletTotals.spot_usdt_valuation_complete},
               {key:"margin",label:"کیف‌پول تعهدی",toman:walletTotals.margin,usdt:walletTotalsUsdt?.margin_usdt,activeToman:walletTotals.margin_active,activeUsdt:walletTotalsUsdt?.margin_active_usdt,blockedToman:walletTotals.margin_blocked,blockedUsdt:walletTotalsUsdt?.margin_blocked_usdt,complete:walletTotals.margin_usdt_valuation_complete},
               {key:"total",label:"جمع کل دو کیف‌پول",toman:walletTotals.total,usdt:walletTotalsUsdt?.total_usdt,activeToman:walletTotals.total_active,activeUsdt:walletTotalsUsdt?.total_active_usdt,blockedToman:walletTotals.total_blocked,blockedUsdt:walletTotalsUsdt?.total_blocked_usdt,complete:walletTotals.valuation_complete},
-            ]).map((wallet) => <div key={wallet.key} className={`rounded-xl border p-3 ${wallet.key === "total" ? "lg:col-span-3 border-[#d6ad60]/35 bg-[#d6ad60]/[0.06]" : "border-[#d6ad60]/15 bg-[#0b1620]"}`}>
+            ]).map((wallet) => <div key={wallet.key} className="min-w-0 rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-2 sm:p-3">
               <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-white">{wallet.label}</h4>{wallet.complete === "false" ? <span className="text-[9px] text-amber-200">ارزش‌گذاری ناقص</span> : <span className="text-[9px] text-emerald-300">به‌روز</span>}</div>
               <div className="mt-2 space-y-2">
                 {([{label:"موجودی فعال",toman:wallet.activeToman,usdt:wallet.activeUsdt},{label:"موجودی مسدود",toman:wallet.blockedToman,usdt:wallet.blockedUsdt},{label:"مجموع",toman:wallet.toman,usdt:wallet.usdt}]).map((row) => <div key={row.label} className="flex items-center justify-between gap-2 border-b border-white/[0.05] pb-1.5 last:border-0 last:pb-0">
                   <span className="text-[10px] text-slate-400">{row.label}</span>
-                  <div className="text-left"><p className={`font-mono tabular-nums text-white ${wallet.key === "total" && row.label === "مجموع" ? "text-lg font-black sm:text-xl" : "text-xs font-bold"}`} dir="ltr">{row.usdt == null ? "—" : displayAmount(String(row.usdt),3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className={`font-mono tabular-nums ${wallet.key === "total" && row.label === "مجموع" ? "text-sm font-bold text-[#e2c17e]" : "text-[10px] text-slate-400"}`} dir="ltr">{row.toman == null ? "—" : displayAmount(String(row.toman),0)} <span>تومان</span></p></div>
+                  <div className="text-left"><p className={`font-mono tabular-nums text-white text-xs font-bold`} dir="ltr">{row.usdt == null ? "—" : displayAmount(String(row.usdt),3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className={`font-mono tabular-nums text-[10px] text-slate-400`} dir="ltr">{row.toman == null ? "—" : displayAmount(String(row.toman),0)} <span>تومان</span></p></div>
                 </div>)}
               </div>
             </div>)}
@@ -2695,12 +2700,22 @@ export function TradingBotPanel() {
               </label>
               {mainSettingsDraft.risk_profile === "high_leverage" ? <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100"><input type="checkbox" checked={mainSettingsDraft.risk_acknowledged} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_acknowledged:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/><span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. تغییر ناگهانی بازار، لغزش قیمت و کمبود نقدشوندگی می‌تواند باعث زیان سنگین یا از دست رفتن کل وجه تضمین شود؛ سود تضمین نمی‌شود.</span></label> : null}
             </div>
-            <label className="text-xs text-slate-400">ریسک هر موقعیت (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value.replace(/^0+(?=\d)/, "")}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/><span className="mt-1 block text-[10px] leading-5 text-slate-500">بین 0.1 تا 2 درصد؛ مطابق تنظیمات دمو. مجموع ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود. این عدد درصد سرمایه در معرض زیان تا حد ضرر است، نه درصد مارجین.</span></label>
+            <label className="text-xs text-slate-400">حداکثر زیان هر معامله (% سرمایه)<Input value={mainSettingsDraft.risk_per_trade_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_per_trade_pct:e.target.value.replace(/^0+(?=\d)/, "")}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/><span className="mt-1 block text-[10px] leading-5 text-slate-500">بین 0.1 تا 2 درصد؛ مطابق تنظیمات دمو. مجموع ریسک موقعیت‌های هم‌زمان نباید از حد زیان روزانه بیشتر شود. این عدد درصد سرمایه در معرض زیان تا حد ضرر است، نه درصد مارجین.</span></label>
             <label className="text-xs text-slate-400">حد زیان روزانه (%)<Input value={mainSettingsDraft.max_daily_loss_pct} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_daily_loss_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">حداکثر ورود جدید در روز<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_daily_trades)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_daily_trades:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">کارمزد هر سمت (درصد)<Input value={mainSettingsDraft.fee_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
-            <label className="text-xs text-slate-400">اختلاف احتمالی قیمت هر سمت (درصد)<Input value={mainSettingsDraft.slippage_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر موقعیت‌های باز هم‌زمان<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_concurrent_positions)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_concurrent_positions:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <label className="text-xs text-slate-400">حداکثر ورود جدید در روز (بستن معامله محاسبه نمی‌شود)<Input type="text" inputMode="numeric" value={String(mainSettingsDraft.max_daily_trades)} onChange={(e) => { const raw=e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,""); setMainSettingsDraft(v => v ? ({...v, max_daily_trades:raw === "" ? "" : Number(raw)}) : v); }} dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-3">
+              <div><p className="text-xs font-bold text-slate-200">برآورد هزینه معاملات اصلی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">پیش‌فرض کارمزد 0.13٪ برای هر سمت و لغزش خروج 0.05٪ است؛ این مقادیر برای محاسبه برآوردها هستند و نرخ قطعی صرافی محسوب نمی‌شوند.</p></div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className="text-xs text-slate-400">کارمزد هر سمت (خرید یا فروش) (%)<Input value={mainSettingsDraft.fee_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, fee_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+                <label className="text-xs text-slate-400">اختلاف احتمالی قیمت هنگام خروج (%)<Input value={mainSettingsDraft.slippage_rate} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, slippage_rate:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label>
+              </div>
+              <div className="mt-3 rounded-lg border border-[#d6ad60]/15 bg-[#d6ad60]/[0.04] p-3">
+                <p className="text-xs font-bold text-[#e2c17e]">برآورد کارمزد رفت‌وبرگشت + لغزش خروج</p>
+                <p className="mt-1 text-sm font-black text-white" dir="ltr">{Number.isFinite(Number(mainSettingsDraft.fee_rate)) && Number.isFinite(Number(mainSettingsDraft.slippage_rate)) ? `تقریباً ${(Number(mainSettingsDraft.fee_rate) * 2 + Number(mainSettingsDraft.slippage_rate)).toFixed(3)}٪` : "—"}</p>
+                <p className="mt-1 text-[10px] leading-5 text-slate-400">هزینه تمدید روزانه موقعیت تعهدی و funding تا زمانی که مدل زمانی آن‌ها فعال نشده باشد در این برآورد لحاظ نمی‌شود.</p>
+              </div>
+            </div>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2">
@@ -2714,9 +2729,9 @@ export function TradingBotPanel() {
                 const query = mainSymbolSearch.trim().toUpperCase();
                 const searched = eligible.filter((market) => !MAIN_DEFAULT_SYMBOLS.includes(market.symbol as typeof MAIN_DEFAULT_SYMBOLS[number]) && query && (market.symbol.includes(query) || market.ticker.toUpperCase().includes(query))).slice(0, 20);
                 const customSelected = mainSettingsDraft.symbols.filter((symbol) => !MAIN_DEFAULT_SYMBOLS.includes(symbol as typeof MAIN_DEFAULT_SYMBOLS[number]));
-                const toggle = (symbol: string, checked: boolean) => setMainSettingsDraft(v => v ? ({...v, symbols: checked ? (v.symbols.includes(symbol) || v.symbols.length >= 30 ? v.symbols : [...v.symbols, symbol]) : v.symbols.filter((item) => item !== symbol)}) : v);
+                const toggle = (symbol: string, checked: boolean) => setMainSettingsDraft(v => v ? ({...v, symbols: checked ? (v.symbols.includes(symbol) || v.symbols.length >= 10 ? v.symbols : [...v.symbols, symbol]) : v.symbols.filter((item) => item !== symbol)}) : v);
                 return <>
-                  <p className="mt-2 text-[10px] leading-5 text-slate-400">هفت نماد پرکاربرد همیشه در دسترس‌اند؛ برای نمادهای دیگر جست‌وجو کنید. فقط بازارهای تعهدی فعال و سازگار با جهت انتخاب‌شده قابل انتخاب‌اند.</p>
+                  <p className="mt-2 text-[10px] leading-5 text-slate-400">حداقل 1 و حداکثر 10 نماد قابل انتخاب است؛ هفت نماد پرکاربرد در دسترس‌اند و برای نمادهای دیگر جست‌وجو کنید. فقط بازارهای تعهدی فعال و سازگار با جهت انتخاب‌شده قابل انتخاب‌اند.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {pinned.map((market) => <label key={market.symbol} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-2.5 py-2 text-xs text-slate-300">
                       <span className="flex min-w-0 items-center gap-2"><input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => toggle(market.symbol,e.target.checked)} className="accent-[#d6ad60]"/><bdi dir="ltr" className="font-mono">{market.symbol}</bdi></span>
@@ -2730,7 +2745,7 @@ export function TradingBotPanel() {
                     {query ? <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">{searched.map((market) => <label key={market.symbol} className="flex items-center gap-2 rounded-lg border border-white/[0.06] px-2 py-2 text-[10px] text-slate-300"><input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => toggle(market.symbol,e.target.checked)} className="accent-[#d6ad60]"/><bdi dir="ltr" className="font-mono">{market.symbol}</bdi></label>)}</div> : <p className="mt-2 text-[10px] text-slate-500">برای نمایش سایر بازارها، نام نماد را جست‌وجو کنید.</p>}
                     {query && searched.length === 0 ? <p className="mt-2 text-[10px] text-slate-500">نماد فعالی با این عبارت پیدا نشد.</p> : null}
                   </div>
-                  <p className="mt-2 text-[10px] text-slate-500">تعداد انتخاب‌شده: <bdi dir="ltr">{mainSettingsDraft.symbols.length}</bdi> · حداکثر 30 نماد</p>
+                  <p className="mt-2 text-[10px] text-slate-500">تعداد انتخاب‌شده: <bdi dir="ltr">{mainSettingsDraft.symbols.length}</bdi> · حداکثر 10 نماد</p>
                 </>;
               })()}
 
@@ -2749,7 +2764,7 @@ export function TradingBotPanel() {
           <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
             <p className="text-xs font-bold text-slate-200">بازه‌های تحلیل</p>
             <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-300">
-              {["۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","روزانه"].map(tf => {
+              {["۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","روزانه"].map(tf => {
                 const selected = mainSettingsDraft.timeframes.includes(tf);
                 const limitReached = mainSettingsDraft.timeframes.length >= 3 && !selected;
                 return <label key={tf} className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-3 py-2 text-xs text-slate-300">
@@ -3065,7 +3080,7 @@ export function TradingBotPanel() {
           <p className="text-[10px] leading-5 text-slate-500">نمایش موجودی و موقعیت‌ها فقط‌خواندنی است. سفارش واقعی، بستن موقعیت از طریق ربات و برداشت تا تکمیل آزمون مستقل غیرفعال می‌ماند.</p>
         </section>
       )}
-      {activeBotView === "settings" && !paperSession && (
+      {activeBotView === "settings" && settingsSubtab === "demo" && activeAccountMode === "paper" && !paperSession && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/15 bg-sky-400/[0.04] p-3">
           <p className="text-xs leading-6 text-sky-100">برای دسترسی به تنظیمات پیشرفته، ابتدا یک حساب دمو بسازید. پس از ساخت حساب، تنظیمات ریسک و هزینه در همین تب نمایش داده می‌شوند.</p>
           <Button type="button" onClick={() => setActiveBotView("trading")} className="h-8 bg-[#c6a15b] px-3 text-xs font-bold text-[#101827]">ساخت حساب دمو</Button>
