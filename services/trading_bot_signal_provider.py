@@ -225,6 +225,20 @@ def analyze_bot_symbol(
             else computed_rr_gross
         )
 
+        take_profit_levels, take_profit_levels_source = _validated_take_profit_levels(
+            direction=direction,
+            entry_price=float(price),
+            final_target=float(take_profit),
+            raw_levels=result.get("tp_levels"),
+        )
+        if take_profit_levels is None:
+            rejected.append({
+                "timeframe": timeframe,
+                "reason": "invalid_take_profit_ladder",
+                "engine": _engine_diagnostic(result),
+            })
+            continue
+
         candidates.append({
             "ticker": symbol,
             "source": "nobitex",
@@ -238,7 +252,8 @@ def analyze_bot_symbol(
             "price": float(price),
             "stop_loss": float(stop_loss),
             "take_profit": float(take_profit),
-            "take_profit_levels": result.get("tp_levels"),
+            "take_profit_levels": take_profit_levels,
+            "take_profit_levels_source": take_profit_levels_source,
             "rr_gross": safe_rr_gross,
             "rr_net": safe_rr_net,
             "fee_pct": result.get("fee_pct"),
