@@ -3315,7 +3315,7 @@ export function TradingBotPanel() {
                     </article>
                   ))}
                 </div>
-                <div className={paperPositionDisplayMode === "table" ? "block overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
+                <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
                   <table className="w-max min-w-[1800px] table-auto border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
@@ -3917,6 +3917,13 @@ export function TradingBotPanel() {
                             {displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT
                           </p>
                           <p className={`mt-0.5 text-[10px] font-semibold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)} از مارجین</p>
+                          <div className="mt-2 grid grid-cols-2 gap-1 text-[9px]">
+                            <div className="rounded bg-black/15 px-1.5 py-1"><span className="text-slate-500">SL</span><span className="block font-mono text-rose-300" dir="ltr">{item.level_estimates?.find((level) => level.kind === "stop_loss") ? `${displayAmount(item.level_estimates.find((level) => level.kind === "stop_loss")!.price, 5)} · ${displayPnl(item.level_estimates.find((level) => level.kind === "stop_loss")!.net_pnl, 2)} USDT` : "—"}</span></div>
+                            {[1, 2, 3].map((targetIndex) => {
+                              const estimate = item.level_estimates?.find((level) => level.kind === "take_profit" && level.index === targetIndex);
+                              return <div key={targetIndex} className="rounded bg-black/15 px-1.5 py-1"><span className="text-slate-500">TP{targetIndex}</span><span className="block font-mono text-emerald-300" dir="ltr">{estimate ? `${displayAmount(estimate.price, 5)} · ${displayPnl(estimate.net_pnl, 2)} USDT` : "—"}</span></div>;
+                            })}
+                          </div>
                           <div className="mt-2 flex items-center justify-between gap-1">
                             <p className="truncate text-[10px] text-slate-500">{item.leverage ?? "—"}x · {item.timeframe}</p>
                             <Button type="button" size="sm" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 shrink-0 px-2 text-[10px]">
