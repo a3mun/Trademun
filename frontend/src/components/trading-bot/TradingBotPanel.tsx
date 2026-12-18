@@ -2771,10 +2771,11 @@ export function TradingBotPanel() {
         <nav aria-label="زیر‌بخش‌های مرکز ربات" className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
           {(activeBotView === "settings"
             ? [{id:"general",label:"تنظیمات کلی"},{id:activeAccountMode === "paper" ? "demo" : "main",label:activeAccountMode === "paper" ? "تنظیمات دمو" : "تنظیمات اصلی"}]
-            : [{id:"general",label:"راهنمای کلی"},{id:activeAccountMode === "paper" ? "demo" : "main",label:activeAccountMode === "paper" ? "راهنمای معاملات دمو" : "راهنمای معاملات اصلی"}]
+            : [{id:"general",label:"راهنمای کلی"},{id:"demo",label:"راهنمای معاملات دمو"},{id:"main",label:"راهنمای معاملات اصلی"}]
           ).map((item) => {
             const selected = activeBotView === "settings" ? settingsSubtab === item.id : guideSubtab === item.id;
-            return <button key={item.id} type="button" aria-pressed={selected} onClick={() => activeBotView === "settings" ? setSettingsSubtab(item.id as "general" | "demo" | "main") : setGuideSubtab(item.id as "general" | "demo" | "main")} className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"}`}>{item.label}</button>;
+            const locked = activeBotView === "guide" && (item.id === "main" ? activeAccountMode !== "main" : item.id === "demo" ? activeAccountMode !== "paper" : false);
+            return <button key={item.id} type="button" aria-pressed={selected} disabled={locked} onClick={() => activeBotView === "settings" ? setSettingsSubtab(item.id as "general" | "demo" | "main") : setGuideSubtab(item.id as "general" | "demo" | "main")} className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"} disabled:cursor-not-allowed disabled:opacity-35`}>{item.label}</button>;
           })}
         </nav>
       )}
