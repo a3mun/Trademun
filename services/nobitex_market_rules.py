@@ -33,7 +33,7 @@ class NobitexMarketRulesError(ValueError):
 class NobitexMarketRules:
     symbol: str
     quote_currency: str
-    min_notional: Decimal
+    min_notional: Decimal | None
     amount_step: Decimal
     price_step: Decimal | None
 
@@ -62,12 +62,18 @@ def parse_nobitex_market_rules(payload: Any, symbol: str) -> NobitexMarketRules:
     minimums = options.get("minOrders")
     amount_steps = options.get("amountPrecisions")
     price_steps = options.get("pricePrecisions")
-    if not isinstance(minimums, dict) or not isinstance(amount_steps, dict):
+    if not isinstance(amount_steps, dict):
         raise NobitexMarketRulesError("market_rules_tables_missing")
 
-    # Official options keys use quote currency (usdt/rls) for min order value
-    # and market symbol (e.g. BTCUSDT) for amount/price increments.
-    min_notional = _positive_decimal(minimums.get("usdt"), "min_notional_usdt")
+    # /v2/options publishes a generic quote-currency minimum, but the
+    # margin endpoint does not expose a separate numeric margin threshold.
+    # Preserve the generic value only as reference metadata; it is optional
+    # and must not be used as a margin-specific admission rule.
+    raw_minimum = minimums.get("usdt") if isinstance(minimums, dict) else None
+    min_notional = (
+        _positive_decimal(raw_minimum, "min_notional_usdt")
+        if raw_minimum is not None else None
+    )
     amount_step = _positive_decimal(amount_steps.get(normalized), "amount_step")
     raw_price_step = price_steps.get(normalized) if isinstance(price_steps, dict) else None
     price_step = (
