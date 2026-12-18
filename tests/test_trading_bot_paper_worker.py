@@ -576,7 +576,7 @@ def test_quote_worker_applies_long_take_profit_and_keeps_candle_watermark_indepe
 def test_quote_worker_ignores_legacy_generic_minimum_without_margin_verification(
     paper_worker_db, monkeypatch,
 ):
-    paper, position_id = _seed_open_position(paper_worker_db, quantity="0.1")
+    paper, position_id = _seed_open_position(paper_worker_db, quantity="0.001")
     import json
     row = paper_worker_db.exec(
         select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
@@ -594,8 +594,8 @@ def test_quote_worker_ignores_legacy_generic_minimum_without_margin_verification
     book_at = now - timedelta(milliseconds=200)
     trade_at = now - timedelta(milliseconds=300)
     payload = _quote_payload(
-        bids=[{"price": "111", "quantity": "0.1"}],
-        asks=[{"price": "112", "quantity": "0.1"}],
+        bids=[{"price": "111", "quantity": "0.001"}],
+        asks=[{"price": "112", "quantity": "0.001"}],
         trade_price="111", book_at=book_at, trade_at=trade_at,
     )
     monkeypatch.setattr(
@@ -607,7 +607,7 @@ def test_quote_worker_ignores_legacy_generic_minimum_without_margin_verification
     state = json.loads(row.state_json)
     assert stats["fills"] == 1
     assert row.status == "open"
-    assert Decimal(state["remaining_quantity"]) == Decimal("0.05")
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.0005")
     assert state["executed_take_profits"] == [0]
 
 def test_quote_worker_audits_unfilled_take_profit_depth(
