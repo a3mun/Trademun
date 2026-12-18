@@ -268,7 +268,7 @@ def test_report_reconstructs_short_position_with_multiple_exit_fills():
         status="closed",
         side="short",
         realized_pnl="17.00275",
-        state_json='{"renewal_fees":"0"}',
+        state_json='{"renewal_fees":"0","quantity":"2","remaining_quantity":"0"}',
         closed_at=stamp,
         updated_at=stamp,
         opened_at=stamp,
