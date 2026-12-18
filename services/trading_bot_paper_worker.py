@@ -295,6 +295,32 @@ def process_nobitex_quote_exits(
                     raise PaperWorkerError("position_state_json_invalid") from None
                 if not isinstance(state, dict):
                     raise PaperWorkerError("position_state_json_invalid")
+                if (
+                    row.opened_at is None
+                    or row.opened_at.tzinfo is None
+                    or row.opened_at.utcoffset() is None
+                ):
+                    raise PaperWorkerError("position_opened_at_timezone_required")
+                opened_at = row.opened_at.astimezone(timezone.utc)
+                # Never evaluate a quote or trade that predates this position.
+                if book_at <= opened_at or trade_at < opened_at:
+                    stats["stale_quotes"] += 1
+                    continue
+                quote_watermark_raw = state.get("last_quote_exit_at")
+                if quote_watermark_raw is not None:
+                    if not isinstance(quote_watermark_raw, str):
+                        raise PaperWorkerError("position_quote_watermark_invalid")
+                    try:
+                        quote_watermark = datetime.fromisoformat(
+                            quote_watermark_raw.replace("Z", "+00:00")
+                        )
+                    except ValueError:
+                        raise PaperWorkerError("position_quote_watermark_invalid") from None
+                    if quote_watermark.tzinfo is None or quote_watermark.utcoffset() is None:
+                        raise PaperWorkerError("position_quote_watermark_timezone_required")
+                    if book_at <= quote_watermark.astimezone(timezone.utc):
+                        stats["duplicates"] += 1
+                        continue
                 cost_snapshot = state.get("cost_profile_snapshot")
                 if cost_snapshot is not None:
                     if not isinstance(cost_snapshot, dict) or cost_snapshot.get("version") != 1:
