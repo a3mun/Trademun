@@ -108,6 +108,12 @@ def test_main_settings_reject_boolean_integer_limits():
         normalize({**BASE, "max_leverage": True})
 
 
+def test_main_analysis_profile_defaults_to_demo_aggressive():
+    payload = {key: value for key, value in BASE.items() if key != "analysis_risk_profile"}
+    result = normalize(payload)
+    assert result["analysis_risk_profile"] == "aggressive"
+
+
 def test_main_analysis_profile_is_validated_and_stored_separately():
     result = normalize({**BASE, "analysis_risk_profile": "aggressive"})
     assert result["analysis_risk_profile"] == "aggressive"
