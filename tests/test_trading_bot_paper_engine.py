@@ -55,14 +55,27 @@ def test_take_profit_level_is_not_executed_again_on_later_candles():
     assert second.position.executed_take_profits == (0,)
 
 
-def test_stop_loss_wins_if_stop_and_take_profit_touch_same_candle():
+@pytest.mark.parametrize("side", ["long", "short"])
+def test_ambiguous_intrabar_stop_and_target_do_not_fabricate_a_fill(side):
     result = update_paper_position(
-        position(), candle_high="106", candle_low="94", mark_price="100",
+        position(side), candle_high="106", candle_low="94", mark_price="100",
         fee_rate=".001",
     )
+    assert result.ambiguous_intrabar is True
+    assert result.fills == ()
+    assert result.position.remaining_quantity == Decimal("1")
+    assert result.position.closed is False
+    assert result.position.executed_take_profits == ()
+
+
+def test_opening_gap_through_stop_resolves_stop_before_later_target_touch():
+    result = update_paper_position(
+        position(), candle_open="94", candle_high="106", candle_low="93",
+        mark_price="100", fee_rate=".001",
+    )
+    assert result.ambiguous_intrabar is False
     assert len(result.fills) == 1
     assert result.fills[0].reason == "stop_loss"
-    assert result.position.remaining_quantity == Decimal("0")
     assert result.position.closed is True
 
 
