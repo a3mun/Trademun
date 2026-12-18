@@ -6,9 +6,10 @@ WebSocket نوبیتکس (Centrifugo) — نسخه ۸.۰ (نهایی)
    WebSocket نوبیتکس قیمت رو لحظه‌ای push می‌کنه.
 
 نسخه ۸.۰ — فاز ۱۶.۵ (نهایی):
-  • کانال `public:orderbook-{SYMBOL}` (هر ۱ ثانیه پیام)
-  • قیمت = `lastTradePrice` (دقیقاً همون «آخرین معامله» در پنل نوبیتکس)
-  • `/10` برای IRT (نوبیتکس ریالی می‌ده)
+  • کانال `public:orderbook-{SYMBOL}` برای Bid/Ask و عمق قابل معامله
+  • کانال `public:trades-{SYMBOL}` برای آخرین معامله با زمان واقعی معامله
+  • زمان آخرین معامله و زمان آخرین تغییر دفتر سفارش جدا نگه داشته می‌شوند
+  • `/10` برای IRT (نوبیتکس ریالی می‌دهد)
   • logging دقیق برای دیباگ
 """
 
@@ -62,6 +63,12 @@ SUBSCRIBE_ORDERBOOK_CHANNELS = [
     "public:orderbook-DOGEUSDT",
 ]
 
+# Public trades carry the exchange timestamp of each actual trade.
+SUBSCRIBE_TRADES_CHANNELS = [
+    channel.replace("public:orderbook-", "public:trades-")
+    for channel in SUBSCRIBE_ORDERBOOK_CHANNELS
+]
+
 # 🔴 کانال‌های market-stats — برای change_pct (دقیق، ولی آهسته‌تر)
 SUBSCRIBE_STATS_CHANNELS = [
     "public:market-stats-BTCIRT",
@@ -97,32 +104,48 @@ def _process_publication(channel: str, data: dict) -> None:
         if not isinstance(data, dict):
             return
 
-        # ─── کانال orderbook → قیمت ───
+        # ─── کانال public trades → آخرین معامله با زمان واقعی معامله ───
+        if channel.startswith("public:trades-"):
+            symbol = channel.replace("public:trades-", "")
+            ticker_std = _nobitex_to_standard(symbol)
+            if not ticker_std:
+                return
+            try:
+                price = float(data.get("price"))
+                trade_time_ms = float(data.get("time"))
+                if (
+                    not (price > 0 and price < float("inf"))
+                    or not (trade_time_ms > 0 and trade_time_ms < float("inf"))
+                ):
+                    return
+                observed_at = datetime.fromtimestamp(
+                    trade_time_ms / 1000.0, tz=timezone.utc
+                )
+            except (OverflowError, OSError, TypeError, ValueError):
+                return
+
+            if ticker_std.endswith("-IRT"):
+                price /= 10.0
+            _nobitex_prices[ticker_std] = price
+            _nobitex_price_observed_at[ticker_std] = observed_at
+            _nobitex_price_timestamp_sources[ticker_std] = "exchange_trade_time"
+            logger.debug(
+                f"[NobitexWS] {ticker_std} trade={price} "
+                f"at={observed_at.isoformat()}"
+            )
+            return
+
+        # ─── کانال orderbook → فقط قیمت‌های قابل معامله و spread ───
         if channel.startswith("public:orderbook-"):
             symbol = channel.replace("public:orderbook-", "")
             ticker_std = _nobitex_to_standard(symbol)
             if not ticker_std:
                 return
 
-            last_price = data.get("lastTradePrice")
-            price = None
-            if last_price is not None:
-                try:
-                    parsed_price = float(last_price)
-                    if parsed_price > 0 and parsed_price < float("inf"):
-                        price = parsed_price
-                except (TypeError, ValueError):
-                    price = None
-
-            # Nobitex `lastTradePrice` is in rial for IRT markets.
-            if price is not None and ticker_std.endswith("-IRT"):
-                price = price / 10.0
-
             best_bid = best_ask = mid = spread_pct = None
             try:
-                # The public orderbook payload contains bids/asks as [price, volume].
-                # Reuse the same normalization as REST so Nobitex's occasional
-                # bid/ask label reversal cannot corrupt side-specific exit marks.
+                # Official Nobitex semantics: bids are buys, asks are sells.
+                # A crossed or malformed book is rejected, never side-swapped.
                 from core.orderbook import normalize_orderbook
 
                 book = normalize_orderbook(ticker_std, "nobitex", data, depth=20)
@@ -132,41 +155,30 @@ def _process_publication(channel: str, data: dict) -> None:
                     best_ask = float(book["best_ask"]) / divisor
                     mid = float(book["mid"]) / divisor
                     spread_pct = float(book["spread_pct"])
-                    if not (0 < best_bid <= best_ask and mid > 0):
+                    if not (0 < best_bid < best_ask and mid > 0):
                         best_bid = best_ask = mid = spread_pct = None
             except (ArithmeticError, KeyError, TypeError, ValueError):
-                # Last trade remains available if the orderbook snapshot is malformed.
                 pass
 
-            # A book-only publication is still useful for executable marks.
-            # Do not replace a previously observed last trade with a missing one.
-            if price is None and (best_bid is None or best_ask is None):
-                return
-
-            received_at = datetime.now(timezone.utc)
-            observed_at = received_at
-            timestamp_source = "received_at"
-            raw_last_update = data.get("lastUpdate")
-            try:
-                last_update_ms = float(raw_last_update)
-                if last_update_ms > 0 and last_update_ms < float("inf"):
-                    observed_at = datetime.fromtimestamp(last_update_ms / 1000.0, tz=timezone.utc)
-                    timestamp_source = "exchange_last_update"
-            except (OverflowError, OSError, TypeError, ValueError):
-                # Older payloads may omit lastUpdate; receipt time is a fallback,
-                # not proof that the exchange book itself was freshly updated.
-                pass
-            if price is not None:
-                _nobitex_prices[ticker_std] = price
-                _nobitex_price_observed_at[ticker_std] = observed_at
-                _nobitex_price_timestamp_sources[ticker_std] = timestamp_source
-
-            if best_bid is not None and best_ask is not None:
-                _nobitex_book_observed_at[ticker_std] = observed_at
-                _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
-            else:
+            if best_bid is None or best_ask is None:
                 _nobitex_book_observed_at.pop(ticker_std, None)
                 _nobitex_book_timestamp_sources.pop(ticker_std, None)
+            else:
+                received_at = datetime.now(timezone.utc)
+                observed_at = received_at
+                timestamp_source = "received_at"
+                raw_last_update = data.get("lastUpdate")
+                try:
+                    last_update_ms = float(raw_last_update)
+                    if last_update_ms > 0 and last_update_ms < float("inf"):
+                        observed_at = datetime.fromtimestamp(
+                            last_update_ms / 1000.0, tz=timezone.utc
+                        )
+                        timestamp_source = "exchange_last_update"
+                except (OverflowError, OSError, TypeError, ValueError):
+                    pass
+                _nobitex_book_observed_at[ticker_std] = observed_at
+                _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
 
             _nobitex_best_quotes[ticker_std] = {
                 "best_bid": best_bid,
@@ -175,8 +187,7 @@ def _process_publication(channel: str, data: dict) -> None:
                 "spread_pct": spread_pct,
             }
             logger.debug(
-                f"[NobitexWS] {ticker_std} last={price if price is not None else 'unavailable'} "
-                f"bid={best_bid} ask={best_ask} (orderbook)"
+                f"[NobitexWS] {ticker_std} bid={best_bid} ask={best_ask} (orderbook)"
             )
             return
 
@@ -233,7 +244,11 @@ async def _listen_nobitex():
             )
 
             subscriptions = []
-            all_channels = SUBSCRIBE_ORDERBOOK_CHANNELS + SUBSCRIBE_STATS_CHANNELS
+            all_channels = (
+                SUBSCRIBE_ORDERBOOK_CHANNELS
+                + SUBSCRIBE_TRADES_CHANNELS
+                + SUBSCRIBE_STATS_CHANNELS
+            )
             for channel in all_channels:
                 handler = _StatsHandler(channel)
                 sub = client.new_subscription(channel, handler)
@@ -247,6 +262,7 @@ async def _listen_nobitex():
             logger.info(
                 f"[NobitexWS] subscribed to {len(subscriptions)} channels "
                 f"({len(SUBSCRIBE_ORDERBOOK_CHANNELS)} orderbook + "
+                f"{len(SUBSCRIBE_TRADES_CHANNELS)} trades + "
                 f"{len(SUBSCRIBE_STATS_CHANNELS)} market-stats)"
             )
 
