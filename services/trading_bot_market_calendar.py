@@ -127,6 +127,8 @@ def get_market_calendar_status(
     return {
         "observed_at": current.isoformat(),
         "timezone": "America/Chicago",
+        "calendar_source": "CME Globex Gold Futures (GC)",
+        "holiday_policy": "conservative_rule_based_us_exchange_holidays",
         "markets": markets,
         "quote_freshness_checked": False,
     }
