@@ -373,7 +373,15 @@ def update_paper_position(
                 )
                 final_settlement = (
                     remaining_fraction == fraction
-                    and sum((part for _, part in position.take_profits), ZERO) == ONE
+                    and _can_final_tp_settle_remaining(
+                        position.take_profits,
+                        index=index,
+                        executed_targets=executed_targets,
+                        original_quantity=position.quantity,
+                        remaining_quantity=remaining,
+                        quantity_step=quantity_step,
+                        min_notional=minimum_notional,
+                    )
                 )
                 target_quantity = min(position.quantity * fraction, remaining)
                 if final_settlement:
