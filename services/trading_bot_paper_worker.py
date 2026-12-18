@@ -391,7 +391,11 @@ def process_nobitex_quote_exits(
                     fill_price=depth.average_price,
                     fill_quantity=depth.filled_quantity,
                     reason=decision.reason,
-                    mark_price=snapshot.mid,
+                    # Mark the remaining position at its executable exit side,
+                    # not the optimistic midpoint: bid for LONG, ask for SHORT.
+                    mark_price=(
+                        snapshot.best_bid if restored.side == "long" else snapshot.best_ask
+                    ),
                     fee_rate=fee_rate,
                     exit_slippage_rate=exit_slippage,
                     reference_mid=snapshot.mid,
