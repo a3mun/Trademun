@@ -991,7 +991,11 @@ export function TradingBotPanel() {
   const [disconnecting, setDisconnecting] = useState(false);
   const [walletLoading, setWalletLoading] = useState(false);
   const walletRequestInFlight = useRef(false);
+  const walletLastRequestAt = useRef(0);
   const positionsRequestInFlight = useRef(false);
+  const positionsLastRequestAt = useRef(0);
+  const marketRequestInFlight = useRef(false);
+  const marketLastRequestAt = useRef(0);
   const [marketLoading, setMarketLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -1211,8 +1215,10 @@ export function TradingBotPanel() {
   };
 
   const loadWallets = useCallback(async () => {
-    if (!token || walletRequestInFlight.current) return;
+    const now = Date.now();
+    if (!token || walletRequestInFlight.current || now - walletLastRequestAt.current < 15_000) return;
     walletRequestInFlight.current = true;
+    walletLastRequestAt.current = now;
     setWalletLoading(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/account/wallets`, {
@@ -1234,8 +1240,10 @@ export function TradingBotPanel() {
   }, [token, authHeaders]);
 
   const loadPositions = useCallback(async () => {
-    if (!token || positionsRequestInFlight.current) return;
+    const now = Date.now();
+    if (!token || positionsRequestInFlight.current || now - positionsLastRequestAt.current < 10_000) return;
     positionsRequestInFlight.current = true;
+    positionsLastRequestAt.current = now;
     try {
       const response = await fetch(`${API_URL}/trading-bot/account/positions`, { headers: authHeaders, cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
@@ -2067,7 +2075,10 @@ export function TradingBotPanel() {
   };
 
   const loadMarginMarkets = useCallback(async () => {
-    if (!token) return;
+    const now = Date.now();
+    if (!token || marketRequestInFlight.current || now - marketLastRequestAt.current < 60_000) return;
+    marketRequestInFlight.current = true;
+    marketLastRequestAt.current = now;
     setMarketLoading(true);
     setError("");
     try {
@@ -2081,6 +2092,7 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "بررسی بازارهای تعهدی انجام نشد.");
     } finally {
+      marketRequestInFlight.current = false;
       setMarketLoading(false);
     }
   }, [token, authHeaders]);
