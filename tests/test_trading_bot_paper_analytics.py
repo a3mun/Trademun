@@ -321,3 +321,33 @@ def test_report_equity_baseline_includes_partial_realized_pnl_from_open_position
     assert report["open_equity_contribution"] == "10.5"
     assert report["period_start_equity"] == "1000.000"
     assert report["drawdown_available"] is True
+
+
+def test_report_withholds_drawdown_when_position_renewal_model_is_unverified():
+    stamp = datetime(2026, 12, 18, tzinfo=timezone.utc)
+    position = SimpleNamespace(
+        id=50,
+        status="closed",
+        side="long",
+        realized_pnl="9.727",
+        state_json=(
+            '{"renewal_fees":"0","quantity":"1","remaining_quantity":"0",'
+            '"cost_profile_snapshot":{"version":1,"renewal_fee_model":"not_modeled_time_based"}}'
+        ),
+        closed_at=stamp,
+        updated_at=stamp,
+        opened_at=stamp,
+    )
+    fills = [
+        SimpleNamespace(position_id=50, reason="entry", price="100", quantity="1", fee="0.13", slippage="0"),
+        SimpleNamespace(position_id=50, reason="take_profit", price="110", quantity="1", fee="0.143", slippage="0"),
+    ]
+    report = build_paper_performance_report(
+        [position], fills, initial_equity="1000", realized_pnl="9.727",
+        unrealized_pnl="0", current_equity="1009.727",
+    )
+    assert report["auditable_closed_trades"] == 1
+    assert report["renewal_fee_scope_complete"] is False
+    assert report["renewal_fees_detected"] is None
+    assert report["drawdown_available"] is False
+    assert report["max_drawdown_usdt"] is None
