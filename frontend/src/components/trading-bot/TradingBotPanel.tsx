@@ -2798,7 +2798,7 @@ export function TradingBotPanel() {
       <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section data-bot-section="mode-selector" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-3 shadow-[inset_2px_2px_7px_rgba(0,0,0,.18),inset_-2px_-2px_7px_rgba(255,255,255,.025)] sm:p-4">
           <h3 className="text-sm font-bold text-white">روش ورود و فعال‌سازی ربات</h3>
-          <div className="mt-3 grid grid-cols-1 gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "paper" ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات دمو</button>
             <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "main" ? "border-amber-300/40 bg-amber-300/15 text-amber-100" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات اصلی</button>
           </div>
@@ -2869,16 +2869,7 @@ export function TradingBotPanel() {
             <form onSubmit={handleConnect} className="space-y-3">
               <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
                 <p className="text-sm font-bold text-[#e2c17e]">راهنمای سریع اتصال</p>
-                <ol className="mt-2 list-decimal space-y-1 pr-4 text-xs leading-6 text-slate-300">
-                  <li>در پنل نوبیتکس وارد بخش API Key شوید و یک کلید جدید بسازید.</li>
-                  <li>برای مشاهده موجودی و موقعیت‌ها، دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید.</li>
-                  <li>برای ثبت سفارش تعهدی پس از فعال‌شدن مسیر نیمه‌خودکار، دسترسی <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> لازم است؛ فعلاً این دسترسی به‌تنهایی هیچ سفارشی از طرف ربات ارسال نمی‌کند.</li>
-                  <li>محدودیت IP در نوبیتکس اختیاری است؛ برای تست لوکال می‌توانید این قسمت را خالی بگذارید.</li>
-                  <li>برای محدودکردن دسترسی نسخه آنلاین، فقط این IP تأییدشده سرور را ثبت کنید: <bdi dir="ltr" className="rounded bg-black/20 px-1.5 py-0.5 font-mono font-bold text-emerald-200">185.128.139.24</bdi></li>
-                  <li>در تست لوکال، اگر خواستید محدودیت IP بگذارید، IP خروجی همان کامپیوتری را ثبت کنید که بک‌اند روی آن اجرا می‌شود؛ IP سرور آنلاین برای لوکال کاربرد ندارد.</li>
-                  <li>کلید عمومی و خصوصی را در کادرهای پایین وارد و اتصال را ثبت کنید.</li>
-                </ol>
-                <p className="mt-2 text-[11px] leading-5 text-slate-400">IP سرور با تست مستقل از خود سرور و کانتینر API تأیید شده است. خالی‌گذاشتن محدودیت IP به معنی محدودنکردن اتصال بر اساس IP است؛ برای امنیت بیشتر، در نسخه آنلاین IP سرور را ثبت کنید.</p>
+                <p className="mt-1 text-[11px] leading-5 text-slate-300">در نوبیتکس API Key بسازید، فقط دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید و کلیدها را وارد کنید.</p><p className="mt-1 text-[10px] leading-5 text-slate-500">IP سرور آنلاین: <bdi dir="ltr" className="font-mono text-emerald-200">185.128.139.24</bdi>؛ برای لوکال، IP خروجی همان سیستم بک‌اند را وارد کنید.</p>
               </div>
               <div>
                 <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
@@ -3061,7 +3052,7 @@ export function TradingBotPanel() {
             </div>
             <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.045] p-3">
               <p className="mb-2 text-xs font-bold text-white">سبک تحلیل Swing</p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2">
                 {([{value:"aggressive",label:"سوئینگ جسورانه",description:"فرصت‌های بیشتر با حساسیت پذیرش بالاتر"},{value:"conservative",label:"سوئینگ محتاطانه",description:"فیلتر سخت‌گیرانه‌تر و انتخاب محدودتر"}] as const).map((item) => <button key={item.value} type="button" aria-pressed={mainSettingsDraft.analysis_risk_profile === item.value} onClick={() => setMainSettingsDraft(v => v ? ({...v,analysis_risk_profile:item.value}) : v)} className={`min-h-16 rounded-lg border p-3 text-right transition-colors ${mainSettingsDraft.analysis_risk_profile === item.value ? "border-[#d6ad60]/50 bg-[#d6ad60]/15 text-[#f1d69b]" : "border-white/[0.08] bg-[#101d2a] text-slate-300 hover:border-white/20"}`}>
                   <span className="block text-xs font-bold">{item.label}</span><span className="mt-1 block text-[10px] leading-4 text-slate-400">{item.description}</span>
                 </button>)}
@@ -3634,7 +3625,7 @@ export function TradingBotPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-bold text-slate-200">برآورد هزینه معاملات دمو</h4>
-                  <p className="mt-1 text-[11px] text-slate-400">پیش‌فرض 0.13٪ برای هر سمت، مطابق تیکر بازار تتری در سطح پایه نوبیتکس است. اگر سفارش شما میکر است یا سطح کارمزدی بهتری دارید، نرخ حساب خود را وارد کنید.</p>
+                  
                 </div>
                 {paperExecutionCosts && <span className="text-[11px] text-emerald-300">ذخیره‌شده · برآورد کاربر</span>}
               </div>
@@ -3653,9 +3644,7 @@ export function TradingBotPanel() {
                     ? `تقریباً ${(Number(paperExecutionCostDraft.fee_pct) * 2 + Number(paperExecutionCostDraft.exit_slippage_pct)).toFixed(3)}٪`
                     : "—"}
                 </p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-400">
-                  این جمع، کارمزد دو سمت به‌علاوه لغزش فرضی خروج است؛ لغزش ورود و اثر اسپرد جداگانه از میانگین پرشدن دفتر سفارش شبیه‌سازی می‌شود. کارمزد تمدید روزانه در این جمع نیست و مبلغ هر Fill ممکن است متفاوت باشد.
-                </p>
+                <p className="mt-1 text-[10px] text-slate-500">برآوردی است؛ هزینه تمدید و funding در آن محاسبه نمی‌شود.</p>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="max-w-2xl text-[10px] text-slate-500">نرخ‌ها برآوردی‌اند؛ هزینه تمدید و funding در محاسبه سود دمو لحاظ نمی‌شوند.</p>
