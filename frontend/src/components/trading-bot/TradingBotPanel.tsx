@@ -3352,7 +3352,7 @@ export function TradingBotPanel() {
                 { label: "سرمایه اولیه", value: paperSession.initial_equity },
                 { label: "ارزش حساب", value: paperSession.current_equity },
                 { label: "سود/زیان تحقق‌یافته", value: paperSession.realized_pnl },
-                { label: "سود/زیان شناور", value: paperSession.unrealized_pnl },
+                { label: "سهم خالص موقعیت‌های باز", value: String(dashboardUnrealizedPnl) },
               ].map((item) => <div key={item.label} className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3"><p className="text-[11px] text-slate-400">{item.label}</p><p className={`mt-1 break-all font-mono tabular-nums text-xs font-bold ${item.label.startsWith("سود/زیان") ? pnlToneClass(item.value) : "text-white"}`} dir="ltr">{item.label.startsWith("سود/زیان") ? displayPnl(item.value, 3) : displayAmount(item.value, 3)} USDT</p></div>)}
             </div>
             <div data-bot-section="paper-session-controls" className="flex flex-wrap items-center justify-between gap-2">
