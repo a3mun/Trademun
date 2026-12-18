@@ -287,6 +287,7 @@ def close_paper_position_manually(
         exit_slippage_rate=slippage_rate,
         force_close=True,
         force_close_quantity=depth_fill.filled_quantity,
+        quantity_step=quantity_step,
     )
     saved = persist_paper_update(
         db,
