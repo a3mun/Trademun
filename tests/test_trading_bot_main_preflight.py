@@ -143,3 +143,23 @@ def test_main_preflight_rejects_exchange_payload_without_ok_status():
     })
     with pytest.raises(MainAccountPreflightError, match="main_margin_wallet_status_unknown"):
         build_main_account_preflight(**values)
+
+
+def test_main_preflight_accepts_half_step_and_matches_exact_delegation_row():
+    values = inputs(
+        leverage="2.5",
+        market={**inputs()["market"], "max_leverage": "2.5"},
+        settings={**inputs()["settings"], "max_leverage": "2.5"},
+        delegation_payload={
+            "status": "ok",
+            "limits": {"buy": [{"leverage": "2.5", "limit": "150"}], "sell": []},
+        },
+    )
+    result = build_main_account_preflight(**values)
+    assert result["requested_leverage"] == "2.5"
+    assert result["account_preflight_passed"] is True
+
+
+def test_main_preflight_rejects_quarter_step_leverage():
+    with pytest.raises(MainAccountPreflightError, match="leverage_half_step_required"):
+        build_main_account_preflight(**inputs(leverage="2.25"))
