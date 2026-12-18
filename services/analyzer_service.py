@@ -216,7 +216,7 @@ def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -
         price = float(result.get("signal_entry_price") or result.get("price") or 0)
         atr = float(result.get("atr") or 0)
         sl_tp = result.get("sl_tp") or {}
-        tp = float(sl_tp.get("tp") or 0)
+        tp = float(sl_tp.get("tp") or result.get("tp") or 0)
 
         if price <= 0 or atr <= 0 or tp <= 0:
             return fallback_min
