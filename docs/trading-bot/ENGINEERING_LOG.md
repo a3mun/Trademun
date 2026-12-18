@@ -89,7 +89,7 @@ These repositories were reviewed as references, not dependencies to import whole
 
 - New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, and dynamic symbol mapping/runtime subscription.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, and exchange-timestamp propagation are being revalidated. Latest observed run after the exchange-rule and account-specific entry changes was `50283586694`; all frontend/backend jobs were still queued at last check. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
+- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, and exchange-timestamp propagation are being revalidated. Latest observed run after account-specific 10x coverage was `50283740998`; all frontend/backend jobs were still queued at last check. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
