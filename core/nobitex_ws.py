@@ -371,9 +371,74 @@ def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
         "best_ask": quote.get("best_ask"),
         "mid": quote.get("mid"),
         "spread_pct": quote.get("spread_pct"),
-        "bids": quote.get("bids"),
-        "asks": quote.get("asks"),
+        "bids": [dict(level) for level in quote.get("bids", [])] if quote.get("bids") else None,
+        "asks": [dict(level) for level in quote.get("asks", [])] if quote.get("asks") else None,
     }
+
+
+def get_nobitex_execution_snapshot(
+    ticker: str,
+    *,
+    max_book_age_seconds: float = 5.0,
+    now: datetime | None = None,
+) -> Optional[dict]:
+    """Return a fresh executable book and independent last-trade evidence.
+
+    The book timestamp and trade timestamp are validated independently. This
+    helper is process-local and never performs a REST request or invents a
+    receive timestamp for an exchange trade.
+    """
+    if (
+        not isinstance(max_book_age_seconds, (int, float))
+        or max_book_age_seconds <= 0
+        or max_book_age_seconds > 30
+    ):
+        return None
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        return None
+    current = current.astimezone(timezone.utc)
+    snapshot = get_nobitex_price_snapshot(ticker)
+    if not isinstance(snapshot, dict):
+        return None
+    try:
+        book_at = datetime.fromisoformat(str(snapshot["book_observed_at"]).replace("Z", "+00:00"))
+        if book_at.tzinfo is None or book_at.utcoffset() is None:
+            return None
+        book_age = (current - book_at.astimezone(timezone.utc)).total_seconds()
+        bids, asks = snapshot.get("bids"), snapshot.get("asks")
+        best_bid, best_ask = float(snapshot["best_bid"]), float(snapshot["best_ask"])
+        if (
+            book_age < 0
+            or book_age > max_book_age_seconds
+            or not isinstance(bids, list)
+            or not isinstance(asks, list)
+            or not bids
+            or not asks
+            or not (0 < best_bid < best_ask)
+            or float(bids[0]["price"]) != best_bid
+            or float(asks[0]["price"]) != best_ask
+        ):
+            return None
+        trade_at_raw = snapshot.get("price_observed_at")
+        trade_at = (
+            datetime.fromisoformat(str(trade_at_raw).replace("Z", "+00:00"))
+            if trade_at_raw else None
+        )
+        trade_age = None
+        if trade_at is not None:
+            if trade_at.tzinfo is None or trade_at.utcoffset() is None:
+                return None
+            trade_age = (current - trade_at.astimezone(timezone.utc)).total_seconds()
+            if trade_age < 0:
+                return None
+        return {
+            **snapshot,
+            "book_age_seconds": book_age,
+            "trade_age_seconds": trade_age,
+        }
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
 
 
 def get_nobitex_stats(ticker: str) -> Optional[dict]:
