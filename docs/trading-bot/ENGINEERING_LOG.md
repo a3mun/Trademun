@@ -115,20 +115,19 @@ These repositories were reviewed as references, not dependencies to import whole
 
 ## Validation status on 2026-12-18
 
-- New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, dynamic symbol mapping/runtime subscription, options-based minimum/precision rules, exchange timestamp propagation, account-specific delegation limits, 10x-to-5x per-market leverage capping, and risk-preview parity with actual entry leverage.
+- New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, dynamic symbol mapping/runtime subscription, optional generic options minimum references, USDT amount precision, exchange timestamp propagation, account-specific delegation limits, 10x-to-5x per-market leverage capping, risk-preview parity, sub-11-USDT paper margin entry, and legacy position snapshots that must not enforce an unverified generic minimum.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, exchange-timestamp propagation, precision-aware margin exits, partial-vs-final settlement minimums, and signal-entry drift guard are being revalidated. Latest observed PR head is `7b0e9169185ee8abd919b34e20ff552bedbc5a20`; all current workflow jobs are still queued. A missing market-rules import in the entry service was found and restored. CI is not green yet. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
+- Latest branch head for this policy change is `e5a459dca18d5f85debdb12938cec11af9270bcb`. All 18 PR checks observed for this head were queued at the last poll; CI is not green and the new tests have not yet been verified. Do not describe the latest changes as passing until the relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
 
-1. Confirm CI for dynamic WebSocket subscriptions, quote-exit integration, and the new amount-step exit tests; fix failures before treating the path as validated.
-2. Add end-to-end scheduler tests proving active symbols from multiple users/sessions are subscribed and that reconnect restores the dynamic set.
-3. Reconcile all price-unit boundaries: WebSocket, REST order book, candles, signals, paper entry/exit, wallet valuation, and UI display. Add factor-of-10 regression tests for IRT.
-4. Confirm the user's reported 10-cent transaction path (new entry vs partial close vs final residual settlement; total notional vs token quantity) before changing the documented USDT minimum rule.
+1. Confirm CI for dynamic WebSocket subscriptions, quote-exit integration, amount-step handling, and the new small-notional paper-entry/legacy-snapshot tests; fix failures before treating the path as validated.
+2. Add end-to-end scheduler tests proving active USDT margin symbols from multiple users/sessions are subscribed and that reconnect restores the dynamic set.
+3. Verify the user's sub-1-USDT example by distinguishing margin collateral from total position notional; do not infer exchange acceptance from the paper simulator.
 4. Verify the paper UI displays account-specific market caps consistently with the authenticated API response, and keep the 5x/10x regression cases in CI.
-5. Review entry execution for order-book freshness, min notional, precision/step size, depth, and conservative sizing.
-6. Reconcile fee, slippage, realized/unrealized PnL, and session aggregates from persisted fills. Keep funding-model limitations visible.
+5. Review USDT entry execution for order-book freshness, amount precision/step size, depth, delegation capacity, collateral and conservative sizing. Keep the generic `minOrders.usdt` reference non-enforcing unless a margin-specific numeric rule is verified.
+6. Reconcile fee, slippage, realized/unrealized PnL, and session aggregates from persisted fills. Keep renewal-fee and funding-model limitations visible.
 7. Finish the beginner-facing paper UI and admin monitoring only after backend data contracts and CI are stable.
 
 ## Operating rule
