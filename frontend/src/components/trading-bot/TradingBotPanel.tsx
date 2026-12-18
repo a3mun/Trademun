@@ -1008,7 +1008,6 @@ export function TradingBotPanel() {
     : Number(mainSettingsDraft.max_margin_per_trade_usdt)) : NaN;
 
   const mainAggregateRiskPct = mainSettingsDraft ? Number(mainSettingsDraft.risk_per_trade_pct) * Number(mainSettingsDraft.max_concurrent_positions) : NaN;
-  const paperAggregateRiskPct = paperRiskDraft.risk_per_trade_pct.trim() !== "" && paperRiskDraft.max_concurrent_positions !== "" ? Number(paperRiskDraft.risk_per_trade_pct) * Number(paperRiskDraft.max_concurrent_positions) : Number.NaN;
 
   const paperRiskDraftDirty = !paperRiskSettingsPersisted || !paperRiskSettings
     || paperRiskDraft.risk_profile !== paperRiskSettings.risk_profile
@@ -1045,7 +1044,6 @@ export function TradingBotPanel() {
   const paperSessionId = paperSession?.id ?? null;
   const paperSessionActive = paperSession?.status === "active";
 
-  const hasConnectedNobitexAccount = connection?.connected === true;
 
   const loadMainSettings = useCallback(async () => {
     if (!token) return;
@@ -2454,7 +2452,7 @@ export function TradingBotPanel() {
         </div>
       )}
 
-      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="sticky top-[4.25rem] z-40 -mx-1 grid grid-cols-3 gap-1 rounded-xl border border-[#d6ad60]/15 bg-[#06121b] p-1.5 shadow-[0_8px_22px_rgba(0,0,0,.3)] sm:mx-0 sm:grid-cols-6 sm:gap-2">
+      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="sticky top-[4.25rem] z-40 -mx-1 grid grid-cols-3 gap-1.5 rounded-xl border border-white/[0.08] bg-[#0b1822] p-1.5 shadow-[0_8px_22px_rgba(0,0,0,.24)] sm:mx-0 sm:grid-cols-6 sm:gap-2">
         {([
           { id: "dashboard", label: "وضعیت ربات", icon: Wallet },
           { id: "settings", label: "تنظیمات ربات", icon: Settings2 },
@@ -2465,15 +2463,15 @@ export function TradingBotPanel() {
         ] as const).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => { if (tab.id === "settings") setSettingsSubtab("general"); setActiveBotView(tab.id); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
-              <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{tab.label}</span>
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => { if (tab.id === "settings") setSettingsSubtab("general"); setActiveBotView(tab.id); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
+              <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
         })}
       </div>
       {activeBotView === "dashboard" && (
         <div data-bot-section="dashboard-overview" className="space-y-3">
-        <section data-bot-section="demo-summary" className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4" aria-labelledby="bot-recent-demo-title">
+        <section data-bot-section="demo-summary" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-4 sm:p-5" aria-labelledby="bot-recent-demo-title">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">خلاصه معاملات دمو</h3>
@@ -2521,7 +2519,7 @@ export function TradingBotPanel() {
             </div>
           )}
         </section>
-        <section data-bot-section="dashboard-activity" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-4" aria-labelledby="bot-dashboard-activity-title">
+        <section data-bot-section="dashboard-activity" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-4 sm:p-5" aria-labelledby="bot-dashboard-activity-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 id="bot-dashboard-activity-title" className="text-sm font-bold text-white">نوع حساب و فعالیت ربات</h3>
@@ -2550,7 +2548,7 @@ export function TradingBotPanel() {
             </div>
             <p className="mt-2 text-[10px] leading-5 text-slate-500">حساب اصلی فقط برای مشاهده موجودی و موقعیت‌ها فعال است؛ سفارش واقعی تا تکمیل و آزمون کنترل‌های ایمنی غیرفعال می‌ماند.</p>
           </>}
-        </section><section data-bot-section="main-summary" className="rounded-2xl border border-white/[0.08] bg-[#08151f] p-3" aria-labelledby="bot-recent-main-title">
+        </section><section data-bot-section="main-summary" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-4 sm:p-5" aria-labelledby="bot-recent-main-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h3 id="bot-recent-main-title" className="text-sm font-bold text-white">خلاصه معاملات اصلی</h3>
@@ -2572,7 +2570,7 @@ export function TradingBotPanel() {
 
         </section>
         
-        <section data-bot-section="wallet-details" className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5">
+        <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
           {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-3 gap-2">
             {([
