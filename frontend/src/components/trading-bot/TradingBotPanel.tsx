@@ -2812,12 +2812,12 @@ export function TradingBotPanel() {
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0b1822] p-3" aria-live="polite">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-white">وضعیت ربات · اجازه ورود موقعیت‌های جدید</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی در این نسخه قفل است؛ این کلید سفارش واقعی را فعال نمی‌کند." : !paperSession || paperSession.status !== "active" ? "برای تغییر وضعیت، ابتدا حساب دمو را ایجاد و فعال کنید." : paperDailyRisk?.paper_kill_switch_active ? "خاموش است؛ ورود جدید متوقف شده و مدیریت موقعیت‌های باز ادامه دارد." : "روشن است؛ ورود دستی طبق محدودیت‌های ریسک امکان‌پذیر است. ورود خودکار همچنان تنظیم جداگانه‌ای دارد."}</p>
+                <p className="text-xs font-bold text-white">وضعیت ربات · ورود موقعیت‌های جدید</p>
+                <p className="mt-1 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی در این نسخه قفل است؛ این کلید سفارش واقعی را فعال نمی‌کند." : !paperSession || paperSession.status !== "active" ? "برای تغییر وضعیت، ابتدا حساب دمو را ایجاد و فعال کنید." : paperDailyRisk?.paper_kill_switch_active ? "خاموش است؛ ورود جدید متوقف شده و مدیریت موقعیت‌های باز ادامه دارد." : "روشن است؛ ورودهای جدید طبق روش انتخاب‌شده (دستی یا خودکار) و محدودیت‌های ریسک انجام می‌شوند."}</p>
               </div>
               <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(paperDailyRisk?.paper_kill_switch_active !== true)} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving || !paperDailyRisk} className={`h-10 min-w-28 shrink-0 text-xs font-bold ${activeAccountMode === "paper" && paperSession?.status === "active" && !paperDailyRisk?.paper_kill_switch_active ? "border-emerald-500/30 bg-emerald-600 text-white hover:bg-emerald-700" : "border-white/10 text-slate-200"}`}>
                 {paperKillSwitchSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {activeAccountMode === "main" ? "غیرفعال" : !paperSession || paperSession.status !== "active" ? "حساب دمو لازم است" : paperDailyRisk?.paper_kill_switch_active ? "روشن‌کردن ورودها" : "خاموش‌کردن ورودها"}
+                {activeAccountMode === "main" ? "غیرفعال" : !paperSession || paperSession.status !== "active" ? "حساب دمو لازم است" : paperDailyRisk?.paper_kill_switch_active ? "روشن‌کردن ربات" : "خاموش‌کردن ربات"}
               </Button>
             </div>
           </div>
