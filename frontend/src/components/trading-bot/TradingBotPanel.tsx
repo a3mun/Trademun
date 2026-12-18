@@ -2731,6 +2731,7 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="setup-guide"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="session-setup"] { display: none !important; }
 
+        [data-trading-bot="true"]:not([data-bot-view="settings"]) [data-bot-section="setup-cards"] { display: none !important; }
         /* Active account configuration is selected by account mode, not shown together. */
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="main-settings"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="paper-engine"],
@@ -2793,7 +2794,7 @@ export function TradingBotPanel() {
         </section>
       )}
       <div className="grid grid-cols-1 items-start gap-2">
-        <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
+        <div data-bot-section="setup-cards" className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
         <section data-bot-section="mode-selector" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-3 shadow-[inset_2px_2px_7px_rgba(0,0,0,.18),inset_-2px_-2px_7px_rgba(255,255,255,.025)] sm:p-4">
           <h3 className="text-sm font-bold text-white">روش ورود و فعال‌سازی ربات</h3>
           <div className="mt-3 grid grid-cols-2 gap-2">
