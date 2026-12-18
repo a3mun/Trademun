@@ -22,6 +22,24 @@ def _stamp(row: Any):
     return getattr(row, "closed_at", None) or getattr(row, "updated_at", None) or getattr(row, "opened_at", None)
 
 
+def _strict_decimal(value: Any) -> Decimal | None:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return number if number.is_finite() else None
+
+
+def _sum_fill_costs(rows: list[Any], field: str) -> Decimal | None:
+    total = Decimal("0")
+    for row in rows:
+        value = _strict_decimal(getattr(row, field, None))
+        if value is None or value < 0:
+            return None
+        total += value
+    return total
+
+
 def build_paper_performance_report(
     positions: Iterable[Any],
     fills: Iterable[Any],
@@ -155,14 +173,18 @@ def build_paper_performance_report(
     # The period baseline must use the same reconstructed PnL scope as
     # the curve. Stored realized PnL may include renewal charges or legacy
     # adjustments and must not be mixed into this calculation.
+    current_equity_value = _strict_decimal(current_equity)
+    unrealized_equity_value = _strict_decimal(unrealized_pnl)
     period_start_equity = (
-        _decimal(current_equity) - net_closed - _decimal(unrealized_pnl)
+        current_equity_value - net_closed - unrealized_equity_value
+        if current_equity_value is not None and unrealized_equity_value is not None
+        else None
     )
     sample_complete = len(rows) < 5000 and len(fill_rows) < 20000
     drawdown_available = (
         unresolved_count == 0 and sample_complete and renewal_scope_complete
-        and renewal_fees_total == 0 and period_start_equity.is_finite()
-        and period_start_equity > 0
+        and renewal_fees_total == 0 and period_start_equity is not None
+        and period_start_equity.is_finite() and period_start_equity > 0
     )
     max_drawdown = Decimal("0") if drawdown_available else None
     max_drawdown_pct = Decimal("0") if drawdown_available else None
@@ -177,8 +199,8 @@ def build_paper_performance_report(
             if peak > 0:
                 max_drawdown_pct = max(max_drawdown_pct, drawdown / peak * Decimal("100"))
 
-    fees = sum((_decimal(getattr(row, "fee", "0")) for row in fill_rows), Decimal("0"))
-    slippage = sum((_decimal(getattr(row, "slippage", "0")) for row in fill_rows), Decimal("0"))
+    fees = _sum_fill_costs(fill_rows, "fee")
+    slippage = _sum_fill_costs(fill_rows, "slippage")
     trade_count = len(pnls)
     return {
         "scope": "paper_trading_only",
@@ -207,15 +229,16 @@ def build_paper_performance_report(
         "realized_pnl": str(net_closed),
         "realized_pnl_scope": "reconstructed_simulated_fills_excluding_renewal",
         "unrealized_pnl": str(_decimal(unrealized_pnl)),
-        "simulated_fill_fees": str(fees),
-        "simulated_fill_slippage": str(slippage),
+        "simulated_fill_fees": str(fees) if fees is not None else None,
+        "simulated_fill_slippage": str(slippage) if slippage is not None else None,
         "sample_complete": sample_complete,
         "caveats": [
             "Closed-trade wins, losses, expectancy and profit factor use reconstructed simulated fills and exclude renewal fees.",
             "Closed positions without complete fills or with a mismatch against stored PnL (after renewal normalization) are excluded from win/loss metrics.",
             "Metrics describe persisted paper positions only.",
             "Drawdown is calculated only when every closed position has complete fills and the sample is not truncated; it is not an intratrade equity curve.",
-            "When closed-trade fills are incomplete, the sample is truncated, or renewal charges are present or unknown, drawdown is withheld instead of mixing accounting scopes.",
+            "When closed-trade fills are incomplete, the sample is truncated, renewal charges are present or unknown, or equity inputs are invalid, drawdown is withheld instead of mixing accounting scopes.",
+            "Fee and slippage totals are hidden if any fill cost is invalid or missing."
             "Profit factor is unavailable until at least one losing closed trade exists.",
             "Paper results are not verified signal statistics or real trading performance.",
         ],
