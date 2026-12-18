@@ -121,6 +121,11 @@ type PaperPositionRow = {
   entry_fee_verified?: string | null;
   fill_fees_verified?: string | null;
   fill_slippage_simulated?: string | null;
+  gross_pnl_recomputed_from_fills?: string | null;
+  net_pnl_recomputed_from_fills_excluding_renewal?: string | null;
+  reconciliation_delta_vs_stored_realized_pnl?: string | null;
+  reconciliation_status?: "matched" | "mismatch" | "insufficient_fill_data" | string;
+  fill_data_complete?: boolean;
   fill_count?: number;
   entry_mode?: "manual" | "automatic" | null;
   close_reason?: "take_profit" | "stop_loss" | "manual_close" | "expired" | null;
@@ -3543,7 +3548,7 @@ export function TradingBotPanel() {
                                 <p className="text-slate-500">اهرم: <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
                                 <p className="text-slate-500">حجم بسته: <b className="font-mono text-slate-200" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</b></p>
                                 <p className="text-slate-500">حجم باقی‌مانده: <b className="font-mono text-slate-200" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</b></p>
-                                <p className="text-slate-500">کارمزد شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "0"} USDT</b></p>
+                                <p className="text-slate-500">کارمزد Fill شبیه‌سازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "0"} USDT</b></p>
                                 <p className="text-slate-500">لغزش شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"} USDT</b></p>
                                 <p className="text-slate-500">کارمزد هر سمت: <b className="font-mono text-slate-200" dir="ltr">{item.paper_fee_rate ? displayAmount(String(Number(item.paper_fee_rate) * 100), 3) + "%" : "—"}</b></p>
                                 <p className="text-slate-500">لغزش خروج: <b className="font-mono text-slate-200" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</b></p>
@@ -3557,7 +3562,7 @@ export function TradingBotPanel() {
                         );
                       })}
                     </div>
-                    <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان این سوابق بر اساس Fillهای شبیه‌سازی‌شده و کارمزد و لغزش ثبت‌شده محاسبه شده است؛ هزینه تمدید تعهدی در این اعداد کسر نشده و این ارقام سود خالص کامل یا هزینه تأییدشده نوبیتکس نیستند. تعداد دوره‌های ۸ساعته فقط مدت نگهداری را نشان می‌دهد.</div>
+                    <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با محاسبه مستقل از Fillها مقایسه می‌شود. «تطبیق شد» یعنی اختلاف در حد دقت محاسبات است؛ «اختلاف دارد» نیازمند بررسی است و «داده ناکافی» یعنی بازسازی قابل اتکا نیست. هزینه تمدید تعهدی در این اعداد کسر نشده است و این ارقام رسید کارمزد واقعی نوبیتکس نیستند.</div>
                     <div className="block overflow-x-auto rounded-lg border border-white/[0.07]">
                       <table className="w-full min-w-[1900px] table-auto border-collapse text-right text-[11px]">
                         <thead className="bg-[#0b1823] text-slate-400">
@@ -3567,8 +3572,8 @@ export function TradingBotPanel() {
                               ["duration_hours", "مدت معامله (ساعت)"], ["renewal_periods_elapsed", "دوره‌های ۸ساعته (بدون کسر تمدید)"],
                               ["closed_at", "تاریخ و زمان خروج"], ["side", "جهت"], ["entry_price", "قیمت ورود"],
                               ["exit_price", "میانگین قیمت خروج"], ["leverage", "اهرم"],
-                              ["net_equity_pnl", "سود/زیان شبیه‌سازی‌شده (بدون تمدید)"], ["closed_quantity", "حجم بسته"],
-                              ["remaining_quantity", "حجم باقی‌مانده"], ["fill_fees_verified", "کارمزد شبیه‌سازی‌شده"], ["fill_slippage_simulated", "لغزش شبیه‌سازی‌شده"],
+                              ["net_equity_pnl", "سود/زیان ثبت‌شده"], ["gross_pnl_recomputed_from_fills", "سود ناخالص بازسازی‌شده"], ["net_pnl_recomputed_from_fills_excluding_renewal", "سود خالص بازسازی‌شده"], ["reconciliation_status", "تطبیق محاسبات"], ["reconciliation_delta_vs_stored_realized_pnl", "اختلاف محاسبات"], ["closed_quantity", "حجم بسته"],
+                              ["remaining_quantity", "حجم باقی‌مانده"], ["fill_fees_verified", "کارمزد Fill شبیه‌سازی‌شده"], ["fill_slippage_simulated", "لغزش شبیه‌سازی‌شده"],
                               ["paper_fee_rate", "کارمزد هر سمت"], ["paper_exit_slippage_rate", "لغزش خروج"],
                               ["stop_loss", "حد ضرر"], ["take_profits", "اهداف سود"],
                               ["close_reason", "دلیل بسته‌شدن"], ["entry_mode", "نوع ورود"],
@@ -3605,6 +3610,12 @@ export function TradingBotPanel() {
                                   <span className={pnlToneClass(item.net_equity_pnl)} dir="ltr">{displayPnl(item.net_equity_pnl, 4)} USDT</span>
                                   <span className="mr-1 text-slate-500" dir="ltr">{pnlPct === null ? "—" : `${displayAmount(String(pnlPct), 2)}%`}</span>
                                 </td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.gross_pnl_recomputed_from_fills == null ? "—" : displayPnl(item.gross_pnl_recomputed_from_fills, 5)}</td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal == null ? "—" : displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 5)}</td>
+                                <td className="whitespace-nowrap px-3 py-3">
+                                  <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-rose-300" : "text-amber-300"}>{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف دارد" : "داده ناکافی"}</span>
+                                </td>
+                                <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.reconciliation_delta_vs_stored_realized_pnl == null ? "—" : displayPnl(item.reconciliation_delta_vs_stored_realized_pnl, 6)}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</td>
                                 <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.fill_fees_verified ? displayAmount(item.fill_fees_verified, 6) : "0"}</td>
