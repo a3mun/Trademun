@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timezone
+import json
 from typing import Any, Iterable
 
 from sqlmodel import Session, select
@@ -55,13 +56,26 @@ def _outcome(row: Any) -> str:
     return "unclassified"
 
 
+def _has_verified_entry_basis(row: Any) -> bool:
+    ticker = str(getattr(row, "ticker", "") or "")
+    source = str(getattr(row, "source", "") or "").lower()
+    is_tsetmc = source == "tsetmc" or any(not char.isascii() for char in ticker)
+    if not is_tsetmc:
+        return True
+    try:
+        metadata = json.loads(getattr(row, "execution_cost_json", None) or "{}")
+        return isinstance(metadata, dict) and metadata.get("entry_price_basis") == "analysis_reference"
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return False
+
+
 def _realized_net_result(row: Any) -> tuple[float, float, str, int] | None:
     """Estimate net R from signal levels and the recorded modeled round-trip cost.
 
     This is not a fill-based realized result. The stored legacy fee_pct can
     include modeled spread/slippage when order-book cost data was available.
     """
-    if _outcome(row) not in {"win", "loss"}:
+    if _outcome(row) not in {"win", "loss"} or not _has_verified_entry_basis(row):
         return None
     try:
         entry = float(getattr(row, "price", 0) or 0)
@@ -253,6 +267,7 @@ def build_signal_report(
             "source": "signals_log",
             "scope": "latest_closed_signals",
             "return_metric_scope": "modeled_round_trip_cost_adjusted_signal_estimate_not_exchange_fills",
+            "legacy_entry_basis_unverified": unverified_entry_basis_count,
             "note": (
                 "Signal verification statistics only; not backtest results or live bot PnL. "
                 "Expired outcomes are excluded from resolved-only win-rate and realized net-R metrics, "
@@ -263,6 +278,7 @@ def build_signal_report(
                 "round-trip exchange-fee assumption. It is not an exchange fill or realized bot PnL. "
                 "Rows missing any required value are excluded from expectancy, profit factor "
                 "and drawdown. Margin renewal, pool share and funding are not included. "
+                "Legacy TSETMC rows without a stored analysis-entry reference are excluded from net-R metrics.",
                 "Profit factor is unavailable when no losing sample exists."
             ),
         },
