@@ -363,16 +363,20 @@ def process_nobitex_quote_exits(
                     }
 
                 market_rules = cost_snapshot.get("market_rules")
-                quantity_step = None
+                # Margin position settlement has its own documented 10-decimal
+                # precision; do not reuse spot amountPrecisions here.
+                quantity_step = Decimal("0.0000000001")
                 if market_rules is not None:
                     if not isinstance(market_rules, dict):
                         raise PaperWorkerError("position_market_rules_invalid")
                     try:
-                        quantity_step = Decimal(str(market_rules["amount_step"]))
-                    except (KeyError, TypeError, ValueError, InvalidOperation):
-                        raise PaperWorkerError("position_market_amount_step_invalid") from None
+                        quantity_step = Decimal(str(
+                            market_rules.get("close_amount_step", "0.0000000001")
+                        ))
+                    except (TypeError, ValueError, InvalidOperation):
+                        raise PaperWorkerError("position_market_close_amount_step_invalid") from None
                     if not quantity_step.is_finite() or quantity_step <= 0:
-                        raise PaperWorkerError("position_market_amount_step_invalid")
+                        raise PaperWorkerError("position_market_close_amount_step_invalid")
 
                 decision = evaluate_nobitex_quote_exit(
                     snapshot,
@@ -763,16 +767,19 @@ def process_open_paper_positions(
                             "source": "legacy_session_settings_fallback",
                         }
                     market_rules = cost_snapshot.get("market_rules")
-                    quantity_step = None
+                    # Margin settlement precision is independent from spot amountPrecisions.
+                    quantity_step = Decimal("0.0000000001")
                     if market_rules is not None:
                         if not isinstance(market_rules, dict):
                             raise PaperWorkerError("position_market_rules_invalid")
                         try:
-                            quantity_step = Decimal(str(market_rules["amount_step"]))
-                        except (KeyError, TypeError, ValueError, InvalidOperation):
-                            raise PaperWorkerError("position_market_amount_step_invalid") from None
+                            quantity_step = Decimal(str(
+                                market_rules.get("close_amount_step", "0.0000000001")
+                            ))
+                        except (TypeError, ValueError, InvalidOperation):
+                            raise PaperWorkerError("position_market_close_amount_step_invalid") from None
                         if not quantity_step.is_finite() or quantity_step <= 0:
-                            raise PaperWorkerError("position_market_amount_step_invalid")
+                            raise PaperWorkerError("position_market_close_amount_step_invalid")
                     expires_at = row.opened_at.astimezone(timezone.utc) + timedelta(days=30)
                     expired = candle_closed_at >= expires_at
                     update = update_paper_position(
