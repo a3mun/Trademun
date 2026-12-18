@@ -29,7 +29,7 @@ def isolate_quote_cache():
 
 def test_nobitex_quote_uses_fresh_websocket_last_trade():
     now = datetime.now(timezone.utc)
-    snapshot = {"price": 100.5, "observed_at": now.isoformat()}
+    snapshot = {"price": 100.5, "observed_at": now.isoformat(), "timestamp_source": "exchange_last_update"}
     with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
         "core.nobitex_ws.get_nobitex_stats", return_value={"dayChange": "1.2"}
     ), patch("services.data_service.fetch_quote_by_source") as rest:
@@ -44,7 +44,7 @@ def test_nobitex_quote_uses_fresh_websocket_last_trade():
 
 def test_nobitex_quote_rejects_stale_websocket_and_uses_rest():
     stale = datetime.now(timezone.utc) - timedelta(seconds=6)
-    snapshot = {"price": 100.5, "observed_at": stale.isoformat()}
+    snapshot = {"price": 100.5, "observed_at": stale.isoformat(), "timestamp_source": "exchange_last_update"}
     rest_quote = {"ticker": "BTC-USD", "price": 101.0, "source": "nobitex"}
     with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
         "core.nobitex_ws.get_nobitex_stats", return_value={}
@@ -57,7 +57,7 @@ def test_nobitex_quote_rejects_stale_websocket_and_uses_rest():
 
 def test_nobitex_quote_rejects_future_websocket_timestamp_and_uses_rest():
     future = datetime.now(timezone.utc) + timedelta(seconds=2)
-    snapshot = {"price": 100.5, "observed_at": future.isoformat()}
+    snapshot = {"price": 100.5, "observed_at": future.isoformat(), "timestamp_source": "exchange_last_update"}
     rest_quote = {"ticker": "BTC-USD", "price": 101.0, "source": "nobitex"}
     with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
         "core.nobitex_ws.get_nobitex_stats", return_value={}
