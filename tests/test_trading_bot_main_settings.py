@@ -93,7 +93,7 @@ def test_main_risk_can_exceed_two_percent_when_daily_risk_budget_allows_it():
 
 
 def test_account_limits_are_uniform_for_all_roles():
-    payload = {**BASE, "max_concurrent_positions": 5, "max_daily_trades": 10, "max_daily_loss_pct": "5", "max_leverage": 10}
+    payload = {**BASE, "max_concurrent_positions": 5, "max_daily_trades": 10, "max_daily_loss_pct": "5", "max_leverage": 10, "risk_profile": "high_leverage", "risk_acknowledged": True}
     regular = normalize(payload, admin=False)
     admin = normalize(payload, admin=True)
     assert regular["max_concurrent_positions"] == admin["max_concurrent_positions"] == 5
