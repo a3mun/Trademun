@@ -3589,29 +3589,42 @@ def get_paper_performance_report(
     ).all()
     period_open_equity_contribution = Decimal("0")
     period_open_equity_complete = True
+    period_open_unrealized_pnl = Decimal("0")
+    period_open_unrealized_complete = True
     for position in positions:
         if position.status != "open":
             continue
         try:
-            # net_equity_pnl includes partial realized PnL plus the remaining
-            # unrealized amount after entry/exit cost estimates. Gross
-            # unrealized_pnl alone is not an account-equity contribution.
-            value = Decimal(str(position.net_equity_pnl))
-            if not value.is_finite():
+            # net_equity_pnl includes partial realized PnL plus remaining net
+            # unrealized PnL after estimated exit costs. This is the position's
+            # contribution to account equity, not the unrealized-PnL field.
+            net_equity_value = Decimal(str(position.net_equity_pnl))
+            if not net_equity_value.is_finite():
                 raise InvalidOperation
-            period_open_equity_contribution += value
+            period_open_equity_contribution += net_equity_value
         except (InvalidOperation, TypeError, ValueError):
             period_open_equity_complete = False
+        try:
+            # Keep the displayed unrealized figure separate from the net
+            # account-equity contribution and from already-realized partial PnL.
+            unrealized_value = Decimal(str(position.unrealized_pnl))
+            if not unrealized_value.is_finite():
+                raise InvalidOperation
+            period_open_unrealized_pnl += unrealized_value
+        except (InvalidOperation, TypeError, ValueError):
+            period_open_unrealized_complete = False
     if not period_open_equity_complete:
         # Keep the report available, but make drawdown unavailable rather than
         # silently replacing a corrupt open-position value with zero.
         period_open_equity_contribution = None
+    if not period_open_unrealized_complete:
+        period_open_unrealized_pnl = None
     report = build_paper_performance_report(
         positions,
         fills,
         initial_equity=owner_session.initial_equity,
         realized_pnl=owner_session.realized_pnl,
-        unrealized_pnl=period_open_equity_contribution,
+        unrealized_pnl=period_open_unrealized_pnl,
         current_equity=owner_session.current_equity,
         open_equity_contribution=period_open_equity_contribution,
         period_days=30,
