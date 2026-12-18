@@ -3561,6 +3561,7 @@ def get_paper_performance_report(
             TradingBotPaperPosition.user_id == user.id,
             TradingBotPaperPosition.session_id == session_id,
             or_(
+                TradingBotPaperPosition.status == "open",
                 TradingBotPaperPosition.opened_at >= report_start,
                 TradingBotPaperPosition.closed_at >= report_start,
             ),
@@ -3572,6 +3573,7 @@ def get_paper_performance_report(
         TradingBotPaperPosition.user_id == user.id,
         TradingBotPaperPosition.session_id == session_id,
         or_(
+            TradingBotPaperPosition.status == "open",
             TradingBotPaperPosition.opened_at >= report_start,
             TradingBotPaperPosition.closed_at >= report_start,
         ),
