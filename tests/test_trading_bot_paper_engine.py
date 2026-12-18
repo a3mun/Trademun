@@ -94,8 +94,8 @@ def test_adverse_slippage_is_applied_to_entry_and_stop_market_exit():
 @pytest.mark.parametrize(
     ("side", "high", "low", "target"),
     [
-        ("long", "111", "99", "110"),
-        ("short", "101", "89", "90"),
+        ("long", "111", "99", "105"),
+        ("short", "101", "89", "95"),
     ],
 )
 def test_take_profit_limit_fill_is_never_worse_than_target(
