@@ -2387,10 +2387,16 @@ export function TradingBotPanel() {
   const mainPnlCoverageNote = !positionsLoaded || positionsLoadError
     ? "داده موقعیت‌های حساب هنوز دریافت نشده است"
     : mainPositionPnlRows.length
-      ? `${displayAmount(String((mainPositionPnlRows.length / Math.max(1, sortedMainPositions.length)) * 100), 1)}٪ از ${mainPositionPnlRows.length} موقعیت دارای داده سود/زیان صرافی`
+      ? `${mainPositionPnlRows.length} از ${sortedMainPositions.length} موقعیت دارای داده سود/زیان صرافی`
       : sortedMainPositions.length
         ? "سود/زیان موقعیت‌ها از صرافی دریافت نشده است"
         : "موقعیت بازی برای ارزیابی وجود ندارد";
+  const mainProfitShareNote = mainPositionPnlRows.length
+    ? `${displayAmount(String((mainProfitablePositionCount / mainPositionPnlRows.length) * 100), 1)}٪ از موقعیت‌های دارای داده`
+    : mainPnlCoverageNote;
+  const mainLossShareNote = mainPositionPnlRows.length
+    ? `${displayAmount(String((mainLosingPositionCount / mainPositionPnlRows.length) * 100), 1)}٪ از موقعیت‌های دارای داده`
+    : mainPnlCoverageNote;
   const dashboardMetrics = activeAccountMode === "paper"
     ? [
         {
@@ -2433,14 +2439,14 @@ export function TradingBotPanel() {
         {
           label: "موقعیت‌های در سود",
           value: positionsLoaded && !positionsLoadError && (mainPositionPnlRows.length > 0 || sortedMainPositions.length === 0) ? String(mainProfitablePositionCount) : "—",
-          note: mainPnlCoverageNote,
+          note: mainProfitShareNote,
           tone: "text-emerald-300",
           unit: "",
         },
         {
           label: "موقعیت‌های در زیان",
           value: positionsLoaded && !positionsLoadError && (mainPositionPnlRows.length > 0 || sortedMainPositions.length === 0) ? String(mainLosingPositionCount) : "—",
-          note: mainPnlCoverageNote,
+          note: mainLossShareNote,
           tone: "text-rose-300",
           unit: "",
         },
