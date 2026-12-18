@@ -107,7 +107,7 @@ def validate_paper_risk_settings(
     risk_acknowledged = settings.get("risk_acknowledged", False)
     if not isinstance(risk_disclaimer_accepted, bool) or not isinstance(risk_acknowledged, bool):
         raise PaperRiskError("invalid_risk_acknowledgement")
-    if leverage != leverage.to_integral_value() or not min_lev <= leverage <= max_lev or leverage > MAX_PRODUCT_LEVERAGE:
+    if leverage * Decimal("2") != (leverage * Decimal("2")).to_integral_value() or not min_lev <= leverage <= max_lev or leverage > MAX_PRODUCT_LEVERAGE:
         raise PaperRiskError("leverage_outside_risk_profile")
     if require_risk_acknowledgement and leverage > Decimal("5") and (profile != "high_leverage" or risk_acknowledged is not True):
         raise PaperRiskError("high_leverage_acknowledgement_required")
@@ -125,7 +125,7 @@ def validate_paper_risk_settings(
         "max_daily_loss_pct": format(daily_loss_pct, "f"),
         "max_concurrent_positions": concurrent,
         "max_daily_trades": daily_trades,
-        "max_leverage": int(leverage),
+        "max_leverage": float(leverage),
         "risk_acknowledged": risk_acknowledged,
         "risk_disclaimer_accepted": risk_disclaimer_accepted,
         "move_stop_to_breakeven_after_tp1": move_stop_to_breakeven,
@@ -171,8 +171,8 @@ def calculate_paper_position_size(
         raise PaperRiskError("invalid_side")
     if (direction == "long" and not stop < entry) or (direction == "short" and not stop > entry):
         raise PaperRiskError("stop_loss_geometry_invalid")
-    if lev != lev.to_integral_value():
-        raise PaperRiskError("invalid_leverage")
+    if lev * Decimal("2") != (lev * Decimal("2")).to_integral_value():
+        raise PaperRiskError("invalid_leverage_half_step")
     if lev > Decimal(policy["max_leverage"]):
         raise PaperRiskError("requested_leverage_exceeds_user_limit")
 
@@ -222,7 +222,7 @@ def calculate_paper_position_size(
         "side": direction,
         "entry_price": format(entry, "f"),
         "stop_loss": format(stop, "f"),
-        "leverage": int(lev),
+        "leverage": float(lev),
         "risk_budget_usdt": format(risk_budget, "f"),
         "notional_usdt": format(notional, "f"),
         "margin_required_usdt": format(margin_required, "f"),
