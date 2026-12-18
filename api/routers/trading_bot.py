@@ -2787,7 +2787,7 @@ def get_paper_opportunities(
         session_id=active_session.id,
         cache_key=cache_key,
         compute=compute_market_analysis,
-        ttl_seconds=60,
+        ttl_seconds=180,
     )
     market_by_symbol = {str(item.get("symbol") or "").upper(): item for item in available_markets}
     annotated_candidates: list[dict[str, Any]] = []
