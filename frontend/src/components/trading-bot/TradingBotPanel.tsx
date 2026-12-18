@@ -273,6 +273,7 @@ type PaperReport = {
   period_start_equity: string | null;
   renewal_fees_detected: string | null;
   renewal_fee_scope_complete: boolean;
+  open_fill_data_complete: boolean;
   simulated_fill_fees: string | null;
   simulated_fill_slippage: string | null;
   execution_authorized: false;
