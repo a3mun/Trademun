@@ -221,6 +221,41 @@ def _round_quantity_to_step(quantity: Decimal, quantity_step: Any | None) -> Dec
     return (quantity / step).to_integral_value(rounding=ROUND_DOWN) * step
 
 
+def _can_final_tp_settle_remaining(
+    targets: tuple[tuple[Decimal, Decimal], ...],
+    *,
+    index: int,
+    executed_targets: set[int],
+    original_quantity: Decimal,
+    remaining_quantity: Decimal,
+    quantity_step: Any | None,
+    min_notional: Decimal | None,
+) -> bool:
+    """Allow final settlement only after completed legs or multiple min-blocked legs.
+
+    A final target must not bypass an earlier leg that is below amount precision
+    or was otherwise executable. Two or more earlier legs may be skipped only
+    when each valid rounded partial would independently violate the exchange
+    minimum notional.
+    """
+    if sum((fraction for _, fraction in targets), ZERO) != ONE:
+        return False
+    pending = [i for i in range(index) if i not in executed_targets]
+    if not pending:
+        return True
+    if min_notional is None or len(pending) < 2:
+        return False
+    for prior_index in pending:
+        prior_target, prior_fraction = targets[prior_index]
+        prior_quantity = _round_quantity_to_step(
+            min(original_quantity * prior_fraction, remaining_quantity),
+            quantity_step,
+        )
+        if prior_quantity <= ZERO or prior_quantity * prior_target >= min_notional:
+            return False
+    return True
+
+
 def update_paper_position(
     position: PaperPosition, *, candle_high: Any, candle_low: Any,
     mark_price: Any, candle_open: Any | None = None,
