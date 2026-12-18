@@ -499,6 +499,7 @@ def create_confirmed_paper_entry(
         fee_rate=fee_rate,
         entry_slippage_rate=exit_slippage_rate,
         exit_slippage_rate=exit_slippage_rate,
+        min_notional=USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
     )
     quantity = _decimal(preview["quantity"], "quantity", positive=True)
     depth_fill = simulate_depth_fill(snapshot, side=side, quantity=quantity)
@@ -523,6 +524,7 @@ def create_confirmed_paper_entry(
         # do not apply entry slippage a second time during the re-check.
         entry_slippage_rate="0",
         exit_slippage_rate=exit_slippage_rate,
+        min_notional=USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
     )
     final_quantity = min(quantity, _decimal(final_preview["quantity"], "quantity", positive=True))
     if final_quantity <= 0:
