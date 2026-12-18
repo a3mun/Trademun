@@ -366,7 +366,6 @@ def process_paper_auto_entries(
             evidence,
             min_group_samples=20,
             min_win_rate_pct=50.0,
-            min_planned_rr_net=1.0,
         )
         ranked_by_profile[profile] = ranked["ranked_candidates"]
 
