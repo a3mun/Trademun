@@ -2166,7 +2166,16 @@ export function TradingBotPanel() {
       }
     };
     void loadCalendar();
-    return () => { cancelled = true; };
+    const refreshVisibleCalendar = () => {
+      if (document.visibilityState === "visible") void loadCalendar();
+    };
+    const timer = window.setInterval(refreshVisibleCalendar, 60_000);
+    document.addEventListener("visibilitychange", refreshVisibleCalendar);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisibleCalendar);
+    };
   }, [token, authHeaders]);
 
   useEffect(() => {
