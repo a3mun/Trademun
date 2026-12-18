@@ -316,5 +316,8 @@ def test_report_equity_baseline_includes_partial_realized_pnl_from_open_position
         open_equity_contribution="10.5", current_equity="1020.227",
     )
     assert report["net_closed_pnl"] == "9.727"
+    assert report["unrealized_pnl"] == "8"
+    assert report["net_open_equity_pnl"] == "10.5"
+    assert report["open_equity_contribution"] == "10.5"
     assert report["period_start_equity"] == "1000.000"
     assert report["drawdown_available"] is True
