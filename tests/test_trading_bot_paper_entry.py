@@ -164,7 +164,9 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert result["leverage"] == "2"
     assert result["margin_usdt"] != "0"
     assert Decimal(result["notional_usdt"]) == Decimal(result["quantity"]) * Decimal(result["entry_price"])
-    assert Decimal(result["notional_usdt"]) >= Decimal(result["min_order_notional_usdt"])
+    assert result["min_order_notional_usdt"] is None
+    assert Decimal(result["options_min_order_reference_usdt"]) == Decimal("11")
+    assert result["margin_min_notional_enforced"] is False
     expected_margin = Decimal(result["quantity"]) * Decimal(result["entry_price"]) / Decimal("2")
     assert abs(Decimal(result["margin_usdt"]) - expected_margin) < Decimal("0.00000001")
     assert Decimal(result["notional_usdt"]) == Decimal(result["margin_usdt"]) * Decimal("2")
@@ -178,7 +180,9 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     state = json.loads(positions[0].state_json)
     assert state["risk_profile"] == "conservative"
     assert state["margin_usdt"] == result["margin_usdt"]
-    assert state["cost_profile_snapshot"]["market_rules"]["min_notional_usdt"] == "11"
+    assert state["cost_profile_snapshot"]["market_rules"]["options_min_order_reference_usdt"] == "11"
+    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_enforced"] is False
+    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_status"] == "unverified_for_margin"
     assert state["cost_profile_snapshot"]["market_rules"]["amount_step"] == "0.000001"
     assert state["cost_profile_snapshot"]["margin_constraints"]["personal_limits_checked"] is True
     assert state["cost_profile_snapshot"]["margin_constraints"]["market_max_leverage"] == "5"
@@ -834,3 +838,26 @@ def test_signal_entry_distance_rejects_price_outside_signal_range():
             execution_reference_price="105.1", stop_loss="95",
             first_take_profit="105",
         )
+
+
+def test_paper_margin_entry_allows_notional_below_generic_options_reference(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    config = _config()
+    config["risk_settings"]["allocation_usdt"] = "10"
+    config["risk_settings"]["max_margin_per_trade_usdt"] = "5"
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="10", config=config
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="small-margin-paper-0001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert Decimal(result["notional_usdt"]) < Decimal("11")
+    assert Decimal(result["margin_usdt"]) < Decimal("11")
+    assert result["margin_min_notional_enforced"] is False
