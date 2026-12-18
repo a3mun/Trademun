@@ -2,7 +2,7 @@ from decimal import Decimal
 import json
 from sqlmodel import select
 
-from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingBotPaperEvent, User
+from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingBotPaperEvent, TradingBotPaperFill, User
 from services.trading_bot_paper_persistence import create_paper_session
 from tests.test_trading_bot_api import build_test_client
 
@@ -213,6 +213,64 @@ def test_paper_positions_endpoint_rejects_unbounded_limit(monkeypatch):
     db.close()
     engine.dispose()
 
+
+
+
+def test_paper_fill_reconciliation_excludes_modeled_renewal_fees(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="closed",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "2",
+            "remaining_quantity": "0",
+            "margin_usdt": "100",
+            "initial_margin_usdt": "100",
+            "leverage": "2",
+            "renewal_fees": "0.5",
+            "take_profits": [],
+        }),
+        realized_pnl="18.954",
+        unrealized_pnl="0",
+        net_equity_pnl="18.954",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="entry-fill", reason="entry", price="100", quantity="2",
+            fee="0.260", slippage="0", 
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="exit-fill", reason="manual_close", price="110", quantity="2",
+            fee="0.286", slippage="0.1",
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/positions",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    item = response.json()["positions"][0]
+    assert Decimal(item["gross_pnl_recomputed_from_fills"]) == Decimal("20")
+    assert Decimal(item["net_pnl_recomputed_from_fills_excluding_renewal"]) == Decimal("19.454")
+    assert Decimal(item["stored_realized_pnl_excluding_renewal"]) == Decimal("19.454")
+    assert Decimal(item["reconciliation_delta_vs_stored_realized_pnl"]) == 0
+    assert item["reconciliation_status"] == "matched"
+    db.close()
+    engine.dispose()
 
 
 def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
