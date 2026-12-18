@@ -2799,7 +2799,7 @@ export function TradingBotPanel() {
         </section>
       )}
       {activeBotView === "settings" && settingsSubtab === "main" && mainSettingsDraft && (
-        <section data-bot-section="main-settings" className="rounded-2xl border border-white/[0.08] bg-[#182a3b] p-4 sm:p-5">
+        <section data-bot-section="main-settings" className="rounded-2xl border border-[#d6ad60]/20 bg-[#142232] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">همان ساختار آشنای تنظیمات دمو؛ با سرمایه اختصاص‌یافته از حساب نوبیتکس و کنترل‌های مستقل معاملات اصلی.</p></div>
             <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
@@ -3248,7 +3248,7 @@ export function TradingBotPanel() {
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <section data-bot-section="mode-selector" className="rounded-2xl border border-white/[0.12] bg-[#142232] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.16)] sm:p-5">
+        <section data-bot-section="mode-selector" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
           <h3 className="text-sm font-bold text-white">انتخاب حساب و روش ورود</h3>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "paper" ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات دمو</button>
@@ -3263,7 +3263,7 @@ export function TradingBotPanel() {
             <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی هنوز فعال نشده است." : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به آماده‌بودن Workerهای سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
           </div>
         </section>
-        <div data-bot-section="account" className="rounded-2xl border border-white/[0.12] bg-[#142232] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.16)] sm:p-5">
+        <div data-bot-section="account" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h3 id="bot-connect" className="flex items-center gap-2 text-sm font-bold text-white">
               <KeyRound className="h-4 w-4 text-[#d6ad60]" />
@@ -3368,7 +3368,7 @@ export function TradingBotPanel() {
           )}
         </div>
 
-        <div data-bot-section="settings-save" className="lg:col-span-2 sticky top-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d6ad60]/25 bg-[#142232]/95 p-3 shadow-xl backdrop-blur">
+        <div data-bot-section="settings-save" className="lg:col-span-2 sticky top-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#101d2a]/95 p-3 shadow-lg backdrop-blur">
   <div className="min-w-0">
     <p className="text-xs font-bold text-white">ذخیره یک‌جای تنظیمات</p>
     <p className="mt-1 text-xs text-slate-400">تنظیمات را پس از اعمال تغییرات ذخیره کنید.</p>
