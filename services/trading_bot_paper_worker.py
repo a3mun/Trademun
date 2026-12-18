@@ -275,7 +275,8 @@ def process_nobitex_quote_exits(
     stats = {
         "sessions_seen": 0, "positions_seen": 0, "fills": 0,
         "closed_positions": 0, "partial_stops": 0, "stale_quotes": 0,
-        "ambiguous": 0, "blocked_depth": 0, "duplicates": 0, "errors": 0,
+        "ambiguous": 0, "blocked_depth": 0, "stop_latches": 0,
+        "duplicates": 0, "errors": 0,
     }
     sessions = db.exec(
         select(TradingBotPaperSession)
