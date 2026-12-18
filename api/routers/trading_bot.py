@@ -3552,34 +3552,33 @@ def get_paper_performance_report(
         .order_by(TradingBotPaperFill.created_at.asc())
         .limit(20000)
     ).all()
-    period_unrealized = Decimal("0")
-    period_unrealized_complete = True
+    period_open_equity_contribution = Decimal("0")
+    period_open_equity_complete = True
     for position in positions:
         if position.status != "open":
             continue
         try:
-            # unrealized_pnl is the gross mark-to-market amount. For equity
-            # reconciliation use net_equity_pnl minus realized_pnl, which also
-            # includes the remaining entry fee and estimated exit costs.
-            net_equity_value = Decimal(str(position.net_equity_pnl))
-            realized_value = Decimal(str(position.realized_pnl))
-            value = net_equity_value - realized_value
-            if not all(number.is_finite() for number in (net_equity_value, realized_value, value)):
+            # net_equity_pnl includes partial realized PnL plus the remaining
+            # unrealized amount after entry/exit cost estimates. Gross
+            # unrealized_pnl alone is not an account-equity contribution.
+            value = Decimal(str(position.net_equity_pnl))
+            if not value.is_finite():
                 raise InvalidOperation
-            period_unrealized += value
+            period_open_equity_contribution += value
         except (InvalidOperation, TypeError, ValueError):
-            period_unrealized_complete = False
-    if not period_unrealized_complete:
+            period_open_equity_complete = False
+    if not period_open_equity_complete:
         # Keep the report available, but make drawdown unavailable rather than
         # silently replacing a corrupt open-position value with zero.
-        period_unrealized = None
+        period_open_equity_contribution = None
     report = build_paper_performance_report(
         positions,
         fills,
         initial_equity=owner_session.initial_equity,
         realized_pnl=owner_session.realized_pnl,
-        unrealized_pnl=period_unrealized,
+        unrealized_pnl=period_open_equity_contribution,
         current_equity=owner_session.current_equity,
+        open_equity_contribution=period_open_equity_contribution,
         period_days=30,
         period_start=report_start,
         period_end=report_end,
