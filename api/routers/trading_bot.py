@@ -33,6 +33,7 @@ from services.nobitex_margin_market_catalog import (
     validate_margin_leverage,
 )
 from services.nobitex_market_rules import (
+    MARGIN_MIN_ORDER_NOTIONAL_USDT,
     NobitexMarketRulesError,
     fetch_public_market_rules,
 )
@@ -3296,19 +3297,23 @@ def preview_paper_position_size(
                     market_rules = fetch_public_market_rules(
                         session=public_session, symbol=body.market_symbol
                     )
-                minimum_notional = market_rules.min_notional
+                minimum_notional = MARGIN_MIN_ORDER_NOTIONAL_USDT
+                preview_notional = Decimal(str(preview["notional_usdt"]))
                 preview = {
                     **preview,
                     "market_rules_checked": True,
-                    "market_rules_source": "/v2/options",
+                    "market_rules_source": "user_observed_nobitex_margin_ui",
                     "options_min_order_reference_usdt": (
-                        str(minimum_notional) if minimum_notional is not None else None
+                        str(market_rules.min_notional) if market_rules.min_notional is not None else None
                     ),
-                    "market_minimum_enforced": False,
-                    "market_minimum_status": "unverified_for_margin",
-                    "min_order_notional_usdt": None,
-                    "order_minimum_passed": None,
-                    "minimum_shortfall_usdt": None,
+                    "market_minimum_enforced": True,
+                    "market_minimum_status": "user_observed_ui_rule",
+                    "margin_min_notional_usdt": str(minimum_notional),
+                    "min_order_notional_usdt": str(minimum_notional),
+                    "order_minimum_passed": preview_notional >= minimum_notional,
+                    "minimum_shortfall_usdt": str(
+                        max(Decimal("0"), minimum_notional - preview_notional)
+                    ),
                 }
             except NobitexMarketRulesError:
                 preview = {
@@ -3316,9 +3321,10 @@ def preview_paper_position_size(
                     "market_rules_checked": False,
                     "market_rules_source": None,
                     "options_min_order_reference_usdt": None,
-                    "market_minimum_enforced": False,
-                    "market_minimum_status": "unavailable",
-                    "min_order_notional_usdt": None,
+                    "market_minimum_enforced": True,
+                    "market_minimum_status": "user_observed_ui_rule",
+                    "margin_min_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
+                    "min_order_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
                     "order_minimum_passed": None,
                     "minimum_shortfall_usdt": None,
                 }
