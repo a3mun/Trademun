@@ -554,6 +554,10 @@ def get_main_opportunities(
                         and candidate.get("ticker") == ticker
                         and candidate.get("source") == "nobitex"
                         and candidate.get("market_type") == "futures"
+                        and candidate.get("timeframe") in main_config["timeframes"]
+                        and candidate.get("risk_profile") == main_config["analysis_risk_profile"]
+                        and candidate.get("strategy") == "swing"
+                        and candidate.get("direction") in {"long", "short"}
                         and candidate.get("execution_authorized") is False
                     ):
                         candidates.append({**candidate, "market_symbol": market_symbol})
