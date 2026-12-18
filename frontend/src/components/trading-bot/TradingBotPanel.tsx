@@ -2728,7 +2728,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="events"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-positions"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="opportunities"],
-        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="market-check"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="setup-guide"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="session-setup"] { display: none !important; }
 
@@ -2754,13 +2753,11 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="paper-engine-heading"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="risk"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="costs"],
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="market-check"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="preferences"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="settings-save"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="advanced-settings"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="session-setup"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="paper-session-controls"] { display: block !important; }
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="market-check"] { display: block !important; }
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="spot-coming-soon"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="spot-coming-soon"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="spot-coming-soon"] { display: none !important; }
@@ -2795,7 +2792,8 @@ export function TradingBotPanel() {
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500"><span>بازه‌های گزارش: 3، 7 و 30 روز · از ابتدا</span><span>تعداد سیگنال: 10 تا 100 مورد آخر</span></div>
         </section>
       )}
-      <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-2">
+        <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
         <section data-bot-section="mode-selector" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-3 shadow-[inset_2px_2px_7px_rgba(0,0,0,.18),inset_-2px_-2px_7px_rgba(255,255,255,.025)] sm:p-4">
           <h3 className="text-sm font-bold text-white">روش ورود و فعال‌سازی ربات</h3>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -2917,9 +2915,10 @@ export function TradingBotPanel() {
             </form>
           )}
         </div>
+        </div>
 
       {activeBotView === "settings" && activeAccountMode === "main" && mainSettingsDraft && (
-        <section data-bot-section="main-settings" className="lg:col-span-2 overflow-hidden rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.12)] sm:p-3">
+        <section data-bot-section="main-settings" className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.12)] sm:p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3></div>
             <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
@@ -4320,99 +4319,6 @@ export function TradingBotPanel() {
                 </>
               ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
             </div>
-          </div>
-        )}
-      </div>
-
-      <div data-bot-section="market-check" className="rounded-2xl border border-white/[0.12] bg-[#142232] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.16)] sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-bold text-white">
-              <ShieldCheck className="h-4 w-4 text-[#d6ad60]" />
-              وضعیت بازارهای تعهدی نوبیتکس
-            </h3>
-            <p className="mt-1 text-xs leading-5 text-slate-400">
-              فهرست بازارهای فعال نوبیتکس و سقف اهرم هر نماد بررسی می‌شود؛ برای معاملات دمو، محدودیت وکالت شخصی حساب مانع ثبت موقعیت نیست.
-            </p>
-          </div>
-          <Button
-            type="button"
-            onClick={() => void loadMarginMarkets()}
-            disabled={marketLoading}
-            variant="outline"
-            className="h-9 shrink-0 border-white/10 text-xs text-white hover:bg-white/5"
-          >
-            {marketLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-            بررسی بازارها
-          </Button>
-        </div>
-
-        {marginMarkets.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-white/10 bg-[#182a3b] p-3 text-xs text-slate-400">
-            {marketLoading ? "در حال دریافت فهرست بازارهای تعهدی..." : "برای دریافت فهرست نمادهای قابل پشتیبانی، دکمه بررسی بازارها را بزنید."}
-          </p>
-        ) : (
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {marginMarkets.map((market) => {
-              const bothSidesDisabled = market.buy_enabled === false && market.sell_enabled === false;
-              const status = !market.market_supported
-                ? "این نماد در فهرست بازارهای تعهدی قابل پشتیبانی نیست"
-                : market.market_active === false
-                ? "بازار تعهدی این نماد غیرفعال است"
-                : bothSidesDisabled
-                ? "ثبت سفارش خرید و فروش جدید در این بازار غیرفعال است"
-                : market.public_market_gate_passed
-                ? "بازار برای بررسی سفارش جدید از نظر عمومی آماده است"
-                : "وضعیت بازار برای ورود جدید از نوبیتکس تأیید نشده است؛ بعداً دوباره بررسی کنید.";
-              return (
-                <div key={market.symbol} className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-white" dir="ltr">{market.symbol}</span>
-                    <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${market.market_active === true ? "bg-emerald-500/10 text-emerald-300" : "bg-white/[0.05] text-slate-400"}`}>
-                      {market.market_active === true ? "بازار فعال" : market.market_active === false ? "بازار غیرفعال" : "وضعیت نامشخص"}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs leading-6 text-slate-300">{status}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-400">خرید: {market.buy_enabled === true ? "فعال" : market.buy_enabled === false ? "غیرفعال" : "نامشخص"} · فروش: {market.sell_enabled === true ? "فعال" : market.sell_enabled === false ? "غیرفعال" : "نامشخص"}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-400">سقف اهرم اعلامی نوبیتکس برای این حساب: {market.max_leverage ? `${market.max_leverage}x` : "نامشخص"}؛ در حساب اصلی محدودیت‌های شخصی نیز بررسی می‌شود.</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-400">
-                    وضعیت استخر: {market.pool_status === "active"
-                      ? "فعال"
-                      : market.pool_status === "active_capacity_unknown"
-                      ? "فعال؛ ظرفیت نامشخص"
-                      : market.pool_status === "exhausted"
-                      ? "ظرفیت عمومی تکمیل"
-                      : market.pool_status === "inactive"
-                      ? "غیرفعال"
-                      : "اطلاعات در دسترس نیست"}
-                    {market.pool_available_capacity ? ` · ظرفیت آزاد گزارش‌شده: ${market.pool_available_capacity}` : ""}
-                  </p>
-                  <p className="mt-1 text-[11px] leading-5 text-slate-500">
-                    ظرفیت استخر از محدودیت اختصاصی حساب جداست. در حساب دمو، ظرفیت استخر و وکالت شخصی مانع شبیه‌سازی نیست؛ فقط فعال بودن بازار، مجاز بودن جهت، تازگی داده و عمق دفتر سفارش بررسی می‌شود. سفارش واقعی حساب اصلی هنوز غیرفعال است و در صورت توسعه، محدودیت‌های رسمی نوبیتکس جداگانه اعمال خواهند شد.
-                  </p>
-
-                  {(market.daily_position_fee_rate || market.buy_position_fee_rate || market.sell_position_fee_rate) && (
-                    <div className="mt-2 rounded-lg border border-white/[0.06] bg-white/[0.02] p-2">
-                      <p className="text-[11px] text-slate-400">نرخ روزانه اعلام‌شده تمدید</p>
-                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-slate-200" dir="ltr">
-                        {market.buy_position_fee_rate
-                          ? <span>BUY: {displayDailyRate(market.buy_position_fee_rate)}</span>
-                          : null}
-                        {market.sell_position_fee_rate
-                          ? <span>SELL: {displayDailyRate(market.sell_position_fee_rate)}</span>
-                          : null}
-                        {!market.buy_position_fee_rate && !market.sell_position_fee_rate
-                          ? <span>{displayDailyRate(market.daily_position_fee_rate)}</span>
-                          : null}
-                      </div>
-                      <p className="mt-1 text-[11px] leading-5 text-slate-400">
-                        این نرخ به‌تنهایی مبلغ نهایی هزینه دوره‌ای را مشخص نمی‌کند؛ هزینه نهایی باید از سوابق واقعی موقعیت دریافت شود.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
           </div>
         )}
       </div>
