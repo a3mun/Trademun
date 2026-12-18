@@ -37,6 +37,7 @@ from services.trading_bot_paper_daily_risk import (
     PaperDailyRiskError,
     ensure_daily_paper_baseline,
 )
+from services.nobitex_market_rules import MARGIN_POSITION_CLOSE_AMOUNT_STEP
 
 logger = logging.getLogger(__name__)
 
@@ -365,14 +366,14 @@ def process_nobitex_quote_exits(
                 market_rules = cost_snapshot.get("market_rules")
                 # Margin position settlement has its own documented 10-decimal
                 # precision; do not reuse spot amountPrecisions here.
-                quantity_step = Decimal("0.0000000001")
+                quantity_step = MARGIN_POSITION_CLOSE_AMOUNT_STEP
                 min_notional = None
                 if market_rules is not None:
                     if not isinstance(market_rules, dict):
                         raise PaperWorkerError("position_market_rules_invalid")
                     try:
                         quantity_step = Decimal(str(
-                            market_rules.get("close_amount_step", "0.0000000001")
+                            market_rules.get("close_amount_step", str(MARGIN_POSITION_CLOSE_AMOUNT_STEP))
                         ))
                         raw_minimum = market_rules.get("min_notional_usdt")
                         min_notional = Decimal(str(raw_minimum)) if raw_minimum is not None else None
