@@ -1217,7 +1217,7 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
         "confidence": 80,
         "regime": "trend",
         "strategy": "swing",
-        "risk_profile": "conservative",
+        "risk_profile": "aggressive",
     }
 
     def rank_candidates(rows, report, **kwargs):
