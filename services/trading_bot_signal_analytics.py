@@ -278,7 +278,7 @@ def build_signal_report(
                 "round-trip exchange-fee assumption. It is not an exchange fill or realized bot PnL. "
                 "Rows missing any required value are excluded from expectancy, profit factor "
                 "and drawdown. Margin renewal, pool share and funding are not included. "
-                "Legacy TSETMC rows without a stored analysis-entry reference are excluded from net-R metrics.",
+                "Legacy TSETMC rows without a stored analysis-entry reference are excluded from net-R metrics. "
                 "Profit factor is unavailable when no losing sample exists."
             ),
         },
