@@ -301,7 +301,7 @@ def process_background_opportunity_scans(
                 "short": sum(1 for item in market_side_blocked_candidates if str(item.get("direction") or "").lower() == "short"),
             }
             scan_payload = {
-                "scan_cache_version": 8,
+                "scan_cache_version": 9,
                 "scan_source": "background",
                 "provider": "nobitex",
                 "market_type": "futures",
