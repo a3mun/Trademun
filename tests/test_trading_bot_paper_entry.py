@@ -866,3 +866,23 @@ def test_paper_margin_entry_allows_notional_below_generic_options_reference(entr
     assert result["min_order_notional_usdt"] == "0.5"
     assert result["margin_min_notional_enforced"] is True
     assert result["margin_min_notional_status"] == "user_observed_ui_rule"
+
+
+def test_confirmed_paper_entry_preserves_half_step_leverage(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    config = _config()
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=config
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage="2.5",
+        idempotency_key="paper-half-step-0001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert Decimal(result["leverage"]) == Decimal("2.5")
+    assert result["execution_authorized"] is False
