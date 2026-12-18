@@ -1,7 +1,8 @@
 """Read-only public Nobitex market rules used by paper execution.
 
-The adapter consumes /v2/options only. Missing or malformed rules block a
-paper entry; it never guesses precision or minimum notional.
+Public options provide symbol precision and a generic spot minimum reference.
+The margin minimum is a separately recorded user-observed UI rule, not inferred
+from the spot options field.
 """
 from __future__ import annotations
 
@@ -16,6 +17,12 @@ import requests
 NOBITEX_OPTIONS_URL = "https://apiv2.nobitex.ir/v2/options"
 HTTP_TIMEOUT_SECONDS = 5
 CACHE_TTL_SECONDS = 60
+# User-verified Nobitex margin UI behaviour (2026-12-18): orders below 0.5 USDT
+# total position notional are rejected; 0.5 USDT is accepted. This is an
+# observed UI rule, not a published numeric API contract. It is independent
+# of leverage: collateral is approximately notional / leverage.
+MARGIN_MIN_ORDER_NOTIONAL_USDT = Decimal("0.5")
+
 # Nobitex margin position-close documentation specifies up to 10 decimal places
 # for final liability settlement; this is distinct from spot amountPrecisions.
 MARGIN_POSITION_CLOSE_AMOUNT_STEP = Decimal("0.0000000001")
