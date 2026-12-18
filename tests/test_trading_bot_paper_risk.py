@@ -460,3 +460,41 @@ def test_aggressive_profile_accepts_5_5x_without_high_leverage_acknowledgement()
     result = validate_paper_risk_settings(settings, initial_equity="1000")
     assert result["max_leverage"] == 5.5
     assert result["risk_acknowledged"] is False
+
+def test_position_size_rejects_notional_below_nobitex_margin_minimum():
+    settings = {
+        **BASE,
+        "allocation_usdt": "0.1",
+        "max_margin_per_trade_usdt": "0.1",
+        "risk_per_trade_pct": "2",
+    }
+    with pytest.raises(PaperRiskError, match="position_below_exchange_minimum"):
+        calculate_paper_position_size(
+            settings,
+            initial_equity="0.1",
+            entry_price="100",
+            stop_loss="99",
+            side="long",
+            leverage=1,
+            min_notional="0.5",
+        )
+
+
+def test_position_size_accepts_exact_nobitex_margin_minimum():
+    settings = {
+        **BASE,
+        "allocation_usdt": "0.5",
+        "max_margin_per_trade_usdt": "0.5",
+        "risk_per_trade_pct": "2",
+    }
+    preview = calculate_paper_position_size(
+        settings,
+        initial_equity="0.5",
+        entry_price="100",
+        stop_loss="99",
+        side="long",
+        leverage=1,
+        min_notional="0.5",
+    )
+    assert Decimal(preview["notional_usdt"]) == Decimal("0.5")
+    assert Decimal(preview["margin_required_usdt"]) == Decimal("0.5")
