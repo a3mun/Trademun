@@ -6,11 +6,14 @@ from sqlalchemy import create_engine, func
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, select
 
-from api.models import TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, User
+from api.models import TradingBotPaperEvent, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, User
 from services.trading_bot_paper_engine import open_paper_position, update_paper_position
 from services.trading_bot_paper_market_data import ClosedMarketCandle
 from services.trading_bot_paper_persistence import create_paper_session, persist_paper_update
-from services.trading_bot_paper_worker import process_open_paper_positions
+from services.trading_bot_paper_worker import (
+    process_open_paper_positions,
+    process_nobitex_quote_exits,
+)
 
 
 @pytest.fixture
@@ -500,3 +503,152 @@ def test_worker_fails_closed_on_gap_in_catchup_batch(paper_worker_db):
     assert stats["errors"] == 1
     assert stats["processed"] == 0
     assert row.status == "open"
+
+
+def _quote_payload(*, bids, asks, trade_price, book_at, trade_at):
+    return {
+        "price": str(trade_price),
+        "price_observed_at": trade_at.isoformat(),
+        "price_timestamp_source": "exchange_trade_time",
+        "book_observed_at": book_at.isoformat(),
+        "best_bid": bids[0]["price"],
+        "best_ask": asks[0]["price"],
+        "bids": bids,
+        "asks": asks,
+    }
+
+
+def test_quote_worker_applies_long_take_profit_and_keeps_candle_watermark_independent(
+    paper_worker_db, monkeypatch,
+):
+    paper, position_id = _seed_open_position(paper_worker_db)
+    now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
+    book_at = now - timedelta(milliseconds=200)
+    trade_at = now - timedelta(milliseconds=300)
+    payload = _quote_payload(
+        bids=[{"price": "111", "quantity": "0.5"}],
+        asks=[{"price": "112", "quantity": "2"}],
+        trade_price="111", book_at=book_at, trade_at=trade_at,
+    )
+    requested = []
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: (requested.append(ticker) or payload),
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    import json
+    state = json.loads(row.state_json)
+    fills = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+            TradingBotPaperFill.reason == "take_profit",
+        )
+    ).all()
+    assert requested == ["BTC-USD"]
+    assert stats["fills"] == 1
+    assert row.status == "open"
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.5")
+    assert state["executed_take_profits"] == [0]
+    assert state["last_quote_exit_at"] == book_at.isoformat()
+    assert state.get("last_candle_closed_at") is None
+    assert len(fills) == 1
+    assert Decimal(fills[0].price) == Decimal("111")
+
+
+def test_quote_worker_retries_partial_stop_after_rebound_and_persists_latch(
+    paper_worker_db, monkeypatch,
+):
+    paper, position_id = _seed_open_position(paper_worker_db)
+    first_now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
+    first_book_at = first_now - timedelta(milliseconds=200)
+    first_trade_at = first_now - timedelta(milliseconds=300)
+    second_now = first_now + timedelta(seconds=2)
+    second_book_at = second_now - timedelta(milliseconds=200)
+    second_trade_at = second_now - timedelta(milliseconds=300)
+    snapshots = [
+        _quote_payload(
+            bids=[{"price": "89", "quantity": "0.4"}],
+            asks=[{"price": "90", "quantity": "2"}],
+            trade_price="89", book_at=first_book_at, trade_at=first_trade_at,
+        ),
+        _quote_payload(
+            bids=[{"price": "99", "quantity": "0.2"}],
+            asks=[{"price": "100", "quantity": "2"}],
+            trade_price="99", book_at=second_book_at, trade_at=second_trade_at,
+        ),
+    ]
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: snapshots.pop(0),
+    )
+
+    first = process_nobitex_quote_exits(paper_worker_db, now=first_now)
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    import json
+    state = json.loads(row.state_json)
+    assert first["partial_stops"] == 1
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.6")
+    assert state["stop_triggered"] is True
+
+    second = process_nobitex_quote_exits(paper_worker_db, now=second_now)
+    paper_worker_db.refresh(row)
+    state = json.loads(row.state_json)
+    assert second["partial_stops"] == 1
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.4")
+    assert state["stop_triggered"] is True
+    stop_fills = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+            TradingBotPaperFill.reason == "stop_loss",
+        )
+    ).all()
+    assert [Decimal(fill.quantity) for fill in stop_fills] == [Decimal("0.4"), Decimal("0.2")]
+
+
+def test_quote_worker_does_not_process_stale_or_missing_ws_snapshots(
+    paper_worker_db, monkeypatch,
+):
+    _seed_open_position(paper_worker_db)
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: None,
+    )
+    stats = process_nobitex_quote_exits(
+        paper_worker_db, now=datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc),
+    )
+    assert stats["stale_quotes"] == 1
+    assert stats["fills"] == 0
+
+
+def test_quote_worker_fails_closed_and_audits_simultaneous_stop_and_target(
+    paper_worker_db, monkeypatch,
+):
+    _seed_open_position(paper_worker_db)
+    now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
+    book_at = now - timedelta(milliseconds=200)
+    trade_at = now - timedelta(milliseconds=300)
+    payload = _quote_payload(
+        bids=[{"price": "111", "quantity": "2"}],
+        asks=[{"price": "112", "quantity": "2"}],
+        trade_price="89", book_at=book_at, trade_at=trade_at,
+    )
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    assert stats["ambiguous"] == 1
+    assert stats["fills"] == 0
+    events = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_type == "quote_exit_ambiguous",
+        )
+    ).all()
+    assert len(events) == 1
+
