@@ -121,7 +121,10 @@ def test_long_quote_take_profit_only_consumes_bid_depth_at_or_above_target():
     assert result.reason is None
     assert result.target_index == 0
     assert result.blocked is True
-    assert result.depth_fill is None
+    assert result.depth_fill is not None
+    assert result.depth_fill.complete is False
+    assert result.depth_fill.filled_quantity == Decimal("0.2")
+    assert result.depth_fill.unfilled_quantity == Decimal("0.3")
 
 
 def test_short_quote_take_profit_only_consumes_ask_depth_at_or_below_target():
@@ -137,7 +140,10 @@ def test_short_quote_take_profit_only_consumes_ask_depth_at_or_below_target():
     assert result.reason is None
     assert result.target_index == 0
     assert result.blocked is True
-    assert result.depth_fill is None
+    assert result.depth_fill is not None
+    assert result.depth_fill.complete is False
+    assert result.depth_fill.filled_quantity == Decimal("0.25")
+    assert result.depth_fill.unfilled_quantity == Decimal("0.25")
 
 
 @pytest.mark.parametrize(
