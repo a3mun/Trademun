@@ -273,7 +273,7 @@ class BacktestStats(BaseModel):
     # ─── روند ───
     trend_correct: int = 0
     trend_wrong: int = 0
-    trend_accuracy: float = 0.0
+    trend_accuracy: Optional[float] = None
 
     # ─── بقیه ───
     profit_factor: Optional[float] = None
