@@ -78,6 +78,12 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
         "rr_net": 2.5,
         "execution_authorized": False,
     }
+    from types import SimpleNamespace
+    monkeypatch.setattr(
+        entry,
+        "get_latest_closed_nobitex_candle",
+        lambda *args, **kwargs: SimpleNamespace(closed_at=datetime.now(timezone.utc)),
+    )
     monkeypatch.setattr(
         entry, "analyze_bot_symbol",
         lambda *args, **kwargs: {"candidates": [candidate]},
@@ -126,6 +132,27 @@ def test_paxg_is_never_accepted_as_a_nobitex_margin_paper_market(entry_db):
             timeframe="۱۵ دقیقه",
             leverage=2,
             idempotency_key="paxg-market-rejected-01",
+        )
+
+
+def test_confirmed_paper_entry_rejects_stale_closed_candle(entry_db, monkeypatch):
+    import services.trading_bot_paper_entry as entry
+    from services.trading_bot_paper_market_data import PaperMarketDataError
+
+    _mock_dependencies(monkeypatch)
+    monkeypatch.setattr(
+        entry,
+        "get_latest_closed_nobitex_candle",
+        lambda *args, **kwargs: (_ for _ in ()).throw(PaperMarketDataError("paper_market_data_stale")),
+    )
+    with pytest.raises(PaperEntryError, match="paper_market_data_stale_or_unavailable"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=1,
+            idempotency_key="stale-candle-entry-0001",
         )
 
 
