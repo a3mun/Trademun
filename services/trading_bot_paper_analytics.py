@@ -52,7 +52,11 @@ def build_paper_performance_report(
     period_start: datetime | None = None,
     period_end: datetime | None = None,
 ) -> dict[str, Any]:
-    """Build bounded, deterministic metrics from already tenant-scoped rows."""
+    """Build bounded, deterministic metrics from already tenant-scoped rows.
+
+    unrealized_pnl is the net open-equity contribution (net_equity_pnl minus
+    realized_pnl), not the gross mark-to-market PnL column.
+    """
     rows = list(positions)
     fill_rows = list(fills)
     closed = sorted(
@@ -282,6 +286,7 @@ def build_paper_performance_report(
         "realized_pnl": str(net_closed),
         "realized_pnl_scope": "reconstructed_simulated_fills_excluding_renewal",
         "unrealized_pnl": str(unrealized_equity_value) if unrealized_equity_value is not None else None,
+        "net_open_equity_pnl": str(unrealized_equity_value) if unrealized_equity_value is not None else None,
         "account_values_complete": (
             initial_equity_value is not None
             and current_equity_value is not None
