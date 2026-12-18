@@ -454,3 +454,9 @@ def test_half_step_leverage_is_preserved_in_policy_and_position_sizing():
 def test_quarter_step_leverage_is_rejected():
     with pytest.raises(PaperRiskError, match="leverage_outside_risk_profile"):
         validate_paper_risk_settings({**BASE, "max_leverage": "2.25"}, initial_equity="1000")
+
+def test_aggressive_profile_accepts_5_5x_without_high_leverage_acknowledgement():
+    settings = {**BASE, "risk_profile": "aggressive", "max_leverage": "5.5"}
+    result = validate_paper_risk_settings(settings, initial_equity="1000")
+    assert result["max_leverage"] == 5.5
+    assert result["risk_acknowledged"] is False
