@@ -385,6 +385,9 @@ def validate_margin_leverage(
     if requested > MAX_NOBITEX_MARGIN_LEVERAGE:
         result["reason"] = "exceeds_nobitex_max_leverage"
         return result
+    if requested * Decimal("2") != (requested * Decimal("2")).to_integral_value():
+        result["reason"] = "leverage_half_step_required"
+        return result
     if market.get("user_delegation_verified") is not True:
         result["reason"] = "user_delegation_not_verified"
         return result
