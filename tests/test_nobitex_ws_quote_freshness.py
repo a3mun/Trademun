@@ -467,10 +467,10 @@ def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
     finally:
         nobitex_ws.set_nobitex_ws_symbols([])
 
-    assert "public:orderbook-SOLUSDT" in clients[0].subscribed
-    assert "public:trades-SOLUSDT" in clients[0].subscribed
+    assert "public:orderbook-AVAXUSDT" in clients[0].subscribed
+    assert "public:trades-AVAXUSDT" in clients[0].subscribed
     assert set(clients[0].unsubscribed) == {
-        "public:orderbook-SOLUSDT", "public:trades-SOLUSDT"
+        "public:orderbook-AVAXUSDT", "public:trades-AVAXUSDT"
     }
     assert set(clients[0].removed) == set(clients[0].unsubscribed)
     assert len(clients[0].subscribed) == len(set(clients[0].subscribed))
