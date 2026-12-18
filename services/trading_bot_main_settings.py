@@ -57,7 +57,7 @@ def normalize_main_trading_settings(
 
     if margin > allocation:
         raise MainTradingSettingsError("main_margin_exceeds_allocation")
-    if not Decimal("0.1") <= risk <= Decimal("10"):
+    if not Decimal("0.1") <= risk <= Decimal("2"):
         raise MainTradingSettingsError("main_risk_per_trade_out_of_range")
     if not Decimal("0.5") <= daily_loss <= Decimal("10"):
         raise MainTradingSettingsError("main_daily_loss_out_of_range")
@@ -67,7 +67,7 @@ def normalize_main_trading_settings(
         raise MainTradingSettingsError("invalid_slippage_rate")
 
     max_positions = payload.get("max_concurrent_positions", 2)
-    max_daily_entries = payload.get("max_daily_trades", 5)
+    max_daily_entries = payload.get("max_daily_trades", 10)
     max_leverage = payload.get("max_leverage", 3)
     requested_risk_profile = payload.get("risk_profile")
     risk_profile = (
