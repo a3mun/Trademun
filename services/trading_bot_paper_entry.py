@@ -666,6 +666,8 @@ def create_confirmed_paper_entry(
             },
             "margin_constraints": {
                 "source": "authenticated_read_api" if account_delegation_check is not None else "public_market_metadata",
+                "collateral_model": "notional_divided_by_effective_leverage",
+                "collateral_includes_entry_fee": False,
                 "personal_limits_checked": account_delegation_check is not None,
                 "market_max_leverage": str(market.get("max_leverage")),
                 "requested_leverage": str(requested_leverage),
@@ -697,6 +699,8 @@ def create_confirmed_paper_entry(
         "quantity": str(position.quantity),
         "notional_usdt": str(actual_notional),
         "margin_usdt": str(position.margin_usdt),
+        "margin_calculation": "notional_divided_by_effective_leverage",
+        "margin_includes_entry_fee": False,
         "min_order_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
         "options_min_order_reference_usdt": (
             str(market_rules.min_notional) if market_rules.min_notional is not None else None
