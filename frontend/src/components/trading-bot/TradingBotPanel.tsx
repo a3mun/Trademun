@@ -3177,7 +3177,7 @@ export function TradingBotPanel() {
               </div>
               <div className="rounded-lg border border-white/[0.06] bg-black/10 p-3">
                 <p className="text-[10px] text-slate-400">موجودی مسدود</p>
-                <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.margin_blocked == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_blocked),3) + " USDT"}</p>
+                <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.margin_blocked_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_blocked_usdt),3) + " USDT"}</p>
                 <p className="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">{walletTotals?.margin_blocked == null ? "—" : displayAmount(String(walletTotals.margin_blocked),0) + " تومان"}</p>
               </div>
             </div>
