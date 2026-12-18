@@ -1231,9 +1231,10 @@ def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
             "execution_authorized": False,
         }
 
+    mismatched_candidate = {**candidate, "risk_profile": "conservative"}
     with patch(
         "services.trading_bot_signal_provider.analyze_bot_symbol",
-        return_value={"candidates": [candidate], "rejected": []},
+        return_value={"candidates": [candidate, mismatched_candidate], "rejected": []},
     ) as analyzer_mock, patch(
         "services.trading_bot_signal_benchmark.load_opportunity_signal_report",
         return_value=({"meta": {}, "overall": {}, "by": {}}, "test"),
