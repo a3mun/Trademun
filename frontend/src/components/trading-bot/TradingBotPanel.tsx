@@ -2813,11 +2813,11 @@ export function TradingBotPanel() {
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0b1822] p-3" aria-live="polite">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold text-white">وضعیت ربات · ورود موقعیت‌های جدید</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی در این نسخه قفل است؛ این کلید سفارش واقعی را فعال نمی‌کند." : !paperSession || paperSession.status !== "active" ? "برای تغییر وضعیت، ابتدا حساب دمو را ایجاد و فعال کنید." : paperDailyRisk?.paper_kill_switch_active ? "خاموش است؛ ورود جدید متوقف شده و مدیریت موقعیت‌های باز ادامه دارد." : "روشن است؛ ورودهای جدید طبق روش انتخاب‌شده (دستی یا خودکار) و محدودیت‌های ریسک انجام می‌شوند."}</p>
+                <p className="mt-1 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی در این نسخه قفل است؛ این کلید سفارش واقعی را فعال نمی‌کند." : !paperSession || paperSession.status !== "active" ? "برای تغییر وضعیت، ابتدا حساب دمو را ایجاد و فعال کنید." : paperDailyRisk?.paper_kill_switch_active ? "خاموش است؛ ورودهای جدید و ورود خودکار متوقف‌اند، اما مدیریت موقعیت‌های باز ادامه دارد." : paperDailyRisk?.paper_auto_entry_enabled ? "روشن است؛ ورود خودکار دمو طبق محدودیت‌های ریسک و آمادگی Workerها انجام می‌شود." : "روشن است؛ ورودهای جدید فقط پس از تأیید شما و طبق محدودیت‌های ریسک ثبت می‌شوند."}</p>
               </div>
-              <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(paperDailyRisk?.paper_kill_switch_active !== true)} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving || !paperDailyRisk} className={`h-10 min-w-28 shrink-0 text-xs font-bold ${activeAccountMode === "paper" && paperSession?.status === "active" && !paperDailyRisk?.paper_kill_switch_active ? "border-emerald-500/30 bg-emerald-600 text-white hover:bg-emerald-700" : "border-white/10 text-slate-200"}`}>
-                {paperKillSwitchSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {activeAccountMode === "main" ? "غیرفعال" : !paperSession || paperSession.status !== "active" ? "حساب دمو لازم است" : paperDailyRisk?.paper_kill_switch_active ? "روشن‌کردن ربات" : "خاموش‌کردن ربات"}
+              <Button type="button" variant="outline" onClick={() => void (paperDailyRisk?.paper_kill_switch_active ? setPaperKillSwitch(false) : stopPaperBotSafely())} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving || paperAutoEntrySaving || !paperDailyRisk} className={`h-10 min-w-28 shrink-0 text-xs font-bold ${activeAccountMode === "paper" && paperSession?.status === "active" && !paperDailyRisk?.paper_kill_switch_active ? "border-emerald-500/30 bg-emerald-600 text-white hover:bg-emerald-700" : "border-white/10 text-slate-200"}`}>
+                {paperKillSwitchSaving || paperAutoEntrySaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {activeAccountMode === "main" ? "غیرفعال" : !paperSession || paperSession.status !== "active" ? "حساب دمو لازم است" : paperDailyRisk?.paper_kill_switch_active ? "فعال‌کردن ورودها" : "خاموش‌کردن ربات"}
               </Button>
             </div>
           </div>
@@ -3531,7 +3531,7 @@ export function TradingBotPanel() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div id="bot-risk"><p className="text-[11px] text-slate-400">{paperDailyRisk?.available ? `زیان امروز: ${displayAmount(paperDailyRisk.daily_loss_pct, 2)}٪` : "گزارش زیان روزانه به سرویس پایش سرور وابسته است."}</p></div>
                   {paperRiskSettings && <span className="text-[11px] text-emerald-300">ذخیره‌شده · فقط دمو</span>}
-                  <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(!paperDailyRisk?.paper_kill_switch_active)} disabled={paperKillSwitchSaving} className={`h-8 border-white/10 px-2 text-[11px] ${paperDailyRisk?.paper_kill_switch_active ? "border-red-500/30 bg-red-500/10 text-red-300" : "text-slate-300"}`}>{paperDailyRisk?.paper_kill_switch_active ? "ورودها متوقف‌اند · ادامه" : "توقف ورودهای جدید"}</Button>
+                  
                   {paperDailyRisk?.paper_auto_entry_enabled ? (
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2 py-1.5 text-[10px] font-bold text-emerald-200">معاملات خودکار فعال</span>
