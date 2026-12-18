@@ -1,0 +1,59 @@
+from decimal import Decimal
+
+import pytest
+
+from services.nobitex_market_rules import (
+    NobitexMarketRulesError,
+    parse_nobitex_market_rules,
+    round_quantity_down,
+)
+
+
+def options_payload():
+    return {
+        "status": "ok",
+        "nobitex": {
+            "minOrders": {"usdt": "11", "rls": "3000000"},
+            "amountPrecisions": {"BTCUSDT": "0.000001", "ETHUSDT": "0.00001"},
+            "pricePrecisions": {"BTCUSDT": "0.01"},
+        },
+    }
+
+
+def test_market_rules_read_usdt_minimum_and_symbol_amount_step():
+    rules = parse_nobitex_market_rules(options_payload(), "BTCUSDT")
+    assert rules.min_notional == Decimal("11")
+    assert rules.amount_step == Decimal("0.000001")
+    assert rules.price_step == Decimal("0.01")
+    assert rules.quote_currency == "USDT"
+
+
+def test_market_rules_do_not_apply_rial_minimum_to_usdt_pair():
+    rules = parse_nobitex_market_rules(options_payload(), "ETHUSDT")
+    assert rules.min_notional == Decimal("11")
+    assert rules.amount_step == Decimal("0.00001")
+
+
+@pytest.mark.parametrize(
+    ("payload", "symbol", "reason"),
+    [
+        (None, "BTCUSDT", "market_rules_response_invalid"),
+        ({"status": "failed"}, "BTCUSDT", "market_rules_response_invalid"),
+        ({"status": "ok", "nobitex": {}}, "BTCUSDT", "market_rules_tables_missing"),
+        (options_payload(), "UNKNOWNUSDT", "market_rule_amount_step_missing"),
+        (options_payload(), "BTCIRT", "unsupported_market_rule_quote"),
+    ],
+)
+def test_market_rules_fail_closed_on_missing_or_unsupported_data(payload, symbol, reason):
+    with pytest.raises(NobitexMarketRulesError, match=reason):
+        parse_nobitex_market_rules(payload, symbol)
+
+
+def test_quantity_rounds_down_to_exchange_step_without_rounding_up_risk():
+    assert round_quantity_down("0.12345678", "0.00001") == Decimal("0.12345")
+    assert round_quantity_down("1.234", "0.05") == Decimal("1.20")
+
+
+def test_quantity_below_precision_is_rejected():
+    with pytest.raises(NobitexMarketRulesError, match="quantity_below_market_precision"):
+        round_quantity_down("0.0000004", "0.000001")
