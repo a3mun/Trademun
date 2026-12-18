@@ -155,7 +155,7 @@ def test_quote_stop_uses_executable_depth_and_exposes_partial_fill(
     book = quote_snapshot(bids=bids, asks=asks)
     result = evaluate_nobitex_quote_exit(
         book, side=side, remaining_quantity="1", original_quantity="1",
-        stop_loss=stop, take_profits=[("80" if side == "long" else "120", "1")],
+        stop_loss=stop, take_profits=[("110" if side == "long" else "90", "1")],
         last_trade_price=trade,
     )
     assert result.reason == "stop_loss"
