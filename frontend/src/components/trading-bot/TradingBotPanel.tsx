@@ -2906,7 +2906,7 @@ export function TradingBotPanel() {
               <h4 className="text-xs font-bold text-white">موقعیت‌های باز ثبت‌شده در نوبیتکس (خارج از تریدمون)</h4>
               <Button type="button" variant="outline" onClick={() => void loadPositions()} disabled={!connection?.connected || walletLoading} className="h-8 border-white/10 px-2.5 text-[10px] text-slate-200">به‌روزرسانی</Button>
             </div>
-            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها مستقیماً از نوبیتکس دریافت شده‌اند و به تریدمون منتسب نیستند. مبلغ و درصد سود/زیان محقق‌نشده از فیلدهای رسمی خود نوبیتکس نمایش داده می‌شود؛ این ارقام تخمینی و تا زمان تسویه نهایی قطعی نیستند. هزینه تمدید در ستون جداگانه گزارش می‌شود.</p>
+            <p className="mb-2 text-[10px] leading-5 text-slate-500">این موقعیت‌ها مستقیماً از نوبیتکس دریافت شده‌اند و به تریدمون منتسب نیستند. مبلغ و درصد، مقادیر محقق‌نشده اعلامی صرافی هستند و نه سود قطعی قابل برداشت؛ هزینه تمدید نیز جداگانه نمایش داده می‌شود. برای سود نهایی، تاریخچه تسویه و PNL موقعیت بسته‌شده ملاک است.</p>
             {!connection?.connected ? (
               <p className="rounded-lg bg-[#101d2a] p-3 text-[11px] leading-5 text-slate-400">برای مشاهده موقعیت‌های واقعی، ابتدا اتصال نوبیتکس را برقرار کنید.</p>
             ) : positionsLoadError ? (
@@ -2929,7 +2929,7 @@ export function TradingBotPanel() {
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">قیمت بازار <b className="font-mono text-slate-200" dir="ltr">{item.markPrice ?? "—"}</b></p>
-                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">سود/زیان اعلامی نوبیتکس <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlPercent(item) === null ? "نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></p>
+                        <p className="rounded-lg bg-black/15 p-2 text-slate-500">سود/زیان محقق‌نشده اعلامی نوبیتکس <b className={`block mt-1 font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "مبلغ نامشخص" : `${formatExternalPnlAmount(externalPositionPnlAmount(item)!)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "درصد نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">لیکوییدیشن <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></p>
                         <p className="rounded-lg bg-black/15 p-2 text-slate-500">نسبت مارجین <b className="font-mono text-slate-200" dir="ltr">{item.marginRatio ?? "—"}</b></p>
                       </div>
@@ -2945,7 +2945,7 @@ export function TradingBotPanel() {
                   ))}
                 </div>
                 <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
-                  <table className="w-full min-w-[1120px] table-fixed border-collapse text-right text-[11px]">
+                  <table className="w-max min-w-[1800px] table-auto border-collapse text-right text-[11px]">
                     <thead className="bg-[#0b1823] text-slate-400">
                       <tr>
                         <th className="whitespace-nowrap px-3 py-3">منبع</th><th className="whitespace-nowrap px-3 py-3">شناسه</th>
@@ -2961,7 +2961,7 @@ export function TradingBotPanel() {
                         ))}
                         <th className="whitespace-nowrap px-3 py-3">قیمت ورود</th>
                         <th className="whitespace-nowrap px-3 py-3">قیمت بازار</th>
-                        <th className="whitespace-nowrap px-3 py-3">سود/زیان اعلامی نوبیتکس</th>
+                        <th className="whitespace-nowrap px-3 py-3">سود/زیان محقق‌نشده اعلامی نوبیتکس</th>
                         <th className="whitespace-nowrap px-3 py-3">نسبت مارجین</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان شروع</th>
                         <th className="whitespace-nowrap px-3 py-3">زمان انقضا</th>
@@ -2979,7 +2979,7 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.liquidationPrice ?? "—"}</td>
                                                     <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entryPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.markPrice ?? "—"}</td>
-                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "—" : `${externalPositionPnlAmount(item)!.toFixed(2)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "—" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</td>
+                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "—" : `${formatExternalPnlAmount(externalPositionPnlAmount(item)!)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "—" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.marginRatio ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
