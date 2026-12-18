@@ -373,3 +373,36 @@ def test_acknowledged_high_leverage_position_can_be_opened_and_processed():
     assert update.position.leverage == Decimal("10")
     assert update.position.risk_profile == "high_leverage"
 
+
+
+@pytest.mark.parametrize(
+    ("side", "candle_open", "high", "low", "mark", "expected_fill"),
+    [
+        ("long", "90", "100", "89", "98", "90"),
+        ("short", "110", "111", "100", "104", "110"),
+    ],
+)
+def test_stop_market_fill_uses_candle_open_when_price_gaps_through_stop(
+    side, candle_open, high, low, mark, expected_fill
+):
+    result = update_paper_position(
+        position(side),
+        candle_open=candle_open,
+        candle_high=high,
+        candle_low=low,
+        mark_price=mark,
+        fee_rate="0",
+    )
+    assert result.fills[0].reason == "stop_loss"
+    assert result.fills[0].price == Decimal(expected_fill)
+
+
+def test_market_update_rejects_candle_open_outside_ohlc_range():
+    with pytest.raises(PaperTradeError, match="invalid_market_update"):
+        update_paper_position(
+            position(),
+            candle_open="110",
+            candle_high="105",
+            candle_low="94",
+            mark_price="100",
+        )
