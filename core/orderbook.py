@@ -50,6 +50,7 @@ core/orderbook.py
 """
 
 import logging
+import math
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -93,7 +94,7 @@ def _parse_levels(raw, limit: int = DEFAULT_DEPTH) -> list[dict]:
             else:
                 continue
 
-            if p > 0 and q > 0:
+            if math.isfinite(p) and math.isfinite(q) and p > 0 and q > 0:
                 out.append({"price": p, "quantity": q})
         except (TypeError, ValueError):
             continue
