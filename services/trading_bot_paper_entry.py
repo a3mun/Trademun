@@ -219,7 +219,7 @@ def create_confirmed_paper_entry(
     if symbol not in _SYMBOLS or symbol == "PAXGUSDT":
         raise PaperEntryError("unsupported_paper_market")
     if is_traditional_market_closed(symbol, now=current):
-        raise PaperEntryError("paper_market_closed_weekend")
+        raise PaperEntryError("paper_market_closed_reference")
     if timeframe not in _TIMEFRAMES:
         raise PaperEntryError("unsupported_paper_timeframe")
     try:
