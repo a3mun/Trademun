@@ -295,7 +295,7 @@ def get_connection_status(
 
 
 @router.get("/market-calendar")
-def get_trading_bot_market_calendar(user: User = Depends(get_current_user)):
+def get_trading_bot_market_calendar(_user: User = Depends(get_current_user)):
     """Return reference-market closures for gold-backed symbols and 24/7 crypto."""
     from services.trading_bot_market_calendar import (
         get_market_calendar_status as build_market_calendar_status,
