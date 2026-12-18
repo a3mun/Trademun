@@ -204,7 +204,10 @@ def process_nobitex_quote_exits(
     ):
         raise PaperWorkerError("invalid_quote_worker_limits")
 
-    from core.nobitex_ws import get_nobitex_execution_snapshot
+    from core.nobitex_ws import (
+        get_nobitex_execution_snapshot,
+        set_nobitex_ws_symbols,
+    )
 
     stats = {
         "sessions_seen": 0, "positions_seen": 0, "fills": 0,
@@ -245,6 +248,12 @@ def process_nobitex_quote_exits(
             .order_by(TradingBotPaperPosition.updated_at.asc())
             .limit(max_positions_per_session)
         ).all()
+
+        # Scheduler's WS process has its own memory. Publish the exact active
+        # position universe so its connection subscribes to every held market.
+        set_nobitex_ws_symbols([
+            _nobitex_ws_ticker(position.symbol) for position in positions
+        ])
 
         for row in positions:
             stats["positions_seen"] += 1
