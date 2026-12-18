@@ -3642,7 +3642,7 @@ def open_confirmed_paper_position(
             session, user_id=user.id, event_type="paper_entry_rejected",
             payload={"error_code": reason, "blocked_reasons": blocked_reasons,
                      "market_symbol": body.market_symbol, "timeframe": body.timeframe,
-                     "leverage": body.leverage, "stage": "entry_validation"},
+                     "leverage": str(body.leverage), "stage": "entry_validation"},
         )
         if code.startswith("paper_entry_blocked:"):
             raise HTTPException(status_code=409, detail=code) from None
