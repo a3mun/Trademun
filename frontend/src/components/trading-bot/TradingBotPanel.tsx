@@ -2122,12 +2122,12 @@ export function TradingBotPanel() {
   }, [loadConnection, loadPaperSession, loadMainSettings]);
 
   useEffect(() => {
-    if (!paperSessionId || !["dashboard", "trading", "reports"].includes(activeBotView)) return;
+    if (!paperSessionId || activeAccountMode !== "paper" || !["dashboard", "trading", "reports"].includes(activeBotView)) return;
     void loadPaperPositions();
-  }, [paperSessionId, activeBotView, loadPaperPositions]);
+  }, [paperSessionId, activeAccountMode, activeBotView, loadPaperPositions]);
 
   useEffect(() => {
-    if (!paperSessionId) return;
+    if (!paperSessionId || activeAccountMode !== "paper") return;
     if (activeBotView === "dashboard") {
       void loadPaperReport();
       void loadPaperRiskSettings();
@@ -2144,10 +2144,10 @@ export function TradingBotPanel() {
       void loadPaperRiskSettings();
       void loadPaperExecutionCosts();
     }
-  }, [paperSessionId, activeBotView, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
+  }, [paperSessionId, activeAccountMode, activeBotView, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
 
   useEffect(() => {
-    if (!paperSessionId || paperSession?.status !== "active" || !["dashboard", "trading"].includes(activeBotView)) return;
+    if (!paperSessionId || activeAccountMode !== "paper" || paperSession?.status !== "active" || !["dashboard", "trading"].includes(activeBotView)) return;
     const refreshSessionSummary = () => {
       if (document.visibilityState === "visible") void loadPaperSession(true);
     };
@@ -2157,7 +2157,7 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshSessionSummary);
     };
-  }, [paperSessionId, paperSession?.status, activeBotView, loadPaperSession]);
+  }, [paperSessionId, paperSession?.status, activeAccountMode, activeBotView, loadPaperSession]);
 
   useEffect(() => {
     const needsWalletSnapshot = activeBotView === "settings"
@@ -2178,7 +2178,7 @@ export function TradingBotPanel() {
   }, [connection?.connected, activeAccountMode, activeBotView, loadWallets, loadPositions]);
 
   useEffect(() => {
-    if (!paperSessionId || paperSession?.status !== "active" || activeBotView !== "trading") return;
+    if (!paperSessionId || activeAccountMode !== "paper" || paperSession?.status !== "active" || activeBotView !== "trading") return;
     const refreshActivity = () => {
       if (document.visibilityState !== "visible") return;
       void loadPaperEvents();
@@ -2189,10 +2189,10 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshActivity);
     };
-  }, [paperSessionId, paperSession?.status, activeBotView, loadPaperEvents]);
+  }, [paperSessionId, paperSession?.status, activeAccountMode, activeBotView, loadPaperEvents]);
 
   useEffect(() => {
-    if (!["dashboard", "reports"].includes(activeBotView) || !paperSessionId || paperSession?.status !== "active") return;
+    if (activeAccountMode !== "paper" || !["dashboard", "reports"].includes(activeBotView) || !paperSessionId || paperSession?.status !== "active") return;
     const refreshReportDetails = () => {
       if (document.visibilityState !== "visible") return;
       void loadPaperReport();
@@ -2204,11 +2204,11 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshReportDetails);
     };
-  }, [activeBotView, paperSessionId, paperSession?.status, loadPaperCostEvents, loadPaperReport]);
+  }, [activeBotView, activeAccountMode, paperSessionId, paperSession?.status, loadPaperCostEvents, loadPaperReport]);
 
   // Refresh marks only while the page is visible; a 15-second cadence limits API traffic.
   useEffect(() => {
-    if (!paperSessionId || paperSession?.status !== "active" || !["dashboard", "trading"].includes(activeBotView)) return;
+    if (!paperSessionId || activeAccountMode !== "paper" || paperSession?.status !== "active" || !["dashboard", "trading"].includes(activeBotView)) return;
     const refreshVisiblePositions = () => {
       if (document.visibilityState === "visible") void loadPaperPositions(true);
     };
@@ -2218,7 +2218,7 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshVisiblePositions);
     };
-  }, [paperSessionId, paperSession?.status, activeBotView, loadPaperPositions]);
+  }, [paperSessionId, paperSession?.status, activeAccountMode, activeBotView, loadPaperPositions]);
 
   const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -2352,6 +2352,35 @@ export function TradingBotPanel() {
       direction: current.key === key && current.direction === "desc" ? "asc" : "desc",
     }));
   };
+  const dashboardLiveMarksComplete = !paperPositionsLoading && dashboardOpenPaperPositions.every(
+    (item) => item.live_mark_price !== null && item.live_mark_price !== undefined
+      && item.live_net_equity_pnl_estimate !== null && item.live_net_equity_pnl_estimate !== undefined
+      && (item.live_mark_source === "best_bid" || item.live_mark_source === "best_ask")
+  );
+  const dashboardHasLivePositionMarks = dashboardLiveMarksComplete && dashboardOpenPaperPositions.length > 0;
+  const dashboardPersistedNetOpenPnl = dashboardOpenPaperPositions.reduce(
+    (total, item) => total + Number(item.net_equity_pnl || 0) - Number(item.realized_pnl || 0),
+    0,
+  );
+  const dashboardSessionNetOpenPnl = paperSession
+    ? Number(paperSession.current_equity) - Number(paperSession.initial_equity) - Number(paperSession.realized_pnl)
+    : 0;
+  const dashboardUnrealizedPnl = !paperSession
+    ? 0
+    : dashboardLiveMarksComplete
+      ? dashboardOpenPaperPositions.reduce(
+          (total, item) => total + Number(item.live_net_equity_pnl_estimate || 0) - Number(item.realized_pnl || 0),
+          0,
+        )
+      : !paperPositionsLoading
+        ? dashboardPersistedNetOpenPnl
+        : Number.isFinite(dashboardSessionNetOpenPnl) ? dashboardSessionNetOpenPnl : 0;
+  const dashboardEquityEstimate = paperSession
+    ? dashboardLiveMarksComplete
+      ? Number(paperSession.current_equity) + dashboardUnrealizedPnl - dashboardPersistedNetOpenPnl
+      : Number(paperSession.current_equity)
+    : null;
+
   const mainPositionPnlRows = sortedMainPositions
     .map((position) => externalPositionPnlAmount(position))
     .filter((value): value is number => value !== null);
