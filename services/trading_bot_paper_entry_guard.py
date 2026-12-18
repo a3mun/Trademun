@@ -63,6 +63,7 @@ def evaluate_paper_entry_guard(
     allocation = _number(settings.get("allocation_usdt"), "allocation_usdt", positive=True)
     margin_cap = _number(settings.get("max_margin_per_trade_usdt"), "max_margin_per_trade_usdt", positive=True)
     daily_limit = _number(settings.get("max_daily_loss_pct"), "max_daily_loss_pct", positive=True)
+    risk_per_trade_pct = _number(settings.get("risk_per_trade_pct", "1"), "risk_per_trade_pct", positive=True)
     requested = _number(requested_margin, "requested_margin", positive=True)
     committed = _number(committed_margin, "committed_margin")
     leverage = _number(requested_leverage, "requested_leverage", positive=True)
@@ -82,6 +83,8 @@ def evaluate_paper_entry_guard(
         or daily_limit > Decimal("10")
         or max_leverage * Decimal("2") != (max_leverage * Decimal("2")).to_integral_value()
         or max_leverage > Decimal("10")
+        or not Decimal("0.1") <= risk_per_trade_pct <= Decimal("2")
+        or risk_per_trade_pct * Decimal(max_positions) > daily_limit
     ):
         raise PaperEntryGuardError("invalid_risk_settings")
     if leverage * Decimal("2") != (leverage * Decimal("2")).to_integral_value() or not Decimal("1") <= leverage <= Decimal("10"):
@@ -119,11 +122,6 @@ def evaluate_paper_entry_guard(
         # position plus the proposed entry. This intentionally conservative
         # projection prevents realized/intraday drawdown from consuming the
         # same daily-loss budget already reserved for open exposure.
-        risk_per_trade_pct = _number(
-            settings.get("risk_per_trade_pct", "1"),
-            "risk_per_trade_pct",
-            positive=True,
-        )
         projected_open_risk_pct = risk_per_trade_pct * Decimal(positions + 1)
         projected_daily_risk_pct = daily_loss_pct + projected_open_risk_pct
         add(
