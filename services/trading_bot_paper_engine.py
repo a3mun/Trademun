@@ -107,6 +107,7 @@ def _validate_position(position: PaperPosition) -> None:
         not isinstance(position.move_stop_to_breakeven_after_tp1, bool)
         or not isinstance(position.breakeven_activated, bool)
         or not isinstance(position.closed, bool)
+        or not isinstance(position.stop_triggered, bool)
     ):
         raise PaperTradeError("invalid_position_state")
     if position.side not in VALID_SIDES:
@@ -497,7 +498,9 @@ def apply_quote_exit_fill(
         leverage=position.leverage, risk_profile=position.risk_profile,
         move_stop_to_breakeven_after_tp1=position.move_stop_to_breakeven_after_tp1,
         breakeven_activated=breakeven_activated,
-        stop_triggered=position.stop_triggered,
+        stop_triggered=(
+            (reason == "stop_loss" or position.stop_triggered) and remaining > ZERO
+        ),
     )
     unrealized = _gross(updated, mark, remaining)
     estimated_exit_price = mark * (ONE - slip_rate if position.side == "long" else ONE + slip_rate)
