@@ -134,9 +134,13 @@ def fetch_nobitex_paper_orderbook(
         raise PaperOrderBookError("invalid_orderbook_depth")
     from core.orderbook import get_orderbook
 
+    # Timestamp before the network request. Stamping after the response makes
+    # a slow REST request look newer than it really is.
+    request_started_at = datetime.now(timezone.utc)
     payload = get_orderbook(ticker, "nobitex", depth=depth)
-    observed_at = datetime.now(timezone.utc)
-    return build_paper_orderbook_snapshot(ticker, payload, observed_at=observed_at)
+    return build_paper_orderbook_snapshot(
+        ticker, payload, observed_at=request_started_at
+    )
 
 
 def simulate_depth_fill(
