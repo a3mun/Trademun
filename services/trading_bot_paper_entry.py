@@ -84,6 +84,43 @@ _TIMEFRAMES = set(TIMEFRAME_SPECS)
 _LEGACY_SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"}
 _LEGACY_TIMEFRAMES = {"۱۵ دقیقه", "۱ ساعت"}
 _TP_FRACTIONS = (Decimal("0.5"), Decimal("0.3"), Decimal("0.2"))
+MAX_ENTRY_DRIFT_R = Decimal("0.25")
+
+
+def validate_signal_entry_distance(
+    *,
+    direction: str,
+    signal_reference_price: Any,
+    execution_reference_price: Any,
+    stop_loss: Any,
+    first_take_profit: Any,
+    max_drift_r: Any = MAX_ENTRY_DRIFT_R,
+) -> dict[str, str]:
+    """Reject entries whose live executable quote has materially drifted from the signal plan."""
+    side = str(direction or "").strip().lower()
+    if side not in {"long", "short"}:
+        raise PaperEntryError("paper_candidate_direction_invalid")
+    signal_price = _decimal(signal_reference_price, "signal_reference_price", positive=True)
+    execution_price = _decimal(execution_reference_price, "execution_reference_price", positive=True)
+    stop = _decimal(stop_loss, "stop_loss", positive=True)
+    target = _decimal(first_take_profit, "first_take_profit", positive=True)
+    limit = _decimal(max_drift_r, "max_entry_drift_r", positive=True)
+    if not (stop < signal_price < target if side == "long" else target < signal_price < stop):
+        raise PaperEntryError("paper_signal_reference_geometry_invalid")
+    if not (stop < execution_price < target if side == "long" else target < execution_price < stop):
+        raise PaperEntryError("paper_entry_price_outside_signal_range")
+    risk_distance = abs(signal_price - stop)
+    drift = abs(execution_price - signal_price)
+    drift_r = drift / risk_distance
+    if drift_r > limit:
+        raise PaperEntryError("paper_entry_price_drift_exceeded")
+    return {
+        "signal_reference_price": str(signal_price),
+        "execution_reference_price": str(execution_price),
+        "entry_drift_r": str(drift_r),
+        "entry_drift_pct": str(drift / signal_price * Decimal("100")),
+        "max_entry_drift_r": str(limit),
+    }
 
 
 class PaperEntryError(ValueError):
@@ -449,6 +486,13 @@ def create_confirmed_paper_entry(
     stop_loss = _decimal(candidate.get("stop_loss"), "stop_loss", positive=True)
     tp_ladder = _tp_ladder(candidate)
     mid = snapshot.mid
+    entry_distance = validate_signal_entry_distance(
+        direction=direction,
+        signal_reference_price=candidate.get("price"),
+        execution_reference_price=mid,
+        stop_loss=stop_loss,
+        first_take_profit=tp_ladder[0][0],
+    )
     preview = calculate_paper_position_size(
         policy,
         initial_equity=current_equity,
@@ -589,6 +633,7 @@ def create_confirmed_paper_entry(
             "exit_slippage_rate": str(exit_slippage_rate),
             "captured_at": current.isoformat(),
             "source": "confirmed_session_settings",
+            "entry_distance": entry_distance,
             "market_rules": {
                 "source": "/v2/options",
                 "captured_at": current.isoformat(),
@@ -627,6 +672,9 @@ def create_confirmed_paper_entry(
         "timeframe": normalize_paper_timeframe(timeframe),
         "side": direction,
         "entry_price": str(position.entry_price),
+        "signal_reference_price": entry_distance["signal_reference_price"],
+        "entry_drift_r": entry_distance["entry_drift_r"],
+        "entry_drift_pct": entry_distance["entry_drift_pct"],
         "quantity": str(position.quantity),
         "margin_usdt": str(position.margin_usdt),
         "leverage": str(position.leverage),
