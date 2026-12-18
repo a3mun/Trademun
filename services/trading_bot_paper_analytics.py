@@ -165,7 +165,22 @@ def build_paper_performance_report(
                 break
 
         side = getattr(position, "side", None)
-        if complete and entry_qty > 0 and abs(entry_qty - exit_qty) <= Decimal("0.00000001") and side in ("long", "short"):
+        try:
+            state = json.loads(getattr(position, "state_json", None) or "{}")
+            expected_quantity = _strict_decimal(state.get("quantity"))
+            remaining_quantity = _strict_decimal(state.get("remaining_quantity"))
+            state_quantity_complete = (
+                expected_quantity is not None and expected_quantity > 0
+                and remaining_quantity is not None and remaining_quantity == 0
+                and abs(entry_qty - expected_quantity) <= Decimal("0.00000001")
+            )
+        except (TypeError, ValueError, AttributeError):
+            state_quantity_complete = False
+        if (
+            complete and state_quantity_complete and entry_qty > 0
+            and abs(entry_qty - exit_qty) <= Decimal("0.00000001")
+            and side in ("long", "short")
+        ):
             avg_entry = entry_notional / entry_qty
             direction = Decimal("1") if side == "long" else Decimal("-1")
             for fill, price, quantity, fee in parsed_fills:
