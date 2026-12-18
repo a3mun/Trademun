@@ -58,6 +58,7 @@ class AnalyzeResponse(BaseModel):
 
     # ═══ نتیجه تحلیل ═══
     price: float
+    signal_entry_price: Optional[float] = None
     signal: str
     direction: str
     confidence: int
