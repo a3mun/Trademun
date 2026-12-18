@@ -110,13 +110,6 @@ def test_failed_remote_verification_never_persists_credential(db_session, master
     assert get_nobitex_credential(db_session, user_id=101) is None
 
 
-@pytest.mark.parametrize(
-    "permissions",
-    [
-        ["READ"],
-        ["READ", "TRADE"],
-    ],
-)
 def test_registration_rejects_withdrawal_and_unrelated_scopes(db_session, master_key):
     secret = base64.urlsafe_b64encode(b"w" * 32).decode("ascii").rstrip("=")
     for forbidden in ("WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT"):
@@ -131,6 +124,13 @@ def test_registration_rejects_withdrawal_and_unrelated_scopes(db_session, master
             )
 
 
+@pytest.mark.parametrize(
+    "permissions",
+    [
+        ["READ"],
+        ["READ", "TRADE"],
+    ],
+)
 def test_registration_preserves_nobitex_granted_permission_scopes(
     db_session, master_key, permissions
 ):
