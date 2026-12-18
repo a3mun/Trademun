@@ -69,6 +69,7 @@ class PaperUpdate:
     net_realized_pnl: Decimal
     net_equity_pnl: Decimal
     unrealized_exit_slippage: Decimal = ZERO
+    ambiguous_intrabar: bool = False
 
 
 def _finite_decimal(value: Any, field: str, *, non_negative: bool = False) -> Decimal:
@@ -246,6 +247,20 @@ def update_paper_position(
     executed_targets = set(position.executed_take_profits)
     stop_loss = position.stop_loss
     breakeven_activated = position.breakeven_activated
+    target_hit = any(
+        (high >= target if position.side == "long" else low <= target)
+        for index, (target, _) in enumerate(position.take_profits)
+        if index not in executed_targets
+    )
+    stop_gap_at_open = opening is not None and (
+        (position.side == "long" and opening <= position.stop_loss)
+        or (position.side == "short" and opening >= position.stop_loss)
+    )
+    # OHLC cannot reveal whether the stop or a target was touched first.
+    # Only an opening gap through the stop establishes stop-first ordering.
+    ambiguous_intrabar = bool(
+        not stop_gap_at_open and stop_hit and target_hit
+    )
 
     def close(qty: Decimal, raw_price: Decimal, reason: str) -> None:
         nonlocal remaining, entry_fee_remaining, gross_realized, fees
@@ -274,16 +289,17 @@ def update_paper_position(
         if close_quantity <= ZERO or close_quantity > remaining:
             raise PaperTradeError("invalid_force_close_quantity")
         close(close_quantity, mark, "manual_close")
+    elif ambiguous_intrabar:
+        # Do not fabricate an intrabar ordering from OHLC extremes. Keep the
+        # position open and record the ambiguity. At the hard expiry boundary,
+        # close only as an explicit expiry at candle close, never as a guessed SL.
+        if force_close and force_close_reason == "expired":
+            close(remaining, mark, "expired")
     elif stop_hit:
         # A stop-market order cannot be filled at the stop price after a gap
         # through it. Use the candle open when it is already beyond the stop;
         # otherwise the stop level remains the conservative trigger price.
-        stop_fill_price = position.stop_loss
-        if opening is not None and (
-            (position.side == "long" and opening <= position.stop_loss)
-            or (position.side == "short" and opening >= position.stop_loss)
-        ):
-            stop_fill_price = opening
+        stop_fill_price = opening if stop_gap_at_open else position.stop_loss
         close(remaining, stop_fill_price, "stop_loss")
     else:
         for index, (target, fraction) in enumerate(position.take_profits):
@@ -300,6 +316,7 @@ def update_paper_position(
     if (
         not force_close
         and not stop_hit
+        and not ambiguous_intrabar
         and position.move_stop_to_breakeven_after_tp1
         and not breakeven_activated
         and 0 in executed_targets
