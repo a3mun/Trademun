@@ -3871,7 +3871,7 @@ export function TradingBotPanel() {
                           {pagedClosedPaperPositions.map((item) => {
                             const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
                             const margin = Number(item.initial_margin_usdt ?? item.margin_usdt);
-                            const recordedPnl = Number(item.net_equity_pnl);
+                            const recordedPnl = item.net_equity_pnl == null ? Number.NaN : Number(item.net_equity_pnl);
                             const returnPct = Number.isFinite(recordedPnl) && Number.isFinite(margin) && margin > 0 ? (recordedPnl / margin) * 100 : null;
                             return (
                               <tr key={item.id} className="border-b border-white/[0.05] text-slate-200 last:border-0 hover:bg-white/[0.025]">
@@ -4415,7 +4415,7 @@ export function TradingBotPanel() {
                     <p className="text-slate-400">امید ریاضی هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
                     <p className="text-slate-400">کارمزد شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_fees === null ? "—" : `${displayAmount(paperReport.simulated_fill_fees, 4)} USDT`}</b></p>
                     <p className="text-slate-400">لغزش شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_slippage === null ? "—" : `${displayAmount(paperReport.simulated_fill_slippage, 4)} USDT`}</b></p>
-                    <p className="text-slate-400">هزینه تمدید شناسایی‌شده: <b className="font-mono text-white" dir="ltr">{paperReport.renewal_fees_detected === null ? "—" : `${displayAmount(paperReport.renewal_fees_detected, 4)} USDT`}</b></p>
+                    <p className="text-slate-400">هزینه تمدید شناسایی‌شده: <b className="font-mono text-white" dir="ltr">{!paperReport.renewal_fee_scope_complete ? "داده ناکافی" : paperReport.renewal_fees_detected === null ? "—" : `${displayAmount(paperReport.renewal_fees_detected, 4)} USDT`}</b></p>
                   </div>
                   <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل‌تطبیق محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل‌تطبیق نداریم." : "افت سرمایه فعلاً قابل محاسبه دقیق نیست؛ بخشی از سوابق، محاسبات ثبت‌شده یا هزینه‌های تمدید قابل تطبیق نیست؛ به‌جای نمایش عدد گمراه‌کننده، نتیجه پنهان شده است."} نتایج صرفاً شبیه‌سازی‌اند.</p>
                 </>
