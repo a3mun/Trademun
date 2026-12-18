@@ -1947,6 +1947,8 @@ def export_paper_positions_excel(
         "کارمزد هر سمت فرض‌شده (%)", "لغزش خروج فرض‌شده (%)", "حد ضرر", "اهداف سود",
         "دلیل بسته‌شدن", "نوع ورود", "تعداد Fill",
         "مدت معامله (ساعت)", "پنجره‌های ۸ساعته سپری‌شده؛ بدون هزینه تمدید",
+        "سود ناخالص بازسازی‌شده از Fillها (USDT)", "سود خالص بازسازی‌شده بدون تمدید (USDT)",
+        "سود ثبت‌شده هم‌مبنا بدون تمدید (USDT)", "اختلاف تطبیق (USDT)", "وضعیت تطبیق Fillها",
     ]
     sheet.append(headers)
     for cell in sheet[1]:
@@ -1954,12 +1956,13 @@ def export_paper_positions_excel(
         cell.fill = PatternFill("solid", fgColor="173047")
         cell.alignment = Alignment(horizontal="center", vertical="center")
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:AA{max(1, len(rows) + 1)}"
+    sheet.auto_filter.ref = f"A1:AF{max(1, len(rows) + 1)}"
     for item in rows:
         try:
             margin = Decimal(str(item.get("initial_margin_usdt") or item.get("margin_usdt") or "0"))
-            pnl = Decimal(str(item.get("net_equity_pnl") or "0"))
-            pnl_pct = (pnl / margin * Decimal("100")) if margin > 0 else None
+            pnl_value = item.get("net_pnl_recomputed_from_fills_excluding_renewal")
+            pnl = Decimal(str(pnl_value)) if pnl_value is not None else None
+            pnl_pct = (pnl / margin * Decimal("100")) if pnl is not None and margin > 0 else None
         except (InvalidOperation, TypeError, ValueError, ArithmeticError):
             pnl_pct = None
         def numeric(value):
@@ -1980,7 +1983,7 @@ def export_paper_positions_excel(
             numeric(item.get("leverage")),
             numeric(item.get("initial_margin_usdt") or item.get("margin_usdt")),
             numeric(item.get("margin_usdt")),
-            numeric(item.get("net_equity_pnl")),
+            float(pnl) if pnl is not None and pnl.is_finite() else None,
             float(pnl_pct) if pnl_pct is not None and pnl_pct.is_finite() else None,
             numeric(item.get("quantity")),
             numeric(item.get("closed_quantity")),
@@ -1998,11 +2001,16 @@ def export_paper_positions_excel(
             int(item.get("fill_count") or 0),
             numeric(item.get("duration_hours")),
             int(item.get("renewal_periods_elapsed") or 0),
+            numeric(item.get("gross_pnl_recomputed_from_fills")),
+            numeric(item.get("net_pnl_recomputed_from_fills_excluding_renewal")),
+            numeric(item.get("stored_realized_pnl_excluding_renewal")),
+            numeric(item.get("reconciliation_delta_vs_stored_realized_pnl")),
+            {"matched": "تطبیق‌شده", "mismatch": "مغایرت", "insufficient_fill_data": "داده ناکافی"}.get(item.get("reconciliation_status"), "نامشخص"),
         ])
     if truncated:
         sheet.append([])
         sheet.append([f"توجه: از {total} سابقه بسته‌شده، فقط {export_limit} مورد اخیر صادر شده است."])
-    widths = [12, 16, 12, 24, 24, 12, 18, 18, 10, 16, 16, 22, 22, 16, 16, 16, 24, 24, 18, 18, 18, 30, 18, 16, 12, 16, 18]
+    widths = [12, 16, 12, 24, 24, 12, 18, 18, 10, 16, 16, 22, 22, 16, 16, 16, 24, 24, 18, 18, 18, 30, 18, 16, 12, 16, 18, 22, 24, 24, 20, 20]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[get_column_letter(index)].width = width
     for row in sheet.iter_rows(min_row=2):
