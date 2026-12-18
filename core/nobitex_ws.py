@@ -380,6 +380,7 @@ def get_nobitex_execution_snapshot(
     ticker: str,
     *,
     max_book_age_seconds: float = 5.0,
+    max_trade_age_seconds: float = 5.0,
     now: datetime | None = None,
 ) -> Optional[dict]:
     """Return a fresh executable book and independent last-trade evidence.
@@ -392,6 +393,9 @@ def get_nobitex_execution_snapshot(
         not isinstance(max_book_age_seconds, (int, float))
         or max_book_age_seconds <= 0
         or max_book_age_seconds > 30
+        or not isinstance(max_trade_age_seconds, (int, float))
+        or max_trade_age_seconds <= 0
+        or max_trade_age_seconds > 30
     ):
         return None
     current = now or datetime.now(timezone.utc)
@@ -421,17 +425,14 @@ def get_nobitex_execution_snapshot(
         ):
             return None
         trade_at_raw = snapshot.get("price_observed_at")
-        trade_at = (
-            datetime.fromisoformat(str(trade_at_raw).replace("Z", "+00:00"))
-            if trade_at_raw else None
-        )
-        trade_age = None
-        if trade_at is not None:
-            if trade_at.tzinfo is None or trade_at.utcoffset() is None:
-                return None
-            trade_age = (current - trade_at.astimezone(timezone.utc)).total_seconds()
-            if trade_age < 0:
-                return None
+        if not trade_at_raw or snapshot.get("price_timestamp_source") != "exchange_trade_time":
+            return None
+        trade_at = datetime.fromisoformat(str(trade_at_raw).replace("Z", "+00:00"))
+        if trade_at.tzinfo is None or trade_at.utcoffset() is None:
+            return None
+        trade_age = (current - trade_at.astimezone(timezone.utc)).total_seconds()
+        if trade_age < 0 or trade_age > max_trade_age_seconds:
+            return None
         return {
             **snapshot,
             "book_age_seconds": book_age,
