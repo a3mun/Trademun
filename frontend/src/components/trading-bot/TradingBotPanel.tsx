@@ -540,6 +540,10 @@ function errorText(detail: unknown): string {
     main_concurrent_position_limit_out_of_range: "حداکثر 5 موقعیت می‌تواند هم‌زمان باز باشد.",
     main_daily_entry_limit_out_of_range: "تعداد ورودهای جدید روزانه باید بین 1 تا 10 باشد.",
     main_leverage_limit_out_of_range: "حداکثر اهرم معاملات اصلی بین 1 تا 10 است.",
+    invalid_main_risk_profile: "پروفایل ریسک معاملات اصلی معتبر نیست.",
+    main_leverage_outside_risk_profile: "اهرم انتخاب‌شده با بازه پروفایل ریسک سازگار نیست.",
+    main_high_leverage_acknowledgement_required: "برای اهرم 6 تا 10، تأیید صریح ریسک اهرم بالا الزامی است.",
+    invalid_main_risk_acknowledgement: "تأیید ریسک باید به‌صورت معتبر ثبت شود.",
     main_aggregate_risk_exceeds_daily_loss: "مجموع ریسک موقعیت‌های هم‌زمان از حد زیان روزانه بیشتر است.",
     invalid_main_symbols: "فهرست نمادها نامعتبر یا دارای موارد تکراری است.",
     invalid_main_timeframes: "بازه‌های تحلیل نامعتبر یا تکراری هستند.",
@@ -969,7 +973,8 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.settings || typeof payload.settings !== "object") throw new Error(errorText(payload.detail));
       const saved = payload.settings as MainTradingSettings;
-      const displaySettings = { ...saved, allocation_mode: saved.allocation_mode ?? "fixed", wallet_percentage: saved.wallet_percentage ?? "50", risk_profile: saved.risk_profile ?? "conservative", risk_acknowledged: saved.risk_acknowledged === true, fee_rate: (Number(saved.fee_rate) * 100).toString(), slippage_rate: (Number(saved.slippage_rate) * 100).toString() };
+      const legacyRiskProfile = Number(saved.max_leverage) >= 6 ? "high_leverage" : Number(saved.max_leverage) >= 4 ? "aggressive" : "conservative";
+      const displaySettings = { ...saved, allocation_mode: saved.allocation_mode ?? "fixed", wallet_percentage: saved.wallet_percentage ?? "50", risk_profile: saved.risk_profile ?? legacyRiskProfile, risk_acknowledged: saved.risk_acknowledged === true, fee_rate: (Number(saved.fee_rate) * 100).toString(), slippage_rate: (Number(saved.slippage_rate) * 100).toString() };
       setMainSettings(displaySettings);
       setMainSettingsDraft(displaySettings);
       setMainSettingsConfigured(payload.configured === true);
