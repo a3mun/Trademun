@@ -426,7 +426,7 @@ def test_position_size_preview_uses_read_account_delegation_leverage(monkeypatch
     engine.dispose()
 
 
-def test_position_size_preview_reports_exchange_minimum_against_notional_not_margin(monkeypatch):
+def test_position_size_preview_does_not_enforce_unverified_spot_minimum_for_margin(monkeypatch):
     from types import SimpleNamespace
     from api.routers import trading_bot
 
@@ -465,8 +465,11 @@ def test_position_size_preview_reports_exchange_minimum_against_notional_not_mar
     assert Decimal(result["margin_required_usdt"]) == Decimal("1")
     assert Decimal(result["notional_usdt"]) == Decimal("10")
     assert result["market_rules_checked"] is True
-    assert result["min_order_notional_usdt"] == "11"
-    assert result["order_minimum_passed"] is False
-    assert Decimal(result["minimum_shortfall_usdt"]) == Decimal("1")
+    assert result["options_min_order_reference_usdt"] == "11"
+    assert result["market_minimum_enforced"] is False
+    assert result["market_minimum_status"] == "unverified_for_margin"
+    assert result["min_order_notional_usdt"] is None
+    assert result["order_minimum_passed"] is None
+    assert result["minimum_shortfall_usdt"] is None
     db.close()
     engine.dispose()
