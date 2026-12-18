@@ -2795,6 +2795,138 @@ export function TradingBotPanel() {
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500"><span>بازه‌های گزارش: 3، 7 و 30 روز · از ابتدا</span><span>تعداد سیگنال: 10 تا 100 مورد آخر</span></div>
         </section>
       )}
+      <div className="grid grid-cols-1 gap-4">
+        <section data-bot-section="mode-selector" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
+          <h3 className="text-sm font-bold text-white">انتخاب حساب و روش ورود</h3>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "paper" ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات دمو</button>
+            <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "main" ? "border-amber-300/40 bg-amber-300/15 text-amber-100" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات اصلی</button>
+          </div>
+          <div className="mt-3 rounded-lg border border-white/[0.07] bg-[#101d2a] p-3">
+            <p className="text-xs font-bold text-slate-200">شیوه ورود به موقعیت</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(false)} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold transition-colors ${!paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shadow-[0_2px_10px_rgba(16,185,129,0.08)]" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
+              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(true)} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>خودکار · بدون تأیید هر ورود</button>
+            </div>
+            <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی هنوز فعال نشده است." : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به آماده‌بودن Workerهای سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0b1822] p-3" aria-live="polite">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-white">وضعیت ربات · اجازه ورود موقعیت‌های جدید</p>
+                <p className="mt-1 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی در این نسخه قفل است؛ این کلید سفارش واقعی را فعال نمی‌کند." : !paperSession || paperSession.status !== "active" ? "برای تغییر وضعیت، ابتدا حساب دمو را ایجاد و فعال کنید." : paperDailyRisk?.paper_kill_switch_active ? "خاموش است؛ ورود جدید متوقف شده و مدیریت موقعیت‌های باز ادامه دارد." : "روشن است؛ ورود دستی طبق محدودیت‌های ریسک امکان‌پذیر است. ورود خودکار همچنان تنظیم جداگانه‌ای دارد."}</p>
+              </div>
+              <Button type="button" variant="outline" onClick={() => void setPaperKillSwitch(paperDailyRisk?.paper_kill_switch_active !== true)} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving || !paperDailyRisk} className={`h-10 min-w-28 shrink-0 text-xs font-bold ${activeAccountMode === "paper" && paperSession?.status === "active" && !paperDailyRisk?.paper_kill_switch_active ? "border-emerald-500/30 bg-emerald-600 text-white hover:bg-emerald-700" : "border-white/10 text-slate-200"}`}>
+                {paperKillSwitchSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {activeAccountMode === "main" ? "غیرفعال" : !paperSession || paperSession.status !== "active" ? "حساب دمو لازم است" : paperDailyRisk?.paper_kill_switch_active ? "روشن‌کردن ورودها" : "خاموش‌کردن ورودها"}
+              </Button>
+            </div>
+          </div>
+        </section>
+        <div data-bot-section="account" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 id="bot-connect" className="flex items-center gap-2 text-sm font-bold text-white">
+              <KeyRound className="h-4 w-4 text-[#d6ad60]" />
+              اتصال حساب نوبیتکس
+            </h3>
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+            ) : connection?.connected ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-xs font-bold text-emerald-300">
+                <CheckCircle2 className="h-3 w-3" /> متصل
+              </span>
+            ) : (
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-slate-400">متصل نیست</span>
+            )}
+          </div>
+
+          {connection?.connected ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[0.05] p-3">
+                <p className="text-xs text-slate-400">کلید عمومی متصل</p>
+                <p className="mt-1 font-mono text-sm text-white" dir="ltr">{connection.public_key_masked || "••••"}</p>
+                <p className="mt-2 text-xs text-slate-400">
+                  دسترسی خواندن تریدمون: {(connection.permissions || ["READ"]).join("، ")}
+                </p>
+                {connection.last_verified_at && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    آخرین اعتبارسنجی: {new Date(connection.last_verified_at).toLocaleString("fa-IR-u-nu-latn")}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button type="button" onClick={() => void loadWallets()} disabled={walletLoading} variant="outline" className="flex-1 border-white/10 text-white hover:bg-white/5">
+                  {walletLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                  به‌روزرسانی موجودی
+                </Button>
+                <Button type="button" onClick={() => void handleDisconnect()} disabled={disconnecting} variant="destructive" className="flex-1">
+                  {disconnecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
+                  قطع اتصال
+                </Button>
+              </div>
+
+            </div>
+          ) : (
+            <form onSubmit={handleConnect} className="space-y-3">
+              <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
+                <p className="text-sm font-bold text-[#e2c17e]">راهنمای سریع اتصال</p>
+                <ol className="mt-2 list-decimal space-y-1 pr-4 text-xs leading-6 text-slate-300">
+                  <li>در پنل نوبیتکس وارد بخش API Key شوید و یک کلید جدید بسازید.</li>
+                  <li>برای مشاهده موجودی و موقعیت‌ها، دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید.</li>
+                  <li>برای ثبت سفارش تعهدی پس از فعال‌شدن مسیر نیمه‌خودکار، دسترسی <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> لازم است؛ فعلاً این دسترسی به‌تنهایی هیچ سفارشی از طرف ربات ارسال نمی‌کند.</li>
+                  <li>محدودیت IP در نوبیتکس اختیاری است؛ برای تست لوکال می‌توانید این قسمت را خالی بگذارید.</li>
+                  <li>برای محدودکردن دسترسی نسخه آنلاین، فقط این IP تأییدشده سرور را ثبت کنید: <bdi dir="ltr" className="rounded bg-black/20 px-1.5 py-0.5 font-mono font-bold text-emerald-200">185.128.139.24</bdi></li>
+                  <li>در تست لوکال، اگر خواستید محدودیت IP بگذارید، IP خروجی همان کامپیوتری را ثبت کنید که بک‌اند روی آن اجرا می‌شود؛ IP سرور آنلاین برای لوکال کاربرد ندارد.</li>
+                  <li>کلید عمومی و خصوصی را در کادرهای پایین وارد و اتصال را ثبت کنید.</li>
+                </ol>
+                <p className="mt-2 text-[11px] leading-5 text-slate-400">IP سرور با تست مستقل از خود سرور و کانتینر API تأیید شده است. خالی‌گذاشتن محدودیت IP به معنی محدودنکردن اتصال بر اساس IP است؛ برای امنیت بیشتر، در نسخه آنلاین IP سرور را ثبت کنید.</p>
+              </div>
+              <div>
+                <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
+                <Input
+                  id="nobitex-public-key"
+                  value={publicKey}
+                  onChange={(event) => setPublicKey(event.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  dir="ltr"
+                  placeholder="Public Key"
+                  className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
+                />
+              </div>
+              <div>
+                <label htmlFor="nobitex-private-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید خصوصی اتصال</label>
+                <Input
+                  id="nobitex-private-key"
+                  type="password"
+                  value={privateKey}
+                  onChange={(event) => setPrivateKey(event.target.value)}
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  dir="ltr"
+                  placeholder="Private Key"
+                  className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
+                />
+              </div>
+              <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-xs leading-6 text-slate-300">
+                <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
+                  <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
+                </div>
+                <p>برای مشاهده حساب، <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. برای سفارش‌های اصلی پس از تکمیل و فعال‌سازی مسیر تأیید دستی، <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> نیاز خواهد بود. <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> برای ربات لازم نیست و برداشت وجه پشتیبانی نمی‌شود.</p>
+                <p className="mt-1">برای استفاده از معاملات تعهدی، موجودی موردنیاز را خودتان در پنل نوبیتکس به کیف‌پول تعهدی منتقل کنید. این جابه‌جایی خارج از تریدمون انجام می‌شود و ربات به مجوز انتقال یا برداشت نیاز ندارد.</p>
+                <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
+              </div>
+              
+              <Button type="submit" disabled={connecting || loading || !publicKey.trim() || !privateKey} className="h-10 w-full bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
+                {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
+                اعتبارسنجی و اتصال امن
+              </Button>
+              <p className="text-xs leading-5 text-slate-400">
+                کلید خصوصی فقط برای اعتبارسنجی و رمزنگاری سمت سرور ارسال می‌شود؛ در مرورگر ذخیره نمی‌شود و پس از ارسال از فرم پاک می‌شود.
+              </p>
+            </form>
+          )}
+        </div>
+
       {activeBotView === "settings" && activeAccountMode === "main" && mainSettingsDraft && (
         <section data-bot-section="main-settings" className="rounded-2xl border border-[#d6ad60]/20 bg-[#142232] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3244,127 +3376,6 @@ export function TradingBotPanel() {
           <Button type="button" onClick={() => setActiveBotView("trading")} className="h-8 bg-[#c6a15b] px-3 text-xs font-bold text-[#101827]">ساخت حساب دمو</Button>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <section data-bot-section="mode-selector" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
-          <h3 className="text-sm font-bold text-white">انتخاب حساب و روش ورود</h3>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "paper" ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات دمو</button>
-            <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold ${activeAccountMode === "main" ? "border-amber-300/40 bg-amber-300/15 text-amber-100" : "border-white/10 bg-[#182a3b] text-slate-300"}`}>معاملات اصلی</button>
-          </div>
-          <div className="mt-3 rounded-lg border border-white/[0.07] bg-[#101d2a] p-3">
-            <p className="text-xs font-bold text-slate-200">شیوه ورود به موقعیت</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(false)} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold transition-colors ${!paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shadow-[0_2px_10px_rgba(16,185,129,0.08)]" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
-              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(true)} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>خودکار · بدون تأیید هر ورود</button>
-            </div>
-            <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی هنوز فعال نشده است." : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به آماده‌بودن Workerهای سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
-          </div>
-        </section>
-        <div data-bot-section="account" className="rounded-2xl border border-white/[0.08] bg-[#142232] p-4 sm:p-5">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <h3 id="bot-connect" className="flex items-center gap-2 text-sm font-bold text-white">
-              <KeyRound className="h-4 w-4 text-[#d6ad60]" />
-              اتصال حساب نوبیتکس
-            </h3>
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
-            ) : connection?.connected ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-xs font-bold text-emerald-300">
-                <CheckCircle2 className="h-3 w-3" /> متصل
-              </span>
-            ) : (
-              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-slate-400">متصل نیست</span>
-            )}
-          </div>
-
-          {connection?.connected ? (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/[0.05] p-3">
-                <p className="text-xs text-slate-400">کلید عمومی متصل</p>
-                <p className="mt-1 font-mono text-sm text-white" dir="ltr">{connection.public_key_masked || "••••"}</p>
-                <p className="mt-2 text-xs text-slate-400">
-                  دسترسی خواندن تریدمون: {(connection.permissions || ["READ"]).join("، ")}
-                </p>
-                {connection.last_verified_at && (
-                  <p className="mt-1 text-xs text-slate-400">
-                    آخرین اعتبارسنجی: {new Date(connection.last_verified_at).toLocaleString("fa-IR-u-nu-latn")}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button type="button" onClick={() => void loadWallets()} disabled={walletLoading} variant="outline" className="flex-1 border-white/10 text-white hover:bg-white/5">
-                  {walletLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                  به‌روزرسانی موجودی
-                </Button>
-                <Button type="button" onClick={() => void handleDisconnect()} disabled={disconnecting} variant="destructive" className="flex-1">
-                  {disconnecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
-                  قطع اتصال
-                </Button>
-              </div>
-
-            </div>
-          ) : (
-            <form onSubmit={handleConnect} className="space-y-3">
-              <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
-                <p className="text-sm font-bold text-[#e2c17e]">راهنمای سریع اتصال</p>
-                <ol className="mt-2 list-decimal space-y-1 pr-4 text-xs leading-6 text-slate-300">
-                  <li>در پنل نوبیتکس وارد بخش API Key شوید و یک کلید جدید بسازید.</li>
-                  <li>برای مشاهده موجودی و موقعیت‌ها، دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> را فعال کنید.</li>
-                  <li>برای ثبت سفارش تعهدی پس از فعال‌شدن مسیر نیمه‌خودکار، دسترسی <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> لازم است؛ فعلاً این دسترسی به‌تنهایی هیچ سفارشی از طرف ربات ارسال نمی‌کند.</li>
-                  <li>محدودیت IP در نوبیتکس اختیاری است؛ برای تست لوکال می‌توانید این قسمت را خالی بگذارید.</li>
-                  <li>برای محدودکردن دسترسی نسخه آنلاین، فقط این IP تأییدشده سرور را ثبت کنید: <bdi dir="ltr" className="rounded bg-black/20 px-1.5 py-0.5 font-mono font-bold text-emerald-200">185.128.139.24</bdi></li>
-                  <li>در تست لوکال، اگر خواستید محدودیت IP بگذارید، IP خروجی همان کامپیوتری را ثبت کنید که بک‌اند روی آن اجرا می‌شود؛ IP سرور آنلاین برای لوکال کاربرد ندارد.</li>
-                  <li>کلید عمومی و خصوصی را در کادرهای پایین وارد و اتصال را ثبت کنید.</li>
-                </ol>
-                <p className="mt-2 text-[11px] leading-5 text-slate-400">IP سرور با تست مستقل از خود سرور و کانتینر API تأیید شده است. خالی‌گذاشتن محدودیت IP به معنی محدودنکردن اتصال بر اساس IP است؛ برای امنیت بیشتر، در نسخه آنلاین IP سرور را ثبت کنید.</p>
-              </div>
-              <div>
-                <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
-                <Input
-                  id="nobitex-public-key"
-                  value={publicKey}
-                  onChange={(event) => setPublicKey(event.target.value)}
-                  autoComplete="off"
-                  spellCheck={false}
-                  dir="ltr"
-                  placeholder="Public Key"
-                  className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
-                />
-              </div>
-              <div>
-                <label htmlFor="nobitex-private-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید خصوصی اتصال</label>
-                <Input
-                  id="nobitex-private-key"
-                  type="password"
-                  value={privateKey}
-                  onChange={(event) => setPrivateKey(event.target.value)}
-                  autoComplete="new-password"
-                  spellCheck={false}
-                  dir="ltr"
-                  placeholder="Private Key"
-                  className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
-                />
-              </div>
-              <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-xs leading-6 text-slate-300">
-                <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
-                  <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
-                </div>
-                <p>برای مشاهده حساب، <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. برای سفارش‌های اصلی پس از تکمیل و فعال‌سازی مسیر تأیید دستی، <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> نیاز خواهد بود. <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> برای ربات لازم نیست و برداشت وجه پشتیبانی نمی‌شود.</p>
-                <p className="mt-1">برای استفاده از معاملات تعهدی، موجودی موردنیاز را خودتان در پنل نوبیتکس به کیف‌پول تعهدی منتقل کنید. این جابه‌جایی خارج از تریدمون انجام می‌شود و ربات به مجوز انتقال یا برداشت نیاز ندارد.</p>
-                <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
-              </div>
-              
-              <Button type="submit" disabled={connecting || loading || !publicKey.trim() || !privateKey} className="h-10 w-full bg-[#c6a15b] font-bold text-[#030712] hover:bg-[#d0ad6c]">
-                {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
-                اعتبارسنجی و اتصال امن
-              </Button>
-              <p className="text-xs leading-5 text-slate-400">
-                کلید خصوصی فقط برای اعتبارسنجی و رمزنگاری سمت سرور ارسال می‌شود؛ در مرورگر ذخیره نمی‌شود و پس از ارسال از فرم پاک می‌شود.
-              </p>
-            </form>
-          )}
-        </div>
-
         <div data-bot-section="settings-save" className="lg:col-span-2 sticky top-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#101d2a]/95 p-3 shadow-lg backdrop-blur">
   <div className="min-w-0">
     <p className="text-xs font-bold text-white">ذخیره یک‌جای تنظیمات</p>
