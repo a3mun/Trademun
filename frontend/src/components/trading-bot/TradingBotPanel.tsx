@@ -3934,7 +3934,7 @@ export function TradingBotPanel() {
                         </div>
                       ))}
                     </div>
-                    <div className="hidden overflow-x-auto rounded-lg border border-white/[0.07] md:block">
+                    <div className={paperPositionDisplayMode === "table" ? "block overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
                       <table className="w-full min-w-[1180px] border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
