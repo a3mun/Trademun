@@ -2510,7 +2510,7 @@ export function TradingBotPanel() {
         </div>
       )}
 
-      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="sticky top-[4.25rem] z-40 -mx-1 grid grid-cols-3 gap-1.5 rounded-xl border border-white/[0.08] bg-[#0b1822] p-1.5 shadow-[0_8px_22px_rgba(0,0,0,.24)] sm:mx-0 sm:grid-cols-6 sm:gap-2">
+      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="sticky top-[4.25rem] z-40 -mx-1 grid grid-cols-3 gap-1.5 rounded-xl border border-white/[0.08] bg-[#0b1822] p-1.5 shadow-[0_8px_22px_rgba(0,0,0,.24)] sm:mx-0 sm:grid-cols-5 sm:gap-2">
         {([
           { id: "dashboard", label: "وضعیت ربات", icon: Wallet },
           { id: "settings", label: "تنظیمات ربات", icon: Settings2 },
