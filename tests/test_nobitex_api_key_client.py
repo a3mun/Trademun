@@ -326,3 +326,9 @@ def test_trade_writes_are_not_retried_after_ambiguous_response(key_material):
             amount="0.01", price="50000", leverage="1",
         )
     assert len(session.calls) == 1
+
+
+def test_order_list_rejects_obsolete_active_status(key_material):
+    client = make_client(key_material, FakeSession(), permissions=("READ", "TRADE"))
+    with pytest.raises(NobitexApiKeyError, match="invalid_order_status"):
+        client.list_orders(status="active")
