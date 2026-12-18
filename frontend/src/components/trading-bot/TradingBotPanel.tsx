@@ -2951,7 +2951,7 @@ export function TradingBotPanel() {
                 
                 {walletTotalsUsdt?.margin_usdt_valuation_complete !== "true" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">برای تعیین درصدی سرمایه، موجودی تعهدی باید به‌طور کامل قیمت‌گذاری شده باشد؛ ابتدا کیف‌پول را به‌روزرسانی کنید.</p> : null}
                 {walletTotalsUsdt?.margin_active_usdt && mainMarginPreviewUsdt > mainAllocationPreviewUsdt ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">حداکثر مارجین هر موقعیت از سرمایه انتخاب‌شده بیشتر است؛ مقدار مارجین هر موقعیت را کاهش دهید یا درصد سرمایه را افزایش دهید.</p> : null}
-              </> : }
+              </> : null}
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <p className="text-xs font-bold text-slate-200">سقف مارجین هر موقعیت</p>
