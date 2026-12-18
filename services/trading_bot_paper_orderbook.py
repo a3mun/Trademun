@@ -195,6 +195,7 @@ def evaluate_nobitex_quote_exit(
     *,
     side: str,
     remaining_quantity: Any,
+    original_quantity: Any,
     stop_loss: Any,
     take_profits: Iterable[tuple[Any, Any]],
     executed_take_profits: Iterable[int] = (),
@@ -209,6 +210,9 @@ def evaluate_nobitex_quote_exit(
     if direction not in {"long", "short"}:
         raise PaperOrderBookError("invalid_position_side")
     remaining = _decimal(remaining_quantity, "remaining_quantity", positive=True)
+    original = _decimal(original_quantity, "original_quantity", positive=True)
+    if remaining > original:
+        raise PaperOrderBookError("remaining_quantity_exceeds_original")
     stop = _decimal(stop_loss, "stop_loss", positive=True)
     trade = _decimal(last_trade_price, "last_trade_price", positive=True)
     targets = tuple(
@@ -216,6 +220,8 @@ def evaluate_nobitex_quote_exit(
          _decimal(fraction, "take_profit_fraction", positive=True))
         for price, fraction in take_profits
     )
+    if any(fraction > 1 for _, fraction in targets) or sum((fraction for _, fraction in targets), ZERO) > 1:
+        raise PaperOrderBookError("invalid_take_profit_fraction")
     completed = set(executed_take_profits)
     if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 or i >= len(targets) for i in completed):
         raise PaperOrderBookError("invalid_executed_take_profit_index")
@@ -240,7 +246,7 @@ def evaluate_nobitex_quote_exit(
         touched = executable_best >= target if direction == "long" else executable_best <= target
         if not touched:
             continue
-        planned = min(remaining * fraction, remaining)
+        planned = min(original * fraction, remaining)
         depth = simulate_depth_fill(
             snapshot, side=exit_side, quantity=planned, limit_price=target,
         )
