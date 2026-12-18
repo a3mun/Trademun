@@ -237,7 +237,9 @@ def evaluate_nobitex_quote_exit(
         (executable_best >= price if direction == "long" else executable_best <= price)
         for index, (price, _) in enumerate(targets) if index not in completed
     )
-    if stop_hit and target_hit:
+    # Once a stop has triggered and been latched, a later rebound through a
+    # target must not cancel the outstanding stop obligation.
+    if stop_hit and target_hit and not stop_already_triggered:
         return PaperQuoteExit(None, None, None, ambiguous=True)
 
     if stop_hit:
