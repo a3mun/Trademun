@@ -571,6 +571,7 @@ function errorText(detail: unknown): string {
     market_side_not_verified: "فعال بودن جهت خرید یا فروش این نماد از نوبیتکس تأیید نشد.",
     paper_user_delegation_capacity_exceeded: "ظرفیت وکالت حساب نوبیتکس برای حجم این موقعیت کافی نیست.",
     paper_order_below_exchange_minimum: "ارزش اسمی کل موقعیت پس از گردکردن مقدار، کمتر از حداقل مشاهده‌شده 0.5 USDT است.",
+    paper_market_closed_weekend: "بازار این نماد در تعطیلات آخر هفته بسته است؛ موقعیت جدید ثبت نشد.",
     exchange_orderbook_timestamp_missing_or_invalid: "زمان به‌روزرسانی دفتر سفارش از نوبیتکس دریافت نشد؛ ورود متوقف شد.",
     exchange_orderbook_timestamp_in_future: "زمان دفتر سفارش نوبیتکس معتبر نیست؛ ورود متوقف شد.",
     exceeds_nobitex_max_leverage: "اهرم درخواستی از سقف عمومی نوبیتکس بیشتر است.",
