@@ -645,7 +645,10 @@ def _analyze_impl(
         "tp_levels": result.get("tp_levels"),
         "rr_gross": sl_tp.get("rr_gross"),
         "rr_net": sl_tp.get("rr_net"),
+        # fee_pct is retained for compatibility; it may include modeled
+        # spread/slippage in addition to the round-trip exchange fee.
         "fee_pct": sl_tp.get("fee_pct"),
+        "round_trip_cost_pct": sl_tp.get("round_trip_cost_pct", sl_tp.get("fee_pct")),
         "fee_ratio": sl_tp.get("fee_ratio"),
         "breakeven_pct": sl_tp.get("breakeven_pct"),
         "is_worthwhile": sl_tp.get("is_worthwhile"),
