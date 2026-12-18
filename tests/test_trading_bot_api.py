@@ -1594,3 +1594,27 @@ def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
     assert response.json()["detail"] == "main_candidate_no_longer_valid"
     session.close()
     engine.dispose()
+
+
+def test_leverage_request_schemas_accept_half_steps_and_reject_quarter_steps():
+    from pydantic import ValidationError
+
+    assert trading_bot.MainAccountPreflightRequest(
+        market_symbol="BTCUSDT", direction="long", leverage=2.5
+    ).leverage == Decimal("2.5")
+    assert trading_bot.MainRiskPreviewRequest(
+        market_symbol="BTCUSDT", timeframe="۱۵ دقیقه", direction="long", leverage=2.5
+    ).leverage == Decimal("2.5")
+    assert trading_bot.PaperEntryRequest(
+        market_symbol="BTCUSDT", timeframe="۱۵ دقیقه", leverage=2.5,
+        idempotency_key="api-half-step-0001",
+    ).leverage == Decimal("2.5")
+    assert trading_bot.PaperRiskPreviewRequest(
+        side="long", entry_price="100", stop_loss="95", leverage=2.5
+    ).leverage == Decimal("2.5")
+
+    with pytest.raises(ValidationError):
+        trading_bot.PaperEntryRequest(
+            market_symbol="BTCUSDT", timeframe="۱۵ دقیقه", leverage=2.25,
+            idempotency_key="api-quarter-step-01",
+        )
