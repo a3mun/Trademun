@@ -141,7 +141,7 @@ def test_background_scanner_persists_scan_and_deduplicates_signal_events(scanner
     assert sum(event.event_type == "opportunity_scan" for event in events) == 2
     latest_scan = max((event for event in events if event.event_type == "opportunity_scan"), key=lambda event: event.id or 0)
     latest_payload = json.loads(latest_scan.payload_json)
-    assert latest_payload["scan_cache_version"] == 8
+    assert latest_payload["scan_cache_version"] == 9
     assert latest_payload["scan_source"] == "background"
     assert latest_payload["scan_at"] == (first_time + timedelta(minutes=10)).isoformat()
     assert latest_payload["historical_sample_size"] == 0
