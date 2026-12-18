@@ -234,6 +234,10 @@ def normalize_orderbook(
         "depth_value": depth_value,
         "wall": wall,
         "pressure_fa": pressure_fa,
+        # Keep Nobitex exchange timestamps through normalization; paper
+        # execution must not substitute request/receipt time for exchange time.
+        "last_update": raw.get("last_update"),
+        "last_trade_price": raw.get("last_trade_price"),
     }
 
 
