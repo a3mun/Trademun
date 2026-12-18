@@ -75,7 +75,7 @@ def test_short_position_uses_adverse_stop_and_favorable_targets():
     assert result.position.remaining_quantity == Decimal(".2")
 
 
-def test_adverse_slippage_is_applied_to_entry_and_exit():
+def test_adverse_slippage_is_applied_to_entry_and_stop_market_exit():
     opened, entry = open_paper_position(
         side="long", entry_price="100", quantity="2", stop_loss="95",
         take_profits=[("110", "1")], fee_rate=".001",
@@ -84,10 +84,36 @@ def test_adverse_slippage_is_applied_to_entry_and_exit():
     assert opened.entry_price == Decimal("101.00")
     assert entry.slippage == Decimal("2.00")
     result = update_paper_position(
-        opened, candle_high="111", candle_low="100", mark_price="110",
+        opened, candle_high="100", candle_low="94", mark_price="95",
         fee_rate=".001", exit_slippage_rate=".01",
     )
-    assert result.fills[0].price == Decimal("108.90")
+    assert result.fills[0].reason == "stop_loss"
+    assert result.fills[0].price == Decimal("94.05")
+
+
+@pytest.mark.parametrize(
+    ("side", "high", "low", "target"),
+    [
+        ("long", "111", "99", "110"),
+        ("short", "101", "89", "90"),
+    ],
+)
+def test_take_profit_limit_fill_is_never_worse_than_target(
+    side, high, low, target
+):
+    opened = position(side)
+    result = update_paper_position(
+        opened,
+        candle_high=high,
+        candle_low=low,
+        mark_price=target,
+        fee_rate=".001",
+        exit_slippage_rate=".05",
+    )
+    assert result.fills
+    assert result.fills[0].reason == "take_profit"
+    assert result.fills[0].price == Decimal(target)
+    assert result.fills[0].slippage == Decimal("0")
 
 
 def test_exit_fill_fee_does_not_duplicate_entry_fee_in_fill_ledger():
