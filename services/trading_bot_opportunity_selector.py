@@ -1,7 +1,7 @@
-"""Rank analyzer candidates using Trademun's verified signal history as a benchmark.
+"""Rank directional analyzer candidates using verified Trademun history.
 
 Historical data enriches ranking and transparency; it is never a mandatory gate.
-The analyzer's own signal-quality and cost checks remain authoritative.
+User-specific paper execution costs are applied later during risk sizing and PnL.
 """
 from __future__ import annotations
 
