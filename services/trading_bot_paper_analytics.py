@@ -82,8 +82,12 @@ def build_paper_performance_report(
                 if fill.reason == "entry":
                     entry_qty += quantity
                     entry_notional += price * quantity
-                else:
+                elif fill.reason in {"manual_close", "expired", "stop_loss", "take_profit"}:
                     exit_qty += quantity
+                else:
+                    # Unknown fill reasons cannot be treated as realized exits.
+                    complete = False
+                    break
             except (AttributeError, InvalidOperation, TypeError, ValueError):
                 complete = False
                 break
@@ -93,7 +97,7 @@ def build_paper_performance_report(
             avg_entry = entry_notional / entry_qty
             direction = Decimal("1") if side == "long" else Decimal("-1")
             for fill, price, quantity, fee in parsed_fills:
-                if fill.reason != "entry":
+                if fill.reason in {"manual_close", "expired", "stop_loss", "take_profit"}:
                     gross += (price - avg_entry) * quantity * direction
             try:
                 renewal_fees = Decimal(str(state.get("renewal_fees", "0")))
