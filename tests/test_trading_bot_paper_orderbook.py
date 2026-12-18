@@ -7,6 +7,7 @@ from services.trading_bot_paper_orderbook import (
     PaperOrderBookError,
     build_paper_orderbook_snapshot,
     simulate_depth_fill,
+    evaluate_nobitex_quote_exit,
 )
 
 
@@ -90,3 +91,88 @@ def test_depth_walk_rejects_invalid_side_and_quantity():
         simulate_depth_fill(snapshot(), side="short", quantity="1")
     with pytest.raises(PaperOrderBookError, match="invalid_requested_quantity"):
         simulate_depth_fill(snapshot(), side="buy", quantity="NaN")
+
+
+
+def quote_snapshot(*, bids, asks):
+    best_bid = bids[0]["price"]
+    best_ask = asks[0]["price"]
+    payload = {
+        "ok": True, "ticker": "BTC-USD", "source": "nobitex",
+        "best_bid": best_bid, "best_ask": best_ask,
+        "bids": bids, "asks": asks,
+    }
+    return build_paper_orderbook_snapshot(
+        "BTC-USD", payload,
+        observed_at=datetime(2026, 12, 18, 10, tzinfo=timezone.utc),
+    )
+
+
+def test_long_quote_take_profit_only_consumes_bid_depth_at_or_above_target():
+    book = quote_snapshot(
+        bids=[{"price": 106, "quantity": "0.2"}, {"price": 104, "quantity": "2"}],
+        asks=[{"price": 107, "quantity": "2"}],
+    )
+    result = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity="1", original_quantity="1",
+        stop_loss="95", take_profits=[("105", ".5"), ("110", ".5")],
+        last_trade_price="106",
+    )
+    assert result.reason == "take_profit"
+    assert result.target_index == 0
+    assert result.depth_fill.filled_quantity == Decimal(".2")
+    assert result.depth_fill.unfilled_quantity == Decimal(".3")
+    assert result.depth_fill.average_price == Decimal("106")
+
+
+def test_short_quote_take_profit_only_consumes_ask_depth_at_or_below_target():
+    book = quote_snapshot(
+        bids=[{"price": 93, "quantity": "2"}],
+        asks=[{"price": 94, "quantity": "0.25"}, {"price": 96, "quantity": "2"}],
+    )
+    result = evaluate_nobitex_quote_exit(
+        book, side="short", remaining_quantity="1", original_quantity="1",
+        stop_loss="105", take_profits=[("95", ".5"), ("90", ".5")],
+        last_trade_price="94",
+    )
+    assert result.reason == "take_profit"
+    assert result.target_index == 0
+    assert result.depth_fill.filled_quantity == Decimal(".25")
+    assert result.depth_fill.unfilled_quantity == Decimal(".25")
+    assert result.depth_fill.average_price == Decimal("94")
+
+
+@pytest.mark.parametrize(
+    ("side", "trade", "stop", "bids", "asks", "expected_side"),
+    [
+        ("long", "94", "95", [{"price": 94, "quantity": ".4"}], [{"price": 95, "quantity": "2"}], "sell"),
+        ("short", "106", "105", [{"price": 105, "quantity": "2"}], [{"price": 106, "quantity": ".3"}], "buy"),
+    ],
+)
+def test_quote_stop_uses_executable_depth_and_exposes_partial_fill(
+    side, trade, stop, bids, asks, expected_side
+):
+    book = quote_snapshot(bids=bids, asks=asks)
+    result = evaluate_nobitex_quote_exit(
+        book, side=side, remaining_quantity="1", original_quantity="1",
+        stop_loss=stop, take_profits=[("80" if side == "long" else "120", "1")],
+        last_trade_price=trade,
+    )
+    assert result.reason == "stop_loss"
+    assert result.depth_fill.side == expected_side
+    assert result.depth_fill.complete is False
+    assert result.depth_fill.filled_quantity in {Decimal(".4"), Decimal(".3")}
+
+
+def test_quote_exit_fails_closed_when_stop_and_target_are_both_indicated():
+    book = quote_snapshot(
+        bids=[{"price": 106, "quantity": "2"}],
+        asks=[{"price": 107, "quantity": "2"}],
+    )
+    result = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity="1", original_quantity="1",
+        stop_loss="95", take_profits=[("105", "1")],
+        last_trade_price="94",
+    )
+    assert result.ambiguous is True
+    assert result.depth_fill is None
