@@ -31,18 +31,26 @@ BASE = {
 
 def normalize(payload=BASE, *, admin=False):
     return normalize_main_trading_settings(
-        payload, is_admin=admin, valid_timeframes={"۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"}
+        payload, is_admin=admin, valid_timeframes={"۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"}
     )
 
 
 def test_main_settings_accept_up_to_three_supported_timeframes():
-    result = normalize({**BASE, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]})
-    assert result["timeframes"] == ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]
+    result = normalize({**BASE, "timeframes": ["۱ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]})
+    assert result["timeframes"] == ["۱ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]
 
 
 def test_main_settings_reject_more_than_three_timeframes():
     with pytest.raises(MainTradingSettingsError, match="invalid_main_timeframes"):
         normalize({**BASE, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت"]})
+
+
+def test_main_settings_match_demo_symbol_and_scan_workload_limits():
+    ten_symbols = [f"COIN{i}USDT" for i in range(10)]
+    result = normalize({**BASE, "symbols": ten_symbols, "timeframes": ["۱ دقیقه", "۱۵ دقیقه", "۱ ساعت"]})
+    assert len(result["symbols"]) == 10
+    with pytest.raises(MainTradingSettingsError, match="invalid_main_symbols"):
+        normalize({**BASE, "symbols": ten_symbols + ["EXTRAUSDT"]})
 
 
 def test_main_margin_percentage_is_calculated_from_allocated_capital():

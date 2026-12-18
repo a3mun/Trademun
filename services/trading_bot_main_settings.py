@@ -103,7 +103,7 @@ def normalize_main_trading_settings(
 
     symbols = payload.get("symbols")
     timeframes = payload.get("timeframes")
-    if not isinstance(symbols, list) or not 1 <= len(symbols) <= 30:
+    if not isinstance(symbols, list) or not 1 <= len(symbols) <= 10:
         raise MainTradingSettingsError("invalid_main_symbols")
     normalized_symbols = []
     for value in symbols:
@@ -119,6 +119,8 @@ def normalize_main_trading_settings(
         if timeframe not in valid_timeframes or timeframe in normalized_timeframes:
             raise MainTradingSettingsError("invalid_main_timeframes")
         normalized_timeframes.append(timeframe)
+    if len(normalized_symbols) * len(normalized_timeframes) > 30:
+        raise MainTradingSettingsError("main_scan_workload_limit_exceeded")
 
     direction = str(payload.get("direction", "both")).strip().lower()
     if direction not in {"long", "short", "both"}:

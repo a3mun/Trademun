@@ -123,7 +123,7 @@ class MainTradingSettingsRequest(BaseModel):
     risk_acknowledged: bool = Field(default=False, strict=True)
     fee_rate: str = Field(default="0.0013", min_length=1, max_length=24)
     slippage_rate: str = Field(default="0.0005", min_length=1, max_length=24)
-    symbols: list[str] = Field(min_length=1, max_length=30)
+    symbols: list[str] = Field(min_length=1, max_length=10)
     timeframes: list[str] = Field(min_length=1, max_length=3)
     direction: Literal["long", "short", "both"] = "both"
     analysis_risk_profile: Literal["conservative", "aggressive"] = "aggressive"

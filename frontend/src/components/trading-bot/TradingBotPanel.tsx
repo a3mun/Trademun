@@ -2656,6 +2656,10 @@ export function TradingBotPanel() {
             <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3><p className="mt-1 text-xs text-slate-400">همان ساختار آشنای تنظیمات دمو؛ با سرمایه اختصاص‌یافته از حساب نوبیتکس و کنترل‌های مستقل معاملات اصلی.</p></div>
             <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
           </div>
+          <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold text-white">روش ورود و استراتژی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">ساختار مشابه دمو؛ تنظیمات این حساب مستقل ذخیره می‌شوند.</p></div><span className="rounded-full border border-sky-400/20 bg-sky-400/[0.06] px-2 py-1 text-[10px] font-bold text-sky-200">Swing · نیمه‌خودکار</span></div>
+            <p className="mt-2 text-[10px] leading-5 text-slate-400">هر اقدام معاملاتی اصلی در آینده فقط با تأیید دستی شما مجاز خواهد بود. ورود خودکار و ارسال سفارش تا تکمیل آزمون‌های ایمنی غیرفعال می‌ماند.</p>
+          </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2 lg:col-span-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold text-white">سرمایه معاملات اصلی</p><p className="mt-1 text-[10px] leading-5 text-slate-400">مانند حساب دمو، مبلغ ثابت یا درصدی از موجودی فعال کیف‌پول تعهدی نوبیتکس را انتخاب کنید.</p></div><span className="text-[10px] text-slate-500">بدون انتقال وجه</span></div>
@@ -2720,7 +2724,7 @@ export function TradingBotPanel() {
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3 sm:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-slate-200">نمادهای موردنظر برای تحلیل</p>
+                <p className="text-xs font-bold text-slate-200">نمادهای منتخب</p>
                 <Button type="button" onClick={() => void loadMarginMarkets()} disabled={marketLoading} variant="outline" className="h-8 border-white/10 px-2 text-[10px] text-slate-200">{marketLoading ? <Loader2 className="h-3 w-3 animate-spin"/> : <RefreshCw className="h-3 w-3"/>} دریافت نمادهای نوبیتکس</Button>
               </div>
               {(() => {
@@ -2733,16 +2737,18 @@ export function TradingBotPanel() {
                 return <>
                   <p className="mt-2 text-[10px] leading-5 text-slate-400">حداقل 1 و حداکثر 10 نماد قابل انتخاب است؛ هفت نماد پرکاربرد در دسترس‌اند و برای نمادهای دیگر جست‌وجو کنید. فقط بازارهای تعهدی فعال و سازگار با جهت انتخاب‌شده قابل انتخاب‌اند.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {pinned.map((market) => <label key={market.symbol} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-2.5 py-2 text-xs text-slate-300">
-                      <span className="flex min-w-0 items-center gap-2"><input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => toggle(market.symbol,e.target.checked)} className="accent-[#d6ad60]"/><bdi dir="ltr" className="font-mono">{market.symbol}</bdi></span>
-                      <span className="shrink-0 text-[9px] text-slate-500">{market.buy_enabled && market.sell_enabled ? "خرید/فروش" : market.buy_enabled ? "خرید" : "فروش"}</span>
-                    </label>)}
+                    {pinned.map((market) => {
+                      const selected = mainSettingsDraft.symbols.includes(market.symbol);
+                      return <button key={market.symbol} type="button" aria-pressed={selected} onClick={() => toggle(market.symbol,!selected)} className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${selected ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.06] bg-[#09131d] text-slate-400"}`}>
+                        <bdi dir="ltr" className="font-mono">{market.symbol}</bdi><span className="shrink-0 text-[9px] text-slate-500">{market.buy_enabled && market.sell_enabled ? "خرید/فروش" : market.buy_enabled ? "خرید" : "فروش"}</span>
+                      </button>;
+                    })}
                   </div>
                   <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#09131d] p-3">
                     <p className="text-[10px] font-bold text-slate-300">نمادهای انتخاب‌شده خارج از فهرست اصلی</p>
                     {customSelected.length ? <div className="mt-2 flex flex-wrap gap-2">{customSelected.map((symbol) => <button key={symbol} type="button" onClick={() => toggle(symbol,false)} className="rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] px-2 py-1.5 font-mono text-[10px] text-[#e2c17e]" dir="ltr">{symbol} ×</button>)}</div> : <p className="mt-1 text-[10px] text-slate-500">هنوز نماد اضافه‌ای انتخاب نشده است.</p>}
                     <Input value={mainSymbolSearch} onChange={(e) => setMainSymbolSearch(e.target.value)} placeholder="جست‌وجوی نماد؛ مثل ADAUSDT" dir="ltr" inputMode="search" className="mt-3 h-9 border-white/10 bg-[#07131c] text-left font-mono text-xs text-white"/>
-                    {query ? <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">{searched.map((market) => <label key={market.symbol} className="flex items-center gap-2 rounded-lg border border-white/[0.06] px-2 py-2 text-[10px] text-slate-300"><input type="checkbox" checked={mainSettingsDraft.symbols.includes(market.symbol)} onChange={(e) => toggle(market.symbol,e.target.checked)} className="accent-[#d6ad60]"/><bdi dir="ltr" className="font-mono">{market.symbol}</bdi></label>)}</div> : <p className="mt-2 text-[10px] text-slate-500">برای نمایش سایر بازارها، نام نماد را جست‌وجو کنید.</p>}
+                    {query ? <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">{searched.map((market) => { const selected = mainSettingsDraft.symbols.includes(market.symbol); return <button key={market.symbol} type="button" aria-pressed={selected} onClick={() => toggle(market.symbol,!selected)} className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-[10px] font-mono transition-colors ${selected ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.06] text-slate-400"}`} dir="ltr"><span>{market.symbol}</span>{selected ? <Check className="h-3 w-3 shrink-0 text-[#e2c17e]"/> : null}</button>; })}</div> : <p className="mt-2 text-[10px] text-slate-500">برای نمایش سایر بازارها، نام نماد را جست‌وجو کنید.</p>}
                     {query && searched.length === 0 ? <p className="mt-2 text-[10px] text-slate-500">نماد فعالی با این عبارت پیدا نشد.</p> : null}
                   </div>
                   <p className="mt-2 text-[10px] text-slate-500">تعداد انتخاب‌شده: <bdi dir="ltr">{mainSettingsDraft.symbols.length}</bdi> · حداکثر 10 نماد</p>
@@ -2750,27 +2756,33 @@ export function TradingBotPanel() {
               })()}
 
             </div>
-            <label className="text-xs text-slate-400">جهت مجاز
-              <select value={mainSettingsDraft.direction} onChange={(e) => { const direction = e.target.value as MainTradingSettings["direction"]; const eligible = new Set(marginMarkets.filter((market) => market.market_supported && market.market_active === true && (direction === "long" ? market.buy_enabled === true : direction === "short" ? market.sell_enabled === true : market.buy_enabled !== false || market.sell_enabled !== false)).map((market) => market.symbol)); setMainSettingsDraft(v => v ? ({...v, direction, symbols: marginMarkets.length ? v.symbols.filter((symbol) => eligible.has(symbol)) : v.symbols}) : v); }} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="both">خرید و فروش</option><option value="long">فقط خرید</option><option value="short">فقط فروش</option></select>
-            </label>
-            <label className="text-xs text-slate-400">پروفایل تحلیل سوئینگ
-              <select value={mainSettingsDraft.analysis_risk_profile} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, analysis_risk_profile:e.target.value as MainTradingSettings["analysis_risk_profile"]}) : v)} className="mt-1 h-10 w-full rounded-md border border-white/10 bg-[#09131d] px-3 text-xs text-white"><option value="conservative">سوئینگ محتاطانه</option><option value="aggressive">سوئینگ جسورانه</option></select>
-            </label>
+            <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+              <p className="mb-2 text-xs font-bold text-slate-200">جهت مجاز فرصت‌ها</p>
+              <div className="grid grid-cols-3 gap-2">
+                {([{value:"both",label:"خرید و فروش"},{value:"long",label:"فقط خرید"},{value:"short",label:"فقط فروش"}] as const).map((item) => <button key={item.value} type="button" aria-pressed={mainSettingsDraft.direction === item.value} onClick={() => { const eligible = new Set(marginMarkets.filter((market) => market.market_supported && market.market_active === true && (item.value === "long" ? market.buy_enabled === true : item.value === "short" ? market.sell_enabled === true : market.buy_enabled !== false || market.sell_enabled !== false)).map((market) => market.symbol)); setMainSettingsDraft(v => v ? ({...v, direction:item.value, symbols:marginMarkets.length ? v.symbols.filter((symbol) => eligible.has(symbol)) : v.symbols}) : v); }} className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${mainSettingsDraft.direction === item.value ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}>{item.label}</button>)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.045] p-3">
+              <p className="mb-2 text-xs font-bold text-white">سبک تحلیل Swing</p>
+              <div className="grid grid-cols-2 gap-2">
+                {([{value:"aggressive",label:"سوئینگ جسورانه",description:"فرصت‌های بیشتر با حساسیت پذیرش بالاتر"},{value:"conservative",label:"سوئینگ محتاطانه",description:"فیلتر سخت‌گیرانه‌تر و انتخاب محدودتر"}] as const).map((item) => <button key={item.value} type="button" aria-pressed={mainSettingsDraft.analysis_risk_profile === item.value} onClick={() => setMainSettingsDraft(v => v ? ({...v,analysis_risk_profile:item.value}) : v)} className={`min-h-16 rounded-lg border p-3 text-right transition-colors ${mainSettingsDraft.analysis_risk_profile === item.value ? "border-[#d6ad60]/50 bg-[#d6ad60]/15 text-[#f1d69b]" : "border-white/[0.08] bg-[#101d2a] text-slate-300 hover:border-white/20"}`}>
+                  <span className="block text-xs font-bold">{item.label}</span><span className="mt-1 block text-[10px] leading-4 text-slate-400">{item.description}</span>
+                </button>)}
+              </div>
+              <p className="mt-2 text-[10px] leading-5 text-slate-400">این انتخاب موتور تحلیل Swing را تنظیم می‌کند؛ میزان ریسک و حجم موقعیت جداگانه در بخش مدیریت ریسک تعیین می‌شود.</p>
+            </div>
           </div>
           <label className="mt-4 flex items-start gap-2 rounded-lg border border-white/[0.07] bg-[#101d2a] p-3 text-xs leading-5 text-slate-300">
             <input type="checkbox" checked={mainSettingsDraft.move_stop_to_breakeven_after_tp1} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, move_stop_to_breakeven_after_tp1:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/>
             <span>پس از رسیدن قیمت به هدف اول، حد ضرر با احتساب کارمزد و لغزش به نقطه سربه‌سر منتقل شود.</span>
           </label>
           <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
-            <p className="text-xs font-bold text-slate-200">بازه‌های تحلیل</p>
-            <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-300">
+            <p className="text-xs font-bold text-slate-200">تایم‌فریم تحلیل</p>
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
               {["۱ دقیقه","۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت","روزانه"].map(tf => {
                 const selected = mainSettingsDraft.timeframes.includes(tf);
                 const limitReached = mainSettingsDraft.timeframes.length >= 3 && !selected;
-                return <label key={tf} className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-[#09131d] px-3 py-2 text-xs text-slate-300">
-                  <input type="checkbox" checked={selected} disabled={limitReached} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, timeframes:e.target.checked ? (v.timeframes.length < 3 ? [...v.timeframes,tf] : v.timeframes) : v.timeframes.filter(x=>x!==tf)}) : v)} className="accent-[#d6ad60]"/>
-                  {tf}
-                </label>;
+                return <button key={tf} type="button" aria-pressed={selected} disabled={limitReached} onClick={() => setMainSettingsDraft(v => v ? ({...v,timeframes:selected ? v.timeframes.filter(x=>x!==tf) : v.timeframes.length < 3 ? [...v.timeframes,tf] : v.timeframes}) : v)} className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${selected ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}>{tf}</button>;
               })}
             </div>
             <p className="mt-2 text-[10px] text-slate-400">حداکثر 3 بازه زمانی قابل انتخاب است · انتخاب فعلی: <bdi dir="ltr" className="font-mono text-[#e2c17e]">{mainSettingsDraft.timeframes.length}/3</bdi></p>
