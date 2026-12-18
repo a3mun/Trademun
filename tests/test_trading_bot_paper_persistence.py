@@ -130,17 +130,25 @@ def test_duplicate_candle_event_is_idempotent_and_does_not_duplicate_fills(paper
     realized_after_first = paper_session.realized_pnl
     unrealized_after_first = paper_session.unrealized_pnl
 
-    second = persist_paper_update(
-        paper_db, **{**args, "position_id": first["position_id"], "entry_fill": None}
-    )
-    paper_db.refresh(paper_session)
+    # Simulate a worker/API restart: replay from a fresh database session.
+    with Session(paper_db.get_bind()) as restarted_db:
+        second = persist_paper_update(
+            restarted_db,
+            **{**args, "position_id": first["position_id"], "entry_fill": None},
+        )
+        restarted_session = restarted_db.get(type(paper_session), paper_session.id)
+        assert restarted_session.current_equity == equity_after_first
+        assert restarted_session.realized_pnl == realized_after_first
+        assert restarted_session.unrealized_pnl == unrealized_after_first
+        assert restarted_db.exec(
+            select(func.count()).select_from(TradingBotPaperEvent)
+        ).one() == 1
+        assert restarted_db.exec(
+            select(func.count()).select_from(TradingBotPaperFill)
+        ).one() == 2
+
     assert first["processed"] is True
     assert second["processed"] is False
-    assert paper_session.current_equity == equity_after_first
-    assert paper_session.realized_pnl == realized_after_first
-    assert paper_session.unrealized_pnl == unrealized_after_first
-    assert paper_db.exec(select(func.count()).select_from(TradingBotPaperEvent)).one() == 1
-    assert paper_db.exec(select(func.count()).select_from(TradingBotPaperFill)).one() == 2
 
 
 def test_position_id_cannot_be_used_by_another_user(paper_db):
