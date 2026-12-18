@@ -63,6 +63,7 @@ def test_nobitex_ws_snapshot_contains_normalized_best_bid_and_ask():
     ticker = "BTC-USD"
     nobitex_ws._nobitex_prices.pop(ticker, None)
     nobitex_ws._nobitex_price_observed_at.pop(ticker, None)
+    nobitex_ws._nobitex_price_timestamp_sources.pop(ticker, None)
     nobitex_ws._nobitex_best_quotes.pop(ticker, None)
 
     nobitex_ws._process_publication(
@@ -90,6 +91,7 @@ def test_nobitex_ws_irt_best_quotes_are_converted_from_rial_to_toman():
     ticker = "BTC-IRT"
     nobitex_ws._nobitex_prices.pop(ticker, None)
     nobitex_ws._nobitex_price_observed_at.pop(ticker, None)
+    nobitex_ws._nobitex_price_timestamp_sources.pop(ticker, None)
     nobitex_ws._nobitex_best_quotes.pop(ticker, None)
 
     nobitex_ws._process_publication(
@@ -106,3 +108,32 @@ def test_nobitex_ws_irt_best_quotes_are_converted_from_rial_to_toman():
     assert snapshot["price"] == 10050.0
     assert snapshot["best_bid"] == 10000.0
     assert snapshot["best_ask"] == 10100.0
+
+
+def test_nobitex_ws_uses_exchange_last_update_not_receipt_time():
+    from datetime import datetime, timedelta, timezone
+    from core import nobitex_ws
+
+    ticker = "BTC-USD"
+    nobitex_ws._nobitex_prices.pop(ticker, None)
+    nobitex_ws._nobitex_price_observed_at.pop(ticker, None)
+    nobitex_ws._nobitex_price_timestamp_sources.pop(ticker, None)
+    nobitex_ws._nobitex_best_quotes.pop(ticker, None)
+
+    exchange_time = datetime.now(timezone.utc) - timedelta(seconds=20)
+    last_update_ms = int(exchange_time.timestamp() * 1000)
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastTradePrice": "100.5",
+            "lastUpdate": str(last_update_ms),
+            "bids": [["100", "1"]],
+            "asks": [["101", "1"]],
+        },
+    )
+    snapshot = nobitex_ws.get_nobitex_price_snapshot(ticker)
+
+    assert snapshot is not None
+    observed_at = datetime.fromisoformat(snapshot["observed_at"])
+    assert abs((observed_at - exchange_time).total_seconds()) < 0.01
+    assert snapshot["timestamp_source"] == "exchange_last_update"
