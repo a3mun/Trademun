@@ -375,7 +375,11 @@ def process_nobitex_quote_exits(
                         quantity_step = Decimal(str(
                             market_rules.get("close_amount_step", str(MARGIN_POSITION_CLOSE_AMOUNT_STEP))
                         ))
-                        raw_minimum = market_rules.get("min_notional_usdt")
+                        raw_minimum = (
+                            market_rules.get("margin_min_notional_usdt")
+                            if market_rules.get("margin_min_notional_enforced") is True
+                            else None
+                        )
                         min_notional = Decimal(str(raw_minimum)) if raw_minimum is not None else None
                     except (TypeError, ValueError, InvalidOperation):
                         raise PaperWorkerError("position_market_close_rules_invalid") from None
@@ -787,7 +791,11 @@ def process_open_paper_positions(
                             quantity_step = Decimal(str(
                                 market_rules.get("close_amount_step", "0.0000000001")
                             ))
-                            raw_minimum = market_rules.get("min_notional_usdt")
+                            raw_minimum = (
+                            market_rules.get("margin_min_notional_usdt")
+                            if market_rules.get("margin_min_notional_enforced") is True
+                            else None
+                        )
                             min_notional = Decimal(str(raw_minimum)) if raw_minimum is not None else None
                         except (TypeError, ValueError, InvalidOperation):
                             raise PaperWorkerError("position_market_close_rules_invalid") from None
