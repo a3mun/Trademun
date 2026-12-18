@@ -44,6 +44,7 @@ class Settings(BaseSettings):
 
     NOBITEX_API_KEY: str = ""
     NOBITEX_SECRET_KEY: str = ""
+    NOBITEX_API_BASE_URL: str = "https://apiv2.nobitex.ir"
 
     # Master key for per-user trading-bot credential encryption.
     # Generate 32 random bytes and URL-safe-base64 encode them out of band.
