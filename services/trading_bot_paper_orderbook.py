@@ -302,6 +302,7 @@ def evaluate_nobitex_quote_exit(
         )
         return PaperQuoteExit("stop_loss", None, depth)
 
+    blocked_decision: PaperQuoteExit | None = None
     for index, (target, fraction) in enumerate(targets):
         if index in completed:
             continue
@@ -323,17 +324,19 @@ def evaluate_nobitex_quote_exit(
             planned = remaining
         planned = _round_quantity_to_step(planned, quantity_step)
         if planned <= ZERO:
-            return PaperQuoteExit(
+            blocked_decision = PaperQuoteExit(
                 None, index, None, blocked=True,
                 blocked_reason="target_quantity_below_amount_precision",
             )
+            continue
         # Nobitex permits a below-minimum amount only for final position
         # settlement; intermediate partial settlements must meet min notional.
         if minimum is not None and not final_settlement and planned * target < minimum:
-            return PaperQuoteExit(
+            blocked_decision = PaperQuoteExit(
                 None, index, None, blocked=True,
                 blocked_reason="target_quantity_below_exchange_minimum",
             )
+            continue
         depth = simulate_depth_fill(
             snapshot, side=exit_side, quantity=planned, limit_price=target,
             quantity_step=quantity_step,
@@ -347,4 +350,4 @@ def evaluate_nobitex_quote_exit(
                 blocked_reason="insufficient_target_price_depth",
             )
         return PaperQuoteExit("take_profit", index, depth)
-    return PaperQuoteExit(None, None, None)
+    return blocked_decision or PaperQuoteExit(None, None, None)
