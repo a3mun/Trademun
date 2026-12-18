@@ -50,6 +50,7 @@ from services.trading_bot_paper_risk import (
 )
 from services.subscription_service import get_current_bot_subscription
 from services.nobitex_market_rules import (
+    MARGIN_MIN_ORDER_NOTIONAL_USDT,
     MARGIN_POSITION_CLOSE_AMOUNT_STEP,
     NobitexMarketRulesError,
     fetch_public_market_rules,
@@ -554,10 +555,12 @@ def create_confirmed_paper_entry(
         first_take_profit=tp_ladder[0][0],
     )
     actual_notional = final_quantity * depth_fill.average_price
-    # /v2/options exposes a quote-currency minOrders value, while the
-    # margin endpoint only documents SmallOrder as "similar to spot" and
-    # does not publish a separate numeric margin threshold. Keep the options
-    # value for audit, but do not hard-block paper margin sizing with it.
+    # The user verified the live Nobitex margin UI: total position notional
+    # below 0.5 USDT is rejected, while 0.5 USDT is accepted. This observed
+    # margin rule is independent of leverage; collateral is not the threshold.
+    # Keep the generic /v2/options spot minimum as audit-only metadata.
+    if actual_notional < MARGIN_MIN_ORDER_NOTIONAL_USDT:
+        raise PaperEntryError("paper_order_below_exchange_minimum")
     if account_delegation_check is not None:
         account_limit = _decimal(
             account_delegation_check.get("delegation_limit"),
@@ -650,8 +653,10 @@ def create_confirmed_paper_entry(
                 "options_min_order_reference_usdt": (
                     str(market_rules.min_notional) if market_rules.min_notional is not None else None
                 ),
-                "margin_min_notional_enforced": False,
-                "margin_min_notional_status": "unverified_for_margin",
+                "margin_min_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
+                "margin_min_notional_enforced": True,
+                "margin_min_notional_status": "user_observed_ui_rule",
+                "margin_min_notional_source": "user_verified_nobitex_ui_2026-12-18",
                 "amount_step": str(market_rules.amount_step),
                 "close_amount_step": str(MARGIN_POSITION_CLOSE_AMOUNT_STEP),
                 "price_step": (
@@ -692,12 +697,13 @@ def create_confirmed_paper_entry(
         "quantity": str(position.quantity),
         "notional_usdt": str(actual_notional),
         "margin_usdt": str(position.margin_usdt),
-        "min_order_notional_usdt": None,
+        "min_order_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
         "options_min_order_reference_usdt": (
             str(market_rules.min_notional) if market_rules.min_notional is not None else None
         ),
-        "margin_min_notional_enforced": False,
-        "margin_min_notional_status": "unverified_for_margin",
+        "margin_min_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
+        "margin_min_notional_enforced": True,
+        "margin_min_notional_status": "user_observed_ui_rule",
         "leverage": str(position.leverage),
         "requested_leverage": str(requested_leverage),
         "stop_loss": str(position.stop_loss),
