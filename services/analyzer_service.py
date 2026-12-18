@@ -369,6 +369,14 @@ def _record_signal_safe(
             market_type=market_type,
         )
 
+        execution_cost_metadata = output.get("execution_cost")
+        execution_cost_metadata = (
+            dict(execution_cost_metadata)
+            if isinstance(execution_cost_metadata, dict)
+            else {}
+        )
+        execution_cost_metadata["entry_price_basis"] = "analysis_reference"
+
         record_signal(
             ticker=ticker,
             name=ticker_name or ticker,
@@ -401,7 +409,7 @@ def _record_signal_safe(
             is_worthwhile=output.get("is_worthwhile"),
             timeframe_viable=output.get("timeframe_viable"),
             rr_decay_pct=output.get("rr_decay_pct"),
-            execution_cost=output.get("execution_cost"),
+            execution_cost=execution_cost_metadata,
             orderbook_available=bool(output.get("orderbook")),
             trade_side_irt=_is_irt,
             trend_predicted_at_entry=output.get("trend_predicted_at_entry", "flat"),
