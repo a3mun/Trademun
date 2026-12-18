@@ -22,7 +22,7 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 - Order-book and last-trade timestamps are stored independently. Quote exit evaluation requires fresh exchange timestamps, not receipt-time guesses.
 - The scheduler is a separate process and therefore runs its own process-local Nobitex WebSocket feed.
 - The feed now supports dynamically subscribing to order-book and trade channels for active paper positions, rather than relying only on the small static site-price symbol list.
-- The scheduler publishes a union of active symbols across its selected users/sessions; it does not overwrite one user's symbols with another user's list.
+- The scheduler first selects the exact bounded position batch per active session, then publishes one union of those symbols. It does not overwrite one user's symbols with another user's list, and every position processed in that cycle has its matching feed subscription requested.
 - Internal `*-USD` symbols are mapped back to Nobitex `*USDT` channel names; this mapping has a regression test.
 - Dynamic subscription is bounded to 200 symbols (400 channels); together with the existing static subscriptions this remains below the 450-channel safety ceiling used in the reviewed public client design.
 - Runtime subscription is reconciled every 2 seconds; closed-market channels are unsubscribed and removed from the SDK registry, preventing symbol churn from exhausting the channel budget. Reconnects rebuild the static plus current dynamic subscription set.
