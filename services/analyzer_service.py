@@ -213,7 +213,7 @@ def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -
     fallback_min = int(fallback_td.total_seconds() / 60)
 
     try:
-        price = float(result.get("price") or 0)
+        price = float(result.get("signal_entry_price") or result.get("price") or 0)
         atr = float(result.get("atr") or 0)
         sl_tp = result.get("sl_tp") or {}
         tp = float(sl_tp.get("tp") or 0)
