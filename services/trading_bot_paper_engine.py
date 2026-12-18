@@ -71,6 +71,7 @@ class PaperUpdate:
     net_equity_pnl: Decimal
     unrealized_exit_slippage: Decimal = ZERO
     ambiguous_intrabar: bool = False
+    blocked_exit_reasons: tuple[str, ...] = ()
 
 
 def _finite_decimal(value: Any, field: str, *, non_negative: bool = False) -> Decimal:
@@ -229,6 +230,7 @@ def update_paper_position(
     force_close_quantity: Any | None = None,
     force_close_reason: str = "manual_close",
     quantity_step: Any | None = None,
+    min_notional: Any | None = None,
 ) -> PaperUpdate:
     """Apply one OHLC candle; expiry closes after normal stop/target precedence."""
 
@@ -238,6 +240,9 @@ def update_paper_position(
     fee_rate_d, slip_rate, renewal = dec(fee_rate, "fee_rate"), dec(exit_slippage_rate, "slippage_rate"), dec(renewal_fee, "renewal_fee")
     if quantity_step is not None and dec(quantity_step, "quantity_step") <= ZERO:
         raise PaperTradeError("invalid_quantity_step")
+    minimum_notional = dec(min_notional, "min_notional") if min_notional is not None else None
+    if minimum_notional is not None and minimum_notional <= ZERO:
+        raise PaperTradeError("invalid_min_notional")
     if (
         low <= ZERO or high < low or not low <= mark <= high
         or (opening is not None and (opening <= ZERO or not low <= opening <= high))
@@ -258,6 +263,7 @@ def update_paper_position(
     gross_realized = position.realized_gross_pnl
     fees = position.realized_fees
     fills: list[PaperFill] = []
+    blocked_exit_reasons: list[str] = []
     executed_targets = set(position.executed_take_profits)
     stop_loss = position.stop_loss
     breakeven_activated = position.breakeven_activated
@@ -330,13 +336,23 @@ def update_paper_position(
                     (part for i, (_, part) in enumerate(position.take_profits) if i not in executed_targets and i >= index),
                     ZERO,
                 )
+                final_settlement = (
+                    remaining_fraction == fraction
+                    and sum((part for _, part in position.take_profits), ZERO) == ONE
+                )
                 target_quantity = min(position.quantity * fraction, remaining)
-                if remaining_fraction == fraction and sum((part for _, part in position.take_profits), ZERO) == ONE:
+                if final_settlement:
                     target_quantity = remaining
                 target_quantity = _round_quantity_to_step(target_quantity, quantity_step)
                 if target_quantity > ZERO:
-                    close(target_quantity, target, "take_profit")
-                    executed_targets.add(index)
+                    if (
+                        minimum_notional is not None and not final_settlement
+                        and target * target_quantity < minimum_notional
+                    ):
+                        blocked_exit_reasons.append("target_quantity_below_exchange_minimum")
+                    else:
+                        close(target_quantity, target, "take_profit")
+                        executed_targets.add(index)
         # At the exchange's maximum position age, preserve normal stop/TP
         # precedence, then close any residual quantity at the latest mark.
         if force_close and force_close_reason == "expired" and remaining > ZERO:
@@ -419,6 +435,7 @@ def update_paper_position(
     return PaperUpdate(
         updated, tuple(fills), unrealized, exit_fee_estimate,
         net_realized, net_equity, exit_slippage_estimate, ambiguous_intrabar,
+        tuple(blocked_exit_reasons),
     )
 
 def apply_quote_exit_fill(
