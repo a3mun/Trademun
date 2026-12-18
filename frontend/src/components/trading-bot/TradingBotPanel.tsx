@@ -1314,7 +1314,6 @@ export function TradingBotPanel() {
       setActiveBotView("dashboard");
       setReportsSubtab(mode === "paper" ? "demo" : "main");
       setGuideSubtab(mode === "paper" ? "demo" : "main");
-      if (mode === "main") await loadPaperDailyRisk();
       setNotice(mode === "paper" ? "محیط معاملات دمو انتخاب شد." : "محیط معاملات اصلی انتخاب شد؛ اجرای واقعی همچنان قفل است.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تغییر نوع معاملات انجام نشد.");
@@ -2151,7 +2150,10 @@ export function TradingBotPanel() {
   }, [loadConnection, loadPaperSession, loadMainSettings]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || activeAccountMode !== "paper") {
+      setMarketCalendarStatus(null);
+      return;
+    }
     let cancelled = false;
     const loadCalendar = async () => {
       try {
@@ -2176,7 +2178,7 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshVisibleCalendar);
     };
-  }, [token, authHeaders]);
+  }, [token, authHeaders, activeAccountMode]);
 
   useEffect(() => {
     if (!paperSessionId || activeAccountMode !== "paper" || !["dashboard", "trading", "reports"].includes(activeBotView)) return;
@@ -2532,12 +2534,14 @@ export function TradingBotPanel() {
         },
       ];
 
-  const closedReferenceMarkets = marketCalendarStatus?.markets.filter((market) => market.is_closed) ?? [];
+  const closedReferenceMarkets = marketCalendarStatus?.markets.filter(
+    (market) => market.symbol === "XAUTUSDT" && market.is_closed,
+  ) ?? [];
   const referenceClosureLabel = closedReferenceMarkets.some((market) => market.closure_reason === "global_market_holiday")
-    ? "تعطیلی رسمی بازار جهانی"
+    ? "تعطیلی رسمی"
     : closedReferenceMarkets.some((market) => market.closure_reason === "daily_maintenance")
-      ? "وقفه روزانه بازار مرجع"
-      : "تعطیلی هفتگی بازار مرجع";
+      ? "وقفه روزانه"
+      : "تعطیلی هفتگی";
 
   return (
     <section id="bot-center-panel" data-trading-bot="true" data-bot-view={activeBotView} data-bot-settings-tab={activeAccountMode === "paper" ? "demo" : "main"} data-bot-reports-tab={reportsSubtab} data-bot-guide-tab={guideSubtab} data-bot-account-mode={activeAccountMode} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
@@ -2577,8 +2581,8 @@ export function TradingBotPanel() {
       </div>
 
       {closedReferenceMarkets.length > 0 && (
-        <div role="status" aria-live="polite" className="rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-3 py-2.5 text-xs leading-6 text-amber-100">
-          {referenceClosureLabel}: {closedReferenceMarkets.map((market) => market.symbol).join("، ")}. ورود جدید برای این نمادها مسدود است؛ بازارهای رمزارزی ۲۴/۷ فعال می‌مانند. مدیریت موقعیت‌های باز ادامه دارد، اما خروج فقط با قیمت و دفتر سفارش تازه و قابل‌اجرا انجام می‌شود.
+        <div role="status" aria-live="polite" className="rounded-lg border border-amber-400/20 bg-amber-400/[0.05] px-3 py-2 text-[11px] leading-5 text-amber-100">
+          {referenceClosureLabel} بازار مرجع تترگلد (XAUT)؛ ورود جدید تا بازگشایی متوقف است.
         </div>
       )}
 
@@ -3989,7 +3993,7 @@ export function TradingBotPanel() {
                       <table className="w-full min-w-[1320px] border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
-                            <th className="px-2 py-2 leading-4">نماد</th><th className="px-2 py-2 leading-4">جهت</th>
+                            <th className="px-2 py-2 leading-4">نماد</th><th className="px-2 py-2 leading-4">تایم‌فریم</th><th className="px-2 py-2 leading-4">جهت</th>
                             <th className="px-2 py-2 leading-4">قیمت<br />ورود</th><th className="px-2 py-2 leading-4">قیمت<br />خروج لحظه‌ای</th>
                             <th className="px-2 py-2 leading-4">اهرم</th><th className="px-2 py-2 leading-4">وجه تضمین</th>
                             <th className="px-2 py-2 leading-4">حد ضرر<br />زیان خالص</th><th className="px-2 py-2 leading-4">TP1<br />سود خالص</th>
@@ -4001,6 +4005,7 @@ export function TradingBotPanel() {
                           {dashboardOpenPaperPositions.map((item) => (
                             <tr key={item.id} className="border-t border-white/[0.05] text-slate-200 hover:bg-white/[0.025]">
                               <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono">{item.timeframe || "—"}</td>
                               <td className="whitespace-nowrap px-3 py-3">{item.side === "long" ? "خرید" : "فروش"}</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</span></td>
