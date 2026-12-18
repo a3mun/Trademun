@@ -432,3 +432,25 @@ def test_cost_aware_sizing_rejects_invalid_cost_assumptions(field, value):
             BASE, initial_equity="1000", entry_price="100",
             stop_loss="95", side="long", leverage=3, **kwargs,
         )
+
+
+def test_half_step_leverage_is_preserved_in_policy_and_position_sizing():
+    settings = {**BASE, "max_leverage": "2.5"}
+    policy = validate_paper_risk_settings(settings, initial_equity="1000")
+    assert policy["max_leverage"] == 2.5
+
+    preview = calculate_paper_position_size(
+        settings,
+        initial_equity="1000",
+        entry_price="100",
+        stop_loss="95",
+        side="long",
+        leverage="2.5",
+    )
+    assert preview["leverage"] == 2.5
+    assert Decimal(preview["margin_required_usdt"]) == Decimal(preview["notional_usdt"]) / Decimal("2.5")
+
+
+def test_quarter_step_leverage_is_rejected():
+    with pytest.raises(PaperRiskError, match="leverage_outside_risk_profile"):
+        validate_paper_risk_settings({**BASE, "max_leverage": "2.25"}, initial_equity="1000")
