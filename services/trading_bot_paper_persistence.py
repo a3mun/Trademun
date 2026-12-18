@@ -73,6 +73,7 @@ def _position_payload(position: PaperPosition) -> dict[str, Any]:
         "risk_profile": position.risk_profile,
         "move_stop_to_breakeven_after_tp1": position.move_stop_to_breakeven_after_tp1,
         "breakeven_activated": position.breakeven_activated,
+        "stop_triggered": position.stop_triggered,
     }
 
 
@@ -460,6 +461,7 @@ def load_user_paper_position(
             risk_profile=str(payload.get("risk_profile", "conservative")),
             move_stop_to_breakeven_after_tp1=_strict_bool(payload, "move_stop_to_breakeven_after_tp1"),
             breakeven_activated=_strict_bool(payload, "breakeven_activated"),
+            stop_triggered=_strict_bool(payload, "stop_triggered", default=False),
         )
     except PaperPersistenceError:
         raise
