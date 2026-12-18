@@ -486,21 +486,26 @@ def create_confirmed_paper_entry(
         stop_loss=stop_loss,
         first_take_profit=tp_ladder[0][0],
     )
-    preview = calculate_paper_position_size(
-        policy,
-        initial_equity=current_equity,
-        allocation_equity=paper_session.initial_equity,
-        committed_margin=committed_margin,
-        entry_price=mid,
-        stop_loss=stop_loss,
-        side=direction,
-        leverage=leverage,
-        max_allowed_concurrent_positions=max_concurrent_positions,
-        fee_rate=fee_rate,
-        entry_slippage_rate=exit_slippage_rate,
-        exit_slippage_rate=exit_slippage_rate,
-        min_notional=USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
-    )
+    try:
+        preview = calculate_paper_position_size(
+            policy,
+            initial_equity=current_equity,
+            allocation_equity=paper_session.initial_equity,
+            committed_margin=committed_margin,
+            entry_price=mid,
+            stop_loss=stop_loss,
+            side=direction,
+            leverage=leverage,
+            max_allowed_concurrent_positions=max_concurrent_positions,
+            fee_rate=fee_rate,
+            entry_slippage_rate=exit_slippage_rate,
+            exit_slippage_rate=exit_slippage_rate,
+            min_notional=USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
+        )
+    except PaperRiskError as exc:
+        if str(exc) == "position_below_exchange_minimum":
+            raise PaperEntryError("paper_order_below_exchange_minimum") from exc
+        raise
     quantity = _decimal(preview["quantity"], "quantity", positive=True)
     depth_fill = simulate_depth_fill(snapshot, side=side, quantity=quantity)
     if not depth_fill.complete or depth_fill.average_price is None:
