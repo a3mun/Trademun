@@ -2660,7 +2660,7 @@ def get_paper_opportunities(
             cached_symbols = sorted(
                 cached_payload.get("analysis_configuration", {}).get("symbols", [])
             )
-            cache_ttl = 660 if cached_payload.get("scan_source") == "background" else 65
+            cache_ttl = 660 if cached_payload.get("scan_source") == "background" else 185
             if cached_payload.get("analysis_errors"):
                 cache_ttl = min(cache_ttl, 5)
             if (
