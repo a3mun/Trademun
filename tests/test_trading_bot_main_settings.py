@@ -36,8 +36,8 @@ def normalize(payload=BASE, *, admin=False):
 
 
 def test_main_settings_accept_up_to_three_supported_timeframes():
-    result = normalize({**BASE, "timeframes": ["۱ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]})
-    assert result["timeframes"] == ["۱ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]
+    result = normalize({**BASE, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]})
+    assert result["timeframes"] == ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]
 
 
 def test_main_settings_reject_more_than_three_timeframes():
@@ -47,7 +47,7 @@ def test_main_settings_reject_more_than_three_timeframes():
 
 def test_main_settings_match_demo_symbol_and_scan_workload_limits():
     ten_symbols = [f"COIN{i}USDT" for i in range(10)]
-    result = normalize({**BASE, "symbols": ten_symbols, "timeframes": ["۱ دقیقه", "۱۵ دقیقه", "۱ ساعت"]})
+    result = normalize({**BASE, "symbols": ten_symbols, "timeframes": ["۵ دقیقه", "۱۵ دقیقه", "۱ ساعت"]})
     assert len(result["symbols"]) == 10
     with pytest.raises(MainTradingSettingsError, match="invalid_main_symbols"):
         normalize({**BASE, "symbols": ten_symbols + ["EXTRAUSDT"]})
@@ -86,6 +86,8 @@ def test_main_settings_are_separate_and_never_authorize_execution():
         ({"slippage_rate": "-0.01"}, "invalid_slippage_rate"),
         ({"symbols": ["BTCUSDT", "BTCUSDT"]}, "invalid_main_symbols"),
         ({"timeframes": ["۲ دقیقه"]}, "invalid_main_timeframes"),
+        ({"timeframes": ["۱ دقیقه"]}, "invalid_main_timeframes"),
+        ({"timeframes": ["روزانه"]}, "invalid_main_timeframes"),
     ],
 )
 def test_main_settings_fail_closed(updates, error):
