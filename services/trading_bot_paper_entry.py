@@ -200,7 +200,7 @@ def create_confirmed_paper_entry(
     user_id: int,
     market_symbol: str,
     timeframe: str,
-    leverage: int,
+    leverage: Any,
     idempotency_key: str,
     auto_entry: bool = False,
     expected_direction: str | None = None,
@@ -218,7 +218,12 @@ def create_confirmed_paper_entry(
         raise PaperEntryError("unsupported_paper_market")
     if timeframe not in _TIMEFRAMES:
         raise PaperEntryError("unsupported_paper_timeframe")
-    if isinstance(leverage, bool) or not isinstance(leverage, int) or not 1 <= leverage <= 10:
+    try:
+        requested_leverage = Decimal(str(leverage))
+    except (InvalidOperation, TypeError, ValueError):
+        raise PaperEntryError("invalid_requested_leverage") from None
+    if (not requested_leverage.is_finite() or not Decimal("1") <= requested_leverage <= Decimal("10")
+            or requested_leverage * Decimal("2") != (requested_leverage * Decimal("2")).to_integral_value()):
         raise PaperEntryError("invalid_requested_leverage")
     key = str(idempotency_key or "").strip()
     if not 16 <= len(key) <= 64 or not all(ch.isalnum() or ch in "._:-" for ch in key):
@@ -440,8 +445,7 @@ def create_confirmed_paper_entry(
     # Exchange side flags are authoritative. Missing/unknown is not permission.
     if market.get(f"{side}_enabled") is not True:
         raise PaperEntryError("market_side_not_verified")
-    requested_leverage = leverage
-    if requested_leverage > int(policy["max_leverage"]):
+    if requested_leverage > Decimal(str(policy["max_leverage"])):
         raise PaperEntryError("requested_leverage_exceeds_user_limit")
     if market.get("max_leverage") is None:
         raise PaperEntryError("paper_market_leverage_unknown")
@@ -450,34 +454,22 @@ def create_confirmed_paper_entry(
         "market_max_leverage",
         positive=True,
     )
-    # The configured leverage is a ceiling, not a demand that every market
-    # support that exact value. Select the highest whole-number leverage that
-    # both the symbol and (when connected) the user's READ delegation allow.
-    leverage_ceiling = int(min(
-        Decimal(requested_leverage),
-        market_max_leverage,
-        Decimal("10"),
-    ))
-    for candidate_leverage in range(leverage_ceiling, 0, -1):
-        if account_market_constraints is not None:
-            candidate_check = validate_margin_leverage(
-                account_market_constraints,
-                side=side,
-                leverage=candidate_leverage,
-                risk_profile=policy["risk_profile"],
-                allow_below_profile_min=True,
-            )
-            if candidate_check.get("valid") is not True:
-                continue
-            account_delegation_check = candidate_check
-        leverage = candidate_leverage
-        break
-    if leverage == requested_leverage and account_market_constraints is not None and account_delegation_check is None:
-        raise PaperEntryError("paper_account_margin_constraint:leverage_or_delegation_capacity_unavailable")
-    if leverage_ceiling < 1:
-        raise PaperEntryError("no_supported_leverage_for_market")
-    if leverage > requested_leverage or leverage > int(policy["max_leverage"]):
-        raise PaperEntryError("effective_leverage_exceeds_user_limit")
+    # Never silently downgrade the selected leverage. The exact requested
+    # value must be supported by this market and, when connected, the user's
+    # side-specific delegation row.
+    if requested_leverage > market_max_leverage:
+        raise PaperEntryError("requested_leverage_exceeds_market_limit")
+    leverage = requested_leverage
+    if account_market_constraints is not None:
+        account_delegation_check = validate_margin_leverage(
+            account_market_constraints,
+            side=side,
+            leverage=requested_leverage,
+            risk_profile=policy["risk_profile"],
+            allow_below_profile_min=True,
+        )
+        if account_delegation_check.get("valid") is not True:
+            raise PaperEntryError("paper_account_margin_constraint:leverage_or_delegation_capacity_unavailable")
 
     snapshot = fetch_nobitex_paper_orderbook(_SYMBOLS[symbol], depth=10)
     observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
