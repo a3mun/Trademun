@@ -916,6 +916,11 @@ export function TradingBotPanel() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [activeBotView, reportsSubtab, guideSubtab]);
 
+  useEffect(() => {
+    setReportsSubtab(activeAccountMode);
+    setGuideSubtab(activeAccountMode === "paper" ? "demo" : "main");
+  }, [activeAccountMode]);
+
   const [connection, setConnection] = useState<Connection | null>(null);
   const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
@@ -2083,10 +2088,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       const current = payload.connection as Connection;
       setConnection(current);
-      if (current?.connected) {
-        void loadWallets();
-        void loadPositions();
-      } else {
+      if (!current?.connected) {
         setWalletTotalsUsdt(null);
         setWalletSnapshotAt(null);
         setPositions([]);
@@ -2099,7 +2101,7 @@ export function TradingBotPanel() {
     } finally {
       setLoading(false);
     }
-  }, [token, authHeaders, loadWallets, loadPositions]);
+  }, [token, authHeaders]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2113,26 +2115,32 @@ export function TradingBotPanel() {
   }, [loadConnection, loadPaperSession, loadMainSettings]);
 
   useEffect(() => {
-    if (!paperSessionId) return;
+    if (!paperSessionId || !["dashboard", "trading", "reports"].includes(activeBotView)) return;
     void loadPaperPositions();
   }, [paperSessionId, activeBotView, loadPaperPositions]);
 
   useEffect(() => {
     if (!paperSessionId) return;
-    let cancelled = false;
-    void Promise.resolve().then(() => {
-      if (cancelled) return;
-      void loadPaperEvents();
+    if (activeBotView === "dashboard") {
       void loadPaperReport();
+      void loadPaperRiskSettings();
+      void loadPaperDailyRisk();
+    } else if (activeBotView === "trading") {
+      void loadPaperEvents();
       void loadPaperRiskSettings();
       void loadPaperExecutionCosts();
       void loadPaperDailyRisk();
-    });
-    return () => { cancelled = true; };
-  }, [paperSessionId, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
+    } else if (activeBotView === "reports") {
+      void loadPaperReport();
+      void loadPaperCostEvents();
+    } else if (activeBotView === "settings") {
+      void loadPaperRiskSettings();
+      void loadPaperExecutionCosts();
+    }
+  }, [paperSessionId, activeBotView, loadPaperEvents, loadPaperCostEvents, loadPaperReport, loadPaperRiskSettings, loadPaperExecutionCosts, loadPaperDailyRisk]);
 
   useEffect(() => {
-    if (!paperSessionId || paperSession?.status !== "active") return;
+    if (!paperSessionId || paperSession?.status !== "active" || !["dashboard", "trading"].includes(activeBotView)) return;
     const refreshSessionSummary = () => {
       if (document.visibilityState === "visible") void loadPaperSession(true);
     };
@@ -2142,46 +2150,47 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshSessionSummary);
     };
-  }, [paperSessionId, paperSession?.status, loadPaperSession]);
+  }, [paperSessionId, paperSession?.status, activeBotView, loadPaperSession]);
 
   useEffect(() => {
-    if (!connection?.connected) return;
+    const needsWalletSnapshot = activeBotView === "settings"
+      || (activeAccountMode === "main" && ["dashboard", "main"].includes(activeBotView));
+    if (!connection?.connected || !needsWalletSnapshot) return;
     const refreshAccountSnapshot = () => {
       if (document.visibilityState !== "visible" || walletLoading) return;
       void loadWallets();
-      void loadPositions();
+      if (activeAccountMode === "main") void loadPositions();
     };
+    refreshAccountSnapshot();
     const timer = window.setInterval(refreshAccountSnapshot, 60000);
     document.addEventListener("visibilitychange", refreshAccountSnapshot);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshAccountSnapshot);
     };
-  }, [connection?.connected, walletLoading, loadWallets, loadPositions]);
+  }, [connection?.connected, activeAccountMode, activeBotView, walletLoading, loadWallets, loadPositions]);
 
   useEffect(() => {
-    if (!paperSessionId || paperSession?.status !== "active") return;
+    if (!paperSessionId || paperSession?.status !== "active" || activeBotView !== "trading") return;
     const refreshActivity = () => {
       if (document.visibilityState !== "visible") return;
       void loadPaperEvents();
-      void loadPaperCostEvents();
     };
-    const timer = window.setInterval(refreshActivity, 15000);
+    const timer = window.setInterval(refreshActivity, 30000);
     document.addEventListener("visibilitychange", refreshActivity);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshActivity);
     };
-  }, [paperSessionId, paperSession?.status, loadPaperEvents, loadPaperCostEvents]);
+  }, [paperSessionId, paperSession?.status, activeBotView, loadPaperEvents]);
 
   useEffect(() => {
-    if (activeBotView !== "reports" || !paperSessionId || paperSession?.status !== "active") return;
+    if (!["dashboard", "reports"].includes(activeBotView) || !paperSessionId || paperSession?.status !== "active") return;
     const refreshReportDetails = () => {
       if (document.visibilityState !== "visible") return;
-      void loadPaperCostEvents();
       void loadPaperReport();
+      if (activeBotView === "reports") void loadPaperCostEvents();
     };
-    refreshReportDetails();
     const timer = window.setInterval(refreshReportDetails, 60000);
     document.addEventListener("visibilitychange", refreshReportDetails);
     return () => {
@@ -2192,7 +2201,7 @@ export function TradingBotPanel() {
 
   // Refresh marks only while the page is visible; a 15-second cadence limits API traffic.
   useEffect(() => {
-    if (!paperSessionId || paperSession?.status !== "active") return;
+    if (!paperSessionId || paperSession?.status !== "active" || !["dashboard", "trading"].includes(activeBotView)) return;
     const refreshVisiblePositions = () => {
       if (document.visibilityState === "visible") void loadPaperPositions(true);
     };
@@ -2202,7 +2211,7 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshVisiblePositions);
     };
-  }, [paperSessionId, paperSession?.status, loadPaperPositions]);
+  }, [paperSessionId, paperSession?.status, activeBotView, loadPaperPositions]);
 
   const handleConnect = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -2237,8 +2246,6 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       const connected = payload.connection as Connection;
       setConnection(connected);
-      void loadWallets();
-      void loadPositions();
       setPublicKey("");
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
@@ -2338,56 +2345,77 @@ export function TradingBotPanel() {
       direction: current.key === key && current.direction === "desc" ? "asc" : "desc",
     }));
   };
-  const dashboardLiveMarksComplete = !paperPositionsLoading && dashboardOpenPaperPositions.every(
-    (item) => item.live_mark_price !== null && item.live_mark_price !== undefined
-      && item.live_net_equity_pnl_estimate !== null && item.live_net_equity_pnl_estimate !== undefined
-      && (item.live_mark_source === "best_bid" || item.live_mark_source === "best_ask")
-  );
-  const dashboardHasLivePositionMarks = dashboardLiveMarksComplete && dashboardOpenPaperPositions.length > 0;
-  const dashboardPersistedNetOpenPnl = dashboardOpenPaperPositions.reduce(
-    (total, item) => total + Number(item.net_equity_pnl || 0) - Number(item.realized_pnl || 0),
-    0,
-  );
-  const dashboardSessionNetOpenPnl = paperSession
-    ? Number(paperSession.current_equity) - Number(paperSession.initial_equity) - Number(paperSession.realized_pnl)
-    : 0;
-  const dashboardUnrealizedPnl = !paperSession
-    ? 0
-    : dashboardLiveMarksComplete
-      ? dashboardOpenPaperPositions.reduce(
-          (total, item) => total + Number(item.live_net_equity_pnl_estimate || 0) - Number(item.realized_pnl || 0),
-          0,
-        )
-      : !paperPositionsLoading
-        ? dashboardPersistedNetOpenPnl
-        : Number.isFinite(dashboardSessionNetOpenPnl) ? dashboardSessionNetOpenPnl : 0;
-  const dashboardEquityEstimate = paperSession
-    ? dashboardLiveMarksComplete
-      ? Number(paperSession.current_equity) + dashboardUnrealizedPnl - dashboardPersistedNetOpenPnl
-      : Number(paperSession.current_equity)
-    : null;
-  const dashboardDemoPnlPoints = (() => {
-    const closed = [...paperPositions]
-      .filter((item) => item.status === "closed"
-        && item.reconciliation_status === "matched"
-        && item.net_pnl_recomputed_from_fills_excluding_renewal !== null
-        && item.net_pnl_recomputed_from_fills_excluding_renewal !== undefined)
-      .sort((a, b) => String(a.closed_at || a.opened_at || "").localeCompare(String(b.closed_at || b.opened_at || "")))
-      .slice(-20);
-    const values = closed.reduce<number[]>((acc, item) => [
-      ...acc,
-      (acc.at(-1) ?? 0) + Number(item.net_pnl_recomputed_from_fills_excluding_renewal),
-    ], []);
-    if (values.length < 2) return "";
-    const min = Math.min(0, ...values);
-    const max = Math.max(0, ...values);
-    const range = max - min || 1;
-    return values.map((value, index) => {
-      const x = (index / (values.length - 1)) * 300;
-      const y = 42 - ((value - min) / range) * 36;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(" ");
-  })();
+  const mainPositionPnlRows = sortedMainPositions
+    .map((position) => externalPositionPnlAmount(position))
+    .filter((value): value is number => value !== null);
+  const mainProfitablePositionCount = mainPositionPnlRows.filter((value) => value > 0).length;
+  const mainLosingPositionCount = mainPositionPnlRows.filter((value) => value < 0).length;
+  const mainPnlCoverageNote = positionsLoaded && !positionsLoadError
+    ? `${mainPositionPnlRows.length} از ${sortedMainPositions.length} موقعیت دارای داده سود/زیان صرافی`
+    : "داده موقعیت‌های حساب هنوز دریافت نشده است";
+  const dashboardMetrics = activeAccountMode === "paper"
+    ? [
+        {
+          label: "موقعیت‌های باز",
+          value: paperReportLoading || !paperReport ? "—" : String(paperReport.open_positions),
+          note: "دفتر معاملات شبیه‌سازی",
+          tone: "text-white",
+          unit: "",
+        },
+        {
+          label: "معاملات بسته‌شده",
+          value: paperReportLoading || !paperReport ? "—" : String(paperReport.closed_trades),
+          note: paperReport ? `${paperReport.auditable_closed_trades} مورد قابل‌تطبیق` : "گزارش هنوز دریافت نشده است",
+          tone: "text-white",
+          unit: "",
+        },
+        {
+          label: "نرخ برد",
+          value: paperReport?.win_rate_pct == null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪`,
+          note: "فقط معاملات بسته‌شده قابل‌تطبیق",
+          tone: "text-emerald-300",
+          unit: "",
+        },
+        {
+          label: "سود خالص تحقق‌یافته",
+          value: paperReport ? displayPnl(paperReport.net_closed_pnl, 3) : "—",
+          note: "دفتر دمو · بدون هزینه تمدید",
+          tone: paperReport ? pnlToneClass(paperReport.net_closed_pnl) : "text-slate-400",
+          unit: paperReport ? "USDT" : "",
+        },
+      ]
+    : [
+        {
+          label: "موقعیت‌های باز حساب",
+          value: positionsLoaded && !positionsLoadError ? String(sortedMainPositions.length) : "—",
+          note: "موقعیت‌های واقعی نوبیتکس؛ خارج از ربات",
+          tone: "text-white",
+          unit: "",
+        },
+        {
+          label: "موقعیت‌های در سود",
+          value: positionsLoaded && !positionsLoadError && mainPositionPnlRows.length ? String(mainProfitablePositionCount) : "—",
+          note: mainPnlCoverageNote,
+          tone: "text-emerald-300",
+          unit: "",
+        },
+        {
+          label: "موقعیت‌های در زیان",
+          value: positionsLoaded && !positionsLoadError && mainPositionPnlRows.length ? String(mainLosingPositionCount) : "—",
+          note: mainPnlCoverageNote,
+          tone: "text-rose-300",
+          unit: "",
+        },
+        {
+          label: "موجودی فعال تعهدی",
+          value: walletTotalsUsdt?.margin_usdt_valuation_complete === "true" && walletTotalsUsdt.margin_active_usdt != null
+            ? displayAmount(walletTotalsUsdt.margin_active_usdt, 3)
+            : "—",
+          note: walletSnapshotAt ? `آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : "ارزش‌گذاری معتبر موجود نیست",
+          tone: "text-[#e2c17e]",
+          unit: walletTotalsUsdt?.margin_usdt_valuation_complete === "true" && walletTotalsUsdt.margin_active_usdt != null ? "USDT" : "",
+        },
+      ];
 
   return (
     <section id="bot-center-panel" data-trading-bot="true" data-bot-view={activeBotView} data-bot-settings-tab={activeAccountMode === "paper" ? "demo" : "main"} data-bot-reports-tab={reportsSubtab} data-bot-guide-tab={guideSubtab} data-bot-account-mode={activeAccountMode} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
@@ -2452,184 +2480,155 @@ export function TradingBotPanel() {
         {([
           { id: "dashboard", label: "وضعیت ربات", icon: Wallet },
           { id: "settings", label: "تنظیمات ربات", icon: Settings2 },
-          { id: "trading", label: "معاملات دمو", icon: Activity },
-          { id: "main", label: "معاملات اصلی", icon: LockKeyhole },
+          { id: activeAccountMode === "paper" ? "trading" : "main", label: "معاملات", icon: Activity },
           { id: "reports", label: "گزارش‌ها", icon: FileText },
           { id: "guide", label: "راهنما", icon: CircleHelp },
         ] as const).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} disabled={(tab.id === "main" && activeAccountMode !== "main") || (tab.id === "trading" && activeAccountMode !== "paper")} onClick={() => setActiveBotView(tab.id)} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => { if (tab.id === "reports") setReportsSubtab(activeAccountMode); setActiveBotView(tab.id); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
               <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
         })}
       </div>
       {activeBotView === "dashboard" && (
-        <div data-bot-section="dashboard-overview" className="space-y-3">
-        <section data-bot-section="demo-summary" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-4 sm:p-5" aria-labelledby="bot-recent-demo-title">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 id="bot-recent-demo-title" className="text-sm font-bold text-white">خلاصه معاملات دمو</h3>
-              <p className="mt-1 text-xs text-slate-400">این آمار فقط مربوط به معاملات شبیه‌سازی‌شده است.</p>
+        <div data-bot-section="dashboard-overview" className="flex flex-col gap-3">
+          <section data-bot-section="dashboard-kpis" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-white">{activeAccountMode === "paper" ? "عملکرد حساب دمو" : "وضعیت حساب اصلی"}</h3>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  {activeAccountMode === "paper"
+                    ? "تمام اعداد از دفتر شبیه‌سازی تریدمون محاسبه می‌شوند؛ سفارش واقعی ارسال نمی‌شود."
+                    : "اطلاعات حساب از نوبیتکس خوانده می‌شود؛ موقعیت‌ها به معاملات ربات منتسب نیستند."}
+                </p>
+              </div>
+              <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${activeAccountMode === "paper" ? "border-sky-400/20 bg-sky-400/[0.06] text-sky-200" : "border-amber-400/20 bg-amber-400/[0.06] text-amber-200"}`}>
+                {activeAccountMode === "paper" ? "Paper Trading · دمو" : "Nobitex · فقط‌خواندنی"}
+              </span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="rounded-full border border-sky-400/15 bg-sky-400/[0.05] px-2.5 py-1 text-[10px] font-semibold text-sky-200">Paper Trading · شبیه‌سازی</span>
-              <Button type="button" variant="outline" onClick={() => setActiveBotView("trading")} className="h-8 border-white/10 px-3 text-xs text-slate-200">مشاهده همه</Button>
-            </div>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-2 xl:grid-cols-4" aria-label="خلاصه وضعیت و عملکرد ربات">
-             {[
-               {label:"وضعیت حساب دمو",value:!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف",tone:!paperSession ? "text-slate-400" : paperSession.status === "active" ? "text-emerald-300" : "text-amber-200",note:"فقط شبیه‌سازی · سفارش واقعی غیرفعال"},
-               {label:"موقعیت‌های باز",value:!paperSession || paperPositionsLoading ? "—" : String(dashboardOpenPaperPositions.length),tone:"text-white",note:`سقف مجاز: ${paperRiskSettings?.max_concurrent_positions ?? paperMaxConcurrentPositionsLimit}`},
-               {label:"سود/زیان کل دمو",value:paperSession ? displayPnl(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl),3) : "—",tone:paperSession ? pnlToneClass(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl)) : "text-slate-500",note:paperSession ? `${displayPnlPercent(String(Number(paperSession.realized_pnl || 0) + dashboardUnrealizedPnl), paperRiskSettings?.allocation_usdt || paperSession.initial_equity)} از سرمایه تخصیصی · ${dashboardHasLivePositionMarks ? "برآورد با قیمت دفتر سفارش" : "آخرین مقادیر ثبت‌شده"}` : "—"},
-               {label:"سرمایه آزاد ربات",value:paperRiskSettings ? displayAmount(String(Math.max(0, Number(paperRiskSettings.allocation_usdt) - dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0))),3) : "—",tone:"text-[#e2c17e]",note:"بودجه قابل‌استفاده برای موقعیت جدید"},
-             ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-3">
-               <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-               <p className={`mt-1 truncate font-mono text-base font-bold tabular-nums ${item.tone}`} dir="ltr">{item.value}{item.value !== "—" && !["موقعیت‌های باز","وضعیت حساب دمو"].includes(item.label) ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">USDT</span> : null}</p>
-               <p className="mt-1 truncate text-[9px] text-slate-500">{item.note}</p>
-             </div>)}
-           </div>
-           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-white/[0.05] bg-[#0b1822]/70 px-3 py-2 text-[10px] text-slate-400">
-             <span>بودجه تخصیص‌یافته: <b className="font-mono text-slate-200" dir="ltr">{paperRiskSettings ? displayAmount(paperRiskSettings.allocation_usdt,3) : "—"} USDT</b></span>
-             <span>وجه تضمین پایه درگیر: <b className="font-mono text-[#e2c17e]" dir="ltr">{paperSession && !paperPositionsLoading ? displayAmount(String(dashboardOpenPaperPositions.reduce((total,item) => total + Number(item.margin_usdt || 0),0)),3) : "—"} USDT</b></span>
-           </div>
-           
-           {dashboardOpenPaperPositions.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">
-              {paperSession ? "در حال حاضر موقعیت بازی وجود ندارد." : "پس از ایجاد حساب دمو، موقعیت‌های باز اینجا نمایش داده می‌شوند."}
-            </p>
-          ) : (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {[...dashboardOpenPaperPositions].sort((a, b) => String(b.opened_at || "").localeCompare(String(a.opened_at || ""))).slice(0, 3).map((item) => (
-                <div key={item.id} className="rounded-xl border border-white/[0.06] bg-black/10 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span>
-                    <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-300">باز</span>
-                  </div>
-                  <p className="mt-1 flex items-center gap-2 text-[11px] text-slate-400"><span>{item.timeframe}</span><span className={item.side === "long" ? "rounded-md bg-emerald-500/10 px-2 py-0.5 font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-0.5 font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span></p>
-                  <p className="mt-2 text-[11px] text-slate-400">سود و زیان خالص</p>
-                  <p className={`font-mono tabular-nums text-sm font-bold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p>
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="شاخص‌های اصلی حساب">
+              {dashboardMetrics.map((item) => (
+                <div key={item.label} className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] px-3 py-3">
+                  <p className="truncate text-[10px] text-slate-400">{item.label}</p>
+                  <p className={`mt-1 truncate font-mono text-lg font-bold tabular-nums ${item.tone}`} dir="ltr">
+                    {item.value}{item.unit ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">{item.unit}</span> : null}
+                  </p>
+                  <p className="mt-1 text-[9px] leading-4 text-slate-500">{item.note}</p>
                 </div>
               ))}
             </div>
-          )}
-        </section>
-        <section data-bot-section="dashboard-activity" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-4 sm:p-5" aria-labelledby="bot-dashboard-activity-title">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 id="bot-dashboard-activity-title" className="text-sm font-bold text-white">نوع حساب و فعالیت ربات</h3>
-              <p className="mt-1 text-xs text-slate-400">وضعیت فعلی حساب و شیوه ورود به موقعیت‌ها</p>
-            </div>
-            <button type="button" onClick={() => setActiveBotView("settings")} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
-          </div>
-          {activeAccountMode === "paper" ? <>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3"><p className="text-[10px] text-slate-400">نوع حساب فعال</p><p className="mt-1 text-xs font-bold text-[#e2c17e]">دمو · شبیه‌سازی</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">مدیریت موقعیت‌ها</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">Worker ورود خودکار</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-              <div className="min-w-0"><p className="text-xs font-bold text-white">{paperDailyRisk?.paper_kill_switch_active ? "ورودهای جدید متوقف‌اند" : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است" : "ربات در حالت تأیید دستی است"}</p><p className="mt-1 text-[10px] leading-5 text-slate-400">توقف امن، ورودهای تازه را مسدود می‌کند؛ مدیریت موقعیت‌های باز برای حد ضرر و خروج روشن می‌ماند. اسکن تحلیلی ممکن است ادامه داشته باشد.</p></div>
-              <Button type="button" variant="destructive" onClick={() => void stopPaperBotSafely()} disabled={!paperSessionActive || paperKillSwitchSaving || paperAutoEntrySaving || (paperDailyRisk?.paper_kill_switch_active === true && paperDailyRisk?.paper_auto_entry_enabled !== true)} className="h-10 shrink-0 px-4 text-xs font-bold">{paperKillSwitchSaving || paperAutoEntrySaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}توقف ربات</Button>
-            </div>
-            <p className="mt-2 text-[10px] leading-5 text-slate-500">در حالت دمو، تمام ورودها و خروج‌ها فقط در دفتر شبیه‌سازی ثبت می‌شوند و سفارش واقعی ارسال نمی‌شود.</p>
-          </> : <>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-3"><p className="text-[10px] text-slate-400">نوع حساب فعال</p><p className="mt-1 text-xs font-bold text-amber-100">اصلی · نوبیتکس</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">وضعیت حساب</p><p className="mt-1 text-xs font-bold text-white">فقط‌خواندنی</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">اجرای سفارش ربات</p><p className="mt-1 text-xs font-bold text-amber-200">غیرفعال</p></div>
-              <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">موقعیت‌های حساب</p><p className="mt-1 text-xs font-bold text-slate-300">فقط نمایش</p></div>
-            </div>
-            <p className="mt-2 text-[10px] leading-5 text-slate-500">حساب اصلی فقط برای مشاهده موجودی و موقعیت‌ها فعال است؛ سفارش واقعی تا تکمیل و آزمون کنترل‌های ایمنی غیرفعال می‌ماند.</p>
-          </>}
-        </section><section data-bot-section="main-summary" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-4 sm:p-5" aria-labelledby="bot-recent-main-title">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h3 id="bot-recent-main-title" className="text-sm font-bold text-white">خلاصه معاملات اصلی</h3>
-              <p className="mt-0.5 text-[10px] text-slate-400">موجودی و موقعیت‌های واقعی حساب نوبیتکس · خارج از معاملات ثبت‌شده تریدمون</p>
-            </div>
-            <button type="button" onClick={() => setActiveBotView("main")} className="min-h-8 rounded-lg border border-white/10 px-3 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/[0.04]">جزئیات حساب اصلی</button>
-          </div>
-          <div className="mt-2 grid grid-cols-2 gap-2" aria-label="عملکرد معاملات اصلی ربات">
-            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2.5">
-              <p className="text-[10px] text-slate-400">اجرای سفارش واقعی ربات</p>
-              <p className="mt-1 text-sm font-bold text-amber-200">غیرفعال</p>
-            </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] px-3 py-2.5">
-              <p className="text-[10px] text-slate-400">سود و زیان معاملات ربات</p>
-              <p className="mt-1 font-mono text-sm font-bold text-white" dir="ltr">— USDT</p>
-            </div>
-          </div>
-          <p className="mt-2 text-[10px] leading-5 text-slate-500">این بخش فقط عملکرد معاملاتی منتسب به خود ربات را نشان می‌دهد. موقعیت‌های نمایش‌داده‌شده در حساب نوبیتکس، موقعیت‌های خود صرافی و خارج از تریدمون هستند؛ در آمار سود و زیان ربات دخالت ندارند.</p>
-
-        </section>
-        
-        <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT{walletSnapshotAt ? " · آخرین دریافت: " + new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn") : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
-          {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-3 gap-2">
-            {([
-              {key:"spot",label:"کیف‌پول اسپات",toman:walletTotals.spot,usdt:walletTotalsUsdt?.spot_usdt,activeToman:walletTotals.spot_active,activeUsdt:walletTotalsUsdt?.spot_active_usdt,blockedToman:walletTotals.spot_blocked,blockedUsdt:walletTotalsUsdt?.spot_blocked_usdt,complete:walletTotals.spot_usdt_valuation_complete},
-              {key:"margin",label:"کیف‌پول تعهدی",toman:walletTotals.margin,usdt:walletTotalsUsdt?.margin_usdt,activeToman:walletTotals.margin_active,activeUsdt:walletTotalsUsdt?.margin_active_usdt,blockedToman:walletTotals.margin_blocked,blockedUsdt:walletTotalsUsdt?.margin_blocked_usdt,complete:walletTotals.margin_usdt_valuation_complete},
-              {key:"total",label:"جمع کل دو کیف‌پول",toman:walletTotals.total,usdt:walletTotalsUsdt?.total_usdt,activeToman:walletTotals.total_active,activeUsdt:walletTotalsUsdt?.total_active_usdt,blockedToman:walletTotals.total_blocked,blockedUsdt:walletTotalsUsdt?.total_blocked_usdt,complete:walletTotals.valuation_complete},
-            ]).map((wallet) => <div key={wallet.key} className="min-w-0 rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-2 sm:p-3">
-              <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between"><h4 className="min-w-0 break-words text-[10px] font-bold text-white sm:text-xs">{wallet.label}</h4>{wallet.complete === "false" ? <span className="whitespace-nowrap text-[8px] text-amber-200 sm:text-[9px]">ارزش‌گذاری ناقص</span> : <span className="whitespace-nowrap text-[8px] text-emerald-300 sm:text-[9px]">به‌روز</span>}</div>
-              <div className="mt-2 space-y-2">
-                {([{label:"موجودی فعال",toman:wallet.activeToman,usdt:wallet.activeUsdt},{label:"موجودی مسدود",toman:wallet.blockedToman,usdt:wallet.blockedUsdt},{label:"مجموع",toman:wallet.toman,usdt:wallet.usdt}]).map((row) => <div key={row.label} className="flex min-w-0 flex-col items-start gap-0.5 border-b border-white/[0.05] pb-1.5 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-[10px] text-slate-400">{row.label}</span>
-                  <div className="text-left"><p className="font-mono tabular-nums text-white text-[10px] font-bold sm:text-xs" dir="ltr">{row.usdt == null ? "—" : displayAmount(String(row.usdt),3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className="font-mono tabular-nums text-[9px] text-slate-400 sm:text-[10px]" dir="ltr">{row.toman == null ? "—" : displayAmount(String(row.toman),0)} <span>تومان</span></p></div>
-                </div>)}
+            {activeAccountMode === "paper" && paperReport ? (
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {[
+                  { label: "ضریب سودآوری", value: paperReport.profit_factor == null ? "—" : displayAmount(paperReport.profit_factor, 2) },
+                  { label: "افت سرمایه", value: paperReport.max_drawdown_pct == null || !paperReport.drawdown_available ? "—" : `${displayAmount(paperReport.max_drawdown_pct, 2)}٪` },
+                  { label: "امید ریاضی", value: paperReport.expectancy_per_closed_trade == null ? "—" : `${displayPnl(paperReport.expectancy_per_closed_trade, 3)} USDT` },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-lg border border-white/[0.05] bg-[#0b1822]/70 px-2.5 py-2">
+                    <p className="text-[9px] text-slate-500">{item.label}</p>
+                    <p className="mt-1 truncate font-mono text-xs font-semibold text-slate-200" dir="ltr">{item.value}</p>
+                  </div>
+                ))}
               </div>
-            </div>)}
-          </div> : <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">{connection?.connected ? "در انتظار دریافت اطلاعات کیف‌پول…" : "برای مشاهده موجودی، اتصال نوبیتکس را برقرار کنید."}</p>}
-          
-          {connection?.connected && walletTotalsUsdt?.usdt_valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
-           <details className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">موقعیت‌های باز حساب نوبیتکس <span className="text-[10px] font-normal text-slate-400">نوبیتکس · {positionsLoaded && !positionsLoadError ? positions.filter((item) => ["active", "open"].includes(String(item.status).toLowerCase())).length : "—"} موقعیت تعهدی</span></summary>
-            <div className="mt-3">
-              {positionsLoaded && !positionsLoadError && sortedMainPositions.length ? (
-                <div className="space-y-2">
-                  {sortedMainPositions.slice(0, 5).map((item) => (
-                    <div key={item.id} className="rounded-lg border border-white/[0.06] bg-[#07131c] p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="flex items-center gap-2"><b className="font-mono text-xs text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</b><span className="rounded bg-slate-500/10 px-2 py-1 text-[9px] text-slate-400">خارجی · نوبیتکس</span></span>
-                        <span className={["short", "sell"].includes(String(item.side).toLowerCase()) ? "text-rose-300" : "text-emerald-300"}>{item.side === "short" || item.side === "sell" ? "فروش" : "خرید"}</span>
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
-                        <span className="text-slate-400">وثیقه <b className="font-mono text-slate-200" dir="ltr">{item.collateral ?? "—"}</b></span>
-                        <span className="text-slate-400">اهرم <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}×</b></span>
-                        <span className="text-slate-400">قیمت ورود <b className="font-mono text-slate-200" dir="ltr">{item.entryPrice ?? "—"}</b></span>
-                        <span className="text-slate-400">قیمت لیکویید <b className="font-mono text-slate-200" dir="ltr">{item.liquidationPrice ?? "—"}</b></span>
-                        <span className="text-slate-400">سود/زیان تخمینی <b className={`font-mono ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "—" : `${formatExternalPnlAmount(externalPositionPnlAmount(item)!)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "درصد نامشخص" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</b></span>
-                      </div>
+            ) : activeAccountMode === "main" ? (
+              <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-100/80">
+                سابقه معاملات بسته‌شده، نرخ برد و سود تحقق‌یافته ربات در حساب اصلی هنوز قابل گزارش نیست؛ چون اجرای سفارش واقعی ربات غیرفعال است.
+              </p>
+            ) : null}
+          </section>
+
+          <section data-bot-section="dashboard-activity" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-white">وضعیت و کنترل ربات</h3>
+                <p className="mt-1 text-[11px] text-slate-400">وضعیت جاری حساب فعال و دسترسی‌های اجرایی</p>
+              </div>
+              <button type="button" onClick={() => setActiveBotView("settings")} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
+            </div>
+            {activeAccountMode === "paper" ? (
+              <>
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">حساب دمو</p><p className={`mt-1 text-xs font-bold ${paperSession?.status === "active" ? "text-emerald-300" : "text-amber-200"}`}>{!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف"}</p></div>
+                  <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
+                  <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">مدیریت موقعیت‌ها</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
+                  <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">ورود خودکار</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "Worker فعال" : "Worker خاموش") : "نامشخص"}</p></div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
+                  <div className="min-w-0"><p className="text-xs font-bold text-white">{paperDailyRisk?.paper_kill_switch_active ? "ورودهای جدید متوقف‌اند" : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است" : "ربات در حالت تأیید دستی است"}</p><p className="mt-1 text-[10px] leading-5 text-slate-400">توقف امن فقط ورودهای تازه را مسدود می‌کند؛ مدیریت حد ضرر و خروج موقعیت‌های باز ادامه دارد.</p></div>
+                  <Button type="button" variant="destructive" onClick={() => void stopPaperBotSafely()} disabled={!paperSessionActive || paperKillSwitchSaving || paperAutoEntrySaving || (paperDailyRisk?.paper_kill_switch_active === true && paperDailyRisk?.paper_auto_entry_enabled !== true)} className="h-10 shrink-0 px-4 text-xs font-bold">{paperKillSwitchSaving || paperAutoEntrySaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}توقف ورودهای جدید</Button>
+                </div>
+              </>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3">
+                <div><p className="text-xs font-bold text-amber-100">حساب اصلی فقط‌خواندنی است</p><p className="mt-1 text-[10px] leading-5 text-slate-400">اتصال برای مشاهده موجودی و موقعیت‌هاست؛ ثبت سفارش و برداشت توسط ربات غیرفعال است.</p></div>
+                <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${connection?.connected ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{connection?.connected ? "اتصال برقرار" : "اتصال برقرار نیست"}</span>
+              </div>
+            )}
+          </section>
+
+          {activeAccountMode === "paper" ? (
+            <section data-bot-section="dashboard-positions" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">موقعیت‌های باز دمو</h3><p className="mt-1 text-[10px] text-slate-400">نمایش موقعیت‌های دفتر شبیه‌سازی</p></div><button type="button" onClick={() => setActiveBotView("trading")} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-semibold text-slate-300">جزئیات معاملات</button></div>
+              {paperPositionsLoading ? <p className="mt-3 rounded-lg bg-[#0b1822] p-3 text-xs text-slate-400">در حال دریافت موقعیت‌ها…</p> : dashboardOpenPaperPositions.length ? (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {dashboardOpenPaperPositions.slice(0, 6).map((item) => (
+                    <div key={item.id} className="rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                      <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span><span className={`rounded-md px-2 py-1 text-[10px] font-bold ${item.side === "long" ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{item.side === "long" ? "خرید" : "فروش"}</span></div>
+                      <p className="mt-2 text-[10px] text-slate-400">{item.timeframe} · اهرم {item.leverage ?? "—"}x · مارجین {item.margin_usdt ? `${displayAmount(item.margin_usdt, 3)} USDT` : "—"}</p>
+                      <p className={`mt-2 font-mono text-sm font-bold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</p>
+                      <p className="mt-1 text-[9px] text-slate-500">{item.live_mark_at ? `آخرین قیمت: ${new Date(item.live_mark_at).toLocaleTimeString("fa-IR-u-nu-latn")}` : "قیمت تازه برای این موقعیت دریافت نشده است."}</p>
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="rounded-lg bg-[#07131c] p-3 text-[11px] text-slate-500">
-                  {positionsLoadError ? "دریافت موقعیت‌های تعهدی ناموفق بود؛ دوباره تلاش کنید." : positionsLoaded ? "موقعیت تعهدی بازی دریافت نشد." : "در حال دریافت موقعیت‌ها…"}
-                </p>
-              )}
-            </div>
-            <p className="mt-2 text-[10px] leading-5 text-slate-500">این فهرست فقط موقعیت‌های تعهدی حساب نوبیتکس را نشان می‌دهد و در عملکرد ربات محاسبه نمی‌شود.</p>
-           </details>
-        </section>
-        <div data-bot-section="performance-charts" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <section data-bot-section="demo-performance" className="rounded-xl border border-white/[0.08] bg-[#08151f] p-3">
-          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-white">نمودار عملکرد معاملات دمو</h3><span className="text-[10px] text-slate-500">20 معامله بسته‌شده قابل‌تطبیق آخر</span></div>
-          {dashboardDemoPnlPoints ? (
-            <svg viewBox="0 0 300 48" role="img" aria-label="نمودار سود و زیان تحقق‌یافته تجمعی حساب دمو" className="mt-2 h-16 w-full overflow-visible"><line x1="0" y1="42" x2="300" y2="42" stroke="#64748b" strokeOpacity=".35" strokeDasharray="3 4"/><polyline points={dashboardDemoPnlPoints} fill="none" stroke="#d6ad60" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-          ) : <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">پس از تطبیق حداقل دو معامله بسته‌شده، نمودار عملکرد در این بخش نمایش داده می‌شود.</p>}
-        </section>
-        <section data-bot-section="main-performance" className="rounded-xl border border-white/[0.08] bg-[#08151f] p-3" aria-labelledby="bot-main-performance-title">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="bot-main-performance-title" className="text-sm font-bold text-white">نمودار عملکرد معاملات اصلی</h3>
-            <span className="rounded-full border border-amber-300/20 bg-amber-300/[0.06] px-2.5 py-1 text-[10px] font-bold text-amber-200">در انتظار فعال‌سازی</span>
-          </div>
-          <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs leading-6 text-slate-400">به‌دلیل غیرفعال‌بودن معاملات اصلی، داده‌ای برای نمودار واقعی وجود ندارد. این نمودار پس از فعال‌شدن مجاز معاملات اصلی و ثبت دادهٔ معتبر تکمیل می‌شود.</p>
-        </section>
-        </div>
+              ) : <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">{paperSession ? "در حال حاضر موقعیت بازی وجود ندارد." : "پس از ایجاد حساب دمو، موقعیت‌ها اینجا نمایش داده می‌شوند."}</p>}
+            </section>
+          ) : (
+            <>
+              <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول تعهدی نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">فقط موجودی مرتبط با معاملات تعهدی نمایش داده می‌شود{walletSnapshotAt ? ` · آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
+                {connection?.connected && walletTotals ? (
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    {[
+                      { label: "موجودی فعال", usdt: walletTotalsUsdt?.margin_active_usdt, toman: walletTotals.margin_active },
+                      { label: "موجودی مسدود", usdt: walletTotalsUsdt?.margin_blocked_usdt, toman: walletTotals.margin_blocked },
+                      { label: "مجموع تعهدی", usdt: walletTotalsUsdt?.margin_usdt, toman: walletTotals.margin },
+                    ].map((item) => (
+                      <div key={item.label} className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">{item.label}</p><p className="mt-1 truncate font-mono text-sm font-bold text-white" dir="ltr">{item.usdt == null ? "—" : displayAmount(String(item.usdt), 3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className="mt-1 truncate font-mono text-[10px] text-slate-500" dir="ltr">{item.toman == null ? "—" : displayAmount(String(item.toman), 0)} تومان</p></div>
+                    ))}
+                  </div>
+                ) : <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">{connection?.connected ? "در انتظار دریافت اطلاعات کیف‌پول…" : "برای مشاهده موجودی، اتصال نوبیتکس را برقرار کنید."}</p>}
+                {connection?.connected && walletTotalsUsdt?.margin_usdt_valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">ارزش‌گذاری USDT کیف‌پول تعهدی کامل نیست؛ جمع دارایی‌های قیمت‌گذاری‌نشده در این عدد لحاظ نشده است.</p> : null}
+              </section>
+              <section data-bot-section="dashboard-positions" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">موقعیت‌های باز حساب نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موقعیت‌های خارجی حساب؛ در آمار عملکرد ربات محاسبه نمی‌شوند.</p></div><button type="button" onClick={() => setActiveBotView("main")} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-semibold text-slate-300">جزئیات حساب</button></div>
+                {positionsLoadError ? <p className="mt-3 rounded-lg border border-rose-400/15 bg-rose-400/[0.04] p-3 text-xs text-rose-200">دریافت موقعیت‌ها ناموفق بود؛ دوباره تلاش کنید.</p> : !positionsLoaded ? <p className="mt-3 rounded-lg bg-[#0b1822] p-3 text-xs text-slate-400">در حال دریافت موقعیت‌ها…</p> : sortedMainPositions.length ? (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                    {sortedMainPositions.slice(0, 6).map((item) => {
+                      const pnl = externalPositionPnlAmount(item);
+                      const pnlPct = externalPositionPnlPercent(item);
+                      return <div key={item.id} className="rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                        <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-bold text-white" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</span><span className={`text-[10px] font-bold ${item.side === "short" || item.side === "sell" ? "text-rose-300" : "text-emerald-300"}`}>{item.side === "short" || item.side === "sell" ? "فروش" : "خرید"}</span></div>
+                        <p className="mt-2 text-[10px] text-slate-400">وثیقه {item.collateral ?? "—"} · اهرم {item.leverage ?? "—"}x</p>
+                        <p className="mt-1 text-[10px] text-slate-500">ورود {item.entryPrice ?? "—"} · لیکویید {item.liquidationPrice ?? "—"}</p>
+                        <p className={`mt-2 font-mono text-sm font-bold ${pnl === null ? "text-slate-400" : pnlToneClass(String(pnl))}`} dir="ltr">{pnl === null ? "—" : `${pnl > 0 ? "+" : ""}${formatExternalPnlAmount(pnl)} ${String(item.dstCurrency || "").toUpperCase()}`}{pnlPct === null ? "" : <span className="mr-1 text-[10px]">({pnlPct > 0 ? "+" : ""}{pnlPct.toFixed(2)}%)</span>}</p>
+                      </div>;
+                    })}
+                  </div>
+                ) : <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">موقعیت تعهدی بازی در حساب دریافت نشد.</p>}
+              </section>
+            </>
+          )}
+
+          <section data-bot-section="dashboard-performance" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+            <h3 className="text-sm font-bold text-white">{activeAccountMode === "paper" ? "شاخص‌های تکمیلی عملکرد دمو" : "عملکرد معاملات منتسب به ربات"}</h3>
+            {activeAccountMode === "paper" ? (
+              <p className="mt-2 text-[10px] leading-5 text-slate-500">گزارش بر اساس معاملات بسته‌شده و Fillهای قابل‌تطبیق است. هزینه تمدید تعهدی در سود خالص این گزارش کسر نشده و باید جداگانه بررسی شود.</p>
+            ) : (
+              <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs leading-5 text-slate-400">تا زمانی که اجرای سفارش واقعی و تاریخچه معاملات منتسب به ربات فعال و ممیزی نشده‌اند، سود، زیان، نرخ برد و نمودار عملکرد اصلی نمایش داده نمی‌شود.</p>
+            )}
+          </section>
         </div>
       )}
 
@@ -2656,18 +2655,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-overview"],
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-overview"] [data-bot-section] { display: block !important; }
         [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-overview"] { display: flex !important; flex-direction: column; gap: .75rem; }
-        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="dashboard-activity"] { order: 1; }
-        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="wallets"] { order: 2; }
-        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="main-summary"] { order: 3; }
-        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="wallet-details"] { order: 2; }
-        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="main-summary"] { order: 3; }
-        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="demo-summary"] { order: 4; }
-        [data-trading-bot="true"][data-bot-view="dashboard"] [data-bot-section="performance-charts"] { order: 5; }
-        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="paper"] [data-bot-section="main-performance"] { display: none !important; }
-        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="main"] [data-bot-section="demo-performance"] { display: none !important; }
-        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="paper"] [data-bot-section="main-summary"] { display: none !important; }
-        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="paper"] [data-bot-section="wallet-details"] { display: none !important; }
-        [data-trading-bot="true"][data-bot-view="dashboard"][data-bot-account-mode="main"] [data-bot-section="demo-summary"] { display: none !important; }
 
         [data-trading-bot="true"][data-bot-view="main"] [data-bot-section] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="guide"] [data-bot-section] { display: none !important; }
@@ -2766,19 +2753,16 @@ export function TradingBotPanel() {
 
       {activeBotView === "guide" && (
         <nav aria-label="زیر‌بخش‌های راهنمای ربات" className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
-          {([{id:"general",label:"راهنمای کلی"},{id:"demo",label:"راهنمای معاملات دمو"},{id:"main",label:"راهنمای معاملات اصلی"}] as const).map((item) => {
+          {([{id:"general",label:"راهنمای کلی"},{id:activeAccountMode === "paper" ? "demo" : "main",label:activeAccountMode === "paper" ? "راهنمای دمو" : "راهنمای حساب اصلی"}] as const).map((item) => {
             const selected = guideSubtab === item.id;
-            const locked = item.id === "main" ? activeAccountMode !== "main" : item.id === "demo" ? activeAccountMode !== "paper" : false;
-            return <button key={item.id} type="button" aria-pressed={selected} disabled={locked} onClick={() => setGuideSubtab(item.id)} className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"} disabled:cursor-not-allowed disabled:opacity-35`}>{item.label}</button>;
+            return <button key={item.id} type="button" aria-pressed={selected} onClick={() => setGuideSubtab(item.id)} className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${selected ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300 hover:bg-[#20364a]"}`}>{item.label}</button>;
           })}
         </nav>
       )}
       {activeBotView === "reports" && (
-        <nav aria-label="نوع گزارش" className="flex gap-2 rounded-xl border border-white/[0.08] bg-[#101d2a] p-2">
-          {([{ id: "demo", label: "گزارش معاملات دمو" }, { id: "main", label: "گزارش معاملات اصلی" }] as const).map((item) => (
-            <button key={item.id} type="button" aria-pressed={reportsSubtab === item.id} disabled={(item.id === "main" && activeAccountMode !== "main") || (item.id === "demo" && activeAccountMode !== "paper")} onClick={() => setReportsSubtab(item.id)} className={`min-h-9 flex-1 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${reportsSubtab === item.id ? "border-[#d6ad60]/40 bg-[#d6ad60] text-[#111720]" : "border-white/[0.08] bg-[#182a3b] text-slate-300"} disabled:cursor-not-allowed disabled:opacity-35`}>{item.label}</button>
-          ))}
-        </nav>
+        <div className="rounded-xl border border-white/[0.08] bg-[#101d2a] px-3 py-2 text-xs font-bold text-slate-200">
+          {activeAccountMode === "paper" ? "گزارش عملکرد حساب دمو" : "گزارش عملکرد حساب اصلی"}
+        </div>
       )}
       {activeBotView === "reports" && reportsSubtab === "main" && (
         <section className="rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-4 sm:p-5" aria-labelledby="bot-main-report-title">
