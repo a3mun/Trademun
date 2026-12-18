@@ -70,6 +70,7 @@ from services.trading_bot_credentials import (
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_signal_provider import analyze_bot_symbol
 from services.trading_bot_paper_market_data import normalize_paper_timeframe
+from services.trading_bot_market_calendar import is_traditional_market_closed
 from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map
 
@@ -217,6 +218,8 @@ def create_confirmed_paper_entry(
     symbol = str(market_symbol or "").strip().upper()
     if symbol not in _SYMBOLS or symbol == "PAXGUSDT":
         raise PaperEntryError("unsupported_paper_market")
+    if is_traditional_market_closed(symbol, now=current):
+        raise PaperEntryError("paper_market_closed_weekend")
     if timeframe not in _TIMEFRAMES:
         raise PaperEntryError("unsupported_paper_timeframe")
     try:
