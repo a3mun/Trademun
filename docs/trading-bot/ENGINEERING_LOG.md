@@ -48,6 +48,13 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 - Never infer that every market supports 5x or 10x. Unknown metadata blocks a paper entry until refreshed.
 - Continue testing asymmetric buy/sell capabilities and per-symbol limits, especially symbols with a 10x cap.
 
+### Quote-worker integration and SDK compatibility
+
+- The Scheduler starts its own process-local public Nobitex WebSocket feed and registers `trading_bot_paper_quote_exit_manager` every 2 seconds when the paper position worker is enabled.
+- Quote exits are evaluated from fresh exchange trade timestamps and executable order-book depth. The worker does not use REST fallback, credentials, entry logic, or exchange order submission.
+- Dynamic channel cleanup calls Centrifuge Python's `remove_subscription()` after unsubscribe. The dependency floor is therefore raised from `centrifuge-python>=0.2.0` to `centrifuge-python>=0.7.0`, the release whose documented lifecycle API includes subscription removal. CI must still verify the installed runtime and lifecycle tests.
+- The worker currently bounds each cycle to 20 active sessions and 10 open positions per session (at most 200 symbols). Session/position selection is ordered by oldest update; a future multi-user scale-out should add a persisted fair-rotation cursor so inactive-but-open positions cannot be starved when the limits are exceeded.
+
 ## Public GitHub research and reusable findings
 
 These repositories were reviewed as references, not dependencies to import wholesale:
