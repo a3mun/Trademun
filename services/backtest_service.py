@@ -373,8 +373,9 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
 
     # متریک‌های نهایی:
     # - win_rate: نرخ رسیدن به TP کامل یا TP1 (برد واقعی)
-    # - direction_accuracy: درصد سیگنال‌هایی که حتی ۱ تیک به سمت درست رفتن
-    # - loss_rate: نرخ برخورد با SL
+    # - direction_accuracy: (TP/TP1 + timeout-win) تقسیم بر تمام نتایج بسته
+    # - trend_accuracy: صحت روند پیش‌بینی‌شده فقط در سیگنال‌های دارای روند غیرخنثی
+    # - loss_rate: برخورد با SL تقسیم بر تمام نتایج بسته
 
     real_wins = tp_full + tp1_hits
     direction_correct = tp_full + tp1_hits + timeout_wins
