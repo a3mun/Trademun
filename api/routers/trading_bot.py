@@ -3325,8 +3325,13 @@ def preview_paper_position_size(
                     "market_minimum_status": "user_observed_ui_rule",
                     "margin_min_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
                     "min_order_notional_usdt": str(MARGIN_MIN_ORDER_NOTIONAL_USDT),
-                    "order_minimum_passed": None,
-                    "minimum_shortfall_usdt": None,
+                    "order_minimum_passed": (
+                        Decimal(str(preview["notional_usdt"])) >= MARGIN_MIN_ORDER_NOTIONAL_USDT
+                    ),
+                    "minimum_shortfall_usdt": str(max(
+                        Decimal("0"),
+                        MARGIN_MIN_ORDER_NOTIONAL_USDT - Decimal(str(preview["notional_usdt"])),
+                    )),
                 }
     except PaperRiskError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
