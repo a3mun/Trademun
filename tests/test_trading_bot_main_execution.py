@@ -45,8 +45,8 @@ def test_main_short_oco_ladder_uses_stop_limit_above_stop_trigger():
     assert Decimal(plan[0]["stopLimitPrice"]) > Decimal(plan[0]["stopPrice"])
 
 
-def test_main_oco_ladder_blocks_any_partial_leg_below_exchange_minimum():
-    with pytest.raises(MainExecutionPlanError, match="main_tp3_below_exchange_minimum"):
+def test_main_oco_ladder_blocks_tp1_or_tp2_below_exchange_minimum():
+    with pytest.raises(MainExecutionPlanError, match="main_tp2_below_exchange_minimum"):
         build_main_tp_oco_plan(
             side="long",
             position_liability="0.01",
@@ -57,6 +57,21 @@ def test_main_oco_ladder_blocks_any_partial_leg_below_exchange_minimum():
             price_step="0.01",
             min_notional="0.5",
         )
+
+
+def test_main_oco_ladder_allows_small_tp3_only_as_final_remaining_liability():
+    plan = build_main_tp_oco_plan(
+        side="long",
+        position_liability="0.02",
+        current_price="100",
+        stop_price="95",
+        take_profit_prices=["105", "110", "115"],
+        amount_step="0.00000001",
+        price_step="0.01",
+        min_notional="0.5",
+    )
+    assert plan[2]["is_final_remainder"] == "true"
+    assert Decimal(plan[2]["amount"]) * Decimal(plan[2]["price"]) < Decimal("0.5")
 
 
 def test_main_oco_ladder_rejects_existing_reserved_close_orders():
