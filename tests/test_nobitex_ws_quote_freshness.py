@@ -3,6 +3,18 @@ from unittest.mock import patch
 
 from services import data_service
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def isolate_quote_cache():
+    # Quote cache is process-global; tests must not inherit another case's REST result.
+    data_service.quote_cache.clear()
+    yield
+    data_service.quote_cache.clear()
+
+
+
 
 def test_nobitex_quote_uses_fresh_websocket_last_trade():
     now = datetime.now(timezone.utc)
