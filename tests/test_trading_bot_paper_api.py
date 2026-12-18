@@ -1203,3 +1203,61 @@ def test_paper_fill_reconciliation_returns_insufficient_for_invalid_stored_pnl(m
     assert item["reconciliation_status"] == "insufficient_fill_data"
     db.close()
     engine.dispose()
+
+
+def test_paper_excel_export_does_not_present_mismatched_pnl_as_verified(monkeypatch):
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="closed",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "1",
+            "remaining_quantity": "0",
+            "margin_usdt": "100",
+            "initial_margin_usdt": "100",
+            "leverage": "1",
+            "renewal_fees": "0",
+        }),
+        realized_pnl="25",
+        unrealized_pnl="0",
+        net_equity_pnl="25",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="export-mismatch-entry", reason="entry", price="100", quantity="1",
+            fee="0.13", slippage="0",
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="export-mismatch-exit", reason="manual_close", price="110", quantity="1",
+            fee="0.143", slippage="0",
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/positions/export",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    workbook = load_workbook(BytesIO(response.content), data_only=True)
+    sheet = workbook.active
+    assert sheet.cell(row=2, column=12).value is None
+    assert Decimal(str(sheet.cell(row=2, column=29).value)) == Decimal("9.727")
+    assert sheet.cell(row=2, column=32).value == "مغایرت"
+    db.close()
+    engine.dispose()
