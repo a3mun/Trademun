@@ -217,3 +217,30 @@ def test_report_excludes_fills_when_reconstructed_pnl_does_not_match_stored_pnl(
     assert report["wins"] == 0
     assert report["losses"] == 0
     assert report["drawdown_available"] is False
+
+
+def test_report_hides_cost_totals_and_drawdown_when_fill_cost_data_is_invalid():
+    stamp = datetime(2026, 12, 16, tzinfo=timezone.utc)
+    position = SimpleNamespace(
+        id=46,
+        status="closed",
+        side="long",
+        realized_pnl="9.727",
+        state_json='{"renewal_fees":"0"}',
+        closed_at=stamp,
+        updated_at=stamp,
+        opened_at=stamp,
+    )
+    fills = [
+        SimpleNamespace(position_id=46, reason="entry", price="100", quantity="1", fee="invalid", slippage="0"),
+        SimpleNamespace(position_id=46, reason="manual_close", price="110", quantity="1", fee="0.143", slippage="0"),
+    ]
+    report = build_paper_performance_report(
+        [position], fills, initial_equity="1000", realized_pnl="9.727",
+        unrealized_pnl="0", current_equity="1009.727",
+    )
+    assert report["auditable_closed_trades"] == 0
+    assert report["unreconciled_closed_trades"] == 1
+    assert report["simulated_fill_fees"] is None
+    assert report["drawdown_available"] is False
+    assert report["max_drawdown_usdt"] is None
