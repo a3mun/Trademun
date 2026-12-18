@@ -2723,7 +2723,7 @@ def get_paper_opportunities(
 
     def compute_market_analysis() -> dict[str, Any]:
         # Only a cache miss consumes the expensive-analysis rate limit.
-        rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=6, window_sec=3600)
+        rate_limit_for(request, "trading_bot_paper_opportunities_ip", limit=20, window_sec=3600)
         rate_limit(f"trading_bot_paper_opportunities_user:{user.id}", limit=1, window_sec=60)
         found: list[dict[str, Any]] = []
         errors: list[dict[str, str]] = []
