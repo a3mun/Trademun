@@ -5,6 +5,7 @@ import {
   Activity,
   FileText,
   AlertTriangle,
+  Check,
   CheckCircle2,
   CircleHelp,
   KeyRound,
