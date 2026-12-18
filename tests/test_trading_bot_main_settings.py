@@ -162,3 +162,11 @@ def test_main_break_even_setting_is_strict_boolean():
     assert normalize({**BASE, "move_stop_to_breakeven_after_tp1": False})["move_stop_to_breakeven_after_tp1"] is False
     with pytest.raises(MainTradingSettingsError, match="invalid_main_breakeven_setting"):
         normalize({**BASE, "move_stop_to_breakeven_after_tp1": 1})
+
+
+def test_main_settings_accept_half_step_leverage_and_reject_quarter_steps():
+    result = normalize({**BASE, "max_leverage": "2.5", "risk_profile": "conservative"})
+    assert result["max_leverage"] == 2.5
+
+    with pytest.raises(MainTradingSettingsError, match="main_leverage_half_step_required"):
+        normalize({**BASE, "max_leverage": "2.25", "risk_profile": "conservative"})
