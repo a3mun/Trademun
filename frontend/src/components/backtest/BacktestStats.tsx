@@ -231,7 +231,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
       {notice && !error && (<p className="rounded-md border border-green-500/30 bg-green-500/5 p-2 text-[11px] text-green-500">✅ {notice}</p>)}
 
       <div className="rounded-md border border-border/40 bg-muted/20 px-2.5 py-1.5 text-[9px] leading-relaxed text-muted-foreground">
-        💡 <b className="text-foreground/80">راهنما:</b> «موفقیت هدف» شامل لمس TP1 یا TP کامل است؛ تعداد TP1 و TP کامل جداگانه نمایش داده می‌شود. «دقت پیش‌بینی روند» فقط سیگنال‌هایی را می‌سنجد که روند اولیه آن‌ها خنثی نبوده است؛ «نتیجه همسو با جهت» بر اساس رسیدن به TP/TP1 یا نتیجه مثبت تایم‌اوت محاسبه می‌شود.
+        💡 <b className="text-foreground/80">راهنما:</b> «نرخ رسیدن به هدف» تعداد لمس TP1 یا TP کامل را بر کل خروج‌های بسته تقسیم می‌کند؛ بنابراین تایم‌اوت‌ها هم در مخرج هستند. تعداد TP1 و TP کامل جداگانه نمایش داده می‌شود. «دقت پیش‌بینی روند» فقط سیگنال‌هایی را می‌سنجد که روند اولیه آن‌ها خنثی نبوده است؛ «نتیجه همسو با جهت» بر اساس رسیدن به TP/TP1 یا نتیجه مثبت تایم‌اوت محاسبه می‌شود.
       </div>
 
       <div className="flex items-center justify-center gap-1">
@@ -271,7 +271,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
       {stats && closedCount > 0 && (
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-2.5 text-center">
-            <p className="mb-1 text-[10px] text-muted-foreground">✅ نرخ رسیدن به هدف (TP)</p>
+            <p className="mb-1 text-[10px] text-muted-foreground">✅ نرخ رسیدن به هدف از خروج‌های بسته</p>
             <div className="flex items-center justify-center gap-2">
               <DonutChart value={stats.win_rate} color="#72ad8c" label="هدف" />
               <div className="space-y-1 text-right text-[10px]">
