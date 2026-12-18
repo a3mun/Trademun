@@ -10,14 +10,6 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable
 
 
-def _decimal(value: Any) -> Decimal:
-    try:
-        number = Decimal(str(value))
-    except (InvalidOperation, TypeError, ValueError):
-        return Decimal("0")
-    return number if number.is_finite() else Decimal("0")
-
-
 def _stamp(row: Any):
     return getattr(row, "closed_at", None) or getattr(row, "updated_at", None) or getattr(row, "opened_at", None)
 
