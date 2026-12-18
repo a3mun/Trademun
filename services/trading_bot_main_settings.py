@@ -68,17 +68,17 @@ def normalize_main_trading_settings(
 
     max_positions = payload.get("max_concurrent_positions", 2)
     max_daily_entries = payload.get("max_daily_trades", 10)
-    max_leverage = payload.get("max_leverage", 3)
+    max_leverage = _decimal(payload.get("max_leverage", 3), "max_leverage", positive=True)
     requested_risk_profile = payload.get("risk_profile")
     risk_profile = (
         str(requested_risk_profile).strip().lower()
         if requested_risk_profile is not None
-        else "high_leverage" if isinstance(max_leverage, int) and not isinstance(max_leverage, bool) and max_leverage >= 6
-        else "aggressive" if isinstance(max_leverage, int) and not isinstance(max_leverage, bool) and max_leverage >= 4
+        else "high_leverage" if max_leverage >= Decimal("6")
+        else "aggressive" if max_leverage >= Decimal("4")
         else "conservative"
     )
     risk_acknowledged = payload.get("risk_acknowledged", False)
-    if any(isinstance(v, bool) or not isinstance(v, int) for v in (max_positions, max_daily_entries, max_leverage)):
+    if any(isinstance(v, bool) or not isinstance(v, int) for v in (max_positions, max_daily_entries)):
         raise MainTradingSettingsError("main_integer_limits_required")
     position_cap = 5
     entry_cap = 10
@@ -86,9 +86,11 @@ def normalize_main_trading_settings(
         raise MainTradingSettingsError("main_concurrent_position_limit_out_of_range")
     if not 1 <= max_daily_entries <= entry_cap:
         raise MainTradingSettingsError("main_daily_entry_limit_out_of_range")
-    if not 1 <= max_leverage <= 10:
+    if not Decimal("1") <= max_leverage <= Decimal("10"):
         raise MainTradingSettingsError("main_leverage_limit_out_of_range")
-    profile_ranges = {"conservative": (1, 3), "aggressive": (3, 5), "high_leverage": (6, 10)}
+    if max_leverage * Decimal("2") != (max_leverage * Decimal("2")).to_integral_value():
+        raise MainTradingSettingsError("main_leverage_half_step_required")
+    profile_ranges = {"conservative": (Decimal("1"), Decimal("3")), "aggressive": (Decimal("3"), Decimal("5")), "high_leverage": (Decimal("6"), Decimal("10"))}
     if risk_profile not in profile_ranges:
         raise MainTradingSettingsError("invalid_main_risk_profile")
     profile_min, profile_max = profile_ranges[risk_profile]
@@ -142,7 +144,7 @@ def normalize_main_trading_settings(
         "max_daily_loss_pct": format(daily_loss, "f"),
         "max_concurrent_positions": max_positions,
         "max_daily_trades": max_daily_entries,
-        "max_leverage": max_leverage,
+        "max_leverage": float(max_leverage),
         "risk_profile": risk_profile,
         "risk_acknowledged": risk_acknowledged,
         "fee_rate": format(fee, "f"),
