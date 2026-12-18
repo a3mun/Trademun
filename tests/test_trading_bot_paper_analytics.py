@@ -228,7 +228,7 @@ def test_report_excludes_fills_when_reconstructed_pnl_does_not_match_stored_pnl(
     )
     assert report["auditable_closed_trades"] == 0
     assert report["unreconciled_closed_trades"] == 1
-    assert report["mismatched_closed_trades"] == 0
+    assert report["mismatched_closed_trades"] == 1
     assert report["wins"] == 0
     assert report["losses"] == 0
     assert report["drawdown_available"] is False
