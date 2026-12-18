@@ -52,6 +52,42 @@ def test_scheduler_can_start_process_local_websocket_without_running_event_loop(
     assert not thread.is_alive()
 
 
+def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
+    from core import nobitex_ws
+
+    now = datetime.now(timezone.utc)
+    nobitex_ws._process_publication(
+        "public:trades-BTCUSDT",
+        {"price": "100.5", "time": int(now.timestamp() * 1000), "type": "buy", "volume": "0.1"},
+    )
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastUpdate": int(now.timestamp() * 1000),
+            "bids": [["100", "1"], ["99", "2"]],
+            "asks": [["101", "1"], ["102", "2"]],
+        },
+    )
+    snapshot = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now)
+    assert snapshot is not None
+    assert snapshot["best_bid"] == 100
+    assert snapshot["best_ask"] == 101
+    assert snapshot["price"] == 100.5
+    assert snapshot["book_age_seconds"] == 0
+    assert snapshot["trade_age_seconds"] == 0
+
+    stale_book = now - timedelta(seconds=6)
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastUpdate": int(stale_book.timestamp() * 1000),
+            "bids": [["100", "1"], ["99", "2"]],
+            "asks": [["101", "1"], ["102", "2"]],
+        },
+    )
+    assert nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now) is None
+
+
 def test_nobitex_quote_uses_fresh_websocket_last_trade():
     now = datetime.now(timezone.utc)
     snapshot = {"price": 100.5, "observed_at": now.isoformat(), "timestamp_source": "exchange_trade_time", "price_timestamp_source": "exchange_trade_time"}
