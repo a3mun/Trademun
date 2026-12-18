@@ -2271,6 +2271,11 @@ export function TradingBotPanel() {
       : !paperPositionsLoading
         ? dashboardPersistedNetOpenPnl
         : Number.isFinite(dashboardSessionNetOpenPnl) ? dashboardSessionNetOpenPnl : 0;
+  const dashboardEquityEstimate = paperSession
+    ? dashboardLiveMarksComplete
+      ? Number(paperSession.current_equity) + dashboardUnrealizedPnl - dashboardPersistedNetOpenPnl
+      : Number(paperSession.current_equity)
+    : null;
   const dashboardDemoPnlPoints = (() => {
     const closed = [...paperPositions]
       .filter((item) => item.status === "closed"
