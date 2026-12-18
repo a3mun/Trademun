@@ -66,6 +66,7 @@ def test_ambiguous_intrabar_stop_and_target_do_not_fabricate_a_fill(side):
     assert result.fills == ()
     assert result.position.remaining_quantity == Decimal("1")
     assert result.position.closed is False
+    assert result.position.stop_triggered is True
     assert result.position.executed_take_profits == ()
 
 
