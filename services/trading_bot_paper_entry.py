@@ -340,11 +340,18 @@ def create_confirmed_paper_entry(
 
     # Demo uses public market status and order-book depth only. It does not
     # require a connected wallet, real delegation capacity, or live orders.
-    with requests.Session() as public_session:
-        catalog = fetch_public_margin_market_catalog(
-            session=public_session,
-            cache_key="public",
-        )
+    try:
+        with requests.Session() as public_session:
+            catalog = fetch_public_margin_market_catalog(
+                session=public_session,
+                cache_key="public",
+            )
+            market_rules = fetch_public_market_rules(
+                session=public_session,
+                symbol=symbol,
+            )
+    except NobitexMarketRulesError as exc:
+        raise PaperEntryError(str(exc)) from exc
     markets = catalog.get("markets") if isinstance(catalog, dict) else None
     market = next(
         (item for item in markets or [] if isinstance(item, dict) and item.get("symbol") == symbol),
@@ -420,8 +427,20 @@ def create_confirmed_paper_entry(
     final_quantity = min(quantity, _decimal(final_preview["quantity"], "quantity", positive=True))
     if final_quantity <= 0:
         raise PaperEntryError("paper_position_size_too_small")
+    try:
+        final_quantity = round_quantity_down(final_quantity, market_rules.amount_step)
+    except NobitexMarketRulesError as exc:
+        raise PaperEntryError(str(exc)) from exc
 
+    # Re-walk the same immutable snapshot at the exchange-valid rounded size.
+    # This gives the exact VWAP for the quantity that is persisted.
+    final_depth_fill = simulate_depth_fill(snapshot, side=side, quantity=final_quantity)
+    if not final_depth_fill.complete or final_depth_fill.average_price is None:
+        raise PaperEntryError("insufficient_orderbook_depth_after_precision")
+    depth_fill = final_depth_fill
     actual_notional = final_quantity * depth_fill.average_price
+    if actual_notional < market_rules.min_notional:
+        raise PaperEntryError("paper_order_below_exchange_minimum")
     actual_margin = actual_notional / Decimal(leverage)
     duplicate_open = db.exec(
         select(TradingBotPaperPosition).where(
