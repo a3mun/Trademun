@@ -149,6 +149,7 @@ def calculate_paper_position_size(
     fee_rate: Any = "0",
     entry_slippage_rate: Any = "0",
     exit_slippage_rate: Any = "0",
+    min_notional: Any | None = None,
 ) -> dict[str, Any]:
     """Return a cost-aware risk-capped sizing preview; no funds are reserved.
 
@@ -211,6 +212,9 @@ def calculate_paper_position_size(
     risk_limited_notional = risk_budget / cost_adjusted_stop_distance
     capital_limited_notional = min(remaining_allocation, margin_cap) * lev
     notional = min(risk_limited_notional, capital_limited_notional)
+    minimum = _decimal(min_notional, "min_notional", positive=True) if min_notional is not None else None
+    if minimum is not None and notional < minimum:
+        raise PaperRiskError("position_below_exchange_minimum")
     margin_required = notional / lev
     quantity = notional / entry
     estimated_price_loss = quantity * gross_loss_per_unit
