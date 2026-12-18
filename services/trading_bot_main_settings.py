@@ -90,7 +90,7 @@ def normalize_main_trading_settings(
         raise MainTradingSettingsError("main_leverage_limit_out_of_range")
     if max_leverage * Decimal("2") != (max_leverage * Decimal("2")).to_integral_value():
         raise MainTradingSettingsError("main_leverage_half_step_required")
-    profile_ranges = {"conservative": (Decimal("1"), Decimal("3")), "aggressive": (Decimal("3"), Decimal("5")), "high_leverage": (Decimal("6"), Decimal("10"))}
+    profile_ranges = {"conservative": (Decimal("1"), Decimal("3")), "aggressive": (Decimal("3"), Decimal("5.5")), "high_leverage": (Decimal("6"), Decimal("10"))}
     if risk_profile not in profile_ranges:
         raise MainTradingSettingsError("invalid_main_risk_profile")
     profile_min, profile_max = profile_ranges[risk_profile]
