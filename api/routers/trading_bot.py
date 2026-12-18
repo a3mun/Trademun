@@ -1759,6 +1759,14 @@ def get_paper_positions(
         direction = Decimal("1") if row.side == "long" else Decimal("-1")
         # Fill prices already contain simulated adverse slippage. Never subtract
         # fill.slippage again from PnL; doing so would double-count execution impact.
+        # Reconcile only fully closed positions. An open position has not
+        # realized its entry fee and exit PnL as one completed round trip yet.
+        fills_cover_closed_position = (
+            row.status == "closed"
+            and entry_quantity > 0
+            and closed_quantity > 0
+            and abs(entry_quantity - closed_quantity) <= Decimal("0.00000001")
+        )
         gross_pnl_from_fills = (
             sum(
                 (
@@ -1769,7 +1777,9 @@ def get_paper_positions(
                 ),
                 Decimal("0"),
             )
-            if average_entry_fill_price is not None and fill_data_complete else None
+            if average_entry_fill_price is not None
+            and fill_data_complete
+            and fills_cover_closed_position else None
         )
         recomputed_net_pnl = (
             gross_pnl_from_fills - simulated_fill_fees
