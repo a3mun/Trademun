@@ -586,3 +586,96 @@ def test_confirmed_paper_entry_persists_exchange_step_rounded_quantity(entry_db,
     )
     assert result["created"] is True
     assert Decimal(result["quantity"]) % Decimal("0.01") == 0
+
+
+def _enable_read_account_constraints(monkeypatch, *, buy_limit="10000", max_leverage="5"):
+    import services.trading_bot_paper_entry as entry
+
+    from types import SimpleNamespace
+    credential = SimpleNamespace(status="active", permissions_json='["READ"]')
+    class ReadClient:
+        def get_delegation_limit(self, symbol):
+            assert symbol == "BTCUSDT"
+            return {
+                "status": "ok",
+                "limits": {
+                    "buy": [{"leverage": "2", "limit": buy_limit}],
+                    "sell": [{"leverage": "2", "limit": "10"}],
+                },
+            }
+
+    client = ReadClient()
+    monkeypatch.setattr(entry, "get_nobitex_credential", lambda *args, **kwargs: credential)
+    monkeypatch.setattr(entry, "build_nobitex_client_for_user", lambda *args, **kwargs: client)
+    monkeypatch.setattr(
+        entry, "fetch_public_margin_market_catalog",
+        lambda **kwargs: {
+            "markets": [{
+                "symbol": "BTCUSDT",
+                "market_active": True,
+                "public_market_gate_passed": True,
+                "max_leverage": max_leverage,
+                "buy_enabled": True,
+                "sell_enabled": True,
+                "pool_status": "active",
+            }]
+        },
+    )
+    return client
+
+
+def test_paper_entry_uses_read_only_account_specific_margin_limits(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(monkeypatch)
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="read-account-margin-limits-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert result["personal_limits_checked"] is True
+    assert result["market_constraints_source"] == "authenticated_read_api"
+    assert result["personal_delegation_limit"] == "10000"
+
+
+def test_paper_entry_blocks_when_read_account_delegation_capacity_is_too_small(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(monkeypatch, buy_limit="1")
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    with pytest.raises(PaperEntryError, match="paper_user_delegation_capacity_exceeded"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="read-account-low-capacity-001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_paper_entry_blocks_when_account_specific_market_leverage_is_lower(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(monkeypatch, max_leverage="1.5")
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    with pytest.raises(PaperEntryError, match="paper_account_margin_constraint:exceeds_nobitex_market_max_leverage"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="read-account-low-max-leverage-001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
