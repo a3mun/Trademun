@@ -975,7 +975,33 @@ export function TradingBotPanel() {
       if (!response.ok || !payload.settings || typeof payload.settings !== "object") throw new Error(errorText(payload.detail));
       const saved = payload.settings as MainTradingSettings;
       const legacyRiskProfile = Number(saved.max_leverage) >= 6 ? "high_leverage" : Number(saved.max_leverage) >= 4 ? "aggressive" : "conservative";
-      const displaySettings = { ...saved, allocation_mode: saved.allocation_mode ?? "fixed", wallet_percentage: saved.wallet_percentage ?? "50", risk_profile: saved.risk_profile ?? legacyRiskProfile, risk_acknowledged: saved.risk_acknowledged === true, fee_rate: (Number(saved.fee_rate) * 100).toString(), slippage_rate: (Number(saved.slippage_rate) * 100).toString() };
+      const displaySettings: MainTradingSettings = {
+        ...saved,
+        allocation_usdt: saved.allocation_usdt ?? "1000",
+        allocation_mode: saved.allocation_mode ?? "fixed",
+        wallet_percentage: saved.wallet_percentage ?? "50",
+        max_margin_per_trade_usdt: saved.max_margin_per_trade_usdt ?? "100",
+        max_margin_per_trade_mode: saved.max_margin_per_trade_mode ?? (saved.max_margin_per_trade_pct ? "percentage" : "fixed"),
+        max_margin_per_trade_pct: saved.max_margin_per_trade_pct ?? null,
+        risk_per_trade_pct: saved.risk_per_trade_pct ?? "1",
+        max_daily_loss_pct: saved.max_daily_loss_pct ?? "3",
+        max_concurrent_positions: saved.max_concurrent_positions ?? 2,
+        max_daily_trades: saved.max_daily_trades ?? 10,
+        max_leverage: saved.max_leverage ?? 3,
+        risk_profile: saved.risk_profile ?? legacyRiskProfile,
+        risk_acknowledged: saved.risk_acknowledged === true,
+        fee_rate: (Number(saved.fee_rate ?? "0.0013") * 100).toString(),
+        slippage_rate: (Number(saved.slippage_rate ?? "0.0005") * 100).toString(),
+        symbols: Array.isArray(saved.symbols) ? saved.symbols : [...MAIN_DEFAULT_SYMBOLS],
+        timeframes: Array.isArray(saved.timeframes) ? saved.timeframes : ["۱۵ دقیقه", "۱ ساعت"],
+        direction: saved.direction ?? "both",
+        analysis_risk_profile: saved.analysis_risk_profile ?? "aggressive",
+        move_stop_to_breakeven_after_tp1: saved.move_stop_to_breakeven_after_tp1 !== false,
+        manual_approval_required: true,
+        live_orders_enabled: false,
+        withdrawals_enabled: false,
+        execution_authorized: false,
+      };
       setMainSettings(displaySettings);
       setMainSettingsDraft(displaySettings);
       setMainSettingsConfigured(payload.configured === true);
