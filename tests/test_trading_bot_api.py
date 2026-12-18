@@ -377,8 +377,8 @@ def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
     assert position["source"] == "nobitex_external"
     assert position["attributed_to_trademun"] is False
     assert position["collateral"] == "125.50"
-    assert "unrealizedPNL" not in position
-    assert "unrealizedPNLPercent" not in position
+    assert position["unrealizedPNL"] == "-4.25"
+    assert position["unrealizedPNLPercent"] == "-0.17"
     assert position["extensionFee"] == "0.035"
     assert position["expirationDate"] == "2027-01-15"
     assert "privateField" not in response.text
