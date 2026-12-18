@@ -8,10 +8,21 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def isolate_quote_cache():
-    # Quote cache is process-global; tests must not inherit another case's REST result.
-    data_service.quote_cache.clear()
+    from core import nobitex_ws
+
+    def clear():
+        # All caches are process-global; one test must never inherit another
+        # test's REST quote, WebSocket price, timestamp, or orderbook.
+        data_service.quote_cache.clear()
+        nobitex_ws._nobitex_prices.clear()
+        nobitex_ws._nobitex_price_observed_at.clear()
+        nobitex_ws._nobitex_price_timestamp_sources.clear()
+        nobitex_ws._nobitex_best_quotes.clear()
+        nobitex_ws._nobitex_market_stats.clear()
+
+    clear()
     yield
-    data_service.quote_cache.clear()
+    clear()
 
 
 
