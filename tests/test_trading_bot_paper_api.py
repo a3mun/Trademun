@@ -1319,16 +1319,17 @@ def test_paper_fill_reconciliation_rejects_fill_volume_below_persisted_position_
 
 
 @pytest.mark.parametrize(
-    ("side", "expected_mark", "expected_source", "last_trade"),
+    ("side", "expected_mark", "expected_source", "last_trade", "timestamp_source"),
     [
-        ("long", "99", "best_bid", 100),
-        ("short", "101", "best_ask", 100),
-        ("long", "99", "best_bid", None),
-        ("short", "101", "best_ask", None),
+        ("long", "99", "best_bid", 100, "exchange_last_update"),
+        ("short", "101", "best_ask", 100, "exchange_last_update"),
+        ("long", "99", "best_bid", None, "exchange_last_update"),
+        ("short", "101", "best_ask", None, "exchange_last_update"),
+        ("long", None, None, 100, "received_at"),
     ],
 )
 def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
-    monkeypatch, side, expected_mark, expected_source, last_trade
+    monkeypatch, side, expected_mark, expected_source, last_trade, timestamp_source
 ):
     from datetime import datetime, timezone
 
@@ -1379,7 +1380,7 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
             "mid": 100,
             "spread_pct": 2,
             "observed_at": now.isoformat(),
-            "timestamp_source": "exchange_last_update",
+            "timestamp_source": timestamp_source,
         },
     )
     response = client.get(
@@ -1390,11 +1391,17 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
     item = response.json()["positions"][0]
     assert item["live_mark_price"] == expected_mark
     assert item["live_mark_source"] == expected_source
-    assert item["live_mark_timestamp_source"] == "exchange_last_update"
-    assert item["live_last_trade_price"] == (str(last_trade) if last_trade is not None else None)
-    assert Decimal(item["live_exit_fee_estimate"]) > 0
-    assert Decimal(item["live_exit_slippage_estimate"]) > 0
-    assert item["live_net_equity_pnl_estimate"] is not None
+    if expected_mark is None:
+        assert item["live_mark_timestamp_source"] is None
+        assert item["live_net_equity_pnl_estimate"] is None
+        assert item["live_exit_fee_estimate"] is None
+        assert item["live_exit_slippage_estimate"] is None
+    else:
+        assert item["live_mark_timestamp_source"] == timestamp_source
+        assert item["live_last_trade_price"] == (str(last_trade) if last_trade is not None else None)
+        assert Decimal(item["live_exit_fee_estimate"]) > 0
+        assert Decimal(item["live_exit_slippage_estimate"]) > 0
+        assert item["live_net_equity_pnl_estimate"] is not None
     db.close()
     engine.dispose()
 
