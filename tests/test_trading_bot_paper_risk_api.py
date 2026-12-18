@@ -316,3 +316,102 @@ def test_regular_user_defaults_to_ten_daily_entries_and_five_position_cap(monkey
     db.close()
     engine.dispose()
 
+
+
+
+def test_position_size_preview_uses_market_specific_leverage_cap(monkeypatch):
+    from api.routers import trading_bot
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    high = settings_payload(
+        risk_profile="high_leverage",
+        max_leverage=10,
+        risk_acknowledged=True,
+    )
+    saved = client.put("/trading-bot/paper/risk-settings", json=high)
+    assert saved.status_code == 200, saved.text
+    monkeypatch.setattr(
+        trading_bot, "_margin_market_catalog_for_user",
+        lambda *args, **kwargs: {"markets": [{
+            "symbol": "BTCUSDT",
+            "market_active": True,
+            "max_leverage": "5",
+            "buy_enabled": True,
+            "sell_enabled": True,
+        }]},
+    )
+    preview = client.post(
+        "/trading-bot/paper/risk-preview",
+        json={
+            "market_symbol": "BTCUSDT",
+            "side": "long",
+            "entry_price": "100",
+            "stop_loss": "95",
+            "leverage": 10,
+        },
+    )
+    assert preview.status_code == 200, preview.text
+    result = preview.json()["preview"]
+    assert result["requested_leverage"] == 10
+    assert result["effective_leverage"] == 5
+    assert result["market_max_leverage"] == "5"
+    assert result["personal_limits_checked"] is False
+    assert Decimal(result["margin_required_usdt"]) <= Decimal("100")
+    db.close()
+    engine.dispose()
+
+
+def test_position_size_preview_uses_read_account_delegation_leverage(monkeypatch):
+    from types import SimpleNamespace
+    from api.routers import trading_bot
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(db, user_id=user.id, initial_equity="1000")
+    high = settings_payload(
+        risk_profile="high_leverage",
+        max_leverage=10,
+        risk_acknowledged=True,
+    )
+    client.put("/trading-bot/paper/risk-settings", json=high)
+    monkeypatch.setattr(
+        trading_bot, "_margin_market_catalog_for_user",
+        lambda *args, **kwargs: {"markets": [{
+            "symbol": "BTCUSDT",
+            "market_active": True,
+            "max_leverage": "10",
+            "buy_enabled": True,
+            "sell_enabled": True,
+        }]},
+    )
+    monkeypatch.setattr(
+        trading_bot, "get_nobitex_credential",
+        lambda *args, **kwargs: SimpleNamespace(status="active"),
+    )
+    class ReadClient:
+        def get_delegation_limit(self, symbol):
+            assert symbol == "BTCUSDT"
+            return {"status": "ok", "limits": {
+                "buy": [{"leverage": "5", "limit": "10000"}],
+                "sell": [{"leverage": "5", "limit": "10"}],
+            }}
+    monkeypatch.setattr(trading_bot, "build_exchange_client_for_user", lambda *args, **kwargs: ReadClient())
+    preview = client.post(
+        "/trading-bot/paper/risk-preview",
+        json={
+            "market_symbol": "BTCUSDT",
+            "side": "long",
+            "entry_price": "100",
+            "stop_loss": "95",
+            "leverage": 10,
+        },
+    )
+    assert preview.status_code == 200, preview.text
+    result = preview.json()["preview"]
+    assert result["effective_leverage"] == 5
+    assert result["personal_limits_checked"] is True
+    assert result["delegation_limit"] == "10000"
+    db.close()
+    engine.dispose()
