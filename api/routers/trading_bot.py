@@ -1675,7 +1675,7 @@ def get_paper_positions(
         live_net_equity_pnl_estimate = None
         live_exit_fee_estimate = None
         live_exit_slippage_estimate = None
-        if row.status == "open" and row.symbol.endswith("USDT"):
+        if row.status == "open" and row.symbol.endswith("USDT") and row.side in {"long", "short"}:
             try:
                 from core.nobitex_ws import get_nobitex_price_snapshot
 
