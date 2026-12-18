@@ -17,6 +17,8 @@ def isolate_quote_cache():
         nobitex_ws._nobitex_prices.clear()
         nobitex_ws._nobitex_price_observed_at.clear()
         nobitex_ws._nobitex_price_timestamp_sources.clear()
+        nobitex_ws._nobitex_book_observed_at.clear()
+        nobitex_ws._nobitex_book_timestamp_sources.clear()
         nobitex_ws._nobitex_best_quotes.clear()
         nobitex_ws._nobitex_market_stats.clear()
 
@@ -200,3 +202,47 @@ def test_nobitex_ws_accepts_book_update_without_last_trade_price():
     assert snapshot["best_bid"] == 99.0
     assert snapshot["best_ask"] == 101.0
     assert snapshot["timestamp_source"] == "exchange_last_update"
+
+
+def test_new_book_publication_does_not_refresh_an_older_last_trade():
+    from datetime import datetime, timedelta, timezone
+    from core import nobitex_ws
+
+    ticker = "BTC-USD"
+    old_trade_time = datetime.now(timezone.utc) - timedelta(seconds=20)
+    new_book_time = datetime.now(timezone.utc)
+    channel = "public:orderbook-BTCUSDT"
+
+    nobitex_ws._process_publication(
+        channel,
+        {
+            "lastTradePrice": "100.5",
+            "lastUpdate": int(old_trade_time.timestamp() * 1000),
+            "bids": [["100", "1"]],
+            "asks": [["101", "1"]],
+        },
+    )
+    nobitex_ws._process_publication(
+        channel,
+        {
+            "lastUpdate": int(new_book_time.timestamp() * 1000),
+            "bids": [["100.2", "1"]],
+            "asks": [["100.8", "1"]],
+        },
+    )
+
+    snapshot = nobitex_ws.get_nobitex_price_snapshot(ticker)
+    assert snapshot is not None
+    assert snapshot["price"] == 100.5
+    assert snapshot["price_timestamp_source"] == "exchange_last_update"
+    price_time = datetime.fromisoformat(snapshot["price_observed_at"])
+    book_time = datetime.fromisoformat(snapshot["book_observed_at"])
+    assert price_time < book_time
+    assert snapshot["best_bid"] == 100.2
+    assert snapshot["best_ask"] == 100.8
+
+    rest_quote = {"ticker": ticker, "price": 101.0, "source": "nobitex"}
+    with patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
+        quote = data_service.fetch_quote(ticker, "nobitex")
+    assert quote == rest_quote
+    rest.assert_called_once_with(ticker, "nobitex")
