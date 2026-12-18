@@ -1667,6 +1667,7 @@ def get_paper_positions(
             if isinstance(take_profits, list) else []
         )
         live_mark_price = None
+        live_last_trade_price = None
         live_mark_source = None
         live_mark_at = None
         live_unrealized_pnl_estimate = None
@@ -1740,6 +1741,7 @@ def get_paper_positions(
                         live_unrealized = gross - estimated_exit_fee - estimated_exit_slippage - entry_fee_remaining
                         live_net = Decimal(str(row.realized_pnl or "0")) + live_unrealized
                         live_mark_price = format(mark, "f")
+                        live_last_trade_price = format(last_trade_price, "f")
                         live_mark_source = mark_source
                         live_mark_at = observed_at.astimezone(timezone.utc).isoformat()
                         live_unrealized_pnl_estimate = format(live_unrealized, "f")
@@ -1935,6 +1937,7 @@ def get_paper_positions(
             "take_profits": target_prices,
             "breakeven_activated": state.get("breakeven_activated") is True,
             "live_mark_price": live_mark_price,
+            "live_last_trade_price": live_last_trade_price,
             "live_mark_source": live_mark_source,
             "live_mark_at": live_mark_at,
             "live_mark_source": "nobitex_websocket" if live_mark_price is not None else None,
