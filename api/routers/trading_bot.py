@@ -1857,7 +1857,8 @@ def get_paper_positions(
             else None
         )
         reconciliation_status = (
-            "insufficient_fill_data" if reconciliation_delta is None
+            "not_applicable_open" if row.status != "closed"
+            else "insufficient_fill_data" if reconciliation_delta is None
             else "matched" if abs(reconciliation_delta) <= Decimal("0.00000001")
             else "mismatch"
         )
