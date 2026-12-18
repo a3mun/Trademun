@@ -447,3 +447,16 @@ def test_compute_net_rr_exposes_modeled_round_trip_cost_with_clear_name():
             "asks": [[100.8, 1.5], [100.7, 2.5]],
         }
         assert normalize_orderbook("BTC-USD", "bitpin", raw) is None
+
+
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            {"bids": [[float("inf"), 1]], "asks": [[101.0, 1]]},
+            {"bids": [[100.0, float("inf")]], "asks": [[101.0, 1]]},
+        ],
+    )
+    def test_non_finite_orderbook_levels_are_rejected(raw):
+        from core.orderbook import normalize_orderbook
+
+        assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
