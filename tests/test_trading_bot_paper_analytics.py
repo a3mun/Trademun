@@ -271,4 +271,5 @@ def test_report_reconstructs_short_position_with_multiple_exit_fills():
     assert report["wins"] == 1
     assert report["net_closed_pnl"] == "17.00275"
     assert report["mismatched_closed_trades"] == 0
-    assert report["drawdown_available"] is False
+    assert report["drawdown_available"] is True
+    assert report["max_drawdown_usdt"] == "0"
