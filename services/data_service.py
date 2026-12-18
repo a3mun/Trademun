@@ -362,9 +362,13 @@ def fetch_quote(ticker, source="nobitex"):
                 if observed_at.tzinfo is None or observed_at.utcoffset() is None:
                     raise ValueError("nobitex_ws_timestamp_timezone_missing")
                 age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
-                # Receipt-time freshness guard: stale or future-dated WS values
-                # must never be presented as a live quote. Fall through to REST.
-                if price > 0 and 0 <= age_seconds <= 5:
+                # Use exchange event time when available. Local receipt time alone
+                # cannot prove that a delayed WebSocket payload is current.
+                if (
+                    price > 0
+                    and 0 <= age_seconds <= 5
+                    and snapshot.get("timestamp_source") == "exchange_last_update"
+                ):
                     stats = get_nobitex_stats(ticker) or {}
                     try:
                         change_pct = float(stats.get("dayChange", 0) or 0)
