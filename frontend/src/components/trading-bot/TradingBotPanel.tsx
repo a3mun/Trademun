@@ -259,6 +259,7 @@ type PaperReport = {
   closed_trades: number;
   auditable_closed_trades: number;
   unreconciled_closed_trades: number;
+  mismatched_closed_trades: number;
   open_positions: number;
   wins: number;
   losses: number;
@@ -4090,7 +4091,7 @@ export function TradingBotPanel() {
                         <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs">
                           <span className="text-emerald-300">برد: {paperReport.wins}</span>
                           <span className="text-red-300">باخت: {paperReport.losses}</span>
-                          <span className="text-slate-400">بدون نتیجه قطعی: {Math.max(0, paperReport.auditable_closed_trades - paperReport.wins - paperReport.losses)} · داده ناکافی: {paperReport.unreconciled_closed_trades}</span>
+                          <span className="text-slate-400">بدون نتیجه قطعی: {Math.max(0, paperReport.auditable_closed_trades - paperReport.wins - paperReport.losses)} · عدم تطبیق: {paperReport.mismatched_closed_trades} · داده ناکافی: {Math.max(0, paperReport.unreconciled_closed_trades - paperReport.mismatched_closed_trades)}</span>
                         </div>
                       </>
                     ) : <p className="text-xs text-slate-400">پس از بسته‌شدن نخستین معامله، نمودار نتایج نمایش داده می‌شود.</p>}
