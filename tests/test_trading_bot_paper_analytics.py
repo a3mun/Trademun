@@ -16,18 +16,26 @@ def row(status, pnl, stamp):
 
 def test_report_calculates_closed_trade_metrics_and_realized_drawdown():
     base = datetime(2026, 12, 11, tzinfo=timezone.utc)
-    open_position = row("open", "0", None)
-    open_position.id = 99
-    open_position.state_json = '{"renewal_fees":"0","quantity":"1","remaining_quantity":"1"}'
-    positions = [
+    closed_positions = [
         row("closed", "10", base),
         row("closed", "-4", base.replace(minute=5)),
         row("closed", "2", base.replace(minute=10)),
-        open_position,
     ]
+    for position_id, position in enumerate(closed_positions, start=1):
+        position.id = position_id
+        position.side = "long"
+        position.state_json = '{"renewal_fees":"0","quantity":"1","remaining_quantity":"0"}'
+    open_position = row("open", "0", None)
+    open_position.id = 99
+    open_position.state_json = '{"renewal_fees":"0","quantity":"1","remaining_quantity":"1"}'
+    positions = [*closed_positions, open_position]
     fills = [
-        SimpleNamespace(fee="0.1", slippage="0.02"),
-        SimpleNamespace(fee="0.2", slippage="0.03"),
+        SimpleNamespace(position_id=1, reason="entry", price="100", quantity="1", fee="0", slippage="0"),
+        SimpleNamespace(position_id=1, reason="manual_close", price="110.1", quantity="1", fee="0.1", slippage="0.02"),
+        SimpleNamespace(position_id=2, reason="entry", price="100", quantity="1", fee="0", slippage="0"),
+        SimpleNamespace(position_id=2, reason="stop_loss", price="96.1", quantity="1", fee="0.1", slippage="0.02"),
+        SimpleNamespace(position_id=3, reason="entry", price="100", quantity="1", fee="0", slippage="0"),
+        SimpleNamespace(position_id=3, reason="take_profit", price="102.1", quantity="1", fee="0.1", slippage="0.01"),
         SimpleNamespace(position_id=99, reason="entry", price="100", quantity="1", fee="0", slippage="0"),
     ]
 
