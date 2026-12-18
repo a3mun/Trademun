@@ -66,6 +66,31 @@ def build_paper_performance_report(
         if position_id is not None:
             fills_by_position.setdefault(position_id, []).append(fill)
 
+    open_fill_data_complete = True
+    for position in open_rows:
+        position_id = getattr(position, "id", None)
+        position_fills = fills_by_position.get(position_id, [])
+        if not position_fills:
+            open_fill_data_complete = False
+            continue
+        entry_quantity = Decimal("0")
+        for fill in position_fills:
+            price = _strict_decimal(getattr(fill, "price", None))
+            quantity = _strict_decimal(getattr(fill, "quantity", None))
+            fee = _strict_decimal(getattr(fill, "fee", None))
+            reason = getattr(fill, "reason", None)
+            if (
+                price is None or quantity is None or fee is None
+                or price <= 0 or quantity <= 0 or fee < 0
+                or reason not in {"entry", "manual_close", "expired", "stop_loss", "take_profit"}
+            ):
+                open_fill_data_complete = False
+                break
+            if reason == "entry":
+                entry_quantity += quantity
+        if entry_quantity <= 0:
+            open_fill_data_complete = False
+
     pnls: list[Decimal] = []
     reconstructed_count = 0
     unresolved_count = 0
@@ -183,7 +208,8 @@ def build_paper_performance_report(
     sample_complete = len(rows) < 5000 and len(fill_rows) < 20000
     drawdown_available = (
         unresolved_count == 0 and sample_complete and renewal_scope_complete
-        and renewal_fees_total == 0 and period_start_equity is not None
+        and open_fill_data_complete and renewal_fees_total == 0
+        and period_start_equity is not None
         and period_start_equity.is_finite() and period_start_equity > 0
     )
     max_drawdown = Decimal("0") if drawdown_available else None
@@ -199,7 +225,7 @@ def build_paper_performance_report(
             if peak > 0:
                 max_drawdown_pct = max(max_drawdown_pct, drawdown / peak * Decimal("100"))
 
-    costs_complete = sample_complete and unresolved_count == 0
+    costs_complete = sample_complete and unresolved_count == 0 and open_fill_data_complete
     fees = _sum_fill_costs(fill_rows, "fee") if costs_complete else None
     slippage = _sum_fill_costs(fill_rows, "slippage") if costs_complete else None
     trade_count = len(pnls)
@@ -213,6 +239,7 @@ def build_paper_performance_report(
         "unreconciled_closed_trades": unresolved_count,
         "mismatched_closed_trades": mismatched_count,
         "open_positions": len(open_rows),
+        "open_fill_data_complete": open_fill_data_complete,
         "wins": len(wins),
         "losses": len(losses),
         "win_rate_pct": str((Decimal(len(wins)) / Decimal(trade_count) * 100).quantize(Decimal("0.01"))) if trade_count else None,
@@ -238,7 +265,7 @@ def build_paper_performance_report(
             "Closed positions without complete fills or with a mismatch against stored PnL (after renewal normalization) are excluded from win/loss metrics.",
             "Metrics describe persisted paper positions only.",
             "Drawdown is calculated only when every closed position has complete fills and the sample is not truncated; it is not an intratrade equity curve.",
-            "When closed-trade fills are incomplete, the sample is truncated, renewal charges are present or unknown, or equity inputs are invalid, drawdown is withheld instead of mixing accounting scopes.",
+            "When closed-trade fills are incomplete, open-position fill coverage is incomplete, the sample is truncated, renewal charges are present or unknown, or equity inputs are invalid, drawdown is withheld instead of mixing accounting scopes.",
             "Fee and slippage totals are hidden if any fill cost is invalid or missing."
             "Profit factor is unavailable until at least one losing closed trade exists.",
             "Paper results are not verified signal statistics or real trading performance.",
