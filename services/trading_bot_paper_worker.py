@@ -409,6 +409,27 @@ def process_nobitex_quote_exits(
                         payload={
                             "symbol": row.symbol, "side": restored.side,
                             "target_index": decision.target_index,
+                            "target_price": (
+                                str(restored.take_profits[decision.target_index][0])
+                                if decision.target_index is not None
+                                and 0 <= decision.target_index < len(restored.take_profits)
+                                else None
+                            ),
+                            "last_trade_price": str(raw["price"]),
+                            "best_bid": str(snapshot.best_bid),
+                            "best_ask": str(snapshot.best_ask),
+                            "requested_quantity": (
+                                str(decision.depth_fill.requested_quantity)
+                                if decision.depth_fill is not None else None
+                            ),
+                            "available_quantity": (
+                                str(decision.depth_fill.filled_quantity)
+                                if decision.depth_fill is not None else None
+                            ),
+                            "unfilled_quantity": (
+                                str(decision.depth_fill.unfilled_quantity)
+                                if decision.depth_fill is not None else None
+                            ),
                             "reason": "insufficient_target_price_depth",
                         },
                         occurred_at=book_at,
