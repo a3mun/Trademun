@@ -188,26 +188,33 @@ class TestNetRR:
 # ۳. عمق بازار
 # ═══════════════════════════════════════════════════════════
 class TestOrderBookNormalization:
-    def test_bid_ask_swap_detected_and_fixed(self):
+    def test_crossed_nobitex_book_is_rejected_not_side_swapped(self):
         """
-        🔴 رگرسیون: نوبیتکس bids/asks را جابه‌جا می‌دهد.
-        نرمال‌سازی باید تشخیص و اصلاح کند.
+        مستند رسمی نوبیتکس bids را خرید و asks را فروش تعریف می‌کند.
+        دفتر متقاطع باید رد شود؛ جابه‌جایی حدسی سمت‌ها ممنوع است.
         """
         from core.orderbook import normalize_orderbook
 
-        # ─── داده‌ی برعکس: bids بالاتر از asks ───
         raw = {
-            "bids": [[84836.0, 1.0], [84830.0, 2.0]],  # ← در واقع asks
-            "asks": [[84530.0, 1.5], [84520.0, 2.5]],  # ← در واقع bids
+            "bids": [[84836.0, 1.0], [84830.0, 2.0]],
+            "asks": [[84530.0, 1.5], [84520.0, 2.5]],
+        }
+        assert normalize_orderbook("BTC-USD", "nobitex", raw) is None
+
+    def test_official_nobitex_bid_ask_sides_are_preserved(self):
+        from core.orderbook import normalize_orderbook
+
+        raw = {
+            "bids": [[100.0, 2.0], [99.0, 3.0]],
+            "asks": [[101.0, 4.0], [102.0, 5.0]],
         }
         ob = normalize_orderbook("BTC-USD", "nobitex", raw)
 
-        assert ob is not None, "باید اصلاح شود، نه رد"
-        assert (
-            ob["best_bid"] < ob["best_ask"]
-        ), f"bid={ob['best_bid']} ask={ob['best_ask']}"
-        assert ob["spread"] > 0
-        assert 0 <= ob["imbalance"] <= 1
+        assert ob is not None
+        assert ob["best_bid"] == pytest.approx(100.0)
+        assert ob["best_ask"] == pytest.approx(101.0)
+        assert ob["bids"][0]["price"] == pytest.approx(100.0)
+        assert ob["asks"][0]["price"] == pytest.approx(101.0)
 
     def test_normal_data_unchanged(self):
         """داده‌ی درست نباید دست بخورد"""
