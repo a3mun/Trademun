@@ -66,6 +66,32 @@ def test_stop_loss_wins_if_stop_and_take_profit_touch_same_candle():
     assert result.position.closed is True
 
 
+@pytest.mark.parametrize(
+    ("side", "opening", "high", "low", "mark", "expected_fill"),
+    [
+        ("long", "90", "92", "88", "91", "89.10"),
+        ("short", "110", "112", "108", "109", "111.10"),
+    ],
+)
+def test_stop_market_gap_uses_open_price_not_unreachable_stop(
+    side, opening, high, low, mark, expected_fill
+):
+    opened = position(side)
+    result = update_paper_position(
+        opened,
+        candle_open=opening,
+        candle_high=high,
+        candle_low=low,
+        mark_price=mark,
+        fee_rate=".001",
+        exit_slippage_rate=".01",
+    )
+    assert len(result.fills) == 1
+    assert result.fills[0].reason == "stop_loss"
+    assert result.fills[0].price == Decimal(expected_fill)
+    assert result.position.closed is True
+
+
 def test_short_position_uses_adverse_stop_and_favorable_targets():
     result = update_paper_position(
         position("short"), candle_high="101", candle_low="89", mark_price="92",
