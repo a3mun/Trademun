@@ -514,7 +514,7 @@ def get_main_opportunities(
                 "symbols": selected_defaults,
                 "timeframes": list(DEFAULT_TIMEFRAMES),
                 "direction": "both",
-                "analysis_risk_profile": "conservative",
+                "analysis_risk_profile": "aggressive",
                 "move_stop_to_breakeven_after_tp1": True,
                 "manual_approval_required": True,
             },
