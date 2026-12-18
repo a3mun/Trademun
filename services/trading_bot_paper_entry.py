@@ -513,24 +513,29 @@ def create_confirmed_paper_entry(
 
     # Re-check size at the depth-weighted fill. If the risk-limited size shrinks,
     # use the smaller quantity and keep the original (worse) fill estimate.
-    final_preview = calculate_paper_position_size(
-        policy,
-        initial_equity=current_equity,
-        allocation_equity=paper_session.initial_equity,
-        committed_margin=committed_margin,
-        entry_price=depth_fill.average_price,
-        stop_loss=stop_loss,
-        side=direction,
-        leverage=leverage,
-        max_allowed_concurrent_positions=max_concurrent_positions,
-        max_allowed_daily_trades=max_daily_trades,
-        fee_rate=fee_rate,
-        # The depth-weighted fill is already the actual entry price here;
-        # do not apply entry slippage a second time during the re-check.
-        entry_slippage_rate="0",
-        exit_slippage_rate=exit_slippage_rate,
-        min_notional=USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
-    )
+    try:
+        final_preview = calculate_paper_position_size(
+            policy,
+            initial_equity=current_equity,
+            allocation_equity=paper_session.initial_equity,
+            committed_margin=committed_margin,
+            entry_price=depth_fill.average_price,
+            stop_loss=stop_loss,
+            side=direction,
+            leverage=leverage,
+            max_allowed_concurrent_positions=max_concurrent_positions,
+            max_allowed_daily_trades=max_daily_trades,
+            fee_rate=fee_rate,
+            # The depth-weighted fill is already the actual entry price here;
+            # do not apply entry slippage a second time during the re-check.
+            entry_slippage_rate="0",
+            exit_slippage_rate=exit_slippage_rate,
+            min_notional=USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
+        )
+    except PaperRiskError as exc:
+        if str(exc) == "position_below_exchange_minimum":
+            raise PaperEntryError("paper_order_below_exchange_minimum") from exc
+        raise
     final_quantity = min(quantity, _decimal(final_preview["quantity"], "quantity", positive=True))
     if final_quantity <= 0:
         raise PaperEntryError("paper_position_size_too_small")
