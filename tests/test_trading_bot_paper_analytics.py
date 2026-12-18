@@ -244,3 +244,31 @@ def test_report_hides_cost_totals_and_drawdown_when_fill_cost_data_is_invalid():
     assert report["simulated_fill_fees"] is None
     assert report["drawdown_available"] is False
     assert report["max_drawdown_usdt"] is None
+
+
+def test_report_reconstructs_short_position_with_multiple_exit_fills():
+    stamp = datetime(2026, 12, 17, tzinfo=timezone.utc)
+    position = SimpleNamespace(
+        id=47,
+        status="closed",
+        side="short",
+        realized_pnl="19.506",
+        state_json='{"renewal_fees":"0"}',
+        closed_at=stamp,
+        updated_at=stamp,
+        opened_at=stamp,
+    )
+    fills = [
+        SimpleNamespace(position_id=47, reason="entry", price="100", quantity="2", fee="0.260", slippage="0"),
+        SimpleNamespace(position_id=47, reason="take_profit", price="95", quantity="0.5", fee="0.06175", slippage="0.1"),
+        SimpleNamespace(position_id=47, reason="manual_close", price="90", quantity="1.5", fee="0.1755", slippage="0.2"),
+    ]
+    report = build_paper_performance_report(
+        [position], fills, initial_equity="1000", realized_pnl="19.506",
+        unrealized_pnl="0", current_equity="1019.506",
+    )
+    assert report["auditable_closed_trades"] == 1
+    assert report["wins"] == 1
+    assert report["net_closed_pnl"] == "19.50275"
+    assert report["mismatched_closed_trades"] == 1
+    assert report["drawdown_available"] is False
