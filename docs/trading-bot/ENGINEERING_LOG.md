@@ -35,6 +35,7 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 - Quote exits use Bid for LONG and Ask for SHORT, with depth walking and target-price constraints.
 - Take-profit fills require the complete planned target quantity at target-or-better. Partial stop fills are persisted and the stop obligation remains latched across rebounds and restarts.
 - If stop and target conditions are simultaneously ambiguous, no speculative fill is recorded.
+- When a take-profit price is touched but visible depth is insufficient for the complete target quantity, no partial TP is booked; the blocked event now records target price, requested quantity, visible executable quantity, and residual quantity. User history displays this evidence.
 - Quote and candle watermarks are independent. Quote replay is idempotent.
 - Realized PnL uses the observed fill price once; depth impact is not charged a second time as an extra slippage haircut.
 - Remaining-position valuation uses the executable exit side rather than midpoint.
@@ -71,7 +72,7 @@ These repositories were reviewed as references, not dependencies to import whole
 
 - New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, and dynamic symbol mapping/runtime subscription.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- The corrected test and subsequent dynamic-subscription/REST timestamp changes are in newer queued runs (latest observed run: `50280857085`). Do not describe the latest changes as CI-passing until all relevant jobs finish green.
+- The corrected candle-watermark test, dynamic-subscription reconciliation, REST request-start timestamp, USD-to-USDT channel mapping, and blocked-TP depth audit are being revalidated. Latest observed run: `50281316759` (queued at last check). Do not describe the latest changes as CI-passing until all relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
