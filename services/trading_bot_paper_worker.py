@@ -777,6 +777,7 @@ def process_open_paper_positions(
                             "version": 1,
                             "fee_rate": str(fee_rate),
                             "exit_slippage_rate": str(exit_slippage),
+                            "renewal_fee_model": "not_modeled_time_based",
                             "captured_at": current.isoformat(),
                             "source": "legacy_session_settings_fallback",
                         }
