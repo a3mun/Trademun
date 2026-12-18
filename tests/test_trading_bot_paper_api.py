@@ -581,6 +581,7 @@ def test_paper_entry_endpoint_requires_explicit_request_and_returns_paper_only(m
     assert response.json()["live_order_submitted"] is False
     assert captured["user_id"] == user.id
     assert captured["market_symbol"] == "BTCUSDT"
+    assert callable(captured["before_new_entry"])
 
     invalid = client.post(
         "/trading-bot/paper/positions/open",
