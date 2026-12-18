@@ -2708,7 +2708,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="dashboard-overview"],
         [data-trading-bot="true"][data-bot-view="main"] [data-bot-section="dashboard-overview"],
         [data-trading-bot="true"][data-bot-view="guide"] [data-bot-section="dashboard-overview"],
-        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="demo-summary"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-engine-heading"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="wallets"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="paper-positions"],
@@ -2723,7 +2722,6 @@ export function TradingBotPanel() {
 [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="settings-save"],
 [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="settings-save"],
 [data-trading-bot="true"][data-bot-view="main"] [data-bot-section="settings-save"],
-[data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="demo-summary"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="advanced-settings"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="mode-selector"],
@@ -2735,7 +2733,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="events"],
         [data-trading-bot="true"][data-bot-view="trading"] [data-bot-section="report"] { display: none !important; }
 
-        [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="demo-summary"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="advanced-settings"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="account"],
         [data-trading-bot="true"][data-bot-view="reports"] [data-bot-section="paper-engine-heading"],
