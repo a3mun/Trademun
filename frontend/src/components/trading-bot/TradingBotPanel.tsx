@@ -4402,14 +4402,20 @@ export function TradingBotPanel() {
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {[
                       { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades) },
-                      { label: "نرخ برد (نمونه قابل تطبیق)", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
+                      { label: "نرخ برد قابل تطبیق", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
                       { label: "Profit Factor", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 4) },
+                      { label: "سود/زیان خالص بسته‌شده", value: `${displayPnl(paperReport.net_closed_pnl, 3)} USDT` },
                       { label: "حداکثر افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? `${displayAmount(paperReport.max_drawdown_usdt, 3)} USDT` : "—" },
-                    ].map((item) => <div key={item.label} className="rounded-lg border border-white/[0.06] p-2"><p className="text-[11px] text-slate-400">{item.label}</p><p className="mt-1 font-mono text-xs font-bold text-white" dir="ltr">{item.value}</p></div>)}
+                      { label: "درصد افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_pct !== null ? `${displayAmount(paperReport.max_drawdown_pct, 2)}٪` : "—" },
+                      { label: "سود/زیان موقعیت‌های باز", value: paperReport.unrealized_pnl === null ? "—" : `${displayPnl(paperReport.unrealized_pnl, 3)} USDT` },
+                      { label: "سهم موقعیت‌های باز از Equity", value: paperReport.net_open_equity_pnl === null ? "—" : `${displayPnl(paperReport.net_open_equity_pnl, 3)} USDT` },
+                    ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-black/[0.08] p-2"><p className="text-[10px] leading-4 text-slate-400">{item.label}</p><p className="mt-1 truncate font-mono text-xs font-bold text-white" dir="ltr">{item.value}</p></div>)}
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                    <p className="text-slate-400">میانگین سود یا زیان هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
-                    <p className="text-slate-400">کارمزد ثبت‌شده: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_fees === null ? "—" : `${displayAmount(paperReport.simulated_fill_fees, 4)} USDT`}</b></p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+                    <p className="text-slate-400">امید ریاضی هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
+                    <p className="text-slate-400">کارمزد شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_fees === null ? "—" : `${displayAmount(paperReport.simulated_fill_fees, 4)} USDT`}</b></p>
+                    <p className="text-slate-400">لغزش شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_slippage === null ? "—" : `${displayAmount(paperReport.simulated_fill_slippage, 4)} USDT`}</b></p>
+                    <p className="text-slate-400">هزینه تمدید شناسایی‌شده: <b className="font-mono text-white" dir="ltr">{paperReport.renewal_fees_detected === null ? "—" : `${displayAmount(paperReport.renewal_fees_detected, 4)} USDT`}</b></p>
                   </div>
                   <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل‌تطبیق محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل‌تطبیق نداریم." : "افت سرمایه فعلاً قابل محاسبه دقیق نیست؛ بخشی از سوابق، محاسبات ثبت‌شده یا هزینه‌های تمدید قابل تطبیق نیست؛ به‌جای نمایش عدد گمراه‌کننده، نتیجه پنهان شده است."} نتایج صرفاً شبیه‌سازی‌اند.</p>
                 </>
