@@ -712,6 +712,7 @@ function errorText(detail: unknown): string {
     paper_auto_entry_prerequisites_invalid: "تنظیمات ریسک، هزینه یا فهرست نمادهای مجاز کامل و معتبر نیست.",
     insufficient_target_price_depth: "قیمت هدف لمس شده، اما حجم کافی در دفتر سفارش برای اجرای کامل هدف وجود ندارد.",
     target_quantity_below_amount_precision: "مقدار این مرحله از حد دقت مجاز بازار کمتر است؛ موقعیت بدون ثبت معاملهٔ ساختگی باز می‌ماند.",
+    target_quantity_below_exchange_minimum: "ارزش این حدسود جزئی از حداقل تسویهٔ نوبیتکس کمتر است؛ تا رسیدن به حد مجاز یا تسویهٔ نهایی، خروج ثبت نمی‌شود.",
     position_market_amount_step_invalid: "گام مجاز مقدار معامله برای این نماد معتبر نیست؛ محاسبهٔ خروج متوقف شد.",
     stop_and_take_profit_both_triggered: "حد سود و ضرر هم‌زمان دیده شدند؛ برای جلوگیری از ثبت نتیجه حدسی، خروج متوقف شد.",
     stop_triggered_but_no_executable_depth: "حد ضرر فعال شده اما در دفتر سفارش حجم قابل‌اجرای کافی وجود ندارد.",
