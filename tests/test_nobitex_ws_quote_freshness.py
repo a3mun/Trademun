@@ -55,3 +55,30 @@ def test_nobitex_quote_rejects_future_websocket_timestamp_and_uses_rest():
 
     assert quote == rest_quote
     rest.assert_called_once_with("BTC-USD", "nobitex")
+
+
+def test_nobitex_ws_snapshot_contains_normalized_best_bid_and_ask():
+    from core import nobitex_ws
+
+    ticker = "BTC-USD"
+    nobitex_ws._nobitex_prices.pop(ticker, None)
+    nobitex_ws._nobitex_price_observed_at.pop(ticker, None)
+    nobitex_ws._nobitex_best_quotes.pop(ticker, None)
+
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastTradePrice": "100.5",
+            "bids": [["101", "1"], ["102", "1"]],
+            "asks": [["99", "1"], ["100", "1"]],
+        },
+    )
+    snapshot = nobitex_ws.get_nobitex_price_snapshot(ticker)
+
+    assert snapshot is not None
+    assert snapshot["price"] == 100.5
+    # Nobitex's WS orderbook labels can be reversed; normalization restores
+    # the executable best bid below the best ask.
+    assert snapshot["best_bid"] == 100.0
+    assert snapshot["best_ask"] == 101.0
+    assert snapshot["mid"] == 100.5
