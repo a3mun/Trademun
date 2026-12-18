@@ -69,13 +69,13 @@ def _is_gold_reference_closed(now: datetime) -> tuple[bool, str | None]:
     local = now.astimezone(_CHICAGO)
     local_time = local.timetz().replace(tzinfo=None)
 
-    if time(16, 0) <= local_time < time(17, 0):
-        return True, "daily_maintenance"
-
     # Globex gold: Sunday 17:00 through Friday 16:00, Chicago time.
     session_date = local.date() + (timedelta(days=1) if local_time >= time(17, 0) else timedelta())
     if session_date.weekday() >= 5:
         return True, "weekly_session_closed"
+
+    if time(16, 0) <= local_time < time(17, 0):
+        return True, "daily_maintenance"
 
     holidays: set[date] = set()
     for year in (session_date.year - 1, session_date.year, session_date.year + 1):
