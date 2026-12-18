@@ -2070,7 +2070,7 @@ def export_paper_positions_excel(
         "دلیل بسته‌شدن", "نوع ورود", "تعداد Fill",
         "مدت معامله (ساعت)", "پنجره‌های ۸ساعته سپری‌شده؛ بدون هزینه تمدید",
         "سود ناخالص بازسازی‌شده از Fillها (USDT)", "سود خالص بازسازی‌شده بدون تمدید (USDT)",
-        "سود ثبت‌شده هم‌مبنا بدون تمدید (USDT)", "اختلاف تطبیق (USDT)", "وضعیت تطبیق Fillها",
+        "سود ثبت‌شده هم‌مبنا بدون تمدید (USDT)", "اختلاف تطبیق (USDT)", "وضعیت تطبیق Fillها", "ارزش اسمی اولیه (USDT)", "ارزش اسمی باقی‌مانده (USDT)",
     ]
     sheet.append(headers)
     for cell in sheet[1]:
@@ -2078,7 +2078,7 @@ def export_paper_positions_excel(
         cell.fill = PatternFill("solid", fgColor="173047")
         cell.alignment = Alignment(horizontal="center", vertical="center")
     sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:AF{max(1, len(rows) + 1)}"
+    sheet.auto_filter.ref = f"A1:AH{max(1, len(rows) + 1)}"
     for item in rows:
         pnl = None
         pnl_pct = None
@@ -2134,6 +2134,8 @@ def export_paper_positions_excel(
             numeric(item.get("stored_realized_pnl_excluding_renewal")),
             numeric(item.get("reconciliation_delta_vs_stored_realized_pnl")),
             {"matched": "تطبیق‌شده", "mismatch": "مغایرت", "insufficient_fill_data": "داده ناکافی", "not_applicable_open": "موقعیت باز"}.get(item.get("reconciliation_status"), "نامشخص"),
+            numeric(item.get("initial_notional_usdt")),
+            numeric(item.get("remaining_notional_usdt")),
         ])
     if truncated:
         sheet.append([])
