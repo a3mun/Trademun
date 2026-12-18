@@ -2480,7 +2480,7 @@ export function TradingBotPanel() {
         [data-trading-bot="true"] label { min-width: 0; line-height: 1.55; }
         [data-trading-bot="true"] input:not([type="checkbox"]), [data-trading-bot="true"] select { min-width: 0; max-width: 100%; }
         [data-trading-bot="true"] [dir="ltr"] { font-variant-numeric: tabular-nums; }
-        [data-trading-bot="true"] table thead th { white-space: normal !important; overflow-wrap: anywhere; line-height: 1.35; vertical-align: middle; max-width: 7rem; }
+        [data-trading-bot="true"] table thead th { white-space: normal !important; overflow-wrap: break-word; word-break: normal; hyphens: none; line-height: 1.4; vertical-align: middle; max-width: 10rem; min-width: 4.5rem; }
         [data-trading-bot="true"] table thead th button { white-space: normal; text-align: center; justify-content: center; line-height: 1.35; }
         [data-trading-bot="true"] [class~="text-[9px]"],
         [data-trading-bot="true"] [class~="text-[10px]"] { font-size: .6875rem !important; line-height: 1rem !important; }
