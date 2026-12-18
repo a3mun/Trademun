@@ -290,6 +290,22 @@ def run_paper_position_management():
 
 
 
+
+
+def run_paper_quote_exit_management():
+    """Run the read-only WebSocket quote/depth exit manager."""
+    from sqlmodel import Session
+    from api.database import engine
+    from services.trading_bot_paper_worker import process_nobitex_quote_exits
+
+    try:
+        with Session(engine) as db:
+            stats = process_nobitex_quote_exits(db, max_sessions=50, max_positions_per_session=100)
+        logger.info("[PaperQuoteWorker] cycle complete: %s", stats)
+    except Exception as exc:
+        logger.error("[PaperQuoteWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
+
+
 def run_paper_opportunity_scan_cycle():
     """Discover Nobitex opportunities for opted-in sessions; never opens positions."""
     from sqlmodel import Session
@@ -443,6 +459,14 @@ def main():
             max_instances=1,
             coalesce=True,
             misfire_grace_time=30,
+        )
+        scheduler.add_job(
+            run_paper_quote_exit_management,
+            IntervalTrigger(seconds=2),
+            id="trading_bot_paper_quote_exit_manager",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=5,
         )
         logger.warning(
             "[PaperWorker] ENABLED: managing existing paper positions only; "
