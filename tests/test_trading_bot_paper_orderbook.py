@@ -224,3 +224,29 @@ def test_latched_stop_takes_priority_over_target_after_market_rebound():
     assert result.depth_fill.filled_quantity == Decimal(".25")
     assert result.depth_fill.unfilled_quantity == Decimal(".5")
 
+
+
+def test_rest_orderbook_observation_time_is_captured_before_network_request(monkeypatch):
+    import time
+    from datetime import datetime, timezone
+    from services import trading_bot_paper_orderbook as adapter
+
+    def slow_book(*args, **kwargs):
+        time.sleep(0.04)
+        return {
+            "ok": True,
+            "source": "nobitex",
+            "best_bid": "99",
+            "best_ask": "101",
+            "bids": [{"price": "99", "quantity": "2"}],
+            "asks": [{"price": "101", "quantity": "2"}],
+        }
+
+    monkeypatch.setattr("core.orderbook.get_orderbook", slow_book)
+    before = datetime.now(timezone.utc)
+    snapshot = adapter.fetch_nobitex_paper_orderbook("BTC-USD", depth=10)
+    after = datetime.now(timezone.utc)
+
+    assert before <= snapshot.observed_at <= after
+    assert (after - snapshot.observed_at).total_seconds() >= 0.03
+
