@@ -34,7 +34,7 @@ _TRADE_ALLOWLIST = {
     ("POST", "/margin/orders/add"),
     ("POST", "/market/orders/update-status"),
 }
-_ALLOWED_PERMISSIONS = frozenset({"READ", "TRADE", "WITHDRAW", "DEPOSIT", "ADDRESS_BOOK", "OTP", "VIP_CREDIT"})
+_ALLOWED_PERMISSIONS = frozenset({"READ", "TRADE"})
 
 
 class NobitexApiKeyError(RuntimeError):
