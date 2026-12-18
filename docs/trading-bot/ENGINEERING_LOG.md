@@ -1,0 +1,85 @@
+# Trading Bot Engineering Log
+
+Last updated: 2026-12-18
+Branch: `feature/trading-bot-nobitex-v1`
+
+This file is the durable handoff and decision log for the Nobitex paper-trading work. Update it when a meaningful architecture, safety, exchange-compatibility, or validation decision changes. Git commits remain the source of truth for individual code changes.
+
+## Product and safety boundaries
+
+- The bot is a Nobitex-focused paper-trading system built on Trademun signals.
+- No live order submission, withdrawal, or wallet transfer is part of this phase.
+- Paper fills must be explainable from observed prices, executable bid/ask, visible order-book depth, fees, and persisted events.
+- Unknown market data, stale timestamps, ambiguous intrabar ordering, missing leverage metadata, or insufficient depth must fail closed rather than invent a fill.
+- Current cost defaults must remain explicit and consistent with the configured paper session. Do not silently substitute fee assumptions from public repositories.
+
+## Current implementation state
+
+### Market data and WebSocket
+
+- Nobitex public order-book and trade channels are consumed separately.
+- Internal IRT price convention in Trademun is Toman: IRT WebSocket order-book and trade prices are normalized by dividing Rial values by 10. USDT markets are unchanged.
+- Order-book and last-trade timestamps are stored independently. Quote exit evaluation requires fresh exchange timestamps, not receipt-time guesses.
+- The scheduler is a separate process and therefore runs its own process-local Nobitex WebSocket feed.
+- The feed now supports dynamically subscribing to order-book and trade channels for active paper positions, rather than relying only on the small static site-price symbol list.
+- Dynamic subscription is bounded to 200 symbols (400 channels); together with the existing static subscriptions this remains below the 450-channel safety ceiling used in the reviewed public client design.
+- The quote manager is scheduled every 2 seconds and only manages existing paper positions. It does not open positions or submit exchange orders.
+
+### Paper execution and accounting
+
+- Entry simulation walks the opposing side of the order book and uses depth-weighted VWAP.
+- Quote exits use Bid for LONG and Ask for SHORT, with depth walking and target-price constraints.
+- Take-profit fills require the complete planned target quantity at target-or-better. Partial stop fills are persisted and the stop obligation remains latched across rebounds and restarts.
+- If stop and target conditions are simultaneously ambiguous, no speculative fill is recorded.
+- Quote and candle watermarks are independent. Quote replay is idempotent.
+- Realized PnL uses the observed fill price once; depth impact is not charged a second time as an extra slippage haircut.
+- Remaining-position valuation uses the executable exit side rather than midpoint.
+- Funding is not yet time-modelled; any report must continue to disclose that limitation.
+
+### Market-specific leverage
+
+- Margin market capability is sourced from Nobitex market metadata, including per-symbol `maxLeverage` and side flags.
+- User-level leverage policy and market-level maximum are separate checks.
+- Never infer that every market supports 5x or 10x. Unknown metadata blocks a paper entry until refreshed.
+- Continue testing asymmetric buy/sell capabilities and per-symbol limits, especially symbols with a 10x cap.
+
+## Public GitHub research and reusable findings
+
+These repositories were reviewed as references, not dependencies to import wholesale:
+
+1. [arh1018/trading-bot (nbtrend)](https://github.com/arh1018/trading-bot)
+   - Useful ideas: explicit Rial/Toman boundary, unit-sanity cross-checks, order-book depth walking, minimum-order checks, stale-feed interlocks, per-market configuration, walk-forward testing, and keeping blocking REST/order work off an asyncio WebSocket loop.
+   - Its README/source describes Nobitex IRT order-book/trade channels as Rial and chart OHLC as Toman. Trademun's current WebSocket adapter converts IRT market data to its internal Toman convention. Keep this boundary explicit and test it against official Nobitex data.
+   - Its stated IRT minimum order amount is not to be hard-coded into Trademun without verifying the current official endpoint and whether the same rule applies to the specific margin product.
+
+2. [hamedmiir/flextrading](https://github.com/hamedmiir/flextrading)
+   - Useful ideas: modular strategy/risk/execution boundaries, configurable risk controls, dry-run operation, and structured logs.
+   - It describes itself as experimental; treat it as architectural inspiration only.
+
+3. [heppycat/nobitex](https://github.com/heppycat/nobitex) and [nucleardust/nobitex](https://github.com/nucleardust/nobitex)
+   - Useful ideas: typed async public market-data clients, separate order-book/trade/candle channels, API error handling, and Centrifugo lifecycle patterns.
+   - These clients also expose powerful account, trading, transfer, and withdrawal operations. Do not import broad privileged execution surfaces into this paper-only phase.
+
+4. [adamvizly/nobitex-trader](https://github.com/adamvizly/nobitex-trader)
+   - Small educational strategy example; its own README says it is incomplete. No production execution code should be reused.
+
+## Validation status on 2026-12-18
+
+- New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, and dynamic symbol mapping/subscription.
+- GitHub Actions run `50278928146` was observed with Windows backend tests in progress and the other jobs queued at the time of review.
+- A later validation run was queued for commit `06540345e89558cc2a2d5a5f09a4260308295c63`. Do not describe the latest changes as CI-passing until the relevant run finishes green.
+- No merge to `main` and no production deployment are authorized by this log.
+
+## Next engineering priorities
+
+1. Confirm CI for dynamic WebSocket subscriptions and quote-exit integration; fix failures before treating the path as validated.
+2. Add end-to-end scheduler tests proving active symbols from multiple users/sessions are subscribed and that reconnect restores the dynamic set.
+3. Reconcile all price-unit boundaries: WebSocket, REST order book, candles, signals, paper entry/exit, wallet valuation, and UI display. Add factor-of-10 regression tests for IRT.
+4. Verify current Nobitex margin-market metadata and per-side leverage caps against official API responses; test symbols with 5x and 10x differences.
+5. Review entry execution for order-book freshness, min notional, precision/step size, depth, and conservative sizing.
+6. Reconcile fee, slippage, realized/unrealized PnL, and session aggregates from persisted fills. Keep funding-model limitations visible.
+7. Finish the beginner-facing paper UI and admin monitoring only after backend data contracts and CI are stable.
+
+## Operating rule
+
+A code change is not considered complete merely because it was committed. Completion requires targeted tests, full CI where applicable, audit-log verification, and a clear statement of any remaining modelling limitations.
