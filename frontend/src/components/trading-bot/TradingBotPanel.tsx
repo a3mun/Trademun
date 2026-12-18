@@ -138,7 +138,7 @@ type PaperPositionRow = {
   breakeven_activated?: boolean;
   live_mark_price?: string | null;
   live_mark_at?: string | null;
-  live_mark_source?: "nobitex_websocket" | null;
+  live_mark_source?: "best_bid" | "best_ask" | "last_trade_fallback" | null;
   live_unrealized_pnl_estimate?: string | null;
   live_net_equity_pnl_estimate?: string | null;
 };
@@ -3708,10 +3708,10 @@ export function TradingBotPanel() {
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
                             <th className="px-3 py-3">نماد</th><th className="px-3 py-3">جهت</th>
-                            <th className="px-3 py-3">ورود</th><th className="px-3 py-3">قیمت لحظه‌ای</th>
+                            <th className="px-3 py-3">ورود</th><th className="px-3 py-3">قیمت خروج تخمینی</th>
                             <th className="px-3 py-3">اهرم</th><th className="px-3 py-3">مارجین</th>
                             <th className="px-3 py-3">حد ضرر</th><th className="px-3 py-3">سود/زیان تخمینی</th>
-                            <th className="px-3 py-3">زمان آخرین قیمت</th><th className="px-3 py-3">عملیات</th>
+                            <th className="px-3 py-3">زمان آخرین به‌روزرسانی قیمت</th><th className="px-3 py-3">عملیات</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -3720,7 +3720,7 @@ export function TradingBotPanel() {
                               <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
                               <td className="whitespace-nowrap px-3 py-3">{item.side === "long" ? "خرید" : "فروش"}</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
-                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</span><span className="mt-0.5 block text-[9px] text-slate-500">{item.live_mark_source === "best_bid" ? "بهترین قیمت خرید" : item.live_mark_source === "best_ask" ? "بهترین قیمت فروش" : item.live_mark_source === "last_trade_fallback" ? "آخرین معامله" : ""}</span></td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</td>
@@ -3772,7 +3772,7 @@ export function TradingBotPanel() {
                         <div className="mt-3 rounded-lg border border-white/[0.06] bg-black/15 p-3">
                           <div className="mb-2 flex items-center justify-between gap-2">
                             <span className="text-[11px] font-semibold text-slate-300">پیشرفت قیمت به اهداف و حد ضرر</span>
-                            <span className="text-[10px] text-slate-500">بر اساس قیمت زنده</span>
+                            <span className="text-[10px] text-slate-500">بر اساس قیمت خروج تخمینی</span>
                           </div>
                           <div className="space-y-2.5">
                             {(item.take_profits ?? []).map((target, index) => {
@@ -3798,7 +3798,7 @@ export function TradingBotPanel() {
                         <summary className="cursor-pointer text-[11px] font-medium text-slate-400">جزئیات موقعیت و هزینه‌ها</summary>
                         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت ورود</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 4) : "—"}</p></div>
-                        <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت فعلی</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "—"}</p></div>
+                        <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">قیمت خروج تخمینی</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">حد ضرر</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 4) : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">اهداف سود</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.take_profits?.length ? item.take_profits.map((target) => displayAmount(target, 4)).join(" / ") : "—"}</p></div>
                         <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2"><p className="text-[10px] text-slate-500">مارجین درگیر</p><p className="mt-1 font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.margin_usdt ? displayAmount(item.margin_usdt, 3) : "—"} USDT</p></div>
