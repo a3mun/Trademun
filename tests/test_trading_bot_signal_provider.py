@@ -16,6 +16,7 @@ def good_result(**overrides):
         "sl": 95.0,
         "tp": 112.0,
         "rr_net": 1.8,
+        "rr_gross": 2.4,
         "is_worthwhile": True,
         "timeframe_viable": True,
         "tp_levels": {"tp1": 105, "tp2": 108, "tp3": 112},
@@ -61,6 +62,7 @@ def test_adapter_calls_existing_analyzer_for_nobitex_futures():
     )
     assert report["candidate_count"] == 1
     assert report["candidates"][0]["rr_net"] == 1.8
+    assert report["candidates"][0]["rr_gross"] == 2.4
     assert report["execution_authorized"] is False
     assert report["candidates"][0]["execution_authorized"] is False
 
@@ -69,16 +71,11 @@ def test_adapter_calls_existing_analyzer_for_nobitex_futures():
     ("overrides", "reason"),
     [
         ({"is_fallback": True}, "fallback_data"),
-        ({"is_worthwhile": False}, "not_worthwhile_after_costs"),
-        ({"timeframe_viable": False}, "timeframe_not_viable"),
-        ({"rr_net": 0}, "non_positive_net_rr"),
         ({"direction": "neutral"}, "no_directional_signal"),
         ({"sl": 105}, "invalid_long_geometry"),
         ({"price": float("inf")}, "invalid_trade_levels"),
         ({"sl": float("nan")}, "invalid_trade_levels"),
         ({"tp": True}, "invalid_trade_levels"),
-        ({"rr_net": float("inf")}, "non_positive_net_rr"),
-        ({"rr_net": True}, "non_positive_net_rr"),
         ({"confidence": float("nan")}, "invalid_confidence"),
         ({"confidence": True}, "invalid_confidence"),
     ],
@@ -196,3 +193,36 @@ def test_missing_analyzer_result_keeps_requested_market_context():
         assert row["engine"]["risk_profile"] == "conservative"
         assert row["engine"]["strategy"] == "swing"
         assert row["engine"]["analysis_result_missing"] is True
+
+
+def test_fee_assumptions_do_not_discard_directional_trademun_signal():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={
+            "۱۵ دقیقه": good_result(
+                is_worthwhile=False,
+                timeframe_viable=False,
+                rr_net=-0.25,
+            )
+        },
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 1
+    candidate = report["candidates"][0]
+    assert candidate["rr_gross"] == 2.4
+    assert candidate["rr_net"] == -0.25
+    assert candidate["is_worthwhile"] is False
+    assert candidate["timeframe_viable"] is False
+
+
+@pytest.mark.parametrize("invalid_rr_net", [float("inf"), float("nan"), True])
+def test_invalid_cost_adjusted_rr_is_not_used_as_a_candidate_gate(invalid_rr_net):
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={"۱۵ دقیقه": good_result(rr_net=invalid_rr_net)},
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 1
+    assert report["candidates"][0]["rr_net"] is None
