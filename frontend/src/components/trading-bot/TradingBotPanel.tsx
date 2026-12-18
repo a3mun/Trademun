@@ -2731,14 +2731,10 @@ export function TradingBotPanel() {
           )}
 
           {activeAccountMode === "main" ? (
-          <section data-bot-section="dashboard-performance" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
-            <h3 className="text-sm font-bold text-white">{activeAccountMode === "paper" ? "شاخص‌های تکمیلی عملکرد دمو" : "عملکرد معاملات منتسب به ربات"}</h3>
-            {activeAccountMode === "paper" ? (
-              <p className="mt-2 text-[10px] leading-5 text-slate-500">گزارش بر اساس معاملات بسته‌شده و Fillهای قابل‌تطبیق است. هزینه تمدید تعهدی در سود خالص این گزارش کسر نشده و باید جداگانه بررسی شود.</p>
-            ) : (
+            <section data-bot-section="dashboard-performance" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+              <h3 className="text-sm font-bold text-white">عملکرد معاملات منتسب به ربات</h3>
               <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs leading-5 text-slate-400">تا زمانی که اجرای سفارش واقعی و تاریخچه معاملات منتسب به ربات فعال و ممیزی نشده‌اند، سود، زیان، نرخ برد و نمودار عملکرد اصلی نمایش داده نمی‌شود.</p>
-            )}
-          </section>
+            </section>
           ) : null}
         </div>
       )}
