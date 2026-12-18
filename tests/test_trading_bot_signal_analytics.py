@@ -166,3 +166,11 @@ def test_symbol_aliases_normalize_internal_usd_and_exchange_usdt_tickers():
     assert normalize_signal_symbol("XAUT-USD") == "XAUTUSDT"
     assert normalize_signal_symbol("PAXGUSDT") == "PAXGUSDT"
     assert normalize_signal_symbol("UNKNOWN-USD") == "UNKNOWN-USD"
+
+
+def test_profit_factor_is_unavailable_when_sample_has_no_losses():
+    report = build_signal_report(
+        [signal(result="win", exit_price=110.0) for _ in range(3)],
+        min_group_samples=1,
+    )
+    assert report["overall"]["profit_factor"] is None
