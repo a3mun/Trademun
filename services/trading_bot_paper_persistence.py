@@ -228,6 +228,12 @@ def persist_paper_update(
             raise PaperPersistenceError("position_state_json_invalid") from None
         if isinstance(previous_state, dict):
             previous_snapshot = previous_state.get("cost_profile_snapshot")
+            # Quote and candle updates share one position document but have
+            # independent watermarks. Never erase the other source's progress.
+            for watermark_key in ("last_candle_closed_at", "last_quote_exit_at"):
+                previous_watermark = previous_state.get(watermark_key)
+                if isinstance(previous_watermark, str):
+                    state[watermark_key] = previous_watermark
     if cost_profile_snapshot is not None and not isinstance(cost_profile_snapshot, dict):
         raise PaperPersistenceError("invalid_cost_profile_snapshot")
     if previous_snapshot is not None:
