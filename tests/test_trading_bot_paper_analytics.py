@@ -81,8 +81,9 @@ def test_report_handles_empty_history_without_inventing_win_rate_or_profit_facto
     assert report["win_rate_pct"] is None
     assert report["expectancy_per_closed_trade"] is None
     assert report["profit_factor"] is None
-    assert report["max_drawdown_usdt"] == "0"
-    assert report["max_drawdown_pct"] == "0.00"
+    assert report["max_drawdown_usdt"] is None
+    assert report["max_drawdown_pct"] is None
+    assert report["drawdown_available"] is False
     assert report["sample_complete"] is True
 
 
