@@ -426,7 +426,7 @@ def test_position_size_preview_uses_read_account_delegation_leverage(monkeypatch
     engine.dispose()
 
 
-def test_position_size_preview_does_not_enforce_unverified_spot_minimum_for_margin(monkeypatch):
+def test_position_size_preview_uses_observed_margin_minimum_not_generic_spot_reference(monkeypatch):
     from types import SimpleNamespace
     from api.routers import trading_bot
 
@@ -466,10 +466,52 @@ def test_position_size_preview_does_not_enforce_unverified_spot_minimum_for_marg
     assert Decimal(result["notional_usdt"]) == Decimal("10")
     assert result["market_rules_checked"] is True
     assert result["options_min_order_reference_usdt"] == "11"
-    assert result["market_minimum_enforced"] is False
-    assert result["market_minimum_status"] == "unverified_for_margin"
-    assert result["min_order_notional_usdt"] is None
-    assert result["order_minimum_passed"] is None
-    assert result["minimum_shortfall_usdt"] is None
+    assert result["market_minimum_enforced"] is True
+    assert result["market_minimum_status"] == "user_observed_ui_rule"
+    assert result["margin_min_notional_usdt"] == "0.5"
+    assert result["min_order_notional_usdt"] == "0.5"
+    assert result["order_minimum_passed"] is True
+    assert Decimal(result["minimum_shortfall_usdt"]) == Decimal("0")
+    db.close()
+    engine.dispose()
+
+
+def test_risk_preview_uses_half_usdt_notional_minimum_independent_of_leverage(monkeypatch):
+    from types import SimpleNamespace
+    from api.routers import trading_bot
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    create_paper_session(
+        db, user_id=user.id, initial_equity="1000",
+        config={"risk_settings": settings_payload(
+            allocation_usdt="1", max_margin_per_trade_usdt="0.25", max_leverage=2,
+        )},
+    )
+    monkeypatch.setattr(
+        trading_bot, "_margin_market_catalog_for_user",
+        lambda *args, **kwargs: {"markets": [{
+            "symbol": "BTCUSDT", "market_active": True,
+            "max_leverage": "5", "buy_enabled": True, "sell_enabled": True,
+        }]},
+    )
+    monkeypatch.setattr(
+        trading_bot, "fetch_public_market_rules",
+        lambda **kwargs: SimpleNamespace(min_notional=Decimal("11")),
+    )
+    response = client.post(
+        "/trading-bot/paper/risk-preview",
+        json={
+            "market_symbol": "BTCUSDT", "side": "long",
+            "entry_price": "100", "stop_loss": "95", "leverage": 2,
+        },
+    )
+    assert response.status_code == 200, response.text
+    preview = response.json()["preview"]
+    assert Decimal(preview["notional_usdt"]) == Decimal("0.5")
+    assert Decimal(preview["margin_required_usdt"]) == Decimal("0.25")
+    assert preview["margin_min_notional_usdt"] == "0.5"
+    assert preview["order_minimum_passed"] is True
+    assert preview["options_min_order_reference_usdt"] == "11"
     db.close()
     engine.dispose()
