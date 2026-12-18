@@ -107,3 +107,16 @@ def test_uncomputed_backtest_profitability_metrics_are_unavailable_not_zero():
     assert stats.avg_rr_net is None
     assert stats.tp_hit_rate is None
     assert stats.avg_tp_level is None
+
+
+def test_trend_accuracy_uses_only_non_neutral_trend_predictions():
+    rows = [
+        _closed(exit_reason="tp_hit", result="win", trend_predicted_at_entry="bull"),
+        _closed(exit_reason="sl_hit", result="loss", trend_predicted_at_entry="bear"),
+        _closed(expired=True, expired_bias="flat", exit_reason="timeout", trend_predicted_at_entry="flat"),
+    ]
+    stats = backtest_service._compute_core_stats(rows)
+    assert stats["direction_accuracy"] == pytest.approx(33.33)
+    assert stats["trend_correct"] == 1
+    assert stats["trend_wrong"] == 1
+    assert stats["trend_accuracy"] == 50.0
