@@ -2785,7 +2785,6 @@ export function TradingBotPanel() {
 
         [data-trading-bot="true"]:not([data-bot-view="settings"]) [data-bot-section="setup-cards"] { display: none !important; }
         /* Active account configuration is selected by account mode, not shown together. */
-        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="main-settings"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="paper-engine"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="risk"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="costs"],
@@ -2795,8 +2794,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="paper-session-controls"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="preferences"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="session-setup"] { display: none !important; }
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="main"] [data-bot-section="main-settings"] { display: block !important; }
-        [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="main-settings"] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="general"] [data-bot-section] { display: none !important; }
         [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section]:not([data-bot-section="paper-engine"]):not([data-bot-section="report"]):not([data-bot-section="cost-ledger"]):not([data-bot-section="events"]):not([data-bot-section="paper-positions"]) { display: none !important; }
          [data-trading-bot="true"][data-bot-view="reports"][data-bot-reports-tab="demo"] [data-bot-section="paper-engine"] { display: block !important; }
