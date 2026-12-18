@@ -540,7 +540,15 @@ def apply_quote_exit_fill(
         )
         final_settlement = (
             remaining_fraction == fraction
-            and sum((part for _, part in position.take_profits), ZERO) == ONE
+            and _can_final_tp_settle_remaining(
+                position.take_profits,
+                index=target_index,
+                executed_targets=executed,
+                original_quantity=position.quantity,
+                remaining_quantity=position.remaining_quantity,
+                quantity_step=quantity_step,
+                min_notional=minimum_notional,
+            )
         )
         planned_quantity = min(position.quantity * fraction, position.remaining_quantity)
         if final_settlement:
