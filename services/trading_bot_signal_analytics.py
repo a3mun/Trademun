@@ -7,8 +7,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timezone
-import json
 from typing import Any, Iterable
+
+from services.signal_entry_basis import has_verified_signal_entry_basis as _has_verified_entry_basis
 
 from sqlmodel import Session, select
 from sqlalchemy import or_
@@ -54,19 +55,6 @@ def _outcome(row: Any) -> str:
         bias = str(getattr(row, "expired_bias", None) or "unknown").lower()
         return f"expired_{bias}"
     return "unclassified"
-
-
-def _has_verified_entry_basis(row: Any) -> bool:
-    ticker = str(getattr(row, "ticker", "") or "")
-    source = str(getattr(row, "source", "") or "").lower()
-    is_tsetmc = source == "tsetmc" or any(not char.isascii() for char in ticker)
-    if not is_tsetmc:
-        return True
-    try:
-        metadata = json.loads(getattr(row, "execution_cost_json", None) or "{}")
-        return isinstance(metadata, dict) and metadata.get("entry_price_basis") == "analysis_reference"
-    except (TypeError, ValueError, json.JSONDecodeError):
-        return False
 
 
 def _realized_net_result(row: Any) -> tuple[float, float, str, int] | None:
