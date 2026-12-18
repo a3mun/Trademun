@@ -182,8 +182,8 @@ def process_nobitex_quote_exits(
     db: Session,
     *,
     now: datetime | None = None,
-    max_sessions: int = 50,
-    max_positions_per_session: int = 100,
+    max_sessions: int = 20,
+    max_positions_per_session: int = 10,
     max_book_age_seconds: float = 5.0,
     max_trade_age_seconds: float = 5.0,
 ) -> dict[str, int]:
