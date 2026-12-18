@@ -768,8 +768,8 @@ function screeningReasonLabel(reason: string): string {
     historical_profit_factor_unavailable: "ضریب سودآوری تاریخی موجود نیست",
     historical_profit_factor_below_threshold: "نسبت سود به زیان تاریخی کمتر از 1 است",
     historical_drawdown_unavailable: "داده افت سرمایه تاریخی موجود نیست",
-    historical_win_rate_unavailable: "نرخ برد تاریخی موجود نیست",
-    historical_win_rate_below_threshold: "نرخ برد تاریخی کمتر از حداقل 50٪ است",
+    historical_win_rate_unavailable: "نرخ رسیدن به هدف در سوابق موجود نیست",
+    historical_win_rate_below_threshold: "نرخ رسیدن به هدف در سوابق کمتر از حداقل 50٪ است",
     candidate_net_rr_below_threshold: "نسبت سود به زیان خالص کمتر از 1 است",
     historical_planned_rr_unavailable: "نسبت سود به زیان تاریخی موجود نیست",
     historical_planned_rr_below_threshold: "نسبت سود به زیان تاریخی کمتر از 1 است",
@@ -4009,7 +4009,7 @@ export function TradingBotPanel() {
                           <details className="mt-2 rounded-lg border border-white/[0.06] bg-black/10 px-3 py-2">
                             <summary className="cursor-pointer text-xs font-medium text-slate-300">جزئیات سابقه و کیفیت آماری</summary>
                             <p className="mt-2 text-xs leading-6 text-slate-400">
-                              امتیاز رتبه‌بندی، احتمال موفقیت نیست و از ترکیب نرخ موفقیت تعدیل‌شده (40٪)، نسبت سود به زیان (25٪)، امید ریاضی (20٪)، Profit Factor (10٪) و افت سرمایه (5٪) ساخته می‌شود. · سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · برد از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · رسیدن به هدف در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
+                              امتیاز رتبه‌بندی، احتمال موفقیت نیست و از ترکیب نرخ موفقیت تعدیل‌شده (40٪)، نسبت سود به زیان (25٪)، امید ریاضی (20٪)، Profit Factor (10٪) و افت سرمایه (5٪) ساخته می‌شود. · سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · رسیدن به هدف از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · رسیدن به هدف در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
                               {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
                               {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
                               {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
