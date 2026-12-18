@@ -39,6 +39,23 @@ def _decimal(value: Any, field: str) -> Decimal:
     return number
 
 
+def _validate_partial_close_minimum(depth_fill, position, market_rules) -> None:
+    if not isinstance(market_rules, dict) or market_rules.get("margin_min_notional_enforced") is not True:
+        return
+    raw_minimum = market_rules.get("margin_min_notional_usdt")
+    if raw_minimum is None:
+        return
+    minimum = _decimal(raw_minimum, "margin_min_notional")
+    if minimum <= 0:
+        raise PaperCloseError("paper_position_market_rules_invalid")
+    # Final settlement may clear a sub-minimum residual; partial fills may not.
+    if (
+        depth_fill.filled_quantity < position.remaining_quantity
+        and depth_fill.quote_notional < minimum
+    ):
+        raise PaperCloseError("paper_close_partial_below_exchange_minimum")
+
+
 def preview_paper_position_close(
     db: Session,
     *,
