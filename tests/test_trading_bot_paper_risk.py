@@ -487,6 +487,7 @@ def test_position_size_accepts_exact_nobitex_margin_minimum():
         "allocation_usdt": "0.5",
         "max_margin_per_trade_usdt": "0.5",
         "risk_per_trade_pct": "2",
+        "max_concurrent_positions": 1,
     }
     preview = calculate_paper_position_size(
         settings,
