@@ -1720,7 +1720,13 @@ def get_paper_positions(
                     else:
                         mark = None
                         mark_source = None
-                    observed_at = datetime.fromisoformat(str(mark_snapshot.get("observed_at")).replace("Z", "+00:00"))
+                    if mark_source in {"best_bid", "best_ask"}:
+                        quote_observed_raw = mark_snapshot.get("book_observed_at") or mark_snapshot.get("observed_at")
+                        quote_timestamp_source = mark_snapshot.get("book_timestamp_source") or mark_snapshot.get("timestamp_source")
+                    else:
+                        quote_observed_raw = mark_snapshot.get("price_observed_at") or mark_snapshot.get("observed_at")
+                        quote_timestamp_source = mark_snapshot.get("price_timestamp_source") or mark_snapshot.get("timestamp_source")
+                    observed_at = datetime.fromisoformat(str(quote_observed_raw).replace("Z", "+00:00"))
                     age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
                     entry = Decimal(str(state["entry_price"]))
                     remaining = Decimal(str(state["remaining_quantity"]))
@@ -1741,7 +1747,7 @@ def get_paper_positions(
                         and fee_rate.is_finite() and Decimal("0") <= fee_rate <= Decimal("0.1")
                         and slippage_rate.is_finite() and Decimal("0") <= slippage_rate <= Decimal("0.05")
                         and observed_at.tzinfo is not None and observed_at.utcoffset() is not None
-                        and mark_snapshot.get("timestamp_source") == "exchange_last_update"
+                        and quote_timestamp_source == "exchange_last_update"
                         and 0 <= age_seconds <= 15
                     ):
                         gross = (mark - entry) * remaining if row.side == "long" else (entry - mark) * remaining
@@ -1755,10 +1761,24 @@ def get_paper_positions(
                         live_unrealized = gross - estimated_exit_fee - estimated_exit_slippage - entry_fee_remaining
                         live_net = Decimal(str(row.realized_pnl or "0")) + live_unrealized
                         live_mark_price = format(mark, "f")
-                        live_last_trade_price = format(last_trade_price, "f") if last_trade_price is not None else None
+                        live_last_trade_price = None
+                        if last_trade_price is not None:
+                            try:
+                                price_observed_raw = mark_snapshot.get("price_observed_at") or mark_snapshot.get("observed_at")
+                                price_timestamp_source = mark_snapshot.get("price_timestamp_source") or mark_snapshot.get("timestamp_source")
+                                price_observed_at = datetime.fromisoformat(str(price_observed_raw).replace("Z", "+00:00"))
+                                price_age_seconds = (datetime.now(timezone.utc) - price_observed_at.astimezone(timezone.utc)).total_seconds()
+                                if (
+                                    price_timestamp_source == "exchange_last_update"
+                                    and price_observed_at.tzinfo is not None
+                                    and 0 <= price_age_seconds <= 15
+                                ):
+                                    live_last_trade_price = format(last_trade_price, "f")
+                            except (TypeError, ValueError):
+                                live_last_trade_price = None
                         live_mark_source = mark_source
                         live_mark_at = observed_at.astimezone(timezone.utc).isoformat()
-                        live_mark_timestamp_source = mark_snapshot.get("timestamp_source")
+                        live_mark_timestamp_source = quote_timestamp_source
                         live_unrealized_pnl_estimate = format(live_unrealized, "f")
                         live_net_equity_pnl_estimate = format(live_net, "f")
                         live_exit_fee_estimate = format(estimated_exit_fee, "f")
