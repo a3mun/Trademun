@@ -121,3 +121,28 @@ def test_trend_accuracy_uses_only_non_neutral_trend_predictions():
     assert stats["trend_correct"] == 1
     assert stats["trend_wrong"] == 1
     assert stats["trend_accuracy"] == 50.0
+
+
+def test_legacy_tsetmc_timeout_does_not_calculate_return_from_live_display_price():
+    from types import SimpleNamespace
+
+    log = SimpleNamespace(
+        source="tsetmc",
+        ticker="IRO1ABC",
+        execution_cost_json=None,
+        price=100.0,
+        direction="long",
+        expired=False,
+        expired_pnl_pct=0.0,
+        expired_bias=None,
+        exit_reason=None,
+        expired_at_price=None,
+        exit_price=None,
+        result=None,
+        result_time=None,
+    )
+    outcome = backtest_service._mark_expired(log, 110.0)
+    assert outcome == "expired"
+    assert log.expired is True
+    assert log.expired_bias == "unknown"
+    assert log.expired_pnl_pct is None
