@@ -201,6 +201,7 @@ def evaluate_nobitex_quote_exit(
     take_profits: Iterable[tuple[Any, Any]],
     executed_take_profits: Iterable[int] = (),
     last_trade_price: Any,
+    stop_already_triggered: bool = False,
 ) -> PaperQuoteExit:
     """Evaluate one fresh quote against executable depth without inventing fills.
 
@@ -210,6 +211,8 @@ def evaluate_nobitex_quote_exit(
     direction = str(side or "").strip().lower()
     if direction not in {"long", "short"}:
         raise PaperOrderBookError("invalid_position_side")
+    if not isinstance(stop_already_triggered, bool):
+        raise PaperOrderBookError("invalid_stop_trigger_state")
     remaining = _decimal(remaining_quantity, "remaining_quantity", positive=True)
     original = _decimal(original_quantity, "original_quantity", positive=True)
     if remaining > original:
@@ -227,7 +230,7 @@ def evaluate_nobitex_quote_exit(
     if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 or i >= len(targets) for i in completed):
         raise PaperOrderBookError("invalid_executed_take_profit_index")
 
-    stop_hit = trade <= stop if direction == "long" else trade >= stop
+    stop_hit = stop_already_triggered or (trade <= stop if direction == "long" else trade >= stop)
     exit_side = "sell" if direction == "long" else "buy"
     executable_best = snapshot.best_bid if direction == "long" else snapshot.best_ask
     target_hit = any(
