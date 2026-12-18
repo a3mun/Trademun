@@ -3555,15 +3555,15 @@ export function TradingBotPanel() {
                       })}
                     </div>
                     <div className="block overflow-x-auto rounded-lg border border-white/[0.07]">
-                      <table className="w-full min-w-[1120px] border-collapse text-right text-[11px]">
+                      <table className="w-full min-w-[1900px] table-auto border-collapse text-right text-[11px]">
                         <thead className="bg-[#0b1823] text-slate-400">
                           <tr>
                             {([
                               ["id", "شماره معامله"], ["symbol", "نماد"], ["opened_at", "تاریخ و زمان ورود"],
-                              ["duration_hours", "مدت معامله (ساعت)"], ["renewal_periods_elapsed", "دوره‌های ۸ساعته سپری‌شده"],
+                              ["duration_hours", "مدت معامله (ساعت)"], ["renewal_periods_elapsed", "دوره‌های ۸ساعته (بدون کسر تمدید)"],
                               ["closed_at", "تاریخ و زمان خروج"], ["side", "جهت"], ["entry_price", "قیمت ورود"],
                               ["exit_price", "میانگین قیمت خروج"], ["leverage", "اهرم"],
-                              ["net_equity_pnl", "سود/زیان خالص نهایی"], ["closed_quantity", "حجم بسته"],
+                              ["net_equity_pnl", "سود/زیان شبیه‌سازی‌شده (بدون تمدید)"], ["closed_quantity", "حجم بسته"],
                               ["remaining_quantity", "حجم باقی‌مانده"], ["fill_fees_verified", "کارمزد شبیه‌سازی‌شده"], ["fill_slippage_simulated", "لغزش شبیه‌سازی‌شده"],
                               ["paper_fee_rate", "کارمزد هر سمت"], ["paper_exit_slippage_rate", "لغزش خروج"],
                               ["stop_loss", "حد ضرر"], ["take_profits", "اهداف سود"],
