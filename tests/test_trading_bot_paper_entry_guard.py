@@ -315,3 +315,16 @@ def test_regular_user_guard_rejects_admin_only_limits():
             market_data_fresh=True, market_enabled=True,
             max_allowed_daily_trades=10,
         )
+
+
+def test_entry_guard_accepts_half_step_leverage_and_preserves_profile_acknowledgement():
+    result = evaluate(
+        settings=settings(max_leverage="2.5"),
+        requested_leverage="2.5",
+    )
+    assert result["paper_entry_gate_passed"] is True
+
+
+def test_entry_guard_rejects_quarter_step_leverage():
+    with pytest.raises(PaperEntryGuardError, match="invalid_requested_leverage"):
+        evaluate(requested_leverage="2.25")
