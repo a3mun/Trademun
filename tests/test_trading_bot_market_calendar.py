@@ -40,3 +40,21 @@ def test_paper_entry_rejects_xaut_on_tehran_weekend_before_database_access(monke
             idempotency_key="weekend-xaut-entry-001",
             now=datetime(2026, 12, 19, 8, 30, tzinfo=timezone.utc),
         )
+
+
+def test_main_account_preflight_blocks_xaut_on_weekend(monkeypatch):
+    import services.trading_bot_main_preflight as main_preflight
+
+    monkeypatch.setattr(main_preflight, "is_traditional_market_closed", lambda symbol: symbol == "XAUTUSDT")
+
+    with pytest.raises(main_preflight.MainAccountPreflightError, match="main_market_closed_weekend"):
+        main_preflight.build_main_account_preflight(
+            market={"symbol": "XAUTUSDT"},
+            direction="long",
+            leverage=1,
+            settings={"symbols": ["XAUTUSDT"], "direction": "both"},
+            margin_wallet_payload={},
+            positions_payload={},
+            delegation_payload={},
+            open_margin_orders=0,
+        )
