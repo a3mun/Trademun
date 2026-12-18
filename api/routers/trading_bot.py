@@ -125,7 +125,7 @@ class MainTradingSettingsRequest(BaseModel):
     max_daily_loss_pct: str = Field(default="3", min_length=1, max_length=24)
     max_concurrent_positions: int = Field(default=2, strict=True, ge=1, le=5)
     max_daily_trades: int = Field(default=10, strict=True, ge=1, le=10)
-    max_leverage: int = Field(default=3, strict=True, ge=1, le=10)
+    max_leverage: Decimal = Field(default=Decimal("3"), ge=Decimal("1"), le=Decimal("10"), multiple_of=Decimal("0.5"))
     risk_profile: Literal["conservative", "aggressive", "high_leverage"] | None = None
     risk_acknowledged: bool = Field(default=False, strict=True)
     fee_rate: str = Field(default="0.0013", min_length=1, max_length=24)
@@ -143,7 +143,7 @@ class MainAccountPreflightRequest(BaseModel):
 
     market_symbol: str = Field(min_length=5, max_length=24, pattern=r"^[A-Z0-9]+$")
     direction: Literal["long", "short"]
-    leverage: int = Field(strict=True, ge=1, le=10)
+    leverage: Decimal = Field(ge=Decimal("1"), le=Decimal("10"), multiple_of=Decimal("0.5"))
 
 
 class MainRiskPreviewRequest(BaseModel):
@@ -1324,7 +1324,7 @@ class PaperEntryRequest(BaseModel):
 
     market_symbol: str = Field(min_length=6, max_length=24, pattern=r"^[A-Z0-9_]{2,20}USDT$")
     timeframe: str = Field(pattern=r"^(۱ دقیقه|۵ دقیقه|۱۵ دقیقه|۳۰ دقیقه|۱ ساعت|روزانه)$")
-    leverage: int = Field(ge=1, le=10)
+    leverage: Decimal = Field(ge=Decimal("1"), le=Decimal("10"), multiple_of=Decimal("0.5"))
     idempotency_key: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
@@ -1347,7 +1347,7 @@ class PaperRiskSettingsRequest(BaseModel):
     max_daily_loss_pct: str = Field(min_length=1, max_length=8, pattern=r"^\d{1,2}(\.\d{1,4})?$")
     max_concurrent_positions: int = Field(ge=1, le=10)
     max_daily_trades: int = Field(ge=1, le=20)
-    max_leverage: int = Field(ge=1, le=10)
+    max_leverage: Decimal = Field(ge=Decimal("1"), le=Decimal("10"), multiple_of=Decimal("0.5"))
     risk_acknowledged: bool = False
     risk_disclaimer_accepted: bool = False
     move_stop_to_breakeven_after_tp1: bool = True
@@ -3252,24 +3252,19 @@ def preview_paper_position_size(
                 market = evaluate_user_delegation(market, delegation_payload)
                 personal_limits_checked = True
 
-            leverage_ceiling = int(min(
-                Decimal(body.leverage), market_max_leverage, Decimal("10")
-            ))
-            effective_leverage = 0
-            for candidate_leverage in range(leverage_ceiling, 0, -1):
-                if personal_limits_checked:
-                    candidate_check = validate_margin_leverage(
-                        market,
-                        side=exchange_side,
-                        leverage=candidate_leverage,
-                        risk_profile=str(settings.get("risk_profile", "conservative")),
-                        allow_below_profile_min=True,
-                    )
-                    if candidate_check.get("valid") is not True:
-                        continue
-                    delegation_check = candidate_check
-                effective_leverage = candidate_leverage
-                break
+            if body.leverage > market_max_leverage:
+                raise HTTPException(status_code=409, detail="requested_leverage_exceeds_market_limit")
+            effective_leverage = body.leverage
+            if personal_limits_checked:
+                delegation_check = validate_margin_leverage(
+                    market,
+                    side=exchange_side,
+                    leverage=body.leverage,
+                    risk_profile=str(settings.get("risk_profile", "conservative")),
+                    allow_below_profile_min=True,
+                )
+                if delegation_check.get("valid") is not True:
+                    effective_leverage = Decimal("0")
             if effective_leverage < 1:
                 raise HTTPException(
                     status_code=409,
