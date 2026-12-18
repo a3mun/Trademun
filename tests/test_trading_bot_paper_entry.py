@@ -174,6 +174,8 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     state = json.loads(positions[0].state_json)
     assert state["risk_profile"] == "conservative"
     assert state["margin_usdt"] == result["margin_usdt"]
+    assert state["cost_profile_snapshot"]["market_rules"]["min_notional_usdt"] == "11"
+    assert state["cost_profile_snapshot"]["market_rules"]["amount_step"] == "0.000001"
 
 
 def test_confirmed_paper_entry_is_idempotent(entry_db, monkeypatch):
