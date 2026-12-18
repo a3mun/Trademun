@@ -2088,7 +2088,7 @@ def export_paper_positions_excel(
             numeric(item.get("quantity")),
             numeric(item.get("closed_quantity")),
             numeric(item.get("remaining_quantity")),
-            numeric(item.get("fill_fees_verified")),
+            numeric(item.get("fill_fees_simulated")),
             numeric(item.get("fill_slippage_simulated")),
             (numeric(item.get("paper_fee_rate")) * 100) if numeric(item.get("paper_fee_rate")) is not None else None,
             (numeric(item.get("paper_exit_slippage_rate")) * 100) if numeric(item.get("paper_exit_slippage_rate")) is not None else None,
