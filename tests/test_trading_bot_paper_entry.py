@@ -185,8 +185,9 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_enforced"] is True
     assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_status"] == "user_observed_ui_rule"
     assert state["cost_profile_snapshot"]["market_rules"]["amount_step"] == "0.000001"
-    assert state["cost_profile_snapshot"]["margin_constraints"]["personal_limits_checked"] is True
-    assert state["cost_profile_snapshot"]["margin_constraints"]["market_max_leverage"] == "5"
+    assert state["cost_profile_snapshot"]["margin_constraints"]["personal_limits_checked"] is False
+    assert state["cost_profile_snapshot"]["margin_constraints"]["source"] == "public_market_metadata"
+    assert state["cost_profile_snapshot"]["margin_constraints"]["market_max_leverage"] == "10"
 
 
 def test_confirmed_paper_entry_is_idempotent(entry_db, monkeypatch):
