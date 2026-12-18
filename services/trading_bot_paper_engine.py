@@ -384,5 +384,5 @@ def update_paper_position(
     )
     return PaperUpdate(
         updated, tuple(fills), unrealized, exit_fee_estimate,
-        net_realized, net_equity, exit_slippage_estimate,
+        net_realized, net_equity, exit_slippage_estimate, ambiguous_intrabar,
     )
