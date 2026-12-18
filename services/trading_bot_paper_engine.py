@@ -185,7 +185,7 @@ def open_paper_position(
     fill_price = entry * (ONE + slip_rate if side == "long" else ONE - slip_rate)
     if fill_price <= ZERO:
         raise PaperTradeError("invalid_entry_fill")
-    if margin < ZERO or leverage_d != leverage_d.to_integral_value() or not Decimal("1") <= leverage_d <= Decimal("10"):
+    if margin < ZERO or leverage_d * Decimal("2") != (leverage_d * Decimal("2")).to_integral_value() or not Decimal("1") <= leverage_d <= Decimal("10"):
         raise PaperTradeError("invalid_position_risk_metadata")
     if profile not in {"conservative", "aggressive", "high_leverage"}:
         raise PaperTradeError("invalid_position_risk_profile")
