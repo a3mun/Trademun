@@ -742,3 +742,42 @@ def test_paper_entry_caps_10x_request_to_symbol_and_account_5x(entry_db, monkeyp
     assert result["created"] is True
     assert result["requested_leverage"] == "10"
     assert result["leverage"] == "5"
+
+
+
+def test_paper_entry_caps_configured_leverage_to_public_market_limit_without_account_key(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+    monkeypatch.setattr(
+        entry, "fetch_public_margin_market_catalog",
+        lambda **kwargs: {"markets": [{
+            "symbol": "BTCUSDT",
+            "market_active": True,
+            "public_market_gate_passed": True,
+            "max_leverage": "5",
+            "buy_enabled": True,
+            "sell_enabled": True,
+        }]},
+    )
+    config = _config()
+    config["risk_settings"].update({
+        "risk_profile": "high_leverage",
+        "max_leverage": 10,
+        "risk_acknowledged": True,
+    })
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=config
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=10,
+        idempotency_key="public-market-10x-capped-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert result["requested_leverage"] == "10"
+    assert result["leverage"] == "5"
+    assert result["personal_limits_checked"] is False
