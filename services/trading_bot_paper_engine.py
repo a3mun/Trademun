@@ -568,6 +568,12 @@ def apply_quote_exit_fill(
         executed.add(target_index)
     elif target_index is not None:
         raise PaperTradeError("stop_fill_cannot_have_target_index")
+    elif (
+        minimum_notional is not None
+        and quantity < position.remaining_quantity
+        and price * quantity < minimum_notional
+    ):
+        raise PaperTradeError("quote_stop_partial_below_exchange_minimum")
 
     remaining_before = position.remaining_quantity
     remaining = remaining_before - quantity
