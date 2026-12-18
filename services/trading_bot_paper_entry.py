@@ -369,6 +369,7 @@ def create_confirmed_paper_entry(
                 api_client=api_client,
                 session=public_session,
                 cache_key=f"user:{user_id}" if api_client is not None else "public",
+                force_refresh=api_client is not None,
             )
             market_rules = fetch_public_market_rules(
                 session=public_session,
