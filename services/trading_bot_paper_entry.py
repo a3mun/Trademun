@@ -517,6 +517,16 @@ def create_confirmed_paper_entry(
             "exit_slippage_rate": str(exit_slippage_rate),
             "captured_at": current.isoformat(),
             "source": "confirmed_session_settings",
+            "market_rules": {
+                "source": "/v2/options",
+                "captured_at": current.isoformat(),
+                "min_notional_usdt": str(market_rules.min_notional),
+                "amount_step": str(market_rules.amount_step),
+                "price_step": (
+                    str(market_rules.price_step)
+                    if market_rules.price_step is not None else None
+                ),
+            },
         },
     )
     return {
