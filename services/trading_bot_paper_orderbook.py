@@ -242,6 +242,35 @@ def simulate_depth_fill(
     )
 
 
+def _can_final_tp_settle_remaining(
+    targets: tuple[tuple[Decimal, Decimal], ...],
+    *,
+    index: int,
+    executed_targets: set[int],
+    original_quantity: Decimal,
+    remaining_quantity: Decimal,
+    quantity_step: Any | None,
+    min_notional: Decimal | None,
+) -> bool:
+    """Do not let the last TP bypass precision or executable intermediate legs."""
+    if sum((fraction for _, fraction in targets), ZERO) != Decimal("1"):
+        return False
+    pending = [i for i in range(index) if i not in executed_targets]
+    if not pending:
+        return True
+    if min_notional is None or len(pending) < 2:
+        return False
+    for prior_index in pending:
+        prior_target, prior_fraction = targets[prior_index]
+        prior_quantity = _round_quantity_to_step(
+            min(original_quantity * prior_fraction, remaining_quantity),
+            quantity_step,
+        )
+        if prior_quantity <= ZERO or prior_quantity * prior_target >= min_notional:
+            return False
+    return True
+
+
 def evaluate_nobitex_quote_exit(
     snapshot: PaperOrderBookSnapshot,
     *,
