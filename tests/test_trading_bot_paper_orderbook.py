@@ -207,3 +207,20 @@ def test_partially_triggered_stop_remains_active_after_price_rebounds():
     assert result.reason == "stop_loss"
     assert result.depth_fill.filled_quantity == Decimal(".25")
     assert result.depth_fill.unfilled_quantity == Decimal(".5")
+
+
+def test_latched_stop_takes_priority_over_target_after_market_rebound():
+    book = quote_snapshot(
+        bids=[{"price": 111, "quantity": ".25"}],
+        asks=[{"price": 112, "quantity": "2"}],
+    )
+    result = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity=".75", original_quantity="1",
+        stop_loss="95", take_profits=[("110", "1")],
+        last_trade_price="111", stop_already_triggered=True,
+    )
+    assert result.reason == "stop_loss"
+    assert result.ambiguous is False
+    assert result.depth_fill.filled_quantity == Decimal(".25")
+    assert result.depth_fill.unfilled_quantity == Decimal(".5")
+
