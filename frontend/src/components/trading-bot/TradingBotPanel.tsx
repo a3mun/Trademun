@@ -1421,7 +1421,7 @@ export function TradingBotPanel() {
   const stopPaperBotSafely = async (confirmed = false) => {
     if (!token || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving || paperAutoEntrySaving) return;
     if (!confirmed) {
-      setConfirmation({ title: "توقف امن ربات دمو", description: "ورود خودکار غیرفعال و کلید توقف ورودهای جدید فعال می‌شود. هیچ موقعیت تازه‌ای ثبت نخواهد شد؛ اما سرویس مدیریت موقعیت‌های باز روشن می‌ماند تا حد ضرر و خروج‌ها طبق قواعد ادامه پیدا کنند. این کار موقعیت‌های باز را نمی‌بندد و هیچ سفارش واقعی ارسال نمی‌کند.", confirmLabel: "توقف ورودهای جدید", onConfirm: async () => { setConfirmation(null); await stopPaperBotSafely(true); } });
+      setConfirmation({ title: "توقف امن ورودهای ربات دمو", description: "ورود خودکار غیرفعال و کلید توقف ورودهای جدید فعال می‌شود. هیچ موقعیت تازه‌ای ثبت نخواهد شد؛ اما سرویس مدیریت موقعیت‌های باز روشن می‌ماند تا حد ضرر و خروج‌ها طبق قواعد ادامه پیدا کنند. این کار موقعیت‌های باز را نمی‌بندد و هیچ سفارش واقعی ارسال نمی‌کند.", confirmLabel: "توقف ورودهای جدید", onConfirm: async () => { setConfirmation(null); await stopPaperBotSafely(true); } });
       return;
     }
     setPaperKillSwitchSaving(true);
@@ -2537,7 +2537,7 @@ export function TradingBotPanel() {
               <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-3"><p className="text-[10px] text-slate-400">Worker ورود خودکار</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "فعال" : "خاموش") : "نامشخص"}</p></div>
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
-              <div className="min-w-0"><p className="text-xs font-bold text-white">{paperDailyRisk?.paper_kill_switch_active ? "ورودهای جدید متوقف‌اند" : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است" : "ربات در حالت تأیید دستی است"}</p><p className="mt-1 text-[10px] leading-5 text-slate-400">توقف امن، ورودهای تازه را مسدود می‌کند؛ مدیریت موقعیت‌های باز برای حد ضرر و خروج روشن می‌ماند.</p></div>
+              <div className="min-w-0"><p className="text-xs font-bold text-white">{paperDailyRisk?.paper_kill_switch_active ? "ورودهای جدید متوقف‌اند" : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است" : "ربات در حالت تأیید دستی است"}</p><p className="mt-1 text-[10px] leading-5 text-slate-400">توقف امن، ورودهای تازه را مسدود می‌کند؛ مدیریت موقعیت‌های باز برای حد ضرر و خروج روشن می‌ماند. اسکن تحلیلی ممکن است ادامه داشته باشد.</p></div>
               <Button type="button" variant="destructive" onClick={() => void stopPaperBotSafely()} disabled={!paperSessionActive || paperKillSwitchSaving || paperAutoEntrySaving || (paperDailyRisk?.paper_kill_switch_active === true && paperDailyRisk?.paper_auto_entry_enabled !== true)} className="h-10 shrink-0 px-4 text-xs font-bold">{paperKillSwitchSaving || paperAutoEntrySaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}توقف ربات</Button>
             </div>
             <p className="mt-2 text-[10px] leading-5 text-slate-500">در حالت دمو، تمام ورودها و خروج‌ها فقط در دفتر شبیه‌سازی ثبت می‌شوند و سفارش واقعی ارسال نمی‌شود.</p>
