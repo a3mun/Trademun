@@ -165,6 +165,7 @@ def _finish(bucket: dict[str, Any], min_samples: int) -> dict[str, Any]:
         "expired": bucket["expired"],
         "unclassified": bucket["unclassified"],
         "win_rate_pct": round(wins / decided * 100, 2) if decided else None,
+        "win_rate_scope": "target_or_stop_outcome_not_net_profit",
         # Includes neutral/expired signals in the denominator, matching the all-signals success rate used in Trademun performance review.
         "signal_success_rate_pct": round(wins / signals * 100, 2) if signals else None,
         "resolution_rate_pct": round(decided / signals * 100, 2) if signals else None,
