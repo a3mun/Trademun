@@ -232,16 +232,19 @@ def test_latched_stop_takes_priority_over_target_after_market_rebound():
 
 
 
-def test_rest_orderbook_observation_time_is_captured_before_network_request(monkeypatch):
+def test_rest_orderbook_uses_exchange_timestamp_and_request_latency_counts(monkeypatch):
     import time
     from datetime import datetime, timezone
     from services import trading_bot_paper_orderbook as adapter
+
+    exchange_update = datetime.now(timezone.utc)
 
     def slow_book(*args, **kwargs):
         time.sleep(0.04)
         return {
             "ok": True,
             "source": "nobitex",
+            "last_update": int(exchange_update.timestamp() * 1000),
             "best_bid": "99",
             "best_ask": "101",
             "bids": [{"price": "99", "quantity": "2"}],
@@ -249,10 +252,43 @@ def test_rest_orderbook_observation_time_is_captured_before_network_request(monk
         }
 
     monkeypatch.setattr("core.orderbook.get_orderbook", slow_book)
-    before = datetime.now(timezone.utc)
     snapshot = adapter.fetch_nobitex_paper_orderbook("BTC-USD", depth=10)
     after = datetime.now(timezone.utc)
 
-    assert before <= snapshot.observed_at <= after
+    assert abs((snapshot.observed_at - exchange_update).total_seconds()) < 0.002
     assert (after - snapshot.observed_at).total_seconds() >= 0.03
+
+
+def test_rest_orderbook_fails_closed_without_exchange_timestamp(monkeypatch):
+    from services import trading_bot_paper_orderbook as adapter
+
+    monkeypatch.setattr(
+        "core.orderbook.get_orderbook",
+        lambda *args, **kwargs: {
+            "ok": True, "source": "nobitex",
+            "best_bid": "99", "best_ask": "101",
+            "bids": [{"price": "99", "quantity": "2"}],
+            "asks": [{"price": "101", "quantity": "2"}],
+        },
+    )
+    with pytest.raises(PaperOrderBookError, match="exchange_orderbook_timestamp_missing_or_invalid"):
+        adapter.fetch_nobitex_paper_orderbook("BTC-USD", depth=10)
+
+
+def test_rest_orderbook_fails_closed_on_future_exchange_timestamp(monkeypatch):
+    from datetime import timedelta
+    from services import trading_bot_paper_orderbook as adapter
+
+    future_ms = int((datetime.now(timezone.utc) + timedelta(seconds=10)).timestamp() * 1000)
+    monkeypatch.setattr(
+        "core.orderbook.get_orderbook",
+        lambda *args, **kwargs: {
+            "ok": True, "source": "nobitex", "last_update": future_ms,
+            "best_bid": "99", "best_ask": "101",
+            "bids": [{"price": "99", "quantity": "2"}],
+            "asks": [{"price": "101", "quantity": "2"}],
+        },
+    )
+    with pytest.raises(PaperOrderBookError, match="exchange_orderbook_timestamp_in_future"):
+        adapter.fetch_nobitex_paper_orderbook("BTC-USD", depth=10)
 
