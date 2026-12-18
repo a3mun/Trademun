@@ -156,7 +156,7 @@ class NobitexApiKeyClient:
         key = (str(method).upper(), str(path))
         if "READ" not in self._granted_permissions:
             raise NobitexApiKeyError("read_permission_required")
-        dynamic_position_status = key[0] == "GET" and re.fullmatch(r"/positions/\\d+/status", key[1])
+        dynamic_position_status = key[0] == "GET" and re.fullmatch(r"/positions/\d+/status", key[1])
         if key not in _READ_ALLOWLIST and not dynamic_position_status:
             raise NobitexApiKeyError("endpoint_not_allowed_for_read_access")
         return self._send(key[0], key[1], params=params, body=body)
@@ -164,7 +164,7 @@ class NobitexApiKeyClient:
     def trade(self, method: str, path: str, *, params=None, body=None) -> dict[str, Any]:
         """Send one explicitly allowlisted trade mutation; never retries writes."""
         key = (str(method).upper(), str(path))
-        dynamic_position_close = key[0] == "POST" and re.fullmatch(r"/positions/\\d+/close", key[1])
+        dynamic_position_close = key[0] == "POST" and re.fullmatch(r"/positions/\d+/close", key[1])
         if "TRADE" not in self._granted_permissions:
             raise NobitexApiKeyError("trade_permission_required")
         if key not in _TRADE_ALLOWLIST and not dynamic_position_close:
