@@ -254,6 +254,7 @@ def evaluate_nobitex_quote_exit(
     last_trade_price: Any,
     stop_already_triggered: bool = False,
     quantity_step: Any | None = None,
+    min_notional: Any | None = None,
 ) -> PaperQuoteExit:
     """Evaluate one fresh quote against executable depth without inventing fills.
 
@@ -271,6 +272,7 @@ def evaluate_nobitex_quote_exit(
         raise PaperOrderBookError("remaining_quantity_exceeds_original")
     stop = _decimal(stop_loss, "stop_loss", positive=True)
     trade = _decimal(last_trade_price, "last_trade_price", positive=True)
+    minimum = _decimal(min_notional, "min_notional", positive=True) if min_notional is not None else None
     targets = tuple(
         (_decimal(price, "take_profit_price", positive=True),
          _decimal(fraction, "take_profit_fraction", positive=True))
@@ -313,13 +315,24 @@ def evaluate_nobitex_quote_exit(
         planned = min(original * fraction, remaining)
         # The final TP leg absorbs any sub-step residual left by earlier
         # rounded partial targets, so a fully allocated ladder does not strand dust.
-        if remaining_fraction == fraction and sum((part for _, part in targets), ZERO) == Decimal("1"):
+        final_settlement = (
+            remaining_fraction == fraction
+            and sum((part for _, part in targets), ZERO) == Decimal("1")
+        )
+        if final_settlement:
             planned = remaining
         planned = _round_quantity_to_step(planned, quantity_step)
         if planned <= ZERO:
             return PaperQuoteExit(
                 None, index, None, blocked=True,
                 blocked_reason="target_quantity_below_amount_precision",
+            )
+        # Nobitex permits a below-minimum amount only for final position
+        # settlement; intermediate partial settlements must meet min notional.
+        if minimum is not None and not final_settlement and planned * target < minimum:
+            return PaperQuoteExit(
+                None, index, None, blocked=True,
+                blocked_reason="target_quantity_below_exchange_minimum",
             )
         depth = simulate_depth_fill(
             snapshot, side=exit_side, quantity=planned, limit_price=target,
