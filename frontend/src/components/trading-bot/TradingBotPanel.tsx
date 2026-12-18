@@ -917,7 +917,7 @@ export function TradingBotPanel() {
   }, [activeBotView, reportsSubtab, guideSubtab]);
 
   useEffect(() => {
-    setReportsSubtab(activeAccountMode);
+    setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main");
     setGuideSubtab(activeAccountMode === "paper" ? "demo" : "main");
   }, [activeAccountMode]);
 
@@ -998,6 +998,8 @@ export function TradingBotPanel() {
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [walletLoading, setWalletLoading] = useState(false);
+  const walletRequestInFlight = useRef(false);
+  const positionsRequestInFlight = useRef(false);
   const [marketLoading, setMarketLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -1217,7 +1219,8 @@ export function TradingBotPanel() {
   };
 
   const loadWallets = useCallback(async () => {
-    if (!token) return;
+    if (!token || walletRequestInFlight.current) return;
+    walletRequestInFlight.current = true;
     setWalletLoading(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/account/wallets`, {
@@ -1233,12 +1236,14 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(networkAwareError(err, "دریافت موجودی کیف‌پول‌ها انجام نشد."));
     } finally {
+      walletRequestInFlight.current = false;
       setWalletLoading(false);
     }
   }, [token, authHeaders]);
 
   const loadPositions = useCallback(async () => {
-    if (!token) return;
+    if (!token || positionsRequestInFlight.current) return;
+    positionsRequestInFlight.current = true;
     try {
       const response = await fetch(`${API_URL}/trading-bot/account/positions`, { headers: authHeaders, cache: "no-store" });
       const payload = await response.json().catch(() => ({}));
@@ -1251,6 +1256,8 @@ export function TradingBotPanel() {
     } catch (err) {
       setPositionsLoadError(true);
       setError(networkAwareError(err, "دریافت موقعیت‌های باز انجام نشد."));
+    } finally {
+      positionsRequestInFlight.current = false;
     }
   }, [token, authHeaders]);
 
@@ -2157,7 +2164,7 @@ export function TradingBotPanel() {
       || (activeAccountMode === "main" && ["dashboard", "main"].includes(activeBotView));
     if (!connection?.connected || !needsWalletSnapshot) return;
     const refreshAccountSnapshot = () => {
-      if (document.visibilityState !== "visible" || walletLoading) return;
+      if (document.visibilityState !== "visible" || walletRequestInFlight.current) return;
       void loadWallets();
       if (activeAccountMode === "main") void loadPositions();
     };
@@ -2168,7 +2175,7 @@ export function TradingBotPanel() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshAccountSnapshot);
     };
-  }, [connection?.connected, activeAccountMode, activeBotView, walletLoading, loadWallets, loadPositions]);
+  }, [connection?.connected, activeAccountMode, activeBotView, loadWallets, loadPositions]);
 
   useEffect(() => {
     if (!paperSessionId || paperSession?.status !== "active" || activeBotView !== "trading") return;
@@ -2394,14 +2401,14 @@ export function TradingBotPanel() {
         },
         {
           label: "موقعیت‌های در سود",
-          value: positionsLoaded && !positionsLoadError && mainPositionPnlRows.length ? String(mainProfitablePositionCount) : "—",
+          value: positionsLoaded && !positionsLoadError && (mainPositionPnlRows.length > 0 || sortedMainPositions.length === 0) ? String(mainProfitablePositionCount) : "—",
           note: mainPnlCoverageNote,
           tone: "text-emerald-300",
           unit: "",
         },
         {
           label: "موقعیت‌های در زیان",
-          value: positionsLoaded && !positionsLoadError && mainPositionPnlRows.length ? String(mainLosingPositionCount) : "—",
+          value: positionsLoaded && !positionsLoadError && (mainPositionPnlRows.length > 0 || sortedMainPositions.length === 0) ? String(mainLosingPositionCount) : "—",
           note: mainPnlCoverageNote,
           tone: "text-rose-300",
           unit: "",
@@ -2486,7 +2493,7 @@ export function TradingBotPanel() {
         ] as const).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => { if (tab.id === "reports") setReportsSubtab(activeAccountMode); setActiveBotView(tab.id); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => { if (tab.id === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(tab.id); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
               <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
