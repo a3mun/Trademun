@@ -2171,8 +2171,8 @@ export function TradingBotPanel() {
   }, [paperSessionId, paperSession?.status, activeAccountMode, activeBotView, loadPaperSession]);
 
   useEffect(() => {
-    const needsWalletSnapshot = activeBotView === "settings"
-      || (activeAccountMode === "main" && ["dashboard", "main"].includes(activeBotView));
+    const needsWalletSnapshot = activeBotView === "settings" || activeBotView === "dashboard"
+      || (activeAccountMode === "main" && activeBotView === "main");
     if (!connection?.connected || !needsWalletSnapshot) return;
     const refreshAccountSnapshot = () => {
       if (document.visibilityState !== "visible" || walletRequestInFlight.current) return;
@@ -2602,7 +2602,13 @@ export function TradingBotPanel() {
                 <h3 className="text-sm font-bold text-white">وضعیت و کنترل ربات</h3>
                 <p className="mt-1 text-[11px] text-slate-400">وضعیت جاری حساب فعال و دسترسی‌های اجرایی</p>
               </div>
-              <button type="button" onClick={() => setActiveBotView("settings")} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات ربات</button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#0b1822] p-1" role="group" aria-label="انتخاب حالت حساب">
+                  <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-8 rounded-md px-3 text-[10px] font-bold transition-colors ${activeAccountMode === "paper" ? "bg-sky-400/15 text-sky-200" : "text-slate-400 hover:text-white"}`}>دمو</button>
+                  <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-8 rounded-md px-3 text-[10px] font-bold transition-colors ${activeAccountMode === "main" ? "bg-amber-400/15 text-amber-200" : "text-slate-400 hover:text-white"}`}>اصلی</button>
+                </div>
+                <button type="button" onClick={() => setActiveBotView("settings")} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات</button>
+              </div>
             </div>
             {activeAccountMode === "paper" ? (
               <>
@@ -2623,6 +2629,27 @@ export function TradingBotPanel() {
                 <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${connection?.connected ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{connection?.connected ? "اتصال برقرار" : "اتصال برقرار نیست"}</span>
               </div>
             )}
+          <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 className="text-sm font-bold text-white">کیف‌پول نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موجودی اسپات، تعهدی و مجموع کل به تومان و USDT{walletSnapshotAt ? ` · آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}</p></div>
+              <button type="button" onClick={() => { void loadWallets(); if (activeAccountMode === "main") void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button>
+            </div>
+            {connection?.connected && walletTotals ? <div className="mt-3 grid grid-cols-3 gap-2">
+              {([
+                {key:"spot",label:"کیف‌پول اسپات",toman:walletTotals.spot,usdt:walletTotalsUsdt?.spot_usdt,activeToman:walletTotals.spot_active,activeUsdt:walletTotalsUsdt?.spot_active_usdt,blockedToman:walletTotals.spot_blocked,blockedUsdt:walletTotalsUsdt?.spot_blocked_usdt,complete:walletTotals.spot_usdt_valuation_complete},
+                {key:"margin",label:"کیف‌پول تعهدی",toman:walletTotals.margin,usdt:walletTotalsUsdt?.margin_usdt,activeToman:walletTotals.margin_active,activeUsdt:walletTotalsUsdt?.margin_active_usdt,blockedToman:walletTotals.margin_blocked,blockedUsdt:walletTotalsUsdt?.margin_blocked_usdt,complete:walletTotals.margin_usdt_valuation_complete},
+                {key:"total",label:"جمع کل دو کیف‌پول",toman:walletTotals.total,usdt:walletTotalsUsdt?.total_usdt,activeToman:walletTotals.total_active,activeUsdt:walletTotalsUsdt?.total_active_usdt,blockedToman:walletTotals.total_blocked,blockedUsdt:walletTotalsUsdt?.total_blocked_usdt,complete:walletTotals.valuation_complete},
+              ]).map((wallet) => <div key={wallet.key} className="min-w-0 rounded-xl border border-[#d6ad60]/15 bg-[#0b1620] p-2 sm:p-3">
+                <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between"><h4 className="min-w-0 break-words text-[10px] font-bold text-white sm:text-xs">{wallet.label}</h4>{wallet.complete === "false" ? <span className="whitespace-nowrap text-[8px] text-amber-200 sm:text-[9px]">ارزش‌گذاری ناقص</span> : <span className="whitespace-nowrap text-[8px] text-emerald-300 sm:text-[9px]">به‌روز</span>}</div>
+                <div className="mt-2 space-y-2">
+                  {([{label:"موجودی فعال",toman:wallet.activeToman,usdt:wallet.activeUsdt},{label:"موجودی مسدود",toman:wallet.blockedToman,usdt:wallet.blockedUsdt},{label:"مجموع",toman:wallet.toman,usdt:wallet.usdt}]).map((row) => <div key={row.label} className="flex min-w-0 flex-col items-start gap-0.5 border-b border-white/[0.05] pb-1.5 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                    <span className="text-[10px] text-slate-400">{row.label}</span>
+                    <div className="text-left"><p className="font-mono tabular-nums text-white text-[10px] font-bold sm:text-xs" dir="ltr">{row.usdt == null ? "—" : displayAmount(String(row.usdt),3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className="font-mono tabular-nums text-[9px] text-slate-400 sm:text-[10px]" dir="ltr">{row.toman == null ? "—" : displayAmount(String(row.toman),0)} <span>تومان</span></p></div>
+                  </div>)}
+                </div>
+              </div>)}
+            </div> : <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">{connection?.connected ? "در انتظار دریافت اطلاعات کیف‌پول…" : "برای مشاهده موجودی، اتصال نوبیتکس را برقرار کنید."}</p>}
+            {connection?.connected && walletTotalsUsdt?.usdt_valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">قیمت لحظه‌ای بعضی دارایی‌ها دریافت نشد؛ ارزش کل فقط جمع دارایی‌های قیمت‌گذاری‌شده است.</p> : null}
           </section>
 
           {activeAccountMode === "paper" ? (
@@ -2643,21 +2670,6 @@ export function TradingBotPanel() {
             </section>
           ) : (
             <>
-              <section data-bot-section="wallet-details" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">کیف‌پول تعهدی نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">فقط موجودی مرتبط با معاملات تعهدی نمایش داده می‌شود{walletSnapshotAt ? ` · آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}</p></div><button type="button" onClick={() => { void loadWallets(); void loadPositions(); }} disabled={walletLoading || !connection?.connected} className="rounded-lg border border-[#d6ad60]/20 bg-[#d6ad60]/[0.08] px-3 py-2 text-xs font-semibold text-[#e2c17e] disabled:opacity-40">{walletLoading ? "در حال دریافت…" : "به‌روزرسانی"}</button></div>
-                {connection?.connected && walletTotals ? (
-                  <div className="mt-3 grid grid-cols-3 gap-2">
-                    {[
-                      { label: "موجودی فعال", usdt: walletTotalsUsdt?.margin_active_usdt, toman: walletTotals.margin_active },
-                      { label: "موجودی مسدود", usdt: walletTotalsUsdt?.margin_blocked_usdt, toman: walletTotals.margin_blocked },
-                      { label: "مجموع تعهدی", usdt: walletTotalsUsdt?.margin_usdt, toman: walletTotals.margin },
-                    ].map((item) => (
-                      <div key={item.label} className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">{item.label}</p><p className="mt-1 truncate font-mono text-sm font-bold text-white" dir="ltr">{item.usdt == null ? "—" : displayAmount(String(item.usdt), 3)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p><p className="mt-1 truncate font-mono text-[10px] text-slate-500" dir="ltr">{item.toman == null ? "—" : displayAmount(String(item.toman), 0)} تومان</p></div>
-                    ))}
-                  </div>
-                ) : <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">{connection?.connected ? "در انتظار دریافت اطلاعات کیف‌پول…" : "برای مشاهده موجودی، اتصال نوبیتکس را برقرار کنید."}</p>}
-                {connection?.connected && walletTotalsUsdt?.margin_usdt_valuation_complete === "false" ? <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] p-2 text-[10px] leading-5 text-amber-200">ارزش‌گذاری USDT کیف‌پول تعهدی کامل نیست؛ جمع دارایی‌های قیمت‌گذاری‌نشده در این عدد لحاظ نشده است.</p> : null}
-              </section>
               <section data-bot-section="dashboard-positions" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">موقعیت‌های باز حساب نوبیتکس</h3><p className="mt-1 text-[10px] text-slate-400">موقعیت‌های خارجی حساب؛ در آمار عملکرد ربات محاسبه نمی‌شوند.</p></div><button type="button" onClick={() => setActiveBotView("main")} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-semibold text-slate-300">جزئیات حساب</button></div>
                 {positionsLoadError ? <p className="mt-3 rounded-lg border border-rose-400/15 bg-rose-400/[0.04] p-3 text-xs text-rose-200">دریافت موقعیت‌ها ناموفق بود؛ دوباره تلاش کنید.</p> : !positionsLoaded ? <p className="mt-3 rounded-lg bg-[#0b1822] p-3 text-xs text-slate-400">در حال دریافت موقعیت‌ها…</p> : sortedMainPositions.length ? (
