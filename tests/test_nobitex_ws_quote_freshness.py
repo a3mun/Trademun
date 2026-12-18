@@ -246,3 +246,27 @@ def test_new_book_publication_does_not_refresh_an_older_last_trade():
         quote = data_service.fetch_quote(ticker, "nobitex")
     assert quote == rest_quote
     rest.assert_called_once_with(ticker, "nobitex")
+
+
+def test_fresh_orderbook_does_not_make_old_last_trade_look_fresh():
+    now = datetime.now(timezone.utc)
+    stale_price_time = now - timedelta(seconds=10)
+    snapshot = {
+        "price": 100.5,
+        "observed_at": now.isoformat(),
+        "timestamp_source": "exchange_last_update",
+        "price_observed_at": stale_price_time.isoformat(),
+        "price_timestamp_source": "exchange_last_update",
+        "book_observed_at": now.isoformat(),
+        "book_timestamp_source": "exchange_last_update",
+        "best_bid": 100.4,
+        "best_ask": 100.6,
+    }
+    rest_quote = {"ticker": "BTC-USD", "price": 101.0, "source": "nobitex"}
+    with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
+        "core.nobitex_ws.get_nobitex_stats", return_value={}
+    ), patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
+        quote = data_service.fetch_quote("BTC-USD", "nobitex")
+
+    assert quote == rest_quote
+    rest.assert_called_once_with("BTC-USD", "nobitex")
