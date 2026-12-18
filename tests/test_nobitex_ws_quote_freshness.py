@@ -416,7 +416,7 @@ def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
     import asyncio
     from core import nobitex_ws
 
-    nobitex_ws.set_nobitex_ws_symbols(["SOL-USD"])
+    nobitex_ws.set_nobitex_ws_symbols(["AVAX-USD"])
     clients = []
 
     class FakeSubscription:
