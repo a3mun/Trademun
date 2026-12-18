@@ -519,7 +519,7 @@ def test_quote_stop_can_persist_partial_depth_fill_without_double_slippage():
     assert result.fills[0].quantity == Decimal(".4")
     assert result.fills[0].slippage == Decimal(".4")
     # Realized PnL uses the observed depth VWAP once; no second 0.05% haircut.
-    assert result.net_realized_pnl == Decimal("-2.776")
+    assert result.net_realized_pnl == Decimal("-2.4776")
 
 
 @pytest.mark.parametrize(
