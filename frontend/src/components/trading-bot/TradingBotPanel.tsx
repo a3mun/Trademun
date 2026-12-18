@@ -269,6 +269,7 @@ type PaperReport = {
   current_equity: string | null;
   unrealized_pnl: string | null;
   net_open_equity_pnl: string | null;
+  open_equity_contribution: string | null;
   account_values_complete: boolean;
   expectancy_per_closed_trade: string | null;
   profit_factor: string | null;
