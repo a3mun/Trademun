@@ -1724,28 +1724,66 @@ def get_paper_positions(
         position_fills = fills_by_position.get(row.id, [])
         closed_quantity = Decimal("0")
         exit_notional = Decimal("0")
+        entry_quantity = Decimal("0")
+        entry_notional = Decimal("0")
         entry_fee = Decimal("0")
-        total_verified_fill_fees = Decimal("0")
+        simulated_fill_fees = Decimal("0")
         total_simulated_fill_slippage = Decimal("0")
+        fill_data_complete = True
         for fill in position_fills:
             try:
                 fill_price = Decimal(str(fill.price))
                 fill_quantity = Decimal(str(fill.quantity))
                 fill_fee = Decimal(str(fill.fee))
-                if all(value.is_finite() for value in (fill_price, fill_quantity, fill_fee)):
-                    total_verified_fill_fees += fill_fee
-                    fill_slippage = Decimal(str(fill.slippage))
-                    if fill_slippage.is_finite() and fill_slippage >= 0:
-                        total_simulated_fill_slippage += fill_slippage
-                    if fill.reason == "entry":
-                        entry_fee += fill_fee
-                    elif fill_quantity > 0:
-                        closed_quantity += fill_quantity
-                        exit_notional += fill_price * fill_quantity
+                fill_slippage = Decimal(str(fill.slippage))
+                if (
+                    not all(value.is_finite() for value in (fill_price, fill_quantity, fill_fee, fill_slippage))
+                    or fill_price <= 0 or fill_quantity <= 0 or fill_fee < 0 or fill_slippage < 0
+                ):
+                    fill_data_complete = False
+                    continue
+                simulated_fill_fees += fill_fee
+                total_simulated_fill_slippage += fill_slippage
+                if fill.reason == "entry":
+                    entry_quantity += fill_quantity
+                    entry_notional += fill_price * fill_quantity
+                    entry_fee += fill_fee
+                else:
+                    closed_quantity += fill_quantity
+                    exit_notional += fill_price * fill_quantity
             except (InvalidOperation, TypeError, ValueError):
+                fill_data_complete = False
                 continue
-        average_exit_price = (
-            exit_notional / closed_quantity if closed_quantity > 0 else None
+        average_entry_fill_price = entry_notional / entry_quantity if entry_quantity > 0 else None
+        average_exit_price = exit_notional / closed_quantity if closed_quantity > 0 else None
+        direction = Decimal("1") if row.side == "long" else Decimal("-1")
+        # Fill prices already contain simulated adverse slippage. Never subtract
+        # fill.slippage again from PnL; doing so would double-count execution impact.
+        gross_pnl_from_fills = (
+            sum(
+                (
+                    (Decimal(str(fill.price)) - average_entry_fill_price)
+                    * Decimal(str(fill.quantity)) * direction
+                    for fill in position_fills
+                    if fill.reason != "entry"
+                ),
+                Decimal("0"),
+            )
+            if average_entry_fill_price is not None and fill_data_complete else None
+        )
+        recomputed_net_pnl = (
+            gross_pnl_from_fills - simulated_fill_fees
+            if gross_pnl_from_fills is not None and fill_data_complete else None
+        )
+        stored_realized = Decimal(str(row.realized_pnl))
+        reconciliation_delta = (
+            recomputed_net_pnl - stored_realized
+            if recomputed_net_pnl is not None and stored_realized.is_finite() else None
+        )
+        reconciliation_status = (
+            "insufficient_fill_data" if recomputed_net_pnl is None
+            else "matched" if abs(reconciliation_delta) <= Decimal("0.00000001")
+            else "mismatch"
         )
         exit_reasons = [fill.reason for fill in position_fills if fill.reason != "entry"]
         close_reason = exit_reasons[-1] if row.status == "closed" and exit_reasons else None
@@ -1783,9 +1821,17 @@ def get_paper_positions(
             "entry_price": str(state.get("entry_price")) if state.get("entry_price") is not None else None,
             "exit_price": format(average_exit_price, "f") if average_exit_price is not None else None,
             "closed_quantity": format(closed_quantity, "f"),
-            "entry_fee_verified": format(entry_fee, "f"),
-            "fill_fees_verified": format(total_verified_fill_fees, "f"),
+            "entry_fee_simulated": format(entry_fee, "f"),
+            "fill_fees_simulated": format(simulated_fill_fees, "f"),
             "fill_slippage_simulated": format(total_simulated_fill_slippage, "f"),
+            "gross_pnl_recomputed_from_fills": format(gross_pnl_from_fills, "f") if gross_pnl_from_fills is not None else None,
+            "net_pnl_recomputed_from_fills_excluding_renewal": format(recomputed_net_pnl, "f") if recomputed_net_pnl is not None else None,
+            "reconciliation_delta_vs_stored_realized_pnl": format(reconciliation_delta, "f") if reconciliation_delta is not None else None,
+            "reconciliation_status": reconciliation_status,
+            "fill_data_complete": fill_data_complete,
+            # Backward-compatible aliases; values are simulated, never exchange-verified.
+            "entry_fee_verified": format(entry_fee, "f"),
+            "fill_fees_verified": format(simulated_fill_fees, "f"),
             "fill_count": len(position_fills),
             "entry_mode": entry_modes.get(row.id),
             "close_reason": close_reason,
