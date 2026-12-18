@@ -344,3 +344,27 @@ def test_quote_tp_blocks_when_fraction_is_below_amount_step():
     assert result.blocked is True
     assert result.blocked_reason == "target_quantity_below_amount_precision"
     assert result.depth_fill is None
+
+
+def test_margin_partial_tp_respects_minimum_but_final_settlement_is_exempt():
+    book = quote_snapshot(
+        bids=[{"price": "111", "quantity": "2"}],
+        asks=[{"price": "112", "quantity": "2"}],
+    )
+    partial = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity=".1", original_quantity=".1",
+        stop_loss="90", take_profits=[("105", ".5"), ("110", ".5")],
+        last_trade_price="111", quantity_step=".0000000001", min_notional="11",
+    )
+    assert partial.blocked is True
+    assert partial.blocked_reason == "target_quantity_below_exchange_minimum"
+    assert partial.depth_fill is None
+
+    final = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity=".05", original_quantity=".1",
+        stop_loss="90", take_profits=[("105", ".5"), ("110", ".5")],
+        executed_take_profits=(0,), last_trade_price="111",
+        quantity_step=".0000000001", min_notional="11",
+    )
+    assert final.reason == "take_profit"
+    assert final.depth_fill.requested_quantity == Decimal(".05")
