@@ -24,12 +24,13 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 - The feed now supports dynamically subscribing to order-book and trade channels for active paper positions, rather than relying only on the small static site-price symbol list.
 - The scheduler publishes a union of active symbols across its selected users/sessions; it does not overwrite one user's symbols with another user's list.
 - Dynamic subscription is bounded to 200 symbols (400 channels); together with the existing static subscriptions this remains below the 450-channel safety ceiling used in the reviewed public client design.
-- Runtime subscription is reconciled every 2 seconds and reconnects rebuild the static plus current dynamic subscription set. Dynamic channels are currently additive during a single connection; long-lived churn/unsubscribe behaviour remains a follow-up to validate.
+- Runtime subscription is reconciled every 2 seconds; closed-market channels are unsubscribed and removed from the SDK registry, preventing symbol churn from exhausting the channel budget. Reconnects rebuild the static plus current dynamic subscription set.
 - The quote manager is scheduled every 2 seconds and only manages existing paper positions. It does not open positions or submit exchange orders.
 
 ### Paper execution and accounting
 
 - Entry simulation walks the opposing side of the order book and uses depth-weighted VWAP.
+- REST entry-book observation time is captured before the network request, not after the response, so request latency counts against the freshness limit.
 - Quote exits use Bid for LONG and Ask for SHORT, with depth walking and target-price constraints.
 - Take-profit fills require the complete planned target quantity at target-or-better. Partial stop fills are persisted and the stop obligation remains latched across rebounds and restarts.
 - If stop and target conditions are simultaneously ambiguous, no speculative fill is recorded.
@@ -69,7 +70,7 @@ These repositories were reviewed as references, not dependencies to import whole
 
 - New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, and dynamic symbol mapping/runtime subscription.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- The corrected test and subsequent dynamic-subscription changes are being revalidated in run `50280487758`; its status must be checked before declaring this work green.
+- The corrected test and subsequent dynamic-subscription/REST timestamp changes are in newer queued runs (latest observed run: `50280857085`). Do not describe the latest changes as CI-passing until all relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
