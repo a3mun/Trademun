@@ -387,6 +387,7 @@ def process_open_paper_positions(
                         candle_high=candle.high,
                         candle_low=candle.low,
                         mark_price=candle.close,
+                        candle_open=candle.open,
                         fee_rate=position_fee_rate,
                         exit_slippage_rate=position_exit_slippage,
                         renewal_fee=renewal_fee,
