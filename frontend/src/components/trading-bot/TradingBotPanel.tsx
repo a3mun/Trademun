@@ -908,14 +908,13 @@ function displayPnl(value: string | null | undefined, maxFractionDigits = 3): st
 
 export function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
-  const [settingsSubtab, setSettingsSubtab] = useState<"general" | "demo" | "main">("general");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
   const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [activeBotView, settingsSubtab, reportsSubtab, guideSubtab]);
+  }, [activeBotView, reportsSubtab, guideSubtab]);
 
   const [connection, setConnection] = useState<Connection | null>(null);
   const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
@@ -2394,7 +2393,7 @@ export function TradingBotPanel() {
   })();
 
   return (
-    <section id="bot-center-panel" data-trading-bot="true" data-bot-view={activeBotView} data-bot-settings-tab={settingsSubtab} data-bot-reports-tab={reportsSubtab} data-bot-guide-tab={guideSubtab} data-bot-account-mode={activeAccountMode} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
+    <section id="bot-center-panel" data-trading-bot="true" data-bot-view={activeBotView} data-bot-settings-tab={activeAccountMode === "paper" ? "demo" : "main"} data-bot-reports-tab={reportsSubtab} data-bot-guide-tab={guideSubtab} data-bot-account-mode={activeAccountMode} className="tm-bot-shell space-y-4 sm:space-y-5" dir="rtl">
       <div className="relative overflow-hidden rounded-2xl border border-[#d6ad60]/15 bg-[#07131c] p-3 sm:p-4">
         <div className="pointer-events-none absolute -left-12 -top-16 h-44 w-44 rounded-full border border-[#d6ad60]/10" />
         <div className="relative flex items-start gap-3">
@@ -2699,7 +2698,6 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="events"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="opportunities"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="report"],
-        [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="market-check"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="setup-guide"],
         [data-trading-bot="true"][data-bot-view="settings"] [data-bot-section="session-setup"] { display: none !important; }
 
