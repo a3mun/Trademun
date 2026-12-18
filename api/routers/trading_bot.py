@@ -32,6 +32,10 @@ from services.nobitex_margin_market_catalog import (
     fetch_public_margin_market_catalog,
     validate_margin_leverage,
 )
+from services.nobitex_market_rules import (
+    NobitexMarketRulesError,
+    fetch_public_market_rules,
+)
 from services.nobitex_wallet_valuation import value_wallet_snapshot
 from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
 from services.trading_bot_main_settings import (
@@ -3286,6 +3290,33 @@ def preview_paper_position_size(
             entry_slippage_rate=slippage_rate,
             exit_slippage_rate=slippage_rate,
         )
+        if body.market_symbol:
+            try:
+                with requests.Session() as public_session:
+                    market_rules = fetch_public_market_rules(
+                        session=public_session, symbol=body.market_symbol
+                    )
+                preview_notional = Decimal(str(preview["notional_usdt"]))
+                minimum_notional = market_rules.min_notional
+                preview = {
+                    **preview,
+                    "market_rules_checked": True,
+                    "market_rules_source": "/v2/options",
+                    "min_order_notional_usdt": str(minimum_notional),
+                    "order_minimum_passed": preview_notional >= minimum_notional,
+                    "minimum_shortfall_usdt": str(
+                        max(Decimal("0"), minimum_notional - preview_notional)
+                    ),
+                }
+            except NobitexMarketRulesError:
+                preview = {
+                    **preview,
+                    "market_rules_checked": False,
+                    "market_rules_source": None,
+                    "min_order_notional_usdt": None,
+                    "order_minimum_passed": None,
+                    "minimum_shortfall_usdt": None,
+                }
     except PaperRiskError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
