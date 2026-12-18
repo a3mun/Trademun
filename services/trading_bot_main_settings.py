@@ -69,7 +69,14 @@ def normalize_main_trading_settings(
     max_positions = payload.get("max_concurrent_positions", 2)
     max_daily_entries = payload.get("max_daily_trades", 5)
     max_leverage = payload.get("max_leverage", 3)
-    risk_profile = str(payload.get("risk_profile", "conservative")).strip().lower()
+    requested_risk_profile = payload.get("risk_profile")
+    risk_profile = (
+        str(requested_risk_profile).strip().lower()
+        if requested_risk_profile is not None
+        else "high_leverage" if isinstance(max_leverage, int) and not isinstance(max_leverage, bool) and max_leverage >= 6
+        else "aggressive" if isinstance(max_leverage, int) and not isinstance(max_leverage, bool) and max_leverage >= 4
+        else "conservative"
+    )
     risk_acknowledged = payload.get("risk_acknowledged", False)
     if any(isinstance(v, bool) or not isinstance(v, int) for v in (max_positions, max_daily_entries, max_leverage)):
         raise MainTradingSettingsError("main_integer_limits_required")
