@@ -1,6 +1,7 @@
 from decimal import Decimal
 import json
 from sqlmodel import select
+import pytest
 
 from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingBotPaperEvent, TradingBotPaperFill, User
 from services.trading_bot_paper_persistence import create_paper_session
