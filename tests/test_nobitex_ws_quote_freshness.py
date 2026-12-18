@@ -148,3 +148,16 @@ def test_nobitex_ws_uses_exchange_last_update_not_receipt_time():
     observed_at = datetime.fromisoformat(snapshot["observed_at"])
     assert abs((observed_at - exchange_time).total_seconds()) < 0.01
     assert snapshot["timestamp_source"] == "exchange_last_update"
+
+
+def test_nobitex_quote_rejects_receipt_time_without_exchange_timestamp():
+    now = datetime.now(timezone.utc)
+    snapshot = {"price": 100.5, "observed_at": now.isoformat(), "timestamp_source": "received_at"}
+    rest_quote = {"ticker": "BTC-USD", "price": 101.0, "source": "nobitex"}
+    with patch("core.nobitex_ws.get_nobitex_price_snapshot", return_value=snapshot), patch(
+        "core.nobitex_ws.get_nobitex_stats", return_value={}
+    ), patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
+        quote = data_service.fetch_quote("BTC-USD", "nobitex")
+
+    assert quote == rest_quote
+    rest.assert_called_once_with("BTC-USD", "nobitex")
