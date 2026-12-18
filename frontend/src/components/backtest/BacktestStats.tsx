@@ -261,7 +261,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
       {stats && (
         <div className="grid grid-cols-5 gap-1 text-center">
           <SummaryCard label="کل" value={(stats.total || 0) + (stats.pending || 0)} color="text-foreground" bg="bg-muted/10 border-border/40" />
-          <SummaryCard label="برد (TP)" value={stats.tp_hits} color="text-emerald-400/80" bg="bg-emerald-500/5 border-emerald-500/15" />
+          <SummaryCard label="هدف (TP)" value={stats.tp_hits} color="text-emerald-400/80" bg="bg-emerald-500/5 border-emerald-500/15" />
           <SummaryCard label="باخت (SL)" value={stats.sl_hits} color="text-rose-400/80" bg="bg-rose-500/5 border-rose-500/15" />
           <SummaryCard label="در انتظار" value={stats.pending || 0} color="text-yellow-500" bg="bg-yellow-500/5 border-yellow-500/20" />
           <SummaryCard label="تایم‌اوت" value={stats.expired} color="text-blue-400" bg="bg-blue-500/5 border-blue-500/20" />
@@ -271,9 +271,9 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
       {stats && closedCount > 0 && (
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-2.5 text-center">
-            <p className="mb-1 text-[10px] text-muted-foreground">✅ نرخ برد (TP)</p>
+            <p className="mb-1 text-[10px] text-muted-foreground">✅ نرخ رسیدن به هدف (TP)</p>
             <div className="flex items-center justify-center gap-2">
-              <DonutChart value={stats.win_rate} color="#72ad8c" label="برد" />
+              <DonutChart value={stats.win_rate} color="#72ad8c" label="هدف" />
               <div className="space-y-1 text-right text-[10px]">
                 <div className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-emerald-400/80" />
@@ -349,11 +349,11 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           </div>
 
           <div className="rounded-lg border border-border/40 bg-muted/10 p-2.5">
-            <p className="mb-1 text-[10px] font-medium text-foreground">بازده ثبت‌شده در خروج‌های تایم‌اوت</p>
+            <p className="mb-1 text-[10px] font-medium text-foreground">تغییر قیمت در خروج‌های تایم‌اوت</p>
             <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-3">
-              <div><span className="text-muted-foreground">میانگین PnL:</span> <b className={`num ${analytics.timeoutMean !== null && analytics.timeoutMean >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{analytics.timeoutMean === null ? "—" : `${analytics.timeoutMean.toFixed(3)}٪`}</b></div>
-              <div><span className="text-muted-foreground">میانه PnL:</span> <b className={`num ${analytics.timeoutMedian !== null && analytics.timeoutMedian >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{analytics.timeoutMedian === null ? "—" : `${analytics.timeoutMedian.toFixed(3)}٪`}</b></div>
-              <div><span className="text-muted-foreground">نمونه PnL:</span> <b className="num">{analytics.timeoutPnlCount}</b></div>
+              <div><span className="text-muted-foreground">میانگین تغییر قیمت:</span> <b className={`num ${analytics.timeoutMean !== null && analytics.timeoutMean >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{analytics.timeoutMean === null ? "—" : `${analytics.timeoutMean.toFixed(3)}٪`}</b></div>
+              <div><span className="text-muted-foreground">میانه تغییر قیمت:</span> <b className={`num ${analytics.timeoutMedian !== null && analytics.timeoutMedian >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{analytics.timeoutMedian === null ? "—" : `${analytics.timeoutMedian.toFixed(3)}٪`}</b></div>
+              <div><span className="text-muted-foreground">تعداد نمونه:</span> <b className="num">{analytics.timeoutPnlCount}</b></div>
             </div>
             <p className="mt-1 text-[8px] leading-relaxed text-muted-foreground">این PnL فقط برای رکوردهای تایم‌اوتی است که مقدار expired_pnl_pct دارند؛ از آن نمی‌توان امید ریاضی کل معاملات را نتیجه گرفت.</p>
           </div>
@@ -392,7 +392,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
               </div>
             ))}
           </div>
-          <p className="text-[8px] leading-relaxed text-muted-foreground">تعریف‌ها: موفقیت جهت = (TP/TP1 + تایم‌اوت با جهت درست) ÷ نتایج جهت‌دار قطعی؛ نرخ TP/SL فقط خروج‌های TP و SL را می‌سنجد و تایم‌اوت‌ها را کنار می‌گذارد. این معیارها جایگزین سودآوری واقعی یا بک‌تست با کارمزد و اسلیپیج نیستند.</p>
+          <p className="text-[8px] leading-relaxed text-muted-foreground">تعریف‌ها: موفقیت جهت = (TP/TP1 + تایم‌اوت با جهت درست) ÷ نتایج جهت‌دار قطعی؛ نرخ TP/SL فقط خروج‌های TP و SL را می‌سنجد و تایم‌اوت‌ها را کنار می‌گذارد. این درصدها نرخ رسیدن به هدف و دقت جهت را نشان می‌دهند، نه سودآوری خالص؛ هزینه معامله، اسپرد و لغزش اجرا در آن‌ها محاسبه نشده است.</p>
         </section>
       )}
 
@@ -401,7 +401,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           <p className="mb-2 text-[10px] font-medium text-muted-foreground">⏱️ به تفکیک تایم‌فریم</p>
           <div className="overflow-x-auto">
             <table className="w-full text-[10px]">
-              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">تایم‌فریم</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ برد</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">پیش‌بینی</th></tr></thead>
+              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">تایم‌فریم</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">پیش‌بینی</th></tr></thead>
               <tbody>{Object.entries(byTf).sort(([a], [b]) => (TF_ORDER_INDEX.get(a) ?? 999) - (TF_ORDER_INDEX.get(b) ?? 999) || a.localeCompare(b, "fa")).map(([key, s]) => (
                 <tr key={key} className="border-b border-border/20 last:border-0">
                   <td className="py-1 font-medium">{key}</td>
@@ -421,7 +421,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           <p className="mb-2 text-[10px] font-medium text-muted-foreground">📈 به تفکیک استراتژی</p>
           <div className="overflow-x-auto">
             <table className="w-full text-[10px]">
-              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">استراتژی</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ برد</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">پیش‌بینی</th></tr></thead>
+              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">استراتژی</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">پیش‌بینی</th></tr></thead>
               <tbody>{Object.entries(byStrategy).map(([key, s]) => { const label = key === "scalp" ? "اسکالپ" : key === "swing" ? "سوئینگ" : key === "position" ? "پوزیشن" : key; return (
                 <tr key={key} className="border-b border-border/20 last:border-0">
                   <td className="py-1 font-medium">{label}</td>
