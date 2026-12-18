@@ -52,7 +52,7 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 
 - Entry uses the market's `amountPrecisions[symbol]` step. Margin position settlement is a different API route: the official close-position documentation specifies liability precision up to 10 decimal places. Exits therefore use a separate `close_amount_step=0.0000000001` rather than reusing spot amount precision.
 - Partial depth is rounded down to the applicable close precision and the book is re-walked at that exact quantity so VWAP, filled amount, and unfilled residual stay internally consistent.
-- TP legs are rounded down; a final TP leg absorbs residual precision dust when the ladder allocates the full original quantity. A TP leg below one close-precision step is blocked and audited rather than marked executed. Intermediate partial TP notional below the current exchange minimum is blocked; final full settlement is exempt. Stop partials retain the remainder for retry.
+- TP legs are rounded down; a final TP leg absorbs residual precision dust when the ladder allocates the full original quantity. A TP leg below one close-precision step is blocked and audited rather than marked executed. Intermediate partial TP notional below the current exchange minimum is blocked; the worker can continue to a later touched target, and final full settlement is exempt. Stop partials retain the remainder for retry.
 - Legacy positions without a stored amount step retain their historical behavior; new positions carry the rule snapshot. This is a compatibility fallback, not proof of current exchange precision.
 - Added regression coverage for partial depth rounding, fractional TP sizing, final-leg dust closure, and precision-blocked TP. CI is required before this work is considered validated.
 
@@ -62,6 +62,13 @@ This file is the durable handoff and decision log for the Nobitex paper-trading 
 - Quote exits are evaluated from fresh exchange trade timestamps and executable order-book depth. The worker does not use REST fallback, credentials, entry logic, or exchange order submission.
 - Dynamic channel cleanup calls Centrifuge Python's `remove_subscription()` after unsubscribe. The dependency floor is therefore raised from `centrifuge-python>=0.2.0` to `centrifuge-python>=0.7.0`, the release whose documented lifecycle API includes subscription removal. CI must still verify the installed runtime and lifecycle tests.
 - The worker currently bounds each cycle to 20 active sessions and 10 open positions per session (at most 200 symbols). Session/position selection is ordered by oldest update; a future multi-user scale-out should add a persisted fair-rotation cursor so inactive-but-open positions cannot be starved when the limits are exceeded.
+
+### Signal-price execution parity
+
+- The signal engine's `signal_entry_price` is the reference from which its SL/TP geometry was calculated; the refreshed display quote is not interchangeable with that reference.
+- Paper entry now compares the live order-book midpoint and then the final depth-weighted VWAP against the signal reference. Entry is blocked if the actual fill would be outside the stop-to-TP1 range or has drifted more than 0.25R from the signal reference (R = original signal-entry-to-stop distance).
+- The accepted signal reference, actual execution reference, drift in R, and drift percentage are persisted with the immutable entry snapshot and returned for audit. This prevents a stale 15m/1h signal from being entered materially late while retaining the canonical Trademun analyzer.
+- The entry service's market-rules imports were restored explicitly; the service references `fetch_public_market_rules`, `round_quantity_down`, and `NobitexMarketRulesError`, so a missing import would otherwise break every new paper entry before sizing.
 
 ### Entry market rules and exchange timestamp integrity
 
@@ -101,7 +108,7 @@ These repositories were reviewed as references, not dependencies to import whole
 
 - New tests cover quote exit worker behaviour, partial stop persistence, stale/missing snapshots, ambiguous stop/target cases, quote replay idempotency, dynamic symbol mapping/runtime subscription, options-based minimum/precision rules, exchange timestamp propagation, account-specific delegation limits, 10x-to-5x per-market leverage capping, and risk-preview parity with actual entry leverage.
 - Windows full-backend CI run `50278928146` executed 1,015 tests: 1,015 passed and 1 failed. The sole failure was a test expectation incorrectly assuming the fixture had no pre-existing candle watermark; the test was corrected to assert that quote persistence preserves the existing candle watermark.
-- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, and exchange-timestamp propagation are being revalidated. Latest observed run after risk-preview and UI parity changes was `50284996097`; all frontend/backend jobs were still queued at last check. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
+- The corrected candle-watermark test, dynamic-subscription reconciliation, quote-worker integration, SDK floor, options-based market rules, exchange-timestamp propagation, precision-aware margin exits, partial-vs-final settlement minimums, and signal-entry drift guard are being revalidated. Latest observed PR head is `ab275d26ddc6cf89814e43f89fba2f7efe64c169`; all six current workflow jobs are still queued. Do not describe the latest changes as CI-passing until all relevant jobs finish green.
 - No merge to `main` and no production deployment are authorized by this log.
 
 ## Next engineering priorities
