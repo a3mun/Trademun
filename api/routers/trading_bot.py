@@ -3706,6 +3706,8 @@ def open_confirmed_paper_position(
                      "timeframe": body.timeframe, "stage": "credential"},
         )
         _raise_credential_error(exc)
+    except HTTPException:
+        raise
     except Exception as exc:
         session.rollback()
         error_reference = uuid4().hex[:12]
