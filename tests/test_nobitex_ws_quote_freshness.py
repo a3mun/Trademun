@@ -425,14 +425,22 @@ def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
         async def subscribe(self):
             clients[-1].subscribed.append(self.channel)
 
+        async def unsubscribe(self):
+            clients[-1].unsubscribed.append(self.channel)
+
     class FakeClient:
         def __init__(self, **kwargs):
             self.connected = True
             self.subscribed = []
+            self.unsubscribed = []
+            self.removed = []
             clients.append(self)
 
         def new_subscription(self, channel, handler):
             return FakeSubscription(channel)
+
+        def remove_subscription(self, sub):
+            clients[-1].removed.append(sub.channel)
 
         async def connect(self):
             return None
@@ -443,7 +451,9 @@ def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
         nonlocal sleep_calls
         sleep_calls += 1
         if sleep_calls == 1:
-            clients[-1].connected = False
+            return
+        if sleep_calls == 2:
+            nobitex_ws.set_nobitex_ws_symbols([])
             return
         raise asyncio.CancelledError
 
@@ -458,5 +468,9 @@ def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
 
     assert "public:orderbook-SOLUSDT" in clients[0].subscribed
     assert "public:trades-SOLUSDT" in clients[0].subscribed
+    assert set(clients[0].unsubscribed) == {
+        "public:orderbook-SOLUSDT", "public:trades-SOLUSDT"
+    }
+    assert set(clients[0].removed) == set(clients[0].unsubscribed)
     assert len(clients[0].subscribed) == len(set(clients[0].subscribed))
 
