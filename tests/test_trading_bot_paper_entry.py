@@ -206,6 +206,34 @@ def test_confirmed_paper_entry_is_idempotent(entry_db, monkeypatch):
     assert second["position_id"] == first["position_id"]
 
 
+def test_duplicate_entry_retry_does_not_consume_new_entry_admission_slot(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    create_paper_session(entry_db, user_id=911, initial_equity="1000", config=_config())
+    admission_calls = []
+    args = dict(
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="request-key-admission-0001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+
+    first = create_confirmed_paper_entry(
+        entry_db, **args,
+        before_new_entry=lambda: admission_calls.append("new"),
+    )
+    retry = create_confirmed_paper_entry(
+        entry_db, **args,
+        before_new_entry=lambda: admission_calls.append("retry"),
+    )
+
+    assert first["created"] is True
+    assert retry["duplicate"] is True
+    assert retry["position_id"] == first["position_id"]
+    assert admission_calls == ["new"]
+
+
 def test_confirmed_paper_entry_blocks_missing_cost_profile(entry_db, monkeypatch):
     _mock_dependencies(monkeypatch)
     create_paper_session(
