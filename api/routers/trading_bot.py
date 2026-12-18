@@ -3302,11 +3302,15 @@ def preview_paper_position_size(
                     **preview,
                     "market_rules_checked": True,
                     "market_rules_source": "/v2/options",
-                    "min_order_notional_usdt": str(minimum_notional),
-                    "order_minimum_passed": preview_notional >= minimum_notional,
-                    "minimum_shortfall_usdt": str(
-                        max(Decimal("0"), minimum_notional - preview_notional)
-                    ),
+                    "options_min_order_reference_usdt": str(minimum_notional),
+                    "market_minimum_enforced": False,
+                    "market_minimum_status": "unverified_for_margin",
+                    "options_min_order_reference_usdt": None,
+                    "market_minimum_enforced": False,
+                    "market_minimum_status": "unavailable",
+                    "min_order_notional_usdt": None,
+                    "order_minimum_passed": None,
+                    "minimum_shortfall_usdt": None,
                 }
             except NobitexMarketRulesError:
                 preview = {
