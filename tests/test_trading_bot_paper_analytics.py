@@ -189,3 +189,31 @@ def test_report_does_not_treat_unknown_fill_reason_as_an_exit():
     assert report["wins"] == 0
     assert report["losses"] == 0
     assert report["win_rate_pct"] is None
+
+
+def test_report_excludes_fills_when_reconstructed_pnl_does_not_match_stored_pnl():
+    stamp = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    position = SimpleNamespace(
+        id=45,
+        status="closed",
+        side="long",
+        realized_pnl="25",
+        state_json='{"renewal_fees":"0"}',
+        closed_at=stamp,
+        updated_at=stamp,
+        opened_at=stamp,
+    )
+    fills = [
+        SimpleNamespace(position_id=45, reason="entry", price="100", quantity="1", fee="0.13", slippage="0"),
+        SimpleNamespace(position_id=45, reason="manual_close", price="110", quantity="1", fee="0.143", slippage="0"),
+    ]
+    report = build_paper_performance_report(
+        [position], fills, initial_equity="1000", realized_pnl="25",
+        unrealized_pnl="0", current_equity="1025",
+    )
+    assert report["auditable_closed_trades"] == 0
+    assert report["unreconciled_closed_trades"] == 1
+    assert report["mismatched_closed_trades"] == 1
+    assert report["wins"] == 0
+    assert report["losses"] == 0
+    assert report["drawdown_available"] is False
