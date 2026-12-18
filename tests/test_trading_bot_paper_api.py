@@ -1113,6 +1113,8 @@ def test_paper_positions_endpoint_returns_risk_and_execution_details(monkeypatch
     assert position["stop_loss"] == "95"
     assert position["remaining_quantity"] == "2"
     assert position["margin_usdt"] == "100"
+    assert Decimal(position["initial_notional_usdt"]) == Decimal("300")
+    assert Decimal(position["remaining_notional_usdt"]) == Decimal("200")
     assert position["leverage"] == "3"
     assert position["take_profits"] == ["110", "120"]
     assert position["breakeven_activated"] is True
