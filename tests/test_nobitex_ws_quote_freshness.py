@@ -411,8 +411,7 @@ def test_dynamic_ws_symbol_mapping_and_channel_set_is_bounded():
 
 
 
-@pytest.mark.asyncio
-async def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
+def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
     import asyncio
     from core import nobitex_ws
 
@@ -453,7 +452,7 @@ async def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
     monkeypatch.setattr(nobitex_ws.asyncio, "sleep", controlled_sleep)
 
     try:
-        await nobitex_ws._listen_nobitex()
+        asyncio.run(nobitex_ws._listen_nobitex())
     finally:
         nobitex_ws.set_nobitex_ws_symbols([])
 
