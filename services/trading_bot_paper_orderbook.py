@@ -65,6 +65,7 @@ class PaperQuoteExit:
     depth_fill: PaperDepthFill | None
     ambiguous: bool = False
     blocked: bool = False
+    blocked_reason: str | None = None
 
 
 def _levels(raw: Any, field: str) -> tuple[tuple[Decimal, Decimal], ...]:
@@ -158,18 +159,30 @@ def fetch_nobitex_paper_orderbook(
     )
 
 
+def _round_quantity_to_step(quantity: Decimal, quantity_step: Any | None) -> Decimal:
+    if quantity_step is None:
+        return quantity
+    step = _decimal(quantity_step, "quantity_step", positive=True)
+    rounded = (quantity / step).to_integral_value(rounding="ROUND_DOWN") * step
+    return rounded
+
+
 def simulate_depth_fill(
     snapshot: PaperOrderBookSnapshot,
     *,
     side: str,
     quantity: Any,
     limit_price: Any | None = None,
+    quantity_step: Any | None = None,
 ) -> PaperDepthFill:
     """Walk visible asks for a buy or bids for a sell; partial depth stays explicit."""
     direction = str(side or "").strip().lower()
     if direction not in {"buy", "sell"}:
         raise PaperOrderBookError("invalid_order_side")
-    requested = _decimal(quantity, "requested_quantity", positive=True)
+    requested_raw = _decimal(quantity, "requested_quantity", positive=True)
+    requested = _round_quantity_to_step(requested_raw, quantity_step)
+    if requested <= ZERO:
+        raise PaperOrderBookError("quantity_below_market_precision")
     levels: Iterable[tuple[Decimal, Decimal]] = (
         snapshot.asks if direction == "buy" else snapshot.bids
     )
@@ -192,6 +205,24 @@ def simulate_depth_fill(
         remaining -= take
         consumed += 1
 
+    # A depth level can expose a fractional amount that is not exchange-valid.
+    # Round the aggregate fill down, then re-walk to that exact valid quantity
+    # so both VWAP and booked quantity describe the same executable amount.
+    if quantity_step is not None and filled > ZERO:
+        rounded_filled = _round_quantity_to_step(filled, quantity_step)
+        if rounded_filled != filled:
+            remaining = rounded_filled
+            filled = ZERO
+            quote = ZERO
+            consumed = 0
+            for price, available in levels:
+                if remaining <= ZERO:
+                    break
+                take = min(remaining, available)
+                filled += take
+                quote += take * price
+                remaining -= take
+                consumed += 1
     average = quote / filled if filled > ZERO else None
     slippage = (
         abs(average - snapshot.mid) / snapshot.mid * Decimal("100")
@@ -221,6 +252,7 @@ def evaluate_nobitex_quote_exit(
     executed_take_profits: Iterable[int] = (),
     last_trade_price: Any,
     stop_already_triggered: bool = False,
+    quantity_step: Any | None = None,
 ) -> PaperQuoteExit:
     """Evaluate one fresh quote against executable depth without inventing fills.
 
@@ -262,7 +294,9 @@ def evaluate_nobitex_quote_exit(
         return PaperQuoteExit(None, None, None, ambiguous=True)
 
     if stop_hit:
-        depth = simulate_depth_fill(snapshot, side=exit_side, quantity=remaining)
+        depth = simulate_depth_fill(
+            snapshot, side=exit_side, quantity=remaining, quantity_step=quantity_step,
+        )
         return PaperQuoteExit("stop_loss", None, depth)
 
     for index, (target, fraction) in enumerate(targets):
@@ -271,14 +305,32 @@ def evaluate_nobitex_quote_exit(
         touched = executable_best >= target if direction == "long" else executable_best <= target
         if not touched:
             continue
+        remaining_fraction = sum(
+            (part for i, (_, part) in enumerate(targets) if i not in completed and i >= index),
+            ZERO,
+        )
         planned = min(original * fraction, remaining)
+        # The final TP leg absorbs any sub-step residual left by earlier
+        # rounded partial targets, so a fully allocated ladder does not strand dust.
+        if remaining_fraction == fraction and sum((part for _, part in targets), ZERO) == Decimal("1"):
+            planned = remaining
+        planned = _round_quantity_to_step(planned, quantity_step)
+        if planned <= ZERO:
+            return PaperQuoteExit(
+                None, index, None, blocked=True,
+                blocked_reason="target_quantity_below_amount_precision",
+            )
         depth = simulate_depth_fill(
             snapshot, side=exit_side, quantity=planned, limit_price=target,
+            quantity_step=quantity_step,
         )
         # Partial TP execution needs a persisted per-target residual ledger.
         # Until that ledger exists, do not consume partial depth and risk
         # replaying the full target quantity on the next quote.
         if not depth.complete:
-            return PaperQuoteExit(None, index, depth, blocked=True)
+            return PaperQuoteExit(
+                None, index, depth, blocked=True,
+                blocked_reason="insufficient_target_price_depth",
+            )
         return PaperQuoteExit("take_profit", index, depth)
     return PaperQuoteExit(None, None, None)
