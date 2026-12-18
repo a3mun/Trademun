@@ -118,11 +118,10 @@ def test_long_quote_take_profit_only_consumes_bid_depth_at_or_above_target():
         stop_loss="95", take_profits=[("105", ".5"), ("110", ".5")],
         last_trade_price="106",
     )
-    assert result.reason == "take_profit"
+    assert result.reason is None
     assert result.target_index == 0
-    assert result.depth_fill.filled_quantity == Decimal(".2")
-    assert result.depth_fill.unfilled_quantity == Decimal(".3")
-    assert result.depth_fill.average_price == Decimal("106")
+    assert result.blocked is True
+    assert result.depth_fill is None
 
 
 def test_short_quote_take_profit_only_consumes_ask_depth_at_or_below_target():
@@ -135,11 +134,10 @@ def test_short_quote_take_profit_only_consumes_ask_depth_at_or_below_target():
         stop_loss="105", take_profits=[("95", ".5"), ("90", ".5")],
         last_trade_price="94",
     )
-    assert result.reason == "take_profit"
+    assert result.reason is None
     assert result.target_index == 0
-    assert result.depth_fill.filled_quantity == Decimal(".25")
-    assert result.depth_fill.unfilled_quantity == Decimal(".25")
-    assert result.depth_fill.average_price == Decimal("94")
+    assert result.blocked is True
+    assert result.depth_fill is None
 
 
 @pytest.mark.parametrize(
@@ -176,3 +174,21 @@ def test_quote_exit_fails_closed_when_stop_and_target_are_both_indicated():
     )
     assert result.ambiguous is True
     assert result.depth_fill is None
+
+
+
+def test_quote_take_profit_executes_only_when_entire_target_quantity_is_visible():
+    book = quote_snapshot(
+        bids=[{"price": 106, "quantity": ".5"}],
+        asks=[{"price": 107, "quantity": "2"}],
+    )
+    result = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity="1", original_quantity="1",
+        stop_loss="95", take_profits=[("105", ".5")],
+        last_trade_price="106",
+    )
+    assert result.reason == "take_profit"
+    assert result.blocked is False
+    assert result.depth_fill.complete is True
+    assert result.depth_fill.filled_quantity == Decimal(".5")
+    assert result.depth_fill.average_price == Decimal("106")
