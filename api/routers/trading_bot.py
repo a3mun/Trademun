@@ -1682,7 +1682,15 @@ def get_paper_positions(
                 ticker = f"{row.symbol[:-4]}-USD"
                 mark_snapshot = get_nobitex_price_snapshot(ticker)
                 if isinstance(mark_snapshot, dict):
-                    last_trade_price = Decimal(str(mark_snapshot.get("price")))
+                    last_trade_price = None
+                    try:
+                        raw_last_trade = mark_snapshot.get("price")
+                        if raw_last_trade is not None:
+                            parsed_last_trade = Decimal(str(raw_last_trade))
+                            if parsed_last_trade.is_finite() and parsed_last_trade > 0:
+                                last_trade_price = parsed_last_trade
+                    except (InvalidOperation, TypeError, ValueError):
+                        last_trade_price = None
                     best_bid_raw = mark_snapshot.get("best_bid")
                     best_ask_raw = mark_snapshot.get("best_ask")
                     best_bid = best_ask = None
@@ -1693,7 +1701,8 @@ def get_paper_positions(
                         best_bid = best_ask = None
                     # Value an open long at the bid (the side it can sell into)
                     # and an open short at the ask (the side it must buy back at).
-                    # If the book is absent/invalid, retain last-trade fallback.
+                    # A valid book is sufficient even when this publication omits
+                    # lastTradePrice; last trade is only a fallback mark.
                     if (
                         best_bid is not None and best_ask is not None
                         and best_bid.is_finite() and best_ask.is_finite()
@@ -1705,9 +1714,12 @@ def get_paper_positions(
                         else:
                             mark = best_ask
                             mark_source = "best_ask"
-                    else:
+                    elif last_trade_price is not None:
                         mark = last_trade_price
                         mark_source = "last_trade_fallback"
+                    else:
+                        mark = None
+                        mark_source = None
                     observed_at = datetime.fromisoformat(str(mark_snapshot.get("observed_at")).replace("Z", "+00:00"))
                     age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
                     entry = Decimal(str(state["entry_price"]))
@@ -1722,8 +1734,8 @@ def get_paper_positions(
                         fee_rate = Decimal(str(costs.get("fee_rate", "0")))
                         slippage_rate = Decimal(str(costs.get("exit_slippage_rate", "0")))
                     if (
-                        last_trade_price.is_finite() and last_trade_price > 0
-                        and mark.is_finite() and mark > 0 and entry.is_finite() and entry > 0
+                        mark is not None and mark.is_finite() and mark > 0
+                        and entry.is_finite() and entry > 0
                         and remaining.is_finite() and remaining >= 0
                         and entry_fee_remaining.is_finite() and entry_fee_remaining >= 0
                         and fee_rate.is_finite() and Decimal("0") <= fee_rate <= Decimal("0.1")
@@ -1742,7 +1754,7 @@ def get_paper_positions(
                         live_unrealized = gross - estimated_exit_fee - estimated_exit_slippage - entry_fee_remaining
                         live_net = Decimal(str(row.realized_pnl or "0")) + live_unrealized
                         live_mark_price = format(mark, "f")
-                        live_last_trade_price = format(last_trade_price, "f")
+                        live_last_trade_price = format(last_trade_price, "f") if last_trade_price is not None else None
                         live_mark_source = mark_source
                         live_mark_at = observed_at.astimezone(timezone.utc).isoformat()
                         live_mark_timestamp_source = mark_snapshot.get("timestamp_source")
