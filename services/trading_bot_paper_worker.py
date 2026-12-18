@@ -224,21 +224,24 @@ def process_nobitex_quote_exits(
         .limit(max_sessions)
     ).all()
 
-    # Build one union across all active sessions. Calling the setter per
-    # session would overwrite earlier users' symbols and leave their books stale.
-    active_session_ids = [paper_session.id for paper_session in sessions]
-    all_open_positions = (
-        db.exec(
+    # Select the exact bounded position batch per session first, then
+    # publish one union. This avoids overwriting one user's symbols with
+    # another's and guarantees every position processed below has a feed.
+    positions_by_session = {}
+    all_open_positions = []
+    for paper_session in sessions:
+        positions = db.exec(
             select(TradingBotPaperPosition)
             .where(
-                TradingBotPaperPosition.session_id.in_(active_session_ids),
+                TradingBotPaperPosition.user_id == paper_session.user_id,
+                TradingBotPaperPosition.session_id == paper_session.id,
                 TradingBotPaperPosition.status == "open",
             )
             .order_by(TradingBotPaperPosition.updated_at.asc())
-            .limit(max_sessions * max_positions_per_session)
+            .limit(max_positions_per_session)
         ).all()
-        if active_session_ids else []
-    )
+        positions_by_session[paper_session.id] = positions
+        all_open_positions.extend(positions)
     set_nobitex_ws_symbols([
         _nobitex_ws_ticker(position.symbol) for position in all_open_positions
     ])
@@ -257,16 +260,7 @@ def process_nobitex_quote_exits(
             )
             continue
 
-        positions = db.exec(
-            select(TradingBotPaperPosition)
-            .where(
-                TradingBotPaperPosition.user_id == paper_session.user_id,
-                TradingBotPaperPosition.session_id == paper_session.id,
-                TradingBotPaperPosition.status == "open",
-            )
-            .order_by(TradingBotPaperPosition.updated_at.asc())
-            .limit(max_positions_per_session)
-        ).all()
+        positions = positions_by_session.get(paper_session.id, [])
 
         for row in positions:
             stats["positions_seen"] += 1
