@@ -350,8 +350,14 @@ def validate_margin_leverage(
     side: str,
     leverage: Any,
     risk_profile: str,
+    allow_below_profile_min: bool = False,
 ) -> dict[str, Any]:
-    """Validate requested leverage against profile and live user delegation limits."""
+    """Validate leverage against market/account limits and a configured maximum.
+
+    Paper entry may use a lower leverage than the user's configured profile
+    maximum when a specific market has a lower cap; this never raises the
+    configured maximum or bypasses account delegation limits.
+    """
     normalized_side = str(side or "").strip().lower()
     requested = _decimal(leverage)
     limits = market.get("delegation_limits", {})
@@ -400,6 +406,8 @@ def validate_margin_leverage(
         return result
 
     profile_min, profile_max = RISK_PROFILE_LEVERAGE_RANGES[risk_profile]
+    if allow_below_profile_min:
+        profile_min = Decimal("1")
     if requested < profile_min or requested > profile_max:
         result["reason"] = "outside_risk_profile_leverage_range"
         return result
