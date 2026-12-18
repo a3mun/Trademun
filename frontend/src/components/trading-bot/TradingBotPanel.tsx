@@ -3993,9 +3993,19 @@ export function TradingBotPanel() {
                           <span className={item.status === "open" ? "rounded-md bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300" : "rounded-md bg-slate-500/10 px-2.5 py-1 text-[11px] font-bold text-slate-300"}>{item.status === "open" ? "باز" : "بسته"}</span>
                         </div>
                       </div>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <div className="rounded-xl border border-white/[0.07] bg-[#0a1722]/70 px-3 py-2">
+                          <p className="text-[10px] text-slate-500">قیمت ورود</p>
+                          <p className="mt-1 truncate font-mono text-xs font-semibold text-slate-100" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 5) : "—"}</p>
+                        </div>
+                        <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.045] px-3 py-2">
+                          <p className="text-[10px] text-slate-500">قیمت خروج بازار</p>
+                          <p className="mt-1 truncate font-mono text-xs font-semibold text-sky-200" dir="ltr">{item.live_mark_price ? displayAmount(item.live_mark_price, 5) : "داده تازه موجود نیست"}</p>
+                        </div>
+                      </div>
                       <div className="mt-3 rounded-xl border border-slate-500/15 bg-[#091722]/75 p-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-slate-400">{item.live_mark_source === "best_bid" || item.live_mark_source === "best_ask" ? "سود/زیان خالص تخمینی بر اساس بهترین قیمت خروج، بدون هزینه تمدید" : item.live_mark_source === "last_trade_fallback" ? "سود/زیان تخمینی بر اساس آخرین معامله" : "سود/زیان خالص آخرین کندل پردازش‌شده"}</span>
+                          <span className="text-[11px] text-slate-400">{item.live_mark_source === "best_bid" || item.live_mark_source === "best_ask" ? "سود/زیان خالص برآوردی" : item.live_mark_source === "last_trade_fallback" ? "بر اساس آخرین معامله" : "بر اساس آخرین کندل"}</span>
                           <div className="text-left">
                             <span className={`block font-mono text-base font-bold tabular-nums ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnl(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, 3)} USDT</span>
                             <span className={`mt-0.5 block text-[10px] font-semibold ${pnlToneClass(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl)}`} dir="ltr">{displayPnlPercent(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl, item.initial_margin_usdt ?? item.margin_usdt)} از مارجین</span>
