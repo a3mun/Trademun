@@ -1384,6 +1384,7 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
     item = response.json()["positions"][0]
     assert item["live_mark_price"] == expected_mark
     assert item["live_mark_source"] == expected_source
+    assert item["live_last_trade_price"] == "100"
     assert item["live_net_equity_pnl_estimate"] is not None
     db.close()
     engine.dispose()
