@@ -155,6 +155,9 @@ def test_report_excludes_closed_positions_with_incomplete_fill_coverage():
     assert report["wins"] == 0
     assert report["losses"] == 0
     assert report["win_rate_pct"] is None
+    assert report["drawdown_available"] is False
+    assert report["max_drawdown_usdt"] is None
+    assert report["max_drawdown_pct"] is None
 
 
 def test_report_does_not_treat_unknown_fill_reason_as_an_exit():
