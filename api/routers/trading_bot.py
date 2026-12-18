@@ -1958,6 +1958,8 @@ def export_paper_positions_excel(
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = f"A1:AF{max(1, len(rows) + 1)}"
     for item in rows:
+        pnl = None
+        pnl_pct = None
         try:
             margin = Decimal(str(item.get("initial_margin_usdt") or item.get("margin_usdt") or "0"))
             pnl_value = item.get("net_pnl_recomputed_from_fills_excluding_renewal")
