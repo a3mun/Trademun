@@ -762,7 +762,7 @@ def test_paper_entry_rejects_10x_when_market_maximum_is_5x(entry_db, monkeypatch
 
 
 
-def test_paper_entry_caps_configured_leverage_to_public_market_limit_without_account_key(entry_db, monkeypatch):
+def test_paper_entry_rejects_10x_above_public_market_limit_without_account_key(entry_db, monkeypatch):
     _mock_dependencies(monkeypatch)
     import services.trading_bot_paper_entry as entry
     monkeypatch.setattr(
@@ -785,19 +785,16 @@ def test_paper_entry_caps_configured_leverage_to_public_market_limit_without_acc
     create_paper_session(
         entry_db, user_id=911, initial_equity="1000", config=config
     )
-    result = create_confirmed_paper_entry(
-        entry_db,
-        user_id=911,
-        market_symbol="BTCUSDT",
-        timeframe="۱۵ دقیقه",
-        leverage=10,
-        idempotency_key="public-market-10x-capped-001",
-        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
-    )
-    assert result["created"] is True
-    assert result["requested_leverage"] == "10"
-    assert result["leverage"] == "5"
-    assert result["personal_limits_checked"] is False
+    with pytest.raises(PaperEntryError, match="requested_leverage_exceeds_market_limit"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=10,
+            idempotency_key="public-market-10x-rejected-001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
 
 
 @pytest.mark.parametrize(
