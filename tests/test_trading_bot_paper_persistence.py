@@ -93,17 +93,35 @@ def test_ambiguous_intrabar_event_keeps_position_open_and_records_uncertainty(pa
         take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
         fee_rate=".001",
     )
+    initial_update = update_paper_position(
+        original, candle_high="101", candle_low="99", mark_price="100",
+        fee_rate=".001",
+    )
+    created = persist_paper_update(
+        paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
+        position=original, entry_fill=entry_fill, update=initial_update,
+        event_key="ambiguous-intrabar-entry",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+    )
+
+    row = paper_db.get(TradingBotPaperPosition, created["position_id"])
+    restored = load_user_paper_position(
+        paper_db, user_id=101, session_id=paper_session.id,
+        position_id=created["position_id"],
+    )
     update = update_paper_position(
-        original, candle_high="106", candle_low="94", mark_price="100",
+        restored, candle_high="106", candle_low="94", mark_price="100",
         fee_rate=".001",
     )
     assert update.ambiguous_intrabar is True
     assert update.fills == ()
     result = persist_paper_update(
         paper_db, user_id=101, session_id=paper_session.id, symbol="BTCUSDT",
-        position=original, entry_fill=entry_fill, update=update,
+        position=restored, update=update,
         event_key="ambiguous-intrabar-event",
-        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+        candle_timestamp=datetime(2026, 12, 11, 10, 5, tzinfo=timezone.utc),
+        position_id=created["position_id"],
+        expected_updated_at=row.updated_at,
     )
 
     row = paper_db.get(TradingBotPaperPosition, result["position_id"])
