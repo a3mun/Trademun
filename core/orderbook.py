@@ -193,28 +193,25 @@ def normalize_orderbook(
     # اگر «bid» از «ask» بالاتر باشد، برچسب‌ها قطعاً جابه‌جا
     # هستند — چون خرید همیشه زیر فروش است.
     if best_bid >= best_ask:
-        # ─── ادغام هر دو مجموعه و تفکیک بر اساس mid ───
-        all_levels = bids + asks
-        all_levels.sort(key=lambda x: x["price"], reverse=True)
-
-        true_best_bid = all_levels[0]["price"]
-        true_best_ask = all_levels[-1]["price"]
-
-        # ─── امنیت: اگر داده واقعاً خراب بود، رد کن ───
-        if true_best_bid <= true_best_ask:
+        # If the exchange has reversed the side labels, swapping the two
+        # books must produce a strictly valid market: highest buy < lowest
+        # sell. Checking the max/min of the combined books cannot validate
+        # this condition and previously allowed malformed crossed books.
+        candidate_best_bid = max(level["price"] for level in asks)
+        candidate_best_ask = min(level["price"] for level in bids)
+        if candidate_best_bid >= candidate_best_ask:
             logger.warning(
-                f"[OrderBook] {source}/{ticker}: داده‌ی عمق نامعتبر "
-                f"({true_best_bid} <= {true_best_ask}) — رد شد"
+                f"[OrderBook] {source}/{ticker}: crossed or malformed book "
+                f"(raw bid={best_bid}, raw ask={best_ask}, "
+                f"swapped bid={candidate_best_bid}, swapped ask={candidate_best_ask}) — rejected"
             )
             return None
 
         logger.debug(
-            f"[OrderBook] {source}/{ticker}: bids/asks جابه‌جا بودند "
-            f"({best_bid} >= {best_ask}) — اصلاح شد"
+            f"[OrderBook] {source}/{ticker}: bids/asks labels reversed "
+            f"({best_bid} >= {best_ask}) — normalized"
         )
-        # ─── جابه‌جایی نقش‌ها ───
         bids, asks = asks, bids
-        # ─── بازمرتب‌سازی ───
         bids.sort(key=lambda x: x["price"], reverse=True)
         asks.sort(key=lambda x: x["price"])
         best_bid = bids[0]["price"]
