@@ -1150,3 +1150,56 @@ def test_background_scan_opt_in_is_saved_when_worker_is_disabled(monkeypatch):
     assert json.loads(paper.config_json)["opportunity_background_scan_enabled"] is True
     db.close()
     engine.dispose()
+
+
+def test_paper_fill_reconciliation_returns_insufficient_for_invalid_stored_pnl(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="closed",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "1",
+            "remaining_quantity": "0",
+            "margin_usdt": "100",
+            "initial_margin_usdt": "100",
+            "leverage": "1",
+        }),
+        realized_pnl="not-a-number",
+        unrealized_pnl="0",
+        net_equity_pnl="0",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="invalid-pnl-entry", reason="entry", price="100", quantity="1",
+            fee="0.13", slippage="0",
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="invalid-pnl-exit", reason="manual_close", price="110", quantity="1",
+            fee="0.143", slippage="0",
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/positions",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    item = response.json()["positions"][0]
+    assert item["net_pnl_recomputed_from_fills_excluding_renewal"] == "9.727"
+    assert item["reconciliation_delta_vs_stored_realized_pnl"] is None
+    assert item["reconciliation_status"] == "insufficient_fill_data"
+    db.close()
+    engine.dispose()
