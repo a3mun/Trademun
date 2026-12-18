@@ -40,6 +40,8 @@ NOBITEX_WS_URL = "wss://ws.nobitex.ir/connection/websocket"
 _nobitex_prices: dict[str, float] = {}
 _nobitex_price_observed_at: dict[str, datetime] = {}
 _nobitex_price_timestamp_sources: dict[str, str] = {}
+_nobitex_book_observed_at: dict[str, datetime] = {}
+_nobitex_book_timestamp_sources: dict[str, str] = {}
 _nobitex_market_stats: dict[str, dict] = {}
 _nobitex_best_quotes: dict[str, dict] = {}
 
@@ -156,8 +158,16 @@ def _process_publication(channel: str, data: dict) -> None:
                 pass
             if price is not None:
                 _nobitex_prices[ticker_std] = price
-            _nobitex_price_observed_at[ticker_std] = observed_at
-            _nobitex_price_timestamp_sources[ticker_std] = timestamp_source
+                _nobitex_price_observed_at[ticker_std] = observed_at
+                _nobitex_price_timestamp_sources[ticker_std] = timestamp_source
+
+            if best_bid is not None and best_ask is not None:
+                _nobitex_book_observed_at[ticker_std] = observed_at
+                _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
+            else:
+                _nobitex_book_observed_at.pop(ticker_std, None)
+                _nobitex_book_timestamp_sources.pop(ticker_std, None)
+
             _nobitex_best_quotes[ticker_std] = {
                 "best_bid": best_bid,
                 "best_ask": best_ask,
@@ -270,14 +280,24 @@ def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
     """Return last trade plus normalized executable best bid/ask and UTC time."""
     key = ticker.upper()
     price = _nobitex_prices.get(key)
-    observed_at = _nobitex_price_observed_at.get(key)
+    price_observed_at = _nobitex_price_observed_at.get(key)
+    book_observed_at = _nobitex_book_observed_at.get(key)
+    observed_at = book_observed_at or price_observed_at
     if observed_at is None:
         return None
     quote = _nobitex_best_quotes.get(key, {})
     return {
         "price": price,
         "observed_at": observed_at.isoformat(),
-        "timestamp_source": _nobitex_price_timestamp_sources.get(key, "received_at"),
+        "timestamp_source": (
+            _nobitex_book_timestamp_sources.get(key)
+            if book_observed_at is not None
+            else _nobitex_price_timestamp_sources.get(key, "received_at")
+        ),
+        "price_observed_at": price_observed_at.isoformat() if price_observed_at is not None else None,
+        "price_timestamp_source": _nobitex_price_timestamp_sources.get(key),
+        "book_observed_at": book_observed_at.isoformat() if book_observed_at is not None else None,
+        "book_timestamp_source": _nobitex_book_timestamp_sources.get(key),
         "best_bid": quote.get("best_bid"),
         "best_ask": quote.get("best_ask"),
         "mid": quote.get("mid"),
