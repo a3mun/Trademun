@@ -7,6 +7,8 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from services.trading_bot_market_calendar import is_traditional_market_closed
+
 
 class MainAccountPreflightError(ValueError):
     """Safe preflight validation error code."""
@@ -43,6 +45,8 @@ def build_main_account_preflight(
         raise MainAccountPreflightError("main_symbol_not_selected")
     if settings.get("direction") not in {"both", direction}:
         raise MainAccountPreflightError("main_direction_not_selected")
+    if is_traditional_market_closed(symbol):
+        raise MainAccountPreflightError("main_market_closed_weekend")
     if market.get("market_active") is None:
         raise MainAccountPreflightError("main_market_status_unknown")
     if market.get("market_active") is not True:
