@@ -1670,6 +1670,7 @@ def get_paper_positions(
         live_last_trade_price = None
         live_mark_source = None
         live_mark_at = None
+        live_mark_timestamp_source = None
         live_unrealized_pnl_estimate = None
         live_net_equity_pnl_estimate = None
         live_exit_fee_estimate = None
@@ -1744,6 +1745,7 @@ def get_paper_positions(
                         live_last_trade_price = format(last_trade_price, "f")
                         live_mark_source = mark_source
                         live_mark_at = observed_at.astimezone(timezone.utc).isoformat()
+                        live_mark_timestamp_source = mark_snapshot.get("timestamp_source")
                         live_unrealized_pnl_estimate = format(live_unrealized, "f")
                         live_net_equity_pnl_estimate = format(live_net, "f")
                         live_exit_fee_estimate = format(estimated_exit_fee, "f")
