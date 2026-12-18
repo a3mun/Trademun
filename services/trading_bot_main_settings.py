@@ -123,7 +123,7 @@ def normalize_main_trading_settings(
     direction = str(payload.get("direction", "both")).strip().lower()
     if direction not in {"long", "short", "both"}:
         raise MainTradingSettingsError("invalid_main_direction")
-    analysis_profile = str(payload.get("analysis_risk_profile", "conservative")).strip().lower()
+    analysis_profile = str(payload.get("analysis_risk_profile", "aggressive")).strip().lower()
     if analysis_profile not in {"conservative", "aggressive"}:
         raise MainTradingSettingsError("invalid_main_analysis_risk_profile")
     move_to_breakeven = payload.get("move_stop_to_breakeven_after_tp1", True)
