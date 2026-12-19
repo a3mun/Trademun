@@ -1310,46 +1310,44 @@ export function TradingBotPanel() {
 
   const selectAccountMode = async (mode: "paper" | "main") => {
     if (!token || activeAccountMode === mode) return;
-    if (mode === "main") {
-      // Main-account settings and monitoring must not depend on a demo session.
-      // Selecting this view never submits an order or changes exchange funds.
-      if (paperSession?.status === "active") {
-        await persistAccountMode("main");
-      } else {
-        setActiveAccountMode("main");
-        setActiveBotView("dashboard");
-        setReportsSubtab("main");
-        setGuideSubtab("main");
-        setNotice("محیط معاملات اصلی انتخاب شد؛ تنظیمات آن مستقل از دمو است و ارسال سفارش واقعی همچنان قفل است.");
-      }
-      return;
-    }
-    if (!paperSession || paperSession.status !== "active") {
-      setActiveAccountMode("paper");
-      setActiveBotView("dashboard");
-      setReportsSubtab("demo");
-      setGuideSubtab("demo");
-      setNotice("برای استفاده از معاملات دمو ابتدا یک حساب دمو فعال ایجاد کنید.");
-      return;
-    }
-    await persistAccountMode("paper");
+    const switchingToMain = mode === "main";
+    setConfirmation({
+      title: switchingToMain ? "رفتن به حساب اصلی؟" : "بازگشت به حساب دمو؟",
+      description: switchingToMain
+        ? "با این تغییر، اسکن و ورودهای جدید دمو متوقف می‌شوند؛ موقعیت‌های باز دمو همچنان مدیریت خواهند شد. حساب اصلی در این نسخه فقط‌خواندنی است و هیچ سفارش واقعی ثبت نمی‌شود. تنظیم قبلی ورود خودکار دمو حفظ می‌شود و با بازگشت به دمو دوباره قابل استفاده خواهد بود."
+        : paperSession?.status === "active"
+          ? "به محیط دمو برمی‌گردید. تنظیم قبلی ورود خودکار حفظ شده است؛ اگر قبلاً خودکار بوده، ورودهای دمو دوباره طبق همان تنظیم ادامه پیدا می‌کنند."
+          : "حساب دمو فعال ندارید. برای استفاده از آن باید ابتدا یک نشست دمو ایجاد کنید.",
+      confirmLabel: switchingToMain ? "تأیید و رفتن به اصلی" : "تأیید و بازگشت به دمو",
+      onConfirm: async () => {
+        setConfirmation(null);
+        if (mode === "main" || paperSession?.status === "active") {
+          await persistAccountMode(mode);
+        } else {
+          setActiveAccountMode("paper");
+          setNotice("برای استفاده از معاملات دمو ابتدا از بخش تنظیمات، حساب دمو را ایجاد کنید.");
+        }
+      },
+    });
   };
 
   const persistAccountMode = async (mode: "paper" | "main") => {
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/account-mode`, {
-        method: "PUT",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ mode }),
-        cache: "no-store",
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(errorText(payload.detail));
+      if (paperSession?.status === "active") {
+        const response = await fetch(`${API_URL}/trading-bot/paper/account-mode`, {
+          method: "PUT",
+          headers: { ...authHeaders, "Content-Type": "application/json" },
+          body: JSON.stringify({ mode }),
+          cache: "no-store",
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(errorText(payload.detail));
+        if (typeof payload.paper_auto_entry_enabled === "boolean") {
+          setPaperDailyRisk((current) => current ? { ...current, paper_auto_entry_enabled: payload.paper_auto_entry_enabled } : current);
+        }
+      }
       setActiveAccountMode(mode);
-      setActiveBotView("dashboard");
-      setReportsSubtab(mode === "paper" ? "demo" : "main");
-      setGuideSubtab(mode === "paper" ? "demo" : "main");
-      setNotice(mode === "paper" ? "محیط معاملات دمو انتخاب شد." : "محیط معاملات اصلی انتخاب شد؛ اجرای واقعی همچنان قفل است.");
+      setNotice(mode === "paper" ? "حساب دمو انتخاب شد." : "حساب اصلی انتخاب شد؛ پایش دمو متوقف و سفارش واقعی همچنان غیرفعال است.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تغییر نوع معاملات انجام نشد.");
     }
@@ -4213,38 +4211,34 @@ export function TradingBotPanel() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-[#d6ad60]" />
-                    <h4 className="text-xs font-bold text-white">شفافیت مالی و دفتر هزینه‌ها</h4>
+                    <h4 className="text-xs font-bold text-white">هزینه‌های جانبی حساب دمو</h4>
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-slate-400">هزینه‌های ثبت‌شده جدا از سود و زیان معاملات نگهداری می‌شوند و بدون تأیید، از آن کسر نمی‌شوند.</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-400">این بخش فقط هزینه‌هایی را نشان می‌دهد که مدرک قابل بررسی داشته باشند؛ اعداد اینجا جدا از سود و زیان معاملات هستند.</p>
                 </div>
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
-                  <p className="text-[11px] text-slate-400">کل رویدادها</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-white" dir="ltr">{paperCostSummary?.total_count ?? paperCostEvents.length}</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-3">
+                  <p className="text-[11px] text-slate-400">هزینه تأییدشده</p>
+                  <p className="mt-1 text-sm font-bold text-white">{(paperCostSummary?.charge_count ?? 0) > 0 ? `${paperCostSummary?.charge_count} مورد` : "هنوز ثبت نشده"}</p>
                 </div>
-                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
-                  <p className="text-[11px] text-slate-400">ثبت وضعیت</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-sky-200" dir="ltr">{paperCostSummary?.snapshot_count ?? 0}</p>
-                </div>
-                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
-                  <p className="text-[11px] text-slate-400">هزینه دارای مرجع</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-amber-200" dir="ltr">{paperCostSummary?.charge_count ?? 0}</p>
+                <div className="rounded-lg border border-white/[0.06] bg-black/15 p-3">
+                  <p className="text-[11px] text-slate-400">وضعیت بررسی</p>
+                  <p className="mt-1 text-sm font-bold text-sky-200">{paperCostSummary?.reconciliation_required ? "نیازمند تطبیق" : "موردی برای تطبیق نیست"}</p>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] px-3 py-2">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-amber-200" />
                 <p className="text-[11px] leading-5 text-amber-100/80">
                   {paperCostSummary?.reconciliation_required
-                    ? "هزینه‌های ثبت‌شده باید پیش از محاسبه سود و زیان نهایی با گردش واقعی صرافی تطبیق داده شوند."
-                    : "هنوز هزینه‌ای با مرجع مستقل ثبت نشده؛ هزینه‌های تخمینی از سود و زیان واقعی کسر نمی‌شوند."}
+                    ? "برخی هزینه‌ها مدرک دارند اما هنوز با گردش حساب صرافی تطبیق نهایی نشده‌اند؛ فعلاً از سود و زیان کم نشده‌اند."
+                    : "در این نشست هزینه جانبی تأییدشده‌ای ثبت نشده است. این به معنی صفر بودن کارمزدهای معاملاتی نیست؛ کارمزد شبیه‌سازی‌شده در محاسبه هر معامله لحاظ می‌شود."}
                 </p>
               </div>
               <div className="mt-3 space-y-1.5">
                 {paperCostEventsLoading && paperCostEvents.length === 0
                   ? <div className="flex items-center gap-2 py-3 text-xs text-slate-400"><Loader2 className="h-3.5 w-3.5 animate-spin" /> دریافت دفتر مالی...</div>
                   : paperCostEvents.length === 0
-                    ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-slate-400">هنوز هزینه‌ای برای این حساب ثبت نشده است.</p>
+                    ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs leading-6 text-slate-400">فعلاً رویداد هزینه جانبی قابل استنادی برای این نشست نداریم. این دفتر برای ثبت و بررسی هزینه‌های جداگانه مثل هزینه تمدید است؛ سود و زیان معاملات را از بخش «گزارش عملکرد» ببینید.</p>
                     : paperCostEvents.map((event) => (
                       <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                         <div className="min-w-0 flex-1">
