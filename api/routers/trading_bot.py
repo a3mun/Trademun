@@ -2373,6 +2373,7 @@ def get_paper_cost_ledger(
     session_id: int,
     request: Request,
     limit: int = 50,
+    before_id: int | None = None,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
@@ -2380,6 +2381,8 @@ def get_paper_cost_ledger(
     rate_limit(f"trading_bot_paper_cost_events_user:{user.id}", limit=30, window_sec=60)
     if not 1 <= limit <= 100:
         raise HTTPException(status_code=422, detail="invalid_limit")
+    if before_id is not None and before_id <= 0:
+        raise HTTPException(status_code=422, detail="invalid_before_id")
 
     owner_session = session.exec(
         _select(TradingBotPaperSession).where(
@@ -2391,8 +2394,11 @@ def get_paper_cost_ledger(
         raise HTTPException(status_code=404, detail="paper_session_not_found")
 
     rows = list_user_paper_cost_events(
-        session, user_id=user.id, session_id=session_id, limit=limit
+        session, user_id=user.id, session_id=session_id,
+        limit=limit + 1, before_id=before_id,
     )
+    has_more = len(rows) > limit
+    rows = rows[:limit]
     events = []
     for row in rows:
         try:
@@ -2437,6 +2443,8 @@ def get_paper_cost_ledger(
         "ok": True,
         "session_id": session_id,
         "events": events,
+        "has_more": has_more,
+        "next_before_id": rows[-1].id if has_more and rows else None,
         "summary": {
             "returned_count": len(events),
             "snapshot_count": snapshots,
