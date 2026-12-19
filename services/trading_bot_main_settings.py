@@ -9,8 +9,10 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from services.trading_bot_opportunity_preferences import ALLOWED_TIMEFRAMES, LOCKED_TIMEFRAMES
+
 ZERO = Decimal("0")
-LOCKED_MAIN_TIMEFRAMES = frozenset({"۱ دقیقه", "روزانه"})
+LOCKED_MAIN_TIMEFRAMES = LOCKED_TIMEFRAMES
 
 
 class MainTradingSettingsError(ValueError):
@@ -119,7 +121,12 @@ def normalize_main_trading_settings(
     normalized_timeframes = []
     for value in timeframes:
         timeframe = str(value).strip()
-        if timeframe not in valid_timeframes or timeframe in LOCKED_MAIN_TIMEFRAMES or timeframe in normalized_timeframes:
+        if (
+            timeframe not in valid_timeframes
+            or timeframe not in ALLOWED_TIMEFRAMES
+            or timeframe in LOCKED_MAIN_TIMEFRAMES
+            or timeframe in normalized_timeframes
+        ):
             raise MainTradingSettingsError("invalid_main_timeframes")
         normalized_timeframes.append(timeframe)
     if len(normalized_symbols) * len(normalized_timeframes) > 30:
