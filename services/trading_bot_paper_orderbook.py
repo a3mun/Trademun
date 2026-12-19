@@ -280,6 +280,7 @@ def evaluate_nobitex_quote_exit(
     stop_loss: Any,
     take_profits: Iterable[tuple[Any, Any]],
     executed_take_profits: Iterable[int] = (),
+    take_profit_filled_quantities: Iterable[Any] = (),
     last_trade_price: Any,
     stop_already_triggered: bool = False,
     quantity_step: Any | None = None,
@@ -312,6 +313,12 @@ def evaluate_nobitex_quote_exit(
     completed = set(executed_take_profits)
     if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 or i >= len(targets) for i in completed):
         raise PaperOrderBookError("invalid_executed_take_profit_index")
+    raw_filled = tuple(take_profit_filled_quantities)
+    if raw_filled and len(raw_filled) != len(targets):
+        raise PaperOrderBookError("invalid_take_profit_fill_ledger")
+    filled = tuple(_decimal(value, "take_profit_filled_quantity") for value in (raw_filled or tuple(ZERO for _ in targets)))
+    if any(value < ZERO or value > original for value in filled):
+        raise PaperOrderBookError("invalid_take_profit_fill_ledger")
 
     stop_hit = stop_already_triggered or (trade <= stop if direction == "long" else trade >= stop)
     exit_side = "sell" if direction == "long" else "buy"
@@ -351,7 +358,9 @@ def evaluate_nobitex_quote_exit(
             (part for i, (_, part) in enumerate(targets) if i not in completed and i >= index),
             ZERO,
         )
-        planned = min(original * fraction, remaining)
+        planned_total = _round_quantity_to_step(min(original * fraction, original), quantity_step)
+        planned = max(ZERO, planned_total - filled[index])
+        planned = min(planned, remaining)
         # The final TP leg absorbs any sub-step residual left by earlier
         # rounded partial targets, so a fully allocated ladder does not strand dust.
         final_settlement = (
@@ -377,7 +386,7 @@ def evaluate_nobitex_quote_exit(
             continue
         # Nobitex permits a below-minimum amount only for final position
         # settlement; intermediate partial settlements must meet min notional.
-        if minimum is not None and not final_settlement and planned * target < minimum:
+        if minimum is not None and not final_settlement and planned_total * target < minimum:
             blocked_decision = PaperQuoteExit(
                 None, index, None, blocked=True,
                 blocked_reason="target_quantity_below_exchange_minimum",
@@ -387,13 +396,12 @@ def evaluate_nobitex_quote_exit(
             snapshot, side=exit_side, quantity=planned, limit_price=target,
             quantity_step=quantity_step,
         )
-        # Partial TP execution needs a persisted per-target residual ledger.
-        # Until that ledger exists, do not consume partial depth and risk
-        # replaying the full target quantity on the next quote.
-        if not depth.complete:
+        # Partial visible liquidity is a real partial fill. Persist its exact
+        # residual per target and retry it against later exchange snapshots.
+        if depth.filled_quantity <= ZERO:
             return PaperQuoteExit(
                 None, index, depth, blocked=True,
-                blocked_reason="insufficient_target_price_depth",
+                blocked_reason="no_executable_target_depth",
             )
         return PaperQuoteExit("take_profit", index, depth)
     return blocked_decision or PaperQuoteExit(None, None, None)

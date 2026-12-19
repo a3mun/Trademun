@@ -8,6 +8,8 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable
 
+from services.trading_bot_opportunity_preferences import ALLOWED_TIMEFRAMES
+
 SUPPORTED_RISK_PROFILES = {"conservative", "aggressive"}
 SUPPORTED_DIRECTIONS = {"long", "short"}
 
@@ -130,6 +132,8 @@ def analyze_bot_symbol(
         raise ValueError("ticker is required")
     if not tfs:
         raise ValueError("at least one timeframe is required")
+    if any(timeframe not in ALLOWED_TIMEFRAMES for timeframe in tfs):
+        raise ValueError("unsupported bot timeframe")
     if risk_profile not in SUPPORTED_RISK_PROFILES:
         raise ValueError("unsupported risk profile")
 

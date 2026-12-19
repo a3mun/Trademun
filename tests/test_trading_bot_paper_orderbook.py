@@ -385,3 +385,20 @@ def test_quote_can_use_final_tp_to_settle_after_intermediate_legs_are_too_small(
     assert result.target_index == 2
     assert result.depth_fill.requested_quantity == Decimal(".001")
     assert result.depth_fill.average_price == Decimal("116")
+
+def test_quote_take_profit_returns_partial_visible_depth_for_residual_tracking():
+    book = quote_snapshot(
+        bids=[{"price": 106, "quantity": ".2"}],
+        asks=[{"price": 107, "quantity": "2"}],
+    )
+    result = evaluate_nobitex_quote_exit(
+        book, side="long", remaining_quantity="1", original_quantity="1",
+        stop_loss="95", take_profits=[("105", ".5"), ("110", ".3"), ("115", ".2")],
+        last_trade_price="106",
+    )
+    assert result.reason == "take_profit"
+    assert result.target_index == 0
+    assert result.depth_fill.complete is False
+    assert result.depth_fill.filled_quantity == Decimal(".2")
+    assert result.depth_fill.unfilled_quantity == Decimal(".3")
+

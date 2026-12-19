@@ -522,6 +522,12 @@ def test_quote_worker_applies_long_take_profit_and_keeps_candle_watermark_indepe
     paper_worker_db, monkeypatch,
 ):
     paper, position_id = _seed_open_position(paper_worker_db)
+    session_row = paper_worker_db.get(TradingBotPaperSession, paper.id)
+    session_config = json.loads(session_row.config_json)
+    session_config["selected_account_mode"] = "main"
+    session_row.config_json = json.dumps(session_config)
+    paper_worker_db.add(session_row)
+    paper_worker_db.commit()
     now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
     book_at = now - timedelta(milliseconds=200)
     trade_at = now - timedelta(milliseconds=300)
@@ -652,10 +658,10 @@ def test_quote_worker_enforces_observed_half_usdt_minimum_for_partial_tp(
     assert Decimal(state["remaining_quantity"]) == Decimal("0.001")
     assert state["executed_take_profits"] == []
 
-def test_quote_worker_audits_unfilled_take_profit_depth(
+def test_quote_worker_persists_partial_tp_depth_and_retries_only_the_residual(
     paper_worker_db, monkeypatch,
 ):
-    _seed_open_position(paper_worker_db)
+    paper, position_id = _seed_open_position(paper_worker_db)
     now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
     book_at = now - timedelta(milliseconds=200)
     trade_at = now - timedelta(milliseconds=300)
@@ -670,22 +676,35 @@ def test_quote_worker_audits_unfilled_take_profit_depth(
     )
 
     stats = process_nobitex_quote_exits(paper_worker_db, now=now)
-    events = paper_worker_db.exec(
-        select(TradingBotPaperEvent).where(
-            TradingBotPaperEvent.event_type == "quote_exit_blocked",
-        )
-    ).all()
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    state = json.loads(row.state_json)
+    assert stats["partial_take_profits"] == 1
+    assert stats["fills"] == 1
+    assert stats["blocked_depth"] == 0
+    assert Decimal(state["remaining_quantity"]) == Decimal(".8")
+    assert state["executed_take_profits"] == []
+    assert state["take_profit_filled_quantities"] == ["0.2", "0"]
 
-    assert stats["blocked_depth"] == 1
-    assert stats["fills"] == 0
-    assert len(events) == 1
-    import json
-    evidence = json.loads(events[0].payload_json)
-    assert evidence["reason"] == "insufficient_target_price_depth"
-    assert evidence["target_price"] == "110"
-    assert evidence["requested_quantity"] == "0.5"
-    assert evidence["available_quantity"] == "0.2"
-    assert evidence["unfilled_quantity"] == "0.3"
+    later_now = now + timedelta(seconds=2)
+    later_book = _quote_payload(
+        bids=[{"price": "111", "quantity": "0.3"}],
+        asks=[{"price": "112", "quantity": "2"}],
+        trade_price="111",
+        book_at=later_now - timedelta(milliseconds=200),
+        trade_at=later_now - timedelta(milliseconds=300),
+    )
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: later_book,
+    )
+    second = process_nobitex_quote_exits(paper_worker_db, now=later_now)
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    state = json.loads(row.state_json)
+    assert second["fills"] == 1
+    assert state["executed_take_profits"] == [0]
+    assert state["take_profit_filled_quantities"] == ["0.5", "0"]
+    assert Decimal(state["remaining_quantity"]) == Decimal(".5")
+    assert state["breakeven_activated"] is True
 
 
 def test_quote_worker_retries_partial_stop_after_rebound_and_persists_latch(

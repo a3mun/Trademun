@@ -274,8 +274,8 @@ def process_nobitex_quote_exits(
 
     stats = {
         "sessions_seen": 0, "positions_seen": 0, "fills": 0,
-        "closed_positions": 0, "partial_stops": 0, "stale_quotes": 0,
-        "ambiguous": 0, "blocked_depth": 0, "stop_latches": 0,
+        "closed_positions": 0, "partial_stops": 0, "partial_take_profits": 0,
+        "stale_quotes": 0, "ambiguous": 0, "blocked_depth": 0, "stop_latches": 0,
         "duplicates": 0, "errors": 0,
     }
     sessions = db.exec(
@@ -461,6 +461,7 @@ def process_nobitex_quote_exits(
                     stop_loss=restored.stop_loss,
                     take_profits=restored.take_profits,
                     executed_take_profits=restored.executed_take_profits,
+                    take_profit_filled_quantities=restored.take_profit_filled_quantities,
                     last_trade_price=raw["price"],
                     stop_already_triggered=restored.stop_triggered,
                     quantity_step=quantity_step,
@@ -614,6 +615,8 @@ def process_nobitex_quote_exits(
                     stats["duplicates"] += 1
                     continue
                 stats["fills"] += len(update.fills)
+                if decision.reason == "take_profit" and decision.target_index is not None and decision.target_index not in update.position.executed_take_profits:
+                    stats["partial_take_profits"] += 1
                 if update.position.closed:
                     stats["closed_positions"] += 1
                 elif decision.reason == "stop_loss":

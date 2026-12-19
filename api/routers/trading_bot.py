@@ -1705,6 +1705,36 @@ def get_paper_positions(
             [str(item[0]) for item in take_profits if isinstance(item, (list, tuple)) and len(item) >= 1]
             if isinstance(take_profits, list) else []
         )
+        take_profit_progress = []
+        raw_filled_targets = state.get("take_profit_filled_quantities")
+        if isinstance(take_profits, list):
+            try:
+                original_quantity_for_progress = Decimal(str(state.get("quantity", "0")))
+                executed_targets_for_progress = {
+                    int(value) for value in state.get("executed_take_profits", [])
+                    if isinstance(value, int) and not isinstance(value, bool) and value >= 0
+                }
+                for target_index, target_item in enumerate(take_profits):
+                    if not isinstance(target_item, (list, tuple)) or len(target_item) < 2:
+                        continue
+                    target_fraction = Decimal(str(target_item[1]))
+                    filled_quantity = (
+                        Decimal(str(raw_filled_targets[target_index]))
+                        if isinstance(raw_filled_targets, list) and target_index < len(raw_filled_targets)
+                        else Decimal("0")
+                    )
+                    target_quantity = original_quantity_for_progress * target_fraction
+                    take_profit_progress.append({
+                        "index": target_index + 1,
+                        "filled_quantity": format(filled_quantity, "f"),
+                        "target_quantity": format(target_quantity, "f"),
+                        "status": (
+                            "complete" if target_index in executed_targets_for_progress
+                            else "partial" if filled_quantity > 0 else "pending"
+                        ),
+                    })
+            except (ArithmeticError, TypeError, ValueError, InvalidOperation):
+                take_profit_progress = []
         live_mark_price = None
         live_last_trade_price = None
         live_mark_source = None
@@ -2118,6 +2148,7 @@ def get_paper_positions(
             ),
             "leverage": str(state.get("leverage")) if state.get("leverage") is not None else None,
             "take_profits": target_prices,
+            "take_profit_progress": take_profit_progress,
             "breakeven_activated": state.get("breakeven_activated") is True,
             "live_mark_price": live_mark_price,
             "live_last_trade_price": live_last_trade_price,

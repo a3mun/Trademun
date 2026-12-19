@@ -273,3 +273,13 @@ def test_candidate_entry_uses_signal_reference_not_refreshed_display_quote():
 
     assert report["candidate_count"] == 1
     assert report["candidates"][0]["price"] == 100.0
+
+@pytest.mark.parametrize("timeframe", ["۱ دقیقه", "روزانه", "۴ ساعت"])
+def test_adapter_rejects_locked_or_unsupported_bot_timeframes_before_analyzer_call(timeframe):
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        side_effect=AssertionError("unsupported timeframe must not reach analyzer"),
+    ):
+        with pytest.raises(ValueError, match="unsupported bot timeframe"):
+            analyze_bot_symbol("BTCUSDT", timeframes=[timeframe])
+

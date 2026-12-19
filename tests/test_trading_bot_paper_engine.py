@@ -660,3 +660,43 @@ def test_paper_ledger_rejects_quarter_step_leverage():
             margin_usdt="40",
             leverage="2.25",
         )
+def test_quote_tp_partial_fills_accumulate_before_target_is_marked_complete():
+    opened = position()
+    first = apply_quote_exit_fill(
+        opened, fill_price="105", fill_quantity=".2", reason="take_profit",
+        target_index=0, mark_price="105", fee_rate=".001",
+    )
+    assert first.position.remaining_quantity == Decimal(".8")
+    assert first.position.executed_take_profits == ()
+    assert first.position.take_profit_filled_quantities == (
+        Decimal(".2"), Decimal("0"), Decimal("0")
+    )
+    assert first.position.breakeven_activated is False
+
+    second = apply_quote_exit_fill(
+        first.position, fill_price="105", fill_quantity=".3", reason="take_profit",
+        target_index=0, mark_price="105", fee_rate=".001",
+    )
+    assert second.position.remaining_quantity == Decimal(".5")
+    assert second.position.executed_take_profits == (0,)
+    assert second.position.take_profit_filled_quantities == (
+        Decimal(".5"), Decimal("0"), Decimal("0")
+    )
+    assert second.position.breakeven_activated is True
+
+
+def test_candle_tp_closes_only_the_unfilled_residual_after_partial_quote_fill():
+    opened = position()
+    partial = apply_quote_exit_fill(
+        opened, fill_price="105", fill_quantity=".2", reason="take_profit",
+        target_index=0, mark_price="105", fee_rate=".001",
+    )
+    candle = update_paper_position(
+        partial.position, candle_high="106", candle_low="101", mark_price="106",
+        fee_rate=".001",
+    )
+    assert [fill.quantity for fill in candle.fills] == [Decimal(".3")]
+    assert candle.position.remaining_quantity == Decimal(".5")
+    assert candle.position.executed_take_profits == (0,)
+    assert candle.position.take_profit_filled_quantities[0] == Decimal(".5")
+

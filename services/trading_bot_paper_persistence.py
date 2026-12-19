@@ -53,6 +53,21 @@ def _strict_indices(payload: dict[str, Any]) -> tuple[int, ...]:
     return tuple(values)
 
 
+def _strict_take_profit_filled_quantities(payload: dict[str, Any], target_count: int) -> tuple[Decimal, ...]:
+    values = payload.get("take_profit_filled_quantities")
+    if values is None:
+        return tuple(Decimal("0") for _ in range(target_count))
+    if not isinstance(values, list) or len(values) != target_count:
+        raise PaperPersistenceError("invalid_take_profit_fill_ledger")
+    try:
+        parsed = tuple(Decimal(str(value)) for value in values)
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise PaperPersistenceError("invalid_take_profit_fill_ledger") from exc
+    if any(not value.is_finite() or value < 0 for value in parsed):
+        raise PaperPersistenceError("invalid_take_profit_fill_ledger")
+    return parsed
+
+
 def _position_payload(position: PaperPosition) -> dict[str, Any]:
     return {
         "side": position.side,
@@ -67,6 +82,7 @@ def _position_payload(position: PaperPosition) -> dict[str, Any]:
         "renewal_fees": str(position.renewal_fees),
         "closed": bool(position.closed),
         "executed_take_profits": list(position.executed_take_profits),
+        "take_profit_filled_quantities": [str(value) for value in (position.take_profit_filled_quantities or tuple(Decimal("0") for _ in position.take_profits))],
         "margin_usdt": str(position.margin_usdt),
         "initial_margin_usdt": str(position.initial_margin_usdt or position.margin_usdt),
         "leverage": str(position.leverage),
@@ -429,22 +445,22 @@ def load_user_paper_position(
         payload = json.loads(row.state_json)
         if not isinstance(payload, dict):
             raise PaperPersistenceError("paper_position_state_invalid")
+        take_profits = tuple((Decimal(item[0]), Decimal(item[1])) for item in payload["take_profits"])
+        filled_quantities = _strict_take_profit_filled_quantities(payload, len(take_profits))
         return PaperPosition(
             side=str(payload["side"]),
             entry_price=Decimal(payload["entry_price"]),
             quantity=Decimal(payload["quantity"]),
             remaining_quantity=Decimal(payload["remaining_quantity"]),
             stop_loss=Decimal(payload["stop_loss"]),
-            take_profits=tuple(
-                (Decimal(item[0]), Decimal(item[1]))
-                for item in payload["take_profits"]
-            ),
+            take_profits=take_profits,
             entry_fee_remaining=Decimal(payload["entry_fee_remaining"]),
             realized_gross_pnl=Decimal(payload["realized_gross_pnl"]),
             realized_fees=Decimal(payload["realized_fees"]),
             renewal_fees=Decimal(payload["renewal_fees"]),
             closed=_strict_bool(payload, "closed"),
             executed_take_profits=_strict_indices(payload),
+            take_profit_filled_quantities=filled_quantities,
             margin_usdt=Decimal(payload.get("margin_usdt", "0")),
             initial_margin_usdt=Decimal(
                 payload.get(

@@ -52,6 +52,7 @@ class PaperPosition:
     renewal_fees: Decimal = ZERO
     closed: bool = False
     executed_take_profits: tuple[int, ...] = ()
+    take_profit_filled_quantities: tuple[Decimal, ...] = ()
     margin_usdt: Decimal = ZERO
     initial_margin_usdt: Decimal = ZERO
     leverage: Decimal = Decimal("1")
@@ -104,6 +105,19 @@ def _validate_position(position: PaperPosition) -> None:
         for index in position.executed_take_profits
     ):
         raise PaperTradeError("invalid_executed_take_profit_index")
+    if (
+        not isinstance(position.take_profit_filled_quantities, tuple)
+        or (
+            position.take_profit_filled_quantities
+            and len(position.take_profit_filled_quantities) != len(position.take_profits)
+        )
+        or any(
+            not isinstance(value, Decimal) or not value.is_finite() or value < ZERO
+            or value > position.quantity
+            for value in position.take_profit_filled_quantities
+        )
+    ):
+        raise PaperTradeError("invalid_take_profit_fill_ledger")
     if (
         not isinstance(position.move_stop_to_breakeven_after_tp1, bool)
         or not isinstance(position.breakeven_activated, bool)
@@ -300,6 +314,7 @@ def update_paper_position(
     fills: list[PaperFill] = []
     blocked_exit_reasons: list[str] = []
     executed_targets = set(position.executed_take_profits)
+    filled_targets = list(position.take_profit_filled_quantities or tuple(ZERO for _ in position.take_profits))
     stop_loss = position.stop_loss
     breakeven_activated = position.breakeven_activated
     target_hit = any(
@@ -383,20 +398,26 @@ def update_paper_position(
                         min_notional=minimum_notional,
                     )
                 )
-                target_quantity = min(position.quantity * fraction, remaining)
+                planned_total_quantity = _round_quantity_to_step(
+                    min(position.quantity * fraction, position.quantity), quantity_step
+                )
+                target_quantity = max(ZERO, planned_total_quantity - filled_targets[index])
+                target_quantity = min(target_quantity, remaining)
                 if final_settlement:
                     target_quantity = remaining
                 target_quantity = _round_quantity_to_step(target_quantity, quantity_step)
                 if target_quantity > ZERO:
                     if (
                         minimum_notional is not None and not final_settlement
-                        and target * target_quantity < minimum_notional
+                        and target * planned_total_quantity < minimum_notional
                     ):
                         if "target_quantity_below_exchange_minimum" not in blocked_exit_reasons:
                             blocked_exit_reasons.append("target_quantity_below_exchange_minimum")
                     else:
                         close(target_quantity, target, "take_profit")
-                        executed_targets.add(index)
+                        filled_targets[index] += target_quantity
+                        if final_settlement or filled_targets[index] >= planned_total_quantity:
+                            executed_targets.add(index)
         # At the exchange's maximum position age, preserve normal stop/TP
         # precedence, then close any residual quantity at the latest mark.
         if force_close and force_close_reason == "expired" and remaining > ZERO:
@@ -446,6 +467,7 @@ def update_paper_position(
         realized_gross_pnl=gross_realized, realized_fees=fees,
         renewal_fees=position.renewal_fees + renewal, closed=remaining == ZERO,
         executed_take_profits=tuple(sorted(executed_targets)),
+        take_profit_filled_quantities=tuple(filled_targets),
         # Release margin in proportion to the quantity actually closed.
         # position.margin_usdt is the currently committed margin, so applying
         # the remaining-quantity ratio also composes correctly across updates.
@@ -526,6 +548,7 @@ def apply_quote_exit_fill(
     if quantity_step is not None and _round_quantity_to_step(quantity, quantity_step) != quantity:
         raise PaperTradeError("quote_fill_quantity_not_aligned_to_market_step")
     executed = set(position.executed_take_profits)
+    filled_targets = list(position.take_profit_filled_quantities or tuple(ZERO for _ in position.take_profits))
     if reason == "take_profit":
         if (
             isinstance(target_index, bool) or not isinstance(target_index, int)
@@ -550,22 +573,28 @@ def apply_quote_exit_fill(
                 min_notional=minimum_notional,
             )
         )
-        planned_quantity = min(position.quantity * fraction, position.remaining_quantity)
+        planned_total_quantity = _round_quantity_to_step(
+            min(position.quantity * fraction, position.quantity), quantity_step
+        )
+        planned_quantity = max(ZERO, planned_total_quantity - filled_targets[target_index])
+        planned_quantity = min(planned_quantity, position.remaining_quantity)
         if final_settlement:
             planned_quantity = position.remaining_quantity
         planned_quantity = _round_quantity_to_step(planned_quantity, quantity_step)
-        if quantity != planned_quantity:
-            raise PaperTradeError("incomplete_quote_take_profit_fill")
+        if quantity > planned_quantity:
+            raise PaperTradeError("quote_take_profit_fill_exceeds_remaining_target")
         if (
             minimum_notional is not None and not final_settlement
-            and target_price * quantity < minimum_notional
+            and target_price * planned_total_quantity < minimum_notional
         ):
             raise PaperTradeError("quote_take_profit_below_exchange_minimum")
         if position.side == "long" and price < target_price:
             raise PaperTradeError("quote_take_profit_below_limit")
         if position.side == "short" and price > target_price:
             raise PaperTradeError("quote_take_profit_above_limit")
-        executed.add(target_index)
+        filled_targets[target_index] += quantity
+        if (final_settlement and quantity == position.remaining_quantity) or filled_targets[target_index] >= planned_total_quantity:
+            executed.add(target_index)
     elif target_index is not None:
         raise PaperTradeError("stop_fill_cannot_have_target_index")
     elif (
@@ -619,6 +648,7 @@ def apply_quote_exit_fill(
         realized_gross_pnl=gross_realized, realized_fees=realized_fees,
         renewal_fees=position.renewal_fees, closed=remaining == ZERO,
         executed_take_profits=tuple(sorted(executed)),
+        take_profit_filled_quantities=tuple(filled_targets),
         margin_usdt=margin_remaining,
         initial_margin_usdt=position.initial_margin_usdt or position.margin_usdt,
         leverage=position.leverage, risk_profile=position.risk_profile,
