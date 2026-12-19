@@ -718,3 +718,28 @@ img.tm-market-symbol-icon {
 [data-trading-bot="true"] [data-bot-section="paper-positions"] table[class*="1320px"] {
   min-width: 1160px !important;
 }
+
+
+/* Extend the same visual language to the report tab and mobile main-account cards. */
+[data-trading-bot="true"] [data-bot-section="report"] article,
+[data-trading-bot="true"] [data-bot-section="report"] .grid > div,
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] article,
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] .space-y-2 > article {
+  min-width: 0;
+  border-color: rgba(214,173,96,.2);
+  border-radius: .85rem;
+  background: linear-gradient(145deg, #162b3d 0%, #0b1823 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 5px 14px rgba(0,0,0,.12);
+}
+[data-trading-bot="true"] [data-bot-section="report"] table,
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] table {
+  width: 100%;
+  table-layout: auto;
+}
+[data-trading-bot="true"] [data-bot-section="report"] > div:has(table),
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] > div:has(table) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
