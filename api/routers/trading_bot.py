@@ -2447,6 +2447,7 @@ def get_paper_cost_ledger(
         "next_before_id": rows[-1].id if has_more and rows else None,
         "summary": {
             "returned_count": len(events),
+            "total_count": snapshots + charges,
             "snapshot_count": snapshots,
             "charge_count": charges,
             "has_verified_charge_records": charges > 0,
