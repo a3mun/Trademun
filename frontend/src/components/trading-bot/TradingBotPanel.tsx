@@ -1070,10 +1070,12 @@ export function TradingBotPanel() {
   const paperSessionId = paperSession?.id ?? null;
   const paperSessionActive = paperSession?.status === "active";
   const paperCostEventsSessionRef = useRef<number | null>(paperSessionId);
+  const paperCostEventsRef = useRef<PaperCostLedgerEvent[]>([]);
   const paperCostEventsRequestInFlight = useRef<number | null>(null);
 
   useEffect(() => {
     paperCostEventsSessionRef.current = paperSessionId;
+    paperCostEventsRef.current = [];
     paperCostEventsRequestInFlight.current = null;
     setPaperCostEvents([]);
     setPaperCostEventsLoading(false);
@@ -1976,15 +1978,24 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       if (paperCostEventsSessionRef.current !== requestedSessionId) return;
       const nextEvents = Array.isArray(payload.events) ? payload.events as PaperCostLedgerEvent[] : [];
-      setPaperCostEvents((current) => {
-        const merged = new Map<number, PaperCostLedgerEvent>();
-        for (const item of current) merged.set(item.id, item);
-        for (const item of nextEvents) merged.set(item.id, item);
-        return [...merged.values()].sort((left, right) => right.id - left.id);
-      });
-      setPaperCostHasMore(payload.has_more === true);
-      setPaperCostNextBeforeId(typeof payload.next_before_id === "number" ? payload.next_before_id : null);
-      setPaperCostSummary(payload.summary && typeof payload.summary === "object" ? payload.summary as PaperCostLedgerSummary : null);
+      const merged = new Map<number, PaperCostLedgerEvent>();
+      for (const item of paperCostEventsRef.current) merged.set(item.id, item);
+      for (const item of nextEvents) merged.set(item.id, item);
+      const mergedEvents = [...merged.values()].sort((left, right) => right.id - left.id);
+      paperCostEventsRef.current = mergedEvents;
+      setPaperCostEvents(mergedEvents);
+      const nextSummary = payload.summary && typeof payload.summary === "object"
+        ? payload.summary as PaperCostLedgerSummary
+        : null;
+      setPaperCostSummary(nextSummary);
+      if (nextSummary && Number.isFinite(nextSummary.total_count)) {
+        const hasMore = mergedEvents.length < nextSummary.total_count;
+        setPaperCostHasMore(hasMore);
+        setPaperCostNextBeforeId(hasMore ? mergedEvents[mergedEvents.length - 1]?.id ?? null : null);
+      } else {
+        setPaperCostHasMore(payload.has_more === true);
+        setPaperCostNextBeforeId(typeof payload.next_before_id === "number" ? payload.next_before_id : null);
+      }
     } catch (err) {
       if (paperCostEventsSessionRef.current === requestedSessionId) {
         setError(err instanceof Error ? err.message : "دریافت دفتر مالی دمو انجام نشد.");
