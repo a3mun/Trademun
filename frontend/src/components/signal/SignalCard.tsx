@@ -154,7 +154,7 @@ export function SignalCard() {
   const sourceLabel = SOURCE_BY_KEY[source]?.label;
   const isTabdealSource = source === "tabdeal" || sourceLabel === "تبدیل";
   const isWallexSource = source === "wallex" || sourceLabel === "والکس";
-  const { quote, status: wsStatus } = useWebSocket();
+  const { quote, orderbook, status: wsStatus } = useWebSocket();
 
   const tfDataCache = useAppStore((s) => s.tfDataCache);
   void tfDataCache; 
@@ -758,9 +758,32 @@ export function SignalCard() {
                 )}
               </div>
               {!isAnalysisUnavailable && analysisReferencePrice > 0 && (
-                <p className="mt-0.5 text-center text-[8px] leading-none text-muted-foreground/80">
-                  مبنای تحلیل: <span className="num font-medium" dir="ltr">{formatNumber(analysisReferencePrice)}</span>
-                </p>
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[8px] leading-none text-muted-foreground/80">
+                  <span>
+                    مبنای تحلیل: <span className="num font-medium" dir="ltr">{formatNumber(analysisReferencePrice)}</span>
+                  </span>
+                  {(() => {
+                    const orderbookIsCurrent =
+                      orderbook?.ticker === ticker &&
+                      orderbook?.source === source &&
+                      typeof orderbook.updated_at === "number" &&
+                      Date.now() - orderbook.updated_at * 1000 <= 12_000 &&
+                      orderbook.best_bid != null &&
+                      orderbook.best_ask != null &&
+                      orderbook.best_bid > 0 &&
+                      orderbook.best_ask > orderbook.best_bid;
+                    return orderbookIsCurrent ? (
+                      <>
+                        <span>
+                          خرید: <span className="num font-medium text-green-500" dir="ltr">{formatNumber(orderbook.best_bid!)}</span>
+                        </span>
+                        <span>
+                          فروش: <span className="num font-medium text-red-500" dir="ltr">{formatNumber(orderbook.best_ask!)}</span>
+                        </span>
+                      </>
+                    ) : null;
+                  })()}
+                </div>
               )}
             </div>
           </div>
