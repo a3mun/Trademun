@@ -1135,6 +1135,8 @@ def test_paper_positions_endpoint_returns_risk_and_execution_details(monkeypatch
             "margin_usdt": "100",
             "leverage": "3",
             "take_profits": [["110", "1"], ["120", "2"]],
+            "executed_take_profits": [],
+            "take_profit_filled_quantities": ["1", "0"],
             "breakeven_activated": True,
         }),
     ))
@@ -1142,6 +1144,9 @@ def test_paper_positions_endpoint_returns_risk_and_execution_details(monkeypatch
     response = client.get("/trading-bot/paper/positions", params={"session_id": paper.id})
     assert response.status_code == 200
     position = response.json()["positions"][0]
+    assert position["timeframe"] == "۱۵ دقیقه"
+    assert position["take_profit_progress"][0]["status"] == "partial"
+    assert position["take_profit_progress"][0]["filled_quantity"] == "1"
     assert position["entry_price"] == "100"
     assert position["stop_loss"] == "95"
     assert position["remaining_quantity"] == "2"
