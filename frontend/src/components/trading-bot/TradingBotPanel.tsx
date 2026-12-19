@@ -2766,7 +2766,7 @@ export function TradingBotPanel() {
                     const margin = item.initial_margin_usdt ?? item.margin_usdt;
                     return <div key={item.id} className="min-w-0 rounded-lg border border-white/[0.07] bg-gradient-to-br from-[#132536] to-[#0b1823] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,.035)]">
                       <div className="flex items-center justify-between gap-2"><span className="truncate font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</span><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${item.side === "long" ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{item.side === "long" ? "خرید" : "فروش"}</span></div>
-                      <div className="mt-1.5 flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] text-slate-500">{item.timeframe} · {item.leverage ?? "—"}x</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-300" dir="ltr">وجه تضمین {margin ? displayAmount(margin, 2) : "—"} USDT</p></div><div className="shrink-0 text-left"><p className={`font-mono text-xs font-bold ${pnlToneClass(pnl)}`} dir="ltr">{displayPnl(pnl, 2)} USDT</p><p className={`mt-0.5 font-mono text-[9px] ${pnlToneClass(pnl)}`} dir="ltr">{displayPnlPercent(pnl, margin)}</p></div></div>
+                      <div className="mt-1.5 flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] text-slate-500">{formatBotTimeframe(item.timeframe)} · {item.leverage ?? "—"}x</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-300" dir="ltr">وجه تضمین {margin ? displayAmount(margin, 2) : "—"} USDT</p></div><div className="shrink-0 text-left"><p className={`font-mono text-xs font-bold ${pnlToneClass(pnl)}`} dir="ltr">{displayPnl(pnl, 2)} USDT</p><p className={`mt-0.5 font-mono text-[9px] ${pnlToneClass(pnl)}`} dir="ltr">{displayPnlPercent(pnl, margin)}</p></div></div>
                     </div>;
                   })}
                 </div>
@@ -3457,7 +3457,7 @@ export function TradingBotPanel() {
                 {mainOpportunities.ranked_candidates.slice(0, 5).map((item) => <div key={`${item.market_symbol}-${item.timeframe}-${item.direction}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.025] p-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <b className="font-mono text-xs text-white" dir="ltr">{item.market_symbol}</b>
-                    <span className="text-[10px] text-slate-400">{item.timeframe} · {item.direction === "long" ? "خرید" : "فروش"}</span>
+                    <span className="text-[10px] text-slate-400">{formatBotTimeframe(item.timeframe)} · {item.direction === "long" ? "خرید" : "فروش"}</span>
                     <span className="text-[10px] text-emerald-300">رتبه {item.screening_score ?? "—"}/100</span>
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
@@ -3991,7 +3991,7 @@ export function TradingBotPanel() {
                         const pnl = item.live_net_equity_pnl_estimate ?? item.net_equity_pnl;
                         const margin = item.initial_margin_usdt ?? item.margin_usdt;
                         return <article key={item.id} className="min-w-0 rounded-xl border border-slate-500/15 bg-[#101e2b] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]">
-                          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2"><div className="min-w-0"><p className="truncate font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</p><p className="mt-0.5 text-[9px] text-slate-500">{item.timeframe} · #{item.id}</p></div><span className={item.side === "long" ? "rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-1 text-[9px] font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"} · {item.leverage ?? "—"}x</span></div>
+                          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2"><div className="min-w-0"><p className="truncate font-mono text-xs font-bold text-white" dir="ltr">{item.symbol}</p><p className="mt-0.5 text-[9px] text-slate-500">{formatBotTimeframe(item.timeframe)} · #{item.id}</p></div><span className={item.side === "long" ? "rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-1 text-[9px] font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"} · {item.leverage ?? "—"}x</span></div>
                           <div className="mt-2 grid grid-cols-2 gap-1.5"><div className="rounded-md bg-[#091722] px-2 py-1.5"><p className="text-[8px] text-slate-500">وجه تضمین</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-200" dir="ltr">{margin ? displayAmount(margin, 2) : "—"}</p></div><div className="rounded-md bg-[#091722] px-2 py-1.5"><p className="text-[8px] text-slate-500">سود/زیان</p><p className={`mt-0.5 truncate font-mono text-[10px] font-bold ${pnlToneClass(pnl)}`} dir="ltr">{displayPnl(pnl, 2)}</p></div></div>
                           <div className="mt-2 grid grid-cols-4 gap-1">{([{ key: "SL", kind: "stop_loss" as const, index: null }, { key: "TP1", kind: "take_profit" as const, index: 1 }, { key: "TP2", kind: "take_profit" as const, index: 2 }, { key: "TP3", kind: "take_profit" as const, index: 3 }] as const).map((level) => { const estimate = item.level_estimates?.find((row) => row.kind === level.kind && row.index === level.index); return <div key={level.key} className={`min-w-0 rounded-md px-1.5 py-1 ${level.kind === "stop_loss" ? "bg-rose-500/[0.07]" : "bg-emerald-500/[0.06]"}`}><p className={`text-[8px] font-bold ${level.kind === "stop_loss" ? "text-rose-300" : "text-emerald-300"}`}>{level.key}</p><p className="mt-0.5 truncate font-mono text-[9px] text-slate-200" dir="ltr">{estimate ? displayAmount(estimate.price, 4) : "—"}</p><p className={`mt-0.5 truncate font-mono text-[8px] ${estimate ? pnlToneClass(estimate.net_pnl) : "text-slate-500"}`} dir="ltr">{estimate ? `${displayPnl(estimate.net_pnl, 1)} · ${displayAmount(estimate.pnl_pct, 1)}%` : "—"}</p></div>; })}</div>
                           <div className="mt-2 flex items-center justify-between gap-2"><p className={`text-[9px] font-semibold ${pnlToneClass(pnl)}`} dir="ltr">{displayPnlPercent(pnl, margin)} از مارجین</p><Button type="button" size="sm" variant="destructive" onClick={() => void closePaperPosition(item)} disabled={paperCloseLoading !== null} className="h-7 px-2 text-[9px]">{paperCloseLoading === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null}بستن</Button></div>
@@ -4051,7 +4051,7 @@ export function TradingBotPanel() {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-mono text-sm font-bold tracking-tight text-white" dir="ltr">{item.symbol} <span className="text-slate-500">#{item.id}</span></p>
-                          <p className="mt-1 text-[11px] text-slate-400">{item.timeframe} · بازشده: {item.opened_at ? new Date(item.opened_at).toLocaleString("fa-IR-u-nu-latn") : "زمان ثبت نامشخص"}</p>
+                          <p className="mt-1 text-[11px] text-slate-400">{formatBotTimeframe(item.timeframe)} · بازشده: {item.opened_at ? new Date(item.opened_at).toLocaleString("fa-IR-u-nu-latn") : "زمان ثبت نامشخص"}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <span className={item.side === "long" ? "rounded-md bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span>
@@ -4398,7 +4398,7 @@ export function TradingBotPanel() {
                       <div className="max-h-44 space-y-2 overflow-y-auto">
                         {paperOpportunities.blocked_candidates.map((item) => (
                           <div key={`${item.market_symbol}-${item.timeframe}`} className="border-b border-white/[0.05] pb-2 last:border-0 last:pb-0">
-                            <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-mono text-xs text-slate-300" dir="ltr">{item.market_symbol || item.ticker} · {item.timeframe}</p>{item.direction && <span className={item.direction === "long" ? "rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-bold text-rose-300"}>{item.direction === "long" ? "خرید" : "فروش"}</span>}</div>
+                            <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-mono text-xs text-slate-300" dir="ltr">{item.market_symbol || item.ticker} · {formatBotTimeframe(item.timeframe)}</p>{item.direction && <span className={item.direction === "long" ? "rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-bold text-rose-300"}>{item.direction === "long" ? "خرید" : "فروش"}</span>}</div>
                             <p className="mt-1 text-xs leading-5 text-amber-100/70">{(item.screening_reasons || []).map(screeningReasonLabel).join("، ") || "از فیلتر نهایی عبور نکرد"}</p>
                           </div>
                         ))}
@@ -4411,7 +4411,7 @@ export function TradingBotPanel() {
                       <div className="max-h-52 space-y-1 overflow-y-auto">
                         {paperOpportunities.analysis_diagnostics.map((item, index) => (
                           <div key={`${item.symbol}-${item.timeframe}-${index}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/[0.04] py-1 last:border-0">
-                            <span className="font-mono text-xs text-slate-300" dir="ltr">{item.symbol} · {item.timeframe}</span>
+                            <span className="font-mono text-xs text-slate-300" dir="ltr">{item.symbol} · {formatBotTimeframe(item.timeframe)}</span>
                             <span className="text-xs text-amber-200/80">{analysisReasonLabel(item.reason)}</span>
                             {item.engine && (
                               <div className="w-full text-xs leading-5 text-slate-400">
