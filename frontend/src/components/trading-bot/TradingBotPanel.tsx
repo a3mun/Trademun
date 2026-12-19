@@ -2663,11 +2663,13 @@ export function TradingBotPanel() {
                 </div>
               </>
             ) : (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3">
-                <div><p className="text-xs font-bold text-amber-100">حساب اصلی فقط‌خواندنی است</p><p className="mt-1 text-[10px] leading-5 text-slate-400">اتصال برای مشاهده موجودی و موقعیت‌هاست؛ ثبت سفارش و برداشت توسط ربات غیرفعال است.</p></div>
-                <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${connection?.connected ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{connection?.connected ? "اتصال برقرار" : "اتصال برقرار نیست"}</span>
-              </div>
-              {paperSession?.status === "active" && <p className="mt-2 rounded-md border border-white/[0.06] bg-[#0b1822] px-2.5 py-1.5 text-[10px] leading-4 text-slate-400">اسکن و ورود دمو متوقف است؛ پایش خروج موقعیت‌های باز دمو ادامه دارد.</p>}
+              <>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3">
+                  <div><p className="text-xs font-bold text-amber-100">حساب اصلی فقط‌خواندنی است</p><p className="mt-1 text-[10px] leading-5 text-slate-400">اتصال برای مشاهده موجودی و موقعیت‌هاست؛ ثبت سفارش و برداشت توسط ربات غیرفعال است.</p></div>
+                  <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${connection?.connected ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>{connection?.connected ? "اتصال برقرار" : "اتصال برقرار نیست"}</span>
+                </div>
+                {paperSession?.status === "active" && <p className="mt-2 rounded-md border border-white/[0.06] bg-[#0b1822] px-2.5 py-1.5 text-[10px] leading-4 text-slate-400">اسکن و ورود دمو متوقف است؛ پایش خروج موقعیت‌های باز دمو ادامه دارد.</p>}
+              </>
             )}
           </section>
 
