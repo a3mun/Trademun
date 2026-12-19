@@ -4550,7 +4550,7 @@ export function TradingBotPanel() {
                     <p className="text-slate-400">لغزش شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_slippage === null ? "—" : `${displayAmount(paperReport.simulated_fill_slippage, 4)} USDT`}</b></p>
                     <p className="text-slate-400">هزینه تمدید شناسایی‌شده: <b className="font-mono text-white" dir="ltr">{!paperReport.renewal_fee_scope_complete ? "داده ناکافی" : paperReport.renewal_fees_detected === null ? "—" : `${displayAmount(paperReport.renewal_fees_detected, 4)} USDT`}</b></p>
                   </div>
-                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل‌تطبیق محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل‌تطبیق نداریم." : "افت سرمایه فعلاً قابل محاسبه دقیق نیست؛ بخشی از سوابق، محاسبات ثبت‌شده یا هزینه‌های تمدید قابل تطبیق نیست؛ به‌جای نمایش عدد گمراه‌کننده، نتیجه پنهان شده است."} نتایج صرفاً شبیه‌سازی‌اند.</p>
+                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل‌تطبیق محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل‌تطبیق نداریم." : "خط مبنای بازه یا داده‌های لازم برای تطبیق کامل نیست؛ برای جلوگیری از نمایش عدد گمراه‌کننده، افت سرمایه محاسبه نمی‌شود."} نتایج صرفاً شبیه‌سازی‌اند.</p>
                 </>
               ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
             </div>
