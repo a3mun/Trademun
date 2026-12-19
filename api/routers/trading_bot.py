@@ -12,7 +12,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -2416,8 +2416,23 @@ def get_paper_cost_ledger(
             "created_at": row.created_at.isoformat() if row.created_at else None,
         })
 
-    snapshots = sum(1 for row in rows if row.event_kind == "evidence_snapshot")
-    charges = sum(1 for row in rows if row.event_kind == "verified_charge")
+    # Summary flags must cover the entire session, not only the bounded
+    # page returned to the UI. Otherwise an older verified charge can disappear
+    # from the first page and incorrectly clear the reconciliation warning.
+    snapshots = session.exec(
+        _select(func.count(TradingBotPaperCostEvent.id)).where(
+            TradingBotPaperCostEvent.user_id == user.id,
+            TradingBotPaperCostEvent.session_id == session_id,
+            TradingBotPaperCostEvent.event_kind == "evidence_snapshot",
+        )
+    ).one()
+    charges = session.exec(
+        _select(func.count(TradingBotPaperCostEvent.id)).where(
+            TradingBotPaperCostEvent.user_id == user.id,
+            TradingBotPaperCostEvent.session_id == session_id,
+            TradingBotPaperCostEvent.event_kind == "verified_charge",
+        )
+    ).one()
     return {
         "ok": True,
         "session_id": session_id,
