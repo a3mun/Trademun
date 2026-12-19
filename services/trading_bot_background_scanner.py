@@ -98,6 +98,7 @@ def process_background_opportunity_scans(
             config is None
             or config.get("opportunity_background_scan_enabled") is not True
             or config.get("mode") != "paper"
+            or config.get("selected_account_mode", "paper") != "paper"
             or config.get("execution_authorized") is not False
         ):
             # Rotate inactive or malformed sessions so the bounded 500-row
