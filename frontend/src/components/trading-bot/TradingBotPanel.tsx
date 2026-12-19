@@ -3768,9 +3768,16 @@ export function TradingBotPanel() {
                 {!paperDailyRisk?.paper_auto_entry_enabled && (
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]" aria-live="polite">
                     {paperAutoEntryPrerequisites.map((item) => (
-                      <span key={item.key} className={`rounded-md px-2 py-1 ${item.ready ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>
-                        {item.label}: {item.ready ? "آماده" : "نیازمند اقدام"}
-                      </span>
+                      <button key={item.key} type="button" onClick={() => {
+                        if (item.key === "workers") {
+                          setActiveBotView("dashboard");
+                          window.setTimeout(() => document.querySelector('[data-bot-section="dashboard-activity"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+                          return;
+                        }
+                        document.querySelector(`[data-bot-section="${item.key === "costs" ? "costs" : item.key === "risk" ? "risk" : "paper-engine"}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }} className={`rounded-md px-2 py-1 text-right underline-offset-2 hover:underline ${item.ready ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>
+                        {item.label}: {item.ready ? "آماده" : "برای تنظیم کلیک کنید"}
+                      </button>
                     ))}
                   </div>
                 )}
