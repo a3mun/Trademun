@@ -111,6 +111,11 @@ def delete_personal_notification(
     row = session.get(AppNotification, notification_id)
     if row is None or row.user_id != user.id or row.kind != "price_alert":
         raise HTTPException(status_code=404, detail="هشدار شخصی پیدا نشد")
+    read_rows = session.exec(
+        select(NotificationRead).where(NotificationRead.notification_id == notification_id)
+    ).all()
+    for read_row in read_rows:
+        session.delete(read_row)
     session.delete(row)
     session.commit()
     return {"ok": True, "notification_id": notification_id}
