@@ -21,6 +21,7 @@ from services.trading_bot_paper_persistence import (
     persist_paper_update,
 )
 from services.trading_bot_paper_market_data import normalize_paper_timeframe
+from services.nobitex_market_rules import MARGIN_POSITION_CLOSE_AMOUNT_STEP
 from services.trading_bot_paper_entry import PaperEntryError, _SYMBOLS
 
 
@@ -36,6 +37,23 @@ def _decimal(value: Any, field: str) -> Decimal:
     if not number.is_finite() or number < 0:
         raise PaperCloseError(f"invalid_{field}")
     return number
+
+
+def _validate_partial_close_minimum(depth_fill, position, market_rules) -> None:
+    if not isinstance(market_rules, dict) or market_rules.get("margin_min_notional_enforced") is not True:
+        return
+    raw_minimum = market_rules.get("margin_min_notional_usdt")
+    if raw_minimum is None:
+        return
+    minimum = _decimal(raw_minimum, "margin_min_notional")
+    if minimum <= 0:
+        raise PaperCloseError("paper_position_market_rules_invalid")
+    # Final settlement may clear a sub-minimum residual; partial fills may not.
+    if (
+        depth_fill.filled_quantity < position.remaining_quantity
+        and depth_fill.quote_notional < minimum
+    ):
+        raise PaperCloseError("paper_close_partial_below_exchange_minimum")
 
 
 def preview_paper_position_close(
@@ -86,6 +104,15 @@ def preview_paper_position_close(
     internal_ticker = _SYMBOLS.get(symbol)
     if internal_ticker is None:
         raise PaperCloseError("unsupported_paper_market")
+    try:
+        position_state = json.loads(row.state_json or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise PaperCloseError("paper_position_state_unavailable") from None
+    cost_snapshot = position_state.get("cost_profile_snapshot") if isinstance(position_state, dict) else None
+    if isinstance(cost_snapshot, dict) and cost_snapshot.get("fee_rate") is not None:
+        fee_rate = _decimal(cost_snapshot.get("fee_rate"), "fee_rate")
+        if fee_rate > Decimal("0.1"):
+            raise PaperCloseError("paper_position_cost_snapshot_invalid")
     position = load_user_paper_position(
         db, user_id=user_id, session_id=row.session_id, position_id=position_id
     )
@@ -94,11 +121,25 @@ def preview_paper_position_close(
     observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
     if observed_age < 0 or observed_age > 8:
         raise PaperCloseError("paper_orderbook_snapshot_stale")
+    market_rules = cost_snapshot.get("market_rules") if isinstance(cost_snapshot, dict) else None
+    # Margin position close uses its own documented 10-decimal settlement precision.
+    quantity_step = MARGIN_POSITION_CLOSE_AMOUNT_STEP
+    if market_rules is not None:
+        if not isinstance(market_rules, dict):
+            raise PaperCloseError("paper_position_market_rules_invalid")
+        quantity_step = _decimal(
+            market_rules.get("close_amount_step", str(MARGIN_POSITION_CLOSE_AMOUNT_STEP)),
+            "close_amount_step",
+        )
+        if quantity_step <= 0:
+            raise PaperCloseError("paper_position_market_rules_invalid")
     depth_fill = simulate_depth_fill(
-        snapshot, side=close_side, quantity=position.remaining_quantity
+        snapshot, side=close_side, quantity=position.remaining_quantity,
+        quantity_step=quantity_step,
     )
     if depth_fill.filled_quantity <= 0 or depth_fill.average_price is None:
         raise PaperCloseError("paper_close_orderbook_depth_unavailable")
+    _validate_partial_close_minimum(depth_fill, position, market_rules)
 
     slippage_rate = abs(depth_fill.average_price - snapshot.mid) / snapshot.mid
     estimate = update_paper_position(
@@ -110,6 +151,7 @@ def preview_paper_position_close(
         exit_slippage_rate=slippage_rate,
         force_close=True,
         force_close_quantity=depth_fill.filled_quantity,
+        quantity_step=quantity_step,
     )
     return {
         "position_id": position_id,
@@ -222,6 +264,15 @@ def close_paper_position_manually(
             raise
         raise PaperCloseError("paper_session_config_invalid") from exc
 
+    try:
+        position_state = json.loads(locked_row.state_json or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise PaperCloseError("paper_position_state_unavailable") from None
+    cost_snapshot = position_state.get("cost_profile_snapshot") if isinstance(position_state, dict) else None
+    if isinstance(cost_snapshot, dict) and cost_snapshot.get("fee_rate") is not None:
+        fee_rate = _decimal(cost_snapshot.get("fee_rate"), "fee_rate")
+        if fee_rate > Decimal("0.1"):
+            raise PaperCloseError("paper_position_cost_snapshot_invalid")
     symbol = str(locked_row.symbol or "").upper()
     internal_ticker = _SYMBOLS.get(symbol)
     if internal_ticker is None:
@@ -234,11 +285,25 @@ def close_paper_position_manually(
     observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
     if observed_age < 0 or observed_age > 8:
         raise PaperCloseError("paper_orderbook_snapshot_stale")
+    market_rules = cost_snapshot.get("market_rules") if isinstance(cost_snapshot, dict) else None
+    # Margin position close uses its own documented 10-decimal settlement precision.
+    quantity_step = Decimal("0.0000000001")
+    if market_rules is not None:
+        if not isinstance(market_rules, dict):
+            raise PaperCloseError("paper_position_market_rules_invalid")
+        quantity_step = _decimal(
+            market_rules.get("close_amount_step", "0.0000000001"),
+            "close_amount_step",
+        )
+        if quantity_step <= 0:
+            raise PaperCloseError("paper_position_market_rules_invalid")
     depth_fill = simulate_depth_fill(
-        snapshot, side=side, quantity=position.remaining_quantity
+        snapshot, side=side, quantity=position.remaining_quantity,
+        quantity_step=quantity_step,
     )
     if depth_fill.filled_quantity <= 0 or depth_fill.average_price is None:
         raise PaperCloseError("paper_close_orderbook_depth_unavailable")
+    _validate_partial_close_minimum(depth_fill, position, market_rules)
 
     slippage_rate = abs(depth_fill.average_price - snapshot.mid) / snapshot.mid
     update = update_paper_position(
@@ -250,6 +315,7 @@ def close_paper_position_manually(
         exit_slippage_rate=slippage_rate,
         force_close=True,
         force_close_quantity=depth_fill.filled_quantity,
+        quantity_step=quantity_step,
     )
     saved = persist_paper_update(
         db,

@@ -207,8 +207,9 @@ def list_user_paper_cost_events(
     session_id: int,
     position_id: int | None = None,
     limit: int = 100,
+    before_id: int | None = None,
 ) -> list[TradingBotPaperCostEvent]:
-    """Return only the requesting owner's events, newest observation first."""
+    """Return a stable, tenant-scoped page ordered by insertion id descending."""
     bounded_limit = max(1, min(int(limit), 200))
     query = select(TradingBotPaperCostEvent).where(
         TradingBotPaperCostEvent.user_id == user_id,
@@ -216,6 +217,8 @@ def list_user_paper_cost_events(
     )
     if position_id is not None:
         query = query.where(TradingBotPaperCostEvent.position_id == position_id)
+    if before_id is not None:
+        query = query.where(TradingBotPaperCostEvent.id < int(before_id))
     return db.exec(
-        query.order_by(TradingBotPaperCostEvent.observed_at.desc()).limit(bounded_limit)
+        query.order_by(TradingBotPaperCostEvent.id.desc()).limit(bounded_limit)
     ).all()

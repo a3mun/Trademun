@@ -24,8 +24,8 @@ git rev-parse --short HEAD
 - فایل `.env` پوشه اصلی را کپی، چاپ یا ارسال نکنید. کلید رمزنگاری محلی موجود برای خواندن credential ذخیره‌شده لازم است.
 - متغیر `DATABASE_URL` را در **هر ترمینال API** صریحاً روی دیتابیس آزمون تنظیم کنید؛ متغیر محیطی بر مقدار احتمالی فایل `.env` اولویت دارد.
 - هرگز API Key، Secret، JWT secret یا `TRADING_BOT_ENCRYPTION_KEY` را در Git، چت یا لاگ قابل اشتراک قرار ندهید.
-- انتقال داخلی وجه، اعلان‌ها، Scheduler و هر دو Paper Worker باید خاموش بمانند.
-- فقط مجوز READ نوبیتکس مجاز است. این آزمون سفارش واقعی یا انتقال وجه انجام نمی‌دهد.
+- اعلان‌ها، Scheduler و هر دو Paper Worker باید خاموش بمانند.
+- فقط مجوز READ نوبیتکس مجاز است. این آزمون فقط‌خواندنی است و هیچ سفارش یا تغییری در موجودی واقعی انجام نمی‌دهد.
 
 پیش از شروع، وجود دیتابیس آزمون را کنترل کنید:
 
@@ -45,7 +45,6 @@ $env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
 $env:SCHEDULER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & $python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
@@ -83,7 +82,6 @@ $env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
 $env:SCHEDULER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & ".\.venv\Scripts\python.exe" -m pytest -q tests/test_trading_bot_api.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_trading_bot_paper_auto_worker.py tests/test_trading_bot_paper_market_data.py tests/test_trading_bot_paper_cost_ledger.py
@@ -105,7 +103,7 @@ $env:DISABLE_NOTIFICATIONS = "true"
 ## محدودیت‌ها و ممنوعیت‌های فعلی
 
 - حالت اجرا فقط Paper است و `execution_authorized` باید `false` بماند.
-- سفارش واقعی، لغو سفارش واقعی و انتقال وجه در این آزمون مجاز نیست.
+- سفارش واقعی و لغو سفارش واقعی در این آزمون مجاز نیست.
 - هر دو Paper Worker و Scheduler خاموش می‌مانند.
 - مدل فعلی دفتر سفارش مبتنی بر عمق قابل مشاهده است؛ صف Limit، اولویت زمانی سفارش و تغییرات لحظه‌ای دفتر در حین اجرا به‌طور کامل شبیه‌سازی نمی‌شوند.
 - هزینه تمدید تعهدی زمان‌محور هنوز پشتیبانی کامل ندارد؛ هزینه غیرصفر نباید با حدس یا مقدار ساختگی ثبت شود.
@@ -133,7 +131,7 @@ $env:TRADING_BOT_BENCHMARK_URL = "https://api.trademun.ir/trading-bot/paper/hist
 ```powershell
 $env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
 $env:SCHEDULER_ENABLED = "false"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
+
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
 $env:DISABLE_NOTIFICATIONS = "true"
@@ -150,7 +148,7 @@ $env:DISABLE_NOTIFICATIONS = "true"
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 $env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
+
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
 $env:DISABLE_NOTIFICATIONS = "true"
@@ -202,6 +200,5 @@ $env:TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED = "true"
 7. در این آزمون این متغیرها همچنان خاموش بمانند:
    - `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false`
    - `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false`
-   - `TRADING_BOT_INTERNAL_TRANSFERS_ENABLED=false`
 
 اگر Worker پایش خاموش باشد، API فعال‌سازی را با خطای مشخص رد می‌کند؛ رابط نباید وضعیت فعال را به‌صورت کاذب نشان دهد. پس از پایان آزمون، مقدار Worker پایش را نیز به `false` برگردانید.

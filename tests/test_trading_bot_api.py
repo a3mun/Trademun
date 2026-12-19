@@ -15,7 +15,7 @@ from sqlmodel import Session, SQLModel, select
 
 from api.auth import get_current_user
 from api.database import get_session
-from api.models import User, Subscription, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, TradingBotWalletTransfer
+from api.models import User, Subscription, TradingBotMainSettings, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession
 from api.routers import trading_bot
 from services.trading_bot_opportunity_preferences import DEFAULT_SYMBOLS
 
@@ -254,15 +254,31 @@ def test_wallet_snapshot_reads_spot_and_margin_separately_without_secrets(monkey
     )
     monkeypatch.setattr(
         trading_bot, "value_wallet_snapshot",
-        lambda rows: (rows, {"spot": "0", "margin": "0", "total": "0", "valuation_complete": "true"}),
+        lambda rows: (rows, {
+            "spot": "13750000", "margin": "13750000", "total": "27500000",
+            "spot_active": "12500000", "margin_active": "12500000", "total_active": "25000000",
+            "spot_blocked": "1250000", "margin_blocked": "1250000", "total_blocked": "2500000",
+            "spot_usdt": "12.5", "margin_usdt": "12.5", "total_usdt": "25",
+            "spot_active_usdt": "12.5", "margin_active_usdt": "12.5", "total_active_usdt": "25",
+            "spot_blocked_usdt": "1.25", "margin_blocked_usdt": "1.25", "total_blocked_usdt": "2.5",
+            "spot_usdt_valuation_complete": "true",
+            "margin_usdt_valuation_complete": "true",
+            "usdt_valuation_complete": "true",
+        }),
     )
 
     response = client.get("/trading-bot/account/wallets")
     assert response.status_code == 200
     assert fake.calls == ["spot", "margin"]
-    wallets = response.json()["wallets"]
-    assert [item["type"] for item in wallets] == ["spot", "margin"]
-    assert wallets[0]["active_balance"] == "12.50000000"
+    payload = response.json()
+    assert len(payload["wallets"]) == 2
+    assert payload["wallet_totals"]["spot_active"] == "12500000"
+    assert payload["wallet_totals"]["margin_blocked"] == "1250000"
+    assert payload["wallet_totals"]["total"] == "27500000"
+    assert payload["wallet_totals_usdt"]["total_active_usdt"] == "25"
+    assert payload["wallet_totals_usdt"]["margin_active_usdt"] == "12.5"
+    assert payload["wallet_totals_usdt"]["spot_active_usdt"] == "12.5"
+    assert payload["wallet_totals_usdt"]["margin_blocked_usdt"] == "1.25"
     assert "private_key" not in response.text
     assert "encrypted_private_key" not in response.text
     session.close()
@@ -358,8 +374,11 @@ def test_active_margin_positions_are_read_only_and_normalized(monkeypatch):
     position = payload["positions"][0]
     assert position["srcCurrency"] == "XAUT"
     assert position["dstCurrency"] == "USDT"
+    assert position["source"] == "nobitex_external"
+    assert position["attributed_to_trademun"] is False
     assert position["collateral"] == "125.50"
     assert position["unrealizedPNL"] == "-4.25"
+    assert position["unrealizedPNLPercent"] == "-0.17"
     assert position["extensionFee"] == "0.035"
     assert position["expirationDate"] == "2027-01-15"
     assert "privateField" not in response.text
@@ -380,8 +399,8 @@ def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
         provider="nobitex",
         status="active",
         initial_equity="1000",
-        current_equity="1010",
-        realized_pnl="10",
+        current_equity="1009.8",
+        realized_pnl="9.8",
         unrealized_pnl="0",
     )
     other_user = User(id=404, phone="09120000004", is_active=True)
@@ -408,10 +427,10 @@ def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
         timeframe="5m",
         side="long",
         status="closed",
-        state_json="{}",
-        realized_pnl="10",
+        state_json=json.dumps({"quantity": "1", "remaining_quantity": "0", "renewal_fees": "0"}),
+        realized_pnl="9.8",
         unrealized_pnl="0",
-        net_equity_pnl="10",
+        net_equity_pnl="9.8",
         opened_at=now,
         updated_at=now,
         closed_at=now,
@@ -428,199 +447,32 @@ def test_paper_report_is_scoped_to_authenticated_user_and_session(monkeypatch):
         slippage="0.02",
         created_at=now,
     ))
+    session.add(TradingBotPaperFill(
+        user_id=user.id,
+        session_id=own.id,
+        position_id=1,
+        event_key="paper-test-exit-fill",
+        reason="manual_close",
+        price="110",
+        quantity="1",
+        fee="0.1",
+        slippage="0.02",
+        created_at=now,
+    ))
     session.commit()
 
     own_response = client.get(f"/trading-bot/paper/report?session_id={own.id}")
     assert own_response.status_code == 200
     report = own_response.json()["report"]
     assert report["closed_trades"] == 1
-    assert report["net_closed_pnl"] == "10"
-    assert report["simulated_fill_fees"] == "0.1"
+    assert report["net_closed_pnl"] == "9.8"
+    assert report["simulated_fill_fees"] == "0.2"
 
     foreign_response = client.get(f"/trading-bot/paper/report?session_id={other.id}")
     assert foreign_response.status_code == 404
     assert "4000" not in foreign_response.text
     session.close()
     engine.dispose()
-
-
-def _transfer_payload(key="transfer-idempotency-key-0001", **overrides):
-    payload = {
-        "currency": "usdt",
-        "amount": "10.5000",
-        "source_wallet": "spot",
-        "destination_wallet": "margin",
-        "idempotency_key": key,
-        "confirmed": True,
-        "confirmation_phrase": "انتقال داخلی",
-    }
-    payload.update(overrides)
-    return payload
-
-
-def test_internal_transfer_requires_explicit_confirmation_and_usdt_only(monkeypatch):
-    client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
-    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
-
-    missing_phrase = client.post(
-        "/trading-bot/account/transfers",
-        json=_transfer_payload(confirmation_phrase=""),
-    )
-    assert missing_phrase.status_code == 422
-
-    non_usdt = client.post(
-        "/trading-bot/account/transfers",
-        json=_transfer_payload(currency="btc"),
-    )
-    assert non_usdt.status_code == 422
-
-    external = client.post(
-        "/trading-bot/account/transfers",
-        json=_transfer_payload(destination_wallet="external"),
-    )
-    assert external.status_code == 422
-
-    excessive_precision = client.post(
-        "/trading-bot/account/transfers",
-        json=_transfer_payload(amount="0.000000001"),
-    )
-    assert excessive_precision.status_code == 422
-    assert len(session.exec(select(TradingBotWalletTransfer)).all()) == 0
-    session.close()
-    engine.dispose()
-
-
-def test_internal_transfer_is_idempotent_and_user_scoped(monkeypatch):
-    client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
-    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
-    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda *args, **kwargs: None)
-
-    class FakeTransferClient:
-        calls = 0
-
-        def transfer_between_wallets(self, **kwargs):
-            self.calls += 1
-            assert kwargs == {
-                "currency": "usdt",
-                "amount": "10.5",
-                "source": "spot",
-                "destination": "margin",
-                "confirmed": True,
-            }
-            return {"status": "ok", "id": 789}
-
-    fake = FakeTransferClient()
-    monkeypatch.setattr(
-        trading_bot, "build_exchange_client_for_user",
-        lambda *args, **kwargs: fake,
-    )
-    payload = _transfer_payload()
-    first = client.post("/trading-bot/account/transfers", json=payload)
-    assert first.status_code == 200
-    assert first.json()["transfer"]["status"] == "completed"
-    assert first.json()["transfer"]["exchange_transfer_id"] == "789"
-    assert first.json()["transfer"]["reconciliation_required"] is True
-
-    mismatched_reuse = client.post(
-        "/trading-bot/account/transfers",
-        json={**payload, "amount": "20"},
-    )
-    assert mismatched_reuse.status_code == 409
-    assert mismatched_reuse.json()["detail"] == "idempotency_key_reused_with_different_request"
-
-    second = client.post("/trading-bot/account/transfers", json=payload)
-    assert second.status_code == 200
-    assert second.json()["duplicate"] is True
-    assert fake.calls == 1
-
-    foreign = User(id=404, phone="09120000004", is_active=True)
-    session.add(foreign)
-    session.add(TradingBotWalletTransfer(
-        user_id=foreign.id,
-        event_key="foreign-transfer-key-0001",
-        currency="usdt",
-        amount="99",
-        source_wallet="spot",
-        destination_wallet="margin",
-        status="completed",
-    ))
-    session.commit()
-    history = client.get("/trading-bot/account/transfers")
-    assert history.status_code == 200
-    assert len(history.json()["transfers"]) == 1
-    assert history.json()["transfers"][0]["amount"] == "10.5"
-    session.close()
-    engine.dispose()
-
-
-def test_unknown_internal_transfer_outcome_cannot_be_retried_with_same_key(monkeypatch):
-    from services.nobitex_api_key_client import NobitexTransferOutcomeUnknown
-
-    client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", True)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
-    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
-
-    class UnknownTransferClient:
-        calls = 0
-
-        def transfer_between_wallets(self, **kwargs):
-            self.calls += 1
-            raise NobitexTransferOutcomeUnknown(
-                "transfer_outcome_unknown_reconcile_before_retry"
-            )
-
-    fake = UnknownTransferClient()
-    monkeypatch.setattr(
-        trading_bot, "build_exchange_client_for_user",
-        lambda *args, **kwargs: fake,
-    )
-    payload = _transfer_payload("transfer-unknown-idempotency-key-01")
-    first = client.post("/trading-bot/account/transfers", json=payload)
-    assert first.status_code == 409
-    assert first.json()["detail"]["retry_allowed"] is False
-
-    second = client.post("/trading-bot/account/transfers", json=payload)
-    assert second.status_code == 409
-    assert second.json()["detail"]["status"] == "unknown"
-
-    another_key = client.post(
-        "/trading-bot/account/transfers",
-        json=_transfer_payload("transfer-unknown-second-key-0002"),
-    )
-    assert another_key.status_code == 409
-    assert another_key.json()["detail"]["status"] == "unknown"
-    assert fake.calls == 1
-    row = session.exec(select(TradingBotWalletTransfer)).one()
-    assert row.status == "unknown"
-    assert row.reconciled is False
-    session.close()
-    engine.dispose()
-
-
-def test_internal_transfer_execution_is_disabled_by_default(monkeypatch):
-    client, session, engine, user = build_test_client(monkeypatch)
-    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
-    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
-    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_INTERNAL_TRANSFERS_ENABLED", False)
-    response = client.post(
-        "/trading-bot/account/transfers",
-        json=_transfer_payload("transfer-feature-flag-test-0001"),
-    )
-    assert response.status_code == 503
-    assert response.json()["detail"] == "internal_wallet_transfers_not_enabled"
-    assert len(session.exec(select(TradingBotWalletTransfer)).all()) == 0
-    history = client.get("/trading-bot/account/transfers")
-    assert history.status_code == 200
-    assert history.json()["enabled"] is False
-    session.close()
-    engine.dispose()
-
-
 
 
 def test_historical_benchmark_endpoint_requires_admin_and_returns_aggregate_only(monkeypatch):
@@ -873,7 +725,7 @@ def test_paper_opportunities_reuses_recent_background_scan_without_reanalysis(mo
     session.commit()
     now = datetime.now(timezone.utc)
     background_payload = {
-        "scan_cache_version": 8,
+        "scan_cache_version": 9,
         "scan_source": "background",
         "scan_at": now.isoformat(),
         "analysis_configuration": {
@@ -989,7 +841,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert response.status_code == 200
     payload = response.json()
     assert payload["candidate_count"] == 0
-    assert payload["analysis_attempt_count"] == 21
+    assert payload["analysis_attempt_count"] == 14
     assert payload["historical_sample_size"] == 0
     assert payload["historical_requested_sample_size"] == 500
     assert payload["analysis_configuration"]["requested_source"] == "nobitex"
@@ -1003,8 +855,8 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
     assert len(calls) == 7  # one canonical engine call per default symbol; cached request adds no calls
     assert {call[2] for call in calls} == {"aggressive"}  # default analysis profile; execution query does not override it
     assert len(rate_limit_calls) == 1
-    assert len(payload["analysis_diagnostics"]) == 21
-    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۳۰ دقیقه", "۱ ساعت", "روزانه"}
+    assert len(payload["analysis_diagnostics"]) == 14
+    assert {row["timeframe"] for row in payload["analysis_diagnostics"]} == {"۱۵ دقیقه", "۱ ساعت"}
     assert {row["reason"] for row in payload["analysis_diagnostics"]} == {"no_directional_signal"}
     assert len(calls) == 7
     event = session.exec(
@@ -1012,7 +864,7 @@ def test_paper_opportunities_returns_per_symbol_timeframe_analysis_diagnostics(m
             trading_bot.TradingBotPaperEvent.event_type == "opportunity_scan"
         )
     ).one()
-    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 21
+    assert len(__import__("json").loads(event.payload_json)["analysis_diagnostics"]) == 14
     assert payload["execution_authorized"] is False
     session.close()
 
@@ -1042,9 +894,739 @@ def test_new_paper_session_uses_user_default_risk_limits(monkeypatch):
     assert payload["risk_per_trade_pct"] == "1"
     assert payload["max_daily_loss_pct"] == "3"
     assert payload["max_concurrent_positions"] == 2
-    assert payload["max_daily_trades"] == 10
+    assert payload["max_daily_trades"] == 20
     assert payload["max_leverage"] == 3
     assert payload["move_stop_to_breakeven_after_tp1"] is True
     assert payload["execution_authorized"] is False
     session.close()
     engine.dispose()
+
+def test_live_paper_pnl_uses_position_entry_cost_snapshot(monkeypatch):
+    from core import nobitex_ws
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    now = datetime.now(timezone.utc)
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        provider="nobitex",
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        realized_pnl="2",
+        unrealized_pnl="0",
+        config_json=json.dumps({
+            "mode": "paper",
+            "execution_authorized": False,
+            "paper_execution_costs": {
+                "fee_rate": "0.02",
+                "exit_slippage_rate": "0.02",
+            },
+        }),
+    )
+    session.add(paper)
+    session.commit()
+    session.refresh(paper)
+    session.add(TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="open",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "1",
+            "remaining_quantity": "1",
+            "entry_fee_remaining": "0.1",
+            "margin_usdt": "50",
+            "initial_margin_usdt": "50",
+            "leverage": "2",
+            "stop_loss": "90",
+            "take_profits": [["120", "1"]],
+            "cost_profile_snapshot": {
+                "version": 1,
+                "fee_rate": "0.0013",
+                "exit_slippage_rate": "0.0005",
+                "source": "confirmed_session_settings",
+            },
+        }),
+        realized_pnl="2",
+        unrealized_pnl="0",
+        net_equity_pnl="1.9",
+        opened_at=now,
+        updated_at=now,
+    ))
+    session.commit()
+    monkeypatch.setattr(
+        nobitex_ws,
+        "get_nobitex_price_snapshot",
+        lambda ticker: {
+            "price": "110",
+            "observed_at": now.isoformat(),
+            "timestamp_source": "exchange_last_update",
+            "price_observed_at": now.isoformat(),
+            "price_timestamp_source": "exchange_last_update",
+        },
+    )
+
+    response = client.get(
+        f"/trading-bot/paper/positions?session_id={paper.id}&status_filter=open"
+    )
+
+    assert response.status_code == 200
+    position = response.json()["positions"][0]
+    assert Decimal(position["live_unrealized_pnl_estimate"]) == Decimal("9.7020715")
+    assert Decimal(position["live_net_equity_pnl_estimate"]) == Decimal("11.7020715")
+    assert position["paper_fee_rate"] == "0.0013"
+    assert position["paper_exit_slippage_rate"] == "0.0005"
+    session.close()
+    engine.dispose()
+
+def test_safe_wallet_value_normalizes_unicode_minus_for_negative_pnl():
+    assert trading_bot._safe_wallet_value("−576435") == "-576435"
+    assert trading_bot._safe_wallet_value("−0.09") == "-0.09"
+    assert trading_bot._safe_wallet_value("not-a-number") is None
+
+
+
+
+def test_main_settings_are_user_isolated_from_paper_session(monkeypatch):
+    mock_required_margin_markets(monkeypatch)
+    client, session, engine, user = build_test_client(monkeypatch)
+    from api.models import TradingBotMainSettings
+
+    paper = TradingBotPaperSession(
+        user_id=user.id,
+        status="active",
+        initial_equity="1000",
+        current_equity="1000",
+        config_json=json.dumps({"mode": "paper", "risk_settings": {"risk_per_trade_pct": "1"}}),
+    )
+    session.add(paper)
+    session.commit()
+
+    defaults = client.get("/trading-bot/main/settings")
+    assert defaults.status_code == 200
+    assert defaults.json()["configured"] is False
+    assert defaults.json()["settings"]["allocation_usdt"] == "1000"
+    assert defaults.json()["settings"]["allocation_mode"] == "fixed"
+    assert defaults.json()["settings"]["wallet_percentage"] is None
+    assert defaults.json()["settings"]["max_margin_per_trade_usdt"] == "100"
+    assert defaults.json()["settings"]["max_margin_per_trade_mode"] == "percentage"
+    assert defaults.json()["settings"]["max_margin_per_trade_pct"] == "10"
+    assert defaults.json()["settings"]["max_daily_trades"] == 10
+    assert defaults.json()["settings"]["risk_profile"] == "conservative"
+    assert defaults.json()["settings"]["analysis_risk_profile"] == "aggressive"
+    assert defaults.json()["settings"]["risk_acknowledged"] is False
+    assert defaults.json()["settings"]["manual_approval_required"] is True
+    assert defaults.json()["settings"]["move_stop_to_breakeven_after_tp1"] is True
+    assert defaults.json()["settings"]["execution_authorized"] is False
+
+    payload = {
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "100",
+        "risk_per_trade_pct": "1",
+        "max_daily_loss_pct": "3",
+        "max_concurrent_positions": 2,
+        "max_daily_trades": 5,
+        "max_leverage": 3,
+        "risk_profile": "conservative",
+        "risk_acknowledged": False,
+        "fee_rate": "0.0013",
+        "slippage_rate": "0.0005",
+        "symbols": ["BTCUSDT", "ETHUSDT"],
+        "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+        "direction": "both",
+        "analysis_risk_profile": "conservative",
+        "manual_approval_required": True,
+    }
+    saved = client.put("/trading-bot/main/settings", json=payload)
+    assert saved.status_code == 200, saved.text
+    result = saved.json()["settings"]
+    assert result["analysis_risk_profile"] == "conservative"
+    invalid_positions = {**payload, "max_concurrent_positions": 6}
+    assert client.put("/trading-bot/main/settings", json=invalid_positions).status_code == 422
+    invalid_daily_entries = {**payload, "max_daily_trades": 11}
+    assert client.put("/trading-bot/main/settings", json=invalid_daily_entries).status_code == 422
+    assert result["risk_profile"] == "conservative"
+    assert result["risk_acknowledged"] is False
+    assert result["max_margin_per_trade_mode"] == "fixed"
+    assert result["live_orders_enabled"] is False
+    assert result["withdrawals_enabled"] is False
+    assert result["execution_authorized"] is False
+
+    stored = session.exec(
+        select(TradingBotMainSettings).where(TradingBotMainSettings.user_id == user.id)
+    ).one()
+    assert json.loads(stored.settings_json)["allocation_usdt"] == "1000"
+    session.refresh(paper)
+    assert json.loads(paper.config_json)["risk_settings"]["risk_per_trade_pct"] == "1"
+    session.close()
+    engine.dispose()
+
+
+def test_main_settings_calculates_wallet_percentage_on_server(monkeypatch):
+    mock_required_margin_markets(monkeypatch)
+    client, session, engine, user = build_test_client(monkeypatch)
+
+    class FakeReadClient:
+        def list_wallets(self, wallet_type):
+            assert wallet_type == "margin"
+            return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "800", "blockedBalance": "20", "balance": "820"}]}
+
+    monkeypatch.setattr(trading_bot, "build_exchange_client_for_user", lambda db, user_id, provider="nobitex": FakeReadClient())
+    monkeypatch.setattr(trading_bot, "value_wallet_snapshot", lambda rows: (rows, {
+        "margin_active_usdt": "800",
+        "margin_usdt_valuation_complete": "true",
+    }))
+    payload = {
+        "allocation_mode": "wallet_pct",
+        "wallet_percentage": "25",
+        "max_margin_per_trade_usdt": "100",
+        "max_margin_per_trade_mode": "percentage",
+        "max_margin_per_trade_pct": "20",
+        "risk_per_trade_pct": "1",
+        "max_daily_loss_pct": "3",
+        "max_concurrent_positions": 2,
+        "max_daily_trades": 5,
+        "max_leverage": 3,
+        "fee_rate": "0.0013",
+        "slippage_rate": "0.0005",
+        "symbols": ["BTCUSDT", "ETHUSDT"],
+        "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+        "direction": "both",
+        "analysis_risk_profile": "conservative",
+        "manual_approval_required": True,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 200, response.text
+    settings = response.json()["settings"]
+    assert settings["allocation_mode"] == "wallet_pct"
+    assert settings["wallet_percentage"] == "25"
+    assert settings["wallet_active_balance_usdt"] == "800"
+    assert settings["allocation_usdt"] == "200.0000"
+    assert settings["max_margin_per_trade_mode"] == "percentage"
+    assert settings["max_margin_per_trade_pct"] == "20"
+    assert settings["max_margin_per_trade_usdt"] == "40.0000"
+    assert settings["execution_authorized"] is False
+    session.close()
+    engine.dispose()
+
+
+def test_main_settings_rejects_invalid_wallet_percentage_before_wallet_read(monkeypatch):
+    mock_required_margin_markets(monkeypatch)
+    client, session, engine, user = build_test_client(monkeypatch)
+    payload = {
+        "allocation_mode": "wallet_pct",
+        "wallet_percentage": "100.1",
+        "max_margin_per_trade_usdt": "100",
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "manual_approval_required": True,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "wallet_percentage_out_of_range"
+    session.close()
+    engine.dispose()
+
+
+def test_main_settings_reject_manual_approval_disabled(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    payload = {
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "100",
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "manual_approval_required": False,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 422
+    session.close()
+    engine.dispose()
+
+
+def test_main_settings_reject_symbols_outside_active_nobitex_margin_universe(monkeypatch):
+    mock_required_margin_markets(monkeypatch)
+    client, session, engine, user = build_test_client(monkeypatch)
+    payload = {
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "100",
+        "symbols": ["NOTREALUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "manual_approval_required": True,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "main_symbol_not_available"
+    session.close()
+    engine.dispose()
+
+
+def test_main_settings_reject_direction_disabled_by_nobitex(monkeypatch):
+    monkeypatch.setattr(
+        trading_bot,
+        "_margin_market_catalog_for_user",
+        lambda session, user_id: {
+            "markets": [{
+                "symbol": "BTCUSDT",
+                "market_active": True,
+                "market_supported": True,
+                "buy_enabled": True,
+                "sell_enabled": False,
+            }]
+        },
+    )
+    client, session, engine, user = build_test_client(monkeypatch)
+    payload = {
+        "allocation_usdt": "1000",
+        "max_margin_per_trade_usdt": "100",
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "direction": "short",
+        "manual_approval_required": True,
+    }
+    response = client.put("/trading-bot/main/settings", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "main_symbol_sell_unavailable"
+    session.close()
+    engine.dispose()
+
+def test_main_opportunities_scan_is_independent_of_paper_session(monkeypatch):
+    from unittest.mock import patch
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(
+        trading_bot,
+        "_main_margin_market_catalog_for_user",
+        lambda session, user_id: {"markets": [{
+            "symbol": "BTCUSDT",
+            "market_active": True,
+            "market_supported": True,
+            "buy_enabled": True,
+            "sell_enabled": True,
+            "public_market_gate_passed": True,
+        }]},
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "available_nobitex_margin_symbols",
+        lambda catalog: [{
+            "symbol": "BTCUSDT",
+            "ticker": "BTC-USD",
+            "market_active": True,
+            "buy_enabled": True,
+            "sell_enabled": True,
+            "max_leverage": "10",
+            "market_active": True,
+        }],
+    )
+    candidate = {
+        "ticker": "BTC-USD",
+        "source": "nobitex",
+        "market_type": "futures",
+        "execution_authorized": False,
+        "direction": "long",
+        "timeframe": "۱۵ دقیقه",
+        "price": "100",
+        "stop_loss": "95",
+        "take_profit": "110",
+        "rr_net": "2",
+        "confidence": 80,
+        "regime": "trend",
+        "strategy": "swing",
+        "risk_profile": "aggressive",
+    }
+
+    def rank_candidates(rows, report, **kwargs):
+        ranked = list(rows)
+        return {
+            "ranked_candidates": ranked,
+            "blocked_candidates": [],
+            "candidate_count": len(ranked),
+            "screenable_count": len(ranked),
+            "blocked_count": 0,
+            "execution_authorized": False,
+        }
+
+    mismatched_candidate = {**candidate, "risk_profile": "conservative"}
+    with patch(
+        "services.trading_bot_signal_provider.analyze_bot_symbol",
+        return_value={"candidates": [candidate, mismatched_candidate], "rejected": []},
+    ) as analyzer_mock, patch(
+        "services.trading_bot_signal_benchmark.load_opportunity_signal_report",
+        return_value=({"meta": {}, "overall": {}, "by": {}}, "test"),
+    ), patch(
+        "services.trading_bot_opportunity_selector.rank_opportunity_candidates",
+        side_effect=rank_candidates,
+    ):
+        response = client.get("/trading-bot/main/opportunities")
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["screenable_count"] == 1
+    assert payload["ranked_candidates"][0]["market_symbol"] == "BTCUSDT"
+    assert payload["ranked_candidates"][0]["account_preflight_required"] is True
+    assert payload["ranked_candidates"][0]["market_max_leverage"] == "10"
+    assert payload["analysis_configuration"]["max_leverage"] == 3
+    assert payload["analysis_configuration"]["risk_profile"] == "aggressive"
+    assert payload["analysis_configuration"]["analyzer_timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
+    assert payload["execution_authorized"] is False
+    assert analyzer_mock.call_args.kwargs["risk_profile"] == "aggressive"
+    assert analyzer_mock.call_args.kwargs["strategy"] == "swing"
+    assert session.exec(select(TradingBotPaperSession)).first() is None
+    session.close()
+    engine.dispose()
+
+
+
+def test_main_account_preflight_accepts_10x_when_market_and_delegation_allow_it(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_main_margin_market_catalog",
+        lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "available_nobitex_margin_symbols",
+        lambda catalog: [{
+            "symbol": "BTCUSDT",
+            "ticker": "BTC-USD",
+            "market_active": True,
+            "buy_enabled": True,
+            "sell_enabled": True,
+            "max_leverage": "10",
+        }],
+    )
+    session.add(TradingBotMainSettings(
+        user_id=user.id,
+        settings_json=json.dumps({
+            "mode": "semi_auto",
+            "allocation_usdt": "1000",
+            "max_margin_per_trade_usdt": "100",
+            "risk_per_trade_pct": "1",
+            "max_daily_loss_pct": "3",
+            "max_concurrent_positions": 2,
+            "max_daily_trades": 5,
+            "max_leverage": 10,
+            "risk_profile": "high_leverage",
+            "risk_acknowledged": True,
+            "fee_rate": "0.0013",
+            "slippage_rate": "0.0005",
+            "symbols": ["BTCUSDT"],
+            "timeframes": ["۱۵ دقیقه", "۱ ساعت"],
+            "direction": "both",
+            "analysis_risk_profile": "conservative",
+            "move_stop_to_breakeven_after_tp1": True,
+            "manual_approval_required": True,
+        }),
+    ))
+    session.commit()
+
+    class ReadOnlyPreflightClient:
+        def list_wallets(self, wallet_type):
+            assert wallet_type == "margin"
+            return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]}
+
+        def list_positions(self):
+            return {"status": "ok", "positions": [{"collateral": "50"}], "hasNext": False}
+
+        def get_delegation_limit(self, market):
+            assert market == "BTCUSDT"
+            return {"status": "ok", "limits": {"buy": [{"leverage": "10", "limit": "500"}], "sell": []}}
+
+        def get_open_order_count(self, trade_type):
+            assert trade_type == "margin"
+            return 0
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: ReadOnlyPreflightClient(),
+    )
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda *args, **kwargs: None)
+
+    response = client.post(
+        "/trading-bot/main/preflight",
+        json={"market_symbol": "BTCUSDT", "direction": "long", "leverage": 10},
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["preflight"]["account_preflight_passed"] is True
+    assert payload["preflight"]["ready_for_manual_review"] is False
+    assert payload["preflight"]["requested_leverage"] == "10"
+    assert payload["preflight"]["market_max_leverage"] == "10"
+    assert payload["preflight"]["delegation_limit"] == "500"
+    assert payload["preflight"]["free_margin_usdt"] == "250"
+    assert payload["preflight"]["max_margin_for_next_trade_usdt"] == "100"
+    assert payload["execution_authorized"] is False
+    assert payload["live_order_submitted"] is False
+    assert session.exec(select(TradingBotPaperSession)).first() is None
+    session.close()
+    engine.dispose()
+
+
+def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_main_margin_market_catalog",
+        lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
+    )
+    monkeypatch.setattr(
+        trading_bot,
+        "available_nobitex_margin_symbols",
+        lambda catalog: [{
+            "symbol": "BTCUSDT", "ticker": "BTC-USD",
+            "market_active": True,
+            "buy_enabled": True, "sell_enabled": True, "max_leverage": "3",
+        }],
+    )
+    session.add(TradingBotMainSettings(
+        user_id=user.id,
+        settings_json=json.dumps({
+            "mode": "semi_auto", "allocation_usdt": "1000",
+            "max_margin_per_trade_usdt": "100", "risk_per_trade_pct": "1",
+            "max_daily_loss_pct": "3", "max_concurrent_positions": 2,
+            "max_daily_trades": 5, "max_leverage": 3,
+            "fee_rate": "0.0013", "slippage_rate": "0.0005",
+            "symbols": ["BTCUSDT"], "timeframes": ["۱۵ دقیقه"],
+            "direction": "both", "analysis_risk_profile": "conservative",
+            "move_stop_to_breakeven_after_tp1": True,
+            "manual_approval_required": True,
+        }),
+    ))
+    session.commit()
+
+    class ExhaustedDelegationClient:
+        def list_wallets(self, wallet_type):
+            return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]}
+
+        def list_positions(self):
+            return {"status": "ok", "positions": [], "hasNext": False}
+
+        def get_delegation_limit(self, market):
+            return {"status": "ok", "limits": {"buy": [{"leverage": "2", "limit": "0"}], "sell": []}}
+
+        def get_open_order_count(self, trade_type):
+            return 0
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: ExhaustedDelegationClient(),
+    )
+    response = client.post(
+        "/trading-bot/main/preflight",
+        json={"market_symbol": "BTCUSDT", "direction": "long", "leverage": 2},
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "main_delegation_limit_exhausted"
+    session.close()
+    engine.dispose()
+
+
+def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(monkeypatch):
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from services import trading_bot_signal_provider, trading_bot_paper_orderbook
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot,
+        "_fresh_main_margin_market_catalog",
+        lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
+    )
+    market = {
+        "symbol": "BTCUSDT", "ticker": "BTC-USD", "base_currency": "BTC",
+        "market_active": True, "buy_enabled": True, "sell_enabled": True,
+        "pool_status": "active", "max_leverage": "3",
+        "daily_position_fee_rate": "0.0002",
+    }
+    monkeypatch.setattr(trading_bot, "available_nobitex_margin_symbols", lambda catalog: [market])
+    session.add(TradingBotMainSettings(
+        user_id=user.id,
+        settings_json=json.dumps({
+            "mode": "semi_auto", "allocation_usdt": "1000",
+            "max_margin_per_trade_usdt": "100", "risk_per_trade_pct": "1",
+            "max_daily_loss_pct": "3", "max_concurrent_positions": 2,
+            "max_daily_trades": 5, "max_leverage": 3,
+            "fee_rate": "0.0013", "slippage_rate": "0.0005",
+            "symbols": ["BTCUSDT"], "timeframes": ["۱۵ دقیقه"],
+            "direction": "both", "analysis_risk_profile": "conservative",
+            "move_stop_to_breakeven_after_tp1": True,
+            "manual_approval_required": True,
+        }),
+    ))
+    session.commit()
+
+    fake_book = SimpleNamespace(
+        mid=Decimal("100"), best_bid=Decimal("99.9"), best_ask=Decimal("100.1"),
+        bids=((Decimal("99.9"), Decimal("10")),),
+        asks=((Decimal("100.1"), Decimal("10")),),
+        spread_pct=Decimal("0.2"), observed_at=datetime(2026, 12, 18, tzinfo=timezone.utc),
+    )
+    monkeypatch.setattr(
+        trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook",
+        lambda ticker, depth=20: fake_book,
+    )
+
+    def fake_depth_fill(snapshot, *, side, quantity):
+        return SimpleNamespace(
+            complete=True,
+            filled_quantity=Decimal(str(quantity)),
+            average_price=Decimal("100.1") if side == "buy" else Decimal("99.9"),
+            slippage_pct_vs_mid=Decimal("0.1"),
+            levels_consumed=1,
+        )
+
+    monkeypatch.setattr(trading_bot_paper_orderbook, "simulate_depth_fill", fake_depth_fill)
+
+    monkeypatch.setattr(
+        trading_bot_signal_provider,
+        "analyze_bot_symbol",
+        lambda *args, **kwargs: {
+            "candidates": [{
+                "ticker": "BTC-USD", "source": "nobitex", "market_type": "futures",
+                "timeframe": "۱۵ دقیقه", "direction": "long",
+                "risk_profile": "conservative", "strategy": "swing",
+                "is_worthwhile": True, "timeframe_viable": True,
+                "price": 100.0, "stop_loss": 98.0, "take_profit": 103.0,
+                "take_profit_levels": [
+                    {"label": "TP1", "price": 103.0},
+                    {"label": "TP2", "price": 106.0},
+                    {"label": "TP3", "price": 110.0},
+                ],
+                "execution_authorized": False,
+            }],
+        },
+    )
+
+    class ReadOnlyRiskClient:
+        def list_wallets(self, wallet_type):
+            return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]}
+
+        def list_positions(self):
+            return {"status": "ok", "positions": [{"collateral": "50"}], "hasNext": False}
+
+        def get_delegation_limit(self, symbol):
+            return {"status": "ok", "limits": {
+                "buy": [{"leverage": "2", "limit": "500"}],
+                "sell": [{"leverage": "2", "limit": "0"}],
+            }}
+
+        def get_open_order_count(self, trade_type):
+            return 0
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda *args, **kwargs: ReadOnlyRiskClient(),
+    )
+    monkeypatch.setattr(trading_bot, "mark_nobitex_verified", lambda *args, **kwargs: None)
+
+    response = client.post(
+        "/trading-bot/main/risk-preview",
+        json={"market_symbol": "BTCUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "leverage": 2},
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    risk = payload["risk_preview"]
+    assert risk["risk_budget_usdt"] == "2.5"
+    assert risk["quantity_currency"] == "BTC"
+    assert [row["label"] for row in risk["take_profit_estimates"]] == ["TP1", "TP2", "TP3"]
+    assert risk["daily_loss_guard_checked"] is False
+    assert risk["order_book_checked"] is True
+    assert risk["entry_depth_checked"] is True
+    assert risk["exit_depth_checked"] is False
+    assert risk["entry_average_fill_price"] == "100.1"
+    assert risk["entry_slippage_rate"] == "0.001"
+    assert risk["entry_slippage_exceeds_setting"] is True
+    assert risk["execution_authorized"] is False
+    assert payload["market_daily_position_fee_rate"] == "0.0002"
+    assert payload["live_order_submitted"] is False
+    assert payload["funds_reserved"] is False
+    session.close()
+    engine.dispose()
+
+
+def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
+    from services import trading_bot_signal_provider
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        trading_bot, "_fresh_main_margin_market_catalog",
+        lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
+    )
+    monkeypatch.setattr(trading_bot, "available_nobitex_margin_symbols", lambda catalog: [{
+        "symbol": "BTCUSDT", "ticker": "BTC-USD", "market_active": True,
+        "buy_enabled": True, "sell_enabled": True, "max_leverage": "3",
+    }])
+    session.add(TradingBotMainSettings(
+        user_id=user.id,
+        settings_json=json.dumps({
+            "allocation_usdt": "1000", "max_margin_per_trade_usdt": "100",
+            "risk_per_trade_pct": "1", "max_daily_loss_pct": "3",
+            "max_concurrent_positions": 2, "max_daily_trades": 5,
+            "max_leverage": 3, "fee_rate": "0.0013", "slippage_rate": "0.0005",
+            "symbols": ["BTCUSDT"], "timeframes": ["۱۵ دقیقه"],
+            "direction": "both", "analysis_risk_profile": "conservative",
+            "manual_approval_required": True,
+        }),
+    ))
+    session.commit()
+    monkeypatch.setattr(trading_bot_signal_provider, "analyze_bot_symbol", lambda *args, **kwargs: {"candidates": []})
+
+    response = client.post(
+        "/trading-bot/main/risk-preview",
+        json={"market_symbol": "BTCUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "leverage": 2},
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "main_candidate_no_longer_valid"
+    session.close()
+    engine.dispose()
+
+
+def test_leverage_request_schemas_accept_half_steps_and_reject_quarter_steps():
+    from pydantic import ValidationError
+
+    assert trading_bot.MainAccountPreflightRequest(
+        market_symbol="BTCUSDT", direction="long", leverage=2.5
+    ).leverage == Decimal("2.5")
+    assert trading_bot.MainRiskPreviewRequest(
+        market_symbol="BTCUSDT", timeframe="۱۵ دقیقه", direction="long", leverage=2.5
+    ).leverage == Decimal("2.5")
+    assert trading_bot.PaperEntryRequest(
+        market_symbol="BTCUSDT", timeframe="۱۵ دقیقه", leverage=2.5,
+        idempotency_key="api-half-step-0001",
+    ).leverage == Decimal("2.5")
+    assert trading_bot.PaperRiskPreviewRequest(
+        side="long", entry_price="100", stop_loss="95", leverage=2.5
+    ).leverage == Decimal("2.5")
+
+    with pytest.raises(ValidationError):
+        trading_bot.PaperEntryRequest(
+            market_symbol="BTCUSDT", timeframe="۱۵ دقیقه", leverage=2.25,
+            idempotency_key="api-quarter-step-01",
+        )
+
+def test_main_settings_schema_accepts_half_step_leverage():
+    from pydantic import ValidationError
+
+    base = {
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "max_leverage": 2.5,
+    }
+    assert trading_bot.MainTradingSettingsRequest(**base).max_leverage == Decimal("2.5")
+    with pytest.raises(ValidationError):
+        trading_bot.MainTradingSettingsRequest(**{**base, "max_leverage": 2.25})

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, CheckCheck, Megaphone, TrendingUp, X, Clock3 } from "lucide-react";
+import { Bell, CheckCheck, Megaphone, TrendingUp, X, Clock3, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ export function NotificationCenter() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unread, setUnread] = useState(0);
+  const [activeTab, setActiveTab] = useState<"site" | "personal">("site");
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const [announcement, setAnnouncement] = useState<NotificationItem | null>(null);
   const lastIdsRef = useRef<Set<number> | null>(null);
@@ -130,6 +131,16 @@ export function NotificationCenter() {
     } catch {}
   };
 
+  const deletePersonalNotification = async (id: number) => {
+    try {
+      await api.delete("/notifications/" + id);
+      setItems((current) => current.filter((item) => item.id !== id));
+      setUnread((count) => Math.max(0, count - (items.some((item) => item.id === id && !item.is_read) ? 1 : 0)));
+    } catch {
+      // حذف ناموفق نباید اعلان را از فهرست محلی پنهان کند.
+    }
+  };
+
   const enableBrowserNotifications = async () => {
     if (!("Notification" in window)) {
       setPermission("unsupported");
@@ -140,7 +151,7 @@ export function NotificationCenter() {
       setPermission(result);
       if (result === "granted") {
         new Notification("اعلان‌های تریدمون فعال شد", {
-          body: "پیام‌های عمومی و هشدارهای جدید را هنگام بازبودن سایت دریافت می‌کنید.",
+          body: "اطلاعیه‌های تریدمون و هشدارهای شخصی را هنگام بازبودن سایت دریافت می‌کنید.",
           icon: "/icon-192.png",
           tag: "trademun-notifications-enabled",
         });
@@ -175,26 +186,49 @@ export function NotificationCenter() {
             </div>
           )}
           {permission === "denied" && <p className="mt-3 text-[10px] leading-5 text-gray-500">مجوز اعلان مرورگر غیرفعال است؛ اعلان‌ها همچنان در مرکز اعلان‌های سایت ذخیره می‌شوند.</p>}
+          <div className="grid grid-cols-2 gap-2 border-b border-white/10 py-3">
+            <button type="button" onClick={() => setActiveTab("site")} className={"rounded-lg px-3 py-2 text-xs font-bold transition-colors " + (activeTab === "site" ? "bg-[#d6ad60] text-[#07111f]" : "bg-white/5 text-gray-400 hover:text-white")}>
+              اعلان‌های تریدمون
+              <span className="mr-1 opacity-70">({items.filter((item) => item.kind === "broadcast").length})</span>
+            </button>
+            <button type="button" onClick={() => setActiveTab("personal")} className={"rounded-lg px-3 py-2 text-xs font-bold transition-colors " + (activeTab === "personal" ? "bg-[#d6ad60] text-[#07111f]" : "bg-white/5 text-gray-400 hover:text-white")}>
+              هشدارهای شخصی
+              <span className="mr-1 opacity-70">({items.filter((item) => item.kind === "price_alert").length})</span>
+            </button>
+          </div>
           <div className="space-y-2 py-4">
-            {items.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-[#051118] px-4 py-10 text-center text-sm text-gray-400">اعلان جدیدی ندارید.</div>
-            ) : items.map((item) => (
-              <button key={item.id} type="button" onClick={() => void markRead(item.id)} className={"w-full rounded-xl border p-3 text-right transition-colors " + (item.is_read ? "border-white/5 bg-[#051118]/70" : "border-[#d6ad60]/25 bg-[#051118]")}>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-white">
-                    {item.kind === "broadcast" ? <Megaphone className="h-4 w-4 shrink-0 text-[#d6ad60]" /> : <TrendingUp className="h-4 w-4 shrink-0 text-emerald-400" />}
-                    <span className="truncate">{item.title}</span>
-                  </span>
-                  {!item.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-red-400" />}
-                </div>
-                <p className="whitespace-pre-wrap text-xs leading-6 text-gray-300">{item.body}</p>
-                <span className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-gray-500">
-                  <span className="flex items-center gap-1"><Clock3 className="h-3 w-3" />{formatDate(item.created_at)}</span>
-                  {item.severity === "critical" && <span className="rounded border border-red-500/25 px-1.5 py-0.5 text-red-400">ضروری</span>}
-                  {item.severity === "important" && <span className="rounded border border-[#d6ad60]/25 px-1.5 py-0.5 text-[#d6ad60]">مهم</span>}
-                </span>
-              </button>
-            ))}
+            {(() => {
+              const visibleItems = items.filter((item) => activeTab === "site" ? item.kind === "broadcast" : item.kind === "price_alert");
+              if (visibleItems.length === 0) {
+                return <div className="rounded-xl border border-white/10 bg-[#051118] px-4 py-10 text-center text-sm text-gray-400">{activeTab === "site" ? "هنوز اطلاعیه‌ای از طرف تریدمون منتشر نشده است." : "هنوز هشدار شخصی ثبت نکرده‌اید."}</div>;
+              }
+              return visibleItems.map((item) => (
+                <article key={item.id} className={"rounded-xl border p-3 transition-colors " + (item.is_read ? "border-white/5 bg-[#051118]/70" : "border-[#d6ad60]/25 bg-[#051118]")}>
+                  <button type="button" onClick={() => void markRead(item.id)} className="w-full text-right">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-white">
+                        {item.kind === "broadcast" ? <Megaphone className="h-4 w-4 shrink-0 text-[#d6ad60]" /> : <TrendingUp className="h-4 w-4 shrink-0 text-emerald-400" />}
+                        <span className="truncate">{item.title}</span>
+                      </span>
+                      {!item.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-red-400" />}
+                    </div>
+                    <p className="whitespace-pre-wrap text-xs leading-6 text-gray-300">{item.body}</p>
+                    <span className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-gray-500">
+                      <span className="flex items-center gap-1"><Clock3 className="h-3 w-3" />{formatDate(item.created_at)}</span>
+                      {item.severity === "critical" && <span className="rounded border border-red-500/25 px-1.5 py-0.5 text-red-400">ضروری</span>}
+                      {item.severity === "important" && <span className="rounded border border-[#d6ad60]/25 px-1.5 py-0.5 text-[#d6ad60]">مهم</span>}
+                    </span>
+                  </button>
+                  {item.kind === "price_alert" && (
+                    <div className="mt-2 flex justify-end border-t border-white/5 pt-2">
+                      <Button type="button" size="sm" variant="ghost" onClick={() => void deletePersonalNotification(item.id)} className="h-7 gap-1 px-2 text-[10px] text-gray-400 hover:text-red-400">
+                        <Trash2 className="h-3 w-3" /> حذف هشدار
+                      </Button>
+                    </div>
+                  )}
+                </article>
+              ));
+            })()}
           </div>
         </SheetContent>
       </Sheet>

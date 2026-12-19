@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
+from sqlalchemy import Numeric, cast, func
 
 from api.models import (
     TradingBotPaperEvent,
@@ -52,6 +53,21 @@ def _strict_indices(payload: dict[str, Any]) -> tuple[int, ...]:
     return tuple(values)
 
 
+def _strict_take_profit_filled_quantities(payload: dict[str, Any], target_count: int) -> tuple[Decimal, ...]:
+    values = payload.get("take_profit_filled_quantities")
+    if values is None:
+        return tuple(Decimal("0") for _ in range(target_count))
+    if not isinstance(values, list) or len(values) != target_count:
+        raise PaperPersistenceError("invalid_take_profit_fill_ledger")
+    try:
+        parsed = tuple(Decimal(str(value)) for value in values)
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise PaperPersistenceError("invalid_take_profit_fill_ledger") from exc
+    if any(not value.is_finite() or value < 0 for value in parsed):
+        raise PaperPersistenceError("invalid_take_profit_fill_ledger")
+    return parsed
+
+
 def _position_payload(position: PaperPosition) -> dict[str, Any]:
     return {
         "side": position.side,
@@ -66,11 +82,14 @@ def _position_payload(position: PaperPosition) -> dict[str, Any]:
         "renewal_fees": str(position.renewal_fees),
         "closed": bool(position.closed),
         "executed_take_profits": list(position.executed_take_profits),
+        "take_profit_filled_quantities": [str(value) for value in (position.take_profit_filled_quantities or tuple(Decimal("0") for _ in position.take_profits))],
         "margin_usdt": str(position.margin_usdt),
+        "initial_margin_usdt": str(position.initial_margin_usdt or position.margin_usdt),
         "leverage": str(position.leverage),
         "risk_profile": position.risk_profile,
         "move_stop_to_breakeven_after_tp1": position.move_stop_to_breakeven_after_tp1,
         "breakeven_activated": position.breakeven_activated,
+        "stop_triggered": position.stop_triggered,
     }
 
 
@@ -151,13 +170,19 @@ def persist_paper_update(
     position_id: int | None = None, entry_fill: PaperFill | None = None,
     expected_updated_at: datetime | None = None,
     entry_mode: str | None = None,
+    cost_profile_snapshot: dict[str, Any] | None = None,
+    update_source: str = "candle",
 ) -> dict[str, Any]:
-    """Atomically persist one candle result; duplicate user/event keys are no-ops."""
+    """Atomically persist one candle or quote result; duplicate keys are no-ops."""
     key = str(event_key).strip()
     market = str(symbol).strip().upper()
     tf = str(timeframe).strip().lower()
     if not key or len(key) > 178 or not market or len(market) > 32 or not tf or len(tf) > 16:
         raise PaperPersistenceError("invalid_paper_event_identity")
+    if update_source not in {"candle", "quote"}:
+        raise PaperPersistenceError("invalid_paper_update_source")
+    if update_source == "quote" and (position_id is None or entry_fill is not None):
+        raise PaperPersistenceError("quote_update_requires_existing_position")
 
     owner_session = db.exec(
         select(TradingBotPaperSession).where(
@@ -208,11 +233,41 @@ def persist_paper_update(
 
     now = datetime.now(timezone.utc)
     state = _position_payload(update.position)
-    state["last_candle_closed_at"] = candle_timestamp.isoformat()
+    state["last_unrealized_gross_pnl"] = str(update.unrealized_gross_pnl)
+    state["last_unrealized_exit_fee"] = str(update.unrealized_exit_fee)
+    state["last_unrealized_exit_slippage"] = str(update.unrealized_exit_slippage)
+    # Entry-time execution assumptions are immutable after the first save.
+    previous_snapshot = None
+    if row is not None:
+        try:
+            previous_state = json.loads(row.state_json or "{}")
+        except (TypeError, json.JSONDecodeError):
+            raise PaperPersistenceError("position_state_json_invalid") from None
+        if isinstance(previous_state, dict):
+            previous_snapshot = previous_state.get("cost_profile_snapshot")
+            # Quote and candle updates share one position document but have
+            # independent watermarks. Never erase the other source's progress.
+            for watermark_key in ("last_candle_closed_at", "last_quote_exit_at"):
+                previous_watermark = previous_state.get(watermark_key)
+                if isinstance(previous_watermark, str):
+                    state[watermark_key] = previous_watermark
+    if cost_profile_snapshot is not None and not isinstance(cost_profile_snapshot, dict):
+        raise PaperPersistenceError("invalid_cost_profile_snapshot")
+    if previous_snapshot is not None:
+        if cost_profile_snapshot is not None and cost_profile_snapshot != previous_snapshot:
+            raise PaperPersistenceError("position_cost_snapshot_immutable")
+        state["cost_profile_snapshot"] = previous_snapshot
+    elif cost_profile_snapshot is not None:
+        state["cost_profile_snapshot"] = cost_profile_snapshot
+    if update_source == "candle":
+        state["last_candle_closed_at"] = candle_timestamp.isoformat()
+    else:
+        state["last_quote_exit_at"] = candle_timestamp.isoformat()
     position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
     position_unrealized = _decimal(
         update.unrealized_gross_pnl
         - update.unrealized_exit_fee
+        - update.unrealized_exit_slippage
         - update.position.entry_fee_remaining,
         "unrealized_pnl",
     )
@@ -308,6 +363,7 @@ def persist_paper_update(
     event_type = (
         "paper_entry" if key.startswith("paper-entry:")
         else "paper_manual_close" if key.startswith("paper-manual-close:")
+        else "quote_exit" if update_source == "quote"
         else "candle_update"
     )
     event_fills = list(update.fills)
@@ -324,7 +380,11 @@ def persist_paper_update(
             "symbol": market,
             "timeframe": tf,
             **({"entry_mode": entry_mode} if event_type == "paper_entry" and entry_mode in {"manual", "automatic"} else {}),
-            "candle_timestamp": candle_timestamp.isoformat(),
+            **({
+                "entry_distance": cost_profile_snapshot.get("entry_distance")
+            } if event_type == "paper_entry" and isinstance(cost_profile_snapshot, dict)
+              and isinstance(cost_profile_snapshot.get("entry_distance"), dict) else {}),
+            **({"quote_timestamp": candle_timestamp.isoformat()} if update_source == "quote" else {"candle_timestamp": candle_timestamp.isoformat()}),
             "processed_at": processed_at.isoformat(),
             "fill_count": len(event_fills),
             "stop_loss": str(update.position.stop_loss),
@@ -338,9 +398,20 @@ def persist_paper_update(
                 "slippage": str(fill.slippage),
             } for fill in event_fills],
             "closed": update.position.closed,
+            "ambiguous_intrabar": update.ambiguous_intrabar,
+            "blocked_exit_reasons": list(update.blocked_exit_reasons),
             "remaining_quantity": str(update.position.remaining_quantity),
+            "executed_take_profits": list(update.position.executed_take_profits),
+            "take_profit_filled_quantities": [
+                str(value) for value in (
+                    update.position.take_profit_filled_quantities
+                    or tuple(Decimal("0") for _ in update.position.take_profits)
+                )
+            ],
             "net_realized_pnl": str(update.net_realized_pnl),
             "net_equity_pnl": str(update.net_equity_pnl),
+            "unrealized_exit_fee_estimate": str(update.unrealized_exit_fee),
+            "unrealized_exit_slippage_estimate": str(update.unrealized_exit_slippage),
             "renewal_fees_total": str(update.position.renewal_fees),
         }, separators=(",", ":"), sort_keys=True),
         created_at=processed_at,
@@ -381,27 +452,44 @@ def load_user_paper_position(
         payload = json.loads(row.state_json)
         if not isinstance(payload, dict):
             raise PaperPersistenceError("paper_position_state_invalid")
+        take_profits = tuple((Decimal(item[0]), Decimal(item[1])) for item in payload["take_profits"])
+        filled_quantities = _strict_take_profit_filled_quantities(payload, len(take_profits))
         return PaperPosition(
             side=str(payload["side"]),
             entry_price=Decimal(payload["entry_price"]),
             quantity=Decimal(payload["quantity"]),
             remaining_quantity=Decimal(payload["remaining_quantity"]),
             stop_loss=Decimal(payload["stop_loss"]),
-            take_profits=tuple(
-                (Decimal(item[0]), Decimal(item[1]))
-                for item in payload["take_profits"]
-            ),
+            take_profits=take_profits,
             entry_fee_remaining=Decimal(payload["entry_fee_remaining"]),
             realized_gross_pnl=Decimal(payload["realized_gross_pnl"]),
             realized_fees=Decimal(payload["realized_fees"]),
             renewal_fees=Decimal(payload["renewal_fees"]),
             closed=_strict_bool(payload, "closed"),
             executed_take_profits=_strict_indices(payload),
+            take_profit_filled_quantities=filled_quantities,
             margin_usdt=Decimal(payload.get("margin_usdt", "0")),
+            initial_margin_usdt=Decimal(
+                payload.get(
+                    "initial_margin_usdt",
+                    str(
+                        Decimal(payload.get("margin_usdt", "0"))
+                        * Decimal(payload.get("quantity", "0"))
+                        / Decimal(payload.get("remaining_quantity", "0"))
+                    ) if Decimal(payload.get("remaining_quantity", "0")) > 0 else (
+                        str(
+                            Decimal(payload.get("quantity", "0"))
+                            * Decimal(payload.get("entry_price", "0"))
+                            / Decimal(payload.get("leverage", "1"))
+                        ) if Decimal(payload.get("leverage", "1")) > 0 else "0"
+                    ),
+                )
+            ),
             leverage=Decimal(payload.get("leverage", "1")),
             risk_profile=str(payload.get("risk_profile", "conservative")),
             move_stop_to_breakeven_after_tp1=_strict_bool(payload, "move_stop_to_breakeven_after_tp1"),
             breakeven_activated=_strict_bool(payload, "breakeven_activated"),
+            stop_triggered=_strict_bool(payload, "stop_triggered", default=False),
         )
     except PaperPersistenceError:
         raise
@@ -409,17 +497,54 @@ def load_user_paper_position(
         raise PaperPersistenceError("paper_position_state_corrupt") from exc
 
 
-def list_user_paper_positions(
-    db: Session, *, user_id: int, session_id: int,
-    status: str | None = None, limit: int = 100,
-) -> list[TradingBotPaperPosition]:
-    bounded_limit = max(1, min(int(limit), 200))
+def _user_paper_positions_query(
+    *, user_id: int, session_id: int, status: str | None = None,
+):
     query = select(TradingBotPaperPosition).where(
         TradingBotPaperPosition.user_id == user_id,
         TradingBotPaperPosition.session_id == session_id,
     )
     if status in {"open", "closed"}:
         query = query.where(TradingBotPaperPosition.status == status)
+    return query
+
+
+def count_user_paper_positions(
+    db: Session, *, user_id: int, session_id: int, status: str | None = None,
+) -> int:
+    """Count all tenant-owned positions independently of the current page."""
+    query = _user_paper_positions_query(
+        user_id=user_id, session_id=session_id, status=status
+    )
+    return int(db.exec(
+        select(func.count()).select_from(query.subquery())
+    ).one())
+
+
+def list_user_paper_positions(
+    db: Session, *, user_id: int, session_id: int,
+    status: str | None = None, limit: int = 100, offset: int = 0,
+    sort_by: str = "updated_at", sort_direction: str = "desc",
+) -> list[TradingBotPaperPosition]:
+    bounded_limit = max(1, min(int(limit), 200))
+    bounded_offset = max(0, min(int(offset), 1_000_000))
+    sort_columns = {
+        "updated_at": TradingBotPaperPosition.updated_at,
+        "opened_at": TradingBotPaperPosition.opened_at,
+        "closed_at": TradingBotPaperPosition.closed_at,
+        "symbol": TradingBotPaperPosition.symbol,
+        "side": TradingBotPaperPosition.side,
+        "realized_pnl": cast(TradingBotPaperPosition.realized_pnl, Numeric(28, 12)),
+        "net_equity_pnl": cast(TradingBotPaperPosition.net_equity_pnl, Numeric(28, 12)),
+    }
+    column = sort_columns.get(sort_by)
+    if column is None or sort_direction not in {"asc", "desc"}:
+        raise PaperPersistenceError("invalid_position_sort")
+    primary_order = column.asc() if sort_direction == "asc" else column.desc()
+    query = _user_paper_positions_query(
+        user_id=user_id, session_id=session_id, status=status
+    )
     return db.exec(
-        query.order_by(TradingBotPaperPosition.updated_at.desc()).limit(bounded_limit)
+        query.order_by(primary_order, TradingBotPaperPosition.id.desc())
+        .offset(bounded_offset).limit(bounded_limit)
     ).all()

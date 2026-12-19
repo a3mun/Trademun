@@ -20,8 +20,8 @@ from api.models import TradingBotPaperEvent
 
 _CACHE_EVENT_TYPE = "opportunity_shared_cache"
 _CACHE_EVENT_PREFIX = "shared-opportunity-analysis:"
-_CACHE_VERSION = 1
-_TRANSIENT_ERROR_CACHE_TTL_SECONDS = 5
+_CACHE_VERSION = 2
+_TRANSIENT_ERROR_CACHE_TTL_SECONDS = 60
 _LOCAL_LOCKS: dict[str, threading.Lock] = {}
 _LOCAL_LOCKS_GUARD = threading.Lock()
 

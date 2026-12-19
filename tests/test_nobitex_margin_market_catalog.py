@@ -396,3 +396,29 @@ def test_concurrent_cold_catalog_fetches_are_singleflight_per_cache_key():
     finally:
         clear_market_catalog_cache()
 
+
+
+def test_exact_half_step_leverage_requires_matching_delegation_row():
+    market = {
+        "user_delegation_verified": True,
+        "buy_enabled": True,
+        "sell_enabled": True,
+        "pool_status": "active",
+        "max_leverage": "2.5",
+        "delegation_limits": {
+            "buy": [{"leverage": "2.5", "limit": "250"}],
+            "sell": [{"leverage": "2.5", "limit": "0.5"}],
+        },
+    }
+    result = validate_margin_leverage(
+        market, side="buy", leverage="2.5", risk_profile="conservative"
+    )
+    assert result["valid"] is True
+    assert result["requested_leverage"] == "2.5"
+    assert result["delegation_limit"] == "250"
+
+    invalid = validate_margin_leverage(
+        market, side="buy", leverage="2.25", risk_profile="conservative"
+    )
+    assert invalid["valid"] is False
+    assert invalid["reason"] == "leverage_half_step_required"

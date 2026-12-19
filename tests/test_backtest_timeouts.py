@@ -95,3 +95,54 @@ def test_direction_accuracy_counts_timeout_win_loss_and_flat():
     assert stats["timeout_flats"] == 1
     # (2 TP + 1 timeout-positive) / all 6 closed outcomes
     assert stats["direction_accuracy"] == 50.0
+    assert stats["trend_accuracy"] is None
+
+
+def test_uncomputed_backtest_profitability_metrics_are_unavailable_not_zero():
+    from api.schemas import BacktestStats
+
+    stats = BacktestStats()
+    assert stats.profit_factor is None
+    assert stats.expectancy is None
+    assert stats.avg_rr is None
+    assert stats.avg_rr_net is None
+    assert stats.tp_hit_rate is None
+    assert stats.avg_tp_level is None
+
+
+def test_trend_accuracy_uses_only_non_neutral_trend_predictions():
+    rows = [
+        _closed(exit_reason="tp_hit", result="win", trend_predicted_at_entry="bull"),
+        _closed(exit_reason="sl_hit", result="loss", trend_predicted_at_entry="bear"),
+        _closed(expired=True, expired_bias="flat", exit_reason="timeout", trend_predicted_at_entry="flat"),
+    ]
+    stats = backtest_service._compute_core_stats(rows)
+    assert stats["direction_accuracy"] == pytest.approx(33.33)
+    assert stats["trend_correct"] == 1
+    assert stats["trend_wrong"] == 1
+    assert stats["trend_accuracy"] == 50.0
+
+
+def test_legacy_tsetmc_timeout_does_not_calculate_return_from_live_display_price():
+    from types import SimpleNamespace
+
+    log = SimpleNamespace(
+        source="tsetmc",
+        ticker="IRO1ABC",
+        execution_cost_json=None,
+        price=100.0,
+        direction="long",
+        expired=False,
+        expired_pnl_pct=0.0,
+        expired_bias=None,
+        exit_reason=None,
+        expired_at_price=None,
+        exit_price=None,
+        result=None,
+        result_time=None,
+    )
+    outcome = backtest_service._mark_expired(log, 110.0)
+    assert outcome == "expired"
+    assert log.expired is True
+    assert log.expired_bias == "unknown"
+    assert log.expired_pnl_pct is None

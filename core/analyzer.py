@@ -28,7 +28,7 @@ from .suggested_entry import compute_suggested_entry
 
 logger = logging.getLogger(__name__)
 
-ANALYZER_VERSION = "12.2.1"
+ANALYZER_VERSION = "12.2.2"
 
 from .contracts import (
     Signal as SigEnum,

@@ -98,6 +98,7 @@ def process_background_opportunity_scans(
             config is None
             or config.get("opportunity_background_scan_enabled") is not True
             or config.get("mode") != "paper"
+            or config.get("selected_account_mode", "paper") != "paper"
             or config.get("execution_authorized") is not False
         ):
             # Rotate inactive or malformed sessions so the bounded 500-row
@@ -282,12 +283,26 @@ def process_background_opportunity_scans(
             errors = market_analysis["analysis_errors"]
 
             ranked = rank_opportunity_candidates(candidates, evidence, min_group_samples=20)
-            market_side_blocked_count = sum(
-                1 for item in ranked["ranked_candidates"]
+            ranked_candidates = [
+                item for item in ranked.get("ranked_candidates", [])
+                if isinstance(item, dict)
+            ]
+            ranked_direction_counts = {
+                "long": sum(1 for item in ranked_candidates if str(item.get("direction") or "").lower() == "long"),
+                "short": sum(1 for item in ranked_candidates if str(item.get("direction") or "").lower() == "short"),
+                "other": sum(1 for item in ranked_candidates if str(item.get("direction") or "").lower() not in {"long", "short"}),
+            }
+            market_side_blocked_candidates = [
+                item for item in ranked_candidates
                 if item.get("market_side_enabled") is False
-            )
+            ]
+            market_side_blocked_count = len(market_side_blocked_candidates)
+            market_side_blocked_direction_counts = {
+                "long": sum(1 for item in market_side_blocked_candidates if str(item.get("direction") or "").lower() == "long"),
+                "short": sum(1 for item in market_side_blocked_candidates if str(item.get("direction") or "").lower() == "short"),
+            }
             scan_payload = {
-                "scan_cache_version": 8,
+                "scan_cache_version": 9,
                 "scan_source": "background",
                 "provider": "nobitex",
                 "market_type": "futures",
@@ -307,7 +322,9 @@ def process_background_opportunity_scans(
                 },
                 "candidate_count": ranked["candidate_count"],
                 "screenable_count": ranked["screenable_count"],
+                "ranked_direction_counts": ranked_direction_counts,
                 "market_side_blocked_count": market_side_blocked_count,
+                "market_side_blocked_direction_counts": market_side_blocked_direction_counts,
                 "blocked_count": ranked["blocked_count"],
                 "analysis_attempt_count": 0 if shared_analysis_cached else len(selected) * len(timeframes),
                 "shared_analysis_cached": shared_analysis_cached,

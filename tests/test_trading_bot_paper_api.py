@@ -1,8 +1,9 @@
 from decimal import Decimal
 import json
 from sqlmodel import select
+import pytest
 
-from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingBotPaperEvent, User
+from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingBotPaperEvent, TradingBotPaperFill, User
 from services.trading_bot_paper_persistence import create_paper_session
 from tests.test_trading_bot_api import build_test_client
 
@@ -66,7 +67,7 @@ def test_user_can_start_and_read_paper_session_without_live_execution(monkeypatc
     engine.dispose()
 
 
-def test_account_mode_switch_is_persisted_and_disables_paper_auto_entry(monkeypatch):
+def test_account_mode_switch_preserves_paper_auto_entry_preference(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
     paper = create_paper_session(
@@ -79,12 +80,12 @@ def test_account_mode_switch_is_persisted_and_disables_paper_auto_entry(monkeypa
     switched = client.put("/trading-bot/paper/account-mode", json={"mode": "main"})
     assert switched.status_code == 200
     assert switched.json()["mode"] == "main"
-    assert switched.json()["paper_auto_entry_enabled"] is False
+    assert switched.json()["paper_auto_entry_enabled"] is True
 
     fetched = client.get("/trading-bot/paper/session")
     assert fetched.status_code == 200
     assert fetched.json()["session"]["selected_account_mode"] == "main"
-    assert fetched.json()["session"]["paper_auto_entry_enabled"] is False
+    assert fetched.json()["session"]["paper_auto_entry_enabled"] is True
 
     blocked = client.put("/trading-bot/paper/auto-entry", json={"active": True})
     assert blocked.status_code == 409
@@ -93,7 +94,12 @@ def test_account_mode_switch_is_persisted_and_disables_paper_auto_entry(monkeypa
     back_to_demo = client.put("/trading-bot/paper/account-mode", json={"mode": "paper"})
     assert back_to_demo.status_code == 200
     assert back_to_demo.json()["mode"] == "paper"
-    assert back_to_demo.json()["paper_auto_entry_enabled"] is False
+    assert back_to_demo.json()["paper_auto_entry_enabled"] is True
+
+    fetched_again = client.get("/trading-bot/paper/session")
+    assert fetched_again.status_code == 200
+    assert fetched_again.json()["session"]["selected_account_mode"] == "paper"
+    assert fetched_again.json()["session"]["paper_auto_entry_enabled"] is True
     db.close()
     engine.dispose()
 
@@ -215,6 +221,64 @@ def test_paper_positions_endpoint_rejects_unbounded_limit(monkeypatch):
 
 
 
+
+def test_paper_fill_reconciliation_excludes_modeled_renewal_fees(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="closed",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "2",
+            "remaining_quantity": "0",
+            "margin_usdt": "100",
+            "initial_margin_usdt": "100",
+            "leverage": "2",
+            "renewal_fees": "0.5",
+            "take_profits": [],
+        }),
+        realized_pnl="18.954",
+        unrealized_pnl="0",
+        net_equity_pnl="18.954",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="entry-fill", reason="entry", price="100", quantity="2",
+            fee="0.260", slippage="0", 
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="exit-fill", reason="manual_close", price="110", quantity="2",
+            fee="0.286", slippage="0.1",
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/positions",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    item = response.json()["positions"][0]
+    assert Decimal(item["gross_pnl_recomputed_from_fills"]) == Decimal("20")
+    assert Decimal(item["net_pnl_recomputed_from_fills_excluding_renewal"]) == Decimal("19.454")
+    assert Decimal(item["stored_realized_pnl_excluding_renewal"]) == Decimal("19.454")
+    assert Decimal(item["reconciliation_delta_vs_stored_realized_pnl"]) == 0
+    assert item["reconciliation_status"] == "matched"
+    db.close()
+    engine.dispose()
+
+
 def test_paper_opportunities_returns_screening_only_candidates(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
@@ -333,6 +397,24 @@ def test_paper_opportunity_preferences_are_persisted_and_execution_stays_disable
     assert initial.json()["preferences"]["symbols"] == [
         "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT"
     ]
+    assert initial.json()["preferences"]["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
+
+    # Existing accounts with the untouched legacy default are migrated to the
+    # current Trademun scanner defaults; custom timeframe selections remain intact.
+    db.refresh(paper)
+    legacy_config = json.loads(paper.config_json)
+    legacy_config["opportunity_preferences"] = {
+        **initial.json()["preferences"],
+        "timeframes": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+    }
+    paper.config_json = json.dumps(legacy_config)
+    db.add(paper)
+    db.commit()
+    migrated = client.get("/trading-bot/paper/opportunity-preferences")
+    assert migrated.status_code == 200
+    assert migrated.json()["preferences"]["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
+    db.refresh(paper)
+    assert json.loads(paper.config_json)["opportunity_preferences"]["timeframes"] == ["۱۵ دقیقه", "۱ ساعت"]
 
     saved = client.put(
         "/trading-bot/paper/opportunity-preferences",
@@ -504,6 +586,7 @@ def test_paper_entry_endpoint_requires_explicit_request_and_returns_paper_only(m
     assert response.json()["live_order_submitted"] is False
     assert captured["user_id"] == user.id
     assert captured["market_symbol"] == "BTCUSDT"
+    assert callable(captured["before_new_entry"])
 
     invalid = client.post(
         "/trading-bot/paper/positions/open",
@@ -516,6 +599,38 @@ def test_paper_entry_endpoint_requires_explicit_request_and_returns_paper_only(m
         },
     )
     assert invalid.status_code == 422
+    db.close()
+    engine.dispose()
+
+
+def test_paper_entry_rate_limit_preserves_http_429(monkeypatch):
+    from fastapi import HTTPException
+    from api.routers import trading_bot
+
+    client, db, engine, _user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+
+    def reject_rate_limit(*args, **kwargs):
+        raise HTTPException(status_code=429, detail="rate_limited")
+
+    def invoke_admission_callback(db_arg, **kwargs):
+        kwargs["before_new_entry"]()
+        return {"created": False, "duplicate": True, "position_id": 1}
+
+    monkeypatch.setattr(trading_bot, "rate_limit", reject_rate_limit)
+    monkeypatch.setattr(trading_bot, "create_confirmed_paper_entry", invoke_admission_callback)
+
+    response = client.post(
+        "/trading-bot/paper/positions/open",
+        json={
+            "market_symbol": "BTCUSDT",
+            "timeframe": "۱۵ دقیقه",
+            "leverage": 2,
+            "idempotency_key": "rate-limit-paper-entry-0001",
+        },
+    )
+    assert response.status_code == 429
+    assert response.json()["detail"] == "rate_limited"
     db.close()
     engine.dispose()
 
@@ -675,15 +790,7 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
 
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", True)
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", True)
-    disconnected = client.put("/trading-bot/paper/auto-entry", json={"active": True})
-    assert disconnected.status_code == 409
-    assert disconnected.json()["detail"] == "nobitex_read_connection_required"
-
-    monkeypatch.setattr(trading_bot, "get_nobitex_credential", lambda *args, **kwargs: object())
-    monkeypatch.setattr(
-        trading_bot, "credential_status",
-        lambda row: {"connected": True, "permissions": ["READ"]},
-    )
+    # Paper-only entries use public market data; a private wallet credential is not required.
     row = db.exec(select(TradingBotPaperSession).where(TradingBotPaperSession.id == paper.id)).first()
     config = json.loads(row.config_json)
     config["paper_kill_switch_active"] = True
@@ -897,6 +1004,125 @@ def test_paper_cost_ledger_api_is_tenant_scoped_and_never_posts_pnl(monkeypatch)
 
 
 
+def test_cost_ledger_summary_covers_events_older_than_returned_page(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from services.trading_bot_paper_cost_ledger import append_paper_cost_event
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="100")
+    base = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+
+    append_paper_cost_event(
+        db,
+        user_id=user.id,
+        session_id=paper.id,
+        idempotency_key="old-verified-charge-001",
+        event_kind="verified_charge",
+        cost_type="renewal_fee",
+        source="independent_statement",
+        evidence={"statement_row": "renewal-001"},
+        observed_at=base,
+        occurred_at=base,
+        amount="0.12",
+        currency="USDT",
+        verification_reference="statement-renewal-001",
+    )
+    for index in range(55):
+        observed = base + timedelta(minutes=index + 1)
+        append_paper_cost_event(
+            db,
+            user_id=user.id,
+            session_id=paper.id,
+            idempotency_key=f"newer-cost-snapshot-{index:03d}",
+            event_kind="evidence_snapshot",
+            cost_type="renewal_fee",
+            source="nobitex_read_api",
+            evidence={"snapshot_index": index},
+            observed_at=observed,
+        )
+
+    response = client.get(
+        "/trading-bot/paper/cost-events",
+        params={"session_id": paper.id, "limit": 1},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload["events"]) == 1
+    assert payload["summary"]["returned_count"] == 1
+    assert payload["summary"]["snapshot_count"] == 55
+    assert payload["summary"]["charge_count"] == 1
+    assert payload["summary"]["has_verified_charge_records"] is True
+    assert payload["summary"]["reconciliation_required"] is True
+    assert payload["pnl_posting_enabled"] is False
+
+    db.refresh(paper)
+    assert paper.current_equity == "100"
+    assert paper.realized_pnl == "0"
+    db.close()
+    engine.dispose()
+
+
+def test_paper_cost_ledger_api_uses_stable_tenant_scoped_cursor(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from services.trading_bot_paper_cost_ledger import append_paper_cost_event
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="100")
+    base = datetime(2026, 12, 12, 12, tzinfo=timezone.utc)
+
+    for index in range(3):
+        append_paper_cost_event(
+            db,
+            user_id=user.id,
+            session_id=paper.id,
+            idempotency_key=f"cost-page-{index}",
+            event_kind="evidence_snapshot",
+            cost_type="renewal_fee",
+            source="nobitex_read_api",
+            evidence={"index": index},
+            observed_at=base + timedelta(minutes=index),
+        )
+
+    first = client.get(
+        "/trading-bot/paper/cost-events",
+        params={"session_id": paper.id, "limit": 2},
+    )
+    assert first.status_code == 200
+    first_payload = first.json()
+    assert [row["evidence"]["index"] for row in first_payload["events"]] == [2, 1]
+    assert first_payload["summary"]["returned_count"] == 2
+    assert first_payload["summary"]["total_count"] == 3
+    assert first_payload["summary"]["snapshot_count"] == 3
+    assert first_payload["has_more"] is True
+    assert first_payload["next_before_id"] == first_payload["events"][-1]["id"]
+
+    second = client.get(
+        "/trading-bot/paper/cost-events",
+        params={
+            "session_id": paper.id,
+            "limit": 2,
+            "before_id": first_payload["next_before_id"],
+        },
+    )
+    assert second.status_code == 200
+    second_payload = second.json()
+    assert [row["evidence"]["index"] for row in second_payload["events"]] == [0]
+    assert second_payload["has_more"] is False
+    assert second_payload["next_before_id"] is None
+
+    invalid_cursor = client.get(
+        "/trading-bot/paper/cost-events",
+        params={"session_id": paper.id, "before_id": 0},
+    )
+    assert invalid_cursor.status_code == 422
+    db.close()
+    engine.dispose()
+
+
 def test_user_can_enable_and_disable_observation_only_background_scans(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
@@ -1033,6 +1259,8 @@ def test_paper_positions_endpoint_returns_risk_and_execution_details(monkeypatch
             "margin_usdt": "100",
             "leverage": "3",
             "take_profits": [["110", "1"], ["120", "2"]],
+            "executed_take_profits": [],
+            "take_profit_filled_quantities": ["1", "0"],
             "breakeven_activated": True,
         }),
     ))
@@ -1040,10 +1268,15 @@ def test_paper_positions_endpoint_returns_risk_and_execution_details(monkeypatch
     response = client.get("/trading-bot/paper/positions", params={"session_id": paper.id})
     assert response.status_code == 200
     position = response.json()["positions"][0]
+    assert position["timeframe"] == "۱۵ دقیقه"
+    assert position["take_profit_progress"][0]["status"] == "partial"
+    assert position["take_profit_progress"][0]["filled_quantity"] == "1"
     assert position["entry_price"] == "100"
     assert position["stop_loss"] == "95"
     assert position["remaining_quantity"] == "2"
     assert position["margin_usdt"] == "100"
+    assert Decimal(position["initial_notional_usdt"]) == Decimal("300")
+    assert Decimal(position["remaining_notional_usdt"]) == Decimal("200")
     assert position["leverage"] == "3"
     assert position["take_profits"] == ["110", "120"]
     assert position["breakeven_activated"] is True
@@ -1080,5 +1313,381 @@ def test_background_scan_opt_in_is_saved_when_worker_is_disabled(monkeypatch):
     ).one()
     db.refresh(paper)
     assert json.loads(paper.config_json)["opportunity_background_scan_enabled"] is True
+    db.close()
+    engine.dispose()
+
+
+def test_paper_fill_reconciliation_returns_insufficient_for_invalid_stored_pnl(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="closed",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "1",
+            "remaining_quantity": "0",
+            "margin_usdt": "100",
+            "initial_margin_usdt": "100",
+            "leverage": "1",
+        }),
+        realized_pnl="not-a-number",
+        unrealized_pnl="0",
+        net_equity_pnl="0",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="invalid-pnl-entry", reason="entry", price="100", quantity="1",
+            fee="0.13", slippage="0",
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="invalid-pnl-exit", reason="manual_close", price="110", quantity="1",
+            fee="0.143", slippage="0",
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/positions",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    item = response.json()["positions"][0]
+    assert item["net_pnl_recomputed_from_fills_excluding_renewal"] == "9.727"
+    assert item["reconciliation_delta_vs_stored_realized_pnl"] is None
+    assert item["reconciliation_status"] == "insufficient_fill_data"
+    db.close()
+    engine.dispose()
+
+
+def test_paper_excel_export_does_not_present_mismatched_pnl_as_verified(monkeypatch):
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="closed",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "1",
+            "remaining_quantity": "0",
+            "margin_usdt": "100",
+            "initial_margin_usdt": "100",
+            "leverage": "1",
+            "renewal_fees": "0",
+        }),
+        realized_pnl="25",
+        unrealized_pnl="0",
+        net_equity_pnl="25",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="export-mismatch-entry", reason="entry", price="100", quantity="1",
+            fee="0.13", slippage="0",
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="export-mismatch-exit", reason="manual_close", price="110", quantity="1",
+            fee="0.143", slippage="0",
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/positions/export",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    workbook = load_workbook(BytesIO(response.content), data_only=True)
+    sheet = workbook.active
+    assert sheet.cell(row=2, column=12).value is None
+    assert Decimal(str(sheet.cell(row=2, column=29).value)) == Decimal("9.727")
+    assert sheet.max_column == 32
+    assert sheet.cell(row=2, column=32).value == "مغایرت"
+    assert all("اسمی" not in str(cell.value or "") for cell in sheet[1])
+    db.close()
+    engine.dispose()
+
+
+def test_paper_fill_reconciliation_rejects_fill_volume_below_persisted_position_size(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="closed",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "2",
+            "remaining_quantity": "0",
+            "margin_usdt": "100",
+            "initial_margin_usdt": "100",
+            "leverage": "1",
+            "renewal_fees": "0",
+        }),
+        realized_pnl="9.727",
+        unrealized_pnl="0",
+        net_equity_pnl="9.727",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="short-volume-entry", reason="entry", price="100", quantity="1",
+            fee="0.13", slippage="0",
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="short-volume-exit", reason="manual_close", price="110", quantity="1",
+            fee="0.143", slippage="0",
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/positions",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    item = response.json()["positions"][0]
+    assert item["net_pnl_recomputed_from_fills_excluding_renewal"] is None
+    assert item["reconciliation_delta_vs_stored_realized_pnl"] is None
+    assert item["reconciliation_status"] == "insufficient_fill_data"
+    db.close()
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("side", "expected_mark", "expected_source", "last_trade", "timestamp_source"),
+    [
+        ("long", "99", "best_bid", 100, "exchange_last_update"),
+        ("short", "101", "best_ask", 100, "exchange_last_update"),
+        ("long", "99", "best_bid", None, "exchange_last_update"),
+        ("short", "101", "best_ask", None, "exchange_last_update"),
+        ("long", None, None, 100, "received_at"),
+    ],
+)
+def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
+    monkeypatch, side, expected_mark, expected_source, last_trade, timestamp_source
+):
+    from datetime import datetime, timezone
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side=side,
+        status="open",
+        state_json=json.dumps({
+            "entry_price": "100",
+            "quantity": "1",
+            "remaining_quantity": "1",
+            "entry_fee_remaining": "0.1",
+            "margin_usdt": "100",
+            "initial_margin_usdt": "100",
+            "leverage": "1",
+            "stop_loss": "90" if side == "long" else "110",
+            "take_profits": (
+                [["110", "0.5"], ["120", "0.3"], ["130", "0.2"]]
+                if side == "long"
+                else [["90", "0.5"], ["80", "0.3"], ["70", "0.2"]]
+            ),
+            "executed_take_profits": [],
+            "cost_profile_snapshot": {
+                "fee_rate": "0.0013",
+                "exit_slippage_rate": "0.0005",
+            },
+        }),
+        realized_pnl="0",
+        unrealized_pnl="0",
+        net_equity_pnl="0",
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add(TradingBotPaperFill(
+        user_id=user.id, session_id=paper.id, position_id=position.id,
+        event_key=f"ws-mark-{side}-entry", reason="entry", price="100", quantity="1",
+        fee="0.1", slippage="0",
+    ))
+    db.commit()
+
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_price_snapshot",
+        lambda ticker: {
+            "price": last_trade,
+            "best_bid": 99,
+            "best_ask": 101,
+            "mid": 100,
+            "spread_pct": 2,
+            "observed_at": now.isoformat(),
+            "timestamp_source": timestamp_source,
+        },
+    )
+    response = client.get(
+        "/trading-bot/paper/positions",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    item = response.json()["positions"][0]
+    assert item["live_mark_price"] == expected_mark
+    assert item["live_mark_source"] == expected_source
+    if expected_mark is None:
+        assert item["live_mark_timestamp_source"] is None
+        assert item["live_net_equity_pnl_estimate"] is None
+        assert item["live_exit_fee_estimate"] is None
+        assert item["live_exit_slippage_estimate"] is None
+    else:
+        assert item["live_mark_timestamp_source"] == timestamp_source
+        assert item["live_last_trade_price"] == (str(last_trade) if last_trade is not None else None)
+        assert Decimal(item["live_exit_fee_estimate"]) > 0
+        assert Decimal(item["live_exit_slippage_estimate"]) > 0
+        assert item["live_net_equity_pnl_estimate"] is not None
+    estimates = item["level_estimates"]
+    stop_estimate = next(level for level in estimates if level["kind"] == "stop_loss")
+    tp1_estimate = next(level for level in estimates if level["kind"] == "take_profit" and level["index"] == 1)
+    assert Decimal(stop_estimate["net_pnl"]) < 0
+    assert Decimal(tp1_estimate["net_pnl"]) > 0
+    assert Decimal(stop_estimate["pnl_pct"]) < 0
+    assert Decimal(tp1_estimate["pnl_pct"]) > 0
+    assert len([level for level in estimates if level["kind"] == "take_profit"]) == 3
+    db.close()
+    engine.dispose()
+
+
+def test_paper_report_withholds_drawdown_when_open_position_predates_period(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    paper.current_equity = "1012.227"
+    db.add(paper)
+    now = datetime.now(timezone.utc)
+    closed = TradingBotPaperPosition(
+        user_id=user.id, session_id=paper.id, symbol="BTCUSDT",
+        timeframe="15m", side="long", status="closed",
+        state_json=json.dumps({
+            "quantity": "1", "remaining_quantity": "0", "renewal_fees": "0",
+        }),
+        realized_pnl="9.727", opened_at=now, closed_at=now,
+    )
+    old_open = TradingBotPaperPosition(
+        user_id=user.id, session_id=paper.id, symbol="ETHUSDT",
+        timeframe="15m", side="long", status="open",
+        state_json=json.dumps({
+            "quantity": "1", "remaining_quantity": "1", "renewal_fees": "0",
+        }),
+        realized_pnl="0", unrealized_pnl="2.5", net_equity_pnl="2.5",
+        opened_at=now - timedelta(days=31),
+    )
+    db.add(closed)
+    db.add(old_open)
+    db.commit()
+    db.refresh(closed)
+    db.refresh(old_open)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=closed.id,
+            event_key="closed-entry", reason="entry", price="100",
+            quantity="1", fee="0.13", slippage="0", created_at=now,
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=closed.id,
+            event_key="closed-exit", reason="take_profit", price="110",
+            quantity="1", fee="0.143", slippage="0", created_at=now,
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=old_open.id,
+            event_key="old-entry", reason="entry", price="100",
+            quantity="1", fee="0.13", slippage="0",
+            created_at=now - timedelta(days=31),
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/report",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    report = response.json()["report"]
+    assert report["auditable_closed_trades"] == 1
+    assert report["net_closed_pnl"] == "9.727"
+    assert report["open_fill_data_complete"] is True
+    assert report["open_equity_contribution"] is None
+    assert report["net_open_equity_pnl"] is None
+    assert report["drawdown_available"] is False
+    assert report["max_drawdown_pct"] is None
+    db.close()
+    engine.dispose()
+
+
+def test_paper_report_keeps_unrealized_pnl_separate_from_open_equity_contribution(monkeypatch):
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    paper.current_equity = "1010.5"
+    db.add(paper)
+    position = TradingBotPaperPosition(
+        user_id=user.id,
+        session_id=paper.id,
+        symbol="BTCUSDT",
+        timeframe="15m",
+        side="long",
+        status="open",
+        state_json=json.dumps({
+            "quantity": "1",
+            "remaining_quantity": "1",
+            "renewal_fees": "0",
+        }),
+        realized_pnl="2.5",
+        unrealized_pnl="8",
+        net_equity_pnl="10.5",
+    )
+    db.add(position)
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/report",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    report = response.json()["report"]
+    assert report["unrealized_pnl"] == "8"
+    assert report["net_open_equity_pnl"] == "10.5"
+    assert report["open_equity_contribution"] == "10.5"
     db.close()
     engine.dispose()

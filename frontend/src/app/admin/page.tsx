@@ -65,6 +65,7 @@ import { RestoreGuide } from "@/components/admin/RestoreGuide";
 // 🔴 فاز ۱۴.۹.۱۲ — راستی‌آزمایی
 import { BacktestStats } from "@/components/backtest/BacktestStats";
 import { NotificationBroadcastPanel } from "@/components/admin/NotificationBroadcastPanel";
+import { TradingBotDiagnosticsPanel } from "@/components/admin/TradingBotDiagnosticsPanel";
 
 const getPlanNameFa = (plan: string) => {
   const map: Record<string, string> = {
@@ -196,7 +197,8 @@ type TabKey =
   | "refunds"
   | "verification"
   | "pricing"
-  | "broadcasts";
+  | "broadcasts"
+  | "trading_bot";
 
 
 // 🔴 تابع تشخیص دستگاه و مرورگر
@@ -1750,12 +1752,12 @@ const handleDeleteSub = async (subId: number) => {
             const swipe = offset.x;
             if (swipe < -50) {
               // سوایپ به چپ
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot"];
               const idx = tabs.indexOf(activeTab);
               if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
             } else if (swipe > 50) {
               // سوایپ به راست
-              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification"];
+              const tabs: TabKey[] = ["users", "payments", "transactions", "tools", "broadcasts", "verification", "trading_bot"];
               const idx = tabs.indexOf(activeTab);
               if (idx > 0) setActiveTab(tabs[idx - 1]);
             }
@@ -1888,9 +1890,19 @@ const handleDeleteSub = async (subId: number) => {
               <DollarSign className="h-4 w-4" />
               <span className="hidden sm:inline">مدیریت قیمت‌ها</span>
             </Button>
+            <Button
+              variant={activeTab === "trading_bot" ? "default" : "ghost"}
+              onClick={() => setActiveTab("trading_bot")}
+              className={`shrink-0 gap-2 ${activeTab === "trading_bot" ? "bg-[#d6ad60] text-[#101827] hover:bg-[#d6ad60]/90" : "text-gray-400 hover:bg-white/5 hover:text-white"}`}
+            >
+              <Bot className="h-4 w-4" />
+              <span className="hidden sm:inline">پایش ربات</span>
+            </Button>
 
 
           </div>
+
+        {activeTab === "trading_bot" && <TradingBotDiagnosticsPanel />}
 
         {/* ═══ تب users ═══ */}
         {activeTab === "users" && (

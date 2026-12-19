@@ -829,6 +829,12 @@ def fetch_nobitex_orderbook(symbol: str) -> Optional[dict]:
             "spread_pct": spread_pct,
             "bids": bids_norm,
             "asks": asks_norm,
+            # Preserve exchange-provided snapshot metadata for execution users.
+            "last_update": data.get("lastUpdate"),
+            "last_trade_price": (
+                safe_num(data.get("lastTradePrice")) / divisor
+                if safe_num(data.get("lastTradePrice")) > 0 else None
+            ),
         }
     except (IndexError, KeyError, TypeError) as e:
         print(f"[Nobitex] parse orderbook: {e}")

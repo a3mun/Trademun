@@ -13,7 +13,7 @@ ONE = Decimal("1")
 MAX_PRODUCT_LEVERAGE = Decimal("10")
 RISK_PROFILES = {
     "conservative": (Decimal("1"), Decimal("3")),
-    "aggressive": (Decimal("3"), Decimal("5")),
+    "aggressive": (Decimal("3"), Decimal("5.5")),
     "high_leverage": (Decimal("6"), Decimal("10")),
 }
 
@@ -51,7 +51,9 @@ def _strict_int(value: Any, field: str, *, minimum: int, maximum: int) -> int:
 
 
 def validate_paper_risk_settings(
-    settings: dict[str, Any], *, initial_equity: Any, require_risk_acknowledgement: bool = True
+    settings: dict[str, Any], *, initial_equity: Any, require_risk_acknowledgement: bool = True,
+    max_allowed_concurrent_positions: int = 5,
+    max_allowed_daily_trades: int = 20,
 ) -> dict[str, Any]:
     """Normalize user limits and reject values outside product policy."""
     if not isinstance(settings, dict):
@@ -93,17 +95,21 @@ def validate_paper_risk_settings(
     if not Decimal("0.5") <= daily_loss_pct <= Decimal("10"):
         raise PaperRiskError("daily_loss_limit_out_of_range")
 
-    concurrent = _strict_int(settings.get("max_concurrent_positions", 1), "max_concurrent_positions", minimum=1, maximum=5)
-    daily_trades = _strict_int(settings.get("max_daily_trades", 10), "max_daily_trades", minimum=1, maximum=20)
+    concurrent = _strict_int(
+        settings.get("max_concurrent_positions", 1),
+        "max_concurrent_positions", minimum=1,
+        maximum=max(1, min(int(max_allowed_concurrent_positions), 10)),
+    )
+    daily_trades = _strict_int(settings.get("max_daily_trades", 10), "max_daily_trades", minimum=1, maximum=max(1, min(int(max_allowed_daily_trades), 20)))
     if risk_pct * Decimal(concurrent) > daily_loss_pct:
         raise PaperRiskError("aggregate_open_risk_exceeds_daily_loss_limit")
     risk_disclaimer_accepted = settings.get("risk_disclaimer_accepted", False)
     risk_acknowledged = settings.get("risk_acknowledged", False)
     if not isinstance(risk_disclaimer_accepted, bool) or not isinstance(risk_acknowledged, bool):
         raise PaperRiskError("invalid_risk_acknowledgement")
-    if leverage != leverage.to_integral_value() or not min_lev <= leverage <= max_lev or leverage > MAX_PRODUCT_LEVERAGE:
+    if leverage * Decimal("2") != (leverage * Decimal("2")).to_integral_value() or not min_lev <= leverage <= max_lev or leverage > MAX_PRODUCT_LEVERAGE:
         raise PaperRiskError("leverage_outside_risk_profile")
-    if require_risk_acknowledgement and leverage > Decimal("5") and (profile != "high_leverage" or risk_acknowledged is not True):
+    if require_risk_acknowledgement and leverage > Decimal("5.5") and (profile != "high_leverage" or risk_acknowledged is not True):
         raise PaperRiskError("high_leverage_acknowledgement_required")
     move_stop_to_breakeven = settings.get("move_stop_to_breakeven_after_tp1", True)
     if not isinstance(move_stop_to_breakeven, bool):
@@ -119,7 +125,7 @@ def validate_paper_risk_settings(
         "max_daily_loss_pct": format(daily_loss_pct, "f"),
         "max_concurrent_positions": concurrent,
         "max_daily_trades": daily_trades,
-        "max_leverage": int(leverage),
+        "max_leverage": float(leverage),
         "risk_acknowledged": risk_acknowledged,
         "risk_disclaimer_accepted": risk_disclaimer_accepted,
         "move_stop_to_breakeven_after_tp1": move_stop_to_breakeven,
@@ -138,8 +144,14 @@ def calculate_paper_position_size(
     leverage: Any,
     allocation_equity: Any | None = None,
     committed_margin: Any = "0",
+    max_allowed_concurrent_positions: int = 5,
+    max_allowed_daily_trades: int = 20,
+    fee_rate: Any = "0",
+    entry_slippage_rate: Any = "0",
+    exit_slippage_rate: Any = "0",
+    min_notional: Any | None = None,
 ) -> dict[str, Any]:
-    """Return a risk-capped sizing preview; no trade or reservation is created.
+    """Return a cost-aware risk-capped sizing preview; no funds are reserved.
 
     initial_equity is the live equity basis for the per-trade risk budget.
     allocation_equity is the immutable session starting balance used only to
@@ -149,6 +161,8 @@ def calculate_paper_position_size(
     policy = validate_paper_risk_settings(
         settings,
         initial_equity=allocation_equity if allocation_equity is not None else initial_equity,
+        max_allowed_concurrent_positions=max_allowed_concurrent_positions,
+        max_allowed_daily_trades=max_allowed_daily_trades,
     )
     entry = _decimal(entry_price, "entry_price", positive=True)
     stop = _decimal(stop_loss, "stop_loss", positive=True)
@@ -158,8 +172,8 @@ def calculate_paper_position_size(
         raise PaperRiskError("invalid_side")
     if (direction == "long" and not stop < entry) or (direction == "short" and not stop > entry):
         raise PaperRiskError("stop_loss_geometry_invalid")
-    if lev != lev.to_integral_value():
-        raise PaperRiskError("invalid_leverage")
+    if lev * Decimal("2") != (lev * Decimal("2")).to_integral_value():
+        raise PaperRiskError("invalid_leverage_half_step")
     if lev > Decimal(policy["max_leverage"]):
         raise PaperRiskError("requested_leverage_exceeds_user_limit")
 
@@ -173,28 +187,71 @@ def calculate_paper_position_size(
     if remaining_allocation <= ZERO:
         raise PaperRiskError("paper_allocation_exhausted")
     risk_budget = equity * Decimal(policy["risk_per_trade_pct"]) / Decimal("100")
-    stop_distance = abs(entry - stop) / entry
-    risk_limited_notional = risk_budget / stop_distance
+    fee = _decimal(fee_rate, "fee_rate")
+    entry_slippage = _decimal(entry_slippage_rate, "entry_slippage_rate")
+    exit_slippage = _decimal(exit_slippage_rate, "exit_slippage_rate")
+    if fee < ZERO or fee >= ONE or entry_slippage < ZERO or entry_slippage >= ONE or exit_slippage < ZERO or exit_slippage >= ONE:
+        raise PaperRiskError("invalid_execution_cost_assumptions")
+
+    # Model adverse fills on both sides. The quantity is based on the signal
+    # entry notional, while the risk budget includes price loss + both fees.
+    if direction == "long":
+        entry_fill = entry * (ONE + entry_slippage)
+        stop_fill = stop * (ONE - exit_slippage)
+        gross_loss_per_unit = entry_fill - stop_fill
+    else:
+        entry_fill = entry * (ONE - entry_slippage)
+        stop_fill = stop * (ONE + exit_slippage)
+        gross_loss_per_unit = stop_fill - entry_fill
+    entry_fee_per_unit = entry_fill * fee
+    exit_fee_per_unit = stop_fill * fee
+    total_loss_per_unit = gross_loss_per_unit + entry_fee_per_unit + exit_fee_per_unit
+    if total_loss_per_unit <= ZERO:
+        raise PaperRiskError("invalid_cost_adjusted_stop_loss")
+    cost_adjusted_stop_distance = total_loss_per_unit / entry
+    risk_limited_notional = risk_budget / cost_adjusted_stop_distance
     capital_limited_notional = min(remaining_allocation, margin_cap) * lev
     notional = min(risk_limited_notional, capital_limited_notional)
+    minimum = _decimal(min_notional, "min_notional", positive=True) if min_notional is not None else None
+    if minimum is not None and notional < minimum:
+        raise PaperRiskError("position_below_exchange_minimum")
     margin_required = notional / lev
     quantity = notional / entry
-    estimated_stop_loss = notional * stop_distance
+    estimated_price_loss = quantity * gross_loss_per_unit
+    estimated_entry_fee = quantity * entry_fee_per_unit
+    estimated_exit_fee = quantity * exit_fee_per_unit
+    estimated_total_cost = estimated_entry_fee + estimated_exit_fee
+    estimated_stop_loss = estimated_price_loss + estimated_total_cost
     return {
         "side": direction,
         "entry_price": format(entry, "f"),
         "stop_loss": format(stop, "f"),
-        "leverage": int(lev),
+        "leverage": float(lev),
         "risk_budget_usdt": format(risk_budget, "f"),
         "notional_usdt": format(notional, "f"),
         "margin_required_usdt": format(margin_required, "f"),
+        "margin_calculation": "notional_divided_by_effective_leverage",
+        "margin_includes_entry_fee": False,
         "quantity": format(quantity, "f"),
         "estimated_stop_loss_usdt": format(estimated_stop_loss, "f"),
+        "estimated_price_loss_usdt": format(estimated_price_loss, "f"),
+        "estimated_entry_fee_usdt": format(estimated_entry_fee, "f"),
+        "estimated_exit_fee_usdt": format(estimated_exit_fee, "f"),
+        "estimated_total_cost_usdt": format(estimated_total_cost, "f"),
+        "estimated_stop_loss_margin_pct": format(
+            estimated_stop_loss / margin_required * Decimal("100") if margin_required > ZERO else ZERO, "f"
+        ),
+        "risk_budget_utilization_pct": format(
+            estimated_stop_loss / risk_budget * Decimal("100") if risk_budget > ZERO else ZERO, "f"
+        ),
+        "fee_rate_per_side": format(fee, "f"),
+        "entry_slippage_rate": format(entry_slippage, "f"),
+        "exit_slippage_rate": format(exit_slippage, "f"),
         "allocation_usdt": policy["allocation_usdt"],
         "committed_margin_usdt": format(committed, "f"),
         "remaining_allocation_usdt": format(remaining_allocation, "f"),
         "execution_ready": False,
         "position_created": False,
         "execution_authorized": False,
-        "disclaimer": "Sizing preview only. Fees, spread, depth, slippage and exchange constraints are not included.",
+        "disclaimer": "Sizing preview includes configured entry/exit fee and adverse slippage assumptions. Actual order-book depth, exchange rounding, funding/renewal fees and execution price may differ.",
     }

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+from dataclasses import replace
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Callable
@@ -15,7 +17,7 @@ from typing import Callable
 from sqlmodel import Session, select
 
 from api.models import TradingBotPaperPosition, TradingBotPaperSession, TradingBotPaperEvent
-from services.trading_bot_paper_engine import update_paper_position
+from services.trading_bot_paper_engine import PaperUpdate, update_paper_position, apply_quote_exit_fill
 from services.trading_bot_paper_market_data import (
     ClosedMarketCandle,
     get_latest_closed_nobitex_candle,
@@ -28,10 +30,15 @@ from services.trading_bot_paper_persistence import (
     load_user_paper_position,
     persist_paper_update,
 )
+from services.trading_bot_paper_orderbook import (
+    build_paper_orderbook_snapshot,
+    evaluate_nobitex_quote_exit,
+)
 from services.trading_bot_paper_daily_risk import (
     PaperDailyRiskError,
     ensure_daily_paper_baseline,
 )
+from services.nobitex_market_rules import MARGIN_POSITION_CLOSE_AMOUNT_STEP
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +60,22 @@ def _record_worker_event(
 ) -> None:
     """Persist a bounded, non-sensitive worker audit event without masking the original failure."""
     try:
+        # Worker failures can recur every minute. Use a sliding five-minute
+        # window per position rather than wall-clock buckets, which can emit
+        # duplicate alerts one minute apart at a bucket boundary.
+        if event_type == "worker_error" and position_id is not None:
+            recent_error = db.exec(
+                select(TradingBotPaperEvent).where(
+                    TradingBotPaperEvent.user_id == user_id,
+                    TradingBotPaperEvent.session_id == session_id,
+                    TradingBotPaperEvent.position_id == position_id,
+                    TradingBotPaperEvent.event_type == "worker_error",
+                    TradingBotPaperEvent.created_at >= occurred_at - timedelta(minutes=5),
+                    TradingBotPaperEvent.created_at <= occurred_at,
+                ).order_by(TradingBotPaperEvent.created_at.desc()).limit(1)
+            ).first()
+            if recent_error is not None:
+                return
         existing = db.exec(
             select(TradingBotPaperEvent).where(
                 TradingBotPaperEvent.user_id == user_id,
@@ -143,6 +166,556 @@ def _position_candle_watermark(row: TradingBotPaperPosition) -> datetime:
     return watermark.astimezone(timezone.utc)
 
 
+
+
+def _nobitex_ws_ticker(symbol: str) -> str:
+    """Map persisted market symbols to the normalized WebSocket cache key."""
+    value = str(symbol or "").strip().upper().replace("_", "").replace("-", "")
+    if value.endswith("USDT"):
+        return value[:-4] + "-USD"
+    if value.endswith("IRT"):
+        return value[:-3] + "-IRT"
+    if value.endswith("USD"):
+        return value[:-3] + "-USD"
+    return str(symbol or "").strip().upper()
+
+
+
+
+def _persist_quote_stop_latch(
+    db: Session,
+    *,
+    row: TradingBotPaperPosition,
+    paper_session: TradingBotPaperSession,
+    position,
+    snapshot,
+    fee_rate: Decimal,
+    exit_slippage: Decimal,
+    cost_snapshot: dict,
+    event_key: str,
+    book_at: datetime,
+) -> dict:
+    """Persist a triggered stop even when current depth cannot fill any valid amount."""
+    latched = replace(position, stop_triggered=True)
+    mark = snapshot.best_bid if position.side == "long" else snapshot.best_ask
+    remaining = position.remaining_quantity
+    direction = Decimal("1") if position.side == "long" else Decimal("-1")
+    unrealized = (mark - position.entry_price) * remaining * direction
+    estimated_exit_price = mark * (
+        Decimal("1") - exit_slippage
+        if position.side == "long"
+        else Decimal("1") + exit_slippage
+    )
+    unrealized_exit_fee = estimated_exit_price * remaining * fee_rate
+    unrealized_exit_slippage = abs(estimated_exit_price - mark) * remaining
+    net_realized = (
+        position.realized_gross_pnl - position.realized_fees - position.renewal_fees
+    )
+    net_equity = (
+        net_realized + unrealized - unrealized_exit_fee
+        - unrealized_exit_slippage - position.entry_fee_remaining
+    )
+    update = PaperUpdate(
+        latched,
+        (),
+        unrealized,
+        unrealized_exit_fee,
+        net_realized,
+        net_equity,
+        unrealized_exit_slippage,
+        False,
+    )
+    return persist_paper_update(
+        db,
+        user_id=paper_session.user_id,
+        session_id=paper_session.id,
+        symbol=row.symbol,
+        timeframe=row.timeframe,
+        position=latched,
+        update=update,
+        event_key=event_key,
+        candle_timestamp=book_at,
+        position_id=row.id,
+        expected_updated_at=row.updated_at,
+        cost_profile_snapshot=cost_snapshot,
+        update_source="quote",
+    )
+
+def process_nobitex_quote_exits(
+    db: Session,
+    *,
+    now: datetime | None = None,
+    max_sessions: int = 20,
+    max_positions_per_session: int = 10,
+    max_book_age_seconds: float = 5.0,
+    max_trade_age_seconds: float = 5.0,
+) -> dict[str, int]:
+    """Apply only observed Nobitex quote/depth exits to existing paper positions.
+
+    No REST fallback, entry path, credential access, or exchange order exists
+    here. Missing/stale/ambiguous market evidence is a no-op with an audit event.
+    """
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise PaperWorkerError("timezone_aware_clock_required")
+    current = current.astimezone(timezone.utc)
+    if (
+        not 1 <= max_sessions <= 200
+        or not 1 <= max_positions_per_session <= 200
+        or not 0 < max_book_age_seconds <= 30
+        or not 0 < max_trade_age_seconds <= 30
+    ):
+        raise PaperWorkerError("invalid_quote_worker_limits")
+
+    from core.nobitex_ws import (
+        get_nobitex_execution_snapshot,
+        set_nobitex_ws_symbols,
+    )
+
+    stats = {
+        "sessions_seen": 0, "positions_seen": 0, "fills": 0,
+        "closed_positions": 0, "partial_stops": 0, "partial_take_profits": 0,
+        "stale_quotes": 0, "stale_trades": 0, "ambiguous": 0, "blocked_depth": 0, "stop_latches": 0,
+        "duplicates": 0, "errors": 0,
+    }
+    sessions = db.exec(
+        select(TradingBotPaperSession)
+        .where(
+            TradingBotPaperSession.status == "active",
+            TradingBotPaperSession.provider == "nobitex",
+        )
+        .order_by(TradingBotPaperSession.updated_at.asc())
+        .limit(max_sessions)
+    ).all()
+
+    # Select the exact bounded position batch per session first, then
+    # publish one union. This avoids overwriting one user's symbols with
+    # another's and guarantees every position processed below has a feed.
+    positions_by_session = {}
+    all_open_positions = []
+    for paper_session in sessions:
+        positions = db.exec(
+            select(TradingBotPaperPosition)
+            .where(
+                TradingBotPaperPosition.user_id == paper_session.user_id,
+                TradingBotPaperPosition.session_id == paper_session.id,
+                TradingBotPaperPosition.status == "open",
+            )
+            .order_by(TradingBotPaperPosition.updated_at.asc())
+            .limit(max_positions_per_session)
+        ).all()
+        positions_by_session[paper_session.id] = positions
+        all_open_positions.extend(positions)
+    set_nobitex_ws_symbols([
+        _nobitex_ws_ticker(position.symbol) for position in all_open_positions
+    ])
+
+    for paper_session in sessions:
+        stats["sessions_seen"] += 1
+        try:
+            session_fee, session_slippage, _ = _cost_profile(paper_session.config_json)
+        except PaperWorkerError as exc:
+            _record_worker_event(
+                db, user_id=paper_session.user_id, session_id=paper_session.id,
+                position_id=None, event_type="worker_blocked",
+                event_key=f"paper-quote:cost-profile:{paper_session.id}:{int(current.timestamp() // 300)}",
+                payload={"stage": "quote_cost_profile", "error_code": str(exc)[:80]},
+                occurred_at=current,
+            )
+            continue
+
+        positions = positions_by_session.get(paper_session.id, [])
+
+        for row in positions:
+            stats["positions_seen"] += 1
+            try:
+                raw = get_nobitex_execution_snapshot(
+                    _nobitex_ws_ticker(row.symbol),
+                    max_book_age_seconds=max_book_age_seconds,
+                    max_trade_age_seconds=max_trade_age_seconds,
+                    now=current,
+                )
+                if not isinstance(raw, dict):
+                    stats["stale_quotes"] += 1
+                    continue
+
+                book_at = datetime.fromisoformat(str(raw["book_observed_at"]).replace("Z", "+00:00"))
+                if book_at.tzinfo is None or book_at.utcoffset() is None:
+                    raise PaperWorkerError("quote_book_timestamp_timezone_required")
+                book_at = book_at.astimezone(timezone.utc)
+                if book_at > current:
+                    stats["stale_quotes"] += 1
+                    continue
+
+                # Last trade is optional evidence for SL, not a prerequisite for
+                # TP. A fresh executable book can still settle a reached target.
+                trade_price = None
+                trade_at = None
+                trade_at_raw = raw.get("price_observed_at")
+                if trade_at_raw:
+                    try:
+                        parsed_trade_at = datetime.fromisoformat(str(trade_at_raw).replace("Z", "+00:00"))
+                        if parsed_trade_at.tzinfo is not None and parsed_trade_at.utcoffset() is not None:
+                            trade_at = parsed_trade_at.astimezone(timezone.utc)
+                    except (TypeError, ValueError, OverflowError):
+                        trade_at = None
+                freshness_flag = raw.get("trade_is_fresh")
+                if isinstance(freshness_flag, bool):
+                    trade_is_fresh = freshness_flag
+                else:
+                    # Backward-compatible validation for callers/tests that
+                    # provide the pre-flag snapshot shape.
+                    trade_is_fresh = (
+                        trade_at is not None
+                        and raw.get("price_timestamp_source") == "exchange_trade_time"
+                        and 0 <= (current - trade_at).total_seconds() <= max_trade_age_seconds
+                    )
+                if trade_is_fresh and trade_at is not None and trade_at <= current:
+                    try:
+                        parsed_trade_price = Decimal(str(raw.get("price")))
+                        if parsed_trade_price.is_finite() and parsed_trade_price > 0:
+                            trade_price = parsed_trade_price
+                        else:
+                            trade_is_fresh = False
+                    except (InvalidOperation, TypeError, ValueError):
+                        trade_is_fresh = False
+                else:
+                    trade_is_fresh = False
+                if not trade_is_fresh:
+                    stats["stale_trades"] += 1
+                    _record_worker_event(
+                        db, user_id=paper_session.user_id, session_id=paper_session.id,
+                        position_id=row.id, event_type="quote_data_quality",
+                        event_key=(
+                            f"paper-quote:data-quality:{paper_session.id}:{row.id}:"
+                            f"{int(current.timestamp() // 300)}"
+                        ),
+                        payload={
+                            "stage": "quote_exit",
+                            "symbol": row.symbol,
+                            "issue": "last_trade_unavailable_or_stale",
+                            "reason": raw.get("trade_stale_reason") or "trade_timestamp_missing_or_stale",
+                            "book_age_seconds": raw.get("book_age_seconds"),
+                            "trade_age_seconds": raw.get("trade_age_seconds"),
+                            "book_timestamp_source": raw.get("book_timestamp_source"),
+                            "trade_timestamp_source": raw.get("price_timestamp_source"),
+                            "take_profit_uses_fresh_orderbook": True,
+                            "stop_loss_waits_for_fresh_trade": True,
+                        },
+                        occurred_at=current,
+                    )
+
+                snapshot = build_paper_orderbook_snapshot(
+                    row.symbol,
+                    {
+                        "ok": True,
+                        "source": "nobitex",
+                        "best_bid": raw["best_bid"],
+                        "best_ask": raw["best_ask"],
+                        "bids": raw["bids"],
+                        "asks": raw["asks"],
+                    },
+                    observed_at=book_at,
+                )
+                restored = load_user_paper_position(
+                    db, user_id=paper_session.user_id,
+                    session_id=paper_session.id, position_id=row.id,
+                )
+
+                try:
+                    state = json.loads(row.state_json or "{}")
+                except (TypeError, json.JSONDecodeError):
+                    raise PaperWorkerError("position_state_json_invalid") from None
+                if not isinstance(state, dict):
+                    raise PaperWorkerError("position_state_json_invalid")
+                if (
+                    row.opened_at is None
+                    or row.opened_at.tzinfo is None
+                    or row.opened_at.utcoffset() is None
+                ):
+                    raise PaperWorkerError("position_opened_at_timezone_required")
+                opened_at = row.opened_at.astimezone(timezone.utc)
+                # Never evaluate a quote or trade that predates this position.
+                if book_at <= opened_at:
+                    stats["stale_quotes"] += 1
+                    continue
+                if trade_is_fresh and trade_at is not None and trade_at < opened_at:
+                    trade_is_fresh = False
+                    trade_price = None
+                quote_watermark_raw = state.get("last_quote_exit_at")
+                if quote_watermark_raw is not None:
+                    if not isinstance(quote_watermark_raw, str):
+                        raise PaperWorkerError("position_quote_watermark_invalid")
+                    try:
+                        quote_watermark = datetime.fromisoformat(
+                            quote_watermark_raw.replace("Z", "+00:00")
+                        )
+                    except ValueError:
+                        raise PaperWorkerError("position_quote_watermark_invalid") from None
+                    if quote_watermark.tzinfo is None or quote_watermark.utcoffset() is None:
+                        raise PaperWorkerError("position_quote_watermark_timezone_required")
+                    if book_at <= quote_watermark.astimezone(timezone.utc):
+                        stats["duplicates"] += 1
+                        continue
+                cost_snapshot = state.get("cost_profile_snapshot")
+                if cost_snapshot is not None:
+                    if not isinstance(cost_snapshot, dict) or cost_snapshot.get("version") != 1:
+                        raise PaperWorkerError("position_cost_snapshot_invalid")
+                    try:
+                        fee_rate = Decimal(str(cost_snapshot["fee_rate"]))
+                        exit_slippage = Decimal(str(cost_snapshot["exit_slippage_rate"]))
+                    except (KeyError, TypeError, ValueError, InvalidOperation):
+                        raise PaperWorkerError("position_cost_snapshot_invalid") from None
+                    if (
+                        not fee_rate.is_finite() or not exit_slippage.is_finite()
+                        or fee_rate < 0 or fee_rate > Decimal("0.1")
+                        or exit_slippage < 0 or exit_slippage > Decimal("0.05")
+                    ):
+                        raise PaperWorkerError("position_cost_snapshot_invalid")
+                else:
+                    fee_rate, exit_slippage = session_fee, session_slippage
+                    cost_snapshot = {
+                        "version": 1,
+                        "fee_rate": str(fee_rate),
+                        "exit_slippage_rate": str(exit_slippage),
+                        "captured_at": current.isoformat(),
+                        "source": "legacy_session_settings_fallback",
+                    }
+
+                market_rules = cost_snapshot.get("market_rules")
+                # Margin position settlement has its own documented 10-decimal
+                # precision; do not reuse spot amountPrecisions here.
+                quantity_step = MARGIN_POSITION_CLOSE_AMOUNT_STEP
+                min_notional = None
+                if market_rules is not None:
+                    if not isinstance(market_rules, dict):
+                        raise PaperWorkerError("position_market_rules_invalid")
+                    try:
+                        quantity_step = Decimal(str(
+                            market_rules.get("close_amount_step", str(MARGIN_POSITION_CLOSE_AMOUNT_STEP))
+                        ))
+                        raw_minimum = (
+                            market_rules.get("margin_min_notional_usdt")
+                            if market_rules.get("margin_min_notional_enforced") is True
+                            else None
+                        )
+                        min_notional = Decimal(str(raw_minimum)) if raw_minimum is not None else None
+                    except (TypeError, ValueError, InvalidOperation):
+                        raise PaperWorkerError("position_market_close_rules_invalid") from None
+                    if not quantity_step.is_finite() or quantity_step <= 0:
+                        raise PaperWorkerError("position_market_close_amount_step_invalid")
+                    if min_notional is not None and (
+                        not min_notional.is_finite() or min_notional <= 0
+                    ):
+                        raise PaperWorkerError("position_market_minimum_invalid")
+
+                decision = evaluate_nobitex_quote_exit(
+                    snapshot,
+                    side=restored.side,
+                    remaining_quantity=restored.remaining_quantity,
+                    original_quantity=restored.quantity,
+                    stop_loss=restored.stop_loss,
+                    take_profits=restored.take_profits,
+                    executed_take_profits=restored.executed_take_profits,
+                    take_profit_filled_quantities=restored.take_profit_filled_quantities,
+                    last_trade_price=trade_price,
+                    stop_already_triggered=restored.stop_triggered,
+                    quantity_step=quantity_step,
+                    min_notional=min_notional,
+                )
+                quote_key = (
+                    f"paper-quote:{paper_session.id}:{row.id}:"
+                    f"{int(trade_at.timestamp() * 1000)}:{int(book_at.timestamp() * 1000)}"
+                )
+                if decision.ambiguous:
+                    stats["ambiguous"] += 1
+                    _record_worker_event(
+                        db, user_id=paper_session.user_id, session_id=paper_session.id,
+                        position_id=row.id, event_type="quote_exit_ambiguous",
+                        event_key=quote_key,
+                        payload={
+                            "symbol": row.symbol, "side": restored.side,
+                            "last_trade_price": str(raw["price"]),
+                            "best_bid": str(snapshot.best_bid),
+                            "best_ask": str(snapshot.best_ask),
+                            "stop_loss": str(restored.stop_loss),
+                            "reason": "stop_and_take_profit_both_triggered",
+                        },
+                        occurred_at=book_at,
+                    )
+                    continue
+                if decision.blocked:
+                    stats["blocked_depth"] += 1
+                    if decision.reason == "stop_loss":
+                        latched = _persist_quote_stop_latch(
+                            db,
+                            row=row,
+                            paper_session=paper_session,
+                            position=restored,
+                            snapshot=snapshot,
+                            fee_rate=fee_rate,
+                            exit_slippage=exit_slippage,
+                            cost_snapshot=cost_snapshot,
+                            event_key=f"{quote_key}:stop-latch",
+                            book_at=book_at,
+                        )
+                        if latched["processed"]:
+                            stats["stop_latches"] += 1
+                        else:
+                            stats["duplicates"] += 1
+                        db.refresh(row)
+                    _record_worker_event(
+                        db, user_id=paper_session.user_id, session_id=paper_session.id,
+                        position_id=row.id, event_type="quote_exit_blocked",
+                        event_key=quote_key,
+                        payload={
+                            "symbol": row.symbol, "side": restored.side,
+                            "target_index": decision.target_index,
+                            "target_price": (
+                                str(restored.take_profits[decision.target_index][0])
+                                if decision.target_index is not None
+                                and 0 <= decision.target_index < len(restored.take_profits)
+                                else None
+                            ),
+                            "last_trade_price": str(raw["price"]),
+                            "best_bid": str(snapshot.best_bid),
+                            "best_ask": str(snapshot.best_ask),
+                            "requested_quantity": (
+                                str(decision.depth_fill.requested_quantity)
+                                if decision.depth_fill is not None else None
+                            ),
+                            "available_quantity": (
+                                str(decision.depth_fill.filled_quantity)
+                                if decision.depth_fill is not None else None
+                            ),
+                            "unfilled_quantity": (
+                                str(decision.depth_fill.unfilled_quantity)
+                                if decision.depth_fill is not None else None
+                            ),
+                            "reason": decision.blocked_reason or "insufficient_target_price_depth",
+                        },
+                        occurred_at=book_at,
+                    )
+                    continue
+                if decision.reason is None or decision.depth_fill is None:
+                    continue
+
+                depth = decision.depth_fill
+                if depth.filled_quantity <= 0 or depth.average_price is None:
+                    stats["blocked_depth"] += 1
+                    if decision.reason == "stop_loss":
+                        latched = _persist_quote_stop_latch(
+                            db,
+                            row=row,
+                            paper_session=paper_session,
+                            position=restored,
+                            snapshot=snapshot,
+                            fee_rate=fee_rate,
+                            exit_slippage=exit_slippage,
+                            cost_snapshot=cost_snapshot,
+                            event_key=f"{quote_key}:stop-latch",
+                            book_at=book_at,
+                        )
+                        if latched["processed"]:
+                            stats["stop_latches"] += 1
+                        else:
+                            stats["duplicates"] += 1
+                        db.refresh(row)
+                        _record_worker_event(
+                            db, user_id=paper_session.user_id, session_id=paper_session.id,
+                            position_id=row.id, event_type="quote_exit_blocked",
+                            event_key=quote_key,
+                            payload={
+                                "symbol": row.symbol, "side": restored.side,
+                                "reason": "stop_triggered_but_no_executable_depth",
+                                "unfilled_quantity": str(depth.unfilled_quantity),
+                            },
+                            occurred_at=book_at,
+                        )
+                    continue
+
+                update = apply_quote_exit_fill(
+                    restored,
+                    fill_price=depth.average_price,
+                    fill_quantity=depth.filled_quantity,
+                    reason=decision.reason,
+                    # Mark the remaining position at its executable exit side,
+                    # not the optimistic midpoint: bid for LONG, ask for SHORT.
+                    mark_price=(
+                        snapshot.best_bid if restored.side == "long" else snapshot.best_ask
+                    ),
+                    fee_rate=fee_rate,
+                    exit_slippage_rate=exit_slippage,
+                    reference_mid=snapshot.mid,
+                    target_index=decision.target_index,
+                    quantity_step=quantity_step,
+                    min_notional=min_notional,
+                )
+                saved = persist_paper_update(
+                    db,
+                    user_id=paper_session.user_id,
+                    session_id=paper_session.id,
+                    symbol=row.symbol,
+                    timeframe=row.timeframe,
+                    position=update.position,
+                    update=update,
+                    event_key=quote_key,
+                    candle_timestamp=book_at,
+                    position_id=row.id,
+                    expected_updated_at=row.updated_at,
+                    cost_profile_snapshot=cost_snapshot,
+                    update_source="quote",
+                )
+                db.refresh(row)
+                if not saved["processed"]:
+                    stats["duplicates"] += 1
+                    continue
+                stats["fills"] += len(update.fills)
+                if decision.reason == "take_profit" and decision.target_index is not None and decision.target_index not in update.position.executed_take_profits:
+                    stats["partial_take_profits"] += 1
+                if update.position.closed:
+                    stats["closed_positions"] += 1
+                elif decision.reason == "stop_loss":
+                    stats["partial_stops"] += 1
+
+            except (PaperWorkerError, PaperPersistenceError, ValueError) as exc:
+                stats["errors"] += 1
+                db.rollback()
+                error_code = getattr(exc, "code", str(exc)[:80])
+                _record_worker_event(
+                    db, user_id=paper_session.user_id, session_id=paper_session.id,
+                    position_id=row.id, event_type="worker_error",
+                    event_key=f"paper-quote:error:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
+                    payload={
+                        "stage": "quote_exit", "position_id": row.id,
+                        "symbol": row.symbol, "error_code": str(error_code)[:80],
+                    },
+                    occurred_at=current,
+                )
+                logger.warning(
+                    "[PaperQuoteWorker] Position rejected (session_id=%s, position_id=%s, error_code=%s)",
+                    paper_session.id, row.id, str(error_code)[:80],
+                )
+            except Exception as exc:
+                stats["errors"] += 1
+                db.rollback()
+                _record_worker_event(
+                    db, user_id=paper_session.user_id, session_id=paper_session.id,
+                    position_id=row.id, event_type="worker_error",
+                    event_key=f"paper-quote:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
+                    payload={
+                        "stage": "quote_exit", "position_id": row.id,
+                        "symbol": row.symbol, "error_type": type(exc).__name__,
+                    },
+                    occurred_at=current,
+                )
+                logger.error(
+                    "[PaperQuoteWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
+                    paper_session.id, row.id, type(exc).__name__,
+                )
+    return stats
+
+
 def process_open_paper_positions(
     db: Session,
     *,
@@ -164,7 +737,8 @@ def process_open_paper_positions(
         raise PaperWorkerError("provide_only_one_candle_loader")
     stats = {"sessions_seen": 0, "positions_seen": 0, "processed": 0,
              "expired_positions": 0, "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
-             "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0}
+             "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0,
+             "ambiguous_intrabar": 0}
     sessions = db.exec(
         select(TradingBotPaperSession)
         .where(TradingBotPaperSession.status == "active",
@@ -227,6 +801,8 @@ def process_open_paper_positions(
 
         for row in positions:
             stats["positions_seen"] += 1
+            position_started_at = time.perf_counter()
+            correlation_id = f"paper-position:{paper_session.id}:{row.id}:{int(current.timestamp())}"
             try:
                 watermark = _position_candle_watermark(row)
                 if candles_loader is not None:
@@ -329,6 +905,64 @@ def process_open_paper_positions(
                         db, user_id=paper_session.user_id,
                         session_id=paper_session.id, position_id=row.id,
                     )
+                    try:
+                        position_state = json.loads(row.state_json or "{}")
+                    except (TypeError, json.JSONDecodeError):
+                        raise PaperWorkerError("position_state_json_invalid") from None
+                    snapshot = position_state.get("cost_profile_snapshot") if isinstance(position_state, dict) else None
+                    if snapshot is not None:
+                        if not isinstance(snapshot, dict) or snapshot.get("version") != 1:
+                            raise PaperWorkerError("position_cost_snapshot_invalid")
+                        try:
+                            position_fee_rate = Decimal(str(snapshot["fee_rate"]))
+                            position_exit_slippage = Decimal(str(snapshot["exit_slippage_rate"]))
+                        except (KeyError, TypeError, ValueError, InvalidOperation):
+                            raise PaperWorkerError("position_cost_snapshot_invalid") from None
+                        if (
+                            not position_fee_rate.is_finite()
+                            or not position_exit_slippage.is_finite()
+                            or position_fee_rate < 0 or position_fee_rate > Decimal("0.1")
+                            or position_exit_slippage < 0 or position_exit_slippage > Decimal("0.05")
+                        ):
+                            raise PaperWorkerError("position_cost_snapshot_invalid")
+                        cost_snapshot = snapshot
+                    else:
+                        # Freeze legacy positions to the current session assumptions on first update.
+                        position_fee_rate = fee_rate
+                        position_exit_slippage = exit_slippage
+                        cost_snapshot = {
+                            "version": 1,
+                            "fee_rate": str(fee_rate),
+                            "exit_slippage_rate": str(exit_slippage),
+                            "renewal_fee_model": "not_modeled_time_based",
+                            "captured_at": current.isoformat(),
+                            "source": "legacy_session_settings_fallback",
+                        }
+                    market_rules = cost_snapshot.get("market_rules")
+                    # Margin settlement precision is independent from spot amountPrecisions.
+                    quantity_step = Decimal("0.0000000001")
+                    min_notional = None
+                    if market_rules is not None:
+                        if not isinstance(market_rules, dict):
+                            raise PaperWorkerError("position_market_rules_invalid")
+                        try:
+                            quantity_step = Decimal(str(
+                                market_rules.get("close_amount_step", "0.0000000001")
+                            ))
+                            raw_minimum = (
+                                market_rules.get("margin_min_notional_usdt")
+                                if market_rules.get("margin_min_notional_enforced") is True
+                                else None
+                            )
+                            min_notional = Decimal(str(raw_minimum)) if raw_minimum is not None else None
+                        except (TypeError, ValueError, InvalidOperation):
+                            raise PaperWorkerError("position_market_close_rules_invalid") from None
+                        if not quantity_step.is_finite() or quantity_step <= 0:
+                            raise PaperWorkerError("position_market_close_amount_step_invalid")
+                        if min_notional is not None and (
+                            not min_notional.is_finite() or min_notional <= 0
+                        ):
+                            raise PaperWorkerError("position_market_minimum_invalid")
                     expires_at = row.opened_at.astimezone(timezone.utc) + timedelta(days=30)
                     expired = candle_closed_at >= expires_at
                     update = update_paper_position(
@@ -336,11 +970,14 @@ def process_open_paper_positions(
                         candle_high=candle.high,
                         candle_low=candle.low,
                         mark_price=candle.close,
-                        fee_rate=fee_rate,
-                        exit_slippage_rate=exit_slippage,
+                        candle_open=candle.open,
+                        fee_rate=position_fee_rate,
+                        exit_slippage_rate=position_exit_slippage,
                         renewal_fee=renewal_fee,
                         force_close=expired,
                         force_close_reason="expired" if expired else "manual_close",
+                        quantity_step=quantity_step,
+                        min_notional=min_notional,
                     )
                     saved = persist_paper_update(
                         db,
@@ -354,10 +991,13 @@ def process_open_paper_positions(
                         candle_timestamp=candle.closed_at,
                         position_id=row.id,
                         expected_updated_at=row.updated_at,
+                        cost_profile_snapshot=cost_snapshot,
                     )
                     db.refresh(row)
                     if saved["processed"]:
                         stats["processed"] += 1
+                        if update.ambiguous_intrabar:
+                            stats["ambiguous_intrabar"] += 1
                         if any(fill.reason == "expired" for fill in update.fills):
                             stats["expired_positions"] += 1
                     else:
@@ -376,40 +1016,53 @@ def process_open_paper_positions(
                     session_id=paper_session.id,
                     position_id=row.id,
                     event_type="worker_error",
-                    event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
                     payload={
                         "stage": "position_update",
+                        "correlation_id": correlation_id,
+                        "position_id": row.id,
+                        "provider": "nobitex",
                         "symbol": row.symbol,
                         "timeframe": row.timeframe,
+                        "error_type": type(exc).__name__,
                         "error_code": str(exc)[:80],
+                        "duration_ms": round((time.perf_counter() - position_started_at) * 1000, 2),
                     },
                     occurred_at=current,
                 )
                 logger.warning(
-                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error=%s)",
-                    paper_session.id, row.id, type(exc).__name__,
+                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s)",
+                    paper_session.id, row.id, str(exc)[:80],
                 )
             except (PaperPersistenceError, ValueError) as exc:
                 stats["errors"] += 1
                 db.rollback()
+                error_code = getattr(exc, "code", str(exc)[:80])
+                diagnostics = getattr(exc, "diagnostics", {})
                 _record_worker_event(
                     db,
                     user_id=paper_session.user_id,
                     session_id=paper_session.id,
                     position_id=row.id,
                     event_type="worker_error",
-                    event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    event_key=f"paper-worker:position:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
                     payload={
                         "stage": "position_update",
+                        "correlation_id": correlation_id,
+                        "position_id": row.id,
+                        "provider": "nobitex",
                         "symbol": row.symbol,
                         "timeframe": row.timeframe,
-                        "error_code": str(exc)[:80],
+                        "error_type": type(exc).__name__,
+                        "error_code": str(error_code)[:80],
+                        "duration_ms": round((time.perf_counter() - position_started_at) * 1000, 2),
+                        "diagnostics": diagnostics if isinstance(diagnostics, dict) else {},
                     },
                     occurred_at=current,
                 )
                 logger.warning(
-                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error=%s)",
-                    paper_session.id, row.id, type(exc).__name__,
+                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s, diagnostics=%s)",
+                    paper_session.id, row.id, str(error_code)[:80], diagnostics,
                 )
             except Exception as exc:
                 stats["errors"] += 1
@@ -420,12 +1073,17 @@ def process_open_paper_positions(
                     session_id=paper_session.id,
                     position_id=row.id,
                     event_type="worker_error",
-                    event_key=f"paper-worker:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 60)}",
+                    event_key=f"paper-worker:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
                     payload={
                         "stage": "position_update",
+                        "correlation_id": correlation_id,
+                        "position_id": row.id,
+                        "provider": "nobitex",
                         "symbol": row.symbol,
                         "timeframe": row.timeframe,
+                        "error_type": type(exc).__name__,
                         "error_code": type(exc).__name__,
+                        "duration_ms": round((time.perf_counter() - position_started_at) * 1000, 2),
                     },
                     occurred_at=current,
                 )

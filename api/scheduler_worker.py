@@ -262,6 +262,14 @@ scheduler_instance = None
 
 def scheduler_heartbeat():
     try:
+        from api.process_metrics import read_process_rss_bytes
+
+        rss_bytes = read_process_rss_bytes()
+        if rss_bytes is not None:
+            logger.info(
+                "[ProcessMemory] service=scheduler rss_mb=%.1f",
+                rss_bytes / (1024 * 1024),
+            )
         write_scheduler_status(scheduler_instance)
     except Exception as exc:
         logger.warning("[SchedulerStatus] Heartbeat failed: %s", type(exc).__name__)
@@ -280,6 +288,22 @@ def run_paper_position_management():
     except Exception as exc:
         logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
 
+
+
+
+
+def run_paper_quote_exit_management():
+    """Run the read-only WebSocket quote/depth exit manager."""
+    from sqlmodel import Session
+    from api.database import engine
+    from services.trading_bot_paper_worker import process_nobitex_quote_exits
+
+    try:
+        with Session(engine) as db:
+            stats = process_nobitex_quote_exits(db, max_sessions=20, max_positions_per_session=10)
+        logger.info("[PaperQuoteWorker] cycle complete: %s", stats)
+    except Exception as exc:
+        logger.error("[PaperQuoteWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
 
 
 def run_paper_opportunity_scan_cycle():
@@ -380,13 +404,13 @@ def main():
             "(TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED=false)"
         )
 
-    # Automatic paper entries are a separate opt-in from position management.
-    # User-level paper_auto_entry_enabled must also be true; no live order API exists here.
+    # Paper workers are available by default; actual entries still require explicit per-user opt-in.
+    # No live order API exists in this worker.
     paper_auto_entry_worker_enabled = os.getenv(
-        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     paper_position_worker_requested = os.getenv(
-        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     if paper_auto_entry_worker_enabled and not paper_position_worker_requested:
         logger.error(
@@ -410,12 +434,24 @@ def main():
     else:
         logger.info("[PaperAutoEntry] disabled (TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false)")
 
-    # Paper position manager is opt-in and only manages existing paper positions.
+    # Paper position manager runs by default and only manages existing paper positions.
     # It never opens new positions or submits exchange orders.
     paper_worker_enabled = os.getenv(
-        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     if paper_worker_enabled:
+        # Scheduler is a separate process from FastAPI and has an independent
+        # in-memory quote cache. Start its own public Nobitex feed here.
+        try:
+            from core.nobitex_ws import start_nobitex_ws_background_thread
+
+            start_nobitex_ws_background_thread()
+        except Exception as exc:
+            logger.error(
+                "[NobitexWS] scheduler feed startup failed: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
         scheduler.add_job(
             run_paper_position_management,
             IntervalTrigger(minutes=1),
@@ -423,6 +459,14 @@ def main():
             max_instances=1,
             coalesce=True,
             misfire_grace_time=30,
+        )
+        scheduler.add_job(
+            run_paper_quote_exit_management,
+            IntervalTrigger(seconds=2),
+            id="trading_bot_paper_quote_exit_manager",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=5,
         )
         logger.warning(
             "[PaperWorker] ENABLED: managing existing paper positions only; "

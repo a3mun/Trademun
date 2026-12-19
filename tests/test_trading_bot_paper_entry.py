@@ -13,6 +13,7 @@ from services.trading_bot_paper_persistence import create_paper_session
 from services.trading_bot_paper_entry import (
     PaperEntryError,
     create_confirmed_paper_entry,
+    validate_signal_entry_distance,
 )
 
 
@@ -45,7 +46,7 @@ def _config(**overrides):
             "risk_disclaimer_accepted": True,
         },
         "paper_execution_costs": {
-            "fee_rate": "0.001",
+            "fee_rate": "0.0013",
             "exit_slippage_rate": "0.0005",
             "renewal_fee_per_candle": "0",
             "cost_source": "user_estimate",
@@ -77,6 +78,12 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
         "rr_net": 2.5,
         "execution_authorized": False,
     }
+    from types import SimpleNamespace
+    monkeypatch.setattr(
+        entry,
+        "get_latest_closed_nobitex_candle",
+        lambda *args, **kwargs: SimpleNamespace(closed_at=datetime.now(timezone.utc)),
+    )
     monkeypatch.setattr(
         entry, "analyze_bot_symbol",
         lambda *args, **kwargs: {"candidates": [candidate]},
@@ -91,6 +98,15 @@ def _mock_dependencies(monkeypatch, *, book_quantity="10"):
             "buy_enabled": True,
             "sell_enabled": True,
         }]},
+    )
+    from types import SimpleNamespace
+    monkeypatch.setattr(
+        entry, "fetch_public_market_rules",
+        lambda **kwargs: SimpleNamespace(
+            min_notional=Decimal("11"),
+            amount_step=Decimal("0.000001"),
+            price_step=Decimal("0.01"),
+        ),
     )
 
     payload = {
@@ -116,6 +132,30 @@ def test_paxg_is_never_accepted_as_a_nobitex_margin_paper_market(entry_db):
             timeframe="۱۵ دقیقه",
             leverage=2,
             idempotency_key="paxg-market-rejected-01",
+        )
+
+
+def test_confirmed_paper_entry_rejects_stale_closed_candle(entry_db, monkeypatch):
+    import services.trading_bot_paper_entry as entry
+    from services.trading_bot_paper_market_data import PaperMarketDataError
+
+    _mock_dependencies(monkeypatch)
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    monkeypatch.setattr(
+        entry,
+        "get_latest_closed_nobitex_candle",
+        lambda *args, **kwargs: (_ for _ in ()).throw(PaperMarketDataError("paper_market_data_stale")),
+    )
+    with pytest.raises(PaperEntryError, match="paper_market_data_stale_or_unavailable"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=1,
+            idempotency_key="stale-candle-entry-0001",
         )
 
 
@@ -153,8 +193,13 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert result["live_order_submitted"] is False
     assert result["leverage"] == "2"
     assert result["margin_usdt"] != "0"
+    assert Decimal(result["notional_usdt"]) == Decimal(result["quantity"]) * Decimal(result["entry_price"])
+    assert result["min_order_notional_usdt"] == "0.5"
+    assert Decimal(result["options_min_order_reference_usdt"]) == Decimal("11")
+    assert result["margin_min_notional_enforced"] is True
     expected_margin = Decimal(result["quantity"]) * Decimal(result["entry_price"]) / Decimal("2")
     assert abs(Decimal(result["margin_usdt"]) - expected_margin) < Decimal("0.00000001")
+    assert Decimal(result["notional_usdt"]) == Decimal(result["margin_usdt"]) * Decimal("2")
     positions = entry_db.exec(
         select(TradingBotPaperPosition).where(
             TradingBotPaperPosition.user_id == 911,
@@ -165,6 +210,14 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     state = json.loads(positions[0].state_json)
     assert state["risk_profile"] == "conservative"
     assert state["margin_usdt"] == result["margin_usdt"]
+    assert state["cost_profile_snapshot"]["market_rules"]["options_min_order_reference_usdt"] == "11"
+    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_usdt"] == "0.5"
+    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_enforced"] is True
+    assert state["cost_profile_snapshot"]["market_rules"]["margin_min_notional_status"] == "user_observed_ui_rule"
+    assert state["cost_profile_snapshot"]["market_rules"]["amount_step"] == "0.000001"
+    assert state["cost_profile_snapshot"]["margin_constraints"]["personal_limits_checked"] is False
+    assert state["cost_profile_snapshot"]["margin_constraints"]["source"] == "public_market_metadata"
+    assert state["cost_profile_snapshot"]["margin_constraints"]["market_max_leverage"] == "10"
 
 
 def test_confirmed_paper_entry_is_idempotent(entry_db, monkeypatch):
@@ -181,6 +234,34 @@ def test_confirmed_paper_entry_is_idempotent(entry_db, monkeypatch):
     assert second["created"] is False
     assert second["duplicate"] is True
     assert second["position_id"] == first["position_id"]
+
+
+def test_duplicate_entry_retry_does_not_consume_new_entry_admission_slot(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    create_paper_session(entry_db, user_id=911, initial_equity="1000", config=_config())
+    admission_calls = []
+    args = dict(
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="request-key-admission-0001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+
+    first = create_confirmed_paper_entry(
+        entry_db, **args,
+        before_new_entry=lambda: admission_calls.append("new"),
+    )
+    retry = create_confirmed_paper_entry(
+        entry_db, **args,
+        before_new_entry=lambda: admission_calls.append("retry"),
+    )
+
+    assert first["created"] is True
+    assert retry["duplicate"] is True
+    assert retry["position_id"] == first["position_id"]
+    assert admission_calls == ["new"]
 
 
 def test_confirmed_paper_entry_blocks_missing_cost_profile(entry_db, monkeypatch):
@@ -401,6 +482,7 @@ def test_auto_paper_entry_rechecks_bot_entitlement(entry_db, monkeypatch):
             leverage=2,
             idempotency_key="auto-entry-entitlement-0001",
             auto_entry=True,
+            expected_direction="long",
         )
 
 
@@ -446,3 +528,423 @@ def test_confirmed_paper_entry_fails_closed_on_unknown_exchange_constraints(
             idempotency_key="fail-closed-market-constraint",
             now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
         )
+
+
+
+@pytest.mark.parametrize(
+    ("candidate_direction", "expected_direction"),
+    [("long", "short"), ("short", "long")],
+)
+def test_confirmed_paper_entry_rejects_direction_different_from_scanned_candidate(
+    entry_db, monkeypatch, candidate_direction, expected_direction
+):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+
+    original_analyzer = entry.analyze_bot_symbol
+
+    def opposite_direction_analysis(*args, **kwargs):
+        result = original_analyzer(*args, **kwargs)
+        result["candidates"][0]["direction"] = candidate_direction
+        return result
+
+    monkeypatch.setattr(entry, "analyze_bot_symbol", opposite_direction_analysis)
+    create_paper_session(
+        entry_db,
+        user_id=911,
+        initial_equity="1000",
+        config=_config(),
+    )
+
+    with pytest.raises(PaperEntryError, match="paper_candidate_direction_changed"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key=f"direction-mismatch-{expected_direction}",
+            expected_direction=expected_direction,
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_confirmed_paper_entry_uses_saved_analysis_profile(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+
+    paper_config = _config(opportunity_preferences={
+        "symbols": ["BTCUSDT"],
+        "timeframes": ["۱۵ دقیقه"],
+        "direction": "both",
+        "analysis_risk_profile": "conservative",
+    })
+    create_paper_session(
+        entry_db,
+        user_id=911,
+        initial_equity="1000",
+        config=paper_config,
+    )
+    analyzer_calls = []
+    original_analyzer = entry.analyze_bot_symbol
+
+    def capture_analyzer(*args, **kwargs):
+        analyzer_calls.append(kwargs.copy())
+        return original_analyzer(*args, **kwargs)
+
+    monkeypatch.setattr(entry, "analyze_bot_symbol", capture_analyzer)
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="saved-analysis-profile-001",
+        analysis_risk_profile="conservative",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert analyzer_calls == [{
+        "timeframes": ["۱۵ دقیقه"],
+        "risk_profile": "conservative",
+        "strategy": "swing",
+    }]
+
+
+def test_confirmed_paper_entry_blocks_below_observed_margin_minimum(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    config = _config()
+    config["risk_settings"]["allocation_usdt"] = "1"
+    config["risk_settings"]["max_margin_per_trade_usdt"] = "0.1"
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1", config=config
+    )
+    with pytest.raises(PaperEntryError, match="paper_order_below_exchange_minimum"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="below-minimum-order-0001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_confirmed_paper_entry_persists_exchange_step_rounded_quantity(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+    from types import SimpleNamespace
+    monkeypatch.setattr(
+        entry, "fetch_public_market_rules",
+        lambda **kwargs: SimpleNamespace(
+            min_notional=Decimal("1"),
+            amount_step=Decimal("0.01"),
+            price_step=Decimal("0.01"),
+        ),
+    )
+    paper = create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="rounded-market-quantity-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert Decimal(result["quantity"]) % Decimal("0.01") == 0
+
+
+def _enable_read_account_constraints(
+    monkeypatch, *, buy_limit="10000", max_leverage="5",
+    delegation_max_leverage="10",
+):
+    import services.trading_bot_paper_entry as entry
+
+    from types import SimpleNamespace
+    credential = SimpleNamespace(status="active", permissions_json='["READ"]')
+    delegation_levels = (
+        ("2", "5", "10")
+        if delegation_max_leverage == "10"
+        else (str(delegation_max_leverage),)
+    )
+    class ReadClient:
+        def get_delegation_limit(self, symbol):
+            assert symbol == "BTCUSDT"
+            return {
+                "status": "ok",
+                "limits": {
+                    "buy": [
+                        {"leverage": level, "limit": buy_limit}
+                        for level in delegation_levels
+                    ],
+                    "sell": [
+                        {"leverage": level, "limit": "10"}
+                        for level in delegation_levels
+                    ],
+                },
+            }
+
+    client = ReadClient()
+    monkeypatch.setattr(entry, "get_nobitex_credential", lambda *args, **kwargs: credential)
+    monkeypatch.setattr(entry, "build_nobitex_client_for_user", lambda *args, **kwargs: client)
+    monkeypatch.setattr(
+        entry, "fetch_public_margin_market_catalog",
+        lambda **kwargs: {
+            "markets": [{
+                "symbol": "BTCUSDT",
+                "market_active": True,
+                "public_market_gate_passed": True,
+                "max_leverage": max_leverage,
+                "buy_enabled": True,
+                "sell_enabled": True,
+                "pool_status": "active",
+            }]
+        },
+    )
+    return client
+
+
+def test_paper_entry_uses_read_only_account_specific_margin_limits(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(monkeypatch)
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="read-account-margin-limits-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert result["personal_limits_checked"] is True
+    assert result["market_constraints_source"] == "authenticated_read_api"
+    assert result["personal_delegation_limit"] == "10000"
+
+
+def test_paper_entry_blocks_when_read_account_delegation_capacity_is_too_small(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(monkeypatch, buy_limit="1")
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    with pytest.raises(PaperEntryError, match="paper_user_delegation_capacity_exceeded"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="read-account-low-capacity-001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_paper_entry_blocks_when_account_specific_market_leverage_is_lower(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(
+        monkeypatch, max_leverage="5", delegation_max_leverage="1.5"
+    )
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    with pytest.raises(PaperEntryError, match="paper_account_margin_constraint:leverage_or_delegation_capacity_unavailable"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="read-account-low-max-leverage-001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+
+def test_paper_entry_allows_10x_when_market_and_read_account_allow_it(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(monkeypatch, buy_limit="10000", max_leverage="10")
+    config = _config()
+    config["risk_settings"].update({
+        "risk_profile": "high_leverage",
+        "max_leverage": 10,
+        "risk_acknowledged": True,
+    })
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=config
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=10,
+        idempotency_key="read-account-10x-allowed-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert result["leverage"] == "10"
+    assert result["personal_limits_checked"] is True
+
+
+def test_paper_entry_rejects_10x_when_market_maximum_is_5x(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    _enable_read_account_constraints(monkeypatch, buy_limit="10000", max_leverage="5")
+    config = _config()
+    config["risk_settings"].update({
+        "risk_profile": "high_leverage",
+        "max_leverage": 10,
+        "risk_acknowledged": True,
+    })
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=config
+    )
+    with pytest.raises(PaperEntryError, match="requested_leverage_exceeds_market_limit"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=10,
+            idempotency_key="read-account-10x-rejected-001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+
+def test_paper_entry_rejects_10x_above_public_market_limit_without_account_key(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+    monkeypatch.setattr(
+        entry, "fetch_public_margin_market_catalog",
+        lambda **kwargs: {"markets": [{
+            "symbol": "BTCUSDT",
+            "market_active": True,
+            "public_market_gate_passed": True,
+            "max_leverage": "5",
+            "buy_enabled": True,
+            "sell_enabled": True,
+        }]},
+    )
+    config = _config()
+    config["risk_settings"].update({
+        "risk_profile": "high_leverage",
+        "max_leverage": 10,
+        "risk_acknowledged": True,
+    })
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=config
+    )
+    with pytest.raises(PaperEntryError, match="requested_leverage_exceeds_market_limit"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=10,
+            idempotency_key="public-market-10x-rejected-001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+
+@pytest.mark.parametrize(
+    ("direction", "signal", "stop", "target", "execution"),
+    [
+        ("long", "100", "95", "105", "101.2"),
+        ("short", "100", "105", "95", "98.8"),
+    ],
+)
+def test_signal_entry_distance_accepts_execution_within_quarter_r(
+    direction, signal, stop, target, execution,
+):
+    result = validate_signal_entry_distance(
+        direction=direction,
+        signal_reference_price=signal,
+        execution_reference_price=execution,
+        stop_loss=stop,
+        first_take_profit=target,
+    )
+    assert Decimal(result["entry_drift_r"]) == Decimal("0.24")
+
+
+@pytest.mark.parametrize(
+    ("direction", "signal", "stop", "target", "execution"),
+    [
+        ("long", "100", "95", "105", "101.3"),
+        ("short", "100", "105", "95", "98.7"),
+    ],
+)
+def test_signal_entry_distance_rejects_execution_beyond_quarter_r(
+    direction, signal, stop, target, execution,
+):
+    with pytest.raises(PaperEntryError, match="paper_entry_price_drift_exceeded"):
+        validate_signal_entry_distance(
+            direction=direction,
+            signal_reference_price=signal,
+            execution_reference_price=execution,
+            stop_loss=stop,
+            first_take_profit=target,
+        )
+
+
+def test_signal_entry_distance_rejects_price_outside_signal_range():
+    with pytest.raises(PaperEntryError, match="paper_entry_price_outside_signal_range"):
+        validate_signal_entry_distance(
+            direction="long", signal_reference_price="100",
+            execution_reference_price="105.1", stop_loss="95",
+            first_take_profit="105",
+        )
+
+
+def test_paper_margin_entry_allows_notional_below_generic_options_reference(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    config = _config()
+    config["risk_settings"]["allocation_usdt"] = "10"
+    config["risk_settings"]["max_margin_per_trade_usdt"] = "5"
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="10", config=config
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="small-margin-paper-0001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert Decimal(result["notional_usdt"]) >= Decimal("0.5")
+    assert Decimal(result["notional_usdt"]) < Decimal("11")
+    assert Decimal(result["margin_usdt"]) < Decimal("11")
+    assert result["min_order_notional_usdt"] == "0.5"
+    assert result["margin_min_notional_enforced"] is True
+    assert result["margin_min_notional_status"] == "user_observed_ui_rule"
+
+
+def test_confirmed_paper_entry_preserves_half_step_leverage(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    config = _config()
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=config
+    )
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage="2.5",
+        idempotency_key="paper-half-step-0001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+    assert result["created"] is True
+    assert Decimal(result["leverage"]) == Decimal("2.5")
+    assert result["execution_authorized"] is False

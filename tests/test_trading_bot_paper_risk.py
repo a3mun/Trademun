@@ -144,11 +144,11 @@ def test_risk_policy_rejects_fractional_or_boolean_integer_limits(updates):
         validate_paper_risk_settings({**BASE, **updates}, initial_equity="1000")
 
 
-def test_position_preview_rejects_fractional_leverage():
-    with pytest.raises(PaperRiskError, match="invalid_leverage"):
+def test_position_preview_rejects_quarter_step_leverage():
+    with pytest.raises(PaperRiskError, match="invalid_leverage_half_step"):
         calculate_paper_position_size(
             BASE, initial_equity="1000", entry_price="100",
-            stop_loss="95", side="long", leverage="2.5",
+            stop_loss="95", side="long", leverage="2.25",
         )
 
 
@@ -334,3 +334,169 @@ def test_position_sizing_rejects_only_when_allocation_is_fully_committed():
             side="long",
             leverage=3,
         )
+
+
+def test_admin_concurrency_policy_allows_ten_but_regular_policy_stays_at_five():
+    admin_settings = {**BASE, "max_concurrent_positions": 10, "max_daily_loss_pct": "10"}
+    result = validate_paper_risk_settings(
+        admin_settings,
+        initial_equity="1000",
+        max_allowed_concurrent_positions=10,
+    )
+    assert result["max_concurrent_positions"] == 10
+    with pytest.raises(PaperRiskError, match="concurrent_position_limit_out_of_range"):
+        validate_paper_risk_settings(
+            admin_settings,
+            initial_equity="1000",
+            max_allowed_concurrent_positions=5,
+        )
+
+def test_role_specific_daily_entry_caps_are_enforced():
+    with pytest.raises(PaperRiskError, match="daily_trade_limit_out_of_range"):
+        validate_paper_risk_settings(
+            {**BASE, "max_daily_trades": 11},
+            initial_equity="1000",
+            max_allowed_daily_trades=10,
+        )
+    regular = validate_paper_risk_settings(
+        {**BASE, "max_daily_trades": 10},
+        initial_equity="1000",
+        max_allowed_daily_trades=10,
+    )
+    admin = validate_paper_risk_settings(
+        {**BASE, "max_daily_trades": 20},
+        initial_equity="1000",
+        max_allowed_daily_trades=20,
+    )
+    assert regular["max_daily_trades"] == 10
+    assert admin["max_daily_trades"] == 20
+
+ 
+def test_cost_aware_sizing_caps_total_stop_loss_including_both_fees_and_slippage():
+    preview = calculate_paper_position_size(
+        BASE,
+        initial_equity="1000",
+        entry_price="100",
+        stop_loss="95",
+        side="long",
+        leverage=3,
+        fee_rate="0.0013",
+        entry_slippage_rate="0.0005",
+        exit_slippage_rate="0.0005",
+    )
+    total_loss = Decimal(preview["estimated_stop_loss_usdt"])
+    price_loss = Decimal(preview["estimated_price_loss_usdt"])
+    entry_fee = Decimal(preview["estimated_entry_fee_usdt"])
+    exit_fee = Decimal(preview["estimated_exit_fee_usdt"])
+    assert total_loss == price_loss + entry_fee + exit_fee
+    assert total_loss <= Decimal(preview["risk_budget_usdt"])
+    assert Decimal(preview["estimated_total_cost_usdt"]) == entry_fee + exit_fee
+    assert Decimal(preview["risk_budget_utilization_pct"]) <= Decimal("100")
+    assert preview["execution_authorized"] is False
+
+
+def test_cost_aware_sizing_applies_directional_adverse_fills_for_short():
+    preview = calculate_paper_position_size(
+        BASE,
+        initial_equity="1000",
+        entry_price="100",
+        stop_loss="105",
+        side="short",
+        leverage=3,
+        fee_rate="0.0013",
+        entry_slippage_rate="0.0005",
+        exit_slippage_rate="0.0005",
+    )
+    assert Decimal(preview["estimated_stop_loss_usdt"]) <= Decimal(preview["risk_budget_usdt"])
+    assert Decimal(preview["estimated_price_loss_usdt"]) > Decimal("0")
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("fee_rate", "NaN"),
+        ("fee_rate", "-0.1"),
+        ("entry_slippage_rate", "Infinity"),
+        ("exit_slippage_rate", "-0.01"),
+    ],
+)
+def test_cost_aware_sizing_rejects_invalid_cost_assumptions(field, value):
+    kwargs = {
+        "fee_rate": "0",
+        "entry_slippage_rate": "0",
+        "exit_slippage_rate": "0",
+    }
+    kwargs[field] = value
+    with pytest.raises(PaperRiskError, match="invalid_"):
+        calculate_paper_position_size(
+            BASE, initial_equity="1000", entry_price="100",
+            stop_loss="95", side="long", leverage=3, **kwargs,
+        )
+
+
+def test_half_step_leverage_is_preserved_in_policy_and_position_sizing():
+    settings = {**BASE, "max_leverage": "2.5"}
+    policy = validate_paper_risk_settings(settings, initial_equity="1000")
+    assert policy["max_leverage"] == 2.5
+
+    preview = calculate_paper_position_size(
+        settings,
+        initial_equity="1000",
+        entry_price="100",
+        stop_loss="95",
+        side="long",
+        leverage="2.5",
+    )
+    assert preview["leverage"] == 2.5
+    assert Decimal(preview["margin_required_usdt"]) == Decimal(preview["notional_usdt"]) / Decimal("2.5")
+
+
+def test_quarter_step_leverage_is_rejected():
+    with pytest.raises(PaperRiskError, match="leverage_outside_risk_profile"):
+        validate_paper_risk_settings({**BASE, "max_leverage": "2.25"}, initial_equity="1000")
+
+def test_aggressive_profile_accepts_5_5x_without_high_leverage_acknowledgement():
+    settings = {**BASE, "risk_profile": "aggressive", "max_leverage": "5.5"}
+    result = validate_paper_risk_settings(settings, initial_equity="1000")
+    assert result["max_leverage"] == 5.5
+    assert result["risk_acknowledged"] is False
+
+def test_position_size_rejects_notional_below_nobitex_margin_minimum():
+    settings = {
+        **BASE,
+        "allocation_usdt": "0.1",
+        "max_margin_per_trade_usdt": "0.1",
+        "risk_per_trade_pct": "2",
+        "max_concurrent_positions": 1,
+    }
+    with pytest.raises(PaperRiskError, match="position_below_exchange_minimum"):
+        calculate_paper_position_size(
+            settings,
+            initial_equity="0.1",
+            entry_price="100",
+            stop_loss="99",
+            side="long",
+            leverage=1,
+            min_notional="0.5",
+        )
+
+
+def test_position_size_accepts_exact_nobitex_margin_minimum():
+    settings = {
+        **BASE,
+        "allocation_usdt": "0.5",
+        "max_margin_per_trade_usdt": "0.5",
+        "risk_per_trade_pct": "2",
+        "max_concurrent_positions": 1,
+    }
+    preview = calculate_paper_position_size(
+        settings,
+        initial_equity="0.5",
+        entry_price="100",
+        stop_loss="99",
+        side="long",
+        leverage=1,
+        min_notional="0.5",
+    )
+    assert Decimal(preview["notional_usdt"]) == Decimal("0.5")
+    assert Decimal(preview["margin_required_usdt"]) == Decimal("0.5")

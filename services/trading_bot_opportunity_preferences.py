@@ -9,15 +9,14 @@ from typing import Any
 
 from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
-from core.strategies import get_strategy
+from services.trading_bot_timeframes import ALLOWED_TIMEFRAMES
 
-# Trademun default watchlist; users may choose any 1-10 supported markets.
-# XAUTUSDT (Tether Gold) is included when its Nobitex margin market is active.
+# Seven default markets include the six core crypto pairs plus Tether Gold.
 DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT")
 # Kept as an empty compatibility constant for older imports. No symbol is pinned.
 REQUIRED_SYMBOLS: tuple[str, ...] = ()
 RETIRED_SYMBOLS = frozenset({"TONUSDT", "PAXGUSDT"})
-DEFAULT_TIMEFRAMES = ("۳۰ دقیقه", "۱ ساعت", "روزانه")
+DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
 MAX_SELECTED_SYMBOLS = 10
 MAX_CUSTOM_SYMBOLS = MAX_SELECTED_SYMBOLS
 MAX_SELECTED_TIMEFRAMES = 3
@@ -55,9 +54,13 @@ def available_nobitex_margin_symbols(catalog: dict[str, Any]) -> list[dict[str, 
         result.append({
             "symbol": symbol,
             "ticker": internal,
+            "base_currency": market.get("base_currency") or symbol[:-4],
+            "market_active": market.get("market_active") is True,
             "buy_enabled": market.get("buy_enabled") is True,
             "sell_enabled": market.get("sell_enabled") is True,
+            "pool_status": market.get("pool_status"),
             "max_leverage": market.get("max_leverage"),
+            "daily_position_fee_rate": market.get("daily_position_fee_rate"),
         })
     return sorted(result, key=lambda row: row["symbol"])
 
@@ -121,11 +124,10 @@ def validate_opportunity_preferences(
         raise OpportunityPreferencesError("selected_symbol_not_available")
 
     timeframes = payload.get("timeframes")
-    swing_tfs = set(get_strategy("swing").get("recommended_tfs", []))
     if allow_legacy and isinstance(timeframes, list):
         legacy_timeframes = list(dict.fromkeys(
             item for item in timeframes
-            if isinstance(item, str) and item in swing_tfs
+            if isinstance(item, str) and item in ALLOWED_TIMEFRAMES
         ))
         timeframes = legacy_timeframes[:MAX_SELECTED_TIMEFRAMES] or list(DEFAULT_TIMEFRAMES)
     if (
@@ -133,7 +135,7 @@ def validate_opportunity_preferences(
         or not 1 <= len(timeframes) <= MAX_SELECTED_TIMEFRAMES
         or any(not isinstance(item, str) or item not in TIMEFRAME_SPECS for item in timeframes)
         or len(set(timeframes)) != len(timeframes)
-        or any(item not in swing_tfs for item in timeframes)
+        or any(item not in ALLOWED_TIMEFRAMES for item in timeframes)
     ):
         raise OpportunityPreferencesError("invalid_selected_timeframes")
     if len(normalized_symbols) * len(timeframes) > MAX_ANALYSIS_ATTEMPTS:

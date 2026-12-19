@@ -23,6 +23,7 @@ from api.database import engine
 from api.models import SignalLog, SiteStatsOverride
 from core.contracts import get_signal_timeout
 from core.data_fetcher import fetch_history_by_source
+from services.signal_entry_basis import has_verified_signal_entry_basis
 
 logger = logging.getLogger(__name__)
 
@@ -243,6 +244,15 @@ def _mark_expired(
     log.expired_at_price = current_price
     log.exit_price = current_price
 
+    if not has_verified_signal_entry_basis(log):
+        # The old TSETMC displayed price may have been refreshed after SL/TP
+        # levels were calculated. Do not invent a timeout return from that basis.
+        log.expired_pnl_pct = None
+        log.expired_bias = "unknown"
+        log.result = None
+        log.result_time = result_time or _utcnow()
+        return "expired"
+
     if log.price == 0:
         log.expired_pnl_pct = 0.0
         log.expired_bias = "flat"
@@ -373,8 +383,9 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
 
     # متریک‌های نهایی:
     # - win_rate: نرخ رسیدن به TP کامل یا TP1 (برد واقعی)
-    # - direction_accuracy: درصد سیگنال‌هایی که حتی ۱ تیک به سمت درست رفتن
-    # - loss_rate: نرخ برخورد با SL
+    # - direction_accuracy: (TP/TP1 + timeout-win) تقسیم بر تمام نتایج بسته
+    # - trend_accuracy: صحت روند پیش‌بینی‌شده فقط در سیگنال‌های دارای روند غیرخنثی
+    # - loss_rate: برخورد با SL تقسیم بر تمام نتایج بسته
 
     real_wins = tp_full + tp1_hits
     direction_correct = tp_full + tp1_hits + timeout_wins
@@ -400,7 +411,7 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
             trend_wrong += 1
 
     trend_total = trend_correct + trend_wrong
-    trend_acc = (trend_correct / trend_total * 100) if trend_total > 0 else 0.0
+    trend_acc = (trend_correct / trend_total * 100) if trend_total > 0 else None
 
     return {
         "total": total,
@@ -416,7 +427,7 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
         "direction_accuracy": round(direction_acc, 2),
         "trend_correct": trend_correct,
         "trend_wrong": trend_wrong,
-        "trend_accuracy": round(trend_acc, 2),
+        "trend_accuracy": round(trend_acc, 2) if trend_acc is not None else None,
     }
 
 

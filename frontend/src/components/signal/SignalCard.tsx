@@ -154,7 +154,7 @@ export function SignalCard() {
   const sourceLabel = SOURCE_BY_KEY[source]?.label;
   const isTabdealSource = source === "tabdeal" || sourceLabel === "تبدیل";
   const isWallexSource = source === "wallex" || sourceLabel === "والکس";
-  const { quote, status: wsStatus } = useWebSocket();
+  const { quote, orderbook, status: wsStatus } = useWebSocket();
 
   const tfDataCache = useAppStore((s) => s.tfDataCache);
   void tfDataCache; 
@@ -169,12 +169,16 @@ export function SignalCard() {
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
+  const [bidFlash, setBidFlash] = useState<"up" | "down" | null>(null);
+  const [askFlash, setAskFlash] = useState<"up" | "down" | null>(null);
   const [polledPrice, setPolledPrice] = useState<number>(0);
   const [brentPrice, setBrentPrice] = useState<number | null>(null);
   const [sparklineSeries, setSparklineSeries] = useState<number[]>([]);
   const [now, setNow] = useState<Date>(() => new Date());
 
   const prevPriceRef = useRef<number | null>(null);
+  const prevBidRef = useRef<number | null>(null);
+  const prevAskRef = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const lastGoldenKeyRef = useRef<string>("");
   const lastKnownPriceRef = useRef<number>(0);
@@ -377,6 +381,10 @@ export function SignalCard() {
     setPolledPrice(0);
     lastKnownPriceRef.current = 0;
     prevPriceRef.current = null;
+    prevBidRef.current = null;
+    prevAskRef.current = null;
+    setBidFlash(null);
+    setAskFlash(null);
   }, [ticker, source]);
 
   useEffect(() => {
@@ -385,18 +393,49 @@ export function SignalCard() {
   }, []);
 
   // ═══ livePrice ═══
-  const entryPrice = data?.price ?? 0;
+  const liveFallbackPrice = data?.price ?? 0;
+  const analysisReferencePrice = data?.signal_entry_price ?? liveFallbackPrice;
   const quoteMatchesCurrent = quote != null && quote.price > 0 && quote.ticker === ticker && quote.source === source;
   const livePrice = (() => {
     const fromWs = quoteMatchesCurrent ? quote.price : 0;
     const fromPoll = polledPrice > 0 ? polledPrice : 0;
-    const fromData = entryPrice > 0 ? entryPrice : 0;
+    const fromData = liveFallbackPrice > 0 ? liveFallbackPrice : 0;
     const fallback = lastKnownPriceRef.current;
     let final = fromWs || fromPoll || fallback;
     if (final === 0 && fromData > 0) final = fromData;
     if (final > 0) lastKnownPriceRef.current = final;
     return final;
   })();
+
+  // تغییر رنگ فقط برای قیمت‌های خرید و فروش؛ قیمت تحلیل همیشه خاکستری می‌ماند.
+  useEffect(() => {
+    const isCurrent = orderbook?.ticker === ticker && orderbook?.source === source &&
+      typeof orderbook.updated_at === "number" && Date.now() - orderbook.updated_at * 1000 <= 12_000;
+    if (!isCurrent) {
+      prevBidRef.current = null;
+      prevAskRef.current = null;
+      setBidFlash(null);
+      setAskFlash(null);
+      return;
+    }
+
+    const bid = typeof orderbook.best_bid === "number" && orderbook.best_bid > 0 ? orderbook.best_bid : null;
+    const ask = typeof orderbook.best_ask === "number" && orderbook.best_ask > 0 ? orderbook.best_ask : null;
+    if (bid !== null && prevBidRef.current !== null && bid !== prevBidRef.current) {
+      setBidFlash(bid > prevBidRef.current ? "up" : "down");
+    }
+    if (ask !== null && prevAskRef.current !== null && ask !== prevAskRef.current) {
+      setAskFlash(ask > prevAskRef.current ? "up" : "down");
+    }
+    if (bid !== null) prevBidRef.current = bid;
+    if (ask !== null) prevAskRef.current = ask;
+
+    const timer = window.setTimeout(() => {
+      setBidFlash(null);
+      setAskFlash(null);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [orderbook?.best_bid, orderbook?.best_ask, orderbook?.updated_at, orderbook?.ticker, orderbook?.source, ticker, source]);
 
   // ═══ flash سبز/قرمز ═══
   useEffect(() => {
@@ -457,7 +496,7 @@ export function SignalCard() {
           ticker: data.ticker, name: data.name, source: data.source_used || data.source,
           tf: data.timeframe, signal: data.signal, direction: data.direction,
           confidence: data.confidence, strategy: data.strategy, market_type: data.market_type,
-          risk_profile: data.risk_profile, price: data.price, sl: data.sl, tp: data.tp,
+          risk_profile: data.risk_profile, price: analysisReferencePrice, sl: data.sl, tp: data.tp,
           rr: data.rr, rr_net: data.rr_net, tp_levels: data.tp_levels, traps: data.traps,
         });
         if (captionRes.data.ok && captionRes.data.caption) captionText = captionRes.data.caption;
@@ -756,6 +795,34 @@ export function SignalCard() {
                 </div>
                 )}
               </div>
+              {!isAnalysisUnavailable && analysisReferencePrice > 0 && (
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9px] leading-none text-muted-foreground/80">
+                  <span>
+                    تحلیل: <span className="num font-medium text-muted-foreground" dir="ltr">{formatNumber(analysisReferencePrice)}</span>
+                  </span>
+                  {(() => {
+                    const orderbookIsCurrent =
+                      orderbook?.ticker === ticker &&
+                      orderbook?.source === source &&
+                      typeof orderbook.updated_at === "number" &&
+                      Date.now() - orderbook.updated_at * 1000 <= 12_000 &&
+                      orderbook.best_bid != null &&
+                      orderbook.best_ask != null &&
+                      orderbook.best_bid > 0 &&
+                      orderbook.best_ask > orderbook.best_bid;
+                    return orderbookIsCurrent ? (
+                      <>
+                        <span>
+                          خرید: <span className={`num font-medium transition-colors duration-300 ${bidFlash === "up" ? "text-green-500/40" : bidFlash === "down" ? "text-red-500/40" : "text-muted-foreground"}`} dir="ltr">{formatNumber(orderbook.best_bid!)}</span>
+                        </span>
+                        <span>
+                          فروش: <span className={`num font-medium transition-colors duration-300 ${askFlash === "up" ? "text-green-500/40" : askFlash === "down" ? "text-red-500/40" : "text-muted-foreground"}`} dir="ltr">{formatNumber(orderbook.best_ask!)}</span>
+                        </span>
+                      </>
+                    ) : null;
+                  })()}
+                </div>
+              )}
             </div>
           </div>
 
@@ -763,7 +830,7 @@ export function SignalCard() {
           {!isAnalysisUnavailable && (
           <div className="shrink-0">
             {series ? (
-              <Sparkline data={series} height={sparklineHeight} showArea showDot sl={sl} tp={tp} entry={entryPrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
+              <Sparkline data={series} height={sparklineHeight} showArea showDot sl={sl} tp={tp} entry={analysisReferencePrice} color={data.signal.includes("LONG") || data.signal.includes("صعودی") ? "green" : data.signal.includes("SHORT") || data.signal.includes("نزولی") ? "red" : "neutral"} />
             ) : (
               <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-muted/10" style={{ height: sparklineHeight }}>
                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />

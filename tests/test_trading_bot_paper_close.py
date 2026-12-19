@@ -31,7 +31,10 @@ def close_db():
     engine.dispose()
 
 
-def _seed_open_position(db, *, side="long", quantity="2", fee_rate="0.001", mode="paper"):
+def _seed_open_position(
+    db, *, side="long", quantity="2", fee_rate="0.001", mode="paper",
+    enforce_margin_minimum=False,
+):
     config = {
         "mode": mode,
         "execution_authorized": False,
@@ -65,6 +68,20 @@ def _seed_open_position(db, *, side="long", quantity="2", fee_rate="0.001", mode
         event_key="seed-open-position",
         candle_timestamp=datetime(2026, 12, 12, 8, tzinfo=timezone.utc),
         entry_fill=entry_fill,
+        cost_profile_snapshot={
+            "version": 1,
+            "fee_rate": str(fee_rate),
+            "exit_slippage_rate": "0.0005",
+            "captured_at": "2026-12-12T08:00:00+00:00",
+            "source": "confirmed_session_settings",
+            **({
+                "market_rules": {
+                    "margin_min_notional_usdt": "0.5",
+                    "margin_min_notional_enforced": True,
+                    "close_amount_step": "0.0000000001",
+                }
+            } if enforce_margin_minimum else {}),
+        },
     )
     return paper, saved["position_id"]
 
@@ -125,9 +142,14 @@ def test_close_preview_reports_partial_available_depth(close_db, monkeypatch):
     assert quote["estimated_unfilled_quantity"] == "1.5"
 
 
-def test_manual_close_uses_depth_and_closes_paper_position(close_db, monkeypatch):
+def test_manual_close_uses_entry_time_fee_after_session_settings_change(close_db, monkeypatch):
     _snapshot(monkeypatch)
-    paper, position_id = _seed_open_position(close_db, side="long")
+    paper, position_id = _seed_open_position(close_db, side="long", fee_rate="0.001")
+    config = json.loads(paper.config_json)
+    config["paper_execution_costs"]["fee_rate"] = "0.02"
+    paper.config_json = json.dumps(config)
+    close_db.add(paper)
+    close_db.commit()
     result = close_paper_position_manually(
         close_db, user_id=921, position_id=position_id,
         idempotency_key="manual-close-request-001",
@@ -136,6 +158,7 @@ def test_manual_close_uses_depth_and_closes_paper_position(close_db, monkeypatch
     assert result["remaining_quantity"] == "0"
     assert result["execution_authorized"] is False
     assert result["live_order_submitted"] is False
+    assert Decimal(result["exit_fee_usdt"]) == Decimal("99") * Decimal("2") * Decimal("0.001")
 
 
 def test_manual_close_exposes_partial_depth_fill(close_db, monkeypatch):
@@ -216,3 +239,26 @@ def test_manual_close_short_uses_ask_depth(close_db, monkeypatch):
     )
     assert result["closed"] is True
     assert result["average_exit_price"] == "101"
+
+
+def test_close_preview_blocks_partial_depth_below_margin_minimum(close_db, monkeypatch):
+    _snapshot(monkeypatch, bid_quantity="0.001")
+    _, position_id = _seed_open_position(
+        close_db, side="long", quantity="2", enforce_margin_minimum=True
+    )
+    with pytest.raises(PaperCloseError, match="paper_close_partial_below_exchange_minimum"):
+        preview_paper_position_close(close_db, user_id=921, position_id=position_id)
+
+
+def test_manual_close_blocks_partial_depth_below_margin_minimum(close_db, monkeypatch):
+    _snapshot(monkeypatch, bid_quantity="0.001")
+    _, position_id = _seed_open_position(
+        close_db, side="long", quantity="2", enforce_margin_minimum=True
+    )
+    with pytest.raises(PaperCloseError, match="paper_close_partial_below_exchange_minimum"):
+        close_paper_position_manually(
+            close_db,
+            user_id=921,
+            position_id=position_id,
+            idempotency_key="manual-close-below-minimum-01",
+        )

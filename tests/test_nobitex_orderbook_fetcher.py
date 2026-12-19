@@ -4,6 +4,8 @@ from core import nobitex_fetcher
 def payload():
     return {
         "status": "ok",
+        "lastUpdate": 1797595200000,
+        "lastTradePrice": "100.5",
         "bids": [["100", "2"], ["99", "3"]],
         "asks": [["101", "4"], ["102", "5"]],
     }
@@ -23,6 +25,8 @@ def test_nobitex_orderbook_uses_official_v3_endpoint_first(monkeypatch):
     assert result is not None
     assert result["best_bid"] == 100
     assert result["best_ask"] == 101
+    assert result["last_update"] == 1797595200000
+    assert result["last_trade_price"] == 100.5
 
 
 def test_nobitex_orderbook_falls_back_to_v2_when_v3_is_unavailable(monkeypatch):

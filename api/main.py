@@ -30,6 +30,7 @@ from api.routers import economic_calendar
 from api.routers import analytics
 from api.config import settings
 from api.database import init_db, migrate_db
+from api.process_metrics import read_process_rss_bytes
 from api.routers import admin, subscription
 from api.routers import admin_ws
 from api.routers import notifications as notifications_router
@@ -47,6 +48,8 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+_process_memory_logger = logging.getLogger("trademun.process_memory")
+_process_memory_logger.setLevel(logging.INFO)
 
 
 # ═══════════════════════════════════════════════════════════
@@ -61,7 +64,6 @@ async def lifespan(app: FastAPI):
 
     # 🔴 فاز ۱۶.۳ — pre-warm cache به صورت async (جلوگیری از بلاک شدن startup)
     import asyncio
-    from concurrent.futures import ThreadPoolExecutor
 
     async def _safe_prewarm_async():
         try:
@@ -74,14 +76,32 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.warning(f"[Prewarm] خطا: {e!r}")
 
-    # اجرا در پس‌زمینه، بدون await
-    asyncio.create_task(_safe_prewarm_async())
+    # Keep every lifespan-owned task so shutdown can cancel and await it.
+    background_tasks: list[asyncio.Task] = []
+    app.state.background_tasks = background_tasks
+    background_tasks.append(
+        asyncio.create_task(_safe_prewarm_async(), name="trademun-cache-prewarm")
+    )
+
+    async def _monitor_process_memory():
+        while True:
+            rss_bytes = read_process_rss_bytes()
+            if rss_bytes is not None:
+                _process_memory_logger.info(
+                    "[ProcessMemory] service=api rss_mb=%.1f",
+                    rss_bytes / (1024 * 1024),
+                )
+            await asyncio.sleep(300)
+
+    background_tasks.append(
+        asyncio.create_task(_monitor_process_memory(), name="trademun-api-rss-monitor")
+    )
 
     # 🔴 فاز ۱۶.۴ — شروع WebSocket تبدیل
     try:
         from core.tabdeal_ws import start_tabdeal_ws
 
-        start_tabdeal_ws()
+        background_tasks.append(start_tabdeal_ws())
         logger.info("✅ Tabdeal WebSocket started")
     except Exception as e:
         logger.warning(f"[TabdealWS] failed: {e}")
@@ -90,7 +110,7 @@ async def lifespan(app: FastAPI):
     try:
         from core.nobitex_ws import start_nobitex_ws
 
-        start_nobitex_ws()
+        background_tasks.append(start_nobitex_ws())
         logger.info("✅ Nobitex WebSocket started")
     except Exception as e:
         logger.warning(f"[NobitexWS] failed: {e}")
@@ -99,7 +119,7 @@ async def lifespan(app: FastAPI):
     try:
         from core.bitpin_ws import start_bitpin_ws
 
-        start_bitpin_ws()
+        background_tasks.append(start_bitpin_ws())
         logger.info("✅ Bitpin WebSocket started")
     except Exception as e:
         logger.warning(f"[BitpinWS] failed: {e}")
@@ -108,7 +128,7 @@ async def lifespan(app: FastAPI):
     try:
         from core.wallex_ws import start_wallex_ws
 
-        start_wallex_ws()
+        background_tasks.append(start_wallex_ws())
         logger.info("✅ Wallex WebSocket started")
     except Exception as e:
         logger.warning(f"[WallexWS] failed: {e}")
@@ -117,13 +137,30 @@ async def lifespan(app: FastAPI):
     try:
         from core.forex_ws import start_forex_ws
 
-        start_forex_ws()
+        background_tasks.append(start_forex_ws())
         logger.info("✅ Forex WebSocket started")
     except Exception as e:
         logger.warning(f"[ForexWS] failed: {e}")
 
-    yield
-    logger.info("👋 خداحافظ")
+    try:
+        yield
+    finally:
+        # Stop client producers and shared WS loops before the event loop closes.
+        try:
+            from services.ws_manager import ws_manager
+
+            await ws_manager.shutdown()
+        except Exception as e:
+            logger.warning(f"[WS] shutdown cleanup failed: {e!r}")
+
+        # Stop long-lived exchange WebSocket/prewarm tasks as well.
+        for task in background_tasks:
+            if not task.done():
+                task.cancel()
+        if background_tasks:
+            await asyncio.gather(*background_tasks, return_exceptions=True)
+        app.state.background_tasks = []
+        logger.info("👋 خداحافظ")
 
 
 # ═══════════════════════════════════════════════════════════

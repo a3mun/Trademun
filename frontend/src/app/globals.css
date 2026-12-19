@@ -645,3 +645,101 @@ img.tm-market-symbol-icon {
 @media (prefers-reduced-motion: reduce) {
   [data-trading-bot="true"] * { scroll-behavior: auto !important; animation-duration: .01ms !important; }
 }
+
+
+/* Trading bot: unify position cards and keep dense tables within their panels. */
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] .grid > div,
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] .grid > article,
+[data-trading-bot="true"] [data-bot-section="paper-positions"] .grid > article {
+  min-width: 0;
+  border-color: rgba(214,173,96,.18);
+  border-radius: .85rem;
+  background: linear-gradient(145deg, #132536 0%, #0b1823 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 5px 14px rgba(0,0,0,.12);
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] > div:has(> table),
+[data-trading-bot="true"] [data-bot-section="paper-positions"] > div:has(> div > table) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table {
+  table-layout: auto;
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] th,
+[data-trading-bot="true"] [data-bot-section="paper-positions"] td {
+  padding-inline: .45rem;
+}
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] table td:nth-child(3),
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table td:nth-child(5) {
+  font-weight: 750;
+}
+
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table[class*="1850px"] {
+  min-width: 1500px !important;
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table[class*="1320px"] {
+  min-width: 1160px !important;
+}
+
+
+/* Compact, consistent cards across dashboard, paper trades and reports. */
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] .grid > div,
+[data-trading-bot="true"] [data-bot-section="paper-positions"] article,
+[data-trading-bot="true"] [data-bot-section="paper-positions"] .grid > div {
+  min-width: 0;
+  border-color: rgba(214,173,96,.2);
+  border-radius: .85rem;
+  background: linear-gradient(145deg, #162b3d 0%, #0b1823 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 5px 14px rgba(0,0,0,.12);
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] {
+  min-width: 0;
+  max-width: 100%;
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table {
+  width: 100%;
+  table-layout: auto;
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] > div:has(table) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table th,
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table td {
+  padding-inline: .45rem;
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table[class*="1850px"] {
+  min-width: 1500px !important;
+}
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table[class*="1320px"] {
+  min-width: 1160px !important;
+}
+
+
+/* Extend the same visual language to the report tab and mobile main-account cards. */
+[data-trading-bot="true"] [data-bot-section="report"] article,
+[data-trading-bot="true"] [data-bot-section="report"] .grid > div,
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] article,
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] .space-y-2 > article {
+  min-width: 0;
+  border-color: rgba(214,173,96,.2);
+  border-radius: .85rem;
+  background: linear-gradient(145deg, #162b3d 0%, #0b1823 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 5px 14px rgba(0,0,0,.12);
+}
+[data-trading-bot="true"] [data-bot-section="report"] table,
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] table {
+  width: 100%;
+  table-layout: auto;
+}
+[data-trading-bot="true"] [data-bot-section="report"] > div:has(table),
+[data-trading-bot="true"] [data-bot-section="dashboard-positions"] > div:has(table) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}

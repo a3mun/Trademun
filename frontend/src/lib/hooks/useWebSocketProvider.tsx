@@ -40,6 +40,9 @@ export interface OrderBookData {
   source: string;
   imbalance: number;
   spread_pct: number;
+  best_bid?: number | null;
+  best_ask?: number | null;
+  updated_at?: number;
   pressure_fa: string;
   has_bid_wall: boolean;
   has_ask_wall: boolean;

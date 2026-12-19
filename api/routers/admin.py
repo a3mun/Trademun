@@ -14,6 +14,7 @@ import sys
 import re
 import gc
 import json
+from decimal import Decimal, InvalidOperation
 from api.models import SignalLog, SiteStatsOverride, SiteSetting, User, SiteTrafficDaily
 from fastapi import Body
 from datetime import datetime, timezone
@@ -44,6 +45,11 @@ from api.models import (
     User,
     Subscription,
     PaymentRequest,
+    TradingBotPaperSession,
+    TradingBotPaperPosition,
+    TradingBotPaperEvent,
+    TradingBotPaperFill,
+    TradingBotPaperCostEvent,
     Ticket,
     TicketMessage,
     RefundRequest,
@@ -2525,6 +2531,383 @@ async def update_trading_bot_sales_status(
     session.add(row)
     session.commit()
     return {"ok": True, "enabled": body.enabled}
+
+
+
+
+def _safe_bot_diagnostic_value(value, *, depth: int = 0):
+    """Bound and redact event payloads before exposing admin diagnostic exports."""
+    if depth > 5:
+        return "[depth-limited]"
+    if isinstance(value, dict):
+        cleaned = {}
+        for key, item in list(value.items())[:80]:
+            name = str(key)
+            lowered = name.lower()
+            if any(part in lowered for part in ("secret", "token", "password", "private_key", "credential", "api_key", "user_id")):
+                continue
+            cleaned[name[:80]] = _safe_bot_diagnostic_value(item, depth=depth + 1)
+        return cleaned
+    if isinstance(value, list):
+        return [_safe_bot_diagnostic_value(item, depth=depth + 1) for item in value[:100]]
+    if isinstance(value, str):
+        return value[:1000]
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return str(value)[:300]
+
+
+def _paper_position_diagnostic_state(raw_state: str) -> dict:
+    """Expose only the deterministic paper-position fields needed for debugging."""
+    try:
+        state = json.loads(raw_state or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {"state_parse_error": True}
+    if not isinstance(state, dict):
+        return {"state_parse_error": True}
+    allowed = (
+        "side", "entry_price", "quantity", "remaining_quantity", "stop_loss",
+        "take_profits", "entry_fee_remaining", "realized_gross_pnl",
+        "realized_fees", "renewal_fees", "executed_take_profits",
+        "margin_usdt", "initial_margin_usdt", "leverage", "risk_profile",
+        "move_stop_to_breakeven_after_tp1", "breakeven_activated",
+        "cost_profile_snapshot", "last_candle_closed_at",
+    )
+    return {
+        key: _safe_bot_diagnostic_value(state[key])
+        for key in allowed if key in state
+    }
+
+
+def _diagnostic_decimal(value) -> Decimal:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return Decimal("0")
+    return number if number.is_finite() else Decimal("0")
+
+
+@router.get("/trading-bot/diagnostics")
+def get_trading_bot_diagnostics(
+    hours: int = 24,
+    limit: int = 200,
+    _admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Return a bounded, secret-redacted, AI-friendly operational report for paper bot."""
+    hours = max(1, min(int(hours), 168))
+    limit = max(10, min(int(limit), 500))
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(hours=hours)
+
+    sessions = session.exec(
+        select(TradingBotPaperSession)
+        .where(
+            (TradingBotPaperSession.status == "active")
+            | (TradingBotPaperSession.updated_at >= since)
+        )
+        .order_by(TradingBotPaperSession.updated_at.desc())
+        .limit(limit)
+    ).all()
+    user_ids = sorted({row.user_id for row in sessions})
+    events = session.exec(
+        select(TradingBotPaperEvent)
+        .where(TradingBotPaperEvent.created_at >= since)
+        .order_by(TradingBotPaperEvent.created_at.desc())
+        .limit(limit)
+    ).all()
+    positions = session.exec(
+        select(TradingBotPaperPosition)
+        .where(TradingBotPaperPosition.status == "open")
+        .order_by(TradingBotPaperPosition.updated_at.desc())
+        .limit(limit)
+    ).all()
+    closed_positions = session.exec(
+        select(TradingBotPaperPosition)
+        .where(
+            TradingBotPaperPosition.status == "closed",
+            TradingBotPaperPosition.closed_at >= since,
+        )
+        .order_by(TradingBotPaperPosition.closed_at.desc())
+        .limit(limit)
+    ).all()
+    fills = session.exec(
+        select(TradingBotPaperFill)
+        .where(TradingBotPaperFill.created_at >= since)
+        .order_by(TradingBotPaperFill.created_at.desc())
+        .limit(limit)
+    ).all()
+
+    event_counts = session.exec(
+        select(TradingBotPaperEvent.event_type, func.count(TradingBotPaperEvent.id))
+        .where(TradingBotPaperEvent.created_at >= since)
+        .group_by(TradingBotPaperEvent.event_type)
+    ).all()
+    user_event_counts = session.exec(
+        select(
+            TradingBotPaperEvent.user_id,
+            TradingBotPaperEvent.event_type,
+            func.count(TradingBotPaperEvent.id),
+        )
+        .where(TradingBotPaperEvent.created_at >= since)
+        .group_by(TradingBotPaperEvent.user_id, TradingBotPaperEvent.event_type)
+    ).all()
+    user_open_counts = session.exec(
+        select(TradingBotPaperPosition.user_id, func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "open")
+        .group_by(TradingBotPaperPosition.user_id)
+    ).all()
+    user_active_session_counts = session.exec(
+        select(TradingBotPaperSession.user_id, func.count(TradingBotPaperSession.id))
+        .where(TradingBotPaperSession.status == "active")
+        .group_by(TradingBotPaperSession.user_id)
+    ).all()
+    user_closed_counts = session.exec(
+        select(TradingBotPaperPosition.user_id, func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "closed", TradingBotPaperPosition.closed_at >= since)
+        .group_by(TradingBotPaperPosition.user_id)
+    ).all()
+    user_fill_counts = session.exec(
+        select(TradingBotPaperFill.user_id, func.count(TradingBotPaperFill.id))
+        .where(TradingBotPaperFill.created_at >= since)
+        .group_by(TradingBotPaperFill.user_id)
+    ).all()
+    fill_count = session.exec(
+        select(func.count(TradingBotPaperFill.id))
+        .where(TradingBotPaperFill.created_at >= since)
+    ).one()
+    cost_event_count = session.exec(
+        select(func.count(TradingBotPaperCostEvent.id))
+        .where(TradingBotPaperCostEvent.created_at >= since)
+    ).one()
+
+    active_session_count = session.exec(
+        select(func.count(TradingBotPaperSession.id))
+        .where(TradingBotPaperSession.status == "active")
+    ).one()
+    open_position_count = session.exec(
+        select(func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "open")
+    ).one()
+    closed_position_count = session.exec(
+        select(func.count(TradingBotPaperPosition.id))
+        .where(TradingBotPaperPosition.status == "closed", TradingBotPaperPosition.closed_at >= since)
+    ).one()
+
+    per_user = {}
+    for user_id, event_type, count in user_event_counts:
+        item = per_user.setdefault(int(user_id), {
+            "user_id": int(user_id), "events": 0, "worker_errors": 0,
+            "worker_blocked": 0, "entry_rejections": 0, "opportunity_scans": 0,
+        })
+        item["events"] += int(count)
+        if event_type == "worker_error":
+            item["worker_errors"] += int(count)
+        elif event_type == "worker_blocked":
+            item["worker_blocked"] += int(count)
+        elif event_type == "paper_entry_rejected":
+            item["entry_rejections"] += int(count)
+        elif event_type == "opportunity_scan":
+            item["opportunity_scans"] += int(count)
+    for user_id, count in user_open_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["open_positions"] = int(count)
+    for user_id, count in user_active_session_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["active_sessions"] = int(count)
+    for user_id, count in user_closed_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["closed_positions"] = int(count)
+    for user_id, count in user_fill_counts:
+        per_user.setdefault(int(user_id), {"user_id": int(user_id), "events": 0, "worker_errors": 0, "worker_blocked": 0, "entry_rejections": 0})["fills"] = int(count)
+    for row in sessions:
+        item = per_user.setdefault(int(row.user_id), {
+            "user_id": int(row.user_id), "events": 0, "worker_errors": 0,
+            "worker_blocked": 0, "entry_rejections": 0, "opportunity_scans": 0,
+        })
+        item["realized_pnl_usdt"] = item.get("realized_pnl_usdt", Decimal("0")) + _diagnostic_decimal(row.realized_pnl)
+        item["unrealized_pnl_usdt"] = item.get("unrealized_pnl_usdt", Decimal("0")) + _diagnostic_decimal(row.unrealized_pnl)
+
+    gross_realized_pnl_total = Decimal("0")
+    net_realized_pnl_total = Decimal("0")
+    for row in [*positions, *closed_positions]:
+        item = per_user.setdefault(int(row.user_id), {
+            "user_id": int(row.user_id), "events": 0, "worker_errors": 0,
+            "worker_blocked": 0, "entry_rejections": 0, "opportunity_scans": 0,
+        })
+        state = _paper_position_diagnostic_state(row.state_json)
+        gross_realized = _diagnostic_decimal(state.get("realized_gross_pnl"))
+        net_realized = _diagnostic_decimal(row.realized_pnl)
+        gross_realized_pnl_total += gross_realized
+        net_realized_pnl_total += net_realized
+        item["gross_realized_pnl_usdt"] = item.get("gross_realized_pnl_usdt", Decimal("0")) + gross_realized
+        item["net_realized_pnl_usdt"] = item.get("net_realized_pnl_usdt", Decimal("0")) + net_realized
+
+    simulated_fill_fees_total = Decimal("0")
+    simulated_fill_slippage_total = Decimal("0")
+    for row in fills:
+        item = per_user.setdefault(int(row.user_id), {
+            "user_id": int(row.user_id), "events": 0, "worker_errors": 0,
+            "worker_blocked": 0, "entry_rejections": 0, "opportunity_scans": 0,
+        })
+        fee = _diagnostic_decimal(row.fee)
+        slippage = _diagnostic_decimal(row.slippage)
+        simulated_fill_fees_total += fee
+        simulated_fill_slippage_total += slippage
+        item["simulated_fill_fees_usdt"] = item.get("simulated_fill_fees_usdt", Decimal("0")) + fee
+        item["simulated_fill_slippage_usdt"] = item.get("simulated_fill_slippage_usdt", Decimal("0")) + slippage
+
+    for item in per_user.values():
+        item.setdefault("open_positions", 0)
+        item.setdefault("active_sessions", 0)
+        item.setdefault("closed_positions", 0)
+        item.setdefault("fills", 0)
+        item.setdefault("opportunity_scans", 0)
+        item.setdefault("gross_realized_pnl_usdt", Decimal("0"))
+        item.setdefault("net_realized_pnl_usdt", Decimal("0"))
+        item.setdefault("simulated_fill_fees_usdt", Decimal("0"))
+        item.setdefault("simulated_fill_slippage_usdt", Decimal("0"))
+        item["realized_pnl_usdt"] = format(item.get("realized_pnl_usdt", Decimal("0")), "f")
+        item["unrealized_pnl_usdt"] = format(item.get("unrealized_pnl_usdt", Decimal("0")), "f")
+        item["gross_realized_pnl_usdt"] = format(item["gross_realized_pnl_usdt"], "f")
+        item["net_realized_pnl_usdt"] = format(item["net_realized_pnl_usdt"], "f")
+        item["simulated_fill_fees_usdt"] = format(item["simulated_fill_fees_usdt"], "f")
+        item["simulated_fill_slippage_usdt"] = format(item["simulated_fill_slippage_usdt"], "f")
+    diagnostic_user_ids = sorted(per_user)
+    diagnostic_users = session.exec(
+        select(User).where(User.id.in_(diagnostic_user_ids))
+    ).all() if diagnostic_user_ids else []
+    user_number_by_id = {
+        int(row.id): str(row.phone or "").strip() or "ثبت‌نشده"
+        for row in diagnostic_users
+    }
+    for user_id, item in per_user.items():
+        item["user_number"] = user_number_by_id.get(int(user_id), "ثبت‌نشده")
+    user_summaries = sorted(({key: value for key, value in item.items() if key != "user_id"} for item in per_user.values()), key=lambda item: (item["worker_errors"] + item["entry_rejections"], item["events"]), reverse=True)
+
+    event_rows = []
+    for row in events:
+        try:
+            payload = json.loads(row.payload_json or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            payload = {"payload_parse_error": True}
+        event_rows.append({
+            "event_id": row.id,
+            "event_key": row.event_key,
+            "event_type": row.event_type,
+            "user_number": user_number_by_id.get(int(row.user_id), "ثبت‌نشده"),
+            "session_id": row.session_id,
+            "position_id": row.position_id,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "payload": _safe_bot_diagnostic_value(payload),
+        })
+
+    session_rows = []
+    for row in sessions:
+        try:
+            config = json.loads(row.config_json or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            config = {}
+        safe_config = {}
+        if isinstance(config, dict):
+            for key in ("risk_settings", "opportunity_preferences", "paper_execution_costs", "paper_auto_entry_enabled", "mode", "selected_account_mode"):
+                if key in config:
+                    safe_config[key] = _safe_bot_diagnostic_value(config[key])
+        session_rows.append({
+            "session_id": row.id,
+            "user_number": user_number_by_id.get(int(row.user_id), "ثبت‌نشده"),
+            "provider": row.provider,
+            "status": row.status,
+            "initial_equity": row.initial_equity,
+            "current_equity": row.current_equity,
+            "realized_pnl": row.realized_pnl,
+            "unrealized_pnl": row.unrealized_pnl,
+            "started_at": row.started_at.isoformat() if row.started_at else None,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            "config": safe_config,
+        })
+
+    closed_position_rows = [{
+        "position_id": row.id,
+        "session_id": row.session_id,
+        "symbol": row.symbol,
+        "timeframe": row.timeframe,
+        "side": row.side,
+        "realized_pnl": row.realized_pnl,
+        "unrealized_pnl": row.unrealized_pnl,
+        "net_equity_pnl": row.net_equity_pnl,
+        "opened_at": row.opened_at.isoformat() if row.opened_at else None,
+        "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+        "state": _paper_position_diagnostic_state(row.state_json),
+    } for row in closed_positions]
+
+    fill_rows = [{
+        "fill_id": row.id,
+        "session_id": row.session_id,
+        "position_id": row.position_id,
+        "reason": row.reason,
+        "price": row.price,
+        "quantity": row.quantity,
+        "fee": row.fee,
+        "slippage": row.slippage,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    } for row in fills]
+
+    position_rows = [{
+        "position_id": row.id,
+        "session_id": row.session_id,
+        "symbol": row.symbol,
+        "timeframe": row.timeframe,
+        "side": row.side,
+        "status": row.status,
+        "realized_pnl": row.realized_pnl,
+        "unrealized_pnl": row.unrealized_pnl,
+        "net_equity_pnl": row.net_equity_pnl,
+        "opened_at": row.opened_at.isoformat() if row.opened_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "state": _paper_position_diagnostic_state(row.state_json),
+    } for row in positions]
+
+    return {
+        "ok": True,
+        "diagnostic_schema_version": 1,
+        "generated_at": now.isoformat(),
+        "window_hours": hours,
+        "truncated": any(len(rows) >= limit for rows in (events, sessions, positions, closed_positions, fills)),
+        "summary": {
+            "active_sessions": int(active_session_count or 0),
+            "open_positions": int(open_position_count or 0),
+            "closed_positions_in_window": int(closed_position_count or 0),
+            "users_in_recent_sessions": len(user_ids),
+            "events_in_window_returned": len(event_rows),
+            "fills_in_window": int(fill_count or 0),
+            "cost_events_in_window": int(cost_event_count or 0),
+            "worker_errors": sum(int(count) for event_type, count in event_counts if event_type == "worker_error"),
+            "worker_blocked": sum(int(count) for event_type, count in event_counts if event_type == "worker_blocked"),
+            "opportunity_scans": sum(int(count) for event_type, count in event_counts if event_type == "opportunity_scan"),
+            "entry_rejections": sum(int(count) for event_type, count in event_counts if event_type == "paper_entry_rejected"),
+            "gross_realized_pnl_usdt": format(gross_realized_pnl_total, "f"),
+            "session_realized_pnl_usdt": format(sum((_diagnostic_decimal(row.realized_pnl) for row in sessions), Decimal("0")), "f"),
+            "net_realized_pnl_usdt": format(net_realized_pnl_total, "f"),
+            "session_unrealized_pnl_usdt": format(sum((_diagnostic_decimal(row.unrealized_pnl) for row in sessions), Decimal("0")), "f"),
+            "net_unrealized_pnl_usdt": format(sum((_diagnostic_decimal(row.unrealized_pnl) for row in sessions), Decimal("0")), "f"),
+            "simulated_fill_fees_usdt": format(simulated_fill_fees_total, "f"),
+            "simulated_fill_slippage_usdt": format(simulated_fill_slippage_total, "f"),
+            "events_by_type": {str(event_type): int(count) for event_type, count in event_counts},
+        },
+        "sessions": session_rows,
+        "user_summaries": user_summaries,
+        "open_positions": position_rows,
+        "recent_closed_positions": closed_position_rows,
+        "fills": fill_rows,
+        "events": event_rows,
+        "security": {
+            "live_orders_enabled": False,
+            "withdrawals_enabled": False,
+            "credentials_included": False,
+            "personal_contact_data_included": True,
+            "user_numbers_included": True,
+            "internal_user_ids_exposed": False,
+            "payloads_redacted": True,
+        },
+    }
 
 
 @router.delete("/site-stats/override/{key}")

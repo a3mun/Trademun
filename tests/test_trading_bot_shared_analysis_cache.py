@@ -194,7 +194,7 @@ def test_transient_analysis_errors_are_shared_briefly_then_retried():
                 TradingBotPaperEvent.event_type == "opportunity_shared_cache"
             )
         ).one()
-        row.created_at = datetime.now(timezone.utc) - timedelta(seconds=6)
+        row.created_at = datetime.now(timezone.utc) - timedelta(seconds=61)
         db.add(row)
         db.commit()
 

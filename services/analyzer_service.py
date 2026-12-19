@@ -68,6 +68,7 @@ def _apply_tabdeal_signal_guard(
         # Tabdeal's own live quote is fetched by /analyze/quote; never
         # substitute the fallback exchange's candle close as Tabdeal price.
         "price": 0.0,
+        "signal_entry_price": None,
         "close_series": [],
         "orderbook": None,
         "signal": "",
@@ -212,10 +213,10 @@ def _compute_timeout_planned_min(result: dict, tf_name: str, market_type: str) -
     fallback_min = int(fallback_td.total_seconds() / 60)
 
     try:
-        price = float(result.get("price") or 0)
+        price = float(result.get("signal_entry_price") or result.get("price") or 0)
         atr = float(result.get("atr") or 0)
         sl_tp = result.get("sl_tp") or {}
-        tp = float(sl_tp.get("tp") or 0)
+        tp = float(sl_tp.get("tp") or result.get("tp") or 0)
 
         if price <= 0 or atr <= 0 or tp <= 0:
             return fallback_min
@@ -368,11 +369,23 @@ def _record_signal_safe(
             market_type=market_type,
         )
 
+        execution_cost_metadata = output.get("execution_cost")
+        execution_cost_metadata = (
+            dict(execution_cost_metadata)
+            if isinstance(execution_cost_metadata, dict)
+            else {}
+        )
+        execution_cost_metadata["entry_price_basis"] = "analysis_reference"
+
         record_signal(
             ticker=ticker,
             name=ticker_name or ticker,
             signal=output.get("signal", ""),
-            price=output.get("price", 0),
+            price=(
+                output.get("signal_entry_price")
+                if output.get("signal_entry_price") is not None
+                else output.get("price", 0)
+            ),
             tf_name=tf_name,
             source=source,
             market_type=market_type,
@@ -396,7 +409,7 @@ def _record_signal_safe(
             is_worthwhile=output.get("is_worthwhile"),
             timeframe_viable=output.get("timeframe_viable"),
             rr_decay_pct=output.get("rr_decay_pct"),
-            execution_cost=output.get("execution_cost"),
+            execution_cost=execution_cost_metadata,
             orderbook_available=bool(output.get("orderbook")),
             trade_side_irt=_is_irt,
             trend_predicted_at_entry=output.get("trend_predicted_at_entry", "flat"),
@@ -625,6 +638,10 @@ def _analyze_impl(
         "market_type": market_type,
         "risk_profile": risk_profile,
         "strategy": strategy,
+        # SL/TP and R:R are calculated from result["price"]. Keep that
+        # reference separate from the refreshed live display quote so signal
+        # history never records a different entry basis than its trade plan.
+        "signal_entry_price": result.get("price"),
         "price": _resolve_live_price(ticker, data_source, result.get("price", 0.0)),
         "signal": result.get("signal", "خنثی"),
         "direction": result.get("direction", "neutral"),
@@ -645,7 +662,10 @@ def _analyze_impl(
         "tp_levels": result.get("tp_levels"),
         "rr_gross": sl_tp.get("rr_gross"),
         "rr_net": sl_tp.get("rr_net"),
+        # fee_pct is retained for compatibility; it may include modeled
+        # spread/slippage in addition to the round-trip exchange fee.
         "fee_pct": sl_tp.get("fee_pct"),
+        "round_trip_cost_pct": sl_tp.get("round_trip_cost_pct", sl_tp.get("fee_pct")),
         "fee_ratio": sl_tp.get("fee_ratio"),
         "breakeven_pct": sl_tp.get("breakeven_pct"),
         "is_worthwhile": sl_tp.get("is_worthwhile"),
