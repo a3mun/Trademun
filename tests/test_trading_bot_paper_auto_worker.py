@@ -209,7 +209,7 @@ def test_auto_worker_skips_existing_market_and_tries_next_ranked_candidate(auto_
         {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "analysis_fingerprint": "eth"},
     ]
     monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": candidates})
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
 
@@ -287,7 +287,7 @@ def test_auto_worker_round_robins_sessions_when_first_has_no_candidate(auto_db, 
         "analysis_fingerprint": "round-robin",
     }
     monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": [candidate]})
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
 
@@ -351,7 +351,7 @@ def test_auto_worker_rotates_past_first_500_disabled_sessions(auto_db, monkeypat
         "analysis_fingerprint": "after-500-disabled",
     }
     monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": [candidate]})
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
     monkeypatch.setattr(
@@ -421,7 +421,7 @@ def test_auto_worker_rotates_past_first_500_blocked_enabled_sessions(auto_db, mo
         "analysis_fingerprint": "after-500-blocked",
     }
     monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": [candidate]})
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
     monkeypatch.setattr(
@@ -485,7 +485,7 @@ def test_auto_worker_filters_to_saved_symbols_timeframes_and_direction(auto_db, 
         {"ticker": "ETH-USD", "market_symbol": "ETHUSDT", "timeframe": "۱ ساعت", "direction": "short", "analysis_fingerprint": "eth-valid"},
     ]
     monkeypatch.setattr(worker, "_candidate_cache_for_profiles", lambda profiles, *_args: {"aggressive": candidates})
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(worker, "rank_opportunity_candidates", lambda rows, evidence, **kwargs: {"ranked_candidates": rows})
     calls = []
     monkeypatch.setattr(worker, "create_confirmed_paper_entry", lambda db, **kwargs: calls.append(kwargs) or {"created": True, "duplicate": False})
@@ -604,7 +604,7 @@ def test_auto_worker_accepts_non_admin_with_active_bot_entitlement(auto_db, monk
         worker, "_candidate_cache_for_profiles",
         lambda profiles, *_args: {"aggressive": [candidate]},
     )
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(
         worker, "rank_opportunity_candidates",
         lambda rows, evidence, **kwargs: {"ranked_candidates": rows},
@@ -640,7 +640,7 @@ def test_auto_worker_audits_transient_analyzer_failures(auto_db, monkeypatch):
         return {profile: [] for profile in profiles}
 
     monkeypatch.setattr(worker, "_candidate_cache_for_profiles", failed_analysis)
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(
         worker, "rank_opportunity_candidates",
         lambda candidates, evidence, **kwargs: {"ranked_candidates": []},
@@ -700,7 +700,7 @@ def test_auto_worker_caps_aggregate_analysis_workload_per_cycle(auto_db, monkeyp
         return {profile: [] for profile in profiles}
 
     monkeypatch.setattr(worker, "_candidate_cache_for_profiles", fake_analysis)
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(
         worker, "rank_opportunity_candidates",
         lambda candidates, evidence, **kwargs: {"ranked_candidates": []},
@@ -744,7 +744,7 @@ def test_auto_worker_continues_after_candidate_specific_block(auto_db, monkeypat
         "_candidate_cache_for_profiles",
         lambda profiles, *_args: {"aggressive": candidates},
     )
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(
         worker,
         "rank_opportunity_candidates",
