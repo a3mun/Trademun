@@ -511,6 +511,8 @@ def test_closed_paper_position_cannot_be_resurrected_by_later_update(paper_db):
         ("stop_triggered", "false", "invalid_stop_triggered"),
         ("executed_take_profits", [True], "invalid_executed_take_profit_index"),
         ("executed_take_profits", ["1"], "invalid_executed_take_profit_index"),
+        ("take_profit_filled_quantities", [True, "0", "0"], "invalid_take_profit_fill_ledger"),
+        ("take_profit_filled_quantities", ["-0.1", "0", "0"], "invalid_take_profit_fill_ledger"),
     ],
 )
 def test_paper_position_restore_rejects_coerced_boolean_and_index_state(
