@@ -67,7 +67,7 @@ def test_user_can_start_and_read_paper_session_without_live_execution(monkeypatc
     engine.dispose()
 
 
-def test_account_mode_switch_is_persisted_and_disables_paper_auto_entry(monkeypatch):
+def test_account_mode_switch_preserves_paper_auto_entry_preference(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
     paper = create_paper_session(
@@ -80,12 +80,12 @@ def test_account_mode_switch_is_persisted_and_disables_paper_auto_entry(monkeypa
     switched = client.put("/trading-bot/paper/account-mode", json={"mode": "main"})
     assert switched.status_code == 200
     assert switched.json()["mode"] == "main"
-    assert switched.json()["paper_auto_entry_enabled"] is False
+    assert switched.json()["paper_auto_entry_enabled"] is True
 
     fetched = client.get("/trading-bot/paper/session")
     assert fetched.status_code == 200
     assert fetched.json()["session"]["selected_account_mode"] == "main"
-    assert fetched.json()["session"]["paper_auto_entry_enabled"] is False
+    assert fetched.json()["session"]["paper_auto_entry_enabled"] is True
 
     blocked = client.put("/trading-bot/paper/auto-entry", json={"active": True})
     assert blocked.status_code == 409
@@ -93,6 +93,13 @@ def test_account_mode_switch_is_persisted_and_disables_paper_auto_entry(monkeypa
 
     back_to_demo = client.put("/trading-bot/paper/account-mode", json={"mode": "paper"})
     assert back_to_demo.status_code == 200
+    assert back_to_demo.json()["mode"] == "paper"
+    assert back_to_demo.json()["paper_auto_entry_enabled"] is True
+
+    fetched_again = client.get("/trading-bot/paper/session")
+    assert fetched_again.status_code == 200
+    assert fetched_again.json()["session"]["selected_account_mode"] == "paper"
+    assert fetched_again.json()["session"]["paper_auto_entry_enabled"] is True
     assert back_to_demo.json()["mode"] == "paper"
     assert back_to_demo.json()["paper_auto_entry_enabled"] is False
     db.close()
