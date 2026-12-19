@@ -521,6 +521,7 @@ def _quote_payload(*, bids, asks, trade_price, book_at, trade_at):
 def test_quote_worker_applies_long_take_profit_and_keeps_candle_watermark_independent(
     paper_worker_db, monkeypatch,
 ):
+    import json
     paper, position_id = _seed_open_position(paper_worker_db)
     session_row = paper_worker_db.get(TradingBotPaperSession, paper.id)
     session_config = json.loads(session_row.config_json)
@@ -546,7 +547,6 @@ def test_quote_worker_applies_long_take_profit_and_keeps_candle_watermark_indepe
     row = paper_worker_db.exec(
         select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
     ).one()
-    import json
     state = json.loads(row.state_json)
     fills = paper_worker_db.exec(
         select(TradingBotPaperFill).where(
