@@ -210,6 +210,7 @@ def open_paper_position(
     position = PaperPosition(
         side=side, entry_price=fill_price, quantity=qty,
         remaining_quantity=qty, stop_loss=stop, take_profits=levels,
+        take_profit_filled_quantities=tuple(ZERO for _ in levels),
         entry_fee_remaining=fee,
         margin_usdt=margin,
         initial_margin_usdt=margin,
