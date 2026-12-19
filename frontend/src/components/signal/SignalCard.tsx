@@ -381,6 +381,10 @@ export function SignalCard() {
     setPolledPrice(0);
     lastKnownPriceRef.current = 0;
     prevPriceRef.current = null;
+    prevBidRef.current = null;
+    prevAskRef.current = null;
+    setBidFlash(null);
+    setAskFlash(null);
   }, [ticker, source]);
 
   useEffect(() => {
