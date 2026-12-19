@@ -173,6 +173,7 @@ type PaperCostLedgerEvent = {
 };
 type PaperCostLedgerSummary = {
   returned_count: number;
+  total_count: number;
   snapshot_count: number;
   charge_count: number;
   has_verified_charge_records: boolean;
@@ -4181,8 +4182,8 @@ export function TradingBotPanel() {
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
-                  <p className="text-[11px] text-slate-400">کل رویدادهای دریافتی</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-white" dir="ltr">{paperCostSummary?.returned_count ?? paperCostEvents.length}</p>
+                  <p className="text-[11px] text-slate-400">کل رویدادها</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-white" dir="ltr">{paperCostSummary?.total_count ?? paperCostEvents.length}</p>
                 </div>
                 <div className="rounded-lg border border-white/[0.06] bg-black/15 p-2">
                   <p className="text-[11px] text-slate-400">ثبت وضعیت</p>
