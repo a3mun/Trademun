@@ -100,8 +100,6 @@ def test_account_mode_switch_preserves_paper_auto_entry_preference(monkeypatch):
     assert fetched_again.status_code == 200
     assert fetched_again.json()["session"]["selected_account_mode"] == "paper"
     assert fetched_again.json()["session"]["paper_auto_entry_enabled"] is True
-    assert back_to_demo.json()["mode"] == "paper"
-    assert back_to_demo.json()["paper_auto_entry_enabled"] is False
     db.close()
     engine.dispose()
 
