@@ -88,7 +88,8 @@ def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
     )
     assert nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now) is None
 
-    # A fresh book cannot refresh an old last-trade timestamp.
+    # A fresh executable book remains usable for TP when the last trade is stale.
+    # The stale trade must be marked untrusted so it cannot trigger stop-loss.
     old_trade = now - timedelta(seconds=6)
     nobitex_ws._process_publication(
         "public:trades-BTCUSDT",
@@ -102,7 +103,11 @@ def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
             "asks": [["101", "1"], ["102", "2"]],
         },
     )
-    assert nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now) is None
+    stale_trade_snapshot = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now)
+    assert stale_trade_snapshot is not None
+    assert stale_trade_snapshot["book_age_seconds"] < 0.01
+    assert stale_trade_snapshot["trade_is_fresh"] is False
+    assert stale_trade_snapshot["trade_stale_reason"] == "trade_too_old"
 
 
 def test_nobitex_quote_uses_fresh_websocket_last_trade():
