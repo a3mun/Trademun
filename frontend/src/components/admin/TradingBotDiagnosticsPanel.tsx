@@ -15,6 +15,16 @@ const val=(v:unknown)=>typeof v==="string"||typeof v==="number"?String(v):"";
 function friendlyReason(raw:unknown){const text=String(raw??"");const code=text.split(":").pop()||text;return reasonLabels[code]||text;}
 function eventReason(e:EventRow){
  const p=e.payload||{};
+ if(e.event_type==="quote_exit"){
+  const fills=Array.isArray(p.fills)?p.fills as Record<string,unknown>[]:[];
+  if(fills.length){
+   const summary=fills.map(fill=>{
+    const reason=val(fill.reason)==="take_profit"?"حد سود":val(fill.reason)==="stop_loss"?"حد ضرر":"خروج";
+    return reason+" "+val(fill.quantity)+" @ "+val(fill.price);
+   }).join(" · ");
+   return summary+" · حجم باقی‌مانده "+val(p.remaining_quantity);
+  }
+ }
  const dirs=p.ranked_direction_counts as Record<string,unknown>|undefined;
  const ranked=Array.isArray(p.ranked_candidates)?p.ranked_candidates as Record<string,unknown>[]:[];
  const long=dirs?.long??ranked.filter(x=>String(x.direction||"").toLowerCase()==="long").length;
