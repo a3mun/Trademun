@@ -2,6 +2,7 @@ import pytest
 
 from services.trading_bot_opportunity_preferences import (
     DEFAULT_SYMBOLS,
+    ALLOWED_TIMEFRAMES,
     OpportunityPreferencesError,
     available_nobitex_margin_symbols,
     default_opportunity_preferences,
@@ -40,6 +41,10 @@ def test_market_universe_requires_active_listed_margin_market_and_analyzer_mappi
     })
     assert [row["symbol"] for row in available] == ["BTCUSDT", "XAUTUSDT"]
     assert next(row for row in available if row["symbol"] == "XAUTUSDT")["ticker"] == "XAUT-USD"
+
+
+def test_bot_timeframes_are_limited_to_canonical_swing_engine_support():
+    assert ALLOWED_TIMEFRAMES == frozenset({"۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت"})
 
 
 def test_default_preferences_use_seven_markets_including_tether_gold_and_primary_timeframes():
@@ -104,6 +109,7 @@ def test_preferences_reject_out_of_range_symbols_timeframes_and_profiles():
         {**base, "timeframes": ["روزانه"]},
         {**base, "timeframes": ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه"]},
         {**base, "timeframes": ["۲ ساعت"]},
+        {**base, "timeframes": ["۴ ساعت"]},
         {**base, "analysis_risk_profile": "high_leverage"},
         {**base, "direction": "buy"},
     ]
