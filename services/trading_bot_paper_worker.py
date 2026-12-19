@@ -275,7 +275,7 @@ def process_nobitex_quote_exits(
     stats = {
         "sessions_seen": 0, "positions_seen": 0, "fills": 0,
         "closed_positions": 0, "partial_stops": 0, "partial_take_profits": 0,
-        "stale_quotes": 0, "ambiguous": 0, "blocked_depth": 0, "stop_latches": 0,
+        "stale_quotes": 0, "stale_trades": 0, "ambiguous": 0, "blocked_depth": 0, "stop_latches": 0,
         "duplicates": 0, "errors": 0,
     }
     sessions = db.exec(
@@ -340,17 +340,39 @@ def process_nobitex_quote_exits(
                     continue
 
                 book_at = datetime.fromisoformat(str(raw["book_observed_at"]).replace("Z", "+00:00"))
-                trade_at = datetime.fromisoformat(str(raw["price_observed_at"]).replace("Z", "+00:00"))
-                if (
-                    book_at.tzinfo is None or book_at.utcoffset() is None
-                    or trade_at.tzinfo is None or trade_at.utcoffset() is None
-                ):
-                    raise PaperWorkerError("quote_timestamp_timezone_required")
+                if book_at.tzinfo is None or book_at.utcoffset() is None:
+                    raise PaperWorkerError("quote_book_timestamp_timezone_required")
                 book_at = book_at.astimezone(timezone.utc)
-                trade_at = trade_at.astimezone(timezone.utc)
-                if book_at > current or trade_at > current:
+                if book_at > current:
                     stats["stale_quotes"] += 1
                     continue
+
+                # Last trade is optional evidence for SL, not a prerequisite for
+                # TP. A fresh executable book can still settle a reached target.
+                trade_price = None
+                trade_at = None
+                trade_is_fresh = raw.get("trade_is_fresh") is True
+                trade_at_raw = raw.get("price_observed_at")
+                if trade_at_raw:
+                    try:
+                        parsed_trade_at = datetime.fromisoformat(str(trade_at_raw).replace("Z", "+00:00"))
+                        if parsed_trade_at.tzinfo is not None and parsed_trade_at.utcoffset() is not None:
+                            trade_at = parsed_trade_at.astimezone(timezone.utc)
+                    except (TypeError, ValueError, OverflowError):
+                        trade_at = None
+                if trade_is_fresh and trade_at is not None and trade_at <= current:
+                    try:
+                        parsed_trade_price = Decimal(str(raw.get("price")))
+                        if parsed_trade_price.is_finite() and parsed_trade_price > 0:
+                            trade_price = parsed_trade_price
+                        else:
+                            trade_is_fresh = False
+                    except (InvalidOperation, TypeError, ValueError):
+                        trade_is_fresh = False
+                else:
+                    trade_is_fresh = False
+                if not trade_is_fresh:
+                    stats["stale_trades"] += 1
 
                 snapshot = build_paper_orderbook_snapshot(
                     row.symbol,
@@ -383,9 +405,12 @@ def process_nobitex_quote_exits(
                     raise PaperWorkerError("position_opened_at_timezone_required")
                 opened_at = row.opened_at.astimezone(timezone.utc)
                 # Never evaluate a quote or trade that predates this position.
-                if book_at <= opened_at or trade_at < opened_at:
+                if book_at <= opened_at:
                     stats["stale_quotes"] += 1
                     continue
+                if trade_is_fresh and trade_at is not None and trade_at < opened_at:
+                    trade_is_fresh = False
+                    trade_price = None
                 quote_watermark_raw = state.get("last_quote_exit_at")
                 if quote_watermark_raw is not None:
                     if not isinstance(quote_watermark_raw, str):
@@ -462,7 +487,7 @@ def process_nobitex_quote_exits(
                     take_profits=restored.take_profits,
                     executed_take_profits=restored.executed_take_profits,
                     take_profit_filled_quantities=restored.take_profit_filled_quantities,
-                    last_trade_price=raw["price"],
+                    last_trade_price=trade_price,
                     stop_already_triggered=restored.stop_triggered,
                     quantity_step=quantity_step,
                     min_notional=min_notional,

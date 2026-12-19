@@ -481,19 +481,37 @@ def get_nobitex_execution_snapshot(
             or float(asks[0]["price"]) != best_ask
         ):
             return None
+        # Trade evidence is independent from the executable order book.
+        # A quiet market may have no recent trade while the book keeps updating;
+        # that must not suppress a valid TP decision. SL remains disabled unless
+        # a fresh exchange-timestamped trade is available (or the stop was latched).
         trade_at_raw = snapshot.get("price_observed_at")
-        if not trade_at_raw or snapshot.get("price_timestamp_source") != "exchange_trade_time":
-            return None
-        trade_at = datetime.fromisoformat(str(trade_at_raw).replace("Z", "+00:00"))
-        if trade_at.tzinfo is None or trade_at.utcoffset() is None:
-            return None
-        trade_age = (current - trade_at.astimezone(timezone.utc)).total_seconds()
-        if trade_age < 0 or trade_age > max_trade_age_seconds:
-            return None
+        trade_age = None
+        trade_is_fresh = False
+        trade_stale_reason = "trade_timestamp_missing"
+        if trade_at_raw and snapshot.get("price_timestamp_source") == "exchange_trade_time":
+            try:
+                trade_at = datetime.fromisoformat(str(trade_at_raw).replace("Z", "+00:00"))
+                if trade_at.tzinfo is not None and trade_at.utcoffset() is not None:
+                    trade_age = (current - trade_at.astimezone(timezone.utc)).total_seconds()
+                    trade_is_fresh = 0 <= trade_age <= max_trade_age_seconds
+                    trade_stale_reason = (
+                        None if trade_is_fresh
+                        else "trade_timestamp_in_future" if trade_age < 0
+                        else "trade_too_old"
+                    )
+                else:
+                    trade_stale_reason = "trade_timestamp_timezone_missing"
+            except (TypeError, ValueError, OverflowError):
+                trade_stale_reason = "trade_timestamp_invalid"
+        elif trade_at_raw:
+            trade_stale_reason = "trade_timestamp_source_untrusted"
         return {
             **snapshot,
             "book_age_seconds": book_age,
             "trade_age_seconds": trade_age,
+            "trade_is_fresh": trade_is_fresh,
+            "trade_stale_reason": trade_stale_reason,
         }
     except (KeyError, TypeError, ValueError, OverflowError):
         return None

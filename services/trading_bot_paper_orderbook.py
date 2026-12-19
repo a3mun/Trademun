@@ -281,7 +281,7 @@ def evaluate_nobitex_quote_exit(
     take_profits: Iterable[tuple[Any, Any]],
     executed_take_profits: Iterable[int] = (),
     take_profit_filled_quantities: Iterable[Any] = (),
-    last_trade_price: Any,
+    last_trade_price: Any | None = None,
     stop_already_triggered: bool = False,
     quantity_step: Any | None = None,
     min_notional: Any | None = None,
@@ -301,7 +301,10 @@ def evaluate_nobitex_quote_exit(
     if remaining > original:
         raise PaperOrderBookError("remaining_quantity_exceeds_original")
     stop = _decimal(stop_loss, "stop_loss", positive=True)
-    trade = _decimal(last_trade_price, "last_trade_price", positive=True)
+    trade = (
+        _decimal(last_trade_price, "last_trade_price", positive=True)
+        if last_trade_price is not None else None
+    )
     minimum = _decimal(min_notional, "min_notional", positive=True) if min_notional is not None else None
     targets = tuple(
         (_decimal(price, "take_profit_price", positive=True),
@@ -320,7 +323,9 @@ def evaluate_nobitex_quote_exit(
     if any(value < ZERO or value > original for value in filled):
         raise PaperOrderBookError("invalid_take_profit_fill_ledger")
 
-    stop_hit = stop_already_triggered or (trade <= stop if direction == "long" else trade >= stop)
+    stop_hit = stop_already_triggered or (
+        trade is not None and (trade <= stop if direction == "long" else trade >= stop)
+    )
     exit_side = "sell" if direction == "long" else "buy"
     executable_best = snapshot.best_bid if direction == "long" else snapshot.best_ask
     target_hit = any(

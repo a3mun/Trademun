@@ -889,3 +889,70 @@ def test_quote_worker_latches_stop_when_partial_fill_is_below_margin_minimum(
     assert row.status == "open"
     assert state["stop_triggered"] is True
     assert Decimal(state["remaining_quantity"]) == Decimal("0.001")
+
+
+def test_quote_worker_executes_take_profit_with_fresh_book_and_stale_trade(
+    paper_worker_db, monkeypatch,
+):
+    import json
+    _, position_id = _seed_open_position(paper_worker_db)
+    now = datetime(2026, 12, 19, 10, 0, 5, tzinfo=timezone.utc)
+    payload = _quote_payload(
+        bids=[{"price": "111", "quantity": "2"}],
+        asks=[{"price": "112", "quantity": "2"}],
+        trade_price="100",
+        book_at=now - timedelta(milliseconds=200),
+        trade_at=now - timedelta(seconds=30),
+    )
+    payload["trade_is_fresh"] = False
+    payload["trade_stale_reason"] = "trade_too_old"
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    state = json.loads(row.state_json)
+    fills = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+            TradingBotPaperFill.reason == "take_profit",
+        )
+    ).all()
+
+    assert stats["stale_quotes"] == 0
+    assert stats["stale_trades"] == 1
+    assert stats["fills"] == 1
+    assert len(fills) == 1
+    assert row.status == "open"
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.5")
+
+
+def test_quote_worker_does_not_trigger_stop_loss_from_stale_trade(
+    paper_worker_db, monkeypatch,
+):
+    import json
+    _, position_id = _seed_open_position(paper_worker_db)
+    now = datetime(2026, 12, 19, 10, 0, 5, tzinfo=timezone.utc)
+    payload = _quote_payload(
+        bids=[{"price": "89", "quantity": "2"}],
+        asks=[{"price": "90", "quantity": "2"}],
+        trade_price="89",
+        book_at=now - timedelta(milliseconds=200),
+        trade_at=now - timedelta(seconds=30),
+    )
+    payload["trade_is_fresh"] = False
+    payload["trade_stale_reason"] = "trade_too_old"
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    state = json.loads(row.state_json)
+    assert stats["stale_trades"] == 1
+    assert stats["fills"] == 0
+    assert row.status == "open"
+    assert state.get("stop_triggered") is not True
