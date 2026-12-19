@@ -1059,6 +1059,62 @@ def test_cost_ledger_summary_covers_events_older_than_returned_page(monkeypatch)
     engine.dispose()
 
 
+def test_paper_cost_ledger_api_uses_stable_tenant_scoped_cursor(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from services.trading_bot_paper_cost_ledger import append_paper_cost_event
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="100")
+    base = datetime(2026, 12, 12, 12, tzinfo=timezone.utc)
+
+    for index in range(3):
+        append_paper_cost_event(
+            db,
+            user_id=user.id,
+            session_id=paper.id,
+            idempotency_key=f"cost-page-{index}",
+            event_kind="evidence_snapshot",
+            cost_type="renewal_fee",
+            source="nobitex_read_api",
+            evidence={"index": index},
+            observed_at=base + timedelta(minutes=index),
+        )
+
+    first = client.get(
+        "/trading-bot/paper/cost-events",
+        params={"session_id": paper.id, "limit": 2},
+    )
+    assert first.status_code == 200
+    first_payload = first.json()
+    assert [row["evidence"]["index"] for row in first_payload["events"]] == [2, 1]
+    assert first_payload["has_more"] is True
+    assert first_payload["next_before_id"] == first_payload["events"][-1]["id"]
+
+    second = client.get(
+        "/trading-bot/paper/cost-events",
+        params={
+            "session_id": paper.id,
+            "limit": 2,
+            "before_id": first_payload["next_before_id"],
+        },
+    )
+    assert second.status_code == 200
+    second_payload = second.json()
+    assert [row["evidence"]["index"] for row in second_payload["events"]] == [0]
+    assert second_payload["has_more"] is False
+    assert second_payload["next_before_id"] is None
+
+    invalid_cursor = client.get(
+        "/trading-bot/paper/cost-events",
+        params={"session_id": paper.id, "before_id": 0},
+    )
+    assert invalid_cursor.status_code == 422
+    db.close()
+    engine.dispose()
+
+
 def test_user_can_enable_and_disable_observation_only_background_scans(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
