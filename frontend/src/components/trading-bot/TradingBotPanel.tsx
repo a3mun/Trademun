@@ -3623,7 +3623,7 @@ export function TradingBotPanel() {
   </Button>
   <Button type="button" variant="outline" onClick={discardAllBotSettings} disabled={settingsSaving || !settingsDirty} className="h-10 border-white/10 px-4 text-xs text-slate-200">انصراف از تغییرات</Button>
 </div>
-<section data-bot-section="preferences" data-bot-settings="true" className="lg:col-span-2 mt-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101d2a]">
+<section data-bot-section="preferences" data-bot-settings="true" className="order-2 lg:col-span-2 mt-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101d2a]">
           <div className="border-b border-white/[0.06] p-4">
             <h3 className="text-sm font-bold text-white">موتور تحلیل و انتخاب نمادها</h3>
             <p className="mt-1 text-[11px] leading-5 text-slate-400">نمادها، تایم‌فریم‌ها و جهت‌های مجاز برای بررسی فرصت‌ها.</p>
@@ -3632,7 +3632,7 @@ export function TradingBotPanel() {
         </section>
       </div>
 
-      <div data-bot-section="paper-engine" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+      <div data-bot-section="paper-engine" className="order-1 rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
         <div data-bot-section="paper-engine-heading" className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 id="bot-paper" className="text-sm font-bold text-white">حساب دمو</h3>
