@@ -795,6 +795,17 @@ function analysisReasonLabel(reason: string): string {
 }
 
 
+const BOT_TIMEFRAME_LABELS: Record<string, string> = {
+  "۵ دقیقه": "5m",
+  "۱۵ دقیقه": "15m",
+  "۳۰ دقیقه": "30m",
+  "۱ ساعت": "1h",
+};
+
+function formatBotTimeframe(value?: string | null): string {
+  return value ? BOT_TIMEFRAME_LABELS[value] || value : "—";
+}
+
 function historicalMatchLabel(level: string): string {
   const labels: Record<string, string> = {
     exact: "تطبیق دقیق نماد، تایم‌فریم، اطمینان، جهت و رژیم",
@@ -3214,10 +3225,10 @@ export function TradingBotPanel() {
           <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
             <p className="text-xs font-bold text-slate-200">تایم‌فریم تحلیل</p>
             <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-              {["۵ دقیقه","۱۵ دقیقه","۳۰ دقیقه","۱ ساعت"].map(tf => {
+              {([{value:"۵ دقیقه",label:"5m"},{value:"۱۵ دقیقه",label:"15m"},{value:"۳۰ دقیقه",label:"30m"},{value:"۱ ساعت",label:"1h"}] as const).map(({value:tf,label}) => {
                 const selected = mainSettingsDraft.timeframes.includes(tf);
                 const limitReached = mainSettingsDraft.timeframes.length >= 3 && !selected;
-                return <button key={tf} type="button" aria-pressed={selected} disabled={limitReached} onClick={() => setMainSettingsDraft(v => v ? ({...v,timeframes:selected ? v.timeframes.filter(x=>x!==tf) : v.timeframes.length < 3 ? [...v.timeframes,tf] : v.timeframes}) : v)} className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${selected ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}>{tf}</button>;
+                return <button key={tf} type="button" aria-pressed={selected} disabled={limitReached} onClick={() => setMainSettingsDraft(v => v ? ({...v,timeframes:selected ? v.timeframes.filter(x=>x!==tf) : v.timeframes.length < 3 ? [...v.timeframes,tf] : v.timeframes}) : v)} className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${selected ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}>{label}</button>;
               })}
             </div>
             <p className="mt-2 text-[10px] text-slate-400">فقط بازه‌های پشتیبانی‌شده موتور تریدمون · 1m و 1d موقتاً قفل · حداکثر 3 بازه · انتخاب فعلی: <bdi dir="ltr" className="font-mono text-[#e2c17e]">{mainSettingsDraft.timeframes.length}/3</bdi></p>
@@ -4003,7 +4014,7 @@ export function TradingBotPanel() {
                           {dashboardOpenPaperPositions.map((item) => (
                             <tr key={item.id} className="border-t border-white/[0.05] text-slate-200 hover:bg-white/[0.025]">
                               <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
-                              <td className="whitespace-nowrap px-3 py-3 font-mono">{item.timeframe || "—"}</td>
+                              <td className="whitespace-nowrap px-3 py-3 font-mono">{formatBotTimeframe(item.timeframe)}</td>
                               <td className="whitespace-nowrap px-3 py-3">{item.side === "long" ? "خرید" : "فروش"}</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entry_price ? displayAmount(item.entry_price, 6) : "—"}</td>
                               <td className="whitespace-nowrap px-2 py-2 font-mono" dir="ltr"><span className="block">{item.live_mark_price ? displayAmount(item.live_mark_price, 6) : "داده تازه موجود نیست"}</span></td>
@@ -4340,7 +4351,7 @@ export function TradingBotPanel() {
                         <div key={`${item.ticker}-${item.timeframe}`} className="rounded-lg border border-emerald-500/10 bg-emerald-500/[0.03] p-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-mono text-xs font-bold text-white" dir="ltr">{item.market_symbol || item.ticker}</span>
-                            <span className="flex items-center gap-2 text-xs text-slate-400"><span>{item.timeframe}</span><span className={item.direction === "long" ? "rounded-md bg-emerald-500/10 px-2 py-0.5 font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-0.5 font-bold text-rose-300"}>{item.direction === "long" ? "خرید" : "فروش"}</span></span>
+                            <span className="flex items-center gap-2 text-xs text-slate-400"><span>{formatBotTimeframe(item.timeframe)}</span><span className={item.direction === "long" ? "rounded-md bg-emerald-500/10 px-2 py-0.5 font-bold text-emerald-300" : "rounded-md bg-rose-500/10 px-2 py-0.5 font-bold text-rose-300"}>{item.direction === "long" ? "خرید" : "فروش"}</span></span>
                             <span title="امتیاز رتبه‌بندی تاریخی از 100 است؛ احتمال موفقیت یا درصد اطمینان سیگنال نیست." className="cursor-help text-xs text-emerald-300">امتیاز رتبه‌بندی: {item.screening_score ?? "—"} از 100</span>
                           </div>
                           {item.market_side_enabled === false && <p className="mt-2 w-full rounded-md border border-amber-400/15 bg-amber-400/[0.04] px-2 py-1.5 text-right text-[11px] leading-5 text-amber-200">سیگنال پیدا شده است، اما سمت {item.direction === "long" ? "خرید" : "فروش"} این بازار در نوبیتکس غیرفعال است؛ موقعیت نمایش داده می‌شود ولی ثبت آن ممکن نیست.</p>}
