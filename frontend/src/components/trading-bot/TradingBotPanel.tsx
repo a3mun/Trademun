@@ -979,7 +979,6 @@ export function TradingBotPanel() {
   const [paperPositionsLoading, setPaperPositionsLoading] = useState(false);
   const paperPositionsRequestInFlight = useRef(false);
   const paperEventsRequestInFlight = useRef(false);
-  const paperCostEventsRequestInFlight = useRef(false);
   const paperReportRequestInFlight = useRef(false);
   const [paperExecutionCosts, setPaperExecutionCosts] = useState<PaperExecutionCosts | null>(null);
   const [paperExecutionCostDraft, setPaperExecutionCostDraft] = useState<PaperExecutionCostDraft>({ fee_pct: "0.13", exit_slippage_pct: "0.05" });
@@ -1070,6 +1069,18 @@ export function TradingBotPanel() {
   );
   const paperSessionId = paperSession?.id ?? null;
   const paperSessionActive = paperSession?.status === "active";
+  const paperCostEventsSessionRef = useRef<number | null>(paperSessionId);
+  const paperCostEventsRequestInFlight = useRef<number | null>(null);
+
+  useEffect(() => {
+    paperCostEventsSessionRef.current = paperSessionId;
+    paperCostEventsRequestInFlight.current = null;
+    setPaperCostEvents([]);
+    setPaperCostEventsLoading(false);
+    setPaperCostHasMore(false);
+    setPaperCostNextBeforeId(null);
+    setPaperCostSummary(null);
+  }, [paperSessionId]);
 
 
   const loadMainSettings = useCallback(async () => {
@@ -1950,30 +1961,39 @@ export function TradingBotPanel() {
   }, [token, authHeaders, paperSessionId]);
 
   const loadPaperCostEvents = useCallback(async (append = false) => {
-    if (!token || !paperSessionId || paperCostEventsRequestInFlight.current) return;
+    const requestedSessionId = paperSessionId;
+    if (!token || !requestedSessionId || paperCostEventsRequestInFlight.current === requestedSessionId) return;
     if (append && paperCostNextBeforeId === null) return;
-    paperCostEventsRequestInFlight.current = true;
+    paperCostEventsRequestInFlight.current = requestedSessionId;
     setPaperCostEventsLoading(true);
     try {
       const cursor = append ? `&before_id=${paperCostNextBeforeId}` : "";
-      const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSessionId}&limit=50${cursor}`, {
+      const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${requestedSessionId}&limit=50${cursor}`, {
         headers: authHeaders,
         cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
+      if (paperCostEventsSessionRef.current !== requestedSessionId) return;
       const nextEvents = Array.isArray(payload.events) ? payload.events as PaperCostLedgerEvent[] : [];
-      setPaperCostEvents((current) => append
-        ? [...current, ...nextEvents.filter((item) => !current.some((existing) => existing.id === item.id))]
-        : nextEvents);
+      setPaperCostEvents((current) => {
+        const merged = new Map<number, PaperCostLedgerEvent>();
+        for (const item of current) merged.set(item.id, item);
+        for (const item of nextEvents) merged.set(item.id, item);
+        return [...merged.values()].sort((left, right) => right.id - left.id);
+      });
       setPaperCostHasMore(payload.has_more === true);
       setPaperCostNextBeforeId(typeof payload.next_before_id === "number" ? payload.next_before_id : null);
       setPaperCostSummary(payload.summary && typeof payload.summary === "object" ? payload.summary as PaperCostLedgerSummary : null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت دفتر مالی دمو انجام نشد.");
+      if (paperCostEventsSessionRef.current === requestedSessionId) {
+        setError(err instanceof Error ? err.message : "دریافت دفتر مالی دمو انجام نشد.");
+      }
     } finally {
-      paperCostEventsRequestInFlight.current = false;
-      setPaperCostEventsLoading(false);
+      if (paperCostEventsRequestInFlight.current === requestedSessionId) {
+        paperCostEventsRequestInFlight.current = null;
+        if (paperCostEventsSessionRef.current === requestedSessionId) setPaperCostEventsLoading(false);
+      }
     }
   }, [token, authHeaders, paperSessionId, paperCostNextBeforeId]);
 
