@@ -1460,7 +1460,7 @@ def update_paper_account_mode(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    """Select the visible paper/main workspace and stop paper auto-entry when main is selected."""
+    """Pause new demo scanning/entries in main mode; open demo positions remain managed by exit workers."""
     rate_limit_for(request, "trading_bot_account_mode_ip", limit=20, window_sec=3600)
     rate_limit(f"trading_bot_account_mode_user:{user.id}", limit=10, window_sec=3600)
     row = session.exec(
