@@ -1073,7 +1073,10 @@ export function TradingBotPanel() {
   const paperCostEventsRef = useRef<PaperCostLedgerEvent[]>([]);
   const paperCostEventsRequestInFlight = useRef<number | null>(null);
 
-  useEffect(() => {
+  // Reset session-scoped ledger state during the render that observes a new
+  // session. This avoids an effect-triggered cascading render and prevents
+  // stale requests from the previous session from updating the new one.
+  if (paperCostEventsSessionRef.current !== paperSessionId) {
     paperCostEventsSessionRef.current = paperSessionId;
     paperCostEventsRef.current = [];
     paperCostEventsRequestInFlight.current = null;
@@ -1082,7 +1085,7 @@ export function TradingBotPanel() {
     setPaperCostHasMore(false);
     setPaperCostNextBeforeId(null);
     setPaperCostSummary(null);
-  }, [paperSessionId]);
+  }
 
 
   const loadMainSettings = useCallback(async () => {
