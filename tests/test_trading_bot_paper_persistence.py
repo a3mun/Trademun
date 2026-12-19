@@ -325,6 +325,8 @@ def test_existing_position_cannot_be_reassigned_to_another_symbol(paper_db):
 
 
 def test_position_margin_and_leverage_metadata_survive_restart(paper_db):
+    import json
+
     paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
     original, entry_fill, update = make_update()
     created = persist_paper_update(
@@ -333,6 +335,12 @@ def test_position_margin_and_leverage_metadata_survive_restart(paper_db):
         event_key="risk-metadata",
         candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
     )
+    row = paper_db.get(TradingBotPaperPosition, created["position_id"])
+    legacy_state = json.loads(row.state_json)
+    legacy_state.pop("take_profit_filled_quantities", None)
+    row.state_json = json.dumps(legacy_state)
+    paper_db.add(row)
+    paper_db.commit()
     restored = load_user_paper_position(
         paper_db, user_id=101, session_id=paper_session.id,
         position_id=created["position_id"],
@@ -342,6 +350,9 @@ def test_position_margin_and_leverage_metadata_survive_restart(paper_db):
     assert restored.initial_margin_usdt == Decimal("25")
     assert restored.leverage == Decimal("3")
     assert restored.risk_profile == "conservative"
+    assert restored.take_profit_filled_quantities == tuple(
+        Decimal("0") for _ in restored.take_profits
+    )
 
 
 def test_paper_execution_events_capture_entry_fills_and_net_accounting(paper_db):
