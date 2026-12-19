@@ -23,10 +23,10 @@ type Preferences = {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 const TIMEFRAMES = [
-    { value: "۵ دقیقه", label: "5 دقیقه" },
-  { value: "۱۵ دقیقه", label: "15 دقیقه" },
-  { value: "۳۰ دقیقه", label: "30 دقیقه" },
-  { value: "۱ ساعت", label: "1 ساعت" },
+    { value: "۵ دقیقه", label: "5m" },
+  { value: "۱۵ دقیقه", label: "15m" },
+  { value: "۳۰ دقیقه", label: "30m" },
+  { value: "۱ ساعت", label: "1h" },
   ];
 
 type Props = {
