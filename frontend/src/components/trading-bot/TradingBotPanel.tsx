@@ -4567,6 +4567,7 @@ export function TradingBotPanel() {
         </section>
 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d6ad60]/20 bg-[#142232] p-3">
               <div><p className="text-xs font-bold text-white">ذخیره تنظیمات</p><p className="mt-1 text-[10px] text-slate-400">تغییرات ریسک، هزینه و پایش را یک‌جا ذخیره کنید.</p></div>
+            </div>
 
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-xs leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">نکته مهم درباره امنیت حساب</p>
