@@ -1582,6 +1582,72 @@ def test_live_paper_pnl_uses_executable_side_of_websocket_orderbook(
     engine.dispose()
 
 
+def test_paper_report_withholds_drawdown_when_open_position_predates_period(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    paper.current_equity = "1012.227"
+    db.add(paper)
+    now = datetime.now(timezone.utc)
+    closed = TradingBotPaperPosition(
+        user_id=user.id, session_id=paper.id, symbol="BTCUSDT",
+        timeframe="15m", side="long", status="closed",
+        state_json=json.dumps({
+            "quantity": "1", "remaining_quantity": "0", "renewal_fees": "0",
+        }),
+        realized_pnl="9.727", opened_at=now, closed_at=now,
+    )
+    old_open = TradingBotPaperPosition(
+        user_id=user.id, session_id=paper.id, symbol="ETHUSDT",
+        timeframe="15m", side="long", status="open",
+        state_json=json.dumps({
+            "quantity": "1", "remaining_quantity": "1", "renewal_fees": "0",
+        }),
+        realized_pnl="0", unrealized_pnl="2.5", net_equity_pnl="2.5",
+        opened_at=now - timedelta(days=31),
+    )
+    db.add(closed)
+    db.add(old_open)
+    db.commit()
+    db.refresh(closed)
+    db.refresh(old_open)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=closed.id,
+            event_key="closed-entry", reason="entry", price="100",
+            quantity="1", fee="0.13", slippage="0", created_at=now,
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=closed.id,
+            event_key="closed-exit", reason="take_profit", price="110",
+            quantity="1", fee="0.143", slippage="0", created_at=now,
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=old_open.id,
+            event_key="old-entry", reason="entry", price="100",
+            quantity="1", fee="0.13", slippage="0",
+            created_at=now - timedelta(days=31),
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/report",
+        params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    report = response.json()["report"]
+    assert report["auditable_closed_trades"] == 1
+    assert report["net_closed_pnl"] == "9.727"
+    assert report["open_fill_data_complete"] is True
+    assert report["drawdown_available"] is False
+    assert report["max_drawdown_pct"] is None
+    db.close()
+    engine.dispose()
+
+
 def test_paper_report_keeps_unrealized_pnl_separate_from_open_equity_contribution(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
