@@ -2580,7 +2580,7 @@ export function TradingBotPanel() {
 
       {activeAccountMode === "paper" && closedReferenceMarkets.length > 0 && (
         <div role="status" aria-live="polite" className="rounded-md border border-amber-400/15 bg-amber-400/[0.04] px-2.5 py-1.5 text-[10px] leading-4 text-amber-100">
-          تترگلد (XAUT) {referenceClosureLabel} است؛ ورود جدید متوقف شد.
+          XAUT بسته است · ورود جدید متوقف شد ({referenceClosureLabel}).
         </div>
       )}
 
