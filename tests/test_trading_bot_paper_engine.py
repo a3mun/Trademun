@@ -526,11 +526,11 @@ def test_quote_stop_can_persist_partial_depth_fill_without_double_slippage():
 @pytest.mark.parametrize(
     ("kwargs", "error"),
     [
-        ({"reason": "take_profit", "target_index": 0, "fill_quantity": ".4"}, "incomplete_quote_take_profit_fill"),
+        ({"reason": "take_profit", "target_index": 0, "fill_quantity": ".6"}, "quote_take_profit_fill_exceeds_remaining_target"),
         ({"reason": "take_profit", "target_index": 8, "fill_quantity": ".5"}, "invalid_quote_take_profit_index"),
     ],
 )
-def test_quote_take_profit_rejects_unverifiable_fill_size_or_target(kwargs, error):
+def test_quote_take_profit_rejects_overfill_or_invalid_target(kwargs, error):
     opened = position("long")
     args = {
         "fill_price": "106", "fill_quantity": ".5",
