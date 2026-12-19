@@ -13,13 +13,14 @@ from typing import Any
 
 from sqlmodel import Session, select
 
+from api.config import settings
 from api.models import TradingBotPaperEvent, TradingBotPaperPosition, TradingBotPaperSession, User
 from services.trading_bot_paper_entry import (
     PaperEntryError,
     create_confirmed_paper_entry,
 )
 from services.trading_bot_opportunity_selector import rank_opportunity_candidates
-from services.trading_bot_signal_analytics import load_recent_verified_signal_report
+from services.trading_bot_signal_benchmark import load_opportunity_signal_report
 from services.trading_bot_signal_provider import analyze_bot_symbol
 from services.subscription_service import get_current_bot_subscription
 from services.trading_bot_opportunity_preferences import (
@@ -355,14 +356,19 @@ def process_paper_auto_entries(
         analysis_errors_by_profile[profile] = shared_payload.get("analysis_errors", [])
         stats["errors"] += len(analysis_errors_by_profile[profile])
     try:
-        evidence = load_recent_verified_signal_report(
-            db, sample_size=500, min_group_samples=20
+        evidence, benchmark_source = load_opportunity_signal_report(
+            db,
+            remote_url=settings.TRADING_BOT_BENCHMARK_URL,
+            api_key=settings.TRADING_BOT_BENCHMARK_API_KEY or settings.ADMIN_API_KEY,
         )
     except Exception as exc:
         logger.error("[PaperAutoEntry] historical evidence unavailable error=%s", type(exc).__name__)
         stats["errors"] += len(enabled_sessions)
         return stats
 
+    report_meta = evidence.get("meta", {}) if isinstance(evidence, dict) else {}
+    historical_sample_size = int(report_meta.get("sample_size") or 0)
+    historical_requested_sample_size = int(report_meta.get("requested_sample_size") or 500)
     ranked_by_profile: dict[str, list[dict[str, Any]]] = {}
     for profile, candidates in candidates_by_profile.items():
         ranked = rank_opportunity_candidates(
@@ -568,6 +574,9 @@ def process_paper_auto_entries(
                         "filter_counts": filter_counts,
                         "analysis_error_count": len(analysis_errors),
                         "analysis_errors": analysis_errors[:5],
+                        "historical_benchmark_source": benchmark_source,
+                        "historical_sample_size": historical_sample_size,
+                        "historical_requested_sample_size": historical_requested_sample_size,
                         "created": session_created,
                         "duplicate": session_duplicate,
                         "error_code": error_code,
