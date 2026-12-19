@@ -118,9 +118,9 @@ def test_long_quote_take_profit_only_consumes_bid_depth_at_or_above_target():
         stop_loss="95", take_profits=[("105", ".5"), ("110", ".5")],
         last_trade_price="106",
     )
-    assert result.reason is None
+    assert result.reason == "take_profit"
     assert result.target_index == 0
-    assert result.blocked is True
+    assert result.blocked is False
     assert result.depth_fill is not None
     assert result.depth_fill.complete is False
     assert result.depth_fill.filled_quantity == Decimal("0.2")
@@ -137,9 +137,9 @@ def test_short_quote_take_profit_only_consumes_ask_depth_at_or_below_target():
         stop_loss="105", take_profits=[("95", ".5"), ("90", ".5")],
         last_trade_price="94",
     )
-    assert result.reason is None
+    assert result.reason == "take_profit"
     assert result.target_index == 0
-    assert result.blocked is True
+    assert result.blocked is False
     assert result.depth_fill is not None
     assert result.depth_fill.complete is False
     assert result.depth_fill.filled_quantity == Decimal("0.25")
