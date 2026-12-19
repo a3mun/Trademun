@@ -3623,13 +3623,7 @@ export function TradingBotPanel() {
   </Button>
   <Button type="button" variant="outline" onClick={discardAllBotSettings} disabled={settingsSaving || !settingsDirty} className="h-10 border-white/10 px-4 text-xs text-slate-200">انصراف از تغییرات</Button>
 </div>
-<section data-bot-section="preferences" data-bot-settings="true" className="order-2 lg:col-span-2 mt-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101d2a]">
-          <div className="border-b border-white/[0.06] p-4">
-            <h3 className="text-sm font-bold text-white">موتور تحلیل و انتخاب نمادها</h3>
-            <p className="mt-1 text-[11px] leading-5 text-slate-400">نمادها، تایم‌فریم‌ها و جهت‌های مجاز برای بررسی فرصت‌ها.</p>
-          </div>
-          <div className="p-3"><NobitexOpportunityPreferences sessionId={paperSession?.status === "active" ? paperSession.id : null} onRegisterSave={registerOpportunitySave} /></div>
-        </section>
+
       </div>
 
       <div data-bot-section="paper-engine" className="order-1 rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
@@ -3890,8 +3884,7 @@ export function TradingBotPanel() {
                 </div>
               </section>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d6ad60]/20 bg-[#142232] p-3">
-              <div><p className="text-xs font-bold text-white">ذخیره تنظیمات</p><p className="mt-1 text-[10px] text-slate-400">تغییرات ریسک، هزینه و پایش را یک‌جا ذخیره کنید.</p></div>
+            
               <div className="flex gap-2"><Button type="button" onClick={() => void saveAllBotSettings()} disabled={settingsSaving || paperRiskSaving || paperExecutionCostSaving || !settingsDirty || !paperSession || paperSession.status !== "active" || (opportunitySave !== null && !opportunitySave.valid) || (paperRiskDraft.risk_profile === "high_leverage" && !paperRiskDraft.risk_acknowledged) || normalizeRatePercent(paperExecutionCostDraft.fee_pct, 10) === null || normalizeRatePercent(paperExecutionCostDraft.exit_slippage_pct, 5) === null} className="h-10 bg-[#d6ad60] px-5 text-xs font-bold text-[#111720] hover:bg-[#e2c17e]">{settingsSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} ذخیره همه تنظیمات</Button><Button type="button" variant="outline" onClick={discardAllBotSettings} disabled={settingsSaving || !settingsDirty} className="h-10 border-white/10 px-4 text-xs text-slate-200">انصراف</Button></div>
             </div>
             <div data-bot-section="paper-positions" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3 sm:p-4">
@@ -4565,6 +4558,16 @@ export function TradingBotPanel() {
           </div>
         )}
       </div>
+
+<section data-bot-section="preferences" data-bot-settings="true" className="lg:col-span-2 mt-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101d2a]">
+          <div className="border-b border-white/[0.06] p-4">
+            <h3 className="text-sm font-bold text-white">موتور تحلیل و انتخاب نمادها</h3>
+            <p className="mt-1 text-[11px] leading-5 text-slate-400">نمادها، تایم‌فریم‌ها و جهت‌های مجاز برای بررسی فرصت‌ها.</p>
+          </div>
+          <div className="p-3"><NobitexOpportunityPreferences sessionId={paperSession?.status === "active" ? paperSession.id : null} onRegisterSave={registerOpportunitySave} /></div>
+        </section>
+<div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d6ad60]/20 bg-[#142232] p-3">
+              <div><p className="text-xs font-bold text-white">ذخیره تنظیمات</p><p className="mt-1 text-[10px] text-slate-400">تغییرات ریسک، هزینه و پایش را یک‌جا ذخیره کنید.</p></div>
 
       <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-xs leading-6 text-amber-100/80">
         <p className="font-bold text-amber-200">نکته مهم درباره امنیت حساب</p>
