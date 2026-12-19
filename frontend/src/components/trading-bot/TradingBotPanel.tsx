@@ -962,6 +962,8 @@ export function TradingBotPanel() {
   const paperEventSeen = useRef<{ sessionId: number | null; ids: Set<number> }>({ sessionId: null, ids: new Set() });
   const [paperCostEvents, setPaperCostEvents] = useState<PaperCostLedgerEvent[]>([]);
   const [paperCostEventsLoading, setPaperCostEventsLoading] = useState(false);
+  const [paperCostHasMore, setPaperCostHasMore] = useState(false);
+  const [paperCostNextBeforeId, setPaperCostNextBeforeId] = useState<number | null>(null);
   const [paperCostSummary, setPaperCostSummary] = useState<PaperCostLedgerSummary | null>(null);
   const [paperReport, setPaperReport] = useState<PaperReport | null>(null);
   const [paperOpportunities, setPaperOpportunities] = useState<PaperOpportunityResult | null>(null);
@@ -1946,18 +1948,25 @@ export function TradingBotPanel() {
     }
   }, [token, authHeaders, paperSessionId]);
 
-  const loadPaperCostEvents = useCallback(async () => {
+  const loadPaperCostEvents = useCallback(async (append = false) => {
     if (!token || !paperSessionId || paperCostEventsRequestInFlight.current) return;
+    if (append && paperCostNextBeforeId === null) return;
     paperCostEventsRequestInFlight.current = true;
     setPaperCostEventsLoading(true);
     try {
-      const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSessionId}&limit=50`, {
+      const cursor = append ? `&before_id=${paperCostNextBeforeId}` : "";
+      const response = await fetch(`${API_URL}/trading-bot/paper/cost-events?session_id=${paperSessionId}&limit=50${cursor}`, {
         headers: authHeaders,
         cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
-      setPaperCostEvents(Array.isArray(payload.events) ? payload.events as PaperCostLedgerEvent[] : []);
+      const nextEvents = Array.isArray(payload.events) ? payload.events as PaperCostLedgerEvent[] : [];
+      setPaperCostEvents((current) => append
+        ? [...current, ...nextEvents.filter((item) => !current.some((existing) => existing.id === item.id))]
+        : nextEvents);
+      setPaperCostHasMore(payload.has_more === true);
+      setPaperCostNextBeforeId(typeof payload.next_before_id === "number" ? payload.next_before_id : null);
       setPaperCostSummary(payload.summary && typeof payload.summary === "object" ? payload.summary as PaperCostLedgerSummary : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "دریافت دفتر مالی دمو انجام نشد.");
@@ -1965,7 +1974,7 @@ export function TradingBotPanel() {
       paperCostEventsRequestInFlight.current = false;
       setPaperCostEventsLoading(false);
     }
-  }, [token, authHeaders, paperSessionId]);
+  }, [token, authHeaders, paperSessionId, paperCostNextBeforeId]);
 
   const loadPaperReport = useCallback(async () => {
     if (!token || !paperSessionId || paperReportRequestInFlight.current) return;
@@ -4215,6 +4224,14 @@ export function TradingBotPanel() {
                       </div>
                     ))}
               </div>
+              {paperCostHasMore ? (
+                <div className="mt-2 flex justify-center">
+                  <Button type="button" variant="outline" size="sm" disabled={paperCostEventsLoading} onClick={() => void loadPaperCostEvents(true)} className="h-8 border-white/10 text-[11px] text-slate-300">
+                    {paperCostEventsLoading ? <Loader2 className="ml-1 h-3 w-3 animate-spin" /> : null}
+                    نمایش رویدادهای قدیمی‌تر
+                  </Button>
+                </div>
+              ) : null}
               <p className="mt-2 text-[11px] text-slate-600">این دفتر فقط خواندنی است. ثبت رویداد به‌تنهایی به معنی برداشت وجه یا تأیید نهایی صرافی نیست.</p>
             </div>
             <div data-bot-section="events" className="rounded-xl border border-white/[0.08] bg-[#182a3b] p-3">
