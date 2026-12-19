@@ -723,8 +723,8 @@ function errorText(detail: unknown): string {
     paper_auto_entry_active_manual_entry_blocked: "ورود خودکار فعال است؛ ابتدا آن را متوقف کنید تا ثبت دستی دوباره فعال شود.",
     paper_auto_entry_no_candidate: "در این چرخه فرصت واجد شرایطی پیدا نشد.",
     paper_bot_subscription_inactive: "اشتراک ربات فعال نیست؛ ورود خودکار متوقف شد.",
-    paper_position_worker_not_enabled: "سرویس مدیریت موقعیت‌های دمو در سرور فعال نیست.",
-    paper_auto_entry_worker_not_enabled: "سرویس ورود خودکار دمو در سرور فعال نیست.",
+    paper_position_worker_not_enabled: "مدیریت خودکار معاملات باز در سرور فعال نیست.",
+    paper_auto_entry_worker_not_enabled: "ورود خودکار به معاملات دمو در سرور فعال نیست.",
     
     paper_kill_switch_active: "ابتدا کلید توقف ورودهای جدید را بردارید.",
     paper_auto_entry_prerequisites_invalid: "تنظیمات ریسک، هزینه یا فهرست نمادهای مجاز کامل و معتبر نیست.",
@@ -1463,7 +1463,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       await loadPaperDailyRisk();
       setNotice(active
-        ? "تنظیم ورود خودکار دمو ذخیره شد؛ ثبت خودکار فقط در صورت فعال‌بودن هر دو سرویس مدیریت موقعیت و ورود خودکار در سرور انجام می‌شود. در غیر این صورت هیچ موقعیت خودکاری ثبت نخواهد شد؛ سفارش واقعی نیز ارسال نمی‌شود."
+        ? "تنظیم ورود خودکار دمو ذخیره شد؛ ثبت خودکار فقط در صورت فعال‌بودن هر دو مدیریت معاملات باز و ورود خودکار در سرور انجام می‌شود. در غیر این صورت هیچ موقعیت خودکاری ثبت نخواهد شد؛ سفارش واقعی نیز ارسال نمی‌شود."
         : "ورود خودکار دمو غیرفعال شد؛ مدیریت موقعیت‌های باز ادامه دارد.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تغییر وضعیت ورود خودکار انجام نشد.");
@@ -1475,7 +1475,7 @@ export function TradingBotPanel() {
   const stopPaperBotSafely = async (confirmed = false) => {
     if (!token || !paperSession || paperSession.status !== "active" || paperKillSwitchSaving || paperAutoEntrySaving) return;
     if (!confirmed) {
-      setConfirmation({ title: "توقف امن ورودهای ربات دمو", description: "ورود خودکار غیرفعال و کلید توقف ورودهای جدید فعال می‌شود. هیچ موقعیت تازه‌ای ثبت نخواهد شد؛ اما سرویس مدیریت موقعیت‌های باز روشن می‌ماند تا حد ضرر و خروج‌ها طبق قواعد ادامه پیدا کنند. این کار موقعیت‌های باز را نمی‌بندد و هیچ سفارش واقعی ارسال نمی‌کند.", confirmLabel: "توقف ورودهای جدید", onConfirm: async () => { setConfirmation(null); await stopPaperBotSafely(true); } });
+      setConfirmation({ title: "توقف امن ورودهای ربات دمو", description: "ورود خودکار غیرفعال و کلید توقف ورودهای جدید فعال می‌شود. هیچ موقعیت تازه‌ای ثبت نخواهد شد؛ اما مدیریت معاملات باز روشن می‌ماند تا حد ضرر و خروج‌ها طبق قواعد ادامه پیدا کنند. این کار موقعیت‌های باز را نمی‌بندد و هیچ سفارش واقعی ارسال نمی‌کند.", confirmLabel: "توقف ورودهای جدید", onConfirm: async () => { setConfirmation(null); await stopPaperBotSafely(true); } });
       return;
     }
     setPaperKillSwitchSaving(true);
@@ -2543,14 +2543,14 @@ export function TradingBotPanel() {
         {
           label: "معاملات بسته‌شده",
           value: paperReportLoading || !paperReport ? "—" : String(paperReport.closed_trades),
-          note: paperReport ? `30 روز اخیر · ${paperReport.wins} برد / ${paperReport.losses} باخت · ${paperReport.auditable_closed_trades} مورد قابل‌تطبیق` : "گزارش هنوز دریافت نشده است",
+          note: paperReport ? `30 روز اخیر · ${paperReport.wins} برد / ${paperReport.losses} باخت · ${paperReport.auditable_closed_trades} مورد قابل بررسی` : "گزارش هنوز دریافت نشده است",
           tone: "text-white",
           unit: "",
         },
         {
           label: "نرخ برد",
           value: paperReport?.win_rate_pct == null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪`,
-          note: "30 روز اخیر · فقط معاملات بسته‌شده قابل‌تطبیق",
+          note: "30 روز اخیر · فقط معاملات بسته‌شده قابل بررسی",
           tone: "text-emerald-300",
           unit: "",
         },
@@ -2708,8 +2708,8 @@ export function TradingBotPanel() {
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">حساب دمو</p><p className={`mt-1 text-xs font-bold ${paperSession?.status === "active" ? "text-emerald-300" : "text-amber-200"}`}>{!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف"}</p></div>
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
-                  <div title="این وضعیت پیکربندی سرویس مدیریت موقعیت در سرور را نشان می‌دهد، نه سلامت لحظه‌ای پردازش." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">سرویس مدیریت موقعیت</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
-                  <div title="این وضعیت پیکربندی سرویس ورود خودکار در سرور را نشان می‌دهد، نه سلامت لحظه‌ای پردازش." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">سرویس ورود خودکار</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
+                  <div title="این وضعیت پیکربندی مدیریت خودکار معاملات باز در سرور را نشان می‌دهد، نه سلامت لحظه‌ای پردازش." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">مدیریت خودکار معاملات باز</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
+                  <div title="این وضعیت پیکربندی ورود خودکار به معاملات در سرور را نشان می‌دهد، نه سلامت لحظه‌ای پردازش." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">ورود خودکار به معاملات</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
                   <div className="min-w-0"><p className="text-xs font-bold text-white">{paperDailyRisk?.paper_kill_switch_active ? "ورودهای جدید متوقف‌اند" : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است" : "ربات در حالت تأیید دستی است"}</p><p className="mt-1 text-[10px] leading-5 text-slate-400">توقف امن فقط ورودهای تازه را مسدود می‌کند؛ مدیریت حد ضرر و خروج موقعیت‌های باز ادامه دارد.</p></div>
@@ -3334,15 +3334,15 @@ export function TradingBotPanel() {
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">6. پیگیری سود و زیان</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">موقعیت‌ها و سود و زیان دمو شبیه‌سازی‌اند. برآورد خروج از دفتر سفارش تازه محاسبه می‌شود؛ در نبود داده معتبر نمایش داده نمی‌شود. کارمزد و لغزش تخمینی‌اند و هزینه تمدید لحاظ نمی‌شود. پس از بسته‌شدن، نتیجه با Fillها تطبیق داده می‌شود.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">موقعیت‌ها و سود و زیان دمو شبیه‌سازی‌اند. برآورد خروج از دفتر سفارش تازه محاسبه می‌شود؛ در نبود داده معتبر نمایش داده نمی‌شود. کارمزد و لغزش تخمینی‌اند و هزینه تمدید لحاظ نمی‌شود. پس از بسته‌شدن، نتیجه با ثبت معاملات تطبیق داده می‌شود.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">7. ورود خودکار</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">ورود خودکار به‌طور پیش‌فرض خاموش است. برای اجرا باید آن را جداگانه در حساب دمو فعال کنید و هر دو سرویس مدیریت موقعیت و ورود خودکار در سرور روشن باشند. صرفاً ذخیره گزینه بدون آماده‌بودن سرویس‌ها هیچ موقعیتی ثبت نمی‌کند. کلید خاموش‌کردن بالای تنظیمات، ورودهای جدید و ورود خودکار را متوقف می‌کند؛ مدیریت موقعیت‌های باز و اجرای حد ضرر و خروج ادامه می‌یابد. روشن‌کردن دوباره فقط ورود دستی را مجاز می‌کند و برای فعال‌سازی مجدد ورود خودکار باید آن را جداگانه انتخاب کنید. در حالت ورود خودکار، ثبت دستی تا زمان توقف ورود خودکار مسدود می‌شود و محدودیت‌های ریسک برقرار می‌مانند.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">ورود خودکار به‌طور پیش‌فرض خاموش است. برای اجرا باید آن را جداگانه در حساب دمو فعال کنید و هر دو مدیریت معاملات باز و ورود خودکار در سرور روشن باشند. صرفاً ذخیره گزینه بدون آماده‌بودن سرویس‌ها هیچ موقعیتی ثبت نمی‌کند. کلید خاموش‌کردن بالای تنظیمات، ورودهای جدید و ورود خودکار را متوقف می‌کند؛ مدیریت موقعیت‌های باز و اجرای حد ضرر و خروج ادامه می‌یابد. روشن‌کردن دوباره فقط ورود دستی را مجاز می‌کند و برای فعال‌سازی مجدد ورود خودکار باید آن را جداگانه انتخاب کنید. در حالت ورود خودکار، ثبت دستی تا زمان توقف ورود خودکار مسدود می‌شود و محدودیت‌های ریسک برقرار می‌مانند.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
-              <h4 className="text-sm font-bold text-white">8. تطبیق سود و هزینه تمدید</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">سود بازسازی‌شده از Fillهای دمو با سود ثبت‌شده مقایسه می‌شود. «تطبیق شد» یعنی اختلاف در محدوده دقت محاسبات است؛ «اختلاف دارد» نیازمند بررسی است؛ «داده ناکافی» یعنی اطلاعات برای محاسبه معتبر کافی نیست. این تطبیق فقط هزینه‌های شبیه‌سازی‌شده را پوشش می‌دهد و رسید کارمزد واقعی صرافی نیست.</p>
+              <h4 className="text-sm font-bold text-white">8. بررسی سود و هزینه تمدید</h4>
+              <p className="mt-1 text-xs leading-6 text-slate-400">سود محاسبه‌شده دوباره از ثبت معاملات دمو با سود ثبت‌شده مقایسه می‌شود. «تأیید شد» یعنی اختلاف در محدوده دقت محاسبات است؛ «نیازمند بررسی» نیازمند بررسی است؛ «اطلاعات کافی نیست» یعنی اطلاعات برای محاسبه معتبر کافی نیست. این تطبیق فقط هزینه‌های شبیه‌سازی‌شده را پوشش می‌دهد و رسید کارمزد واقعی صرافی نیست.</p>
               <p className="mt-1 text-xs leading-6 text-slate-400">نوبیتکس نرخ روزانه و مبلغ گزارش‌شده تمدید موقعیت را جداگانه ارائه می‌کند؛ این داده به‌تنهایی مبلغ کسرشده در هر نوبت را ثابت نمی‌کند. تا زمان تأیید مبلغ و مرجع تسویه، هزینه تمدید وارد سود و زیان قطعی نمی‌شود.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
@@ -3762,8 +3762,8 @@ export function TradingBotPanel() {
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 text-[10px]" aria-live="polite">
-                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_position_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>سرویس مدیریت موقعیت: {paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "پیکربندی فعال" : "پیکربندی خاموش") : "نامشخص"}</span>
-                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>سرویس ورود خودکار: {paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "پیکربندی فعال" : "پیکربندی خاموش") : "نامشخص"}</span>
+                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_position_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>مدیریت خودکار معاملات باز: {paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "پیکربندی فعال" : "پیکربندی خاموش") : "نامشخص"}</span>
+                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>ورود خودکار به معاملات: {paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "پیکربندی فعال" : "پیکربندی خاموش") : "نامشخص"}</span>
                 </div>
                 {!paperDailyRisk?.paper_auto_entry_enabled && (
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]" aria-live="polite">
@@ -3944,12 +3944,12 @@ export function TradingBotPanel() {
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <p className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol} <span className="text-slate-500">#{item.id}</span></p>
-                                <p className="mt-1 text-[10px] text-slate-400"><span className={item.side === "long" ? "font-bold text-emerald-300" : "font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span> · {fmtDate(item.closed_at)} · <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-amber-300" : "text-slate-400"}>{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف محاسبات" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "داده ناکافی"}</span></p>
+                                <p className="mt-1 text-[10px] text-slate-400"><span className={item.side === "long" ? "font-bold text-emerald-300" : "font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span> · {fmtDate(item.closed_at)} · <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-amber-300" : "text-slate-400"}>{item.reconciliation_status === "matched" ? "تأیید شد" : item.reconciliation_status === "mismatch" ? "اختلاف محاسبات" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "اطلاعات کافی نیست"}</span></p>
                               </div>
                               <div className="shrink-0 text-left">
                                 <p className={`font-mono text-sm font-bold ${pnlToneClass(recordedPnlValid ? String(recordedPnl) : null)}`} dir="ltr">{recordedPnlValid ? `${displayPnl(String(recordedPnl), 3)} USDT` : "—"}</p>
                                 <p className="mt-0.5 text-[10px] text-slate-400" dir="ltr">{pnlPct === null ? "درصد نامشخص" : `${displayAmount(String(pnlPct), 2)}% بازده مارجین`}</p>
-                                {auditedPnl != null ? <p className="mt-0.5 text-[9px] text-emerald-300" dir="ltr">تطبیق مستقل: {displayPnl(auditedPnl, 3)} USDT</p> : null}
+                                {auditedPnl != null ? <p className="mt-0.5 text-[9px] text-emerald-300" dir="ltr">بررسی دوباره سود:  {displayPnl(auditedPnl, 3)} USDT</p> : null}
                               </div>
                             </div>
                             <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px] sm:grid-cols-3">
@@ -3966,12 +3966,12 @@ export function TradingBotPanel() {
                                 <p className="text-slate-500">اهرم: <b className="font-mono text-slate-200" dir="ltr">{item.leverage ?? "—"}x</b></p>
                                 <p className="text-slate-500">حجم بسته: <b className="font-mono text-slate-200" dir="ltr">{item.closed_quantity ? displayAmount(item.closed_quantity, 6) : "—"}</b></p>
                                 <p className="text-slate-500">حجم باقی‌مانده: <b className="font-mono text-slate-200" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</b></p>
-                                <p className="text-slate-500">وضعیت تطبیق: <b className="text-slate-200">{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "اختلاف دارد" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "داده ناکافی"}</b></p>
+                                <p className="text-slate-500">وضعیت بررسی سود و زیان: <b className="text-slate-200">{item.reconciliation_status === "matched" ? "تأیید شد" : item.reconciliation_status === "mismatch" ? "نیازمند بررسی" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "اطلاعات کافی نیست"}</b></p>
                                 <p className="text-slate-500">سود/زیان ثبت‌شده: <b className="font-mono text-slate-200" dir="ltr">{displayPnl(item.net_equity_pnl, 6)} USDT</b></p>
                                 <p className="text-slate-500">سود/زیان بازسازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal === null || item.net_pnl_recomputed_from_fills_excluding_renewal === undefined ? "—" : `${displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 6)} USDT`}</b></p>
                                 <p className="text-slate-500">اختلاف با دفتر ثبت‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.reconciliation_delta_vs_stored_realized_pnl == null ? "—" : `${displayPnl(item.reconciliation_delta_vs_stored_realized_pnl, 6)} USDT`}</b></p>
                                 <p className="text-slate-500">کارمزد Fill شبیه‌سازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.fill_count ? `${displayAmount(item.fill_fees_simulated ?? "0", 6)} USDT` : "—"}</b></p>
-                                <p className="text-slate-500">لغزش شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"} USDT</b></p>
+                                <p className="text-slate-500">اختلاف قیمت در اجرای شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"} USDT</b></p>
                                 <p className="text-slate-500">کارمزد هر سمت: <b className="font-mono text-slate-200" dir="ltr">{item.paper_fee_rate ? displayAmount(String(Number(item.paper_fee_rate) * 100), 3) + "%" : "—"}</b></p>
                                 <p className="text-slate-500">لغزش خروج: <b className="font-mono text-slate-200" dir="ltr">{item.paper_exit_slippage_rate ? displayAmount(String(Number(item.paper_exit_slippage_rate) * 100), 3) + "%" : "—"}</b></p>
                                 <p className="text-slate-500">حد ضرر: <b className="font-mono text-slate-200" dir="ltr">{item.stop_loss ? displayAmount(item.stop_loss, 6) : "—"}</b></p>
@@ -3984,7 +3984,7 @@ export function TradingBotPanel() {
                         );
                       })}
                     </div>
-                    <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با Fillها سنجیده می‌شود. «تطبیق شد»: اختلاف ناچیز؛ «اختلاف دارد»: نیازمند بررسی؛ «داده ناکافی»: محاسبه نامعتبر. هزینه تمدید در این ارقام نیست و اعداد، کارمزد واقعی نوبیتکس نیستند.</div>
+                    <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با ثبت معاملات سنجیده می‌شود. «تأیید شد»: اختلاف ناچیز؛ «نیازمند بررسی»: نیازمند بررسی؛ «اطلاعات کافی نیست»: محاسبه نامعتبر. هزینه تمدید در این ارقام نیست و اعداد، کارمزد واقعی نوبیتکس نیستند.</div>
                     <div className={paperPositionDisplayMode === "table" ? "block max-w-full overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
                       <table className="w-full min-w-[1850px] table-auto border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
@@ -3995,7 +3995,7 @@ export function TradingBotPanel() {
                               ["leverage", "اهرم"], ["initial_margin_usdt", "وجه تضمین اولیه"],
                               ["net_equity_pnl", "سود/زیان ثبت‌شده"], ["return_pct", "بازده مارجین"],
                               ["net_pnl_recomputed_from_fills_excluding_renewal", "سود خالص بازسازی‌شده"],
-                              ["fill_fees_simulated", "کارمزد شبیه‌سازی"], ["fill_slippage_simulated", "لغزش شبیه‌سازی"], ["duration_hours", "مدت معامله"],
+                              ["fill_fees_simulated", "کارمزد شبیه‌سازی"], ["fill_slippage_simulated", "اختلاف قیمت در اجرای شبیه‌سازی"], ["duration_hours", "مدت معامله"],
                               ["reconciliation_status", "تطبیق"], ["close_reason", "دلیل خروج"], ["entry_mode", "نوع ورود"],
                             ] as const).map(([key, label]) => (
                               <th key={key} className="whitespace-nowrap border-b border-white/[0.07] px-2.5 py-2.5 font-semibold">
@@ -4032,7 +4032,7 @@ export function TradingBotPanel() {
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.fill_slippage_simulated == null ? "—" : `${displayAmount(item.fill_slippage_simulated, 5)} USDT`}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{item.duration_hours == null ? "—" : `${displayAmount(item.duration_hours, 2)} h`}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5">
-                                  <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-rose-300" : "text-amber-300"}>{item.reconciliation_status === "matched" ? "تطبیق شد" : item.reconciliation_status === "mismatch" ? "مغایرت" : "داده ناکافی"}</span>
+                                  <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-rose-300" : "text-amber-300"}>{item.reconciliation_status === "matched" ? "تأیید شد" : item.reconciliation_status === "mismatch" ? "مغایرت" : "اطلاعات کافی نیست"}</span>
                                 </td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5">{item.close_reason === "take_profit" ? "حد سود" : item.close_reason === "stop_loss" ? "حد ضرر" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5">{item.entry_mode === "automatic" ? "خودکار" : item.entry_mode === "manual" ? "نیمه‌خودکار" : "نامشخص"}</td>
@@ -4374,7 +4374,7 @@ export function TradingBotPanel() {
                         <div key={event.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-semibold text-slate-200">{title}{symbol ? <span className="mr-2 font-mono text-slate-400" dir="ltr">{symbol}</span> : null}</p>
-                            <p className="mt-0.5 text-[11px] text-slate-400">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "لانگ" : candidate.direction === "short" ? "شورت" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · امتیاز تحلیل ${candidate.confidence}٪` : ""}{fills !== null ? ` · ${fills} معامله دمو` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{longCandidates !== null || shortCandidates !== null ? ` · فرص رتبه‌بندی‌شده: ${longCandidates ?? 0} لانگ / ${shortCandidates ?? 0} شورت` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{autoEntryCreated !== null ? ` · ${autoEntryCreated ? "موقعیت ثبت شد" : "ورودی ثبت نشد"}` : ""}{maxPositions !== null ? ` · حداکثر معاملات باز: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محتاطانه" : "ریسک‌پذیر"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · ضریب: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · انتقال حد ضرر پس از هدف اول: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{quoteLastTrade ? ` · آخرین معامله: ${quoteLastTrade}` : ""}{quoteBestBid ? ` · بهترین خرید: ${quoteBestBid}` : ""}{quoteBestAsk ? ` · بهترین فروش: ${quoteBestAsk}` : ""}{remainingQuantity ? ` · حجم باقی‌مانده: ${remainingQuantity}` : ""}{quoteTargetPrice ? ` · قیمت هدف: ${quoteTargetPrice}` : ""}{requestedQuantity ? ` · حجم هدف: ${requestedQuantity}` : ""}{availableQuantity ? ` · حجم قابل‌اجرا: ${availableQuantity}` : ""}{unfilledQuantity ? ` · حجم تأمین‌نشده: ${unfilledQuantity}` : ""}{quoteFillDetails ? ` · اجرای ثبت‌شده: ${quoteFillDetails}` : ""}{quoteTimestamp ? ` · زمان دفتر سفارش: ${new Date(quoteTimestamp).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}{quoteReason ? ` · علت: ${quoteReason}` : ""}{ambiguousIntrabar ? " · ترتیب واقعی برخورد از OHLC مشخص نبود؛ هیچ Fill حدسی ثبت نشد" : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
+                            <p className="mt-0.5 text-[11px] text-slate-400">{timeframe}{typeof candidate.direction === "string" ? ` · ${candidate.direction === "long" ? "خرید" : candidate.direction === "short" ? "فروش" : candidate.direction}` : ""}{typeof candidate.confidence === "number" ? ` · امتیاز تحلیل ${candidate.confidence}٪` : ""}{fills !== null ? ` · ${fills} معامله دمو` : ""}{scanned !== null ? ` · ${scanned} نماد بررسی‌شده، ${screenable ?? 0} قابل بررسی` : ""}{longCandidates !== null || shortCandidates !== null ? ` · فرص رتبه‌بندی‌شده: ${longCandidates ?? 0} خرید / ${shortCandidates ?? 0} فروش` : ""}{errorCode ? ` · ${errorText(errorCode)}` : ""}{activeState !== null ? ` · ${activeState ? "فعال" : "غیرفعال"}` : ""}{autoEntryCreated !== null ? ` · ${autoEntryCreated ? "موقعیت ثبت شد" : "ورودی ثبت نشد"}` : ""}{maxPositions !== null ? ` · حداکثر معاملات باز: ${maxPositions}` : ""}{riskProfile ? ` · ${riskProfile === "conservative" ? "محتاطانه" : "ریسک‌پذیر"}` : ""}{allocation ? ` · تخصیص: ${allocation} USDT` : ""}{leverageCap !== null ? ` · ضریب: ${leverageCap}x` : ""}{breakevenPreference !== null ? ` · انتقال حد ضرر پس از هدف اول: ${breakevenPreference ? "روشن" : "خاموش"}` : ""}{riskPerTrade ? ` · ریسک معامله: ${riskPerTrade}%` : ""}{stopLoss ? ` · حد ضرر: ${stopLoss}` : ""}{quoteLastTrade ? ` · آخرین معامله: ${quoteLastTrade}` : ""}{quoteBestBid ? ` · بهترین خرید: ${quoteBestBid}` : ""}{quoteBestAsk ? ` · بهترین فروش: ${quoteBestAsk}` : ""}{remainingQuantity ? ` · حجم باقی‌مانده: ${remainingQuantity}` : ""}{quoteTargetPrice ? ` · قیمت هدف: ${quoteTargetPrice}` : ""}{requestedQuantity ? ` · حجم هدف: ${requestedQuantity}` : ""}{availableQuantity ? ` · حجم قابل‌اجرا: ${availableQuantity}` : ""}{unfilledQuantity ? ` · حجم تأمین‌نشده: ${unfilledQuantity}` : ""}{quoteFillDetails ? ` · اجرای ثبت‌شده: ${quoteFillDetails}` : ""}{quoteTimestamp ? ` · زمان دفتر سفارش: ${new Date(quoteTimestamp).toLocaleTimeString("fa-IR-u-nu-latn")}` : ""}{quoteReason ? ` · علت: ${quoteReason}` : ""}{ambiguousIntrabar ? " · ترتیب واقعی برخورد از OHLC مشخص نبود؛ هیچ Fill حدسی ثبت نشد" : ""}{breakevenActivated ? " · انتقال حد ضرر به سر‌به‌سر فعال شد" : ""}{blockedReasons.length ? ` · ${blockedReasons.join("، ")}` : ""}{event.position_id ? ` · موقعیت #${event.position_id}` : ""}</p>
                           </div>
                           <time className="font-mono text-[11px] text-slate-400" dir="ltr">{event.created_at ? new Date(event.created_at).toLocaleString("fa-IR-u-nu-latn") : "—"}</time>
                         </div>
@@ -4535,7 +4535,7 @@ export function TradingBotPanel() {
                         <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs">
                           <span className="text-emerald-300">برد: {paperReport.wins}</span>
                           <span className="text-red-300">باخت: {paperReport.losses}</span>
-                          <span className="text-slate-400">بدون نتیجه قطعی: {Math.max(0, paperReport.auditable_closed_trades - paperReport.wins - paperReport.losses)} · عدم تطبیق: {paperReport.mismatched_closed_trades} · داده ناکافی: {Math.max(0, paperReport.unreconciled_closed_trades - paperReport.mismatched_closed_trades)}</span>
+                          <span className="text-slate-400">بدون نتیجه قطعی: {Math.max(0, paperReport.auditable_closed_trades - paperReport.wins - paperReport.losses)} · عدم تطبیق: {paperReport.mismatched_closed_trades} · اطلاعات کافی نیست: {Math.max(0, paperReport.unreconciled_closed_trades - paperReport.mismatched_closed_trades)}</span>
                         </div>
                       </>
                     ) : <p className="text-xs text-slate-400">پس از بسته‌شدن نخستین معامله، نمودار نتایج نمایش داده می‌شود.</p>}
@@ -4555,10 +4555,10 @@ export function TradingBotPanel() {
                   <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
                     <p className="text-slate-400">امید ریاضی هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
                     <p className="text-slate-400">کارمزد شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_fees === null ? "—" : `${displayAmount(paperReport.simulated_fill_fees, 4)} USDT`}</b></p>
-                    <p className="text-slate-400">لغزش شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_slippage === null ? "—" : `${displayAmount(paperReport.simulated_fill_slippage, 4)} USDT`}</b></p>
-                    <p className="text-slate-400">هزینه تمدید شناسایی‌شده: <b className="font-mono text-white" dir="ltr">{!paperReport.renewal_fee_scope_complete ? "داده ناکافی" : paperReport.renewal_fees_detected === null ? "—" : `${displayAmount(paperReport.renewal_fees_detected, 4)} USDT`}</b></p>
+                    <p className="text-slate-400">اختلاف قیمت در اجرای شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_slippage === null ? "—" : `${displayAmount(paperReport.simulated_fill_slippage, 4)} USDT`}</b></p>
+                    <p className="text-slate-400">هزینه تمدید شناسایی‌شده: <b className="font-mono text-white" dir="ltr">{!paperReport.renewal_fee_scope_complete ? "اطلاعات کافی نیست" : paperReport.renewal_fees_detected === null ? "—" : `${displayAmount(paperReport.renewal_fees_detected, 4)} USDT`}</b></p>
                   </div>
-                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل‌تطبیق محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل‌تطبیق نداریم." : "خط مبنای بازه یا داده‌های لازم برای تطبیق کامل نیست؛ برای جلوگیری از نمایش عدد گمراه‌کننده، افت سرمایه محاسبه نمی‌شود."} نتایج صرفاً شبیه‌سازی‌اند.</p>
+                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل بررسی محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل بررسی نداریم." : "خط مبنای بازه یا داده‌های لازم برای تطبیق کامل نیست؛ برای جلوگیری از نمایش عدد گمراه‌کننده، افت سرمایه محاسبه نمی‌شود."} نتایج صرفاً شبیه‌سازی‌اند.</p>
                 </>
               ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
             </div>
