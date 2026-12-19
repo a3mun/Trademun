@@ -303,9 +303,9 @@ export function Footer() {
           </div>
 
           {/* ═══════ دسکتاپ ═══════ */}
-          <div className="hidden items-start gap-6 md:grid md:grid-cols-12">
-            {/* لوگو و شعار */}
-            <div className="col-span-2 flex flex-col items-start gap-1">
+          <div className="hidden items-start gap-8 md:grid md:grid-cols-12">
+            {/* ستون ۱: لوگو و شعار */}
+            <div className="col-span-4 flex flex-col items-start gap-1">
               <Link href="/" className="block">
                 <AnimatedLogo
                   width={132}
@@ -315,57 +315,67 @@ export function Footer() {
                 />
               </Link>
               <p className="text-[11px] font-medium leading-7">
-                <span className="text-white/90">معامله هوشمند، از اینجا شروع می‌شه!</span>{" "}
+                <span className="text-white/90">
+                  معامله هوشمند، از اینجا شروع می‌شه!
+                </span>{" "}
                 <span className="text-[#d6ad60]">تریدمون نشه؟</span>
               </p>
             </div>
 
-            {/* سه ستون هم‌اندازه و متقارن در مرکز فوتر */}
-            <div className="col-span-3 flex flex-col items-center gap-3 pt-3 text-center">
-              <h4 className="text-xs font-bold text-[#d6ad60]">دسترسی سریع</h4>
-              {quickLinks.slice(0, 3).map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="flex items-center justify-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]/70" />
-                  <span>{label}</span>
-                </Link>
-              ))}
+            {/* سه ستون لینک؛ با فاصله کم و کمی متمایل به راست */}
+            <div className="col-span-4 grid grid-cols-2 gap-5 pt-3 md:translate-x-6">
+              <div className="space-y-3">
+                <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
+                  دسترسی سریع
+                </h4>
+                {quickLinks.slice(0, 3).map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]/70" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+              </div>
+              <div className="space-y-3">
+                <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
+                  راهنما و ارتباط
+                </h4>
+                {quickLinks.slice(3, 6).map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]/70" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+              </div>
             </div>
 
-            <div className="col-span-3 flex flex-col items-center gap-3 pt-3 text-center">
-              <h4 className="text-xs font-bold text-[#d6ad60]">راهنما و ارتباط</h4>
-              {quickLinks.slice(3, 6).map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="flex items-center justify-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]/70" />
-                  <span>{label}</span>
-                </Link>
-              ))}
-            </div>
-
-            <div className="col-span-2 flex flex-col items-center gap-3 pt-3 text-center">
-              <h4 className="text-xs font-bold text-[#d6ad60]">کانال‌ها و پشتیبانی</h4>
+            {/* ستون کانال‌ها؛ هم‌راستا با سه ستون میانی */}
+            <div className="col-span-2 space-y-3 pt-3 md:translate-x-6">
+              <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
+                کانال‌ها و پشتیبانی
+              </h4>
               {socialLinks.map(({ href, label, icon: Icon }) => (
                 <a
                   key={href}
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
+                  className="flex items-center gap-2 text-[11px] text-gray-300 transition-colors hover:text-[#d6ad60]"
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-[#d6ad60]/70" />
+                  <Icon className="h-3.5 w-3.5 text-[#d6ad60]/70" />
                   <span>کانال {label}</span>
                 </a>
               ))}
             </div>
 
-            {/* نمادهای اعتماد */}
+            {/* ستون نمادهای اعتماد */}
             <div className="col-span-2 flex items-start justify-center pt-4">
               <TrustBadges />
             </div>
