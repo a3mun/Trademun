@@ -2550,7 +2550,7 @@ export function TradingBotPanel() {
           unit: "",
         },
         {
-          label: "سود خالص تحقق‌یافته",
+          label: "سود معاملات بسته‌شده",
           value: paperReport ? displayPnl(paperReport.net_closed_pnl, 3) : "—",
           note: paperReport
             ? `30 روز اخیر · ${realizedPnlPercent === null ? "بازده سرمایه اولیه نامشخص" : `بازده سرمایه اولیه ${displayAmount(String(realizedPnlPercent), 2)}٪`} · بدون هزینه تمدید`
