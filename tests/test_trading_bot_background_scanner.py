@@ -115,6 +115,35 @@ def test_background_scanner_requires_explicit_session_opt_in(scanner_db, monkeyp
     assert stats["scanned"] == 0
 
 
+def test_background_scanner_pauses_when_main_workspace_is_selected(scanner_db, monkeypatch):
+    import services.trading_bot_background_scanner as scanner
+
+    row = _session(771)
+    config = json.loads(row.config_json)
+    config["selected_account_mode"] = "main"
+    row.config_json = json.dumps(config)
+    scanner_db.add(row)
+    scanner_db.commit()
+    monkeypatch.setattr(
+        scanner, "fetch_public_margin_market_catalog",
+        lambda **kwargs: pytest.fail("main mode must not run demo opportunity scans"),
+    )
+
+    stats = process_background_opportunity_scans(
+        scanner_db, now=datetime(2026, 12, 13, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["sessions_seen"] == 1
+    assert stats["enabled"] == 0
+    assert stats["scanned"] == 0
+    assert scanner_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_type == "opportunity_scan",
+            TradingBotPaperEvent.user_id == 771,
+        )
+    ).first() is None
+
+
 def test_background_scanner_persists_scan_and_deduplicates_signal_events(scanner_db, monkeypatch):
     _mock_analysis(monkeypatch)
     scanner_db.add(_session(771))
