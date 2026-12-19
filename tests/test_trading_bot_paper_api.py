@@ -1089,6 +1089,9 @@ def test_paper_cost_ledger_api_uses_stable_tenant_scoped_cursor(monkeypatch):
     assert first.status_code == 200
     first_payload = first.json()
     assert [row["evidence"]["index"] for row in first_payload["events"]] == [2, 1]
+    assert first_payload["summary"]["returned_count"] == 2
+    assert first_payload["summary"]["total_count"] == 3
+    assert first_payload["summary"]["snapshot_count"] == 3
     assert first_payload["has_more"] is True
     assert first_payload["next_before_id"] == first_payload["events"][-1]["id"]
 
