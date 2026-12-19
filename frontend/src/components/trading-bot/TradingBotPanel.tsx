@@ -4566,11 +4566,6 @@ export function TradingBotPanel() {
         )}
       </div>
 
-      <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.04] p-3 text-xs leading-6 text-amber-100/80">
-        <p className="font-bold text-amber-200">نکته مهم درباره امنیت حساب</p>
-        <p className="mt-1">سفارش واقعی و برداشت از این نسخه اجرا نمی‌شوند. شارژ کیف‌پول تعهدی باید توسط خود کاربر در پنل نوبیتکس انجام شود. حساب دمو مستقل و مجازی است.</p>
-      </div>
-
       <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !confirmationLoading) setConfirmation(null); }}>
         <DialogContent className="max-w-md border border-[#d6ad60]/25 bg-[#142232] text-white">
           <DialogHeader className="pl-0">
