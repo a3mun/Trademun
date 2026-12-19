@@ -9,8 +9,7 @@ from typing import Any
 
 from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
-from core.strategies import get_strategy
-from services.trading_bot_timeframes import ALLOWED_TIMEFRAMES, LOCKED_TIMEFRAMES
+from services.trading_bot_timeframes import ALLOWED_TIMEFRAMES
 
 # Seven default markets include the six core crypto pairs plus Tether Gold.
 DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT")
@@ -125,7 +124,6 @@ def validate_opportunity_preferences(
         raise OpportunityPreferencesError("selected_symbol_not_available")
 
     timeframes = payload.get("timeframes")
-    swing_tfs = set(get_strategy("swing").get("recommended_tfs", []))
     if allow_legacy and isinstance(timeframes, list):
         legacy_timeframes = list(dict.fromkeys(
             item for item in timeframes
