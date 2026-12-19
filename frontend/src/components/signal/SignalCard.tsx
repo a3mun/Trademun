@@ -758,9 +758,9 @@ export function SignalCard() {
                 )}
               </div>
               {!isAnalysisUnavailable && analysisReferencePrice > 0 && (
-                <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[8px] leading-none text-muted-foreground/80">
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9px] leading-none text-muted-foreground/80">
                   <span>
-                    مبنای تحلیل: <span className="num font-medium" dir="ltr">{formatNumber(analysisReferencePrice)}</span>
+                    تحلیل: <span className={`num font-medium transition-colors duration-300 ${priceFlash === "up" ? "text-green-500/30" : priceFlash === "down" ? "text-red-500/30" : "text-muted-foreground"}`} dir="ltr">{formatNumber(analysisReferencePrice)}</span>
                   </span>
                   {(() => {
                     const orderbookIsCurrent =
@@ -775,10 +775,10 @@ export function SignalCard() {
                     return orderbookIsCurrent ? (
                       <>
                         <span>
-                          خرید: <span className="num font-medium text-green-500" dir="ltr">{formatNumber(orderbook.best_bid!)}</span>
+                          خرید: <span className="num font-medium text-muted-foreground" dir="ltr">{formatNumber(orderbook.best_bid!)}</span>
                         </span>
                         <span>
-                          فروش: <span className="num font-medium text-red-500" dir="ltr">{formatNumber(orderbook.best_ask!)}</span>
+                          فروش: <span className="num font-medium text-muted-foreground" dir="ltr">{formatNumber(orderbook.best_ask!)}</span>
                         </span>
                       </>
                     ) : null;
