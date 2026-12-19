@@ -151,7 +151,7 @@ export function NotificationCenter() {
       setPermission(result);
       if (result === "granted") {
         new Notification("اعلان‌های تریدمون فعال شد", {
-          body: "پیام‌های عمومی و هشدارهای جدید را هنگام بازبودن سایت دریافت می‌کنید.",
+          body: "اطلاعیه‌های تریدمون و هشدارهای شخصی را هنگام بازبودن سایت دریافت می‌کنید.",
           icon: "/icon-192.png",
           tag: "trademun-notifications-enabled",
         });
