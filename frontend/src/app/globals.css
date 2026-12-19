@@ -676,9 +676,9 @@ img.tm-market-symbol-icon {
   font-weight: 750;
 }
 
-[data-trading-bot="true"] [data-bot-section="paper-positions"] table[class*="min-w-\\[1850px\\]"] {
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table[class*="1850px"] {
   min-width: 1500px !important;
 }
-[data-trading-bot="true"] [data-bot-section="paper-positions"] table[class*="min-w-\\[1320px\\]"] {
+[data-trading-bot="true"] [data-bot-section="paper-positions"] table[class*="1320px"] {
   min-width: 1160px !important;
 }
