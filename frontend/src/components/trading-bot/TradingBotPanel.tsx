@@ -3769,7 +3769,7 @@ export function TradingBotPanel() {
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]" aria-live="polite">
                     {paperAutoEntryPrerequisites.map((item) => (
                       <button key={item.key} type="button" onClick={() => {
-                        if (item.key === "workers") {
+                        if (item.key === "workers" || item.key === "kill") {
                           setActiveBotView("dashboard");
                           window.setTimeout(() => document.querySelector('[data-bot-section="dashboard-activity"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
                           return;
