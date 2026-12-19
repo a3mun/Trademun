@@ -41,6 +41,7 @@ def build_paper_performance_report(
     unrealized_pnl: Any,
     current_equity: Any,
     open_equity_contribution: Any | None = None,
+    open_equity_contribution_complete: bool = True,
     period_days: int = 30,
     period_start: datetime | None = None,
     period_end: datetime | None = None,
@@ -231,8 +232,14 @@ def build_paper_performance_report(
     initial_equity_value = _strict_decimal(initial_equity)
     current_equity_value = _strict_decimal(current_equity)
     unrealized_equity_value = _strict_decimal(unrealized_pnl)
-    open_equity_value = _strict_decimal(
-        open_equity_contribution if open_equity_contribution is not None else unrealized_pnl
+    open_equity_value = (
+        _strict_decimal(
+            open_equity_contribution
+            if open_equity_contribution is not None
+            else unrealized_pnl
+        )
+        if open_equity_contribution_complete
+        else None
     )
     period_start_equity = (
         current_equity_value - net_closed - open_equity_value
@@ -243,6 +250,7 @@ def build_paper_performance_report(
     drawdown_available = (
         bool(pnls) and unresolved_count == 0 and sample_complete and renewal_scope_complete
         and open_fill_data_complete and renewal_fees_total == 0
+        and open_equity_contribution_complete
         and period_start_equity is not None
         and period_start_equity.is_finite() and period_start_equity > 0
     )
