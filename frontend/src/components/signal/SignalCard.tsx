@@ -758,8 +758,8 @@ export function SignalCard() {
                 )}
               </div>
               {!isAnalysisUnavailable && analysisReferencePrice > 0 && (
-                <p className="mt-1 text-center text-[9px] text-muted-foreground">
-                  مبنای محاسبه حد سود و حد ضرر: <span className="num font-medium" dir="ltr">{formatNumber(analysisReferencePrice)}</span>
+                <p className="mt-0.5 text-center text-[8px] leading-none text-muted-foreground/80">
+                  مبنای تحلیل: <span className="num font-medium" dir="ltr">{formatNumber(analysisReferencePrice)}</span>
                 </p>
               )}
             </div>
