@@ -563,7 +563,7 @@ function errorText(detail: unknown): string {
     nobitex_request_rejected: "نوبیتکس درخواست را نپذیرفت؛ وضعیت کلید و مجوزهای انتخاب‌شده را در پنل صرافی بررسی کنید.",
     paper_candidate_not_available: "در بررسی تازه، برای این نماد و بازه زمانی سیگنال قابل ثبت پیدا نشد.",
     paper_account_mode_inactive: "حساب دمو فعال نیست؛ برای ثبت موقعیت، حساب دمو را انتخاب کنید.",
-    invalid_max_margin_per_trade_mode: "روش تعیین مارجین هر معامله معتبر نیست.",
+    invalid_max_margin_per_trade_mode: "روش تعیین وجه تضمین هر معامله معتبر نیست.",
     paper_market_not_publicly_available: "وضعیت عمومی بازار برای ثبت موقعیت تأیید نشد؛ اطلاعات بازار را تازه‌سازی کنید.",
     paper_market_not_listed: "این نماد در فهرست بازارهای تعهدی نوبیتکس وجود ندارد.",
     paper_market_inactive: "بازار این نماد در نوبیتکس غیرفعال است.",
@@ -629,7 +629,7 @@ function errorText(detail: unknown): string {
     leverage_outside_risk_profile: "اهرم انتخاب‌شده با پروفایل ریسک سازگار نیست؛ پروفایل یا اهرم را تغییر دهید.",
     invalid_risk_profile: "پروفایل ریسک معتبر نیست.",
     invalid_allocation_usdt: "سرمایه اختصاصی باید عددی مثبت و معتبر باشد.",
-    invalid_max_margin_per_trade_pct: "درصد مارجین هر معامله معتبر نیست.",
+    invalid_max_margin_per_trade_pct: "درصد وجه تضمین هر معامله معتبر نیست.",
     invalid_risk_per_trade_pct: "درصد زیان هر معامله معتبر نیست.",
     invalid_max_daily_loss_pct: "درصد حد زیان روزانه معتبر نیست.",
     invalid_max_leverage: "اهرم انتخاب‌شده معتبر نیست.",
@@ -691,7 +691,7 @@ function errorText(detail: unknown): string {
     main_account_preflight_blocked: "محدودیت حساب مانع این معامله است؛ موجودی و سفارش‌ها را بررسی کنید.",
     main_open_margin_orders_present: "سفارش تعهدی باز وجود دارد؛ ابتدا وضعیت آن را در نوبیتکس بررسی کنید.",
     main_allocation_exhausted: "بودجه اختصاص‌یافته به معاملات اصلی با موقعیت‌های باز مصرف شده است.",
-    main_margin_capacity_exhausted: "موجودی آزاد یا سقف مارجین برای معامله جدید کافی نیست.",
+    main_margin_capacity_exhausted: "موجودی آزاد یا سقف وجه تضمین برای معامله جدید کافی نیست.",
     main_position_capacity_exhausted: "سقف تعداد موقعیت‌های هم‌زمان تکمیل شده است.",
     main_take_profit_levels_unavailable: "اهداف سود معتبر برای محاسبه خالص در دسترس نیستند.",
     main_risk_budget_exceeded: "محاسبه محافظه‌کارانه از بودجه ریسک مجاز عبور کرد و متوقف شد.",
@@ -809,7 +809,7 @@ function formatBotTimeframe(value?: string | null): string {
 
 function historicalMatchLabel(level: string): string {
   const labels: Record<string, string> = {
-    exact: "تطبیق دقیق نماد، تایم‌فریم، اطمینان، جهت و رژیم",
+    exact: "همخوانی نماد، بازه زمانی، اطمینان و جهت معامله",
     symbol_timeframe_confidence_direction_regime: "نماد، تایم‌فریم، اطمینان، جهت و رژیم",
     symbol_timeframe_confidence: "نماد، تایم‌فریم و اطمینان",
     symbol_timeframe: "نماد و تایم‌فریم",
@@ -827,8 +827,8 @@ function screeningReasonLabel(reason: string): string {
   const labels: Record<string, string> = {
     insufficient_historical_sample: "کمتر از 20 سیگنال تاریخی هم‌گروه",
     insufficient_realized_outcome_sample: "کمتر از 20 نتیجه تحقق‌یافته معتبر",
-    historical_net_expectancy_unavailable: "امید ریاضی خالص تاریخی موجود نیست",
-    historical_net_expectancy_not_positive: "امید ریاضی خالص تاریخی مثبت نیست",
+    historical_net_expectancy_unavailable: "میانگین سود مورد انتظار خالص تاریخی موجود نیست",
+    historical_net_expectancy_not_positive: "میانگین سود مورد انتظار خالص تاریخی مثبت نیست",
     historical_profit_factor_unavailable: "ضریب سودآوری تاریخی موجود نیست",
     historical_profit_factor_below_threshold: "نسبت سود به زیان تاریخی کمتر از 1 است",
     historical_drawdown_unavailable: "داده افت سرمایه تاریخی موجود نیست",
@@ -2774,7 +2774,7 @@ export function TradingBotPanel() {
                 {[
                   { label: "ضریب سودآوری", value: paperReport.profit_factor == null ? "—" : displayAmount(paperReport.profit_factor, 2) },
                   { label: "افت سرمایه", value: paperReport.max_drawdown_pct == null || !paperReport.drawdown_available ? "—" : `${displayAmount(paperReport.max_drawdown_pct, 2)}٪` },
-                  { label: "امید ریاضی", value: paperReport.expectancy_per_closed_trade == null ? "—" : `${displayPnl(paperReport.expectancy_per_closed_trade, 3)} USDT` },
+                  { label: "میانگین سود مورد انتظار", value: paperReport.expectancy_per_closed_trade == null ? "—" : `${displayPnl(paperReport.expectancy_per_closed_trade, 3)} USDT` },
                 ].map((item) => (
                   <div key={item.label} className="rounded-lg border border-white/[0.05] bg-[#0b1822]/70 px-2.5 py-2">
                     <p className="text-[9px] text-slate-500">{item.label}</p>
@@ -3170,14 +3170,14 @@ export function TradingBotPanel() {
               </> : null}
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
-              <p className="text-xs font-bold text-slate-200">سقف مارجین هر موقعیت</p>
+              <p className="text-xs font-bold text-slate-200">سقف وجه تضمین هر موقعیت</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant={mainSettingsDraft.max_margin_per_trade_mode === "fixed" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_mode:"fixed"}) : v)} className={mainSettingsDraft.max_margin_per_trade_mode === "fixed" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>مبلغ ثابت</Button>
                 <Button type="button" size="sm" variant={mainSettingsDraft.max_margin_per_trade_mode === "percentage" ? "default" : "outline"} onClick={() => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_mode:"percentage", max_margin_per_trade_pct:v.max_margin_per_trade_pct ?? "10"}) : v)} className={mainSettingsDraft.max_margin_per_trade_mode === "percentage" ? "h-8 bg-[#c6a15b] text-[#111720]" : "h-8 border-white/10 text-slate-300"}>درصدی از سرمایه</Button>
               </div>
-              {mainSettingsDraft.max_margin_per_trade_mode === "fixed" ? <label className="mt-3 block text-xs text-slate-400">حداکثر مارجین ثابت (USDT)<Input value={mainSettingsDraft.max_margin_per_trade_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label> : <label className="mt-3 block text-xs text-slate-400">درصد سرمایه برای مارجین هر موقعیت<Input value={mainSettingsDraft.max_margin_per_trade_pct ?? "10"} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="10"/></label>}
+              {mainSettingsDraft.max_margin_per_trade_mode === "fixed" ? <label className="mt-3 block text-xs text-slate-400">حداکثر وجه تضمین ثابت (USDT)<Input value={mainSettingsDraft.max_margin_per_trade_usdt} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_usdt:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white"/></label> : <label className="mt-3 block text-xs text-slate-400">درصد سرمایه برای مارجین هر موقعیت<Input value={mainSettingsDraft.max_margin_per_trade_pct ?? "10"} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, max_margin_per_trade_pct:e.target.value}) : v)} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" placeholder="10"/></label>}
               <p className="mt-2 text-xs font-semibold text-[#e2c17e]" dir="ltr">{Number.isFinite(mainMarginPreviewUsdt) && mainMarginPreviewUsdt > 0 ? `سقف محاسبه‌شده: ${displayAmount(String(mainMarginPreviewUsdt),4)} USDT` : "مقدار قابل محاسبه نیست"}</p>
-              <p className="mt-1 text-[10px] leading-5 text-slate-500">سقف مارجین با بودجه اختصاص‌یافته محاسبه می‌شود؛ سرور هنگام ذخیره آن را دوباره اعتبارسنجی می‌کند.</p>
+              <p className="mt-1 text-[10px] leading-5 text-slate-500">سقف وجه تضمین با بودجه اختصاص‌یافته محاسبه می‌شود؛ سرور هنگام ذخیره آن را دوباره اعتبارسنجی می‌کند.</p>
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
               <label className="text-xs text-slate-400">میزان ریسک
@@ -3326,7 +3326,7 @@ export function TradingBotPanel() {
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">4. سرمایه و مدیریت ریسک</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">بودجه معاملات از سرمایه اولیه حساب بیشتر نمی‌شود. مارجین هر معامله می‌تواند مبلغ ثابت یا درصدی از بودجه باشد. ریسک هر معامله، زیان روزانه، سقف موقعیت‌های هم‌زمان، تعداد ورود روزانه و اهرم، محدودیت‌های مستقل‌اند.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">بودجه معاملات از سرمایه اولیه حساب بیشتر نمی‌شود. وجه تضمین هر معامله می‌تواند مبلغ ثابت یا درصدی از بودجه باشد. ریسک هر معامله، زیان روزانه، سقف موقعیت‌های هم‌زمان، تعداد ورود روزانه و اهرم، محدودیت‌های مستقل‌اند.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">5. بررسی و ثبت موقعیت</h4>
@@ -3354,7 +3354,7 @@ export function TradingBotPanel() {
             <h4 className="text-xs font-bold text-sky-100">واژه‌های مهم</h4>
             <ul className="mt-2 space-y-1 text-xs leading-6 text-slate-300">
               <li><b className="text-white">مارجین:</b> بخشی از سرمایه دمو که برای یک موقعیت کنار گذاشته می‌شود.</li>
-              <li><b className="text-white">ریسک هر معامله:</b> زیان برآوردی تا حد ضرر؛ سقف مارجین به‌تنهایی معیار ریسک نیست.</li>
+              <li><b className="text-white">ریسک هر معامله:</b> زیان برآوردی تا حد ضرر؛ سقف وجه تضمین به‌تنهایی معیار ریسک نیست.</li>
               <li><b className="text-white">امتیاز رتبه‌بندی:</b> ابزار مرتب‌سازی فرصت‌هاست، نه احتمال موفقیت یا تضمین سود.</li>
             </ul>
           </div>
@@ -3405,7 +3405,7 @@ export function TradingBotPanel() {
           </section>
           <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
             <h4 className="text-xs font-bold text-white">موقعیت‌های منتسب به تریدمون</h4>
-            <p className="mt-2 text-[10px] leading-5 text-slate-400">در نسخه فعلی، ثبت سفارش واقعی تریدمون غیرفعال است؛ بنابراین هیچ موقعیتی را به‌عنوان معامله بازشده توسط ربات گزارش نمی‌کنیم. پس از فعال‌شدن مسیر اجرای واقعی، فقط موقعیت‌هایی با شناسه سفارش و سابقه اجرای قابل تطبیق در این بخش نمایش داده خواهند شد.</p>
+            <p className="mt-2 text-[10px] leading-5 text-slate-400">در نسخه فعلی، ثبت سفارش واقعی تریدمون غیرفعال است؛ بنابراین هیچ موقعیتی را به‌عنوان معامله بازشده توسط ربات گزارش نمی‌کنیم. پس از فعال‌شدن مسیر اجرای واقعی، فقط موقعیت‌هایی با شناسه سفارش و سابقه اجرای قابل بررسی در این بخش نمایش داده خواهند شد.</p>
             <div className="mt-2 rounded-lg border border-dashed border-white/10 px-3 py-2 text-[11px] text-slate-500">موقعیت باز تأییدشده توسط تریدمون: 0</div>
           </div>
           <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
@@ -3545,8 +3545,8 @@ export function TradingBotPanel() {
                         <span className="text-[9px] text-slate-500">اهرم {result.account_preflight.requested_leverage}×</span>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-5">
-                        <span className="text-slate-400">مارجین آزاد: <b className="font-mono text-white" dir="ltr">{result.account_preflight.free_margin_usdt} USDT</b></span>
-                        <span className="text-slate-400">سقف مارجین: <b className="font-mono text-white" dir="ltr">{result.account_preflight.max_margin_for_next_trade_usdt} USDT</b></span>
+                        <span className="text-slate-400">وجه تضمین آزاد: <b className="font-mono text-white" dir="ltr">{result.account_preflight.free_margin_usdt} USDT</b></span>
+                        <span className="text-slate-400">سقف وجه تضمین: <b className="font-mono text-white" dir="ltr">{result.account_preflight.max_margin_for_next_trade_usdt} USDT</b></span>
                         <span className="text-slate-400">پوزیشن: <b className="font-mono text-white" dir="ltr">{result.account_preflight.open_positions}/{result.account_preflight.max_concurrent_positions}</b></span>
                         <span className="text-slate-400">سقف وکالت: <b className="font-mono text-white" dir="ltr">{result.account_preflight.delegation_limit} {result.account_preflight.delegation_limit_unit}</b></span>
                         <span className="text-slate-400">حداکثر اهرم بازار: <b className="font-mono text-white" dir="ltr">{result.account_preflight.market_max_leverage}×</b></span>
@@ -3555,7 +3555,7 @@ export function TradingBotPanel() {
                         <p className="text-[10px] font-bold text-[#e2c17e]">برآورد حجم و ریسک</p>
                         <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] sm:grid-cols-4">
                           <span className="text-slate-400">حجم: <b className="font-mono text-white" dir="ltr">{result.risk_preview.quantity} {result.risk_preview.quantity_currency}</b></span>
-                          <span className="text-slate-400">مارجین لازم: <b className="font-mono text-white" dir="ltr">{result.risk_preview.margin_required_usdt} USDT</b></span>
+                          <span className="text-slate-400">وجه تضمین موردنیاز: <b className="font-mono text-white" dir="ltr">{result.risk_preview.margin_required_usdt} USDT</b></span>
                           <span className="text-slate-400">بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.risk_budget_usdt} USDT</b></span>
                           <span className="text-slate-400">زیان تخمینی حدضرر: <b className="font-mono text-rose-200" dir="ltr">{result.risk_preview.estimated_stop_loss_usdt} USDT</b></span>
                           <span className="text-slate-400">مصرف بودجه ریسک: <b className="font-mono text-white" dir="ltr">{result.risk_preview.estimated_risk_budget_utilization_pct}%</b></span>
@@ -3800,7 +3800,7 @@ export function TradingBotPanel() {
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3 sm:p-4">
                       <div className="flex items-center justify-between gap-3">
-                        <div><p className="text-xs font-bold text-white">اهرم موقعیت</p><p className="mt-1 text-[10px] text-slate-500">اهرم بیشتر، مارجین لازم را کم می‌کند؛ ریسک قیمتی را حذف نمی‌کند.</p></div>
+                        <div><p className="text-xs font-bold text-white">اهرم موقعیت</p><p className="mt-1 text-[10px] text-slate-500">اهرم بیشتر، وجه تضمین موردنیاز را کم می‌کند؛ ریسک قیمتی را حذف نمی‌کند.</p></div>
                         <strong className="font-mono text-xl text-[#e2c17e]" dir="ltr">{paperRiskDraft.max_leverage}x</strong>
                       </div>
                       <input aria-label="اهرم مجاز" type="range" min={paperRiskDraft.risk_profile === "conservative" ? 1 : paperRiskDraft.risk_profile === "aggressive" ? 3 : 6} max={paperRiskDraft.risk_profile === "conservative" ? 3 : paperRiskDraft.risk_profile === "aggressive" ? 5.5 : 10} step="0.5" value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-4 h-2 w-full cursor-pointer accent-[#d6ad60]" />
@@ -3808,9 +3808,9 @@ export function TradingBotPanel() {
                       <p className="mt-3 rounded-lg bg-white/[0.035] px-3 py-2 text-[10px] leading-5 text-slate-400">حد نهایی اهرم هر نماد و جهت معامله همچنان از محدودیت واقعی وکالت نوبیتکس کمتر خواهد بود؛ این مقدار فقط سقف درخواستی حساب است.</p>
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3">
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-white">سقف مارجین هر موقعیت</span><div className="inline-flex rounded-lg border border-white/10 bg-black/20 p-1"><button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "percentage"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "percentage" }))} className={`rounded-md px-3 py-1.5 text-[10px] font-bold ${paperRiskDraft.max_margin_per_trade_mode === "percentage" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400"}`}>درصدی</button><button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "fixed"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "fixed" }))} className={`rounded-md px-3 py-1.5 text-[10px] font-bold ${paperRiskDraft.max_margin_per_trade_mode === "fixed" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400"}`}>مبلغ ثابت</button></div></div>
-                      {paperRiskDraft.max_margin_per_trade_mode === "percentage" ? <label className="text-[11px] text-slate-400">درصد از بودجه معاملات<Input value={paperRiskDraft.max_margin_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" /></label> : <label className="text-[11px] text-slate-400">مبلغ مارجین (USDT)<Input value={paperRiskDraft.max_margin_per_trade_usdt} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_usdt: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" /></label>}
-                      <div className="mt-2 flex items-center justify-between gap-2 text-[11px]"><span className="text-slate-500">سقف مارجین محاسبه‌شده</span><b className="font-mono text-[#e2c17e]" dir="ltr">{paperRiskDraft.max_margin_per_trade_mode === "percentage" ? (paperRiskDraft.allocation_usdt.trim() && paperRiskDraft.max_margin_per_trade_pct.trim() ? displayAmount(String(Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100), 4) : "—") : displayAmount(paperRiskDraft.max_margin_per_trade_usdt, 4)} USDT</b></div>
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-white">سقف وجه تضمین هر موقعیت</span><div className="inline-flex rounded-lg border border-white/10 bg-black/20 p-1"><button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "percentage"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "percentage" }))} className={`rounded-md px-3 py-1.5 text-[10px] font-bold ${paperRiskDraft.max_margin_per_trade_mode === "percentage" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400"}`}>درصدی</button><button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "fixed"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "fixed" }))} className={`rounded-md px-3 py-1.5 text-[10px] font-bold ${paperRiskDraft.max_margin_per_trade_mode === "fixed" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400"}`}>مبلغ ثابت</button></div></div>
+                      {paperRiskDraft.max_margin_per_trade_mode === "percentage" ? <label className="text-[11px] text-slate-400">درصد از بودجه معاملات<Input value={paperRiskDraft.max_margin_per_trade_pct} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_pct: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" /></label> : <label className="text-[11px] text-slate-400">مبلغ وجه تضمین (USDT)<Input value={paperRiskDraft.max_margin_per_trade_usdt} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_usdt: e.target.value }))} inputMode="decimal" dir="ltr" className="mt-1 h-10 border-white/10 bg-[#09131d] text-left font-mono text-sm text-white" /></label>}
+                      <div className="mt-2 flex items-center justify-between gap-2 text-[11px]"><span className="text-slate-500">سقف وجه تضمین محاسبه‌شده</span><b className="font-mono text-[#e2c17e]" dir="ltr">{paperRiskDraft.max_margin_per_trade_mode === "percentage" ? (paperRiskDraft.allocation_usdt.trim() && paperRiskDraft.max_margin_per_trade_pct.trim() ? displayAmount(String(Number(paperRiskDraft.allocation_usdt) * Number(paperRiskDraft.max_margin_per_trade_pct) / 100), 4) : "—") : displayAmount(paperRiskDraft.max_margin_per_trade_usdt, 4)} USDT</b></div>
                       <p className="mt-2 text-[10px] leading-5 text-slate-500">موتور با توجه به فاصله حد ضرر و ریسک مجاز، مقدار موقعیت را به‌صورت خودکار محاسبه می‌کند.</p>
                     </div>
                   </div>
@@ -3968,7 +3968,7 @@ export function TradingBotPanel() {
                                 <p className="text-slate-500">حجم باقی‌مانده: <b className="font-mono text-slate-200" dir="ltr">{item.remaining_quantity ? displayAmount(item.remaining_quantity, 6) : "0"}</b></p>
                                 <p className="text-slate-500">وضعیت بررسی سود و زیان: <b className="text-slate-200">{item.reconciliation_status === "matched" ? "تأیید شد" : item.reconciliation_status === "mismatch" ? "نیازمند بررسی" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "اطلاعات کافی نیست"}</b></p>
                                 <p className="text-slate-500">سود/زیان ثبت‌شده: <b className="font-mono text-slate-200" dir="ltr">{displayPnl(item.net_equity_pnl, 6)} USDT</b></p>
-                                <p className="text-slate-500">سود/زیان بازسازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal === null || item.net_pnl_recomputed_from_fills_excluding_renewal === undefined ? "—" : `${displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 6)} USDT`}</b></p>
+                                <p className="text-slate-500">سود/زیان محاسبه‌شده دوباره: <b className="font-mono text-slate-200" dir="ltr">{item.net_pnl_recomputed_from_fills_excluding_renewal === null || item.net_pnl_recomputed_from_fills_excluding_renewal === undefined ? "—" : `${displayPnl(item.net_pnl_recomputed_from_fills_excluding_renewal, 6)} USDT`}</b></p>
                                 <p className="text-slate-500">اختلاف با دفتر ثبت‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.reconciliation_delta_vs_stored_realized_pnl == null ? "—" : `${displayPnl(item.reconciliation_delta_vs_stored_realized_pnl, 6)} USDT`}</b></p>
                                 <p className="text-slate-500">کارمزد Fill شبیه‌سازی‌شده: <b className="font-mono text-slate-200" dir="ltr">{item.fill_count ? `${displayAmount(item.fill_fees_simulated ?? "0", 6)} USDT` : "—"}</b></p>
                                 <p className="text-slate-500">اختلاف قیمت در اجرای شبیه‌سازی: <b className="font-mono text-slate-200" dir="ltr">{item.fill_slippage_simulated ? displayAmount(item.fill_slippage_simulated, 6) : "0"} USDT</b></p>
@@ -4453,7 +4453,7 @@ export function TradingBotPanel() {
                           <details className="mt-2 rounded-lg border border-white/[0.06] bg-black/10 px-3 py-2">
                             <summary className="cursor-pointer text-xs font-medium text-slate-300">جزئیات سابقه و کیفیت آماری</summary>
                             <p className="mt-2 text-xs leading-6 text-slate-400">
-                              امتیاز رتبه‌بندی، احتمال موفقیت نیست و از ترکیب نرخ موفقیت تعدیل‌شده (40٪)، نسبت سود به زیان (25٪)، امید ریاضی (20٪)، Profit Factor (10٪) و افت سرمایه (5٪) ساخته می‌شود. · سطح تطبیق سابقه: {historicalMatchLabel(item.historical_evidence.match_level)} · رسیدن به هدف از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · رسیدن به هدف در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
+                              امتیاز رتبه‌بندی، احتمال موفقیت نیست و از ترکیب نرخ موفقیت تعدیل‌شده (40٪)، نسبت سود به زیان (25٪)، میانگین سود مورد انتظار (20٪)، Profit Factor (10٪) و افت سرمایه (5٪) ساخته می‌شود. · میزان شباهت سوابق: {historicalMatchLabel(item.historical_evidence.match_level)} · رسیدن به هدف از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · رسیدن به هدف در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
                               {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
                               {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
                               {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
@@ -4523,7 +4523,7 @@ export function TradingBotPanel() {
                   <div className="mb-3 rounded-lg border border-white/[0.06] bg-black/10 p-3">
                     <div className="mb-2 flex items-center justify-between text-xs">
                       <span className="text-slate-400">ترکیب معاملات بسته‌شده</span>
-                      <span className="font-mono text-slate-300" dir="ltr">{paperReport.auditable_closed_trades} / {paperReport.closed_trades} قابل تطبیق</span>
+                      <span className="font-mono text-slate-300" dir="ltr">{paperReport.auditable_closed_trades} / {paperReport.closed_trades} قابل بررسی</span>
                     </div>
                     {paperReport.closed_trades > 0 ? (
                       <>
@@ -4543,17 +4543,17 @@ export function TradingBotPanel() {
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {[
                       { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades) },
-                      { label: "نرخ برد قابل تطبیق", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
+                      { label: "نرخ برد قابل بررسی", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
                       { label: "Profit Factor", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 4) },
                       { label: "سود/زیان خالص بسته‌شده", value: `${displayPnl(paperReport.net_closed_pnl, 3)} USDT` },
                       { label: "حداکثر افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? `${displayAmount(paperReport.max_drawdown_usdt, 3)} USDT` : "—" },
                       { label: "درصد افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_pct !== null ? `${displayAmount(paperReport.max_drawdown_pct, 2)}٪` : "—" },
                       { label: "سود/زیان موقعیت‌های باز", value: paperReport.unrealized_pnl === null ? "—" : `${displayPnl(paperReport.unrealized_pnl, 3)} USDT` },
-                      { label: "سهم موقعیت‌های باز از Equity", value: paperReport.net_open_equity_pnl === null ? "—" : `${displayPnl(paperReport.net_open_equity_pnl, 3)} USDT` },
+                      { label: "اثر معاملات باز بر ارزش حساب", value: paperReport.net_open_equity_pnl === null ? "—" : `${displayPnl(paperReport.net_open_equity_pnl, 3)} USDT` },
                     ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-black/[0.08] p-2"><p className="text-[10px] leading-4 text-slate-400">{item.label}</p><p className="mt-1 truncate font-mono text-xs font-bold text-white" dir="ltr">{item.value}</p></div>)}
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
-                    <p className="text-slate-400">امید ریاضی هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
+                    <p className="text-slate-400">میانگین سود مورد انتظار هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
                     <p className="text-slate-400">کارمزد شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_fees === null ? "—" : `${displayAmount(paperReport.simulated_fill_fees, 4)} USDT`}</b></p>
                     <p className="text-slate-400">اختلاف قیمت در اجرای شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_slippage === null ? "—" : `${displayAmount(paperReport.simulated_fill_slippage, 4)} USDT`}</b></p>
                     <p className="text-slate-400">هزینه تمدید شناسایی‌شده: <b className="font-mono text-white" dir="ltr">{!paperReport.renewal_fee_scope_complete ? "اطلاعات کافی نیست" : paperReport.renewal_fees_detected === null ? "—" : `${displayAmount(paperReport.renewal_fees_detected, 4)} USDT`}</b></p>
