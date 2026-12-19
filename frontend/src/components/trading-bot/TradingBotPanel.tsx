@@ -2460,6 +2460,12 @@ export function TradingBotPanel() {
   const dashboardTotalPnl = paperSession && dashboardEquityEstimate !== null
     ? dashboardEquityEstimate - Number(paperSession.initial_equity)
     : null;
+  const dashboardTotalPnlPercent = paperSession && dashboardTotalPnl !== null && Number(paperSession.initial_equity) > 0
+    ? (dashboardTotalPnl / Number(paperSession.initial_equity)) * 100
+    : null;
+  const realizedPnlPercent = paperSession && paperReport?.net_closed_pnl != null && Number(paperSession.initial_equity) > 0
+    ? (Number(paperReport.net_closed_pnl) / Number(paperSession.initial_equity)) * 100
+    : null;
 
   const mainPositionPnlRows = sortedMainPositions
     .map((position) => externalPositionPnlAmount(position))
@@ -2505,7 +2511,9 @@ export function TradingBotPanel() {
         {
           label: "سود خالص تحقق‌یافته",
           value: paperReport ? displayPnl(paperReport.net_closed_pnl, 3) : "—",
-          note: "30 روز اخیر · دفتر دمو · بدون هزینه تمدید",
+          note: paperReport
+            ? `30 روز اخیر · ${realizedPnlPercent === null ? "بازده سرمایه اولیه نامشخص" : `بازده سرمایه اولیه ${displayAmount(String(realizedPnlPercent), 2)}٪`} · بدون هزینه تمدید`
+            : "گزارش هنوز دریافت نشده است",
           tone: paperReport ? pnlToneClass(paperReport.net_closed_pnl) : "text-slate-400",
           unit: paperReport ? "USDT" : "",
         },
@@ -2700,6 +2708,7 @@ export function TradingBotPanel() {
                 <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
                   <p className="text-[10px] text-slate-400">سود/زیان کل حساب دمو</p>
                   <p className={`mt-1 break-all font-mono text-sm font-bold tabular-nums ${dashboardTotalPnl == null ? "text-slate-400" : pnlToneClass(String(dashboardTotalPnl))}`} dir="ltr">{dashboardTotalPnl == null ? "—" : `${displayPnl(String(dashboardTotalPnl), 4)} USDT`}</p>
+                  <p className={`mt-1 font-mono text-[10px] font-semibold tabular-nums ${dashboardTotalPnlPercent == null ? "text-slate-500" : pnlToneClass(String(dashboardTotalPnlPercent))}`} dir="ltr">{dashboardTotalPnlPercent == null ? "درصد نامشخص" : `${displayPnl(String(dashboardTotalPnlPercent), 2)}٪ از سرمایه اولیه`}</p>
                 </div>
               </div>
             ) : null}
