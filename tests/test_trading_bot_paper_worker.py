@@ -661,7 +661,8 @@ def test_quote_worker_enforces_observed_half_usdt_minimum_for_partial_tp(
 def test_quote_worker_persists_partial_tp_depth_and_retries_only_the_residual(
     paper_worker_db, monkeypatch,
 ):
-    paper, position_id = _seed_open_position(paper_worker_db)
+    import json
+    _paper, position_id = _seed_open_position(paper_worker_db)
     now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
     book_at = now - timedelta(milliseconds=200)
     trade_at = now - timedelta(milliseconds=300)
