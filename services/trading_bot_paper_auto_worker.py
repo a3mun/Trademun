@@ -26,9 +26,9 @@ from services.trading_bot_opportunity_preferences import (
     DEFAULT_SYMBOLS,
     MAX_SELECTED_SYMBOLS,
     MAX_SELECTED_TIMEFRAMES,
+    ALLOWED_TIMEFRAMES,
     RETIRED_SYMBOLS,
 )
-from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map
 
 logger = logging.getLogger(__name__)
@@ -167,7 +167,11 @@ def process_paper_auto_entries(
                 db.add(row)
                 rotated_sessions += 1
                 continue
-            if not isinstance(config, dict) or config.get("paper_auto_entry_enabled") is not True:
+            if (
+                not isinstance(config, dict)
+                or config.get("selected_account_mode", "paper") != "paper"
+                or config.get("paper_auto_entry_enabled") is not True
+            ):
                 # Rotate disabled sessions too, otherwise the first 500 rows
                 # can permanently hide eligible sessions with higher IDs.
                 row.updated_at = current
@@ -232,7 +236,7 @@ def process_paper_auto_entries(
             if (
                 not 1 <= len(selected_symbols) <= MAX_SELECTED_SYMBOLS
                 or not 1 <= len(selected_timeframes) <= MAX_SELECTED_TIMEFRAMES
-                or any(timeframe not in TIMEFRAME_SPECS for timeframe in selected_timeframes)
+                or any(timeframe not in ALLOWED_TIMEFRAMES for timeframe in selected_timeframes)
                 or len(selected_symbols) != len(preferences["symbols"])
                 or len(selected_timeframes) != len(preferences["timeframes"])
             ):
