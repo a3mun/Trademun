@@ -2150,10 +2150,7 @@ export function TradingBotPanel() {
   }, [loadConnection, loadPaperSession, loadMainSettings]);
 
   useEffect(() => {
-    if (!token || activeAccountMode !== "paper") {
-      setMarketCalendarStatus(null);
-      return;
-    }
+    if (!token || activeAccountMode !== "paper") return;
     let cancelled = false;
     const loadCalendar = async () => {
       try {
@@ -2580,9 +2577,9 @@ export function TradingBotPanel() {
         </div>
       </div>
 
-      {closedReferenceMarkets.length > 0 && (
-        <div role="status" aria-live="polite" className="rounded-lg border border-amber-400/20 bg-amber-400/[0.05] px-3 py-2 text-[11px] leading-5 text-amber-100">
-          {referenceClosureLabel} بازار مرجع تترگلد (XAUT)؛ ورود جدید تا بازگشایی متوقف است.
+      {activeAccountMode === "paper" && closedReferenceMarkets.length > 0 && (
+        <div role="status" aria-live="polite" className="rounded-md border border-amber-400/15 bg-amber-400/[0.04] px-2.5 py-1.5 text-[10px] leading-4 text-amber-100">
+          تترگلد (XAUT) {referenceClosureLabel} است؛ ورود جدید متوقف شد.
         </div>
       )}
 
