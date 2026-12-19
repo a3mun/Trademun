@@ -9,7 +9,7 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from services.trading_bot_opportunity_preferences import ALLOWED_TIMEFRAMES, LOCKED_TIMEFRAMES
+from services.trading_bot_timeframes import ALLOWED_TIMEFRAMES, LOCKED_TIMEFRAMES
 
 ZERO = Decimal("0")
 LOCKED_MAIN_TIMEFRAMES = LOCKED_TIMEFRAMES
