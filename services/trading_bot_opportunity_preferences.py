@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
 from services.trading_bot_timeframes import ALLOWED_TIMEFRAMES
 
