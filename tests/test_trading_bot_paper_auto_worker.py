@@ -140,7 +140,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
         worker, "_candidate_cache_for_profiles",
         lambda profiles, *_args: {"conservative": [candidate]},
     )
-    monkeypatch.setattr(worker, "load_recent_verified_signal_report", lambda *args, **kwargs: {})
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
     monkeypatch.setattr(
         worker, "rank_opportunity_candidates",
         lambda candidates, evidence, **kwargs: {"ranked_candidates": candidates},
