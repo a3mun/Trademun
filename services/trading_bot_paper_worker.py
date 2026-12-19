@@ -351,7 +351,6 @@ def process_nobitex_quote_exits(
                 # TP. A fresh executable book can still settle a reached target.
                 trade_price = None
                 trade_at = None
-                trade_is_fresh = raw.get("trade_is_fresh") is True
                 trade_at_raw = raw.get("price_observed_at")
                 if trade_at_raw:
                     try:
@@ -360,6 +359,17 @@ def process_nobitex_quote_exits(
                             trade_at = parsed_trade_at.astimezone(timezone.utc)
                     except (TypeError, ValueError, OverflowError):
                         trade_at = None
+                freshness_flag = raw.get("trade_is_fresh")
+                if isinstance(freshness_flag, bool):
+                    trade_is_fresh = freshness_flag
+                else:
+                    # Backward-compatible validation for callers/tests that
+                    # provide the pre-flag snapshot shape.
+                    trade_is_fresh = (
+                        trade_at is not None
+                        and raw.get("price_timestamp_source") == "exchange_trade_time"
+                        and 0 <= (current - trade_at).total_seconds() <= max_trade_age_seconds
+                    )
                 if trade_is_fresh and trade_at is not None and trade_at <= current:
                     try:
                         parsed_trade_price = Decimal(str(raw.get("price")))
@@ -373,6 +383,27 @@ def process_nobitex_quote_exits(
                     trade_is_fresh = False
                 if not trade_is_fresh:
                     stats["stale_trades"] += 1
+                    _record_worker_event(
+                        db, user_id=paper_session.user_id, session_id=paper_session.id,
+                        position_id=row.id, event_type="quote_data_quality",
+                        event_key=(
+                            f"paper-quote:data-quality:{paper_session.id}:{row.id}:"
+                            f"{int(current.timestamp() // 300)}"
+                        ),
+                        payload={
+                            "stage": "quote_exit",
+                            "symbol": row.symbol,
+                            "issue": "last_trade_unavailable_or_stale",
+                            "reason": raw.get("trade_stale_reason") or "trade_timestamp_missing_or_stale",
+                            "book_age_seconds": raw.get("book_age_seconds"),
+                            "trade_age_seconds": raw.get("trade_age_seconds"),
+                            "book_timestamp_source": raw.get("book_timestamp_source"),
+                            "trade_timestamp_source": raw.get("price_timestamp_source"),
+                            "take_profit_uses_fresh_orderbook": True,
+                            "stop_loss_waits_for_fresh_trade": True,
+                        },
+                        occurred_at=current,
+                    )
 
                 snapshot = build_paper_orderbook_snapshot(
                     row.symbol,
