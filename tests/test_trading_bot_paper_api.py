@@ -1642,6 +1642,8 @@ def test_paper_report_withholds_drawdown_when_open_position_predates_period(monk
     assert report["auditable_closed_trades"] == 1
     assert report["net_closed_pnl"] == "9.727"
     assert report["open_fill_data_complete"] is True
+    assert report["open_equity_contribution"] is None
+    assert report["net_open_equity_pnl"] is None
     assert report["drawdown_available"] is False
     assert report["max_drawdown_pct"] is None
     db.close()
