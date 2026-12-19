@@ -2708,8 +2708,8 @@ export function TradingBotPanel() {
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">حساب دمو</p><p className={`mt-1 text-xs font-bold ${paperSession?.status === "active" ? "text-emerald-300" : "text-amber-200"}`}>{!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف"}</p></div>
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
-                  <div title="این وضعیت پیکربندی مدیریت خودکار معاملات باز در سرور را نشان می‌دهد، نه سلامت لحظه‌ای پردازش." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">مدیریت خودکار معاملات باز</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
-                  <div title="این وضعیت پیکربندی ورود خودکار به معاملات در سرور را نشان می‌دهد، نه سلامت لحظه‌ای پردازش." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">ورود خودکار به معاملات</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
+                  <div title="این گزینه نشان می‌دهد مدیریت معاملات باز در تنظیمات سرور روشن است؛ به‌تنهایی سلامت لحظه‌ای سرور را تأیید نمی‌کند." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">مدیریت خودکار معاملات باز</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
+                  <div title="این گزینه نشان می‌دهد ورود خودکار در تنظیمات سرور روشن است؛ به‌تنهایی سلامت لحظه‌ای سرور را تأیید نمی‌کند." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">ورود خودکار به معاملات</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
                   <div className="min-w-0"><p className="text-xs font-bold text-white">{paperDailyRisk?.paper_kill_switch_active ? "ورودهای جدید متوقف‌اند" : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است" : "ربات در حالت تأیید دستی است"}</p><p className="mt-1 text-[10px] leading-5 text-slate-400">توقف امن فقط ورودهای تازه را مسدود می‌کند؛ مدیریت حد ضرر و خروج موقعیت‌های باز ادامه دارد.</p></div>
@@ -3342,7 +3342,7 @@ export function TradingBotPanel() {
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">8. بررسی سود و هزینه تمدید</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">سود محاسبه‌شده دوباره از ثبت معاملات دمو با سود ثبت‌شده مقایسه می‌شود. «تأیید شد» یعنی اختلاف در محدوده دقت محاسبات است؛ «نیازمند بررسی» نیازمند بررسی است؛ «اطلاعات کافی نیست» یعنی اطلاعات برای محاسبه معتبر کافی نیست. این تطبیق فقط هزینه‌های شبیه‌سازی‌شده را پوشش می‌دهد و رسید کارمزد واقعی صرافی نیست.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">سود محاسبه‌شده دوباره از ثبت معاملات دمو با سود ثبت‌شده مقایسه می‌شود. «تأیید شد» یعنی اختلاف در محدوده دقت محاسبات است؛ «نیازمند بررسی» یعنی اختلاف محاسبات باید بررسی شود؛ «اطلاعات کافی نیست» یعنی جزئیات لازم برای بررسی کامل نیست. این بررسی فقط هزینه‌های شبیه‌سازی‌شده را پوشش می‌دهد و رسید کارمزد واقعی صرافی نیست.</p>
               <p className="mt-1 text-xs leading-6 text-slate-400">نوبیتکس نرخ روزانه و مبلغ گزارش‌شده تمدید موقعیت را جداگانه ارائه می‌کند؛ این داده به‌تنهایی مبلغ کسرشده در هر نوبت را ثابت نمی‌کند. تا زمان تأیید مبلغ و مرجع تسویه، هزینه تمدید وارد سود و زیان قطعی نمی‌شود.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
@@ -3762,8 +3762,8 @@ export function TradingBotPanel() {
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 text-[10px]" aria-live="polite">
-                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_position_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>مدیریت خودکار معاملات باز: {paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "پیکربندی فعال" : "پیکربندی خاموش") : "نامشخص"}</span>
-                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>ورود خودکار به معاملات: {paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "پیکربندی فعال" : "پیکربندی خاموش") : "نامشخص"}</span>
+                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_position_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>مدیریت خودکار معاملات باز: {paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "روشن" : "خاموش") : "نامشخص"}</span>
+                  <span className={`rounded-md px-2 py-1 ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>ورود خودکار به معاملات: {paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "روشن" : "خاموش") : "نامشخص"}</span>
                 </div>
                 {!paperDailyRisk?.paper_auto_entry_enabled && (
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]" aria-live="polite">
@@ -3984,7 +3984,7 @@ export function TradingBotPanel() {
                         );
                       })}
                     </div>
-                    <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با ثبت معاملات سنجیده می‌شود. «تأیید شد»: اختلاف ناچیز؛ «نیازمند بررسی»: نیازمند بررسی؛ «اطلاعات کافی نیست»: محاسبه نامعتبر. هزینه تمدید در این ارقام نیست و اعداد، کارمزد واقعی نوبیتکس نیستند.</div>
+                    <div className="mb-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3 text-[11px] leading-5 text-amber-100/80">سود و زیان ثبت‌شده با محاسبه دوباره بر اساس جزئیات اجرای معاملات مقایسه می‌شود. «تأیید شد»: اختلاف ناچیز؛ «نیازمند بررسی»: نیازمند بررسی؛ «اطلاعات کافی نیست»: محاسبه نامعتبر. هزینه تمدید در این ارقام نیست و اعداد، کارمزد واقعی نوبیتکس نیستند.</div>
                     <div className={paperPositionDisplayMode === "table" ? "block max-w-full overflow-x-auto rounded-lg border border-white/[0.07]" : "hidden"}>
                       <table className="w-full min-w-[1850px] table-auto border-collapse text-right text-[10px]">
                         <thead className="bg-[#0b1823] text-slate-400">
@@ -4453,7 +4453,7 @@ export function TradingBotPanel() {
                           <details className="mt-2 rounded-lg border border-white/[0.06] bg-black/10 px-3 py-2">
                             <summary className="cursor-pointer text-xs font-medium text-slate-300">جزئیات سابقه و کیفیت آماری</summary>
                             <p className="mt-2 text-xs leading-6 text-slate-400">
-                              امتیاز رتبه‌بندی، احتمال موفقیت نیست و از ترکیب نرخ موفقیت تعدیل‌شده (40٪)، نسبت سود به زیان (25٪)، میانگین سود مورد انتظار (20٪)، Profit Factor (10٪) و افت سرمایه (5٪) ساخته می‌شود. · میزان شباهت سوابق: {historicalMatchLabel(item.historical_evidence.match_level)} · رسیدن به هدف از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · رسیدن به هدف در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
+                              امتیاز رتبه‌بندی، احتمال موفقیت نیست و از ترکیب نرخ موفقیت تعدیل‌شده (40٪)، نسبت سود به زیان (25٪)، میانگین سود مورد انتظار (20٪)، نسبت سود کل به زیان کل (10٪) و افت سرمایه (5٪) ساخته می‌شود. · میزان شباهت سوابق: {historicalMatchLabel(item.historical_evidence.match_level)} · رسیدن به هدف از کل سیگنال‌ها: {item.historical_evidence.signal_success_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.signal_success_rate_pct), 1)}٪`} · رسیدن به هدف در نتایج قطعی: {item.historical_evidence.win_rate_pct === null ? "—" : `${displayAmount(String(item.historical_evidence.win_rate_pct), 1)}٪`} · {item.regime === "range" ? "بازار رنج" : item.regime === "trend" ? "بازار روندی" : item.regime}
                               {" · "}{item.strategy === "swing" ? "سوئینگ" : item.strategy}
                               {" · "}{item.risk_profile === "conservative" ? "ریسک محافظه‌کار" : "ریسک تهاجمی"}
                               {" · "}R:R برنامه‌ریزی‌شده: {item.historical_evidence.avg_planned_rr_net === null ? "—" : displayAmount(String(item.historical_evidence.avg_planned_rr_net), 2)}
@@ -4535,7 +4535,7 @@ export function TradingBotPanel() {
                         <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs">
                           <span className="text-emerald-300">برد: {paperReport.wins}</span>
                           <span className="text-red-300">باخت: {paperReport.losses}</span>
-                          <span className="text-slate-400">بدون نتیجه قطعی: {Math.max(0, paperReport.auditable_closed_trades - paperReport.wins - paperReport.losses)} · عدم تطبیق: {paperReport.mismatched_closed_trades} · اطلاعات کافی نیست: {Math.max(0, paperReport.unreconciled_closed_trades - paperReport.mismatched_closed_trades)}</span>
+                          <span className="text-slate-400">بدون نتیجه قطعی: {Math.max(0, paperReport.auditable_closed_trades - paperReport.wins - paperReport.losses)} · موارد نیازمند بررسی: {paperReport.mismatched_closed_trades} · اطلاعات کافی نیست: {Math.max(0, paperReport.unreconciled_closed_trades - paperReport.mismatched_closed_trades)}</span>
                         </div>
                       </>
                     ) : <p className="text-xs text-slate-400">پس از بسته‌شدن نخستین معامله، نمودار نتایج نمایش داده می‌شود.</p>}
@@ -4544,7 +4544,7 @@ export function TradingBotPanel() {
                     {[
                       { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades) },
                       { label: "نرخ برد قابل بررسی", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
-                      { label: "Profit Factor", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 4) },
+                      { label: "نسبت سود کل به زیان کل", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 4) },
                       { label: "سود/زیان خالص بسته‌شده", value: `${displayPnl(paperReport.net_closed_pnl, 3)} USDT` },
                       { label: "حداکثر افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? `${displayAmount(paperReport.max_drawdown_usdt, 3)} USDT` : "—" },
                       { label: "درصد افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_pct !== null ? `${displayAmount(paperReport.max_drawdown_pct, 2)}٪` : "—" },
