@@ -10,6 +10,7 @@ from typing import Any
 from core.contracts import TIMEFRAME_SPECS
 from core.nobitex_fetcher import get_nobitex_symbols_map, map_symbol_to_nobitex
 from core.strategies import get_strategy
+from services.trading_bot_timeframes import ALLOWED_TIMEFRAMES, LOCKED_TIMEFRAMES
 
 # Seven default markets include the six core crypto pairs plus Tether Gold.
 DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT")
@@ -17,12 +18,6 @@ DEFAULT_SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEU
 REQUIRED_SYMBOLS: tuple[str, ...] = ()
 RETIRED_SYMBOLS = frozenset({"TONUSDT", "PAXGUSDT"})
 DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
-LOCKED_TIMEFRAMES = frozenset({"۱ دقیقه", "روزانه"})
-ALLOWED_TIMEFRAMES = frozenset(
-    timeframe
-    for timeframe in get_strategy("swing").get("recommended_tfs", [])
-    if timeframe in TIMEFRAME_SPECS and timeframe not in LOCKED_TIMEFRAMES
-)
 MAX_SELECTED_SYMBOLS = 10
 MAX_CUSTOM_SYMBOLS = MAX_SELECTED_SYMBOLS
 MAX_SELECTED_TIMEFRAMES = 3
