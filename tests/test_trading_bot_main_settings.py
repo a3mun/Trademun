@@ -31,7 +31,7 @@ BASE = {
 
 def normalize(payload=BASE, *, admin=False):
     return normalize_main_trading_settings(
-        payload, is_admin=admin, valid_timeframes={"۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"}
+        payload, is_admin=admin, valid_timeframes={"۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "۴ ساعت", "روزانه"}
     )
 
 
@@ -88,6 +88,7 @@ def test_main_settings_are_separate_and_never_authorize_execution():
         ({"timeframes": ["۲ دقیقه"]}, "invalid_main_timeframes"),
         ({"timeframes": ["۱ دقیقه"]}, "invalid_main_timeframes"),
         ({"timeframes": ["روزانه"]}, "invalid_main_timeframes"),
+        ({"timeframes": ["۴ ساعت"]}, "invalid_main_timeframes"),
     ],
 )
 def test_main_settings_fail_closed(updates, error):
