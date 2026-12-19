@@ -3962,6 +3962,17 @@ def get_paper_performance_report(
     for position in positions:
         if position.status != "open":
             continue
+        opened_at = position.opened_at
+        if opened_at is None:
+            period_open_equity_complete = False
+        else:
+            # An old open position already affected equity before this report
+            # window. Its current net contribution cannot reconstruct the
+            # position's equity contribution at the period boundary.
+            if opened_at.tzinfo is None:
+                opened_at = opened_at.replace(tzinfo=timezone.utc)
+            if opened_at < report_start:
+                period_open_equity_complete = False
         try:
             # net_equity_pnl includes partial realized PnL plus remaining net
             # unrealized PnL after estimated exit costs. This is the position's
