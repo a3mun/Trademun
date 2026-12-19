@@ -4006,6 +4006,7 @@ def get_paper_performance_report(
         unrealized_pnl=period_open_unrealized_pnl,
         current_equity=owner_session.current_equity,
         open_equity_contribution=period_open_equity_contribution,
+        open_equity_contribution_complete=period_open_equity_complete,
         period_days=30,
         period_start=report_start,
         period_end=report_end,
