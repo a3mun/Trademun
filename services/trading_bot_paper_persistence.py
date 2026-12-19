@@ -401,6 +401,13 @@ def persist_paper_update(
             "ambiguous_intrabar": update.ambiguous_intrabar,
             "blocked_exit_reasons": list(update.blocked_exit_reasons),
             "remaining_quantity": str(update.position.remaining_quantity),
+            "executed_take_profits": list(update.position.executed_take_profits),
+            "take_profit_filled_quantities": [
+                str(value) for value in (
+                    update.position.take_profit_filled_quantities
+                    or tuple(Decimal("0") for _ in update.position.take_profits)
+                )
+            ],
             "net_realized_pnl": str(update.net_realized_pnl),
             "net_equity_pnl": str(update.net_equity_pnl),
             "unrealized_exit_fee_estimate": str(update.unrealized_exit_fee),
