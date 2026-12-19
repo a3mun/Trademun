@@ -18,6 +18,11 @@ REQUIRED_SYMBOLS: tuple[str, ...] = ()
 RETIRED_SYMBOLS = frozenset({"TONUSDT", "PAXGUSDT"})
 DEFAULT_TIMEFRAMES = ("۱۵ دقیقه", "۱ ساعت")
 LOCKED_TIMEFRAMES = frozenset({"۱ دقیقه", "روزانه"})
+ALLOWED_TIMEFRAMES = frozenset(
+    timeframe
+    for timeframe in get_strategy("swing").get("recommended_tfs", [])
+    if timeframe in TIMEFRAME_SPECS and timeframe not in LOCKED_TIMEFRAMES
+)
 MAX_SELECTED_SYMBOLS = 10
 MAX_CUSTOM_SYMBOLS = MAX_SELECTED_SYMBOLS
 MAX_SELECTED_TIMEFRAMES = 3
@@ -129,7 +134,7 @@ def validate_opportunity_preferences(
     if allow_legacy and isinstance(timeframes, list):
         legacy_timeframes = list(dict.fromkeys(
             item for item in timeframes
-            if isinstance(item, str) and item in swing_tfs and item not in LOCKED_TIMEFRAMES
+            if isinstance(item, str) and item in ALLOWED_TIMEFRAMES
         ))
         timeframes = legacy_timeframes[:MAX_SELECTED_TIMEFRAMES] or list(DEFAULT_TIMEFRAMES)
     if (
@@ -137,7 +142,7 @@ def validate_opportunity_preferences(
         or not 1 <= len(timeframes) <= MAX_SELECTED_TIMEFRAMES
         or any(not isinstance(item, str) or item not in TIMEFRAME_SPECS for item in timeframes)
         or len(set(timeframes)) != len(timeframes)
-        or any(item not in swing_tfs or item in LOCKED_TIMEFRAMES for item in timeframes)
+        or any(item not in ALLOWED_TIMEFRAMES for item in timeframes)
     ):
         raise OpportunityPreferencesError("invalid_selected_timeframes")
     if len(normalized_symbols) * len(timeframes) > MAX_ANALYSIS_ATTEMPTS:
