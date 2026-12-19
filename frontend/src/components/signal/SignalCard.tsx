@@ -169,12 +169,16 @@ export function SignalCard() {
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
+  const [bidFlash, setBidFlash] = useState<"up" | "down" | null>(null);
+  const [askFlash, setAskFlash] = useState<"up" | "down" | null>(null);
   const [polledPrice, setPolledPrice] = useState<number>(0);
   const [brentPrice, setBrentPrice] = useState<number | null>(null);
   const [sparklineSeries, setSparklineSeries] = useState<number[]>([]);
   const [now, setNow] = useState<Date>(() => new Date());
 
   const prevPriceRef = useRef<number | null>(null);
+  const prevBidRef = useRef<number | null>(null);
+  const prevAskRef = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const lastGoldenKeyRef = useRef<string>("");
   const lastKnownPriceRef = useRef<number>(0);
@@ -398,6 +402,36 @@ export function SignalCard() {
     if (final > 0) lastKnownPriceRef.current = final;
     return final;
   })();
+
+  // تغییر رنگ فقط برای قیمت‌های خرید و فروش؛ قیمت تحلیل همیشه خاکستری می‌ماند.
+  useEffect(() => {
+    const isCurrent = orderbook?.ticker === ticker && orderbook?.source === source &&
+      typeof orderbook.updated_at === "number" && Date.now() - orderbook.updated_at * 1000 <= 12_000;
+    if (!isCurrent) {
+      prevBidRef.current = null;
+      prevAskRef.current = null;
+      setBidFlash(null);
+      setAskFlash(null);
+      return;
+    }
+
+    const bid = typeof orderbook.best_bid === "number" && orderbook.best_bid > 0 ? orderbook.best_bid : null;
+    const ask = typeof orderbook.best_ask === "number" && orderbook.best_ask > 0 ? orderbook.best_ask : null;
+    if (bid !== null && prevBidRef.current !== null && bid !== prevBidRef.current) {
+      setBidFlash(bid > prevBidRef.current ? "up" : "down");
+    }
+    if (ask !== null && prevAskRef.current !== null && ask !== prevAskRef.current) {
+      setAskFlash(ask > prevAskRef.current ? "up" : "down");
+    }
+    if (bid !== null) prevBidRef.current = bid;
+    if (ask !== null) prevAskRef.current = ask;
+
+    const timer = window.setTimeout(() => {
+      setBidFlash(null);
+      setAskFlash(null);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [orderbook?.best_bid, orderbook?.best_ask, orderbook?.updated_at, orderbook?.ticker, orderbook?.source, ticker, source]);
 
   // ═══ flash سبز/قرمز ═══
   useEffect(() => {
@@ -760,7 +794,7 @@ export function SignalCard() {
               {!isAnalysisUnavailable && analysisReferencePrice > 0 && (
                 <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9px] leading-none text-muted-foreground/80">
                   <span>
-                    تحلیل: <span className={`num font-medium transition-colors duration-300 ${priceFlash === "up" ? "text-green-500/30" : priceFlash === "down" ? "text-red-500/30" : "text-muted-foreground"}`} dir="ltr">{formatNumber(analysisReferencePrice)}</span>
+                    تحلیل: <span className="num font-medium text-muted-foreground" dir="ltr">{formatNumber(analysisReferencePrice)}</span>
                   </span>
                   {(() => {
                     const orderbookIsCurrent =
@@ -775,10 +809,10 @@ export function SignalCard() {
                     return orderbookIsCurrent ? (
                       <>
                         <span>
-                          خرید: <span className="num font-medium text-muted-foreground" dir="ltr">{formatNumber(orderbook.best_bid!)}</span>
+                          خرید: <span className={`num font-medium transition-colors duration-300 ${bidFlash === "up" ? "text-green-500/40" : bidFlash === "down" ? "text-red-500/40" : "text-muted-foreground"}`} dir="ltr">{formatNumber(orderbook.best_bid!)}</span>
                         </span>
                         <span>
-                          فروش: <span className="num font-medium text-muted-foreground" dir="ltr">{formatNumber(orderbook.best_ask!)}</span>
+                          فروش: <span className={`num font-medium transition-colors duration-300 ${askFlash === "up" ? "text-green-500/40" : askFlash === "down" ? "text-red-500/40" : "text-muted-foreground"}`} dir="ltr">{formatNumber(orderbook.best_ask!)}</span>
                         </span>
                       </>
                     ) : null;
