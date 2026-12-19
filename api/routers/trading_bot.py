@@ -1482,8 +1482,6 @@ def update_paper_account_mode(
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
         config["selected_account_mode"] = body.mode
-        if body.mode == "main":
-            config["paper_auto_entry_enabled"] = False
         config["mode"] = "paper"
         config["execution_authorized"] = False
         row.config_json = json.dumps(config, separators=(",", ":"), sort_keys=True)
