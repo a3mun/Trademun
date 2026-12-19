@@ -618,6 +618,7 @@ def apply_quote_exit_fill(
     breakeven_activated = position.breakeven_activated
     if (
         reason == "take_profit" and target_index == 0
+        and 0 in executed
         and position.move_stop_to_breakeven_after_tp1
         and not breakeven_activated and remaining > ZERO
     ):
