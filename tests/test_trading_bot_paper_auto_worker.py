@@ -75,6 +75,52 @@ def test_auto_worker_does_nothing_without_explicit_user_opt_in(auto_db, monkeypa
     assert stats["created"] == 0
 
 
+def test_auto_worker_pauses_when_main_workspace_is_selected(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+
+    config = _config(True)
+    config["selected_account_mode"] = "main"
+    paper = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=config
+    )
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles, *_args: pytest.fail("main mode must not run demo analysis"),
+    )
+
+    stats = process_paper_auto_entries(
+        auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["sessions_seen"] == 1
+    assert stats["enabled"] == 0
+    assert stats["created"] == 0
+    auto_db.refresh(paper)
+    assert json.loads(paper.config_json)["paper_auto_entry_enabled"] is True
+
+
+def test_auto_worker_rejects_locked_or_unsupported_timeframes(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+
+    config = _config(True)
+    config["opportunity_preferences"]["timeframes"] = ["۱ دقیقه"]
+    paper = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=config
+    )
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles, *_args: pytest.fail("locked timeframe must block before analysis"),
+    )
+
+    stats = process_paper_auto_entries(
+        auto_db, now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc)
+    )
+
+    assert stats["sessions_seen"] == 1
+    assert stats["enabled"] == 0
+    assert stats["created"] == 0
+
+
 def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db, monkeypatch):
     import services.trading_bot_paper_auto_worker as worker
     config = _config(True)
