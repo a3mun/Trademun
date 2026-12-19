@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable
 
-from services.trading_bot_opportunity_preferences import ALLOWED_TIMEFRAMES
+from services.trading_bot_timeframes import ALLOWED_TIMEFRAMES
 
 SUPPORTED_RISK_PROFILES = {"conservative", "aggressive"}
 SUPPORTED_DIRECTIONS = {"long", "short"}
