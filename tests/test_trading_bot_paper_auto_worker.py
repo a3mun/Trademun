@@ -806,3 +806,67 @@ def test_auto_worker_continues_after_candidate_specific_block(auto_db, monkeypat
             "outcome": "created",
         },
     ]
+
+
+
+def test_candidate_cache_records_analyzer_rejections_and_unmapped_symbols(monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+
+    monkeypatch.setattr(
+        worker,
+        "get_nobitex_symbols_map",
+        lambda: {"BTC-USD": "BTCUSDT"},
+    )
+    calls = []
+
+    def fake_analyze(ticker, **kwargs):
+        calls.append((ticker, kwargs["timeframes"]))
+        return {
+            "candidates": [],
+            "rejected": [
+                {"timeframe": "۱۵ دقیقه", "reason": "no_directional_signal"},
+                {"timeframe": "۱ ساعت", "reason": "fallback_data"},
+            ],
+        }
+
+    monkeypatch.setattr(worker, "analyze_bot_symbol", fake_analyze)
+    diagnostics = {}
+    errors = {}
+    candidates = worker._candidate_cache_for_profiles(
+        {"aggressive"},
+        {"aggressive": {"BTCUSDT", "UNMAPPEDUSDT"}},
+        {"aggressive": {"۱۵ دقیقه", "۱ ساعت"}},
+        errors,
+        diagnostics,
+    )
+
+    assert candidates == {"aggressive": []}
+    assert calls == [("BTC-USD", ["۱۵ دقیقه", "۱ ساعت"])]
+    assert errors == {}
+    assert diagnostics["aggressive"] == {
+        "requested_symbol_count": 2,
+        "mapped_symbol_count": 1,
+        "analysis_attempt_count": 1,
+        "timeframe_attempt_count": 2,
+        "unmapped_symbol_count": 1,
+        "unmapped_symbols": ["UNMAPPEDUSDT"],
+        "engine_candidate_count": 0,
+        "accepted_candidate_count": 0,
+        "analysis_exception_count": 0,
+        "rejected_by_reason": {
+            "no_directional_signal": 1,
+            "fallback_data": 1,
+        },
+        "rejected_preview": [
+            {
+                "symbol": "BTCUSDT",
+                "timeframe": "۱۵ دقیقه",
+                "reason": "no_directional_signal",
+            },
+            {
+                "symbol": "BTCUSDT",
+                "timeframe": "۱ ساعت",
+                "reason": "fallback_data",
+            },
+        ],
+    }
