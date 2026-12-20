@@ -528,3 +528,23 @@ def test_dynamic_trade_subscription_reports_invalid_first_publication_once(caplo
         asyncio.run(handler.on_publication(publication))
 
     assert caplog.text.count("first trade publication did not update quote cache") == 1
+
+
+
+def test_static_trade_channel_reports_first_publication_when_symbol_is_active(caplog, monkeypatch):
+    from core import nobitex_ws
+    from core.nobitex_ws import _StatsHandler
+
+    channel = "public:trades-ETHUSDT"
+    handler = _StatsHandler(channel)
+    monkeypatch.setattr(nobitex_ws, "_nobitex_dynamic_symbols", {"ETHUSDT"})
+
+    def mark_trade_processed(channel_name, data):
+        ticker = nobitex_ws._nobitex_to_standard("ETHUSDT")
+        nobitex_ws._nobitex_price_observed_at[ticker] = datetime.now(timezone.utc)
+
+    monkeypatch.setattr(nobitex_ws, "_process_publication", mark_trade_processed)
+    publication = SimpleNamespace(pub=SimpleNamespace(data={"price": "3000", "time": "1790000000000"}))
+    with caplog.at_level(logging.INFO):
+        asyncio.run(handler.on_publication(publication))
+    assert "first trade publication processed: public:trades-ETHUSDT" in caplog.text
