@@ -267,16 +267,17 @@ class _StatsHandler(SubscriptionEventHandler):
     async def on_publication(self, ctx: PublicationContext) -> None:
         try:
             data = ctx.pub.data
-            is_dynamic_trade = self.dynamic and self.channel.startswith("public:trades-")
-            ticker_std = (
-                _nobitex_to_standard(self.channel.replace("public:trades-", ""))
-                if is_dynamic_trade else None
-            )
+            is_trade_channel = self.channel.startswith("public:trades-")
+            exchange_symbol = self.channel.replace("public:trades-", "") if is_trade_channel else ""
+            ticker_std = _nobitex_to_standard(exchange_symbol) if is_trade_channel else None
+            with _nobitex_dynamic_symbols_lock:
+                symbol_is_active = exchange_symbol in _nobitex_dynamic_symbols
+            is_active_trade = is_trade_channel and (self.dynamic or symbol_is_active)
             previous_trade_at = (
-                _nobitex_price_observed_at.get(ticker_std) if ticker_std else None
+                _nobitex_price_observed_at.get(ticker_std) if is_active_trade and ticker_std else None
             )
             _process_publication(self.channel, data)
-            if is_dynamic_trade and not self._first_trade_publication_logged:
+            if is_active_trade and not self._first_trade_publication_logged:
                 observed_at = _nobitex_price_observed_at.get(ticker_std)
                 if observed_at is not None and observed_at != previous_trade_at:
                     age_seconds = (datetime.now(timezone.utc) - observed_at).total_seconds()
