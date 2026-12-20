@@ -23,10 +23,14 @@ _SUPPORTED_USDT_BASES = {"BTC", "ETH", "BNB", "SOL", "XRP", "DOGE", "LTC", "TRX"
 
 
 def normalize_signal_symbol(value: Any) -> str:
-    """Normalize Trademun USD analyzer tickers and exchange USDT tickers to one key."""
+    """Normalize known Trademun USD and exchange USDT ticker aliases."""
     symbol = str(value or "").strip().upper()
-    if symbol.endswith("-USD") and symbol[:-4] in _SUPPORTED_USDT_BASES:
-        return symbol[:-4] + "USDT"
+    compact = symbol.replace("_", "").replace("-", "")
+    for suffix in ("USDT", "USD"):
+        if compact.endswith(suffix):
+            base = compact[:-len(suffix)]
+            if base in _SUPPORTED_USDT_BASES:
+                return base + "USDT"
     return symbol
 
 
