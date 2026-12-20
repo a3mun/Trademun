@@ -358,10 +358,8 @@ async def _listen_nobitex():
                 subscriptions.append(sub)
 
             await client.connect()
-            # The SDK owns transient reconnects; reset our outer backoff on a
-            # successful initial connection and only recreate terminal clients.
-            reconnect_delay = 5
-            logger.info(f"[NobitexWS] connected to {NOBITEX_WS_URL}")
+            # The SDK owns transient reconnects. on_connected logs success; the
+            # outer loop only watches for a terminally disconnected state.
 
             for sub in subscriptions:
                 await sub.subscribe()
@@ -377,10 +375,15 @@ async def _listen_nobitex():
                 client_state = getattr(client, "state", None)
                 state_value = getattr(client_state, "value", client_state)
                 if state_value is not None:
+                    if state_value == "connected":
+                        reconnect_delay = 5
                     terminally_disconnected = state_value == "disconnected"
                 else:
                     # Compatibility for lightweight test doubles without SDK state.
-                    terminally_disconnected = not getattr(client, "connected", True)
+                    connected = getattr(client, "connected", True)
+                    if connected:
+                        reconnect_delay = 5
+                    terminally_disconnected = not connected
                 if terminally_disconnected:
                     # Centrifuge automatically reconnects while state=connecting.
                     # Only terminal state=disconnected should create a new client.

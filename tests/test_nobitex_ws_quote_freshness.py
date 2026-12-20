@@ -475,6 +475,7 @@ def test_ws_listener_backs_off_after_disconnect_instead_of_reconnecting_immediat
 
     class FakeClient:
         def __init__(self, **kwargs):
+            self.state = "connected"
             self.connected = True
             clients.append(self)
 
@@ -489,6 +490,7 @@ def test_ws_listener_backs_off_after_disconnect_instead_of_reconnecting_immediat
     async def controlled_sleep(seconds):
         sleep_calls.append(seconds)
         if len(sleep_calls) == 1:
+            clients[0].state = "disconnected"
             clients[0].connected = False
             return
         if len(sleep_calls) == 2:
