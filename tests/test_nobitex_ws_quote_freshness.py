@@ -506,6 +506,45 @@ def test_ws_listener_backs_off_after_disconnect_instead_of_reconnecting_immediat
     assert sleep_calls == [2, 5]
 
 
+def test_ws_listener_keeps_sdk_managed_reconnect_when_state_is_connecting(monkeypatch):
+    import asyncio
+    from core import nobitex_ws
+
+    clients = []
+
+    class FakeSubscription:
+        async def subscribe(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.state = "connecting"
+            self.connected = False
+            clients.append(self)
+
+        def new_subscription(self, channel, handler):
+            return FakeSubscription()
+
+        async def connect(self):
+            return None
+
+    sleep_calls = []
+
+    async def controlled_sleep(seconds):
+        sleep_calls.append(seconds)
+        if len(sleep_calls) == 2:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(nobitex_ws, "Client", FakeClient)
+    monkeypatch.setattr(nobitex_ws, "_NobitexClientEventHandler", lambda: None)
+    monkeypatch.setattr(nobitex_ws.asyncio, "sleep", controlled_sleep)
+
+    asyncio.run(nobitex_ws._listen_nobitex())
+
+    assert len(clients) == 1
+    assert sleep_calls == [2, 2]
+
+
 def test_dynamic_ws_symbol_mapping_and_channel_set_is_bounded():
     from core import nobitex_ws
 

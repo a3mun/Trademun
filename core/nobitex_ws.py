@@ -322,10 +322,21 @@ class _StatsHandler(SubscriptionEventHandler):
             logger.debug("[NobitexWS] handler error (%s): %r", self.channel, e)
 
 
+async def _disconnect_nobitex_client(client) -> None:
+    """Release a client after a terminal disconnect, error, or shutdown."""
+    disconnect = getattr(client, "disconnect", None)
+    if callable(disconnect):
+        try:
+            await disconnect()
+        except Exception as exc:
+            logger.debug("[NobitexWS] client cleanup failed: %s", type(exc).__name__)
+
+
 async def _listen_nobitex():
-    """حلقه‌ی اتصال با backoff محدود برای جلوگیری از reconnect storm."""
+    """Follow the SDK reconnect state; recreate only terminally disconnected clients."""
     reconnect_delay = 5
     while True:
+        client = None
         try:
             client = Client(
                 address=NOBITEX_WS_URL,
@@ -347,7 +358,8 @@ async def _listen_nobitex():
                 subscriptions.append(sub)
 
             await client.connect()
-            # A successful connection resets the exponential reconnect backoff.
+            # The SDK owns transient reconnects; reset our outer backoff on a
+            # successful initial connection and only recreate terminal clients.
             reconnect_delay = 5
             logger.info(f"[NobitexWS] connected to {NOBITEX_WS_URL}")
 
@@ -362,9 +374,16 @@ async def _listen_nobitex():
             # closed markets so symbol churn cannot exhaust the channel budget.
             while True:
                 await asyncio.sleep(2)
-                if not getattr(client, "connected", True):
-                    # The client event handler already records the disconnect.
-                    # Break into a bounded delay instead of immediately reconnecting.
+                client_state = getattr(client, "state", None)
+                state_value = getattr(client_state, "value", client_state)
+                if state_value is not None:
+                    terminally_disconnected = state_value == "disconnected"
+                else:
+                    # Compatibility for lightweight test doubles without SDK state.
+                    terminally_disconnected = not getattr(client, "connected", True)
+                if terminally_disconnected:
+                    # Centrifuge automatically reconnects while state=connecting.
+                    # Only terminal state=disconnected should create a new client.
                     break
                 desired_channels = _dynamic_nobitex_ws_channels()
                 for channel in sorted(desired_channels - subscribed_channels):
@@ -382,14 +401,19 @@ async def _listen_nobitex():
                     subscribed_channels.discard(channel)
                     logger.info("[NobitexWS] dynamically unsubscribed: %s", channel)
 
-            logger.info("[NobitexWS] reconnect scheduled in %ss after disconnect", reconnect_delay)
+            await _disconnect_nobitex_client(client)
+            logger.info("[NobitexWS] reconnect scheduled in %ss after terminal disconnect", reconnect_delay)
             await asyncio.sleep(reconnect_delay)
             reconnect_delay = min(reconnect_delay * 2, 60)
 
         except asyncio.CancelledError:
+            if client is not None:
+                await _disconnect_nobitex_client(client)
             logger.info("[NobitexWS] listen cancelled")
             return
         except Exception as e:
+            if client is not None:
+                await _disconnect_nobitex_client(client)
             logger.warning(
                 "[NobitexWS] reconnect in %ss after error=%s",
                 reconnect_delay, type(e).__name__,
