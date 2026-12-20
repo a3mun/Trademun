@@ -56,6 +56,19 @@ def _historical_evidence(
     strict_key = f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|{strategy}|{risk_profile}"
     lookups = [
         ("exact", "symbol_timeframe_confidence_direction_regime_strategy_risk", strict_key),
+        ("symbol_timeframe_confidence_direction_regime_strategy",
+         "symbol_timeframe_confidence_direction_regime_strategy",
+         f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|{strategy}"),
+        ("symbol_timeframe_confidence_strategy", "symbol_timeframe_confidence_strategy",
+         f"{symbol}|{timeframe}|{confidence}|{strategy}"),
+        ("symbol_timeframe_strategy", "symbol_timeframe_strategy", f"{symbol}|{timeframe}|{strategy}"),
+        ("timeframe_confidence_strategy", "timeframe_confidence_strategy",
+         f"{timeframe}|{confidence}|{strategy}"),
+        ("timeframe_strategy", "timeframe_strategy", f"{timeframe}|{strategy}"),
+        ("symbol_strategy", "symbol_strategy", f"{symbol}|{strategy}"),
+        ("strategy", "strategy", strategy),
+        # Cross-strategy groups are last-resort fallbacks only when no
+        # evidence exists for the candidate's own strategy.
         ("symbol_timeframe_confidence_direction_regime", "symbol_timeframe_confidence_direction_regime",
          f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}"),
         ("symbol_timeframe_confidence", "symbol_timeframe_confidence",
@@ -63,7 +76,6 @@ def _historical_evidence(
         ("symbol_timeframe", "symbol_timeframe", f"{symbol}|{timeframe}"),
         ("timeframe_confidence", "timeframe_confidence", f"{timeframe}|{confidence}"),
         ("timeframe", "timeframe", timeframe),
-        ("strategy", "strategy", strategy),
     ]
 
     available: list[tuple[str, str, dict[str, Any]]] = []
