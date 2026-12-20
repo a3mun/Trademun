@@ -841,7 +841,7 @@ def test_candidate_cache_records_analyzer_rejections_and_unmapped_symbols(monkey
     )
 
     assert candidates == {"aggressive": []}
-    assert calls == [("BTC-USD", ["۱۵ دقیقه", "۱ ساعت"])]
+    assert calls == [("BTC-USD", ["۱ ساعت", "۱۵ دقیقه"])]
     assert errors == {}
     assert diagnostics["aggressive"] == {
         "requested_symbol_count": 2,
