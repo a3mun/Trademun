@@ -631,7 +631,7 @@ def test_auto_worker_audits_transient_analyzer_failures(auto_db, monkeypatch):
         auto_db, user_id=931, initial_equity="1000", config=_config(True)
     )
 
-    def failed_analysis(profiles, symbols_by_profile, timeframes_by_profile, errors_by_profile=None):
+    def failed_analysis(profiles, symbols_by_profile, timeframes_by_profile, errors_by_profile=None, diagnostics_by_profile=None):
         for profile in profiles:
             if errors_by_profile is not None:
                 errors_by_profile[profile] = [
@@ -690,7 +690,7 @@ def test_auto_worker_caps_aggregate_analysis_workload_per_cycle(auto_db, monkeyp
 
     analyzed = []
 
-    def fake_analysis(profiles, symbols_by_profile, timeframes_by_profile, errors_by_profile=None):
+    def fake_analysis(profiles, symbols_by_profile, timeframes_by_profile, errors_by_profile=None, diagnostics_by_profile=None):
         analyzed.append(
             sum(
                 len(symbols_by_profile[profile]) * len(timeframes_by_profile[profile])
