@@ -85,18 +85,41 @@ def _historical_evidence(
         if isinstance(item, dict) and int(item.get("signals") or 0) > 0:
             available.append((level, key, item))
 
-    # Prefer the narrowest group with enough realized outcomes. Otherwise use
-    # the most specific available group without turning missing data into a veto.
-    for level, key, item in available:
+    strategy_levels = {
+        "exact",
+        "symbol_timeframe_confidence_direction_regime_strategy",
+        "symbol_timeframe_confidence_strategy",
+        "symbol_timeframe_strategy",
+        "timeframe_confidence_strategy",
+        "timeframe_strategy",
+        "symbol_strategy",
+        "strategy",
+    }
+    strategy_available = [item for item in available if item[0] in strategy_levels]
+    fallback_available = [item for item in available if item[0] not in strategy_levels]
+
+    # Never prefer a larger cross-strategy sample over available evidence for
+    # this strategy. Within the same strategy, prefer a sufficiently populated
+    # narrow group; otherwise retain the most specific available sample.
+    for level, key, item in strategy_available:
         if (
             int(item.get("signals") or 0) >= min_group_samples
             and int(item.get("decided") or 0) >= min_group_samples
             and int(item.get("realized_net_r_sample") or 0) >= min_group_samples
         ):
             return level, key, item
+    if strategy_available:
+        return strategy_available[0]
 
-    if available:
-        return available[0]
+    for level, key, item in fallback_available:
+        if (
+            int(item.get("signals") or 0) >= min_group_samples
+            and int(item.get("decided") or 0) >= min_group_samples
+            and int(item.get("realized_net_r_sample") or 0) >= min_group_samples
+        ):
+            return level, key, item
+    if fallback_available:
+        return fallback_available[0]
 
     overall = report.get("overall") if isinstance(report, dict) else None
     if isinstance(overall, dict) and int(overall.get("signals") or 0) > 0:
