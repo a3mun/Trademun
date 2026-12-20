@@ -234,10 +234,33 @@ class _NobitexClientEventHandler(ClientEventHandler):
 
 
 class _StatsHandler(SubscriptionEventHandler):
-    """Handler برای کانال orderbook"""
+    """Process market publications and expose bounded trade-subscription diagnostics."""
 
-    def __init__(self, channel: str):
+    def __init__(self, channel: str, *, dynamic: bool = False):
         self.channel = channel
+        self.dynamic = dynamic
+
+    async def on_subscribed(self, ctx) -> None:
+        # Only dynamic trade subscriptions are logged at INFO. These are the
+        # channels required by active paper positions; logging every static
+        # market subscription would add startup noise.
+        if self.dynamic and self.channel.startswith("public:trades-"):
+            logger.info("[NobitexWS] active trade channel subscribed: %s", self.channel)
+
+    async def on_subscribing(self, ctx) -> None:
+        if self.dynamic and self.channel.startswith("public:trades-"):
+            logger.warning(
+                "[NobitexWS] active trade channel resubscribing: %s code=%s reason=%s",
+                self.channel, getattr(ctx, "code", None), getattr(ctx, "reason", None),
+            )
+
+    async def on_error(self, ctx) -> None:
+        if self.channel.startswith("public:trades-"):
+            logger.warning(
+                "[NobitexWS] trade channel subscription error: %s code=%s error=%s",
+                self.channel, getattr(ctx, "code", None),
+                type(getattr(ctx, "error", None)).__name__,
+            )
 
     async def on_publication(self, ctx: PublicationContext) -> None:
         try:
@@ -289,7 +312,7 @@ async def _listen_nobitex():
                     break
                 desired_channels = _dynamic_nobitex_ws_channels()
                 for channel in sorted(desired_channels - subscribed_channels):
-                    handler = _StatsHandler(channel)
+                    handler = _StatsHandler(channel, dynamic=True)
                     sub = client.new_subscription(channel, handler)
                     await sub.subscribe()
                     dynamic_subscriptions[channel] = sub
