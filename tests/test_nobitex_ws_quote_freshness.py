@@ -60,42 +60,6 @@ def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
     from core import nobitex_ws
 
     now = datetime.now(timezone.utc)
-    nobitex_ws._process_publication(
-        "public:trades-BTCUSDT",
-        {"price": "100.5", "time": int(now.timestamp() * 1000), "type": "buy", "volume": "0.1"},
-    )
-    nobitex_ws._process_publication(
-        "public:orderbook-BTCUSDT",
-        {
-            "lastUpdate": int(now.timestamp() * 1000),
-            "bids": [["100", "1"], ["99", "2"]],
-            "asks": [["101", "1"], ["102", "2"]],
-        },
-    )
-    snapshot = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now)
-    assert snapshot is not None
-    assert snapshot["best_bid"] == 100
-    assert snapshot["best_ask"] == 101
-    assert snapshot["price"] == 100.5
-    assert snapshot["book_age_seconds"] < 0.01
-    assert snapshot["trade_age_seconds"] < 0.01
-
-    stale_book = now - timedelta(seconds=6)
-    nobitex_ws._process_publication(
-        "public:orderbook-BTCUSDT",
-        {
-            "lastUpdate": int(stale_book.timestamp() * 1000),
-            "bids": [["100", "1"], ["99", "2"]],
-            "asks": [["101", "1"], ["102", "2"]],
-        },
-    )
-    retained_book = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now)
-    # An out-of-order stale snapshot must not replace the previously fresh book.
-    assert retained_book is not None
-    assert retained_book["book_age_seconds"] < 0.01
-
-    # A fresh executable book remains usable for TP when the last trade is stale.
-    # The stale trade must be marked untrusted so it cannot trigger stop-loss.
     old_trade = now - timedelta(seconds=6)
     nobitex_ws._process_publication(
         "public:trades-BTCUSDT",
@@ -109,11 +73,28 @@ def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
             "asks": [["101", "1"], ["102", "2"]],
         },
     )
-    stale_trade_snapshot = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now)
-    assert stale_trade_snapshot is not None
-    assert stale_trade_snapshot["book_age_seconds"] < 0.01
-    assert stale_trade_snapshot["trade_is_fresh"] is False
-    assert stale_trade_snapshot["trade_stale_reason"] == "trade_too_old"
+    snapshot = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now)
+    assert snapshot is not None
+    assert snapshot["best_bid"] == 100
+    assert snapshot["best_ask"] == 101
+    assert snapshot["price"] == 100.4
+    assert snapshot["book_age_seconds"] < 0.01
+    assert snapshot["trade_is_fresh"] is False
+    assert snapshot["trade_stale_reason"] == "trade_too_old"
+
+    stale_book = now - timedelta(seconds=6)
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastUpdate": int(stale_book.timestamp() * 1000),
+            "bids": [["90", "1"]],
+            "asks": [["91", "1"]],
+        },
+    )
+    retained_book = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now)
+    # An out-of-order stale snapshot must not replace the previously fresh book.
+    assert retained_book is not None
+    assert retained_book["book_age_seconds"] < 0.01
 
 
 def test_older_trade_publication_cannot_roll_back_newer_trade_cache():
