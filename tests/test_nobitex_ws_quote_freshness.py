@@ -657,6 +657,24 @@ def test_dynamic_trade_subscription_reports_success_publication_and_errors(caplo
     assert "trade channel subscription error: public:trades-BNBUSDT code=103 error=RuntimeError" in caplog.text
 
 
+def test_static_trade_subscription_logs_when_symbol_becomes_active(caplog):
+    from core import nobitex_ws
+    from core.nobitex_ws import _StatsHandler
+
+    channel = "public:trades-BTCUSDT"
+    nobitex_ws.set_nobitex_ws_symbols(["BTC-USD"])
+    handler = _StatsHandler(channel)
+    try:
+        with caplog.at_level(logging.INFO):
+            asyncio.run(handler.on_subscribed(SimpleNamespace(channel=channel)))
+            asyncio.run(handler.on_subscribing(SimpleNamespace(code=1, reason="reconnect")))
+    finally:
+        nobitex_ws.set_nobitex_ws_symbols([])
+
+    assert "active trade channel subscribed: public:trades-BTCUSDT" in caplog.text
+    assert "active trade channel subscribing/reconnecting: public:trades-BTCUSDT" in caplog.text
+
+
 def test_dynamic_trade_subscription_reports_invalid_first_publication_once(caplog, monkeypatch):
     from core import nobitex_ws
     from core.nobitex_ws import _StatsHandler

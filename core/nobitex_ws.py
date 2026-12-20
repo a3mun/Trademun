@@ -260,15 +260,25 @@ class _StatsHandler(SubscriptionEventHandler):
         self._first_trade_publication_logged = False
         self._first_trade_publication_warning_logged = False
 
+    def _is_active_trade_channel(self) -> bool:
+        if not self.channel.startswith("public:trades-"):
+            return False
+        exchange_symbol = self.channel.removeprefix("public:trades-")
+        with _nobitex_dynamic_symbols_lock:
+            return exchange_symbol in _nobitex_dynamic_symbols
+
     async def on_subscribed(self, ctx) -> None:
-        # Only dynamic trade subscriptions are logged at INFO. These are the
-        # channels required by active paper positions; logging every static
-        # market subscription would add startup noise.
-        if self.dynamic and self.channel.startswith("public:trades-"):
+        # Dynamic channels are always active; static channels are logged only
+        # while an open paper position makes their trade feed operationally relevant.
+        if self.channel.startswith("public:trades-") and (
+            self.dynamic or self._is_active_trade_channel()
+        ):
             logger.info("[NobitexWS] active trade channel subscribed: %s", self.channel)
 
     async def on_subscribing(self, ctx) -> None:
-        if self.dynamic and self.channel.startswith("public:trades-"):
+        if self.channel.startswith("public:trades-") and (
+            self.dynamic or self._is_active_trade_channel()
+        ):
             # A normal subscribe/re-subscribe is informational, not an error.
             logger.info(
                 "[NobitexWS] active trade channel subscribing/reconnecting: %s code=%s reason=%s",
