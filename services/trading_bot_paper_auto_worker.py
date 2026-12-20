@@ -43,8 +43,9 @@ def _candidate_cache_for_profiles(
     symbols_by_profile: dict[str, set[str]] | None = None,
     timeframes_by_profile: dict[str, set[str]] | None = None,
     errors_by_profile: dict[str, list[dict[str, str]]] | None = None,
+    diagnostics_by_profile: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Analyze only selected, mapped Nobitex symbols using the canonical engine profile."""
+    """Analyze selected Nobitex symbols and retain bounded rejection diagnostics."""
     symbol_map = {
         str(market).upper(): str(ticker).upper()
         for ticker, market in get_nobitex_symbols_map().items()
@@ -56,10 +57,29 @@ def _candidate_cache_for_profiles(
         candidates: list[dict[str, Any]] = []
         selected_symbols = (symbols_by_profile or {}).get(profile) or set(DEFAULT_SYMBOLS)
         selected_timeframes = (timeframes_by_profile or {}).get(profile) or set(_DEFAULT_TIMEFRAMES)
+        diagnostics: dict[str, Any] = {
+            "requested_symbol_count": len(selected_symbols),
+            "mapped_symbol_count": 0,
+            "analysis_attempt_count": 0,
+            "timeframe_attempt_count": 0,
+            "unmapped_symbol_count": 0,
+            "unmapped_symbols": [],
+            "engine_candidate_count": 0,
+            "accepted_candidate_count": 0,
+            "analysis_exception_count": 0,
+            "rejected_by_reason": {},
+            "rejected_preview": [],
+        }
         for market_symbol in sorted(selected_symbols):
             ticker = symbol_map.get(str(market_symbol).upper())
             if not ticker:
+                diagnostics["unmapped_symbol_count"] += 1
+                if len(diagnostics["unmapped_symbols"]) < 5:
+                    diagnostics["unmapped_symbols"].append(str(market_symbol)[:24])
                 continue
+            diagnostics["mapped_symbol_count"] += 1
+            diagnostics["analysis_attempt_count"] += 1
+            diagnostics["timeframe_attempt_count"] += len(selected_timeframes)
             try:
                 result = analyze_bot_symbol(
                     ticker,
@@ -68,9 +88,27 @@ def _candidate_cache_for_profiles(
                     risk_profile=profile,
                     strategy="swing",
                 )
+                if not isinstance(result, dict):
+                    diagnostics["analysis_exception_count"] += 1
+                    continue
+                rejected = result.get("rejected", [])
+                if isinstance(rejected, list):
+                    for item in rejected:
+                        if not isinstance(item, dict):
+                            continue
+                        reason = str(item.get("reason") or "unspecified_rejection")[:80]
+                        counts = diagnostics["rejected_by_reason"]
+                        counts[reason] = counts.get(reason, 0) + 1
+                        if len(diagnostics["rejected_preview"]) < 10:
+                            diagnostics["rejected_preview"].append({
+                                "symbol": str(market_symbol)[:24],
+                                "timeframe": str(item.get("timeframe") or "")[:24],
+                                "reason": reason,
+                            })
                 rows = result.get("candidates", [])
                 if not isinstance(rows, list):
                     continue
+                diagnostics["engine_candidate_count"] += len(rows)
                 for row in rows:
                     if (
                         isinstance(row, dict)
@@ -85,6 +123,7 @@ def _candidate_cache_for_profiles(
                     ):
                         candidates.append({**row, "market_symbol": market_symbol})
             except Exception as exc:
+                diagnostics["analysis_exception_count"] += 1
                 logger.warning(
                     "[PaperAutoEntry] analysis unavailable symbol=%s profile=%s error=%s",
                     market_symbol, profile, type(exc).__name__,
@@ -94,6 +133,9 @@ def _candidate_cache_for_profiles(
                         "symbol": market_symbol,
                         "reason": "analysis_unavailable",
                     })
+        diagnostics["accepted_candidate_count"] = len(candidates)
+        if diagnostics_by_profile is not None:
+            diagnostics_by_profile[profile] = diagnostics
         cache[profile] = candidates
     return cache
 
@@ -310,6 +352,7 @@ def process_paper_auto_entries(
     )
     candidates_by_profile: dict[str, list[dict[str, Any]]] = {}
     analysis_errors_by_profile: dict[str, list[dict[str, str]]] = {}
+    analysis_diagnostics_by_profile: dict[str, dict[str, Any]] = {}
     for profile in sorted(profiles):
         owner_session = next(
             (item[0] for item in enabled_sessions if item[2] == profile),
@@ -333,15 +376,18 @@ def process_paper_auto_entries(
             selected_timeframes: set[str] = selected_timeframes,
         ) -> dict[str, Any]:
             errors: dict[str, list[dict[str, str]]] = {}
+            diagnostics: dict[str, dict[str, Any]] = {}
             candidates = _candidate_cache_for_profiles(
                 {profile},
                 {profile: selected_symbols},
                 {profile: selected_timeframes},
                 errors,
+                diagnostics,
             )
             return {
                 "candidates": candidates.get(profile, []),
                 "analysis_errors": errors.get(profile, []),
+                "analysis_diagnostics": diagnostics.get(profile, {}),
             }
 
         shared_payload, _cache_hit = get_or_compute_shared_analysis(
@@ -354,6 +400,7 @@ def process_paper_auto_entries(
         )
         candidates_by_profile[profile] = shared_payload.get("candidates", [])
         analysis_errors_by_profile[profile] = shared_payload.get("analysis_errors", [])
+        analysis_diagnostics_by_profile[profile] = shared_payload.get("analysis_diagnostics", {})
         stats["errors"] += len(analysis_errors_by_profile[profile])
     try:
         evidence, benchmark_source = load_opportunity_signal_report(
@@ -574,6 +621,7 @@ def process_paper_auto_entries(
                         "filter_counts": filter_counts,
                         "analysis_error_count": len(analysis_errors),
                         "analysis_errors": analysis_errors[:5],
+                        "analysis_diagnostics": analysis_diagnostics_by_profile.get(profile, {}),
                         "historical_benchmark_source": benchmark_source,
                         "historical_sample_size": historical_sample_size,
                         "historical_requested_sample_size": historical_requested_sample_size,
