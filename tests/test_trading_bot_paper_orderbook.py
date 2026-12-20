@@ -168,6 +168,33 @@ def test_quote_stop_uses_executable_depth_and_exposes_partial_fill(
     assert result.depth_fill.filled_quantity in {Decimal(".4"), Decimal(".3")}
 
 
+@pytest.mark.parametrize(
+    ("side", "stop", "bids", "asks", "expected_side"),
+    [
+        ("long", "95", [{"price": "94", "quantity": "0.4"}], [{"price": "95", "quantity": "2"}], "sell"),
+        ("short", "105", [{"price": "105", "quantity": "2"}], [{"price": "106", "quantity": "0.3"}], "buy"),
+    ],
+)
+def test_quote_stop_uses_fresh_executable_book_without_last_trade(
+    side, stop, bids, asks, expected_side
+):
+    book = quote_snapshot(bids=bids, asks=asks)
+    result = evaluate_nobitex_quote_exit(
+        book,
+        side=side,
+        remaining_quantity="1",
+        original_quantity="1",
+        stop_loss=stop,
+        take_profits=[("110" if side == "long" else "90", "1")],
+        last_trade_price=None,
+    )
+    assert result.reason == "stop_loss"
+    assert result.ambiguous is False
+    assert result.depth_fill is not None
+    assert result.depth_fill.side == expected_side
+    assert result.depth_fill.complete is False
+
+
 def test_quote_exit_fails_closed_when_stop_and_target_are_both_indicated():
     book = quote_snapshot(
         bids=[{"price": 106, "quantity": "2"}],

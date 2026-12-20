@@ -936,8 +936,8 @@ def test_quote_worker_does_not_trigger_stop_loss_from_stale_trade(
     _, position_id = _seed_open_position(paper_worker_db)
     now = datetime(2026, 12, 19, 10, 0, 5, tzinfo=timezone.utc)
     payload = _quote_payload(
-        bids=[{"price": "89", "quantity": "2"}],
-        asks=[{"price": "90", "quantity": "2"}],
+        bids=[{"price": "99", "quantity": "2"}],
+        asks=[{"price": "100", "quantity": "2"}],
         trade_price="89",
         book_at=now - timedelta(milliseconds=200),
         trade_at=now - timedelta(seconds=30),
@@ -1001,7 +1001,7 @@ def test_quote_worker_executes_take_profit_when_trade_timestamp_is_missing(
     assert Decimal(state["remaining_quantity"]) == Decimal("0.5")
 
 
-def test_quote_worker_does_not_trigger_stop_loss_when_trade_timestamp_is_missing(
+def test_quote_worker_triggers_stop_loss_from_fresh_book_when_trade_timestamp_is_missing(
     paper_worker_db, monkeypatch,
 ):
     import json
@@ -1028,11 +1028,18 @@ def test_quote_worker_does_not_trigger_stop_loss_when_trade_timestamp_is_missing
             TradingBotPaperEvent.event_type == "worker_error",
         )
     ).all()
+    stop_fills = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+            TradingBotPaperFill.reason == "stop_loss",
+        )
+    ).all()
 
     assert stats["stale_trades"] == 1
     assert stats["errors"] == 0
-    assert stats["fills"] == 0
+    assert stats["fills"] == 1
+    assert len(stop_fills) == 1
     assert not errors
-    assert row.status == "open"
-    assert state.get("stop_triggered") is not True
+    assert row.status == "closed"
+    assert state.get("stop_triggered") is True
 

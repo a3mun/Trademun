@@ -288,8 +288,9 @@ def evaluate_nobitex_quote_exit(
 ) -> PaperQuoteExit:
     """Evaluate one fresh quote against executable depth without inventing fills.
 
-    Stop triggers use the exchange's last trade; take-profit triggers use the
-    executable opposing best price. TP depth is restricted to target-or-better.
+    Stop and take-profit triggers use the executable opposing best price.
+    A fresh exchange last trade may also corroborate a stop trigger. All fills
+    are still limited to observed opposing-side depth.
     """
     direction = str(side or "").strip().lower()
     if direction not in {"long", "short"}:
@@ -323,11 +324,19 @@ def evaluate_nobitex_quote_exit(
     if any(value < ZERO or value > original for value in filled):
         raise PaperOrderBookError("invalid_take_profit_fill_ledger")
 
-    stop_hit = stop_already_triggered or (
-        trade is not None and (trade <= stop if direction == "long" else trade >= stop)
-    )
     exit_side = "sell" if direction == "long" else "buy"
     executable_best = snapshot.best_bid if direction == "long" else snapshot.best_ask
+    # The opposing best quote is the price at which this position can actually
+    # exit. It remains valid stop evidence when the trade stream is quiet or
+    # stale, provided the caller supplied a fresh exchange-timestamped book.
+    book_stop_hit = (
+        executable_best <= stop if direction == "long" else executable_best >= stop
+    )
+    trade_stop_hit = (
+        trade is not None
+        and (trade <= stop if direction == "long" else trade >= stop)
+    )
+    stop_hit = stop_already_triggered or book_stop_hit or trade_stop_hit
     target_hit = any(
         (executable_best >= price if direction == "long" else executable_best <= price)
         for index, (price, _) in enumerate(targets) if index not in completed

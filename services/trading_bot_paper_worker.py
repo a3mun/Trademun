@@ -347,8 +347,9 @@ def process_nobitex_quote_exits(
                     stats["stale_quotes"] += 1
                     continue
 
-                # Last trade is optional evidence for SL, not a prerequisite for
-                # TP. A fresh executable book can still settle a reached target.
+                # A fresh executable book is sufficient evidence for stop and
+                # target checks. The independent last-trade stream is corroborating
+                # evidence only and must not block a book-confirmed stop.
                 trade_price = None
                 trade_at = None
                 trade_at_raw = raw.get("price_observed_at")
@@ -400,7 +401,7 @@ def process_nobitex_quote_exits(
                             "book_timestamp_source": raw.get("book_timestamp_source"),
                             "trade_timestamp_source": raw.get("price_timestamp_source"),
                             "take_profit_uses_fresh_orderbook": True,
-                            "stop_loss_waits_for_fresh_trade": True,
+                            "stop_loss_uses_fresh_executable_book": True,
                         },
                         occurred_at=current,
                     )
@@ -523,7 +524,7 @@ def process_nobitex_quote_exits(
                     quantity_step=quantity_step,
                     min_notional=min_notional,
                 )
-                # A missing last-trade timestamp is valid for book-based TP checks.
+                # A missing last-trade timestamp is valid for book-based exits.
                 # Keep the quote event idempotent without dereferencing None.
                 trade_key = (
                     str(int(trade_at.timestamp() * 1000))

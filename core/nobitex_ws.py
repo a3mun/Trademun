@@ -127,13 +127,19 @@ def _process_publication(channel: str, data: dict) -> None:
 
             if ticker_std.endswith("-IRT"):
                 price /= 10.0
+            previous_trade_at = _nobitex_price_observed_at.get(ticker_std)
+            # Centrifugo publications can be delayed or replayed. Never let an
+            # older exchange trade roll the process-local quote cache backwards.
+            if previous_trade_at is not None and observed_at < previous_trade_at:
+                return
             _nobitex_prices[ticker_std] = price
             _nobitex_price_observed_at[ticker_std] = observed_at
             _nobitex_price_timestamp_sources[ticker_std] = "exchange_trade_time"
-            logger.debug(
-                f"[NobitexWS] {ticker_std} trade={price} "
-                f"at={observed_at.isoformat()}"
-            )
+            if logger.isEnabledFor(logging.DEBUG):
+                logger.debug(
+                    "[NobitexWS] %s trade=%s at=%s",
+                    ticker_std, price, observed_at.isoformat(),
+                )
             return
 
         # ─── کانال orderbook → فقط قیمت‌های قابل معامله و spread ───
@@ -188,6 +194,11 @@ def _process_publication(channel: str, data: dict) -> None:
                         timestamp_source = "exchange_last_update"
                 except (OverflowError, OSError, TypeError, ValueError):
                     pass
+                previous_book_at = _nobitex_book_observed_at.get(ticker_std)
+                # Ignore out-of-order exchange snapshots instead of replacing a
+                # newer executable book with an older one.
+                if previous_book_at is not None and observed_at < previous_book_at:
+                    return
                 _nobitex_book_observed_at[ticker_std] = observed_at
                 _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
 
@@ -199,9 +210,11 @@ def _process_publication(channel: str, data: dict) -> None:
                 "bids": normalized_bids,
                 "asks": normalized_asks,
             }
-            logger.debug(
-                f"[NobitexWS] {ticker_std} bid={best_bid} ask={best_ask} (orderbook)"
-            )
+            if logger.isEnabledFor(logging.DEBUG):
+                logger.debug(
+                    "[NobitexWS] %s bid=%s ask=%s (orderbook)",
+                    ticker_std, best_bid, best_ask,
+                )
             return
 
         # ─── کانال market-stats → change_pct ───
@@ -213,11 +226,12 @@ def _process_publication(channel: str, data: dict) -> None:
 
             # فقط stats رو ذخیره کن — قیمت همچنان از orderbook میاد
             _nobitex_market_stats[ticker_std] = data
-            logger.debug(f"[NobitexWS] {ticker_std} stats updated")
+            if logger.isEnabledFor(logging.DEBUG):
+                logger.debug("[NobitexWS] %s stats updated", ticker_std)
             return
 
     except Exception as e:
-        logger.debug(f"[NobitexWS] process error: {e!r}")
+        logger.debug("[NobitexWS] process error: %r", e)
 
 
 class _NobitexClientEventHandler(ClientEventHandler):
@@ -350,7 +364,8 @@ async def _listen_nobitex():
                     await sub.subscribe()
                     dynamic_subscriptions[channel] = sub
                     subscribed_channels.add(channel)
-                    logger.info("[NobitexWS] dynamically subscribed: %s", channel)
+                    if not channel.startswith("public:trades-"):
+                        logger.info("[NobitexWS] dynamically subscribed: %s", channel)
                 for channel in sorted(set(dynamic_subscriptions) - desired_channels):
                     sub = dynamic_subscriptions.pop(channel)
                     await sub.unsubscribe()

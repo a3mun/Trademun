@@ -113,6 +113,55 @@ def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
     assert stale_trade_snapshot["trade_stale_reason"] == "trade_too_old"
 
 
+def test_older_trade_publication_cannot_roll_back_newer_trade_cache():
+    from core import nobitex_ws
+
+    now = datetime.now(timezone.utc)
+    newer = now - timedelta(seconds=1)
+    older = now - timedelta(seconds=10)
+    nobitex_ws._process_publication(
+        "public:trades-BTCUSDT",
+        {"price": "101", "time": int(newer.timestamp() * 1000), "type": "buy", "volume": "0.1"},
+    )
+    nobitex_ws._process_publication(
+        "public:trades-BTCUSDT",
+        {"price": "99", "time": int(older.timestamp() * 1000), "type": "sell", "volume": "0.1"},
+    )
+
+    snapshot = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert snapshot["price"] == 101
+    assert datetime.fromisoformat(snapshot["price_observed_at"]) == newer
+
+
+def test_older_orderbook_publication_cannot_roll_back_newer_executable_book():
+    from core import nobitex_ws
+
+    now = datetime.now(timezone.utc)
+    newer = now - timedelta(seconds=1)
+    older = now - timedelta(seconds=10)
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastUpdate": int(newer.timestamp() * 1000),
+            "bids": [["100", "1"]],
+            "asks": [["101", "1"]],
+        },
+    )
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "lastUpdate": int(older.timestamp() * 1000),
+            "bids": [["90", "1"]],
+            "asks": [["91", "1"]],
+        },
+    )
+
+    snapshot = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert snapshot["best_bid"] == 100
+    assert snapshot["best_ask"] == 101
+    assert datetime.fromisoformat(snapshot["book_observed_at"]) == newer
+
+
 def test_nobitex_quote_uses_fresh_websocket_last_trade():
     now = datetime.now(timezone.utc)
     snapshot = {"price": 100.5, "observed_at": now.isoformat(), "timestamp_source": "exchange_trade_time", "price_timestamp_source": "exchange_trade_time"}
