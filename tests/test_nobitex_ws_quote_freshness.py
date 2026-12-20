@@ -486,7 +486,8 @@ def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
 
 
 
-def test_dynamic_trade_subscription_reports_success_and_errors(caplog):
+def test_dynamic_trade_subscription_reports_success_publication_and_errors(caplog, monkeypatch):
+    from core import nobitex_ws
     from core.nobitex_ws import _StatsHandler
 
     channel = "public:trades-BNBUSDT"
@@ -496,8 +497,34 @@ def test_dynamic_trade_subscription_reports_success_and_errors(caplog):
         asyncio.run(handler.on_subscribed(SimpleNamespace(channel=channel)))
     assert "active trade channel subscribed: public:trades-BNBUSDT" in caplog.text
 
+    def mark_trade_processed(channel_name, data):
+        ticker = nobitex_ws._nobitex_to_standard("BNBUSDT")
+        nobitex_ws._nobitex_price_observed_at[ticker] = datetime.now(timezone.utc)
+
+    monkeypatch.setattr(nobitex_ws, "_process_publication", mark_trade_processed)
+    publication = SimpleNamespace(pub=SimpleNamespace(data={"price": "600", "time": "1790000000000"}))
+    with caplog.at_level(logging.INFO):
+        asyncio.run(handler.on_publication(publication))
+    assert "first trade publication processed: public:trades-BNBUSDT" in caplog.text
+
     with caplog.at_level(logging.WARNING):
         asyncio.run(handler.on_error(
             SimpleNamespace(code=103, error=RuntimeError("subscription rejected"))
         ))
     assert "trade channel subscription error: public:trades-BNBUSDT code=103 error=RuntimeError" in caplog.text
+
+
+def test_dynamic_trade_subscription_reports_invalid_first_publication_once(caplog, monkeypatch):
+    from core import nobitex_ws
+    from core.nobitex_ws import _StatsHandler
+
+    channel = "public:trades-BNBUSDT"
+    handler = _StatsHandler(channel, dynamic=True)
+    monkeypatch.setattr(nobitex_ws, "_process_publication", lambda *_args: None)
+    publication = SimpleNamespace(pub=SimpleNamespace(data={"unexpected": "shape"}))
+
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(handler.on_publication(publication))
+        asyncio.run(handler.on_publication(publication))
+
+    assert caplog.text.count("first trade publication did not update quote cache") == 1
