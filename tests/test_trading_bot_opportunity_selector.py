@@ -69,13 +69,17 @@ def test_empty_local_history_does_not_block_analyzer_candidate():
     assert row["execution_authorized"] is False
 
 
-def test_small_exact_sample_falls_back_to_broader_comparable_history():
+def test_small_exact_sample_falls_back_to_broader_same_strategy_history_first():
     exact_key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|aggressive"
+    strategy_key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing"
     broad_key = "BTCUSDT|۱۵ دقیقه|80-100|long|range"
     payload = {
         "by": {
             "symbol_timeframe_confidence_direction_regime_strategy_risk": {
                 exact_key: evidence(signals=3, decided=2, realized_net_r_sample=2)
+            },
+            "symbol_timeframe_confidence_direction_regime_strategy": {
+                strategy_key: evidence(signals=12, decided=9, realized_net_r_sample=8)
             },
             "symbol_timeframe_confidence_direction_regime": {
                 broad_key: evidence(signals=60, decided=45, realized_net_r_sample=40)
@@ -86,9 +90,9 @@ def test_small_exact_sample_falls_back_to_broader_comparable_history():
     result = rank_opportunity_candidates([candidate()], payload)
     row = result["ranked_candidates"][0]
 
-    assert row["historical_evidence"]["match_level"] == "symbol_timeframe_confidence_direction_regime"
-    assert row["historical_evidence"]["signals"] == 60
-    assert row["historical_evidence"]["sample_sufficient"] is True
+    assert row["historical_evidence"]["match_level"] == "symbol_timeframe_confidence_direction_regime_strategy"
+    assert row["historical_evidence"]["signals"] == 12
+    assert row["historical_evidence"]["sample_sufficient"] is False
 
 
 def test_low_win_rate_and_negative_historical_expectancy_are_ranking_only():
