@@ -231,7 +231,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
       {notice && !error && (<p className="rounded-md border border-green-500/30 bg-green-500/5 p-2 text-[11px] text-green-500">✅ {notice}</p>)}
 
       <div className="rounded-md border border-border/40 bg-muted/20 px-2.5 py-1.5 text-[9px] leading-relaxed text-muted-foreground">
-        💡 <b className="text-foreground/80">راهنما:</b> «نرخ رسیدن به هدف» تعداد لمس TP1 یا TP کامل را بر کل خروج‌های بسته تقسیم می‌کند؛ بنابراین تایم‌اوت‌ها هم در مخرج هستند. تعداد TP1 و TP کامل جداگانه نمایش داده می‌شود. «دقت پیش‌بینی روند» فقط سیگنال‌هایی را می‌سنجد که روند اولیه آن‌ها خنثی نبوده است؛ «نتیجه همسو با جهت» بر اساس رسیدن به TP/TP1 یا نتیجه مثبت تایم‌اوت محاسبه می‌شود.
+        💡 <b className="text-foreground/80">راهنما:</b> «نرخ رسیدن به هدف» تعداد لمس TP1 یا TP کامل را بر کل خروج‌های بسته تقسیم می‌کند؛ بنابراین تایم‌اوت‌ها هم در مخرج هستند. تعداد TP1 و TP کامل جداگانه نمایش داده می‌شود. «دقت پیش‌بینی روند» فقط سیگنال‌هایی را می‌سنجد که روند اولیه آن‌ها خنثی نبوده است؛ «دقت پیش‌بینی جهت» بر اساس رسیدن به TP/TP1 یا نتیجه مثبت تایم‌اوت محاسبه می‌شود.
       </div>
 
       <div className="flex items-center justify-center gap-1">
@@ -378,7 +378,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            {[{ title: "تفکیک جهت سیگنال", rows: analytics.directions, labels: { long: "لانگ", short: "شورت" } as Record<string,string> }, { title: "تفکیک منبع بازار", rows: analytics.sources, labels: { nobitex: "نوبیتکس", bitpin: "بیت‌پین", wallex: "والکس", forex: "فارکس", tabdeal: "تبدیل" } as Record<string,string> }].map((group) => (
+            {[{ title: "تفکیک جهت سیگنال", rows: analytics.directions, labels: { long: "خرید", short: "فروش" } as Record<string,string> }, { title: "تفکیک منبع بازار", rows: analytics.sources, labels: { nobitex: "نوبیتکس", bitpin: "بیت‌پین", wallex: "والکس", forex: "فارکس", tabdeal: "تبدیل" } as Record<string,string> }].map((group) => (
               <div key={group.title} className="rounded-lg border border-border/40 bg-muted/10 p-2.5">
                 <p className="mb-2 text-[10px] font-medium">{group.title}</p>
                 <div className="space-y-1.5">
@@ -401,7 +401,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           <p className="mb-2 text-[10px] font-medium text-muted-foreground">⏱️ به تفکیک تایم‌فریم</p>
           <div className="overflow-x-auto">
             <table className="w-full text-[10px]">
-              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">تایم‌فریم</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">نتیجه همسو با جهت</th></tr></thead>
+              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">تایم‌فریم</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">دقت پیش‌بینی جهت</th></tr></thead>
               <tbody>{Object.entries(byTf).sort(([a], [b]) => (TF_ORDER_INDEX.get(a) ?? 999) - (TF_ORDER_INDEX.get(b) ?? 999) || a.localeCompare(b, "fa")).map(([key, s]) => (
                 <tr key={key} className="border-b border-border/20 last:border-0">
                   <td className="py-1 font-medium">{key}</td>
@@ -421,7 +421,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
           <p className="mb-2 text-[10px] font-medium text-muted-foreground">📈 به تفکیک استراتژی</p>
           <div className="overflow-x-auto">
             <table className="w-full text-[10px]">
-              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">استراتژی</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">نتیجه همسو با جهت</th></tr></thead>
+              <thead><tr className="border-b border-border/40 text-muted-foreground"><th className="pb-1 text-right font-normal">استراتژی</th><th className="pb-1 text-center font-normal">کل</th><th className="pb-1 text-center font-normal text-green-500">نرخ رسیدن به هدف</th><th className="pb-1 text-center font-normal text-red-500">نرخ باخت</th><th className="pb-1 text-center font-normal text-purple-400">دقت پیش‌بینی جهت</th></tr></thead>
               <tbody>{Object.entries(byStrategy).map(([key, s]) => { const label = key === "scalp" ? "اسکالپ" : key === "swing" ? "سوئینگ" : key === "position" ? "پوزیشن" : key; return (
                 <tr key={key} className="border-b border-border/20 last:border-0">
                   <td className="py-1 font-medium">{label}</td>
@@ -451,7 +451,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
                     <td className="px-1.5 py-1 text-right font-medium">{it.ticker}</td>
                     <td className="px-1.5 py-1 text-center text-muted-foreground">{stratLabel}</td>
                     <td className="px-1.5 py-1 text-center text-muted-foreground">{it.tf}</td>
-                    <td className={`px-1.5 py-1 text-center font-medium ${it.direction === "long" ? "text-green-500" : it.direction === "short" ? "text-red-500" : "text-muted-foreground"}`}>{it.direction === "long" ? "لانگ" : it.direction === "short" ? "شورت" : "—"}</td>
+                    <td className={`px-1.5 py-1 text-center font-medium ${it.direction === "long" ? "text-green-500" : it.direction === "short" ? "text-red-500" : "text-muted-foreground"}`}>{it.direction === "long" ? "خرید" : it.direction === "short" ? "فروش" : "—"}</td>
                     <td className="num px-1.5 py-1 text-center text-muted-foreground">{it.confidence.toFixed(0)}٪</td>
                     <td className="num px-1.5 py-1 text-left text-muted-foreground">{formatNumber(it.price)}</td>
                     <td className="num px-1.5 py-1 text-left text-muted-foreground">{formatNumber(it.exit_price)}</td>
