@@ -146,3 +146,23 @@ def test_legacy_tsetmc_timeout_does_not_calculate_return_from_live_display_price
     assert log.expired is True
     assert log.expired_bias == "unknown"
     assert log.expired_pnl_pct is None
+
+def test_core_stats_falls_back_to_legacy_result_and_tp_level_fields():
+    rows = [
+        _closed(result="win", exit_reason=None, tp_hit_level=1),
+        _closed(result="win", exit_reason=None, tp_hit_level=3),
+        _closed(result="loss", exit_reason=None, tp_hit_level=None),
+        _closed(expired=True, expired_bias="win", exit_reason="timeout"),
+        _closed(expired=True, expired_bias="flat", exit_reason="timeout"),
+    ]
+
+    stats = backtest_service._compute_core_stats(rows)
+
+    assert stats["tp_hits"] == 2
+    assert stats["sl_hits"] == 1
+    assert stats["timeout_wins"] == 1
+    assert stats["timeout_flats"] == 1
+    assert stats["win_rate"] == 40.0
+    assert stats["loss_rate"] == 20.0
+    assert stats["direction_accuracy"] == 60.0
+
