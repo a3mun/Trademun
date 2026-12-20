@@ -370,14 +370,27 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
     total = len(rows)
     expired_count = sum(1 for r in rows if r.expired)
 
-    # 🔴 برد واقعی: فقط TP کامل یا TP1 (با تغییر جدید)
-    tp_full = sum(1 for r in rows if r.exit_reason == "tp_hit")
-    tp1_hits = sum(1 for r in rows if r.exit_reason == "tp1_hit")
-    sl_hits = sum(1 for r in rows if r.exit_reason == "sl_hit")
-
+    # Keep aggregate metrics consistent with site analytics and legacy rows:
+    # prefer explicit exit_reason, but fall back to result/tp_hit_level when older
+    # records do not have a populated exit_reason.
     timeout_wins = sum(1 for r in rows if r.expired and r.expired_bias == "win")
     timeout_losses = sum(1 for r in rows if r.expired and r.expired_bias == "loss")
     timeout_flats = sum(1 for r in rows if r.expired and r.expired_bias == "flat")
+
+    tp_full = sum(
+        1 for r in rows
+        if not r.expired and (r.exit_reason == "tp_hit" or (r.tp_hit_level or 0) >= 3)
+    )
+    tp1_hits = sum(
+        1 for r in rows
+        if not r.expired
+        and (r.exit_reason == "tp1_hit" or (r.tp_hit_level or 0) >= 1 or r.result == "win")
+        and not (r.exit_reason == "tp_hit" or (r.tp_hit_level or 0) >= 3)
+    )
+    sl_hits = sum(
+        1 for r in rows
+        if not r.expired and (r.exit_reason == "sl_hit" or r.result == "loss")
+    )
 
     closed_real = total  # همه سیگنال‌های بسته شده
 
