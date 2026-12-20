@@ -1471,7 +1471,7 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
         mid=Decimal("100"), best_bid=Decimal("99.9"), best_ask=Decimal("100.1"),
         bids=((Decimal("99.9"), Decimal("10")),),
         asks=((Decimal("100.1"), Decimal("10")),),
-        spread_pct=Decimal("0.2"), observed_at=datetime(2026, 12, 18, tzinfo=timezone.utc),
+        spread_pct=Decimal("0.2"), observed_at=datetime.now(timezone.utc),
     )
     monkeypatch.setattr(
         trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook",
@@ -1558,7 +1558,10 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
 
 
 def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
-    from services import trading_bot_signal_provider
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from services import trading_bot_signal_provider, trading_bot_paper_orderbook
 
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
@@ -1571,6 +1574,16 @@ def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
         "symbol": "BTCUSDT", "ticker": "BTC-USD", "market_active": True,
         "buy_enabled": True, "sell_enabled": True, "max_leverage": "3",
     }])
+    fresh_book = SimpleNamespace(
+        mid=Decimal("100"), best_bid=Decimal("99.9"), best_ask=Decimal("100.1"),
+        bids=((Decimal("99.9"), Decimal("10")),),
+        asks=((Decimal("100.1"), Decimal("10")),),
+        spread_pct=Decimal("0.2"), observed_at=datetime.now(timezone.utc),
+    )
+    monkeypatch.setattr(
+        trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook",
+        lambda ticker, depth=20: fresh_book,
+    )
     session.add(TradingBotMainSettings(
         user_id=user.id,
         settings_json=json.dumps({
