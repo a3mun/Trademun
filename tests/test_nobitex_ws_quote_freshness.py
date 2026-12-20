@@ -1,5 +1,8 @@
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import patch
+import asyncio
+import logging
 
 from services import data_service
 
@@ -480,3 +483,21 @@ def test_ws_listener_subscribes_to_new_active_paper_symbols(monkeypatch):
     assert set(clients[0].removed) == set(clients[0].unsubscribed)
     assert len(clients[0].subscribed) == len(set(clients[0].subscribed))
 
+
+
+
+def test_dynamic_trade_subscription_reports_success_and_errors(caplog):
+    from core.nobitex_ws import _StatsHandler
+
+    channel = "public:trades-BNBUSDT"
+    handler = _StatsHandler(channel, dynamic=True)
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(handler.on_subscribed(SimpleNamespace(channel=channel)))
+    assert "active trade channel subscribed: public:trades-BNBUSDT" in caplog.text
+
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(handler.on_error(
+            SimpleNamespace(code=103, error=RuntimeError("subscription rejected"))
+        ))
+    assert "trade channel subscription error: public:trades-BNBUSDT code=103 error=RuntimeError" in caplog.text
