@@ -523,9 +523,15 @@ def process_nobitex_quote_exits(
                     quantity_step=quantity_step,
                     min_notional=min_notional,
                 )
+                # A missing last-trade timestamp is valid for book-based TP checks.
+                # Keep the quote event idempotent without dereferencing None.
+                trade_key = (
+                    str(int(trade_at.timestamp() * 1000))
+                    if trade_at is not None else "no-trade"
+                )
                 quote_key = (
                     f"paper-quote:{paper_session.id}:{row.id}:"
-                    f"{int(trade_at.timestamp() * 1000)}:{int(book_at.timestamp() * 1000)}"
+                    f"{trade_key}:{int(book_at.timestamp() * 1000)}"
                 )
                 if decision.ambiguous:
                     stats["ambiguous"] += 1
