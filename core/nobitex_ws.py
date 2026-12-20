@@ -375,7 +375,8 @@ async def _listen_nobitex():
                 client_state = getattr(client, "state", None)
                 state_value = getattr(client_state, "value", client_state)
                 if state_value is not None:
-                    if state_value == "connected":
+                    connected = state_value == "connected"
+                    if connected:
                         reconnect_delay = 5
                     terminally_disconnected = state_value == "disconnected"
                 else:
@@ -385,9 +386,11 @@ async def _listen_nobitex():
                         reconnect_delay = 5
                     terminally_disconnected = not connected
                 if terminally_disconnected:
-                    # Centrifuge automatically reconnects while state=connecting.
                     # Only terminal state=disconnected should create a new client.
                     break
+                if not connected:
+                    # Let Centrifuge finish its own reconnect before changing subscriptions.
+                    continue
                 desired_channels = _dynamic_nobitex_ws_channels()
                 for channel in sorted(desired_channels - subscribed_channels):
                     handler = _StatsHandler(channel, dynamic=True)

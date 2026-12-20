@@ -512,20 +512,25 @@ def test_ws_listener_keeps_sdk_managed_reconnect_when_state_is_connecting(monkey
     import asyncio
     from core import nobitex_ws
 
+    nobitex_ws.set_nobitex_ws_symbols(["AVAX-USD"])
     clients = []
 
     class FakeSubscription:
+        def __init__(self, channel):
+            self.channel = channel
+
         async def subscribe(self):
-            return None
+            clients[-1].subscribed.append(self.channel)
 
     class FakeClient:
         def __init__(self, **kwargs):
             self.state = "connecting"
             self.connected = False
+            self.subscribed = []
             clients.append(self)
 
         def new_subscription(self, channel, handler):
-            return FakeSubscription()
+            return FakeSubscription(channel)
 
         async def connect(self):
             return None
@@ -541,10 +546,15 @@ def test_ws_listener_keeps_sdk_managed_reconnect_when_state_is_connecting(monkey
     monkeypatch.setattr(nobitex_ws, "_NobitexClientEventHandler", lambda: None)
     monkeypatch.setattr(nobitex_ws.asyncio, "sleep", controlled_sleep)
 
-    asyncio.run(nobitex_ws._listen_nobitex())
+    try:
+        asyncio.run(nobitex_ws._listen_nobitex())
+    finally:
+        nobitex_ws.set_nobitex_ws_symbols([])
 
     assert len(clients) == 1
     assert sleep_calls == [2, 2]
+    assert "public:orderbook-AVAXUSDT" not in clients[0].subscribed
+    assert "public:trades-AVAXUSDT" not in clients[0].subscribed
 
 
 def test_dynamic_ws_symbol_mapping_and_channel_set_is_bounded():
