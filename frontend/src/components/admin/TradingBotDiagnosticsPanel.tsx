@@ -32,6 +32,8 @@ function eventReason(e:EventRow){
  const directionSummary="LONG: "+val(long)+" · SHORT: "+val(short);
  if(e.event_type==="paper_auto_entry_scan"&&p.created===true)return "ورود دمو با موفقیت ثبت شد · "+directionSummary;
  if(e.event_type==="paper_auto_entry_scan"&&p.duplicate===true)return "فرصت قبلاً ثبت شده بود؛ موقعیت تکراری ساخته نشد · "+directionSummary;
+ const blocked=p.blocked_reasons;
+ if(Array.isArray(blocked)&&blocked.length)return blocked.slice(0,2).map(friendlyReason).join(" · ");
  const autoDiagnostics=p.analysis_diagnostics as Record<string,unknown>|undefined;
  if(e.event_type==="paper_auto_entry_scan"&&autoDiagnostics){
   const rejectionCounts=autoDiagnostics.rejected_by_reason as Record<string,unknown>|undefined;
@@ -45,8 +47,6 @@ function eventReason(e:EventRow){
   if(Number(autoDiagnostics.analysis_exception_count||0)>0)parts.push("خطای تحلیل: "+val(autoDiagnostics.analysis_exception_count));
   if(parts.length>2||Number(autoDiagnostics.analysis_attempt_count||0)>0)return parts.join(" · ");
  }
- const blocked=p.blocked_reasons;
- if(Array.isArray(blocked)&&blocked.length)return blocked.slice(0,2).map(friendlyReason).join(" · ");
  const d=p.diagnostics as Record<string,unknown>|undefined;
  if(d&&(d.expected_first_open||d.first_available_open))return "کندل مورد انتظار: "+val(d.expected_first_open)+" · اولین کندل موجود: "+val(d.first_available_open);
  for(const k of ["reason","blocked_reason","error_code","stage","message"]){const v=val(p[k]);if(v)return friendlyReason(v);}
