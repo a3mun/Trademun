@@ -239,6 +239,8 @@ class _StatsHandler(SubscriptionEventHandler):
     def __init__(self, channel: str, *, dynamic: bool = False):
         self.channel = channel
         self.dynamic = dynamic
+        self._first_trade_publication_logged = False
+        self._first_trade_publication_warning_logged = False
 
     async def on_subscribed(self, ctx) -> None:
         # Only dynamic trade subscriptions are logged at INFO. These are the
@@ -250,7 +252,7 @@ class _StatsHandler(SubscriptionEventHandler):
     async def on_subscribing(self, ctx) -> None:
         if self.dynamic and self.channel.startswith("public:trades-"):
             logger.warning(
-                "[NobitexWS] active trade channel resubscribing: %s code=%s reason=%s",
+                "[NobitexWS] active trade channel subscribing/reconnecting: %s code=%s reason=%s",
                 self.channel, getattr(ctx, "code", None), getattr(ctx, "reason", None),
             )
 
@@ -265,7 +267,37 @@ class _StatsHandler(SubscriptionEventHandler):
     async def on_publication(self, ctx: PublicationContext) -> None:
         try:
             data = ctx.pub.data
+            is_dynamic_trade = self.dynamic and self.channel.startswith("public:trades-")
+            ticker_std = (
+                _nobitex_to_standard(self.channel.replace("public:trades-", ""))
+                if is_dynamic_trade else None
+            )
+            previous_trade_at = (
+                _nobitex_price_observed_at.get(ticker_std) if ticker_std else None
+            )
             _process_publication(self.channel, data)
+            if is_dynamic_trade and not self._first_trade_publication_logged:
+                observed_at = _nobitex_price_observed_at.get(ticker_std)
+                if observed_at is not None and observed_at != previous_trade_at:
+                    age_seconds = (datetime.now(timezone.utc) - observed_at).total_seconds()
+                    if -5 <= age_seconds <= 60:
+                        logger.info(
+                            "[NobitexWS] first trade publication processed: %s age=%.1fs",
+                            self.channel, age_seconds,
+                        )
+                    else:
+                        logger.warning(
+                            "[NobitexWS] first trade publication has stale exchange time: %s age=%.1fs",
+                            self.channel, age_seconds,
+                        )
+                    self._first_trade_publication_logged = True
+                elif not self._first_trade_publication_warning_logged:
+                    payload_keys = sorted(data.keys())[:8] if isinstance(data, dict) else []
+                    logger.warning(
+                        "[NobitexWS] first trade publication did not update quote cache: %s keys=%s",
+                        self.channel, payload_keys,
+                    )
+                    self._first_trade_publication_warning_logged = True
         except Exception as e:
             logger.debug(f"[NobitexWS] handler error ({self.channel}): {e!r}")
 
