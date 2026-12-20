@@ -16,6 +16,7 @@ def _closed(**overrides):
         "exit_reason": None,
         "result": None,
         "trend_predicted_at_entry": None,
+        "tp_hit_level": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
