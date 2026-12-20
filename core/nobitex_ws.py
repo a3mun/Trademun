@@ -244,7 +244,11 @@ class _NobitexClientEventHandler(ClientEventHandler):
         logger.warning(f"[NobitexWS] disconnected — code={getattr(ctx, 'code', '?')}")
 
     async def on_error(self, ctx) -> None:
-        logger.warning(f"[NobitexWS] error — {getattr(ctx, 'error', ctx)}")
+        error = getattr(ctx, "error", None)
+        logger.warning(
+            "[NobitexWS] error — code=%s type=%s",
+            getattr(ctx, "code", None), type(error).__name__,
+        )
 
 
 class _StatsHandler(SubscriptionEventHandler):
@@ -315,7 +319,7 @@ class _StatsHandler(SubscriptionEventHandler):
                     )
                     self._first_trade_publication_warning_logged = True
         except Exception as e:
-            logger.debug(f"[NobitexWS] handler error ({self.channel}): {e!r}")
+            logger.debug("[NobitexWS] handler error (%s): %r", self.channel, e)
 
 
 async def _listen_nobitex():
@@ -343,6 +347,8 @@ async def _listen_nobitex():
                 subscriptions.append(sub)
 
             await client.connect()
+            # A successful connection resets the exponential reconnect backoff.
+            reconnect_delay = 5
             logger.info(f"[NobitexWS] connected to {NOBITEX_WS_URL}")
 
             for sub in subscriptions:
