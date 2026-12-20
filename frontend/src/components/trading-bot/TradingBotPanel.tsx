@@ -4501,7 +4501,7 @@ export function TradingBotPanel() {
                                   {item.engine.source_requested || "nobitex"}{item.engine.source_used && item.engine.source_used !== item.engine.source_requested ? " → " + item.engine.source_used : ""} · {item.engine.market_type || "futures"} · {item.engine.risk_profile || "aggressive"} · {item.engine.strategy_used || item.engine.strategy || "swing"}
                                 </span>
                                 <span className="mr-2" dir="ltr">
-                                  {item.engine.direction || "—"} · {item.engine.signal || "—"} · score {item.engine.score ?? "—"} · ADX {item.engine.adx ?? "—"} · votes {item.engine.votes_long ?? 0}/{item.engine.votes_short ?? 0}/{item.engine.votes_neutral ?? 0}
+                                  {item.engine.direction === "long" ? "خرید" : item.engine.direction === "short" ? "فروش" : item.engine.direction || "—"} · {item.engine.signal || "—"} · score {item.engine.score ?? "—"} · ADX {item.engine.adx ?? "—"} · آرا {item.engine.votes_long ?? 0}/{item.engine.votes_short ?? 0}/{item.engine.votes_neutral ?? 0}
                                   {item.engine.required_votes !== undefined ? ` · required ${item.engine.required_votes}` : ""}
                                 </span>
                                 {item.engine.is_fallback === true && <span className="mr-2 text-amber-200">· داده از منبع جایگزین است؛ برای ربات تعهدی پذیرفته نمی‌شود</span>}

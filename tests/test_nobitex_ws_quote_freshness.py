@@ -162,6 +162,22 @@ def test_older_orderbook_publication_cannot_roll_back_newer_executable_book():
     assert datetime.fromisoformat(snapshot["book_observed_at"]) == newer
 
 
+def test_execution_snapshot_rejects_book_without_exchange_timestamp():
+    from core import nobitex_ws
+
+    now = datetime.now(timezone.utc)
+    nobitex_ws._process_publication(
+        "public:orderbook-BTCUSDT",
+        {
+            "bids": [["100", "1"]],
+            "asks": [["101", "1"]],
+        },
+    )
+
+    snapshot = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now)
+    assert snapshot is None
+
+
 def test_nobitex_quote_uses_fresh_websocket_last_trade():
     now = datetime.now(timezone.utc)
     snapshot = {"price": 100.5, "observed_at": now.isoformat(), "timestamp_source": "exchange_trade_time", "price_timestamp_source": "exchange_trade_time"}

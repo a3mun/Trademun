@@ -534,6 +534,10 @@ def get_nobitex_execution_snapshot(
     if not isinstance(snapshot, dict):
         return None
     try:
+        # Receipt time alone does not prove that an exchange snapshot is current.
+        # Nobitex documents lastUpdate as the exchange-side Unix-ms timestamp.
+        if snapshot.get("book_timestamp_source") != "exchange_last_update":
+            return None
         book_at = datetime.fromisoformat(str(snapshot["book_observed_at"]).replace("Z", "+00:00"))
         if book_at.tzinfo is None or book_at.utcoffset() is None:
             return None
@@ -553,9 +557,9 @@ def get_nobitex_execution_snapshot(
         ):
             return None
         # Trade evidence is independent from the executable order book.
-        # A quiet market may have no recent trade while the book keeps updating;
-        # that must not suppress a valid TP decision. SL remains disabled unless
-        # a fresh exchange-timestamped trade is available (or the stop was latched).
+        # A quiet market may have no recent trade while the book keeps updating.
+        # The fresh exchange-timestamped executable book can trigger both TP and
+        # SL; a fresh trade is only additional stop evidence, never a prerequisite.
         trade_at_raw = snapshot.get("price_observed_at")
         trade_age = None
         trade_is_fresh = False
