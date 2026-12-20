@@ -718,6 +718,7 @@ def process_nobitex_quote_exits(
                 logger.error(
                     "[PaperQuoteWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
                     paper_session.id, row.id, type(exc).__name__,
+                    exc_info=True,
                 )
     return stats
 
