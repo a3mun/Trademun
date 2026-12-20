@@ -164,10 +164,15 @@ def test_symbol_aliases_normalize_internal_usd_and_exchange_usdt_tickers():
     from services.trading_bot_signal_analytics import normalize_signal_symbol
 
     assert normalize_signal_symbol("BTC-USD") == "BTCUSDT"
+    assert normalize_signal_symbol("BTC_USD") == "BTCUSDT"
+    assert normalize_signal_symbol("BTCUSD") == "BTCUSDT"
+    assert normalize_signal_symbol("BTC_USDT") == "BTCUSDT"
+    assert normalize_signal_symbol("BTC-USDT") == "BTCUSDT"
     assert normalize_signal_symbol("BTCUSDT") == "BTCUSDT"
     assert normalize_signal_symbol("XAUT-USD") == "XAUTUSDT"
     assert normalize_signal_symbol("PAXGUSDT") == "PAXGUSDT"
     assert normalize_signal_symbol("UNKNOWN-USD") == "UNKNOWN-USD"
+    assert normalize_signal_symbol("UNKNOWN_USDT") == "UNKNOWN_USDT"
 
 
 def test_profit_factor_is_unavailable_when_sample_has_no_losses():
