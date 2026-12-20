@@ -109,7 +109,14 @@ def _historical_evidence(
         ):
             return level, key, item
     if strategy_available:
-        return strategy_available[0]
+        return max(
+            strategy_available,
+            key=lambda row: (
+                int(row[2].get("realized_net_r_sample") or 0),
+                int(row[2].get("decided") or 0),
+                int(row[2].get("signals") or 0),
+            ),
+        )
 
     for level, key, item in fallback_available:
         if (
@@ -119,7 +126,14 @@ def _historical_evidence(
         ):
             return level, key, item
     if fallback_available:
-        return fallback_available[0]
+        return max(
+            fallback_available,
+            key=lambda row: (
+                int(row[2].get("realized_net_r_sample") or 0),
+                int(row[2].get("decided") or 0),
+                int(row[2].get("signals") or 0),
+            ),
+        )
 
     overall = report.get("overall") if isinstance(report, dict) else None
     if isinstance(overall, dict) and int(overall.get("signals") or 0) > 0:
