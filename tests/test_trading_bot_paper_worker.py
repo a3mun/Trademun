@@ -508,7 +508,7 @@ def test_worker_fails_closed_on_gap_in_catchup_batch(paper_worker_db):
 def _quote_payload(*, bids, asks, trade_price, book_at, trade_at):
     return {
         "price": str(trade_price),
-        "price_observed_at": trade_at.isoformat(),
+        "price_observed_at": trade_at.isoformat() if trade_at is not None else None,
         "price_timestamp_source": "exchange_trade_time",
         "book_observed_at": book_at.isoformat(),
         "best_bid": bids[0]["price"],
@@ -956,3 +956,83 @@ def test_quote_worker_does_not_trigger_stop_loss_from_stale_trade(
     assert stats["fills"] == 0
     assert row.status == "open"
     assert state.get("stop_triggered") is not True
+
+
+def test_quote_worker_executes_take_profit_when_trade_timestamp_is_missing(
+    paper_worker_db, monkeypatch,
+):
+    import json
+    _, position_id = _seed_open_position(paper_worker_db)
+    now = datetime(2026, 12, 21, 10, 0, 5, tzinfo=timezone.utc)
+    payload = _quote_payload(
+        bids=[{"price": "111", "quantity": "2"}],
+        asks=[{"price": "112", "quantity": "2"}],
+        trade_price="100",
+        book_at=now - timedelta(milliseconds=200),
+        trade_at=None,
+    )
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    state = json.loads(row.state_json)
+    fills = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+            TradingBotPaperFill.reason == "take_profit",
+        )
+    ).all()
+    errors = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.position_id == position_id,
+            TradingBotPaperEvent.event_type == "worker_error",
+        )
+    ).all()
+
+    assert stats["stale_trades"] == 1
+    assert stats["errors"] == 0
+    assert stats["fills"] == 1
+    assert len(fills) == 1
+    assert not errors
+    assert row.status == "open"
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.5")
+
+
+def test_quote_worker_does_not_trigger_stop_loss_when_trade_timestamp_is_missing(
+    paper_worker_db, monkeypatch,
+):
+    import json
+    _, position_id = _seed_open_position(paper_worker_db)
+    now = datetime(2026, 12, 21, 10, 0, 5, tzinfo=timezone.utc)
+    payload = _quote_payload(
+        bids=[{"price": "89", "quantity": "2"}],
+        asks=[{"price": "90", "quantity": "2"}],
+        trade_price="89",
+        book_at=now - timedelta(milliseconds=200),
+        trade_at=None,
+    )
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    state = json.loads(row.state_json)
+    errors = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.position_id == position_id,
+            TradingBotPaperEvent.event_type == "worker_error",
+        )
+    ).all()
+
+    assert stats["stale_trades"] == 1
+    assert stats["errors"] == 0
+    assert stats["fills"] == 0
+    assert not errors
+    assert row.status == "open"
+    assert state.get("stop_triggered") is not True
+
