@@ -14,6 +14,7 @@ import os
 import gzip
 import shutil
 import subprocess
+import time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -33,6 +34,44 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+_QUOTE_WORKER_LOG_INTERVAL_SECONDS = 60.0
+_quote_worker_last_summary_at: float | None = None
+_quote_worker_last_error_at: float | None = None
+
+
+def _should_log_paper_quote_worker_cycle(
+    stats: dict, *, now_monotonic: float | None = None
+) -> bool:
+    """Rate-limit 2-second quote-worker summaries while keeping fills/errors visible."""
+    global _quote_worker_last_summary_at, _quote_worker_last_error_at
+    current = time.monotonic() if now_monotonic is None else float(now_monotonic)
+    meaningful = any(
+        int(stats.get(key) or 0) > 0
+        for key in ("fills", "closed_positions", "partial_stops", "partial_take_profits", "stop_latches")
+    )
+    if meaningful:
+        _quote_worker_last_summary_at = current
+        if stats.get("errors"):
+            _quote_worker_last_error_at = current
+        return True
+    if int(stats.get("errors") or 0) > 0:
+        if (
+            _quote_worker_last_error_at is None
+            or current - _quote_worker_last_error_at >= _QUOTE_WORKER_LOG_INTERVAL_SECONDS
+        ):
+            _quote_worker_last_error_at = current
+            _quote_worker_last_summary_at = current
+            return True
+        return False
+    if (
+        _quote_worker_last_summary_at is None
+        or current - _quote_worker_last_summary_at >= _QUOTE_WORKER_LOG_INTERVAL_SECONDS
+    ):
+        _quote_worker_last_summary_at = current
+        return True
+    return False
+
 
 # ═══════════════════════════════════════════════════════════
 # لیست نمادها
@@ -298,12 +337,25 @@ def run_paper_quote_exit_management():
     from api.database import engine
     from services.trading_bot_paper_worker import process_nobitex_quote_exits
 
+    started_at = time.monotonic()
     try:
         with Session(engine) as db:
             stats = process_nobitex_quote_exits(db, max_sessions=20, max_positions_per_session=10)
-        logger.info("[PaperQuoteWorker] cycle complete: %s", stats)
+        elapsed_ms = (time.monotonic() - started_at) * 1000
+        if _should_log_paper_quote_worker_cycle(stats):
+            level = logging.WARNING if int(stats.get("errors") or 0) else logging.INFO
+            logger.log(
+                level,
+                "[PaperQuoteWorker] cycle complete: %s duration_ms=%.1f",
+                stats, elapsed_ms,
+            )
     except Exception as exc:
-        logger.error("[PaperQuoteWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
+        if _should_log_paper_quote_worker_cycle({"errors": 1}):
+            logger.error(
+                "[PaperQuoteWorker] cycle failed: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
 
 
 def run_paper_opportunity_scan_cycle():

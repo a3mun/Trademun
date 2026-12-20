@@ -265,7 +265,8 @@ class _StatsHandler(SubscriptionEventHandler):
 
     async def on_subscribing(self, ctx) -> None:
         if self.dynamic and self.channel.startswith("public:trades-"):
-            logger.warning(
+            # A normal subscribe/re-subscribe is informational, not an error.
+            logger.info(
                 "[NobitexWS] active trade channel subscribing/reconnecting: %s code=%s reason=%s",
                 self.channel, getattr(ctx, "code", None), getattr(ctx, "reason", None),
             )
@@ -318,7 +319,8 @@ class _StatsHandler(SubscriptionEventHandler):
 
 
 async def _listen_nobitex():
-    """حلقه‌ی اتصال با reconnect خودکار"""
+    """حلقه‌ی اتصال با backoff محدود برای جلوگیری از reconnect storm."""
+    reconnect_delay = 5
     while True:
         try:
             client = Client(
@@ -355,7 +357,8 @@ async def _listen_nobitex():
             while True:
                 await asyncio.sleep(2)
                 if not getattr(client, "connected", True):
-                    logger.warning("[NobitexWS] client disconnected — reconnecting")
+                    # The client event handler already records the disconnect.
+                    # Break into a bounded delay instead of immediately reconnecting.
                     break
                 desired_channels = _dynamic_nobitex_ws_channels()
                 for channel in sorted(desired_channels - subscribed_channels):
@@ -373,12 +376,20 @@ async def _listen_nobitex():
                     subscribed_channels.discard(channel)
                     logger.info("[NobitexWS] dynamically unsubscribed: %s", channel)
 
+            logger.info("[NobitexWS] reconnect scheduled in %ss after disconnect", reconnect_delay)
+            await asyncio.sleep(reconnect_delay)
+            reconnect_delay = min(reconnect_delay * 2, 60)
+
         except asyncio.CancelledError:
             logger.info("[NobitexWS] listen cancelled")
             return
         except Exception as e:
-            logger.warning(f"[NobitexWS] reconnect in 5s: {e!r}")
-            await asyncio.sleep(5)
+            logger.warning(
+                "[NobitexWS] reconnect in %ss after error=%s",
+                reconnect_delay, type(e).__name__,
+            )
+            await asyncio.sleep(reconnect_delay)
+            reconnect_delay = min(reconnect_delay * 2, 60)
 
 
 _background_ws_thread: threading.Thread | None = None

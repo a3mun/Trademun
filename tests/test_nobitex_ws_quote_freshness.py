@@ -460,6 +460,49 @@ def test_fresh_orderbook_does_not_make_old_last_trade_look_fresh():
     rest.assert_called_once_with("BTC-USD", "nobitex")
 
 
+def test_ws_listener_backs_off_after_disconnect_instead_of_reconnecting_immediately(monkeypatch):
+    import asyncio
+    from core import nobitex_ws
+
+    clients = []
+
+    class FakeSubscription:
+        async def subscribe(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.connected = True
+            clients.append(self)
+
+        def new_subscription(self, channel, handler):
+            return FakeSubscription()
+
+        async def connect(self):
+            return None
+
+    sleep_calls = []
+
+    async def controlled_sleep(seconds):
+        sleep_calls.append(seconds)
+        if len(sleep_calls) == 1:
+            clients[0].connected = False
+            return
+        if len(sleep_calls) == 2:
+            assert seconds == 5
+            raise asyncio.CancelledError
+        raise AssertionError("unexpected immediate reconnect")
+
+    monkeypatch.setattr(nobitex_ws, "Client", FakeClient)
+    monkeypatch.setattr(nobitex_ws, "_NobitexClientEventHandler", lambda: None)
+    monkeypatch.setattr(nobitex_ws.asyncio, "sleep", controlled_sleep)
+
+    asyncio.run(nobitex_ws._listen_nobitex())
+
+    assert len(clients) == 1
+    assert sleep_calls == [2, 5]
+
+
 def test_dynamic_ws_symbol_mapping_and_channel_set_is_bounded():
     from core import nobitex_ws
 
