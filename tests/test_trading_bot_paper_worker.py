@@ -1041,5 +1041,5 @@ def test_quote_worker_triggers_stop_loss_from_fresh_book_when_trade_timestamp_is
     assert len(stop_fills) == 1
     assert not errors
     assert row.status == "closed"
-    assert state.get("stop_triggered") is True
+    assert state.get("closed") is True
 

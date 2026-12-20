@@ -89,7 +89,10 @@ def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
             "asks": [["101", "1"], ["102", "2"]],
         },
     )
-    assert nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now) is None
+    retained_book = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD", now=now)
+    # An out-of-order stale snapshot must not replace the previously fresh book.
+    assert retained_book is not None
+    assert retained_book["book_age_seconds"] < 0.01
 
     # A fresh executable book remains usable for TP when the last trade is stale.
     # The stale trade must be marked untrusted so it cannot trigger stop-loss.
@@ -117,8 +120,8 @@ def test_older_trade_publication_cannot_roll_back_newer_trade_cache():
     from core import nobitex_ws
 
     now = datetime.now(timezone.utc)
-    newer = now - timedelta(seconds=1)
-    older = now - timedelta(seconds=10)
+    newer = datetime.fromtimestamp(int((now - timedelta(seconds=1)).timestamp() * 1000) / 1000, tz=timezone.utc)
+    older = datetime.fromtimestamp(int((now - timedelta(seconds=10)).timestamp() * 1000) / 1000, tz=timezone.utc)
     nobitex_ws._process_publication(
         "public:trades-BTCUSDT",
         {"price": "101", "time": int(newer.timestamp() * 1000), "type": "buy", "volume": "0.1"},
@@ -137,8 +140,8 @@ def test_older_orderbook_publication_cannot_roll_back_newer_executable_book():
     from core import nobitex_ws
 
     now = datetime.now(timezone.utc)
-    newer = now - timedelta(seconds=1)
-    older = now - timedelta(seconds=10)
+    newer = datetime.fromtimestamp(int((now - timedelta(seconds=1)).timestamp() * 1000) / 1000, tz=timezone.utc)
+    older = datetime.fromtimestamp(int((now - timedelta(seconds=10)).timestamp() * 1000) / 1000, tz=timezone.utc)
     nobitex_ws._process_publication(
         "public:orderbook-BTCUSDT",
         {
