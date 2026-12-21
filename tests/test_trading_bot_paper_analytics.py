@@ -314,6 +314,8 @@ def test_report_equity_baseline_includes_partial_realized_pnl_from_open_position
         [closed, open_position], fills, initial_equity="1000",
         realized_pnl="12.727", unrealized_pnl="8",
         open_equity_contribution="10.5", current_equity="1020.227",
+        period_start=stamp - timedelta(days=1),
+        period_end=stamp + timedelta(days=1),
     )
     assert report["net_closed_pnl"] == "9.727"
     assert report["unrealized_pnl"] == "8"
