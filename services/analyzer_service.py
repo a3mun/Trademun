@@ -163,6 +163,16 @@ def _is_iranian(ticker: str) -> bool:
     return not ticker[0].isascii()
 
 
+def _has_fresh_tsetmc_trade(live: Optional[dict]) -> bool:
+    """Only inject an actual, recent TSETMC trade into analysis/live-price fields."""
+    return (
+        isinstance(live, dict)
+        and bool(live.get("price"))
+        and live.get("is_stale") is not True
+        and live.get("price_type", "last_trade") == "last_trade"
+    )
+
+
 def _resolve_live_price(ticker: str, source: str, fallback: float) -> float:
     is_iranian_stock = bool(ticker) and not ticker[0].isascii()
     if not (source == "tsetmc" or is_iranian_stock):
@@ -171,7 +181,7 @@ def _resolve_live_price(ticker: str, source: str, fallback: float) -> float:
         from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
         live = fetch_tsetmc_live_quote(ticker)
-        if live and live.get("price"):
+        if _has_fresh_tsetmc_trade(live):
             return float(live["price"])
     except Exception:
         pass
@@ -269,7 +279,7 @@ def _refresh_live_fields(
                     from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
                     live = fetch_tsetmc_live_quote(ticker_for_quote)
-                if live and live.get("price"):
+                if _has_fresh_tsetmc_trade(live):
                     fresh_price = float(live["price"])
                 else:
                     fresh_price = float(df["close"].iloc[-1])
@@ -512,7 +522,7 @@ def _analyze_impl(
             from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
             live_quote = fetch_tsetmc_live_quote(ticker)
-            if live_quote and live_quote.get("price"):
+            if _has_fresh_tsetmc_trade(live_quote):
                 live_price = float(live_quote["price"])
                 if not df.empty:
                     df.iloc[-1, df.columns.get_loc("close")] = live_price
@@ -1172,7 +1182,7 @@ def sparkline(
                 from core.tsetmc_fetcher import fetch_tsetmc_live_quote
 
                 live = fetch_tsetmc_live_quote(ticker)
-                if live and live.get("price"):
+                if _has_fresh_tsetmc_trade(live):
                     price = float(live["price"])
             except Exception:
                 pass
