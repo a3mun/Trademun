@@ -99,6 +99,20 @@ def _nobitex_to_standard(symbol: str) -> Optional[str]:
     return None
 
 
+def _clear_nobitex_symbol_cache(exchange_symbol: str) -> None:
+    """Drop cached quote state when a non-static dynamic symbol is unsubscribed."""
+    ticker = _nobitex_to_standard(exchange_symbol)
+    if not ticker:
+        return
+    _nobitex_prices.pop(ticker, None)
+    _nobitex_price_observed_at.pop(ticker, None)
+    _nobitex_price_timestamp_sources.pop(ticker, None)
+    _nobitex_book_observed_at.pop(ticker, None)
+    _nobitex_book_timestamp_sources.pop(ticker, None)
+    _nobitex_market_stats.pop(ticker, None)
+    _nobitex_best_quotes.pop(ticker, None)
+
+
 def _process_publication(channel: str, data: dict) -> None:
     """پردازش پیام منتشرشده از کانال (orderbook یا market-stats)"""
     try:
@@ -415,6 +429,12 @@ async def _listen_nobitex():
                     await sub.unsubscribe()
                     client.remove_subscription(sub)
                     subscribed_channels.discard(channel)
+                    exchange_symbol = channel.rsplit("-", 1)[-1]
+                    if not any(
+                        active_channel.endswith(f"-{exchange_symbol}")
+                        for active_channel in dynamic_subscriptions
+                    ):
+                        _clear_nobitex_symbol_cache(exchange_symbol)
                     logger.info("[NobitexWS] dynamically unsubscribed: %s", channel)
 
             await _disconnect_nobitex_client(client)
