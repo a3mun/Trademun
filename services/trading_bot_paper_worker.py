@@ -310,13 +310,29 @@ def process_nobitex_quote_exits(
     # Use an in-process cursor to rotate through all active sessions without DB write amplification.
     sessions = _select_quote_worker_sessions(db, max_sessions=max_sessions)
 
-    # Select the exact bounded position batch per session first, then
-    # publish one union. This avoids overwriting one user's symbols with
-    # another's and guarantees every position processed below has a feed.
+    # The subscription universe must cover every active open position, not
+    # only this cycle's round-robin session batch. Otherwise each 2-second
+    # batch switch unsubscribes symbols belonging to sessions not selected now.
+    active_symbols = db.exec(
+        select(TradingBotPaperPosition.symbol)
+        .join(
+            TradingBotPaperSession,
+            TradingBotPaperSession.id == TradingBotPaperPosition.session_id,
+        )
+        .where(
+            TradingBotPaperSession.status == "active",
+            TradingBotPaperSession.provider == "nobitex",
+            TradingBotPaperPosition.status == "open",
+        )
+        .distinct()
+        .order_by(TradingBotPaperPosition.symbol.asc())
+    ).all()
+    set_nobitex_ws_symbols([_nobitex_ws_ticker(symbol) for symbol in active_symbols])
+
+    # Processing remains bounded to the selected round-robin session batch.
     positions_by_session = {}
-    all_open_positions = []
     for paper_session in sessions:
-        positions = db.exec(
+        positions_by_session[paper_session.id] = db.exec(
             select(TradingBotPaperPosition)
             .where(
                 TradingBotPaperPosition.user_id == paper_session.user_id,
@@ -326,11 +342,6 @@ def process_nobitex_quote_exits(
             .order_by(TradingBotPaperPosition.updated_at.asc())
             .limit(max_positions_per_session)
         ).all()
-        positions_by_session[paper_session.id] = positions
-        all_open_positions.extend(positions)
-    set_nobitex_ws_symbols([
-        _nobitex_ws_ticker(position.symbol) for position in all_open_positions
-    ])
 
     for paper_session in sessions:
         stats["sessions_seen"] += 1
