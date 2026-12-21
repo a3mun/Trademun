@@ -1608,7 +1608,7 @@ def _aggregate_votes(
     )
 
     # 🔴 فاز ۱۴.۹.۳: آستانه‌ی جهت‌گیری برای اسکالپ خیلی پایین‌تر
-    if strategy == "scalp":
+    if strategy == "scalp" and risk_profile == "aggressive":
         WEIGHTED_DIR_THRESHOLD = 0.05
     else:
         WEIGHTED_DIR_THRESHOLD = 0.15
@@ -1633,7 +1633,11 @@ def _aggregate_votes(
     required_votes = max(min_votes, _tf_threshold)
 
     # 🔴 فاز ۱۴.۹.۲: اسکالپ جسورانه — ۱ رأی کافیه
-    if strategy == "scalp" and tf_hint in ("۱ دقیقه", "۵ دقیقه"):
+    if (
+        strategy == "scalp"
+        and risk_profile == "aggressive"
+        and tf_hint in ("۱ دقیقه", "۵ دقیقه")
+    ):
         required_votes = 1
 
     min_adx = profile_cfg.get("min_adx", 0)
@@ -1683,7 +1687,12 @@ def _aggregate_votes(
         direction, consensus = "neutral", "neutral"
 
     # 🔴 فاز ۱۴.۹.۳: fallback نهایی — بهترین گروه با score ≥ 0.2
-    if strategy == "scalp" and direction == "neutral" and groups_summary:
+    if (
+        strategy == "scalp"
+        and risk_profile == "aggressive"
+        and direction == "neutral"
+        and groups_summary
+    ):
         best_group_name, best_group = max(
             groups_summary.items(),
             key=lambda kv: abs(kv[1].get("score", 0)),
