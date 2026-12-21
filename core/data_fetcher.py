@@ -654,12 +654,10 @@ def fetch_quote_by_source(ticker: str, source: str = "nobitex") -> dict | None:
 
             live = fetch_tsetmc_live_quote(normalized)
             if live and live.get("price"):
-                return {
-                    "ticker": live["ticker"],
-                    "price": live["price"],
-                    "change_pct": live.get("change_pct", 0.0),
-                    "source": "tsetmc",
-                }
+                # Preserve the exchange's actual last-trade timestamp and stale
+                # flag. Rebuilding a smaller dict here would relabel old prices
+                # as fresh downstream.
+                return {**live, "ticker": live.get("ticker") or normalized, "source": "tsetmc"}
         except Exception as e:
             logger.warning(f"[Quote] tsetmc live {normalized}: {e}")
 
@@ -682,6 +680,11 @@ def fetch_quote_by_source(ticker: str, source: str = "nobitex") -> dict | None:
                     "price": price,
                     "change_pct": change,
                     "source": "tsetmc",
+                    "observed_at": None,
+                    "age_seconds": None,
+                    "is_stale": True,
+                    "price_type": "closing",
+                    "market_status": None,
                 }
         except Exception as e:
             logger.warning(f"[Quote] tsetmc candles {normalized}: {e}")
