@@ -4533,19 +4533,19 @@ export function TradingBotPanel() {
                       </>
                     ) : <p className="text-xs text-slate-400">پس از بسته‌شدن نخستین معامله، نمودار نتایج نمایش داده می‌شود.</p>}
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" aria-label="شاخص‌های عملکرد">
+                  <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" aria-label="شاخص‌های عملکرد">
                     {[
                       { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades), tone: "text-white", note: paperReport.auditable_closed_trades + " قابل بررسی" },
                       { label: "نرخ برد", value: paperReport.win_rate_pct === null ? "—" : displayAmount(paperReport.win_rate_pct, 2) + "٪", tone: paperReport.win_rate_pct === null ? "text-slate-400" : "text-emerald-300", note: "از معاملات قابل بررسی" },
                       { label: "سود/زیان خالص", value: displayPnl(paperReport.net_closed_pnl, 2) + " USDT", tone: pnlToneClass(paperReport.net_closed_pnl), note: reportReturnPct === null ? "درصد بازده قابل اتکا نیست" : displayPnl(String(reportReturnPct), 2) + "٪ بازده بازه" },
-                      { label: "میانگین سود هر معامله", value: paperReport.expectancy_per_closed_trade === null ? "—" : displayPnl(paperReport.expectancy_per_closed_trade, 3) + " USDT", tone: paperReport.expectancy_per_closed_trade === null ? "text-slate-400" : pnlToneClass(paperReport.expectancy_per_closed_trade), note: "امید ریاضی معاملات بسته" },
+                      { label: "میانگین خالص هر معامله", value: paperReport.expectancy_per_closed_trade === null ? "—" : displayPnl(paperReport.expectancy_per_closed_trade, 3) + " USDT", tone: paperReport.expectancy_per_closed_trade === null ? "text-slate-400" : pnlToneClass(paperReport.expectancy_per_closed_trade), note: "میانگین سود یا زیان معاملات بسته" },
                       { label: "ضریب سودآوری", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 2), tone: "text-white", note: "سود ناخالص ÷ زیان ناخالص" },
                       { label: "حداکثر افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_pct !== null ? displayAmount(paperReport.max_drawdown_pct, 2) + "٪" : "—", tone: "text-white", note: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? displayAmount(paperReport.max_drawdown_usdt, 2) + " USDT" : "داده کافی نیست" },
                     ].map((item) => (
-                      <div key={item.label} className="flex min-h-[76px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-black/[0.10] p-3">
+                      <div key={item.label} className="flex min-h-[96px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-black/[0.10] p-3">
                         <p className="text-[10px] leading-4 text-slate-400">{item.label}</p>
-                        <p className={"mt-2 break-words font-mono text-sm font-bold tabular-nums " + item.tone} dir="ltr">{item.value}</p>
-                        <p className="mt-1 text-[9px] leading-4 text-slate-500">{item.note}</p>
+                        <p className={"mt-2 break-words whitespace-normal font-mono text-base font-bold tabular-nums " + item.tone} dir="ltr">{item.value}</p>
+                        <p className="mt-2 text-[10px] leading-4 text-slate-500">{item.note}</p>
                       </div>
                     ))}
                   </div>
