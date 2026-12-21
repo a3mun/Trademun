@@ -292,7 +292,7 @@ export function SignalCard() {
   // ═══ polling قیمت ═══
   useEffect(() => {
     if (!ticker || !source) return;
-    if (!sourceSupportsPair(source, ticker) && source !== "tsetmc") { setPolledPrice(0); return; }
+    if (!sourceSupportsPair(source, ticker) && source !== "tsetmc") { setPolledQuote(null); return; }
     let cancelled = false;
     let fetching = false;
     const fetchQuote = async () => {
