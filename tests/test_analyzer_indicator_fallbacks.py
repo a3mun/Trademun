@@ -54,5 +54,14 @@ def test_insufficient_history_does_not_invent_supertrend_or_bollinger_values():
     enriched = analyzer.compute_indicators(_ohlcv(8))
 
     assert enriched["supertrend_dir"].iloc[-1] == 0.0
+    assert enriched["willr"].iloc[-1] == -50.0
     assert np.isnan(enriched["bb_lower"].iloc[-1])
     assert np.isnan(enriched["bb_upper"].iloc[-1])
+
+
+
+def test_tsetmc_session_multiplier_does_not_assume_fixed_utc_hours():
+    multiplier, label = analyzer._get_session_multiplier("tsetmc")
+
+    assert multiplier == 1.0
+    assert "بدون ضریب سشن" in label
