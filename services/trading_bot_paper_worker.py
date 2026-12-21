@@ -57,8 +57,8 @@ def _record_worker_event(
     event_key: str,
     payload: dict,
     occurred_at: datetime,
-) -> None:
-    """Persist a bounded, non-sensitive worker audit event without masking the original failure."""
+) -> bool | None:
+    """Persist a bounded worker audit event; return False when rate-limited."""
     try:
         # Worker failures can recur every minute. Use a sliding five-minute
         # window per position rather than wall-clock buckets, which can emit
@@ -75,7 +75,7 @@ def _record_worker_event(
                 ).order_by(TradingBotPaperEvent.created_at.desc()).limit(1)
             ).first()
             if recent_error is not None:
-                return
+                return False
         existing = db.exec(
             select(TradingBotPaperEvent).where(
                 TradingBotPaperEvent.user_id == user_id,
@@ -83,7 +83,7 @@ def _record_worker_event(
             )
         ).first()
         if existing is not None:
-            return
+            return False
         db.add(TradingBotPaperEvent(
             user_id=user_id,
             session_id=session_id,
@@ -94,16 +94,23 @@ def _record_worker_event(
             created_at=occurred_at,
         ))
         db.commit()
+        return True
     except Exception as exc:
         db.rollback()
-        logger.error(
-            "[PaperWorker] Audit event persistence failed (session_id=%s, event_type=%s, error=%s)",
-            session_id, event_type, type(exc).__name__,
-        )
+        current_monotonic = time.monotonic()
+        last_logged = _audit_persistence_error_last_logged_at.get(session_id)
+        if last_logged is None or current_monotonic - last_logged >= 60.0:
+            _audit_persistence_error_last_logged_at[session_id] = current_monotonic
+            logger.error(
+                "[PaperWorker] Audit event persistence failed (session_id=%s, event_type=%s, error=%s)",
+                session_id, event_type, type(exc).__name__,
+            )
+        return None
 
 
 
 
+_audit_persistence_error_last_logged_at: dict[int, float] = {}
 _quote_worker_session_cursor = 0
 
 
@@ -738,7 +745,7 @@ def process_nobitex_quote_exits(
                 stats["errors"] += 1
                 db.rollback()
                 error_code = getattr(exc, "code", str(exc)[:80])
-                _record_worker_event(
+                recorded = _record_worker_event(
                     db, user_id=paper_session.user_id, session_id=paper_session.id,
                     position_id=row.id, event_type="worker_error",
                     event_key=f"paper-quote:error:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
@@ -748,14 +755,15 @@ def process_nobitex_quote_exits(
                     },
                     occurred_at=current,
                 )
-                logger.warning(
-                    "[PaperQuoteWorker] Position rejected (session_id=%s, position_id=%s, error_code=%s)",
-                    paper_session.id, row.id, str(error_code)[:80],
-                )
+                if recorded is not False:
+                    logger.warning(
+                        "[PaperQuoteWorker] Position rejected (session_id=%s, position_id=%s, error_code=%s)",
+                        paper_session.id, row.id, str(error_code)[:80],
+                    )
             except Exception as exc:
                 stats["errors"] += 1
                 db.rollback()
-                _record_worker_event(
+                recorded = _record_worker_event(
                     db, user_id=paper_session.user_id, session_id=paper_session.id,
                     position_id=row.id, event_type="worker_error",
                     event_key=f"paper-quote:unexpected:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
@@ -765,11 +773,12 @@ def process_nobitex_quote_exits(
                     },
                     occurred_at=current,
                 )
-                logger.error(
-                    "[PaperQuoteWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
-                    paper_session.id, row.id, type(exc).__name__,
-                    exc_info=True,
-                )
+                if recorded is not False:
+                    logger.error(
+                        "[PaperQuoteWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
+                        paper_session.id, row.id, type(exc).__name__,
+                        exc_info=True,
+                    )
     return stats
 
 
@@ -1077,7 +1086,7 @@ def process_open_paper_positions(
                 else:
                     stats["errors"] += 1
                 db.rollback()
-                _record_worker_event(
+                recorded = _record_worker_event(
                     db,
                     user_id=paper_session.user_id,
                     session_id=paper_session.id,
@@ -1097,16 +1106,17 @@ def process_open_paper_positions(
                     },
                     occurred_at=current,
                 )
-                logger.warning(
-                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s)",
-                    paper_session.id, row.id, str(exc)[:80],
-                )
+                if recorded is not False:
+                    logger.warning(
+                        "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s)",
+                        paper_session.id, row.id, str(exc)[:80],
+                    )
             except (PaperPersistenceError, ValueError) as exc:
                 stats["errors"] += 1
                 db.rollback()
                 error_code = getattr(exc, "code", str(exc)[:80])
                 diagnostics = getattr(exc, "diagnostics", {})
-                _record_worker_event(
+                recorded = _record_worker_event(
                     db,
                     user_id=paper_session.user_id,
                     session_id=paper_session.id,
@@ -1127,14 +1137,15 @@ def process_open_paper_positions(
                     },
                     occurred_at=current,
                 )
-                logger.warning(
-                    "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s, diagnostics=%s)",
-                    paper_session.id, row.id, str(error_code)[:80], diagnostics,
-                )
+                if recorded is not False:
+                    logger.warning(
+                        "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s, diagnostics=%s)",
+                        paper_session.id, row.id, str(error_code)[:80], diagnostics,
+                    )
             except Exception as exc:
                 stats["errors"] += 1
                 db.rollback()
-                _record_worker_event(
+                recorded = _record_worker_event(
                     db,
                     user_id=paper_session.user_id,
                     session_id=paper_session.id,
@@ -1154,17 +1165,32 @@ def process_open_paper_positions(
                     },
                     occurred_at=current,
                 )
-                logger.error(
-                    "[PaperWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
-                    paper_session.id, row.id, type(exc).__name__,
-                )
+                if recorded is not False:
+                    logger.error(
+                        "[PaperWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
+                        paper_session.id, row.id, type(exc).__name__,
+                    )
         try:
             _touch_session(db, session_id=paper_session.id, current=current)
         except Exception as exc:
             stats["errors"] += 1
             db.rollback()
-            logger.error(
-                "[PaperWorker] Session scheduling watermark update failed (session_id=%s, error=%s)",
-                paper_session.id, type(exc).__name__,
+            recorded = _record_worker_event(
+                db,
+                user_id=paper_session.user_id,
+                session_id=paper_session.id,
+                position_id=None,
+                event_type="worker_error",
+                event_key=f"paper-worker:session-watermark:{paper_session.id}:{int(current.timestamp() // 300)}",
+                payload={
+                    "stage": "session_watermark",
+                    "error_type": type(exc).__name__,
+                },
+                occurred_at=current,
             )
+            if recorded is not False:
+                logger.error(
+                    "[PaperWorker] Session scheduling watermark update failed (session_id=%s, error=%s)",
+                    paper_session.id, type(exc).__name__,
+                )
     return stats

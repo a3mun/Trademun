@@ -1220,3 +1220,40 @@ def test_quote_worker_does_not_rewrite_an_already_latched_stop_on_every_quote(
         )
     ).all()
     assert len(blocked_events) == 1
+
+
+
+def test_worker_error_audit_event_returns_false_when_repeated_within_five_minutes(paper_worker_db):
+    from services.trading_bot_paper_worker import _record_worker_event
+
+    now = datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc)
+    first = _record_worker_event(
+        paper_worker_db,
+        user_id=1,
+        session_id=1,
+        position_id=1,
+        event_type="worker_error",
+        event_key="worker-error-first",
+        payload={"error_type": "RuntimeError"},
+        occurred_at=now,
+    )
+    second = _record_worker_event(
+        paper_worker_db,
+        user_id=1,
+        session_id=1,
+        position_id=1,
+        event_type="worker_error",
+        event_key="worker-error-second",
+        payload={"error_type": "RuntimeError"},
+        occurred_at=now + timedelta(seconds=2),
+    )
+
+    assert first is True
+    assert second is False
+    events = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_type == "worker_error",
+            TradingBotPaperEvent.position_id == 1,
+        )
+    ).all()
+    assert len(events) == 1
