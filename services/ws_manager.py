@@ -189,9 +189,12 @@ class WSManager:
         from services.analyzer_service import quote
 
         logger.info("[WS/shared] quote loop started")
+        last_cycle_log = 0.0
         while True:
             try:
                 await asyncio.sleep(SHARED_QUOTE_INTERVAL)
+                cycle_started = time.perf_counter()
+                fresh_quotes = stale_quotes = missing_quotes = quote_errors = 0
 
                 # جمع‌آوری جفت‌های فعال
                 active_keys: set[str] = set()
@@ -210,10 +213,16 @@ class WSManager:
                         q = await run_in_threadpool(quote, ticker, source)
                         if q:
                             _shared_quotes[key] = {**q, "updated_at": time.time(), "_updated_at": time.time()}
+                            if q.get("is_stale") is True:
+                                stale_quotes += 1
+                            else:
+                                fresh_quotes += 1
                             logger.debug(f"[WS/shared] quote {key} = {q.get('price')}")
                         else:
+                            missing_quotes += 1
                             logger.debug(f"[WS/shared] quote {key} → None")
                     except Exception as e:
+                        quote_errors += 1
                         logger.warning(f"[WS/shared] quote {key} error: {e!r}")
 
                 # پاک‌سازی
@@ -225,6 +234,21 @@ class WSManager:
                 ]
                 for k in stale:
                     _shared_quotes.pop(k, None)
+
+                cycle_duration_ms = (time.perf_counter() - cycle_started) * 1000
+                monitor_now = time.monotonic()
+                if monitor_now - last_cycle_log >= 300:
+                    logger.info(
+                        "[WS/shared] quote_cycle active=%d fresh=%d stale=%d missing=%d errors=%d duration_ms=%.1f overrun=%s",
+                        len(active_keys),
+                        fresh_quotes,
+                        stale_quotes,
+                        missing_quotes,
+                        quote_errors,
+                        cycle_duration_ms,
+                        cycle_duration_ms > SHARED_QUOTE_INTERVAL * 1000,
+                    )
+                    last_cycle_log = monitor_now
 
             except asyncio.CancelledError:
                 logger.info("[WS/shared] quote loop cancelled")
