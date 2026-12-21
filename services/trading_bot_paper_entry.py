@@ -24,6 +24,8 @@ from services.trading_bot_paper_daily_risk import (
     PaperDailyRiskError,
     ensure_daily_paper_baseline,
 )
+from services.trading_bot_profit_targets import TP_FRACTIONS as _TP_FRACTIONS
+
 from services.trading_bot_paper_engine import (
     PaperFill,
     PaperPosition,
@@ -89,7 +91,6 @@ _SYMBOLS = {
 _TIMEFRAMES = set(TIMEFRAME_SPECS)
 _LEGACY_SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "TONUSDT"}
 _LEGACY_TIMEFRAMES = {"۱۵ دقیقه", "۱ ساعت"}
-_TP_FRACTIONS = (Decimal("0.5"), Decimal("0.3"), Decimal("0.2"))
 MAX_ENTRY_DRIFT_R = Decimal("0.25")
 
 

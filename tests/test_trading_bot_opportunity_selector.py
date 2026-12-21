@@ -191,3 +191,35 @@ def test_gross_rr_is_not_compared_with_historical_net_rr():
     )
     assert result["screenable_count"] == 1
     assert result["ranked_candidates"][0]["screening_reasons"] == []
+
+
+
+def test_screening_score_uses_weighted_tp_ladder_not_only_final_target():
+    row = candidate(
+        price=100,
+        stop_loss=95,
+        take_profit=112,
+        take_profit_levels={"tp1": 104, "tp2": 108, "tp3": 112},
+        rr_gross=2.4,
+    )
+    result = rank_opportunity_candidates([row], {})
+    ranked = result["ranked_candidates"][0]
+
+    assert ranked["final_target_rr_gross"] == pytest.approx(2.4)
+    assert ranked["tp_ladder_weighted_rr_gross"] == pytest.approx(1.36)
+    assert ranked["screening_rr_basis"] == "weighted_tp_ladder"
+
+
+def test_weighted_tp_ladder_rejects_invalid_target_geometry_for_scoring_fallback():
+    row = candidate(
+        price=100,
+        stop_loss=95,
+        take_profit=112,
+        take_profit_levels={"tp1": 108, "tp2": 104, "tp3": 112},
+        rr_gross=2.4,
+    )
+    result = rank_opportunity_candidates([row], {})
+    ranked = result["ranked_candidates"][0]
+
+    assert ranked["tp_ladder_weighted_rr_gross"] is None
+    assert ranked["screening_rr_basis"] == "final_target"

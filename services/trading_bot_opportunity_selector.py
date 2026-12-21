@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 from services.trading_bot_signal_analytics import _confidence_band, normalize_signal_symbol
+from services.trading_bot_profit_targets import weighted_gross_rr
 
 DEFAULT_MIN_GROUP_SAMPLES = 20
 PRIOR_STRENGTH = 20.0
@@ -149,7 +150,7 @@ def rank_opportunity_candidates(
     min_win_rate_pct: float = 50.0,
     min_planned_rr_net: float = 1.0,
 ) -> dict[str, Any]:
-    """Rank directional candidates using gross plan geometry and historical evidence.
+    """Rank candidates using weighted TP-ladder geometry and verified history.
 
     Cost-adjusted R:R depends on the user's actual fee tier. It is reported but
     never used as a mandatory gate here; the confirmed paper-session cost profile
@@ -231,9 +232,10 @@ def rank_opportunity_candidates(
             ) / (signals + PRIOR_STRENGTH)
             if signal_success_rate is not None else 50.0
         )
-        # Compare gross plan geometry only with the same gross basis. Historical
-        # net R:R includes assumptions about fees that may not match this user.
-        rr_reference = planned_rr
+        # The final target overstates reward when the position exits in 50/30/20
+        # tranches. Rank with the actual volume-weighted TP ladder where available.
+        weighted_rr = weighted_gross_rr(candidate)
+        rr_reference = float(weighted_rr) if weighted_rr is not None else planned_rr
         rr_component = min((rr_reference or 0.0) / 2.0, 1.0) * 100.0
         expectancy_component = (
             max(0.0, min(100.0, 50.0 + net_expectancy_r * 50.0))
@@ -263,6 +265,13 @@ def rank_opportunity_candidates(
         )
         row = {
             **candidate,
+            "final_target_rr_gross": planned_rr,
+            "tp_ladder_weighted_rr_gross": (
+                float(weighted_rr) if weighted_rr is not None else None
+            ),
+            "screening_rr_basis": (
+                "weighted_tp_ladder" if weighted_rr is not None else "final_target"
+            ),
             "historical_evidence": {
                 "group_key": group_key,
                 "match_level": match_level,
