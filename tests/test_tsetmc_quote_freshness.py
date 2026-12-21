@@ -91,3 +91,39 @@ def test_tsetmc_quote_without_exchange_timestamp_is_stale(monkeypatch):
     assert quote is not None
     assert quote["is_stale"] is True
     assert quote["observed_at"] is None
+
+
+
+def test_stale_tsetmc_quote_is_not_injected_into_analysis_price(monkeypatch):
+    from services import analyzer_service
+
+    monkeypatch.setattr(
+        "core.tsetmc_fetcher.fetch_tsetmc_live_quote",
+        lambda ticker: {
+            "price": 99999,
+            "is_stale": True,
+            "price_type": "last_trade",
+        },
+    )
+
+    assert analyzer_service._resolve_live_price("فولاد", "tsetmc", 12500) == 12500
+
+
+def test_tsetmc_closing_price_fallback_is_not_treated_as_live_analysis_price():
+    from services.analyzer_service import _has_fresh_tsetmc_trade
+
+    assert _has_fresh_tsetmc_trade({
+        "price": 12500,
+        "is_stale": True,
+        "price_type": "last_trade",
+    }) is False
+    assert _has_fresh_tsetmc_trade({
+        "price": 12500,
+        "is_stale": False,
+        "price_type": "closing",
+    }) is False
+    assert _has_fresh_tsetmc_trade({
+        "price": 12500,
+        "is_stale": False,
+        "price_type": "last_trade",
+    }) is True
