@@ -355,13 +355,17 @@ def build_paper_performance_report(
         else None
     )
     sample_complete = len(rows) < 5000 and len(fill_rows) < 20000
-    drawdown_available = (
-        bool(pnls) and unresolved_count == 0 and sample_complete and renewal_scope_complete
-        and open_fill_data_complete and renewal_fees_total == 0
+    period_return_available = (
+        period_start is not None and bool(pnls) and unresolved_count == 0
+        and sample_complete and renewal_scope_complete and renewal_fees_total == 0
         and period_equity_scope_complete
         and period_start_equity is not None
         and period_start_equity.is_finite() and period_start_equity > 0
     )
+    # A closed-trade return can be known from a complete period equity baseline
+    # even when open-position fill history is insufficient for a closed-trade
+    # drawdown curve. Keep the two availability decisions independent.
+    drawdown_available = period_return_available and open_fill_data_complete
     max_drawdown = Decimal("0") if drawdown_available else None
     max_drawdown_pct = Decimal("0") if drawdown_available else None
     if drawdown_available:
@@ -418,8 +422,9 @@ def build_paper_performance_report(
         "profit_factor": str(profit_factor.quantize(Decimal("0.0001"))) if profit_factor is not None else None,
         "max_drawdown_usdt": format(max_drawdown.normalize(), "f") if max_drawdown is not None else None,
         "max_drawdown_pct": str(max_drawdown_pct.quantize(Decimal("0.01"))) if max_drawdown_pct is not None else None,
+        "period_return_available": period_return_available,
+        "period_start_equity": str(period_start_equity) if period_return_available else None,
         "drawdown_available": drawdown_available,
-        "period_start_equity": str(period_start_equity) if drawdown_available else None,
         "period_boundary_complete": period_boundary_complete,
         "period_boundary_trade_count": period_boundary_trade_count,
         "period_fill_count": len(period_fill_rows),
@@ -453,7 +458,9 @@ def build_paper_performance_report(
             "Closed-trade PnL is the full lifecycle result of positions closed during the report window; it is not prorated by entry date.",
             "When a position crosses the report start boundary, return and drawdown are withheld because boundary equity cannot be reconstructed without a snapshot.",
             "Drawdown is calculated from the ordered results of closed, reconciled trades only; it is not an intratrade equity curve.",
-            "When closed-trade fills are incomplete, open-position fill coverage is incomplete, the sample is truncated, renewal charges are present or unknown, or equity inputs are invalid, drawdown is withheld instead of mixing accounting scopes.",
+            "Closed-trade return uses reconciled closed-trade PnL divided by reconstructed period-start equity; it is separate from total account return.",
+            "Drawdown additionally requires complete open-position fill coverage; return can remain available when only that drawdown-specific coverage is incomplete.",
+            "When closed-trade fills are incomplete, the sample is truncated, renewal charges are present or unknown, or equity inputs are invalid, return is withheld. Drawdown is also withheld when open-position fill coverage is incomplete.",
             "Fee and slippage totals include only fills timestamped inside the report window and are withheld if fill timestamps or cost data are incomplete.",
             "Profit factor is unavailable until at least one losing closed trade exists.",
             "Drawdown is unavailable when there are no reconciled closed trades.",
