@@ -41,7 +41,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [x] API and frontend container ports remain bound to host loopback; PostgreSQL has no published host port in Compose.
 - [x] Caddy access logs rotate at 10 MiB, retain 5 files, and expire after 7 days.
 - [x] Caddy container stdout/stderr logs are capped at 10 MiB × 3 files.
-- [x] Add `scripts/read_only_host_security_audit.sh` to inspect SSH, Fail2ban, firewall, listening sockets, published ports, and container restart/OOM state without modifying the host.
+- [x] Add `scripts/read_only_host_security_audit.sh` to inspect SSH, Fail2ban, firewall, listening sockets, published ports, and container restart/OOM state without modifying the host. Run later from `/opt/trademun` with `bash scripts/read_only_host_security_audit.sh`.
 - [ ] On the host, verify SSH key-based access, disable password login only after testing a second session, restrict root login, and validate `sshd -t` before reload.
 - [ ] Verify host firewall allows only required SSH, HTTP, and HTTPS access; do not lock out the active management session.
 - [ ] Install/configure Fail2ban (or equivalent) for SSH and review bans/alerts.
