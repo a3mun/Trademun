@@ -1655,6 +1655,60 @@ def test_paper_report_withholds_drawdown_when_open_position_predates_period(monk
     engine.dispose()
 
 
+
+def test_paper_report_scopes_costs_to_window_and_withholds_cross_boundary_return(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    client, db, engine, user = build_test_client(monkeypatch)
+    allow_requests(monkeypatch)
+    paper = create_paper_session(db, user_id=user.id, initial_equity="1000")
+    now = datetime.now(timezone.utc)
+    opened_at = now - timedelta(days=31)
+    paper.current_equity = "1009.727"
+    db.add(paper)
+    position = TradingBotPaperPosition(
+        user_id=user.id, session_id=paper.id, symbol="BTCUSDT",
+        timeframe="15m", side="long", status="closed",
+        state_json=json.dumps({
+            "quantity": "1", "remaining_quantity": "0", "renewal_fees": "0",
+        }),
+        realized_pnl="9.727", opened_at=opened_at, closed_at=now,
+    )
+    db.add(position)
+    db.commit()
+    db.refresh(position)
+    db.add_all([
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="cross-window-entry", reason="entry", price="100",
+            quantity="1", fee="0.13", slippage="0.1", created_at=opened_at,
+        ),
+        TradingBotPaperFill(
+            user_id=user.id, session_id=paper.id, position_id=position.id,
+            event_key="cross-window-exit", reason="take_profit", price="110",
+            quantity="1", fee="0.143", slippage="0.2", created_at=now,
+        ),
+    ])
+    db.commit()
+
+    response = client.get(
+        "/trading-bot/paper/report", params={"session_id": paper.id},
+    )
+    assert response.status_code == 200
+    report = response.json()["report"]
+    assert report["auditable_closed_trades"] == 1
+    assert report["net_closed_pnl"] == "9.727"
+    assert report["period_boundary_complete"] is False
+    assert report["period_boundary_trade_count"] == 1
+    assert report["period_start_equity"] is None
+    assert report["drawdown_available"] is False
+    assert report["simulated_fill_fees"] == "0.143"
+    assert report["simulated_fill_slippage"] == "0.2"
+    assert report["period_fill_count"] == 1
+    db.close()
+    engine.dispose()
+
+
 def test_paper_report_keeps_unrealized_pnl_separate_from_open_equity_contribution(monkeypatch):
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)

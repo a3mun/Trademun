@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from services.trading_bot_paper_analytics import build_paper_performance_report
@@ -321,6 +321,52 @@ def test_report_equity_baseline_includes_partial_realized_pnl_from_open_position
     assert report["open_equity_contribution"] == "10.5"
     assert report["period_start_equity"] == "1000.000"
     assert report["drawdown_available"] is True
+
+
+
+def test_report_withholds_period_return_for_cross_boundary_trade_and_scopes_fill_costs():
+    period_start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    period_end = period_start + timedelta(days=30)
+    opened_at = period_start - timedelta(days=2)
+    closed_at = period_start + timedelta(days=2)
+    position = SimpleNamespace(
+        id=64,
+        status="closed",
+        side="long",
+        realized_pnl="9.727",
+        state_json='{"renewal_fees":"0","quantity":"1","remaining_quantity":"0"}',
+        opened_at=opened_at,
+        closed_at=closed_at,
+        updated_at=closed_at,
+    )
+    fills = [
+        SimpleNamespace(
+            position_id=64, reason="entry", price="100", quantity="1",
+            fee="0.13", slippage="0.1", created_at=opened_at,
+        ),
+        SimpleNamespace(
+            position_id=64, reason="take_profit", price="110", quantity="1",
+            fee="0.143", slippage="0.2", created_at=closed_at,
+        ),
+    ]
+
+    report = build_paper_performance_report(
+        [position], fills, initial_equity="1000", realized_pnl="9.727",
+        unrealized_pnl="0", current_equity="1009.727",
+        period_start=period_start, period_end=period_end,
+    )
+
+    assert report["auditable_closed_trades"] == 1
+    assert report["net_closed_pnl"] == "9.727"
+    assert report["closed_trade_pnl_scope"] == "full_lifecycle_of_positions_closed_in_period_excluding_renewal"
+    assert report["period_boundary_complete"] is False
+    assert report["period_boundary_trade_count"] == 1
+    assert report["period_start_equity"] is None
+    assert report["drawdown_available"] is False
+    assert report["simulated_fill_fees"] == "0.143"
+    assert report["simulated_fill_slippage"] == "0.2"
+    assert report["period_fill_count"] == 1
+    assert report["period_costs_complete"] is True
 
 
 def test_report_withholds_drawdown_when_position_renewal_model_is_unverified():

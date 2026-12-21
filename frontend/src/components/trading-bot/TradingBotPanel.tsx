@@ -297,6 +297,12 @@ type PaperReport = {
   max_drawdown_pct: string | null;
   drawdown_available: boolean;
   period_start_equity: string | null;
+  period_boundary_complete: boolean;
+  period_boundary_trade_count: number;
+  period_fill_count: number;
+  period_costs_complete: boolean;
+  simulated_fill_cost_scope: string;
+  closed_trade_pnl_scope: string;
   renewal_fees_detected: string | null;
   renewal_fee_scope_complete: boolean;
   open_fill_data_complete: boolean;
@@ -2512,14 +2518,16 @@ export function TradingBotPanel() {
   const dashboardTotalPnlPercent = paperSession && dashboardTotalPnl !== null && Number(paperSession.initial_equity) > 0
     ? (dashboardTotalPnl / Number(paperSession.initial_equity)) * 100
     : null;
-  const reportReturnPct = paperReport?.period_start_equity != null && Number(paperReport.period_start_equity) > 0
+  const reportReturnPct = paperReport?.drawdown_available === true
+    && paperReport.period_start_equity != null
+    && Number(paperReport.period_start_equity) > 0
     ? (Number(paperReport.net_closed_pnl) / Number(paperReport.period_start_equity)) * 100
     : null;
 
   const dashboardMetrics = [
     { label: "معاملات بسته‌شده ربات", value: activeAccountMode === "paper" && paperReport ? String(paperReport.closed_trades) : "—", note: activeAccountMode === "paper" ? paperReport ? paperReport.auditable_closed_trades + " معامله قابل بررسی از " + paperReport.closed_trades : "گزارش هنوز دریافت نشده است" : "پس از فعال‌سازی و ثبت معاملات واقعی نمایش داده می‌شود", tone: "text-white", unit: "" },
     { label: "نرخ برد ربات", value: activeAccountMode === "paper" && paperReport?.win_rate_pct != null ? displayAmount(paperReport.win_rate_pct, 2) + "٪" : "—", note: activeAccountMode === "paper" ? "فقط معاملات بسته‌شده و قابل بررسی" : "هنوز سابقه واقعی ربات وجود ندارد", tone: activeAccountMode === "paper" && paperReport?.win_rate_pct != null ? "text-emerald-300" : "text-slate-400", unit: "" },
-    { label: "سود/زیان خالص معاملات (۳۰ روز)", value: activeAccountMode === "paper" && paperReport ? displayPnl(paperReport.net_closed_pnl, 2) : "—", note: activeAccountMode === "paper" ? "فقط معاملات بسته‌شده و قابل بررسی · USDT" : "پس از ثبت معاملات واقعی ربات", tone: activeAccountMode === "paper" && paperReport ? pnlToneClass(paperReport.net_closed_pnl) : "text-slate-400", unit: activeAccountMode === "paper" && paperReport ? "USDT" : "" },
+    { label: "سود/زیان معاملات بسته در ۳۰ روز", value: activeAccountMode === "paper" && paperReport?.auditable_closed_trades > 0 ? displayPnl(paperReport.net_closed_pnl, 2) : "—", note: activeAccountMode !== "paper" ? "پس از ثبت معاملات واقعی ربات" : paperReport?.auditable_closed_trades ? "کل چرخه معاملات بسته‌شده · پس از کارمزد اجرا، بدون هزینه تمدید" : "هنوز معامله بسته‌شده قابل بررسی ندارید", tone: activeAccountMode === "paper" && paperReport?.auditable_closed_trades ? pnlToneClass(paperReport.net_closed_pnl) : "text-slate-400", unit: activeAccountMode === "paper" && paperReport?.auditable_closed_trades ? "USDT" : "" },
     { label: "بازده کل سرمایه", value: activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? displayPnl(String(dashboardTotalPnlPercent), 2) + "٪" : "—", note: activeAccountMode === "paper" ? dashboardHasLivePositionMarks ? "بازده نسبت به سرمایه اولیه، با احتساب موقعیت‌های باز" : "بر اساس ارزش ثبت‌شده؛ قیمت زنده همه موقعیت‌ها در دسترس نیست" : "تا شروع معاملات واقعی قابل محاسبه نیست", tone: activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? pnlToneClass(String(dashboardTotalPnlPercent)) : "text-slate-400", unit: "" },
   ];
 
@@ -4537,10 +4545,10 @@ export function TradingBotPanel() {
                     {[
                       { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades), tone: "text-white", note: paperReport.auditable_closed_trades + " قابل بررسی" },
                       { label: "نرخ برد", value: paperReport.win_rate_pct === null ? "—" : displayAmount(paperReport.win_rate_pct, 2) + "٪", tone: paperReport.win_rate_pct === null ? "text-slate-400" : "text-emerald-300", note: "از معاملات قابل بررسی" },
-                      { label: "سود/زیان خالص", value: displayPnl(paperReport.net_closed_pnl, 2) + " USDT", tone: pnlToneClass(paperReport.net_closed_pnl), note: reportReturnPct === null ? "درصد بازده قابل اتکا نیست" : displayPnl(String(reportReturnPct), 2) + "٪ بازده بازه" },
+                      { label: "سود/زیان پس از کارمزد اجرا", value: paperReport.auditable_closed_trades === 0 ? "—" : displayPnl(paperReport.net_closed_pnl, 2) + " USDT", tone: paperReport.auditable_closed_trades === 0 ? "text-slate-400" : pnlToneClass(paperReport.net_closed_pnl), note: paperReport.auditable_closed_trades === 0 ? "هنوز معامله بسته‌شده قابل بررسی ندارید" : reportReturnPct === null ? "بازده دوره قابل اتکا نیست" : displayPnl(String(reportReturnPct), 2) + "٪ بازده معاملات بسته" },
                       { label: "میانگین خالص هر معامله", value: paperReport.expectancy_per_closed_trade === null ? "—" : displayPnl(paperReport.expectancy_per_closed_trade, 3) + " USDT", tone: paperReport.expectancy_per_closed_trade === null ? "text-slate-400" : pnlToneClass(paperReport.expectancy_per_closed_trade), note: "میانگین سود یا زیان معاملات بسته" },
                       { label: "ضریب سودآوری", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 2), tone: "text-white", note: "سود ناخالص ÷ زیان ناخالص" },
-                      { label: "حداکثر افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_pct !== null ? displayAmount(paperReport.max_drawdown_pct, 2) + "٪" : "—", tone: "text-white", note: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? displayAmount(paperReport.max_drawdown_usdt, 2) + " USDT" : "داده کافی نیست" },
+                      { label: "بیشترین افت بر اساس معاملات بسته‌شده", value: paperReport.drawdown_available && paperReport.max_drawdown_pct !== null ? displayAmount(paperReport.max_drawdown_pct, 2) + "٪" : "—", tone: "text-white", note: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? displayAmount(paperReport.max_drawdown_usdt, 2) + " USDT" : paperReport.period_boundary_trade_count > 0 ? "معامله‌ای از قبلِ شروع بازه عبور کرده؛ مبنای دوره نامشخص است" : "داده کافی نیست" },
                     ].map((item) => (
                       <div key={item.label} className="flex min-h-[96px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-black/[0.10] p-3">
                         <p className="text-[10px] leading-4 text-slate-400">{item.label}</p>
@@ -4553,20 +4561,21 @@ export function TradingBotPanel() {
                     <p className="mb-2 text-[10px] font-semibold text-slate-400">هزینه‌های اجرای شبیه‌سازی</p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/[0.08] p-3">
-                        <p className="text-[10px] text-slate-400">کارمزد ثبت‌شده</p>
-                        <p className="mt-2 break-words font-mono text-sm font-bold text-slate-200" dir="ltr">{paperReport.simulated_fill_fees === null ? "—" : displayAmount(paperReport.simulated_fill_fees, 3) + " USDT"}</p>
+                        <p className="text-[10px] text-slate-400">کارمزد Fillهای ۳۰ روز</p>
+                        <p className="mt-2 break-words font-mono text-sm font-bold text-slate-200" dir="ltr">{!paperReport.period_costs_complete ? "داده زمانی کافی نیست" : paperReport.simulated_fill_fees === null ? "—" : displayAmount(paperReport.simulated_fill_fees, 3) + " USDT"}</p>
                       </div>
                       <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/[0.08] p-3">
-                        <p className="text-[10px] text-slate-400">اختلاف قیمت اجرا</p>
-                        <p className="mt-2 break-words font-mono text-sm font-bold text-slate-200" dir="ltr">{paperReport.simulated_fill_slippage === null ? "—" : displayAmount(paperReport.simulated_fill_slippage, 3) + " USDT"}</p>
+                        <p className="text-[10px] text-slate-400">لغزش ثبت‌شده Fillهای ۳۰ روز</p>
+                        <p className="mt-2 break-words font-mono text-sm font-bold text-slate-200" dir="ltr">{!paperReport.period_costs_complete ? "داده زمانی کافی نیست" : paperReport.simulated_fill_slippage === null ? "—" : displayAmount(paperReport.simulated_fill_slippage, 3) + " USDT"}</p>
                       </div>
                       <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/[0.08] p-3">
-                        <p className="text-[10px] text-slate-400">هزینه تمدید شناسایی‌شده</p>
+                        <p className="text-[10px] text-slate-400">هزینه تمدید ثبت‌شده در موقعیت‌ها</p>
                         <p className="mt-2 break-words text-sm font-bold text-slate-200">{!paperReport.renewal_fee_scope_complete ? "اطلاعات کافی نیست" : paperReport.renewal_fees_detected === null ? "—" : displayAmount(paperReport.renewal_fees_detected, 3) + " USDT"}</p>
+                        <p className="mt-1 text-[10px] leading-4 text-slate-500">از سود گزارش کسر نشده؛ دفتر هزینه جانبی جداگانه است.</p>
                       </div>
                     </div>
                   </div>
-                  <p className="mt-3 text-[10px] leading-5 text-slate-500">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل بررسی محاسبه شده است؛ افت لحظه‌ای داخل معامله نیست." : paperReport.closed_trades === 0 ? "با ثبت معاملات بسته‌شده و قابل بررسی، افت سرمایه محاسبه می‌شود." : "به‌دلیل ناقص‌بودن داده‌ها، افت سرمایه برای جلوگیری از نمایش عدد گمراه‌کننده پنهان شده است."} هزینه تمدیدِ تأییدنشده وارد سود خالص نشده است.</p>
+                  <p className="mt-3 text-[10px] leading-5 text-slate-500">سود هر معامله بسته‌شده، نتیجه کل چرخه ورود تا خروج و پس از کارمزد Fillهاست؛ هزینه تمدید از آن کسر نشده است. {paperReport.drawdown_available ? "افت بر اساس ترتیب معاملات بسته‌شده محاسبه شده و نوسان داخل معامله را نشان نمی‌دهد." : paperReport.period_boundary_trade_count > 0 ? "چون معامله‌ای پیش از شروع بازه باز بوده و در این بازه بسته شده، بازده و افت دوره تا ثبت snapshot معتبر قابل محاسبه نیست." : paperReport.closed_trades === 0 ? "پس از ثبت معامله بسته‌شده قابل بررسی، شاخص‌های عملکرد محاسبه می‌شوند." : "به‌دلیل ناقص‌بودن داده‌ها، بازده یا افت دوره نمایش داده نمی‌شود."} هزینه‌های دفتر جانبی تا زمان تطبیق و ثبت حسابداری، خودکار وارد سود نمی‌شوند.</p>
                 </>
               ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
             </div>

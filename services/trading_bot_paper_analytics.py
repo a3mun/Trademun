@@ -4,7 +4,7 @@ All PnL figures come from simulated positions, never exchange balances or signal
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable
@@ -12,6 +12,14 @@ from typing import Any, Iterable
 
 def _stamp(row: Any):
     return getattr(row, "closed_at", None) or getattr(row, "updated_at", None) or getattr(row, "opened_at", None)
+
+
+def _as_utc_datetime(value: Any) -> datetime | None:
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is None or value.utcoffset() is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def _strict_decimal(value: Any) -> Decimal | None:
@@ -100,6 +108,44 @@ def build_paper_performance_report(
         key=lambda row: (_stamp(row) is None, _stamp(row), getattr(row, "id", 0) or 0),
     )
     open_rows = [row for row in rows if getattr(row, "status", None) == "open"]
+    period_boundary_complete = True
+    period_boundary_trade_count = 0
+    period_start_utc = _as_utc_datetime(period_start)
+    period_end_utc = _as_utc_datetime(period_end)
+    if period_start is not None:
+        if period_start_utc is None or period_end_utc is None:
+            period_boundary_complete = False
+        else:
+            for position in [*closed, *open_rows]:
+                opened_at = _as_utc_datetime(getattr(position, "opened_at", None))
+                closed_at = _as_utc_datetime(getattr(position, "closed_at", None))
+                if opened_at is None:
+                    period_boundary_complete = False
+                    continue
+                if getattr(position, "status", None) == "open":
+                    if opened_at < period_start_utc:
+                        period_boundary_complete = False
+                    continue
+                if closed_at is None or closed_at > period_end_utc:
+                    period_boundary_complete = False
+                    continue
+                if opened_at < period_start_utc <= closed_at:
+                    period_boundary_trade_count += 1
+                    period_boundary_complete = False
+    period_fill_rows: list[Any] = []
+    period_fill_timestamps_complete = True
+    if period_start is None:
+        period_fill_rows = fill_rows
+    elif period_start_utc is not None and period_end_utc is not None:
+        for fill in fill_rows:
+            fill_at = _as_utc_datetime(getattr(fill, "created_at", None))
+            if fill_at is None:
+                period_fill_timestamps_complete = False
+                continue
+            if period_start_utc <= fill_at <= period_end_utc:
+                period_fill_rows.append(fill)
+    else:
+        period_fill_timestamps_complete = False
     fills_by_position: dict[Any, list[Any]] = {}
     for fill in fill_rows:
         position_id = getattr(fill, "position_id", None)
@@ -302,16 +348,17 @@ def build_paper_performance_report(
         if open_equity_contribution_complete
         else None
     )
+    period_equity_scope_complete = period_boundary_complete and open_equity_contribution_complete
     period_start_equity = (
         current_equity_value - net_closed - open_equity_value
-        if current_equity_value is not None and open_equity_value is not None
+        if period_equity_scope_complete and current_equity_value is not None and open_equity_value is not None
         else None
     )
     sample_complete = len(rows) < 5000 and len(fill_rows) < 20000
     drawdown_available = (
         bool(pnls) and unresolved_count == 0 and sample_complete and renewal_scope_complete
         and open_fill_data_complete and renewal_fees_total == 0
-        and open_equity_contribution_complete
+        and period_equity_scope_complete
         and period_start_equity is not None
         and period_start_equity.is_finite() and period_start_equity > 0
     )
@@ -328,9 +375,12 @@ def build_paper_performance_report(
             if peak > 0:
                 max_drawdown_pct = max(max_drawdown_pct, drawdown / peak * Decimal("100"))
 
-    costs_complete = sample_complete and unresolved_count == 0 and open_fill_data_complete
-    fees = _sum_fill_costs(fill_rows, "fee") if costs_complete else None
-    slippage = _sum_fill_costs(fill_rows, "slippage") if costs_complete else None
+    costs_complete = (
+        sample_complete and unresolved_count == 0 and open_fill_data_complete
+        and period_fill_timestamps_complete
+    )
+    fees = _sum_fill_costs(period_fill_rows, "fee") if costs_complete else None
+    slippage = _sum_fill_costs(period_fill_rows, "slippage") if costs_complete else None
     trade_count = len(pnls)
     avg_win = sum(wins, Decimal("0")) / len(wins) if wins else None
     avg_loss_abs = abs(sum(losses, Decimal("0"))) / len(losses) if losses else None
@@ -370,6 +420,15 @@ def build_paper_performance_report(
         "max_drawdown_pct": str(max_drawdown_pct.quantize(Decimal("0.01"))) if max_drawdown_pct is not None else None,
         "drawdown_available": drawdown_available,
         "period_start_equity": str(period_start_equity) if drawdown_available else None,
+        "period_boundary_complete": period_boundary_complete,
+        "period_boundary_trade_count": period_boundary_trade_count,
+        "period_fill_count": len(period_fill_rows),
+        "period_costs_complete": costs_complete,
+        "simulated_fill_cost_scope": "report_period" if period_start is not None else "all_supplied_fills",
+        "closed_trade_pnl_scope": (
+            "full_lifecycle_of_positions_closed_in_period_excluding_renewal"
+            if period_start is not None else "all_supplied_closed_positions_excluding_renewal"
+        ),
         "renewal_fees_detected": str(renewal_fees_total) if renewal_scope_complete else None,
         "renewal_fee_scope_complete": renewal_scope_complete,
         "initial_equity": str(initial_equity_value) if initial_equity_value is not None else None,
@@ -391,9 +450,11 @@ def build_paper_performance_report(
             "Closed-trade wins, losses, expectancy and profit factor use reconstructed simulated fills and exclude renewal fees.",
             "Closed positions without complete fills or with a mismatch against stored PnL (after renewal normalization) are excluded from win/loss metrics.",
             "Metrics describe persisted paper positions only.",
-            "Drawdown is calculated only when every closed position has complete fills and the sample is not truncated; it is not an intratrade equity curve.",
+            "Closed-trade PnL is the full lifecycle result of positions closed during the report window; it is not prorated by entry date.",
+            "When a position crosses the report start boundary, return and drawdown are withheld because boundary equity cannot be reconstructed without a snapshot.",
+            "Drawdown is calculated from the ordered results of closed, reconciled trades only; it is not an intratrade equity curve.",
             "When closed-trade fills are incomplete, open-position fill coverage is incomplete, the sample is truncated, renewal charges are present or unknown, or equity inputs are invalid, drawdown is withheld instead of mixing accounting scopes.",
-            "Fee and slippage totals are shown only when the sample and all closed-position fill records are complete.",
+            "Fee and slippage totals include only fills timestamped inside the report window and are withheld if fill timestamps or cost data are incomplete.",
             "Profit factor is unavailable until at least one losing closed trade exists.",
             "Drawdown is unavailable when there are no reconciled closed trades.",
             "Paper results are not verified signal statistics or real trading performance.",
