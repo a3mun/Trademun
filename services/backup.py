@@ -1,6 +1,7 @@
 """Shared, consistent database backup helpers."""
 import gzip
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -82,8 +83,8 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
 
 
 # Only these historical/current archive formats are accepted by admin endpoints.
-_BACKUP_FILENAME_RE = __import__("re").compile(
-    r"^Trademun_Backup_(?:[0-9]{8}_[0-9]{6}|pre_dedup_[0-9]{8}_[0-9]{6})\\.(?:sql|db)\\.gz$"
+_BACKUP_FILENAME_RE = re.compile(
+    r"^Trademun_Backup_(?:[0-9]{8}_[0-9]{6}|pre_dedup_[0-9]{8}_[0-9]{6})\.(?:sql|db)\.gz$"
 )
 
 
@@ -95,9 +96,8 @@ def is_valid_backup_filename(name):
         and _BACKUP_FILENAME_RE.fullmatch(name) is not None
         and Path(name).name == name
         and "/" not in name
-        and "\\\\" not in name
+        and "\\" not in name
     )
-
 
 def resolve_backup_file(backup_dir, name):
     """Resolve an existing regular backup file without following symlinks."""
