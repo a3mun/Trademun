@@ -342,8 +342,20 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
             df["bb_lower"] = df["bb_mid"] = df["bb_upper"] = np.nan
             df["bb_width_pct"] = np.nan
 
-        # 🔴 فاز ۱۶.۵ — اگه volume صفره (فارکس/CFD)، از range ساختگی بساز
-        has_volume = "volume" in df.columns and df["volume"].sum() > 0
+        # Range-derived activity is a volatility proxy, not traded volume.
+        # Preserve its provenance so downstream signal groups never treat it
+        # as real OBV/CMF/MFI/CVD evidence. Keep an existing marker on re-entry.
+        has_reported_volume = (
+            "volume" in df.columns
+            and pd.to_numeric(df["volume"], errors="coerce").fillna(0).sum() > 0
+        )
+        if "volume_is_synthetic" in df.columns:
+            volume_is_synthetic = bool(df["volume_is_synthetic"].iloc[-1])
+        else:
+            volume_is_synthetic = not has_reported_volume
+        df["volume_is_synthetic"] = volume_is_synthetic
+
+        has_volume = has_reported_volume and not volume_is_synthetic
         if (
             not has_volume
             and "high" in df.columns
@@ -354,7 +366,6 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
                 (df["high"] - df["low"]) / df["close"].replace(0, np.nan) * 1000
             )
             df["volume"] = df["volume"].fillna(0)
-            has_volume = df["volume"].sum() > 0
 
         if has_volume and n >= 20:
             df["obv"] = ta.obv(df["close"], df["volume"])
@@ -929,21 +940,14 @@ def _analyze_volume(
             except Exception:
                 pass
 
-        # ─── بررسی volume ───
-        has_volume = "volume" in df.columns and df["volume"].sum() > 0
-        if not has_volume:
-            # volume ساختگی از range کندل (برای فارکس/CFD)
-            if "high" in df.columns and "low" in df.columns and "close" in df.columns:
-                tmp = df.copy()
-                tmp["volume"] = (
-                    (tmp["high"] - tmp["low"])
-                    / tmp["close"].replace(0, float("nan"))
-                    * 1000
-                )
-                tmp["volume"] = tmp["volume"].fillna(0)
-                if tmp["volume"].sum() > 0:
-                    df = tmp
-                    has_volume = True
+        # A candle-range proxy may describe activity/volatility, but it is not
+        # exchange-reported traded volume and must not vote as OBV/CMF/MFI/CVD.
+        volume_is_synthetic = bool(last.get("volume_is_synthetic", False))
+        has_volume = (
+            not volume_is_synthetic
+            and "volume" in df.columns
+            and pd.to_numeric(df["volume"], errors="coerce").fillna(0).sum() > 0
+        )
 
         if not has_volume:
             total_w = sum(w for _, w in signals)
@@ -954,7 +958,11 @@ def _analyze_volume(
                 "vote": vote,
                 "score": round(score, 3),
                 "reasons": reasons or ["حجم در دسترس نیست"],
-                "details": {**ob_details, "has_volume": False},
+                "details": {
+                    **ob_details,
+                    "has_volume": False,
+                    "volume_is_synthetic": volume_is_synthetic,
+                },
                 "weight": 1.0,
             }
 
@@ -2039,7 +2047,14 @@ def analyze_symbol(
         bb_width_pct = safe_num(last.get("bb_width_pct"), None)
         vol = safe_num(last.get("volume"))
         vol_ma = safe_num(last.get("vol_ma"))
-        vol_ratio = vol / vol_ma if vol_ma > 0 else 1.0
+        # Never feed range-derived proxy values into volume-based regime/trap
+        # decisions; they are not exchange-reported traded volume.
+        volume_is_synthetic = bool(last.get("volume_is_synthetic", False))
+        vol_ratio = (
+            vol / vol_ma
+            if not volume_is_synthetic and vol_ma > 0
+            else 1.0
+        )
 
         ema200_val = safe_num(last.get("ema200"))
         prev_ema200 = (
