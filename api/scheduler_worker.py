@@ -244,8 +244,12 @@ def auto_backup():
             except OSError as cleanup_error:
                 logger.warning("[AutoBackup] Could not remove old backup %s: %s",
                                old_backup.name, cleanup_error)
-        logger.info("[AutoBackup] ✅ Backup created: %s | old backups removed: %s",
-                    archive_path.name, removed)
+        archive_size_mb = archive_path.stat().st_size / (1024 * 1024)
+        disk_free_gb = shutil.disk_usage(backup_dir).free / (1024 * 1024 * 1024)
+        logger.info(
+            "[AutoBackup] Backup created: %s | size_mb=%.2f | disk_free_gb=%.2f | old_backups_removed=%s",
+            archive_path.name, archive_size_mb, disk_free_gb, removed,
+        )
     except Exception as exc:
         logger.error("[AutoBackup] ❌ خطا: %s", exc, exc_info=True)
 
