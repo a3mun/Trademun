@@ -351,3 +351,42 @@ def test_report_withholds_drawdown_when_position_renewal_model_is_unverified():
     assert report["renewal_fees_detected"] is None
     assert report["drawdown_available"] is False
     assert report["max_drawdown_usdt"] is None
+
+
+
+def test_report_exposes_auditable_average_win_loss_and_trade_breakdowns():
+    stamp = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    positions = []
+    fills = []
+    specs = [
+        (61, "BTCUSDT", "۵ دقیقه", "long", "take_profit", "10"),
+        (62, "BTCUSDT", "۵ دقیقه", "short", "stop_loss", "-4"),
+        (63, "ETHUSDT", "۱۵ دقیقه", "long", "manual_close", "2"),
+    ]
+    for position_id, symbol, timeframe, side, reason, stored_pnl in specs:
+        position = SimpleNamespace(
+            id=position_id, status="closed", symbol=symbol, timeframe=timeframe,
+            side=side, realized_pnl=stored_pnl,
+            state_json='{"renewal_fees":"0","quantity":"1","remaining_quantity":"0","strategy":"swing"}',
+            closed_at=stamp, updated_at=stamp, opened_at=stamp,
+        )
+        positions.append(position)
+        exit_price = "110.1" if stored_pnl == "10" else "103.9" if stored_pnl == "-4" else "102.1"
+        fills.extend([
+            SimpleNamespace(position_id=position_id, reason="entry", price="100", quantity="1", fee="0", slippage="0"),
+            SimpleNamespace(position_id=position_id, reason=reason, price=exit_price, quantity="1", fee="0.1", slippage="0"),
+        ])
+
+    report = build_paper_performance_report(
+        positions, fills, initial_equity="1000", realized_pnl="8",
+        unrealized_pnl="0", current_equity="1008",
+    )
+
+    assert report["auditable_closed_trades"] == 3
+    assert report["avg_win_usdt"] == "6"
+    assert report["avg_loss_usdt_abs"] == "4"
+    assert report["avg_win_to_loss_ratio"] == "1.5000"
+    assert report["breakdown_by_symbol"]["BTCUSDT"]["trades"] == 2
+    assert report["breakdown_by_timeframe"]["۵ دقیقه"]["trades"] == 2
+    assert report["breakdown_by_direction"]["short"]["losses"] == 1
+    assert report["breakdown_by_exit_reason"]["stop_loss"]["net_pnl_usdt"] == "-4"

@@ -32,6 +32,47 @@ def _sum_fill_costs(rows: list[Any], field: str) -> Decimal | None:
     return total
 
 
+
+def _format_decimal(value: Decimal | None) -> str | None:
+    return format(value.normalize(), "f") if value is not None else None
+
+
+def _trade_group_metrics(values: list[Decimal]) -> dict[str, Any]:
+    wins = [value for value in values if value > 0]
+    losses = [value for value in values if value < 0]
+    net = sum(values, Decimal("0"))
+    gross_profit = sum(wins, Decimal("0"))
+    gross_loss = abs(sum(losses, Decimal("0")))
+    avg_win = gross_profit / len(wins) if wins else None
+    avg_loss_abs = gross_loss / len(losses) if losses else None
+    ratio = avg_win / avg_loss_abs if avg_win is not None and avg_loss_abs else None
+    profit_factor = gross_profit / gross_loss if gross_loss else None
+    count = len(values)
+    return {
+        "trades": count,
+        "wins": len(wins),
+        "losses": len(losses),
+        "win_rate_pct": str((Decimal(len(wins)) / Decimal(count) * 100).quantize(Decimal("0.01"))) if count else None,
+        "net_pnl_usdt": _format_decimal(net),
+        "avg_pnl_usdt": _format_decimal(net / count) if count else None,
+        "gross_profit_usdt": _format_decimal(gross_profit),
+        "gross_loss_usdt": _format_decimal(gross_loss),
+        "avg_win_usdt": _format_decimal(avg_win),
+        "avg_loss_usdt_abs": _format_decimal(avg_loss_abs),
+        "avg_win_to_loss_ratio": str(ratio.quantize(Decimal("0.0001"))) if ratio is not None else None,
+        "profit_factor": str(profit_factor.quantize(Decimal("0.0001"))) if profit_factor is not None else None,
+    }
+
+
+def _trade_breakdown(details: list[dict[str, Any]], dimension: str) -> dict[str, dict[str, Any]]:
+    grouped: dict[str, list[Decimal]] = {}
+    for item in details:
+        key = str(item.get(dimension) or "unknown")
+        grouped.setdefault(key, []).append(item["net_pnl"])
+    return {key: _trade_group_metrics(grouped[key]) for key in sorted(grouped)}
+
+
+
 def build_paper_performance_report(
     positions: Iterable[Any],
     fills: Iterable[Any],
@@ -105,6 +146,7 @@ def build_paper_performance_report(
             open_fill_data_complete = False
 
     pnls: list[Decimal] = []
+    audited_trade_details: list[dict[str, Any]] = []
     reconstructed_count = 0
     unresolved_count = 0
     mismatched_count = 0
@@ -213,6 +255,25 @@ def build_paper_performance_report(
                 unresolved_count += 1
                 continue
             pnls.append(reconstructed_net)
+            raw_exit_reasons = sorted({
+                str(fill.reason)
+                for fill, _price, _quantity, _fee in parsed_fills
+                if fill.reason in {"manual_close", "expired", "stop_loss", "take_profit"}
+            })
+            try:
+                strategy_name = str(state.get("strategy") or "unknown")
+            except Exception:
+                strategy_name = "unknown"
+            audited_trade_details.append({
+                "net_pnl": reconstructed_net,
+                "symbol": str(getattr(position, "symbol", None) or "unknown").upper(),
+                "timeframe": str(getattr(position, "timeframe", None) or "unknown"),
+                "direction": str(side),
+                "strategy": strategy_name,
+                "exit_reason": raw_exit_reasons[0] if len(raw_exit_reasons) == 1 else (
+                    "mixed" if raw_exit_reasons else "unknown"
+                ),
+            })
             reconstructed_count += 1
             continue
 
@@ -271,6 +332,13 @@ def build_paper_performance_report(
     fees = _sum_fill_costs(fill_rows, "fee") if costs_complete else None
     slippage = _sum_fill_costs(fill_rows, "slippage") if costs_complete else None
     trade_count = len(pnls)
+    avg_win = sum(wins, Decimal("0")) / len(wins) if wins else None
+    avg_loss_abs = abs(sum(losses, Decimal("0"))) / len(losses) if losses else None
+    avg_win_loss_ratio = (
+        avg_win / avg_loss_abs
+        if avg_win is not None and avg_loss_abs is not None and avg_loss_abs > 0
+        else None
+    )
     return {
         "scope": "paper_trading_only",
         "period_days": period_days,
@@ -285,6 +353,16 @@ def build_paper_performance_report(
         "wins": len(wins),
         "losses": len(losses),
         "win_rate_pct": str((Decimal(len(wins)) / Decimal(trade_count) * 100).quantize(Decimal("0.01"))) if trade_count else None,
+        "gross_profit_usdt": _format_decimal(gross_wins),
+        "gross_loss_usdt": _format_decimal(gross_losses),
+        "avg_win_usdt": _format_decimal(avg_win),
+        "avg_loss_usdt_abs": _format_decimal(avg_loss_abs),
+        "avg_win_to_loss_ratio": str(avg_win_loss_ratio.quantize(Decimal("0.0001"))) if avg_win_loss_ratio is not None else None,
+        "breakdown_by_symbol": _trade_breakdown(audited_trade_details, "symbol"),
+        "breakdown_by_timeframe": _trade_breakdown(audited_trade_details, "timeframe"),
+        "breakdown_by_direction": _trade_breakdown(audited_trade_details, "direction"),
+        "breakdown_by_strategy": _trade_breakdown(audited_trade_details, "strategy"),
+        "breakdown_by_exit_reason": _trade_breakdown(audited_trade_details, "exit_reason"),
         "net_closed_pnl": format(net_closed.normalize(), "f"),
         "expectancy_per_closed_trade": str((net_closed / Decimal(trade_count)).quantize(Decimal("0.00000001"))) if trade_count else None,
         "profit_factor": str(profit_factor.quantize(Decimal("0.0001"))) if profit_factor is not None else None,
