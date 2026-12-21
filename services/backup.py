@@ -11,7 +11,9 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
     """Create a compressed, consistent database snapshot and return its path."""
     base_dir = Path(base_dir)
     backup_dir = Path(backup_dir)
-    backup_dir.mkdir(parents=True, exist_ok=True)
+    backup_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name == "posix":
+        os.chmod(backup_dir, 0o700)
     raw_path = None
     archive_path = None
     try:
@@ -22,6 +24,8 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             raw_path = backup_dir / f".tmp_backup_{timestamp}.db"
             source = sqlite3.connect(str(db_path), timeout=30)
             target = sqlite3.connect(str(raw_path))
+            if os.name == "posix":
+                os.chmod(raw_path, 0o600)
             try:
                 source.backup(target)
             finally:
@@ -48,6 +52,8 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             if url.password:
                 env["PGPASSWORD"] = str(url.password)
             with raw_path.open("wb") as output:
+                if os.name == "posix":
+                    os.chmod(raw_path, 0o600)
                 result = subprocess.run(command, stdout=output, stderr=subprocess.PIPE,
                                         env=env, timeout=900, check=False)
             if result.returncode:
@@ -59,6 +65,8 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             shutil.copyfileobj(source, target)
         if not archive_path.is_file() or archive_path.stat().st_size <= 0:
             raise RuntimeError("Backup archive is empty")
+        if os.name == "posix":
+            os.chmod(archive_path, 0o600)
         with gzip.open(archive_path, "rb") as verification_stream:
             while verification_stream.read(1024 * 1024):
                 pass
