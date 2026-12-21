@@ -2404,6 +2404,8 @@ export function TradingBotPanel() {
       const connected = payload.connection as Connection;
       setConnection(connected);
       setPublicKey("");
+      // A one-time scope choice must not silently carry into a later reconnect.
+      setTradePermissionRequested(false);
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
       setMarginMarkets([]);
@@ -2431,6 +2433,7 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setConnection(payload.connection as Connection);
+      setTradePermissionRequested(false);
 
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
