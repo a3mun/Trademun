@@ -43,3 +43,82 @@ def weighted_gross_rr(candidate: dict[str, Any]) -> Decimal | None:
         return weighted_reward / risk if risk > 0 else None
     except (InvalidOperation, KeyError, TypeError, ValueError, ZeroDivisionError):
         return None
+
+
+
+def weighted_net_rr(
+    *,
+    entry_price: Any,
+    stop_loss: Any,
+    direction: str,
+    take_profit_levels: Any,
+    fee_rate: Any,
+    entry_slippage_rate: Any = "0",
+    exit_slippage_rate: Any = "0",
+) -> Decimal | None:
+    """Calculate TP-ladder reward/risk after both-side fees and adverse slippage."""
+    try:
+        side = str(direction or "").strip().lower()
+        entry = Decimal(str(entry_price))
+        stop = Decimal(str(stop_loss))
+        fee = Decimal(str(fee_rate))
+        entry_slippage = Decimal(str(entry_slippage_rate))
+        exit_slippage = Decimal(str(exit_slippage_rate))
+        levels = tuple(
+            (Decimal(str(price)), Decimal(str(fraction)))
+            for price, fraction in take_profit_levels
+        )
+        if (
+            side not in {"long", "short"}
+            or not entry.is_finite() or not stop.is_finite()
+            or not fee.is_finite() or not entry_slippage.is_finite()
+            or not exit_slippage.is_finite()
+            or entry <= 0 or stop <= 0
+            or fee < 0 or fee >= 1
+            or entry_slippage < 0 or entry_slippage >= 1
+            or exit_slippage < 0 or exit_slippage >= 1
+            or len(levels) != len(TP_FRACTIONS)
+            or any(not price.is_finite() or price <= 0 for price, _ in levels)
+            or any(fraction != expected for (_, fraction), expected in zip(levels, TP_FRACTIONS))
+        ):
+            return None
+        entry_fill = entry * (
+            Decimal("1") + entry_slippage
+            if side == "long"
+            else Decimal("1") - entry_slippage
+        )
+        stop_fill = stop * (
+            Decimal("1") - exit_slippage
+            if side == "long"
+            else Decimal("1") + exit_slippage
+        )
+        if entry_fill <= 0 or stop_fill <= 0:
+            return None
+        if side == "long":
+            if not stop_fill < entry_fill < levels[0][0] < levels[1][0] < levels[2][0]:
+                return None
+            stop_gross_loss = entry_fill - stop_fill
+            sign = Decimal("1")
+        else:
+            if not levels[2][0] < levels[1][0] < levels[0][0] < entry_fill < stop_fill:
+                return None
+            stop_gross_loss = stop_fill - entry_fill
+            sign = Decimal("-1")
+        entry_fee = entry_fill * fee
+        stop_exit_fee = stop_fill * fee
+        risk_cost = stop_gross_loss + entry_fee + stop_exit_fee
+        if risk_cost <= 0:
+            return None
+        weighted_reward = Decimal("0")
+        for (target, fraction), _expected in zip(levels, TP_FRACTIONS):
+            target_fill = target * (
+                Decimal("1") - exit_slippage
+                if side == "long"
+                else Decimal("1") + exit_slippage
+            )
+            gross_reward = (target_fill - entry_fill) * sign
+            exit_fee = target_fill * fee
+            weighted_reward += fraction * (gross_reward - entry_fee - exit_fee)
+        return weighted_reward / risk_cost
+    except (InvalidOperation, TypeError, ValueError, ZeroDivisionError):
+        return None

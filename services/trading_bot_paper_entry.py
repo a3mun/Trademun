@@ -24,7 +24,10 @@ from services.trading_bot_paper_daily_risk import (
     PaperDailyRiskError,
     ensure_daily_paper_baseline,
 )
-from services.trading_bot_profit_targets import TP_FRACTIONS as _TP_FRACTIONS
+from services.trading_bot_profit_targets import (
+    TP_FRACTIONS as _TP_FRACTIONS,
+    weighted_net_rr,
+)
 
 from services.trading_bot_paper_engine import (
     PaperFill,
@@ -584,6 +587,20 @@ def create_confirmed_paper_entry(
         stop_loss=stop_loss,
         first_take_profit=tp_ladder[0][0],
     )
+    # Use the actual depth-weighted entry fill and the user's confirmed fee/
+    # slippage profile. Reject only when the complete weighted TP ladder cannot
+    # cover its own modeled costs; no arbitrary profitability threshold is added.
+    cost_adjusted_ladder_rr = weighted_net_rr(
+        entry_price=depth_fill.average_price,
+        stop_loss=stop_loss,
+        direction=direction,
+        take_profit_levels=tp_ladder,
+        fee_rate=fee_rate,
+        entry_slippage_rate="0",
+        exit_slippage_rate=exit_slippage_rate,
+    )
+    if cost_adjusted_ladder_rr is None or cost_adjusted_ladder_rr <= 0:
+        raise PaperEntryError("paper_tp_ladder_net_reward_not_positive")
     actual_notional = final_quantity * depth_fill.average_price
     # The user verified the live Nobitex margin UI: total position notional
     # below 0.5 USDT is rejected, while 0.5 USDT is accepted. This observed
