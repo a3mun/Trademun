@@ -224,7 +224,7 @@ async def _listen_bitpin():
                 await asyncio.sleep(5)
                 state = get_centrifuge_state(client)
                 if state == "disconnected":
-                    logger.warning("[BitpinWS] terminally disconnected — recreating client", state)
+                    logger.warning("[BitpinWS] terminally disconnected (%s) — recreating client", state)
                     await asyncio.sleep(5)
                     break
 
