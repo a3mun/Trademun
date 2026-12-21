@@ -17,6 +17,7 @@ interface CoreStats {
   timeout_wins: number;
   timeout_losses: number;
   timeout_flats: number;
+  unknown: number;
   closed_real: number;
   tp1_ever_hit: number;
   total_wins: number;
@@ -35,6 +36,7 @@ interface StrategyStats {
   sl_hits: number;
   timeout_wins: number;
   timeout_losses: number;
+  unknown: number;
   win_rate: number;
   loss_rate: number;
   direction_accuracy: number;
@@ -47,6 +49,7 @@ interface TfStats {
   sl_hits: number;
   timeout_wins: number;
   timeout_losses: number;
+  unknown: number;
   win_rate: number;
   loss_rate: number;
   direction_accuracy: number;
@@ -200,7 +203,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
   const handleResetSuccess = (deleted: number) => { setNotice(`${deleted} سیگنال حذف شد`); setError(""); fetchAll(); };
 
   const pendingCount = useMemo(() => items.filter((i) => !i.result && !i.expired).length, [items]);
-  const closedCount = useMemo(() => items.filter((i) => i.result || i.expired).length, [items]);
+  const closedCount = useMemo(() => items.filter((i) => i.result || (i.expired && (i as SignalHistoryItem & { expired_bias?: string | null }).expired_bias !== "unknown")).length, [items]);
   const filteredItems = useMemo(() => { if (outcomeFilter === "all") return items; return items.filter((item) => { const row = item as SignalHistoryItem & { tp_hit_level?: number; expired_bias?: string | null }; const reason = String(row.exit_reason ?? "").trim().toLowerCase(); const hitLevel = Number(row.tp_hit_level ?? 0); if (outcomeFilter === "tp1") return reason === "tp1_hit" || hitLevel === 1; if (outcomeFilter === "tp_full") return reason === "tp_hit" || hitLevel >= 3; if (outcomeFilter === "sl") return reason === "sl_hit" || item.result === "loss"; if (outcomeFilter === "timeout") return reason === "timeout" || item.expired; if (outcomeFilter === "unknown") return reason === "timeout" && row.expired_bias === "unknown"; if (outcomeFilter === "pending") return !item.result && !item.expired; return true; }); }, [items, outcomeFilter]);
 
   const analytics = useMemo(() => {
@@ -272,7 +275,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
       {stats && closedCount > 0 && (
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-2.5 text-center">
-            <p className="mb-1 text-[10px] text-muted-foreground">✅ نرخ رسیدن به هدف از خروج‌های بسته</p>
+            <p className="mb-1 text-[10px] text-muted-foreground">✅ نرخ رسیدن به هدف از نتایج قابل ارزیابی</p>
             <div className="flex items-center justify-center gap-2">
               <DonutChart value={stats.win_rate} color="#72ad8c" label="هدف" />
               <div className="space-y-1 text-right text-[10px]">
@@ -281,6 +284,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
                   <span className="text-muted-foreground">تعداد:</span>
                   <span className="num font-bold text-emerald-400/80">{stats.tp_hits}</span>
                 </div>
+                <div className="text-[9px] text-muted-foreground">از {stats.closed_real} نتیجه قابل ارزیابی</div>
               </div>
             </div>
           </div>
