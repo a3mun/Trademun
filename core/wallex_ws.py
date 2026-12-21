@@ -84,7 +84,7 @@ def _process_publication(channel: str, data: dict) -> None:
             return
 
         _wallex_prices[ticker_std] = price
-            _wallex_price_observed_at[ticker_std] = time.time()
+        _wallex_price_observed_at[ticker_std] = time.time()
         _wallex_market_stats[ticker_std] = data
         logger.debug(f"[WallexWS] {ticker_std} = {price:,.2f}")
     except Exception as e:
