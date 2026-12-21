@@ -16,6 +16,8 @@ import asyncio
 import logging
 from typing import Optional
 
+from core.centrifuge_state import get_centrifuge_state
+
 from centrifuge import (
     Client,
     ClientEventHandler,
@@ -216,11 +218,14 @@ async def _listen_bitpin():
                 await sub.subscribe()
             logger.info(f"[BitpinWS] subscribed to {len(subscriptions)} channels")
 
-            # SDK خودش ping/pong و reconnect رو مدیریت می‌کنه
+            # Centrifuge owns temporary reconnects; recreate the client only
+            # after its explicit terminal disconnected state.
             while True:
-                await asyncio.sleep(30)
-                if not getattr(client, "connected", True):
-                    logger.warning("[BitpinWS] client disconnected — reconnecting")
+                await asyncio.sleep(5)
+                state = get_centrifuge_state(client)
+                if state == "disconnected":
+                    logger.warning("[BitpinWS] terminally disconnected — recreating client", state)
+                    await asyncio.sleep(5)
                     break
 
         except asyncio.CancelledError:
