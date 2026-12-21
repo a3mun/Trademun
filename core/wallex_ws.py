@@ -134,7 +134,7 @@ async def _listen_wallex():
                 await asyncio.sleep(5)
                 state = get_centrifuge_state(client)
                 if state == "disconnected":
-                    logger.warning("[WallexWS] terminally disconnected — recreating client", state)
+                    logger.warning("[WallexWS] terminally disconnected (%s) — recreating client", state)
                     await asyncio.sleep(5)
                     break
 
