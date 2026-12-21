@@ -171,7 +171,7 @@ export function SignalCard() {
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
   const [bidFlash, setBidFlash] = useState<"up" | "down" | null>(null);
   const [askFlash, setAskFlash] = useState<"up" | "down" | null>(null);
-  const [polledQuote, setPolledQuote] = useState<{ price: number; receivedAt: number; isStale: boolean } | null>(null);
+  const [polledQuote, setPolledQuote] = useState<{ price: number; receivedAt: number; isStale: boolean; priceType: string | null; marketStatus: string | null } | null>(null);
   const [brentPrice, setBrentPrice] = useState<number | null>(null);
   const [sparklineSeries, setSparklineSeries] = useState<number[]>([]);
   const [now, setNow] = useState<Date>(() => new Date());
@@ -301,7 +301,7 @@ export function SignalCard() {
       try {
         const res = await api.get("/analyze/quote", { params: { ticker, source }, timeout: 10000 });
         if (!cancelled && res.data?.price && res.data.price > 0) {
-          setPolledQuote({ price: res.data.price, receivedAt: Date.now(), isStale: res.data.is_stale === true });
+          setPolledQuote({ price: res.data.price, receivedAt: Date.now(), isStale: res.data.is_stale === true, priceType: res.data.price_type ?? null, marketStatus: res.data.market_status ?? null });
         }
       } catch {
         // آخرین قیمت معتبر حفظ می‌شود؛ خطای کوتاه‌مدت نباید کارت را متوقف کند.
@@ -410,12 +410,21 @@ export function SignalCard() {
     !polledQuote.isStale &&
     polledQuoteAgeMs >= 0 &&
     polledQuoteAgeMs <= 20_000;
-  // Never relabel a cached analysis close or an expired quote as a live price.
+  // TSETMC's last recorded trade/closing price remains useful while the market is closed.
+  // Keep it explicitly stale so the UI labels it as the last recorded price, never live.
+  const tsetmcLastPriceAvailable =
+    source === "tsetmc" &&
+    polledQuote !== null &&
+    polledQuote.price > 0 &&
+    polledQuote.isStale;
   const livePrice = websocketQuoteIsFresh
     ? quote!.price
     : polledQuoteIsFresh
       ? polledQuote!.price
-      : 0;
+      : tsetmcLastPriceAvailable
+        ? polledQuote!.price
+        : 0;
+  const showingTsetmcLastPrice = !websocketQuoteIsFresh && !polledQuoteIsFresh && tsetmcLastPriceAvailable;
 
   // تغییر رنگ فقط برای قیمت‌های خرید و فروش؛ قیمت تحلیل همیشه خاکستری می‌ماند.
   useEffect(() => {
@@ -556,7 +565,7 @@ export function SignalCard() {
               </div>
             </div>
             <div className="shrink-0 text-left">
-              <p className="text-[10px] text-gray-500">قیمت لحظه‌ای</p>
+              <p className="text-[10px] text-gray-500">{showingTsetmcLastPrice ? "آخرین قیمت ثبت‌شده" : "قیمت لحظه‌ای"}</p>
               <p className={"num mt-1 text-xl font-bold tabular-nums " + (priceFlash === "up" ? "text-green-400" : priceFlash === "down" ? "text-red-400" : "text-white")} dir="ltr">{livePrice > 0 ? formatNumber(livePrice) : "—"}</p>
             </div>
           </div>
@@ -773,6 +782,9 @@ export function SignalCard() {
                 <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1.1rem,4.8vw,1.65rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
                   {livePrice > 0 ? formatNumber(livePrice) : "—"}
                 </p>
+                {showingTsetmcLastPrice && (
+                  <span className="sr-only">آخرین قیمت ثبت‌شده؛ بازار بسته یا داده قدیمی است.</span>
+                )}
 
                 {!isAnalysisUnavailable && (
                 <div className="flex w-[72px] min-w-0 shrink-0 flex-row items-center justify-end gap-0.5 sm:w-auto sm:min-w-[90px] sm:gap-2">
