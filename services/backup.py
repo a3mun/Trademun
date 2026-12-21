@@ -108,8 +108,13 @@ def resolve_backup_file(backup_dir, name):
     """Resolve an existing regular backup file without following symlinks."""
     if not is_valid_backup_filename(name):
         raise ValueError("invalid backup filename")
-    backup_dir = Path(backup_dir).resolve(strict=True)
-    candidate = Path(backup_dir) / name
+    backup_dir = Path(backup_dir)
+    if backup_dir.is_symlink():
+        raise ValueError("backup directory symlinks are not allowed")
+    backup_dir = backup_dir.resolve(strict=True)
+    if not backup_dir.is_dir():
+        raise ValueError("backup path is not a directory")
+    candidate = backup_dir / name
     if candidate.is_symlink():
         raise ValueError("backup symlinks are not allowed")
     resolved = candidate.resolve(strict=True)
