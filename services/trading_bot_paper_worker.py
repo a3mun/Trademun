@@ -594,7 +594,7 @@ def process_nobitex_quote_exits(
                     continue
                 if decision.blocked:
                     stats["blocked_depth"] += 1
-                    if decision.reason == "stop_loss":
+                    if decision.reason == "stop_loss" and not restored.stop_triggered:
                         latched = _persist_quote_stop_latch(
                             db,
                             row=row,
@@ -656,7 +656,7 @@ def process_nobitex_quote_exits(
                 depth = decision.depth_fill
                 if depth.filled_quantity <= 0 or depth.average_price is None:
                     stats["blocked_depth"] += 1
-                    if decision.reason == "stop_loss":
+                    if decision.reason == "stop_loss" and not restored.stop_triggered:
                         latched = _persist_quote_stop_latch(
                             db,
                             row=row,

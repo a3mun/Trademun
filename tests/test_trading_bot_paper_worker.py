@@ -1179,3 +1179,44 @@ def test_quote_worker_triggers_stop_loss_from_fresh_book_when_trade_timestamp_is
     assert row.status == "closed"
     assert state.get("closed") is True
 
+
+
+
+def test_quote_worker_does_not_rewrite_an_already_latched_stop_on_every_quote(
+    paper_worker_db, monkeypatch,
+):
+    _seed_open_position(paper_worker_db)
+    first_now = datetime(2026, 12, 18, 10, 0, 5, tzinfo=timezone.utc)
+    second_now = first_now + timedelta(seconds=2)
+    snapshots = [
+        _quote_payload(
+            bids=[{"price": "89", "quantity": "0.00000000001"}],
+            asks=[{"price": "90", "quantity": "2"}],
+            trade_price="89",
+            book_at=first_now - timedelta(milliseconds=200),
+            trade_at=first_now - timedelta(milliseconds=300),
+        ),
+        _quote_payload(
+            bids=[{"price": "89", "quantity": "0.00000000001"}],
+            asks=[{"price": "90", "quantity": "2"}],
+            trade_price="89",
+            book_at=second_now - timedelta(milliseconds=200),
+            trade_at=second_now - timedelta(milliseconds=300),
+        ),
+    ]
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: snapshots.pop(0),
+    )
+
+    first = process_nobitex_quote_exits(paper_worker_db, now=first_now)
+    second = process_nobitex_quote_exits(paper_worker_db, now=second_now)
+
+    assert first["stop_latches"] == 1
+    assert second["stop_latches"] == 0
+    blocked_events = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.event_type == "quote_exit_blocked",
+        )
+    ).all()
+    assert len(blocked_events) == 1
