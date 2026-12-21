@@ -54,6 +54,13 @@ ss -lntup || true
 section "DOCKER SERVICES AND PUBLISHED PORTS"
 if command -v docker >/dev/null 2>&1; then
   docker compose ps || true
+  docker stats --no-stream trademun-api trademun-scheduler trademun-postgres trademun-caddy trademun-frontend 2>/dev/null || true
+  echo "-- API process tree --"
+  docker compose top api || true
+  echo "-- Scheduler process tree --"
+  docker compose top scheduler || true
+  echo "-- PostgreSQL connection/long-query summary (no SQL text) --"
+  docker compose exec -T postgres sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off -c "SELECT state, count(*) FROM pg_stat_activity WHERE datname = current_database() GROUP BY state ORDER BY state;" -c "SELECT pid, application_name, state, wait_event_type, wait_event, round(extract(epoch FROM now() - query_start))::int AS query_age_seconds FROM pg_stat_activity WHERE datname = current_database() AND state = '\''active'\'' AND query_start < now() - interval '\''5 seconds'\'' ORDER BY query_start LIMIT 20;"' || true
   for service_port in "api 8000" "frontend 3000" "postgres 5432"; do
     set -- $service_port
     printf '%s: ' "$1"
