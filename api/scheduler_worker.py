@@ -69,6 +69,7 @@ def _should_log_periodic_worker_cycle(
 
 
 _QUOTE_WORKER_LOG_INTERVAL_SECONDS = 300.0
+_QUOTE_WORKER_ERROR_LOG_INTERVAL_SECONDS = 60.0
 _quote_worker_last_summary_at: float | None = None
 _quote_worker_last_error_at: float | None = None
 
@@ -91,7 +92,7 @@ def _should_log_paper_quote_worker_cycle(
     if int(stats.get("errors") or 0) > 0:
         if (
             _quote_worker_last_error_at is None
-            or current - _quote_worker_last_error_at >= _QUOTE_WORKER_LOG_INTERVAL_SECONDS
+            or current - _quote_worker_last_error_at >= _QUOTE_WORKER_ERROR_LOG_INTERVAL_SECONDS
         ):
             _quote_worker_last_error_at = current
             _quote_worker_last_summary_at = current

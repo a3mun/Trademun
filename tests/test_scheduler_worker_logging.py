@@ -6,7 +6,7 @@ def setup_function():
     scheduler_worker._quote_worker_last_error_at = None
 
 
-def test_quote_worker_summary_is_rate_limited_to_once_per_minute():
+def test_quote_worker_summary_is_rate_limited_to_once_per_five_minutes():
     quiet = {"fills": 0, "closed_positions": 0, "errors": 0}
 
     assert scheduler_worker._should_log_paper_quote_worker_cycle(quiet, now_monotonic=100)

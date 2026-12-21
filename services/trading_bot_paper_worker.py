@@ -1063,7 +1063,7 @@ def process_open_paper_positions(
                             stats["ambiguous_intrabar"] += 1
                         if any(fill.reason == "take_profit" for fill in update.fills):
                             stats["take_profit_fills"] += 1
-                        if update.position.status != "open":
+                        if update.position.closed:
                             stats["positions_closed"] += 1
                         if any(fill.reason == "expired" for fill in update.fills):
                             stats["expired_positions"] += 1
