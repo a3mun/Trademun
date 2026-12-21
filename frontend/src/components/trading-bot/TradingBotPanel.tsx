@@ -4524,7 +4524,7 @@ export function TradingBotPanel() {
                     ].map((item) => (
                       <div key={item.label} className="flex min-h-[76px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-black/[0.10] p-3">
                         <p className="text-[10px] leading-4 text-slate-400">{item.label}</p>
-                        <p className={\`mt-2 break-words font-mono text-sm font-bold tabular-nums \${item.tone}\`} dir="ltr">{item.value}</p>
+                        <p className={"mt-2 break-words font-mono text-sm font-bold tabular-nums " + item.tone} dir="ltr">{item.value}</p>
                         <p className="mt-1 text-[9px] leading-4 text-slate-500">{item.note}</p>
                       </div>
                     ))}
@@ -4546,7 +4546,6 @@ export function TradingBotPanel() {
                       </div>
                     </div>
                   </div>
-                  <p className="mt-3 text-[10px] leading-5 text-slate-500">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل بررسی محاسبه شده است؛ افت لحظه‌ای داخل معامله نیست." : paperReport.closed_trades === 0 ? "با ثبت معاملات بسته‌شده و قابل بررسی، افت سرمایه محاسبه می‌شود." : "به‌دلیل ناقص‌بودن داده‌ها، افت سرمایه برای جلوگیری از نمایش عدد گمراه‌کننده پنهان شده است."} نتایج دمو هستند و هزینه تمدیدِ تأییدنشده وارد سود خالص نشده است.</p>                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل بررسی محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل بررسی نداریم." : "خط مبنای بازه یا داده‌های لازم برای تطبیق کامل نیست؛ برای جلوگیری از نمایش عدد گمراه‌کننده، افت سرمایه محاسبه نمی‌شود."} نتایج صرفاً شبیه‌سازی‌اند.</p>
                 </>
               ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
             </div>
