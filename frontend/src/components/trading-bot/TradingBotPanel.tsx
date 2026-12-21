@@ -538,6 +538,23 @@ function percentToRate(percent: string): string {
   return (Number(percent) / 100).toFixed(10).replace(/\.?0+$/, "") || "0";
 }
 
+function LockedFloatingLeverageOption() {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-500/20 bg-[#0b1722] p-3" aria-label="اهرم خودکار شناور؛ در حال توسعه">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-slate-300">اهرم خودکار (شناور)</p>
+          <p className="mt-1 text-[10px] leading-5 text-slate-500">انتخاب اهرم بر اساس شرایط سیگنال و ریسک؛ در نسخه آینده</p>
+        </div>
+        <button type="button" disabled aria-disabled="true" aria-label="اهرم خودکار شناور؛ فعلاً غیرفعال" className="inline-flex min-h-9 shrink-0 cursor-not-allowed items-center gap-1.5 rounded-lg border border-slate-500/20 bg-slate-500/[0.06] px-3 text-[10px] font-semibold text-slate-500 opacity-80">
+          <LockKeyhole className="h-3.5 w-3.5" />
+          به‌زودی
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function networkAwareError(error: unknown, fallback: string): string {
   if (error instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(error.message)) {
     return "ارتباط با سرور تریدمون برقرار نشد؛ وضعیت اتصال نوبیتکس و حساب دمو تغییر نکرده است. چند لحظه بعد دوباره تلاش کنید.";
@@ -600,7 +617,7 @@ function errorText(detail: unknown): string {
     insufficient_orderbook_depth: "عمق سفارش برای حجم انتخابی کافی نیست.",
     paper_execution_cost_profile_required: "ابتدا برآورد کارمزد و اختلاف احتمالی قیمت را در تنظیمات ذخیره کنید.",
     main_margin_exceeds_allocation: "حداکثر مارجین هر موقعیت نمی‌تواند از بودجه معاملات اصلی بیشتر باشد.",
-    main_risk_per_trade_out_of_range: "ریسک هر موقعیت اصلی باید بین 0.1 تا 2 درصد باشد؛ مطابق محدودیت حساب دمو.",
+    main_risk_per_trade_out_of_range: "ریسک هر موقعیت اصلی باید بین 0.1 تا 2 درصد باشد.",
     main_daily_loss_out_of_range: "حد زیان روزانه معاملات اصلی باید بین 0.5 تا 10 درصد باشد.",
     main_concurrent_position_limit_out_of_range: "حداکثر 5 موقعیت می‌تواند هم‌زمان باز باشد.",
     main_daily_entry_limit_out_of_range: "تعداد ورودهای جدید روزانه باید بین 1 تا 10 باشد.",
@@ -3187,6 +3204,7 @@ export function TradingBotPanel() {
                 <p className="mt-2 text-[10px] leading-5 text-slate-500">سقف واقعی هر نماد، جهت و ظرفیت حساب نوبیتکس می‌تواند کمتر از این مقدار باشد.</p>
               </div>
               {mainSettingsDraft.risk_profile === "high_leverage" ? <label className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100"><input type="checkbox" checked={mainSettingsDraft.risk_acknowledged} onChange={(e) => setMainSettingsDraft(v => v ? ({...v, risk_acknowledged:e.target.checked}) : v)} className="mt-1 accent-[#d6ad60]"/><span>ریسک اهرم 6 تا 10 برابر را می‌پذیرم. تغییر ناگهانی بازار، لغزش قیمت و کمبود نقدشوندگی می‌تواند باعث زیان سنگین یا از دست رفتن کل وجه تضمین شود؛ سود تضمین نمی‌شود.</span></label> : null}
+              <div className="mt-2"><LockedFloatingLeverageOption /></div>
             </div>
             <div className="rounded-xl border border-white/[0.06] bg-[#101d2a] p-3 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
               <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-white">ریسک هر موقعیت</p><b className="font-mono text-lg text-[#e2c17e]" dir="ltr">{mainSettingsDraft.risk_per_trade_pct}%</b></div>
@@ -3803,6 +3821,7 @@ export function TradingBotPanel() {
                       <input aria-label="اهرم مجاز" type="range" min={paperRiskDraft.risk_profile === "conservative" ? 1 : paperRiskDraft.risk_profile === "aggressive" ? 3 : 6} max={paperRiskDraft.risk_profile === "conservative" ? 3 : paperRiskDraft.risk_profile === "aggressive" ? 5.5 : 10} step="0.5" value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-4 h-2 w-full cursor-pointer accent-[#d6ad60]" />
                       <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500" dir="ltr"><span>{paperRiskDraft.risk_profile === "conservative" ? "1x" : paperRiskDraft.risk_profile === "aggressive" ? "3x" : "6x"}</span><span>{paperRiskDraft.risk_profile === "conservative" ? "3x" : paperRiskDraft.risk_profile === "aggressive" ? "5.5x" : "10x"}</span></div>
                       <p className="mt-3 rounded-lg bg-white/[0.035] px-3 py-2 text-[10px] leading-5 text-slate-400">حد نهایی اهرم هر نماد و جهت معامله همچنان از محدودیت واقعی وکالت نوبیتکس کمتر خواهد بود؛ این مقدار فقط سقف درخواستی حساب است.</p>
+                      <div className="mt-2"><LockedFloatingLeverageOption /></div>
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-white">سقف وجه تضمین هر موقعیت</span><div className="inline-flex rounded-lg border border-white/10 bg-black/20 p-1"><button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "percentage"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "percentage" }))} className={`rounded-md px-3 py-1.5 text-[10px] font-bold ${paperRiskDraft.max_margin_per_trade_mode === "percentage" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400"}`}>درصدی</button><button type="button" aria-pressed={paperRiskDraft.max_margin_per_trade_mode === "fixed"} onClick={() => setPaperRiskDraft((v) => ({ ...v, max_margin_per_trade_mode: "fixed" }))} className={`rounded-md px-3 py-1.5 text-[10px] font-bold ${paperRiskDraft.max_margin_per_trade_mode === "fixed" ? "bg-[#d6ad60] text-[#111720]" : "text-slate-400"}`}>مبلغ ثابت</button></div></div>
