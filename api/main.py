@@ -124,6 +124,20 @@ async def lifespan(app: FastAPI):
                     "[ProcessMemory] service=api rss_mb=%.1f",
                     rss_bytes / (1024 * 1024),
                 )
+            try:
+                from services.cache import (
+                    analysis_cache, data_cache, negative_cache_stats, quote_cache,
+                )
+                negative = negative_cache_stats()
+                _process_memory_logger.info(
+                    "[ProcessCache] service=api data=%d analysis=%d quote=%d negative=%d",
+                    data_cache.size(), analysis_cache.size(), quote_cache.size(),
+                    int(negative.get("total") or 0),
+                )
+            except Exception as cache_error:
+                _process_memory_logger.debug(
+                    "[ProcessCache] metrics unavailable: %s", type(cache_error).__name__,
+                )
             await asyncio.sleep(300)
 
     background_tasks.append(
