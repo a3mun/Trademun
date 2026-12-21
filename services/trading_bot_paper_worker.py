@@ -778,6 +778,7 @@ def process_open_paper_positions(
         raise PaperWorkerError("provide_only_one_candle_loader")
     stats = {"sessions_seen": 0, "positions_seen": 0, "processed": 0,
              "expired_positions": 0, "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
+             "skip_no_new_closed_candles": 0, "skip_duplicate_or_watermarked_candles": 0,
              "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0,
              "ambiguous_intrabar": 0}
     sessions = db.exec(
@@ -859,6 +860,27 @@ def process_open_paper_positions(
                     raise PaperWorkerError("invalid_candle_batch")
                 if not candles:
                     stats["skipped"] += 1
+                    stats["skip_no_new_closed_candles"] += 1
+                    _record_worker_event(
+                        db,
+                        user_id=paper_session.user_id,
+                        session_id=paper_session.id,
+                        position_id=row.id,
+                        event_type="worker_skip",
+                        event_key=(
+                            f"paper-worker:no-new-candle:{paper_session.id}:{row.id}:"
+                            f"{int(current.timestamp() // 300)}"
+                        ),
+                        payload={
+                            "stage": "candle_exit",
+                            "reason": "no_new_closed_candles_after_watermark",
+                            "symbol": row.symbol,
+                            "timeframe": row.timeframe,
+                            "watermark": watermark.isoformat(),
+                            "checked_at": current.isoformat(),
+                        },
+                        occurred_at=current,
+                    )
                     continue
 
                 interval = _interval_seconds(row.timeframe)
