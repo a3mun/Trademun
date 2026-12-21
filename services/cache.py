@@ -11,7 +11,7 @@ import threading
 import time
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
-from typing import Any, NamedTuple, Optional
+from typing import Any, NamedTuple, Optional, Set
 
 import pandas as pd
 
@@ -88,7 +88,7 @@ class TTLCache:
                 return 0
             return remaining
 
-    def active_keys(self) -> set[str]:
+    def active_keys(self) -> Set[str]:
         now = time.time()
         with self._lock:
             return {key for key, (_, expiry) in self._store.items() if expiry > now}
