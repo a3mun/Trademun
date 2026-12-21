@@ -1,8 +1,8 @@
 """
 core/analyzer.py
-موتور تحلیل تکنیکال — نسخه ۱۲.۲.۴ (اصلاح داده کهنه، پیش‌فرض اندیکاتورها و سناریوها)
+موتور تحلیل تکنیکال — نسخه ۱۲.۲.۵ (اصلاح برچسب امتیاز تحلیل)
 ============================================================
-🔴 تغییرات نسخه ۱۲.۲.۴:
+🔴 تغییرات نسخه ۱۲.۲.۵:
   ۱. رفع باگ min_conf: حذف max(strategy_min_conf, profile_min_conf)
   ۲. _compute_confidence با پارامتر strategy (agreement پویا)
   ۳. تعریف strategy_cfg در ابتدای analyze_symbol (رفع خطای Pylance)
@@ -28,7 +28,7 @@ from .suggested_entry import compute_suggested_entry
 
 logger = logging.getLogger(__name__)
 
-ANALYZER_VERSION = "12.2.4"
+ANALYZER_VERSION = "12.2.5"
 
 from .contracts import (
     Signal as SigEnum,
@@ -2436,14 +2436,14 @@ def analyze_symbol(
                 tier = _confidence_tier(confidence)
                 all_reasons.insert(
                     0,
-                    f"⚠️ R:R خالص {_soft_rr_net:.2f} خیلی پایین — اطمینان کاهش یافت",
+                    f"⚠️ R:R خالص {_soft_rr_net:.2f} خیلی پایین — امتیاز تحلیل کاهش یافت",
                 )
             elif _soft_rr_net < min_rr:
                 confidence = int(confidence * RR_LOW_PENALTY)
                 tier = _confidence_tier(confidence)
                 all_reasons.insert(
                     0,
-                    f"⚠️ R:R خالص {_soft_rr_net:.2f} — هزینه بالا، اطمینان کاهش یافت",
+                    f"⚠️ R:R خالص {_soft_rr_net:.2f} — هزینه بالا، امتیاز تحلیل کاهش یافت",
                 )
 
             signal, explanation, action_fa = _determine_signal(
