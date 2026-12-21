@@ -139,7 +139,7 @@ def get_or_compute_shared_analysis(
             session.execute(
                 delete(TradingBotPaperEvent).where(
                     TradingBotPaperEvent.event_type == _CACHE_EVENT_TYPE,
-                    TradingBotPaperEvent.created_at < now - timedelta(days=1),
+                    TradingBotPaperEvent.created_at < now - timedelta(hours=6),
                     TradingBotPaperEvent.event_key != event_key,
                 )
             )

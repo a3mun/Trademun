@@ -288,6 +288,45 @@ def auto_backup():
 
 
 
+
+
+
+def run_nightly_cache_maintenance():
+    """Purge expired disposable caches during the Tehran low-traffic window."""
+    from sqlalchemy import delete
+    from sqlmodel import Session
+    from api.database import engine
+    from api.models import TradingBotPaperEvent
+    from services.cache import cleanup_expired_caches
+    from services.shared_analysis_cache import cleanup_expired_shared_analysis_cache
+
+    current = datetime.now(timezone.utc)
+    try:
+        with Session(engine) as db:
+            shared_removed = cleanup_expired_shared_analysis_cache(db, now=current)
+            bot_result = db.execute(
+                delete(TradingBotPaperEvent).where(
+                    TradingBotPaperEvent.event_type == "opportunity_shared_cache",
+                    TradingBotPaperEvent.created_at < current - timedelta(hours=6),
+                )
+            )
+            bot_removed = int(bot_result.rowcount or 0)
+            db.commit()
+        local_report = cleanup_expired_caches()
+        logger.info(
+            "[NightlyCacheMaintenance] expired_rows_removed=%s bot_cache_rows_removed=%s local_cache_entries_removed=%s",
+            shared_removed,
+            bot_removed,
+            local_report["total_removed"],
+        )
+    except Exception as exc:
+        logger.error(
+            "[NightlyCacheMaintenance] failed: %s",
+            type(exc).__name__,
+            exc_info=True,
+        )
+
+
 def write_scheduler_status(scheduler, event=None):
     """Persist a small, secret-free scheduler heartbeat for admin monitoring."""
     from api.config import BASE_DIR
@@ -589,6 +628,16 @@ def main():
     scheduler.add_listener(
         scheduler_status_listener,
         EVENT_JOB_EXECUTED | EVENT_JOB_ERROR | EVENT_SCHEDULER_STARTED,
+    )
+
+    # Disposable-cache cleanup at 03:20 Tehran; live market and position workers stay active.
+    scheduler.add_job(
+        run_nightly_cache_maintenance,
+        CronTrigger(hour=3, minute=20, timezone=ZoneInfo("Asia/Tehran")),
+        id="nightly_cache_maintenance",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=3600,
     )
 
     # بک‌آپ خودکار هر روز ساعت ۰۴:۳۰ به وقت تهران

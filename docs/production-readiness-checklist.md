@@ -40,6 +40,13 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [ ] Confirm CandleWorker watermark progress and distinguish normal no-new-candle skips from data gaps or stale candles.
 - [ ] Confirm active symbol count remains within the 200-symbol dynamic WebSocket subscription cap. If it exceeds the cap, design a fair bounded rotation before increasing the limit.
 
+## Tehran low-traffic maintenance window
+
+- [x] Schedule disposable shared-cache cleanup at 03:20 Asia/Tehran; daily compressed backup remains at 04:30.
+- [x] Retain expired opportunity-cache event rows for no more than 6 hours; analysis result cache TTL remains 10 seconds.
+- [ ] Observe maintenance duration, rows removed, database lock waits, and backup overlap before adding heavier maintenance jobs.
+- [ ] Keep live quote/position exits, risk controls, and signal-generation scans running continuously; do not defer safety-critical or market-current work to the night window.
+
 ## Request cancellation and analysis
 
 - [x] Add explicit multi-stream rate limiting, aggregate concurrency control, and cleanup of queued tasks after client disconnect.

@@ -97,3 +97,31 @@ def test_shared_result_cache_skips_non_json_payload_without_failing_analysis():
     assert hit is False
     assert "value" in payload
     engine.dispose()
+
+
+
+def test_nightly_cache_cleanup_removes_expired_rows_only():
+    from datetime import datetime, timedelta, timezone
+    from api.models import SharedAnalysisCacheEntry
+    from services.shared_analysis_cache import cleanup_expired_shared_analysis_cache
+
+    engine = make_engine()
+    now = datetime(2026, 12, 21, 3, 20, tzinfo=timezone.utc)
+    with Session(engine) as db:
+        db.add_all([
+            SharedAnalysisCacheEntry(
+                cache_key="a" * 64, payload_json="{}", expires_at=now - timedelta(seconds=1),
+                updated_at=now - timedelta(minutes=1),
+            ),
+            SharedAnalysisCacheEntry(
+                cache_key="b" * 64, payload_json="{}", expires_at=now + timedelta(seconds=30),
+                updated_at=now,
+            ),
+        ])
+        db.commit()
+        removed = cleanup_expired_shared_analysis_cache(db, now=now)
+        db.commit()
+        assert removed == 1
+        assert db.get(SharedAnalysisCacheEntry, "a" * 64) is None
+        assert db.get(SharedAnalysisCacheEntry, "b" * 64) is not None
+    engine.dispose()

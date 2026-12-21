@@ -135,3 +135,19 @@ def get_or_compute_analysis_result(
         except BaseException:
             session.rollback()
             raise
+
+
+
+def cleanup_expired_shared_analysis_cache(
+    session: Session,
+    *,
+    now: datetime | None = None,
+) -> int:
+    """Delete expired shared analysis rows; never touches live cache entries."""
+    current = now or datetime.now(timezone.utc)
+    result = session.execute(
+        delete(SharedAnalysisCacheEntry).where(
+            SharedAnalysisCacheEntry.expires_at <= current
+        )
+    )
+    return int(result.rowcount or 0)
