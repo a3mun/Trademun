@@ -2512,8 +2512,8 @@ export function TradingBotPanel() {
   const dashboardTotalPnlPercent = paperSession && dashboardTotalPnl !== null && Number(paperSession.initial_equity) > 0
     ? (dashboardTotalPnl / Number(paperSession.initial_equity)) * 100
     : null;
-  const realizedPnlPercent = paperSession && paperReport?.net_closed_pnl != null && Number(paperSession.initial_equity) > 0
-    ? (Number(paperReport.net_closed_pnl) / Number(paperSession.initial_equity)) * 100
+  const reportReturnPct = paperReport?.period_start_equity != null && Number(paperReport.period_start_equity) > 0
+    ? (Number(paperReport.net_closed_pnl) / Number(paperReport.period_start_equity)) * 100
     : null;
 
   const mainPositionPnlRows = sortedMainPositions
@@ -2534,71 +2534,12 @@ export function TradingBotPanel() {
   const mainLossShareNote = mainPositionPnlRows.length
     ? `${displayAmount(String((mainLosingPositionCount / mainPositionPnlRows.length) * 100), 1)}٪ از موقعیت‌های دارای داده`
     : mainPnlCoverageNote;
-  const dashboardMetrics = activeAccountMode === "paper"
-    ? [
-        {
-          label: "موقعیت‌های باز",
-          value: !paperSession || paperPositionsLoading ? "—" : String(paperPositionCounts.open),
-          note: "دفتر معاملات شبیه‌سازی · موقعیت‌های باز",
-          tone: "text-white",
-          unit: "",
-        },
-        {
-          label: "معاملات بسته‌شده",
-          value: paperReportLoading || !paperReport ? "—" : String(paperReport.closed_trades),
-          note: paperReport ? `30 روز اخیر · ${paperReport.wins} برد / ${paperReport.losses} باخت · ${paperReport.auditable_closed_trades} مورد قابل بررسی` : "گزارش هنوز دریافت نشده است",
-          tone: "text-white",
-          unit: "",
-        },
-        {
-          label: "نرخ برد",
-          value: paperReport?.win_rate_pct == null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪`,
-          note: "30 روز اخیر · فقط معاملات بسته‌شده قابل بررسی",
-          tone: "text-emerald-300",
-          unit: "",
-        },
-        {
-          label: "سود معاملات بسته‌شده",
-          value: paperReport ? displayPnl(paperReport.net_closed_pnl, 3) : "—",
-          note: paperReport
-            ? `30 روز اخیر · ${realizedPnlPercent === null ? "بازده سرمایه اولیه نامشخص" : `بازده سرمایه اولیه ${displayAmount(String(realizedPnlPercent), 2)}٪`} · بدون هزینه تمدید`
-            : "گزارش هنوز دریافت نشده است",
-          tone: paperReport ? pnlToneClass(paperReport.net_closed_pnl) : "text-slate-400",
-          unit: paperReport ? "USDT" : "",
-        },
-      ]
-    : [
-        {
-          label: "موقعیت‌های باز حساب",
-          value: positionsLoaded && !positionsLoadError ? String(sortedMainPositions.length) : "—",
-          note: "موقعیت‌های واقعی نوبیتکس؛ خارج از ربات",
-          tone: "text-white",
-          unit: "",
-        },
-        {
-          label: "موقعیت‌های در سود",
-          value: positionsLoaded && !positionsLoadError && (mainPositionPnlRows.length > 0 || sortedMainPositions.length === 0) ? String(mainProfitablePositionCount) : "—",
-          note: mainProfitShareNote,
-          tone: "text-emerald-300",
-          unit: "",
-        },
-        {
-          label: "موقعیت‌های در زیان",
-          value: positionsLoaded && !positionsLoadError && (mainPositionPnlRows.length > 0 || sortedMainPositions.length === 0) ? String(mainLosingPositionCount) : "—",
-          note: mainLossShareNote,
-          tone: "text-rose-300",
-          unit: "",
-        },
-        {
-          label: "موجودی فعال تعهدی",
-          value: walletTotalsUsdt?.margin_usdt_valuation_complete === "true" && walletTotalsUsdt.margin_active_usdt != null
-            ? displayAmount(walletTotalsUsdt.margin_active_usdt, 3)
-            : "—",
-          note: walletSnapshotAt ? `آخرین دریافت: ${new Date(walletSnapshotAt).toLocaleTimeString("fa-IR-u-nu-latn")}` : "ارزش‌گذاری معتبر موجود نیست",
-          tone: "text-[#e2c17e]",
-          unit: walletTotalsUsdt?.margin_usdt_valuation_complete === "true" && walletTotalsUsdt.margin_active_usdt != null ? "USDT" : "",
-        },
-      ];
+  const dashboardMetrics = [
+    { label: "معاملات بسته‌شده ربات", value: activeAccountMode === "paper" && paperReport ? String(paperReport.closed_trades) : "—", note: activeAccountMode === "paper" ? paperReport ? paperReport.auditable_closed_trades + " معامله قابل بررسی از " + paperReport.closed_trades : "گزارش هنوز دریافت نشده است" : "پس از فعال‌سازی و ثبت معاملات واقعی نمایش داده می‌شود", tone: "text-white", unit: "" },
+    { label: "نرخ برد ربات", value: activeAccountMode === "paper" && paperReport?.win_rate_pct != null ? displayAmount(paperReport.win_rate_pct, 2) + "٪" : "—", note: activeAccountMode === "paper" ? "فقط معاملات بسته‌شده و قابل بررسی" : "هنوز سابقه واقعی ربات وجود ندارد", tone: activeAccountMode === "paper" && paperReport?.win_rate_pct != null ? "text-emerald-300" : "text-slate-400", unit: "" },
+    { label: "سود/زیان خالص معاملات", value: activeAccountMode === "paper" && paperReport ? displayPnl(paperReport.net_closed_pnl, 3) : "—", note: activeAccountMode === "paper" ? "USDT · معاملات بسته‌شده در ۳۰ روز اخیر" : "داده عملکرد ربات هنوز موجود نیست", tone: activeAccountMode === "paper" && paperReport ? pnlToneClass(paperReport.net_closed_pnl) : "text-slate-400", unit: activeAccountMode === "paper" && paperReport ? "USDT" : "" },
+    { label: "بازده کل سرمایه", value: activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? displayPnl(String(dashboardTotalPnlPercent), 2) + "٪" : "—", note: activeAccountMode === "paper" ? "سود/زیان کل نسبت به سرمایه اولیه، با احتساب موقعیت‌های باز" : "تا شروع معاملات واقعی قابل محاسبه نیست", tone: activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? pnlToneClass(String(dashboardTotalPnlPercent)) : "text-slate-400", unit: "" },
+  ];
 
   const closedReferenceMarkets = marketCalendarStatus?.markets.filter(
     (market) => market.symbol === "XAUTUSDT" && market.is_closed,
@@ -2730,6 +2671,59 @@ export function TradingBotPanel() {
             )}
           </section>
 
+          <section data-bot-section="dashboard-monitoring" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <Activity className="h-4 w-4 text-[#d6ad60]" />
+              <div>
+                <h3 className="text-sm font-bold text-white">پایش فعالیت ربات</h3>
+                <p className="mt-0.5 text-[10px] text-slate-500">آخرین داده‌های ثبت‌شده؛ بدون نمایش مرحله ساختگی برای اسکن</p>
+              </div>
+            </div>
+            {activeAccountMode === "paper" ? (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold text-slate-300">مدیریت موقعیت‌های باز</p>
+                    <span className={paperDailyRisk?.paper_position_worker_enabled ? "rounded-md bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300" : "rounded-md bg-amber-500/10 px-2 py-1 text-[9px] text-amber-200"}>{paperDailyRisk ? paperDailyRisk.paper_position_worker_enabled ? "در تنظیمات فعال" : "در تنظیمات خاموش" : "نامشخص"}</span>
+                  </div>
+                  <p className="mt-2 font-mono text-lg font-bold tabular-nums text-white" dir="ltr">{paperPositionsLoading ? "—" : paperPositionCounts.open}</p>
+                  <p className="mt-0.5 text-[10px] text-slate-500">موقعیت باز برای پایش · این وضعیت به‌تنهایی سلامت لحظه‌ای سرویس را تأیید نمی‌کند.</p>
+                </div>
+                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold text-slate-300">آخرین نتیجه اسکن فرصت‌ها</p>
+                    <span className={paperDailyRisk?.paper_kill_switch_active ? "rounded-md bg-amber-500/10 px-2 py-1 text-[9px] text-amber-200" : "rounded-md bg-white/[0.05] px-2 py-1 text-[9px] text-slate-400"}>{paperDailyRisk?.paper_kill_switch_active ? "ورود جدید متوقف" : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار انتخاب شده" : "ورود با تأیید"}</span>
+                  </div>
+                  {paperOpportunities ? (
+                    <>
+                      <p className="mt-2 font-mono text-lg font-bold tabular-nums text-white" dir="ltr">{paperOpportunities.screenable_count} / {paperOpportunities.candidate_count}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-500">فرصت قابل بررسی از کل نامزدها · مسدود: {paperOpportunities.blocked_count}</p>
+                      <p className="mt-1 text-[9px] text-slate-500">{paperOpportunities.scan_at ? new Date(paperOpportunities.scan_at).toLocaleString("fa-IR-u-nu-latn") : "زمان اسکن ثبت نشده"}</p>
+                    </>
+                  ) : <p className="mt-2 text-xs text-slate-400">هنوز نتیجه اسکن در این نشست دریافت نشده است.</p>}
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <p className="text-[11px] font-semibold text-slate-300">موقعیت‌های باز نوبیتکس</p>
+                  <p className="mt-2 font-mono text-lg font-bold tabular-nums text-white" dir="ltr">{positionsLoaded && !positionsLoadError ? sortedMainPositions.length : "—"}</p>
+                  <p className="mt-0.5 text-[10px] text-slate-500">موقعیت‌های شخصی حساب؛ خارج از عملکرد ربات</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <p className="text-[11px] font-semibold text-slate-300">آخرین بررسی فرصت‌های اصلی</p>
+                  {mainOpportunities ? (
+                    <>
+                      <p className="mt-2 font-mono text-lg font-bold tabular-nums text-white" dir="ltr">{mainOpportunities.screenable_count} / {mainOpportunities.candidate_count}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-500">فرصت قابل بررسی از کل نامزدها · مسدود: {mainOpportunities.blocked_count}</p>
+                      <p className="mt-1 text-[9px] text-slate-500">{mainOpportunities.scan_at ? new Date(mainOpportunities.scan_at).toLocaleString("fa-IR-u-nu-latn") : "زمان بررسی ثبت نشده"}</p>
+                    </>
+                  ) : <p className="mt-2 text-xs text-slate-400">هنوز نتیجه بررسی در این نشست دریافت نشده است.</p>}
+                </div>
+              </div>
+            )}
+          </section>
+
           <section data-bot-section="dashboard-kpis" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -2744,23 +2738,23 @@ export function TradingBotPanel() {
                 {activeAccountMode === "paper" ? "Paper Trading · دمو" : "Nobitex · فقط‌خواندنی"}
               </span>
             </div>
-            {activeAccountMode === "paper" ? (
-              <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="سرمایه فرضی حساب دمو">
-                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                  <p className="text-[10px] text-slate-400">سرمایه فرضی اولیه</p>
-                  <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{paperSession ? `${displayAmount(paperSession.initial_equity, 4)} USDT` : "—"}</p>
-                </div>
-                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                  <p className="text-[10px] text-slate-400">{dashboardHasLivePositionMarks ? "ارزش برآوردی زنده حساب" : "ارزش ثبت‌شده حساب"}</p>
-                  <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{paperSession ? `${displayAmount(String(dashboardEquityEstimate ?? Number(paperSession.current_equity)), 4)} USDT` : "—"}</p>
-                </div>
-                <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
-                  <p className="text-[10px] text-slate-400">سود/زیان کل حساب دمو</p>
-                  <p className={`mt-1 break-all font-mono text-sm font-bold tabular-nums ${dashboardTotalPnl == null ? "text-slate-400" : pnlToneClass(String(dashboardTotalPnl))}`} dir="ltr">{dashboardTotalPnl == null ? "—" : `${displayPnl(String(dashboardTotalPnl), 4)} USDT`}</p>
-                  <p className={`mt-1 font-mono text-[10px] font-semibold tabular-nums ${dashboardTotalPnlPercent == null ? "text-slate-500" : pnlToneClass(String(dashboardTotalPnlPercent))}`} dir="ltr">{dashboardTotalPnlPercent == null ? "درصد نامشخص" : `${displayPnl(String(dashboardTotalPnlPercent), 2)}٪ از سرمایه اولیه`}</p>
-                </div>
+            <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="سرمایه و بازده حساب">
+              <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                <p className="text-[10px] text-slate-400">{activeAccountMode === "paper" ? "سرمایه اولیه دمو" : "مبنای عملکرد ربات"}</p>
+                <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{activeAccountMode === "paper" && paperSession ? displayAmount(paperSession.initial_equity, 2) + " USDT" : "—"}</p>
+                <p className="mt-1 text-[9px] leading-4 text-slate-500">{activeAccountMode === "paper" ? "سرمایه شروع نشست" : "پس از شروع معاملات واقعی ثبت می‌شود"}</p>
               </div>
-            ) : null}
+              <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                <p className="text-[10px] text-slate-400">{activeAccountMode === "paper" ? (dashboardHasLivePositionMarks ? "ارزش برآوردی حساب" : "ارزش ثبت‌شده حساب") : "موجودی فعال کیف‌پول تعهدی"}</p>
+                <p className="mt-1 break-all font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{activeAccountMode === "paper" && paperSession ? displayAmount(String(dashboardEquityEstimate ?? Number(paperSession.current_equity)), 2) + " USDT" : activeAccountMode === "main" && walletTotalsUsdt?.margin_active_usdt != null ? displayAmount(walletTotalsUsdt.margin_active_usdt, 2) + " USDT" : "—"}</p>
+                <p className="mt-1 text-[9px] leading-4 text-slate-500">{activeAccountMode === "paper" ? "شامل اثر موقعیت‌های باز، در صورت وجود قیمت معتبر" : "موجودی حساب است؛ سود ربات محسوب نمی‌شود"}</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                <p className="text-[10px] text-slate-400">{activeAccountMode === "paper" ? "سود/زیان کل حساب" : "سود/زیان ربات"}</p>
+                <p className={activeAccountMode === "paper" && dashboardTotalPnl !== null ? pnlToneClass(String(dashboardTotalPnl)) + " mt-1 break-all font-mono text-sm font-bold tabular-nums" : "mt-1 break-all font-mono text-sm font-bold tabular-nums text-slate-400"} dir="ltr">{activeAccountMode === "paper" && dashboardTotalPnl !== null ? displayPnl(String(dashboardTotalPnl), 2) + " USDT" : "—"}</p>
+                <p className={activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? pnlToneClass(String(dashboardTotalPnlPercent)) + " mt-1 font-mono text-[10px] font-semibold tabular-nums" : "mt-1 font-mono text-[10px] font-semibold tabular-nums text-slate-500"} dir="ltr">{activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? displayPnl(String(dashboardTotalPnlPercent), 2) + "٪ بازده کل" : "تا شروع معاملات واقعی قابل محاسبه نیست"}</p>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="شاخص‌های اصلی حساب">
               {dashboardMetrics.map((item) => (
                 <div key={item.label} className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] px-3 py-3">
@@ -2772,23 +2766,12 @@ export function TradingBotPanel() {
                 </div>
               ))}
             </div>
-            {activeAccountMode === "paper" && paperReport ? (
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {[
-                  { label: "ضریب سودآوری", value: paperReport.profit_factor == null ? "—" : displayAmount(paperReport.profit_factor, 2) },
-                  { label: "افت سرمایه", value: paperReport.max_drawdown_pct == null || !paperReport.drawdown_available ? "—" : `${displayAmount(paperReport.max_drawdown_pct, 2)}٪` },
-                  { label: "میانگین سود مورد انتظار", value: paperReport.expectancy_per_closed_trade == null ? "—" : `${displayPnl(paperReport.expectancy_per_closed_trade, 3)} USDT` },
-                ].map((item) => (
-                  <div key={item.label} className="rounded-lg border border-white/[0.05] bg-[#0b1822]/70 px-2.5 py-2">
-                    <p className="text-[9px] text-slate-500">{item.label}</p>
-                    <p className="mt-1 truncate font-mono text-xs font-semibold text-slate-200" dir="ltr">{item.value}</p>
-                  </div>
-                ))}
-              </div>
-            ) : activeAccountMode === "main" ? (
+            {activeAccountMode === "main" ? (
               <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.04] px-3 py-2 text-[10px] leading-5 text-amber-100/80">
-                سابقه معاملات بسته‌شده، نرخ برد و سود تحقق‌یافته ربات در حساب اصلی هنوز قابل گزارش نیست؛ چون اجرای سفارش واقعی ربات غیرفعال است.
+                حساب اصلی فعلاً فقط‌خواندنی است؛ موجودی و موقعیت‌های نوبیتکس، عملکرد ربات نیستند. شاخص‌های عملکرد پس از فعال‌سازی ایمن و ثبت معاملات واقعی تکمیل می‌شوند.
               </p>
+            ) : paperReport?.renewal_fee_scope_complete === false ? (
+              <p className="mt-2 text-[10px] leading-4 text-slate-500">هزینه تمدید در سود/زیان خالص بالا لحاظ نشده است؛ اطلاعات تسویه آن کامل نیست.</p>
             ) : null}
           </section>
 
@@ -3480,7 +3463,7 @@ export function TradingBotPanel() {
                     </thead>
                     <tbody>
                       {sortedMainPositions.map((item) => (
-                        <tr key={item.id} className="border-t border-white/[0.05] text-slate-200 hover:bg-white/[0.025]">
+                        <tr key={item.id} className={`border-t text-slate-200 ${Number(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl) > 0 ? "border-emerald-400/10 bg-emerald-500/[0.035] hover:bg-emerald-500/[0.06]" : Number(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl) < 0 ? "border-rose-400/10 bg-rose-500/[0.035] hover:bg-rose-500/[0.06]" : "border-white/[0.05] hover:bg-white/[0.025]"}`}>
                           <td className="whitespace-nowrap px-3 py-3 text-slate-400">نوبیتکس · خارجی</td><td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.id}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</td>
                           <td className="whitespace-nowrap px-3 py-3">{["short", "sell"].includes(String(item.side).toLowerCase()) ? "فروش" : "خرید"}</td>
@@ -3943,19 +3926,19 @@ export function TradingBotPanel() {
                         const auditedPnl = item.reconciliation_status === "matched" ? item.net_pnl_recomputed_from_fills_excluding_renewal : null;
                         const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleString("fa-IR-u-nu-latn") : "—";
                         return (
-                          <article key={item.id} className="rounded-xl border border-white/[0.07] bg-[#101d2a] p-3">
+                          <article key={item.id} className={`rounded-xl border p-3 ${!recordedPnlValid ? "border-white/[0.07] bg-[#101d2a]" : recordedPnl > 0 ? "border-emerald-400/15 bg-emerald-500/[0.045]" : recordedPnl < 0 ? "border-rose-400/15 bg-rose-500/[0.045]" : "border-white/[0.07] bg-[#101d2a]"}`}>
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <p className="font-mono text-xs font-bold text-white" dir="ltr">{item.symbol} <span className="text-slate-500">#{item.id}</span></p>
                                 <p className="mt-1 text-[10px] text-slate-400"><span className={item.side === "long" ? "font-bold text-emerald-300" : "font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span> · {fmtDate(item.closed_at)} · <span className={item.reconciliation_status === "matched" ? "text-emerald-300" : item.reconciliation_status === "mismatch" ? "text-amber-300" : "text-slate-400"}>{item.reconciliation_status === "matched" ? "تأیید شد" : item.reconciliation_status === "mismatch" ? "اختلاف محاسبات" : item.reconciliation_status === "not_applicable_open" ? "موقعیت باز" : "اطلاعات کافی نیست"}</span></p>
                               </div>
                               <div className="shrink-0 text-left">
-                                <p className={`font-mono text-sm font-bold ${pnlToneClass(recordedPnlValid ? String(recordedPnl) : null)}`} dir="ltr">{recordedPnlValid ? `${displayPnl(String(recordedPnl), 3)} USDT` : "—"}</p>
+                                <p className={`font-mono text-base font-bold tabular-nums ${pnlToneClass(recordedPnlValid ? String(recordedPnl) : null)}`} dir="ltr">{recordedPnlValid ? `${displayPnl(String(recordedPnl), 3)} USDT` : "—"}</p>
                                 <p className="mt-0.5 text-[10px] text-slate-400" dir="ltr">{pnlPct === null ? "درصد نامشخص" : `${displayAmount(String(pnlPct), 2)}% بازده مارجین`}</p>
                                 {auditedPnl != null ? <p className="mt-0.5 text-[9px] text-emerald-300" dir="ltr">بررسی دوباره سود:  {displayPnl(auditedPnl, 3)} USDT</p> : null}
                               </div>
                             </div>
-                            <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px] sm:grid-cols-3">
+                            <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-3">
                               <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">وجه تضمین اولیه</p><p className="mt-0.5 font-mono font-semibold text-slate-200" dir="ltr">{Number.isFinite(margin) && margin > 0 ? `${displayAmount(String(margin), 3)} USDT` : "—"}</p></div>
                               <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">مدت معامله</p><p className="mt-0.5 font-mono font-semibold text-slate-200" dir="ltr">{item.duration_hours ?? "—"} ساعت</p></div>
                               <div className="rounded-lg border border-white/[0.05] bg-black/15 px-2 py-1.5"><p className="text-slate-500">دلیل خروج</p><p className="mt-0.5 text-slate-200">{item.close_reason === "take_profit" ? "حد سود" : item.close_reason === "stop_loss" ? "حد ضرر" : item.close_reason === "manual_close" ? "بستن دستی" : item.close_reason === "expired" ? "پایان مهلت" : "نامشخص"}</p></div>
@@ -4018,7 +4001,7 @@ export function TradingBotPanel() {
                             const recordedPnl = item.net_equity_pnl == null ? Number.NaN : Number(item.net_equity_pnl);
                             const returnPct = Number.isFinite(recordedPnl) && Number.isFinite(margin) && margin > 0 ? (recordedPnl / margin) * 100 : null;
                             return (
-                              <tr key={item.id} className="border-b border-white/[0.05] text-slate-200 last:border-0 hover:bg-white/[0.025]">
+                              <tr key={item.id} className={`border-b text-slate-200 last:border-0 ${Number.isFinite(recordedPnl) && recordedPnl > 0 ? "border-emerald-400/10 bg-emerald-500/[0.035] hover:bg-emerald-500/[0.06]" : Number.isFinite(recordedPnl) && recordedPnl < 0 ? "border-rose-400/10 bg-rose-500/[0.035] hover:bg-rose-500/[0.06]" : "border-white/[0.05] hover:bg-white/[0.025]"}`}>
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">#{item.id}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono font-bold" dir="ltr">{item.symbol}</td>
                                 <td className="whitespace-nowrap px-2.5 py-2.5 font-mono" dir="ltr">{fmtDate(item.opened_at)}</td>
@@ -4085,7 +4068,7 @@ export function TradingBotPanel() {
                         </thead>
                         <tbody>
                           {dashboardOpenPaperPositions.map((item) => (
-                            <tr key={item.id} className="border-t border-white/[0.05] text-slate-200 hover:bg-white/[0.025]">
+                            <tr key={item.id} className={`border-t text-slate-200 ${Number(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl) > 0 ? "border-emerald-400/10 bg-emerald-500/[0.035] hover:bg-emerald-500/[0.06]" : Number(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl) < 0 ? "border-rose-400/10 bg-rose-500/[0.035] hover:bg-rose-500/[0.06]" : "border-white/[0.05] hover:bg-white/[0.025]"}`}>
                               <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.symbol}</td>
                               <td className="whitespace-nowrap px-3 py-3 font-mono">{formatBotTimeframe(item.timeframe)}</td>
                               <td className="whitespace-nowrap px-3 py-3"><span className={item.side === "long" ? "font-bold text-emerald-300" : "font-bold text-rose-300"}>{item.side === "long" ? "خرید" : "فروش"}</span></td>
@@ -4120,7 +4103,7 @@ export function TradingBotPanel() {
               ) : (
                 <div className={paperPositionDisplayMode === "cards" ? "grid gap-3 lg:grid-cols-2" : "hidden"}>
                   {displayedPaperPositions.map((item) => (
-                    <article key={item.id} className="relative min-w-0 overflow-hidden rounded-2xl border border-slate-600/30 bg-gradient-to-br from-[#192d3e] via-[#122333] to-[#0c1925] p-3 shadow-[0_8px_24px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.045)] sm:p-4">
+                    <article key={item.id} className={`relative min-w-0 overflow-hidden rounded-2xl border p-3 shadow-[0_8px_24px_rgba(0,0,0,0.2)] sm:p-4 ${Number(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl) > 0 ? "border-emerald-400/15 bg-emerald-500/[0.045]" : Number(item.live_net_equity_pnl_estimate ?? item.net_equity_pnl) < 0 ? "border-rose-400/15 bg-rose-500/[0.045]" : "border-slate-600/30 bg-[#122333]"}`}>
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-mono text-sm font-bold tracking-tight text-white" dir="ltr">{item.symbol} <span className="text-slate-500">#{item.id}</span></p>
@@ -4548,25 +4531,40 @@ export function TradingBotPanel() {
                       </>
                     ) : <p className="text-xs text-slate-400">پس از بسته‌شدن نخستین معامله، نمودار نتایج نمایش داده می‌شود.</p>}
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" aria-label="شاخص‌های عملکرد">
                     {[
-                      { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades) },
-                      { label: "نرخ برد قابل بررسی", value: paperReport.win_rate_pct === null ? "—" : `${displayAmount(paperReport.win_rate_pct, 2)}٪` },
-                      { label: "نسبت سود کل به زیان کل", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 4) },
-                      { label: "سود/زیان خالص بسته‌شده", value: `${displayPnl(paperReport.net_closed_pnl, 3)} USDT` },
-                      { label: "حداکثر افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? `${displayAmount(paperReport.max_drawdown_usdt, 3)} USDT` : "—" },
-                      { label: "درصد افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_pct !== null ? `${displayAmount(paperReport.max_drawdown_pct, 2)}٪` : "—" },
-                      { label: "سود/زیان موقعیت‌های باز", value: paperReport.unrealized_pnl === null ? "—" : `${displayPnl(paperReport.unrealized_pnl, 3)} USDT` },
-                      { label: "اثر معاملات باز بر ارزش حساب", value: paperReport.net_open_equity_pnl === null ? "—" : `${displayPnl(paperReport.net_open_equity_pnl, 3)} USDT` },
-                    ].map((item) => <div key={item.label} className="min-w-0 rounded-lg border border-white/[0.06] bg-black/[0.08] p-2"><p className="text-[10px] leading-4 text-slate-400">{item.label}</p><p className="mt-1 truncate font-mono text-xs font-bold text-white" dir="ltr">{item.value}</p></div>)}
+                      { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades), tone: "text-white", note: paperReport.auditable_closed_trades + " قابل بررسی" },
+                      { label: "نرخ برد", value: paperReport.win_rate_pct === null ? "—" : displayAmount(paperReport.win_rate_pct, 2) + "٪", tone: paperReport.win_rate_pct === null ? "text-slate-400" : "text-emerald-300", note: "از معاملات قابل بررسی" },
+                      { label: "سود/زیان خالص", value: displayPnl(paperReport.net_closed_pnl, 2) + " USDT", tone: pnlToneClass(paperReport.net_closed_pnl), note: reportReturnPct === null ? "درصد بازده قابل اتکا نیست" : displayPnl(String(reportReturnPct), 2) + "٪ بازده بازه" },
+                      { label: "میانگین سود هر معامله", value: paperReport.expectancy_per_closed_trade === null ? "—" : displayPnl(paperReport.expectancy_per_closed_trade, 3) + " USDT", tone: paperReport.expectancy_per_closed_trade === null ? "text-slate-400" : pnlToneClass(paperReport.expectancy_per_closed_trade), note: "امید ریاضی معاملات بسته" },
+                      { label: "ضریب سودآوری", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 2), tone: "text-white", note: "سود ناخالص ÷ زیان ناخالص" },
+                      { label: "حداکثر افت سرمایه", value: paperReport.drawdown_available && paperReport.max_drawdown_pct !== null ? displayAmount(paperReport.max_drawdown_pct, 2) + "٪" : "—", tone: "text-white", note: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? displayAmount(paperReport.max_drawdown_usdt, 2) + " USDT" : "داده کافی نیست" },
+                    ].map((item) => (
+                      <div key={item.label} className="flex min-h-[76px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-black/[0.10] p-3">
+                        <p className="text-[10px] leading-4 text-slate-400">{item.label}</p>
+                        <p className={\`mt-2 break-words font-mono text-sm font-bold tabular-nums \${item.tone}\`} dir="ltr">{item.value}</p>
+                        <p className="mt-1 text-[9px] leading-4 text-slate-500">{item.note}</p>
+                      </div>
+                    ))}
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
-                    <p className="text-slate-400">میانگین سود مورد انتظار هر معامله: <b className="font-mono text-white" dir="ltr">{paperReport.expectancy_per_closed_trade === null ? "—" : `${displayAmount(paperReport.expectancy_per_closed_trade, 4)} USDT`}</b></p>
-                    <p className="text-slate-400">کارمزد شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_fees === null ? "—" : `${displayAmount(paperReport.simulated_fill_fees, 4)} USDT`}</b></p>
-                    <p className="text-slate-400">اختلاف قیمت در اجرای شبیه‌سازی: <b className="font-mono text-white" dir="ltr">{paperReport.simulated_fill_slippage === null ? "—" : `${displayAmount(paperReport.simulated_fill_slippage, 4)} USDT`}</b></p>
-                    <p className="text-slate-400">هزینه تمدید شناسایی‌شده: <b className="font-mono text-white" dir="ltr">{!paperReport.renewal_fee_scope_complete ? "اطلاعات کافی نیست" : paperReport.renewal_fees_detected === null ? "—" : `${displayAmount(paperReport.renewal_fees_detected, 4)} USDT`}</b></p>
+                  <div className="mt-3">
+                    <p className="mb-2 text-[10px] font-semibold text-slate-400">هزینه‌های اجرای شبیه‌سازی</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/[0.08] p-3">
+                        <p className="text-[10px] text-slate-400">کارمزد ثبت‌شده</p>
+                        <p className="mt-2 break-words font-mono text-sm font-bold text-slate-200" dir="ltr">{paperReport.simulated_fill_fees === null ? "—" : displayAmount(paperReport.simulated_fill_fees, 3) + " USDT"}</p>
+                      </div>
+                      <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/[0.08] p-3">
+                        <p className="text-[10px] text-slate-400">اختلاف قیمت اجرا</p>
+                        <p className="mt-2 break-words font-mono text-sm font-bold text-slate-200" dir="ltr">{paperReport.simulated_fill_slippage === null ? "—" : displayAmount(paperReport.simulated_fill_slippage, 3) + " USDT"}</p>
+                      </div>
+                      <div className="min-w-0 rounded-xl border border-white/[0.06] bg-black/[0.08] p-3">
+                        <p className="text-[10px] text-slate-400">هزینه تمدید شناسایی‌شده</p>
+                        <p className="mt-2 break-words text-sm font-bold text-slate-200">{!paperReport.renewal_fee_scope_complete ? "اطلاعات کافی نیست" : paperReport.renewal_fees_detected === null ? "—" : displayAmount(paperReport.renewal_fees_detected, 3) + " USDT"}</p>
+                      </div>
+                    </div>
                   </div>
-                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل بررسی محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل بررسی نداریم." : "خط مبنای بازه یا داده‌های لازم برای تطبیق کامل نیست؛ برای جلوگیری از نمایش عدد گمراه‌کننده، افت سرمایه محاسبه نمی‌شود."} نتایج صرفاً شبیه‌سازی‌اند.</p>
+                  <p className="mt-3 text-[10px] leading-5 text-slate-500">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل بررسی محاسبه شده است؛ افت لحظه‌ای داخل معامله نیست." : paperReport.closed_trades === 0 ? "با ثبت معاملات بسته‌شده و قابل بررسی، افت سرمایه محاسبه می‌شود." : "به‌دلیل ناقص‌بودن داده‌ها، افت سرمایه برای جلوگیری از نمایش عدد گمراه‌کننده پنهان شده است."} نتایج دمو هستند و هزینه تمدیدِ تأییدنشده وارد سود خالص نشده است.</p>                  <p className="mt-2 text-[11px] leading-5 text-amber-200/70">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل بررسی محاسبه شده است؛ این عدد افت لحظه‌ای درون معامله را نشان نمی‌دهد." : paperReport.closed_trades === 0 ? "برای محاسبه افت سرمایه هنوز معامله بسته‌شده و قابل بررسی نداریم." : "خط مبنای بازه یا داده‌های لازم برای تطبیق کامل نیست؛ برای جلوگیری از نمایش عدد گمراه‌کننده، افت سرمایه محاسبه نمی‌شود."} نتایج صرفاً شبیه‌سازی‌اند.</p>
                 </>
               ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
             </div>
