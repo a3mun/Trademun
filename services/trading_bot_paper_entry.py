@@ -695,6 +695,8 @@ def create_confirmed_paper_entry(
             "captured_at": current.isoformat(),
             "source": "confirmed_session_settings",
             "entry_distance": entry_distance,
+            "tp_ladder_weighted_net_rr": str(cost_adjusted_ladder_rr),
+            "tp_ladder_weighted_net_rr_basis": "actual_depth_vwap_and_confirmed_session_costs",
             "market_rules": {
                 "source": "/v2/options",
                 "captured_at": current.isoformat(),
@@ -760,6 +762,7 @@ def create_confirmed_paper_entry(
         "requested_leverage": str(requested_leverage),
         "stop_loss": str(position.stop_loss),
         "take_profits": [{"price": str(price), "fraction": str(fraction)} for price, fraction in position.take_profits],
+        "tp_ladder_weighted_net_rr": str(cost_adjusted_ladder_rr),
         "entry_fee_usdt": str(entry_fill.fee),
         "entry_slippage_usdt": str(entry_fill.slippage),
         "market_constraints_source": (
