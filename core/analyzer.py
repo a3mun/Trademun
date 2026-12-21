@@ -1962,20 +1962,20 @@ def _determine_signal(
 
     if direction == "long":
         if is_golden:
-            return "LONG", "💎 سیگنال طلایی خرید", "🟢 LONG بزن"
+            return "LONG", "💎 سیگنال طلایی خرید", "🟢 بررسی خرید پس از تأیید"
         elif is_strong:
-            return "LONG", "🟢 سیگنال خرید قوی", "🟢 بخر"
+            return "LONG", "🟢 سیگنال خرید قوی", "🟢 بررسی خرید"
         elif is_normal:
             return "LONG", "🟡 سیگنال خرید معمولی", "🟢 بخر"
         else:
-            return "LONG ضعیف", f"🟠 خرید ضعیف (امتیاز {confidence}/100)", "🟡 بخر با احتیاط"
+            return "LONG ضعیف", f"🟠 خرید ضعیف (امتیاز {confidence}/100)", "🟡 صبر برای تأیید بیشتر"
     else:
         if is_golden:
-            return "SHORT", "💎 سیگنال طلایی فروش", "🔴 SHORT بزن"
+            return "SHORT", "💎 سیگنال طلایی فروش", "🔴 بررسی فروش تعهدی پس از تأیید"
         elif is_strong:
-            return "SHORT", "🔴 سیگنال فروش قوی", "🔴 SHORT بزن"
+            return "SHORT", "🔴 سیگنال فروش قوی", "🔴 بررسی فروش تعهدی پس از تأیید"
         elif is_normal:
-            return "SHORT", "🔴 سیگنال فروش معمولی", "🔴 SHORT بزن"
+            return "SHORT", "🔴 سیگنال فروش معمولی", "🔴 بررسی فروش تعهدی پس از تأیید"
         else:
             return "SHORT ضعیف", f"🟠 فروش ضعیف (امتیاز {confidence}/100)", "🟠 SHORT ضعیف"
 
@@ -2805,7 +2805,7 @@ def build_checklist_weighted(
             "قوی" if confidence >= 70 else ("معمولی" if confidence >= 55 else "ضعیف")
         )
         final, final_color = (
-            f"🟢 سیگنال خرید {strength_label}{golden_mark} — {confidence}% ({regime_fa})",
+            f"🟢 سیگنال خرید {strength_label}{golden_mark} — امتیاز {confidence}/100 ({regime_fa})",
             "green",
         )
     elif SigEnum.is_short(signal):
@@ -2814,7 +2814,7 @@ def build_checklist_weighted(
             "قوی" if confidence >= 70 else ("معمولی" if confidence >= 55 else "ضعیف")
         )
         final, final_color = (
-            f"🔴 سیگنال فروش {strength_label}{golden_mark} — {confidence}% ({regime_fa})",
+            f"🔴 سیگنال فروش {strength_label}{golden_mark} — امتیاز {confidence}/100 ({regime_fa})",
             "red",
         )
     else:
@@ -3030,31 +3030,31 @@ def build_analysis_paragraph(
 
     if SigEnum.is_long(signal):
         if confidence >= 85:
-            main_line = f"💎 **سیگنال طلایی خرید** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی بسیار بالا برای خرید** · {confidence}/100"
         elif confidence >= 70:
-            main_line = f"✅ **خرید قوی** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی بالا برای خرید** · {confidence}/100"
         elif confidence >= 55:
-            main_line = f"🟢 **خرید** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی خرید** · {confidence}/100"
         else:
-            main_line = f"🟡 **خرید ضعیف** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی خرید پایین** · {confidence}/100"
     elif SigEnum.is_short(signal):
         if confidence >= 85:
-            main_line = f"💎 **سیگنال طلایی فروش** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی بسیار بالا برای فروش** · {confidence}/100"
         elif confidence >= 70:
-            main_line = f"🔴 **فروش قوی** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی بالا برای فروش** · {confidence}/100"
         elif confidence >= 55:
-            main_line = f"🔴 **فروش** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی فروش** · {confidence}/100"
         else:
-            main_line = f"🟠 **فروش ضعیف** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی فروش پایین** · {confidence}/100"
     elif "در حال تشکیل" in signal:
-        main_line = f"⏳ **در حال تشکیل** · {confidence}٪ (نزدیک به سیگنال)"
+        main_line = f"⏳ **در حال تشکیل** · امتیاز {confidence}/100 (نزدیک به سیگنال)"
     elif "دور" in signal:
-        main_line = f"⚪ **دور از ورود** · {confidence}٪"
+        main_line = f"⚪ **دور از ورود** · امتیاز {confidence}/100"
     else:
         main_line = (
             "🚫 **بلاک شده** — روند مخالف قویه"
             if override_reason
-            else f"⚪ **صبر کن** — سیگنال واضحی نیست ({confidence}٪)"
+            else f"⚪ **صبر کن** — سیگنال واضحی نیست (امتیاز {confidence}/100)"
         )
     lines.extend([main_line, ""])
 
@@ -3307,7 +3307,7 @@ def build_analysis_paragraph(
         for sc in scenarios[:3]:
             lines.extend(
                 [
-                    f"{sc.get('icon', '•')} {sc.get('condition', '')} (احتمال {int(sc.get('probability', 0.5) * 100)}٪)",
+                    f"{sc.get('icon', '•')} {sc.get('condition', '')} (وزن سناریو {int(sc.get('probability', 0.5) * 100)}/100؛ غیرآماری)",
                     f"   ↪️ {sc.get('action', '')}",
                     "",
                 ]
@@ -3315,27 +3315,27 @@ def build_analysis_paragraph(
 
     lines.extend([H("جمع‌بندی"), ""])
     if SigEnum.is_long(signal) and confidence >= 85 and not active_traps:
-        lines.append("💎 **سیگنال طلایی!** — این فرصت نایابه. با اطمینان بالا وارد شو.")
+        lines.append("امتیاز تحلیلی بالاست؛ این عدد احتمال موفقیت نیست. پیش از هر تصمیم، حد ضرر، هزینه معامله و اندازه موقعیت را بررسی کن.")
     elif SigEnum.is_long(signal) and confidence >= 70 and not active_traps:
-        lines.append("✅ **می‌تونی وارد شی** — اطمینان بالا، تله‌ای نیست.")
+        lines.append("امتیاز تحلیلی بالاست؛ نبود هشدار تله به‌معنای نبود ریسک نیست. حد ضرر و اندازه موقعیت را بررسی کن.")
         if r > 0 and (r - price) / price * 100 < 1.5:
             lines.append(f"⚠️ ولی مقاومت {_fmt(r)} نزدیکه — TP رو کمی پایین‌تر بذار.")
     elif SigEnum.is_long(signal) and active_traps:
         lines.append("🚨 **صبر کن** — تله فعاله. حتی با سیگنال LONG، الان نخر.")
     elif SigEnum.is_long(signal) and confidence >= 55:
-        lines.append("⚠️ **با احتیاط وارد شو** — فقط با ۰.۵-۱٪ سرمایه.")
+        lines.append("در صورت تصمیم به معامله، اندازه موقعیت را بر اساس سقف ریسک از پیش تعیین‌شده تنظیم کن.")
     elif SigEnum.is_long(signal):
-        lines.append("🟡 **صبر کن** — سیگنال ضعیفه، احتمال خطا بالاست.")
+        lines.append("سیگنال ضعیف است؛ برای تأیید بیشتر صبر کن.")
     elif SigEnum.is_short(signal) and confidence >= 85 and not active_traps:
-        lines.append("💎 **سیگنال طلایی فروش!** — این فرصت نایابه.")
+        lines.append("امتیاز تحلیلی فروش بالاست؛ این عدد احتمال موفقیت نیست. ریسک اهرم و حد ضرر را پیش از هر تصمیم بررسی کن.")
     elif SigEnum.is_short(signal) and confidence >= 70:
-        lines.append("🔴 **SHORT منطقیه** — ولی SL تنگ بذار، نوسان بالاست.")
+        lines.append("جهت نزولی پررنگ است؛ پیش از بررسی فروش تعهدی، حد ضرر و ریسک اهرم را ارزیابی کن.")
     elif SigEnum.is_short(signal) and confidence >= 55:
         lines.append(
-            "🔴 **فروش (SHORT)** — جهت نزولیه، اما حد ضرر رو نزدیک بذار و مراقب برگشت ناگهانی باش."
+            "جهت نزولی دیده می‌شود؛ ریسک برگشت ناگهانی و هزینه‌های فروش تعهدی را بررسی کن."
         )
     elif SigEnum.is_short(signal):
-        lines.append("🟠 **صبر کن** — ریسک SHORT ضعیف بالاست.")
+        lines.append("سیگنال فروش ضعیف است؛ برای تأیید بیشتر صبر کن.")
     else:
         if override_reason:
             lines.append("⏸ **وارد نشو** — رفتن خلاف روند قوی، پول سوزوندنه.")
