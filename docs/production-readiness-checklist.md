@@ -7,6 +7,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [x] Throttle authenticated-user `last_seen_at` writes to at most once per user per 60 seconds per API process; keep the database timestamp predicate as a cross-process guard.
 - [x] Bound the in-memory last-seen throttle cache to 10,000 entries.
 - [x] Bound in-memory rate-limit buckets to 10,000 keys so arbitrary client IPs cannot grow the dictionary without limit.
+- [x] Log API RSS and cache sizes every 5 minutes; log database initialization/migration and cache-prewarm durations at startup.
 - [x] Reduce `/analyze/multi` rate limit from 500 to 30 requests/minute per client IP.
 - [x] Cap concurrent `/analyze/multi` computations at 2 per API process.
 - [x] Add a 12 requests/minute limit to `/analyze/multi-stream`.
