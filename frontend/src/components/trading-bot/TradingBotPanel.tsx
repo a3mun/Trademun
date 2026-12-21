@@ -2519,7 +2519,7 @@ export function TradingBotPanel() {
   const dashboardMetrics = [
     { label: "معاملات بسته‌شده ربات", value: activeAccountMode === "paper" && paperReport ? String(paperReport.closed_trades) : "—", note: activeAccountMode === "paper" ? paperReport ? paperReport.auditable_closed_trades + " معامله قابل بررسی از " + paperReport.closed_trades : "گزارش هنوز دریافت نشده است" : "پس از فعال‌سازی و ثبت معاملات واقعی نمایش داده می‌شود", tone: "text-white", unit: "" },
     { label: "نرخ برد ربات", value: activeAccountMode === "paper" && paperReport?.win_rate_pct != null ? displayAmount(paperReport.win_rate_pct, 2) + "٪" : "—", note: activeAccountMode === "paper" ? "فقط معاملات بسته‌شده و قابل بررسی" : "هنوز سابقه واقعی ربات وجود ندارد", tone: activeAccountMode === "paper" && paperReport?.win_rate_pct != null ? "text-emerald-300" : "text-slate-400", unit: "" },
-    { label: "سود/زیان خالص معاملات", value: activeAccountMode === "paper" && paperReport ? displayPnl(paperReport.net_closed_pnl, 3) : "—", note: activeAccountMode === "paper" ? "USDT · معاملات بسته‌شده در ۳۰ روز اخیر" : "داده عملکرد ربات هنوز موجود نیست", tone: activeAccountMode === "paper" && paperReport ? pnlToneClass(paperReport.net_closed_pnl) : "text-slate-400", unit: activeAccountMode === "paper" && paperReport ? "USDT" : "" },
+    { label: "سود/زیان خالص معاملات (۳۰ روز)", value: activeAccountMode === "paper" && paperReport ? displayPnl(paperReport.net_closed_pnl, 2) : "—", note: activeAccountMode === "paper" ? "فقط معاملات بسته‌شده و قابل بررسی · USDT" : "پس از ثبت معاملات واقعی ربات", tone: activeAccountMode === "paper" && paperReport ? pnlToneClass(paperReport.net_closed_pnl) : "text-slate-400", unit: activeAccountMode === "paper" && paperReport ? "USDT" : "" },
     { label: "بازده کل سرمایه", value: activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? displayPnl(String(dashboardTotalPnlPercent), 2) + "٪" : "—", note: activeAccountMode === "paper" ? dashboardHasLivePositionMarks ? "بازده نسبت به سرمایه اولیه، با احتساب موقعیت‌های باز" : "بر اساس ارزش ثبت‌شده؛ قیمت زنده همه موقعیت‌ها در دسترس نیست" : "تا شروع معاملات واقعی قابل محاسبه نیست", tone: activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? pnlToneClass(String(dashboardTotalPnlPercent)) : "text-slate-400", unit: "" },
   ];
 
@@ -2737,14 +2737,14 @@ export function TradingBotPanel() {
                 <p className={activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? pnlToneClass(String(dashboardTotalPnlPercent)) + " mt-1 font-mono text-[10px] font-semibold tabular-nums" : "mt-1 font-mono text-[10px] font-semibold tabular-nums text-slate-500"} dir="ltr">{activeAccountMode === "paper" && dashboardTotalPnlPercent !== null ? displayPnl(String(dashboardTotalPnlPercent), 2) + "٪ بازده کل" : "تا شروع معاملات واقعی قابل محاسبه نیست"}</p>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="شاخص‌های اصلی حساب">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 md:grid-cols-4" aria-label="شاخص‌های اصلی حساب">
               {dashboardMetrics.map((item) => (
-                <div key={item.label} className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] px-3 py-3">
-                  <p className="truncate text-[10px] text-slate-400">{item.label}</p>
-                  <p className={`mt-1 truncate font-mono text-lg font-bold tabular-nums ${item.tone}`} dir="ltr">
+                <div key={item.label} className="flex min-h-[104px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.06] bg-[#0b1822] px-3 py-3">
+                  <p className="text-[10px] leading-4 text-slate-400">{item.label}</p>
+                  <p className={`mt-2 break-words whitespace-normal font-mono text-base font-bold tabular-nums sm:text-lg ${item.tone}`} dir="ltr">
                     {item.value}{item.unit ? <span className="mr-1 text-[9px] font-medium text-[#e2c17e]">{item.unit}</span> : null}
                   </p>
-                  <p className="mt-1 text-[9px] leading-4 text-slate-500">{item.note}</p>
+                  <p className="mt-2 text-[10px] leading-4 text-slate-500">{item.note}</p>
                 </div>
               ))}
             </div>
