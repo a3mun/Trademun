@@ -140,7 +140,7 @@ def test_backup_creation_collision_never_overwrites_or_deletes_existing_archive(
 
     backup_dir = data_dir / "backups"
     backup_dir.mkdir()
-    existing = backup_dir / "Trademun_Backup_collision.sql.gz"
+    existing = backup_dir / "Trademun_Backup_collision.db.gz"
     existing.write_bytes(b"keep-this-file")
 
     with pytest.raises(FileExistsError):
