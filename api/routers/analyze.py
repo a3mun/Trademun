@@ -123,7 +123,7 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
 @router.post("/multi", dependencies=[Depends(require_access)])
 async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل نماد در همه تایم‌فریم‌ها (برای جدول TF)."""
-    rate_limit_for(request, "analyze_multi", limit=500, window_sec=60)
+    rate_limit_for(request, "analyze_multi", limit=30, window_sec=60)
 
     tfs = await run_in_threadpool(
         analyze_multi_tf,
@@ -352,6 +352,11 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     """
     🔴 فاز ۱۶.۹ — استریم موازی و بهینه
     """
+    rate_limit_for(request, "analyze_multi_stream", limit=12, window_sec=60)
+    shared_semaphore = getattr(request.app.state, "analyze_multi_stream_semaphore", None)
+    if shared_semaphore is None:
+        shared_semaphore = asyncio.Semaphore(6)
+        request.app.state.analyze_multi_stream_semaphore = shared_semaphore
     from services.analyzer_service import analyze
     from core.contracts import TF_NAMES
     from core.strategies import get_strategy
@@ -373,31 +378,32 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
         semaphore = asyncio.Semaphore(3)
 
         async def process_tf(tf: str, is_priority: bool = False):
-            async with semaphore:
-                try:
-                    # 🔴 فاز ۱۶.۹ — بهینه‌سازی سرعت multi-stream
-                    # فقط برای تایم‌فریم اصلی (main_tf) دیتای سنگین (extras) محاسبه شود
-                    # تایم‌فریم‌های فرعی فقط دیتای پایه لازم دارند
-                    needs_extras = tf == req.timeframe
+            async with shared_semaphore:
+                async with semaphore:
+                    try:
+                        # 🔴 فاز ۱۶.۹ — بهینه‌سازی سرعت multi-stream
+                        # فقط برای تایم‌فریم اصلی (main_tf) دیتای سنگین (extras) محاسبه شود
+                        # تایم‌فریم‌های فرعی فقط دیتای پایه لازم دارند
+                        needs_extras = tf == req.timeframe
 
-                    res = await run_in_threadpool(
-                        analyze,
-                        ticker=req.ticker,
-                        source=req.source,
-                        tf_name=tf,
-                        market_type=req.market_type,
-                        risk_profile=req.risk_profile,
-                        strategy=req.strategy,
-                        ticker_name=req.ticker_name,
-                        include_extras=needs_extras,
-                    )
-                    if res:
-                        return (
-                            tf,
-                            f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n",
+                        res = await run_in_threadpool(
+                            analyze,
+                            ticker=req.ticker,
+                            source=req.source,
+                            tf_name=tf,
+                            market_type=req.market_type,
+                            risk_profile=req.risk_profile,
+                            strategy=req.strategy,
+                            ticker_name=req.ticker_name,
+                            include_extras=needs_extras,
                         )
-                except Exception as e:
-                    logger.error(f"[Stream] {tf} failed: {e}")
+                        if res:
+                            return (
+                                tf,
+                                f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n",
+                            )
+                    except Exception as e:
+                        logger.error(f"[Stream] {tf} failed: {e}")
                 return (tf, None)
 
         # 🔴 مرحله ۱: تایم‌فریم اصلی رو فوراً بفرست (بدون معطلی)
@@ -410,11 +416,17 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
 
         # 🔴 مرحله ۲: بقیه رو موازی بفرست (هر کدوم زودتر آماده شد، زودتر بره)
         tasks = [asyncio.create_task(process_tf(tf)) for tf in rest_tfs]
-
-        for future in asyncio.as_completed(tasks):
-            tf, result = await future
-            if result:
-                yield result
+        try:
+            for future in asyncio.as_completed(tasks):
+                tf, result = await future
+                if result:
+                    yield result
+        finally:
+            pending = [task for task in tasks if not task.done()]
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
 
         yield "data: [DONE]\n\n"
 
