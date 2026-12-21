@@ -50,7 +50,10 @@ def test_ttl_cache_is_thread_safe_under_concurrent_set_get_and_purge():
     assert local_cache.size() <= 32
 
 
-def test_single_flight_lock_registry_is_released_after_use():
-    with cache.key_lock("same-analysis-key"):
-        assert "same-analysis-key" in cache._key_locks
-    assert "same-analysis-key" not in cache._key_locks
+def test_single_flight_lock_registry_keeps_stable_bounded_lock_identity():
+    first = cache.key_lock("same-analysis-key")
+    second = cache.key_lock("same-analysis-key")
+    assert first is second
+    with first:
+        assert cache._key_locks["same-analysis-key"] is first
+    assert len(cache._key_locks) <= cache._MAX_KEY_LOCKS

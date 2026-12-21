@@ -5,7 +5,6 @@ services/cache.py
 """
 
 import hashlib
-from contextlib import contextmanager
 import logging
 import threading
 import time
@@ -45,13 +44,14 @@ class TTLCache:
         expiry = time.time() + max(0, float(ttl))
         with self._lock:
             self._store.pop(key, None)
-            now = time.time()
-            expired = [item_key for item_key, (_, item_expiry) in self._store.items()
-                       if item_expiry <= now]
-            for item_key in expired:
-                self._store.pop(item_key, None)
-            while len(self._store) >= self._max_size:
-                self._store.popitem(last=False)
+            if len(self._store) >= self._max_size:
+                now = time.time()
+                expired = [item_key for item_key, (_, item_expiry) in self._store.items()
+                           if item_expiry <= now]
+                for item_key in expired:
+                    self._store.pop(item_key, None)
+                while len(self._store) >= self._max_size:
+                    self._store.popitem(last=False)
             self._store[key] = (value, expiry)
 
     def delete(self, key: str) -> None:
@@ -300,42 +300,34 @@ def make_fingerprint(
 #
 # راه‌حل سبک (بدون وابستگی جدید): قفل per-key.
 # thread اول شبکه را می‌زند، بقیه منتظر می‌مانند و از کش می‌خوانند.
-_key_locks: dict[str, tuple[threading.Lock, int]] = {}
+_key_locks: dict[str, threading.Lock] = {}
 _key_locks_guard = threading.Lock()
 _key_locks_overflow = threading.Lock()
 _MAX_KEY_LOCKS = 256
+_key_locks_saturated = False
 
 
-@contextmanager
-def key_lock(key: str):
-    """Reference-counted per-key lock; waiting callers keep the lock registered."""
+def key_lock(key: str) -> threading.Lock:
+    """Return a stable per-key lock from a bounded registry.
+
+    The first 256 distinct keys retain stable lock identities. Once saturated,
+    new keys share one overflow lock. Entries are deliberately not evicted:
+    evicting an unlocked lock can still race with a caller that already obtained
+    its reference but has not entered the critical section yet.
+    """
+    global _key_locks_saturated
     with _key_locks_guard:
-        entry = _key_locks.get(key)
-        if entry is not None:
-            lock, users = entry
-            _key_locks[key] = (lock, users + 1)
-            overflow = False
-        elif len(_key_locks) < _MAX_KEY_LOCKS:
+        lock = _key_locks.get(key)
+        if lock is not None:
+            return lock
+        if not _key_locks_saturated and len(_key_locks) < _MAX_KEY_LOCKS:
             lock = threading.Lock()
-            _key_locks[key] = (lock, 1)
-            overflow = False
-        else:
-            lock = _key_locks_overflow
-            overflow = True
-
-    try:
-        with lock:
-            yield
-    finally:
-        if not overflow:
-            with _key_locks_guard:
-                entry = _key_locks.get(key)
-                if entry is not None and entry[0] is lock:
-                    remaining = entry[1] - 1
-                    if remaining <= 0:
-                        _key_locks.pop(key, None)
-                    else:
-                        _key_locks[key] = (lock, remaining)
+            _key_locks[key] = lock
+            if len(_key_locks) >= _MAX_KEY_LOCKS:
+                _key_locks_saturated = True
+            return lock
+        _key_locks_saturated = True
+        return _key_locks_overflow
 
 # ═══════════════════════════════════════════════════════════
 # کش منفی — جلوگیری از تلاش مکرر برای دیتای ناموجود
