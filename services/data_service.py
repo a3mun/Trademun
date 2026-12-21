@@ -14,6 +14,7 @@ services/data_service.py
 """
 
 import logging
+import time
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -335,6 +336,65 @@ def _fetch_ohlcv_uncached(
     return None
 
 
+def _fresh_ws_quote(snapshot: dict | None, *, max_age_seconds: float) -> dict | None:
+    """Accept a WebSocket snapshot only while its source event is recent."""
+    if not isinstance(snapshot, dict):
+        return None
+    try:
+        price = float(snapshot.get("price") or 0)
+        observed_epoch = float(snapshot.get("observed_at") or snapshot.get("updated_at") or 0)
+        age_seconds = time.time() - observed_epoch
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if price <= 0 or observed_epoch <= 0 or age_seconds < 0 or age_seconds > max_age_seconds:
+        return None
+    return {
+        "price": price,
+        "observed_at": datetime.fromtimestamp(observed_epoch, timezone.utc).isoformat(),
+        "age_seconds": round(age_seconds, 3),
+        "is_stale": False,
+    }
+
+
+def _stamp_rest_quote(result: dict | None, source: str) -> dict | None:
+    """Attach retrieval metadata to REST snapshots without hiding exchange timestamps."""
+    if not isinstance(result, dict):
+        return result
+    quote = dict(result)
+    if source == "tsetmc":
+        return _refresh_tsetmc_quote(quote)
+    if not quote.get("observed_at"):
+        quote["observed_at"] = datetime.now(timezone.utc).isoformat()
+        quote["age_seconds"] = 0.0
+    quote.setdefault("is_stale", False)
+    quote.setdefault("price_type", "rest_snapshot")
+    return quote
+
+
+def _refresh_tsetmc_quote(quote: dict) -> dict:
+    """Re-evaluate TSETMC age even when the short quote cache is reused."""
+    observed_raw = quote.get("observed_at")
+    if not observed_raw or quote.get("price_type") != "last_trade":
+        quote["is_stale"] = True
+        quote["age_seconds"] = None
+        return quote
+    try:
+        observed_at = datetime.fromisoformat(str(observed_raw).replace("Z", "+00:00"))
+        if observed_at.tzinfo is None or observed_at.utcoffset() is None:
+            raise ValueError("tsetmc_trade_timestamp_timezone_missing")
+        age_seconds = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+        quote["age_seconds"] = round(age_seconds, 3)
+        quote["is_stale"] = (
+            quote.get("is_stale") is True
+            or age_seconds < -5
+            or age_seconds > 120
+        )
+    except (TypeError, ValueError, OverflowError):
+        quote["is_stale"] = True
+        quote["age_seconds"] = None
+    return quote
+
+
 # ═══════════════════════════════════════════════════════════
 # قیمت لحظه‌ای
 # ═══════════════════════════════════════════════════════════
@@ -384,6 +444,7 @@ def fetch_quote(ticker, source="nobitex"):
                         "price_type": "last_trade",
                         "observed_at": observed_at.astimezone(timezone.utc).isoformat(),
                         "age_seconds": round(age_seconds, 3),
+                        "is_stale": False,
                     }
                 logger.info(
                     "[Quote] Nobitex WS quote rejected as stale/invalid "
@@ -396,10 +457,13 @@ def fetch_quote(ticker, source="nobitex"):
     # 🔴 فاز ۱۶.۵ — WebSocket بیت‌پین
     if source == "bitpin":
         try:
-            from core.bitpin_ws import get_bitpin_price, get_bitpin_stats
+            from core.bitpin_ws import get_bitpin_price_snapshot, get_bitpin_stats
 
-            price = get_bitpin_price(ticker)
-            if price is not None and price > 0:
+            snapshot = _fresh_ws_quote(
+                get_bitpin_price_snapshot(ticker), max_age_seconds=15
+            )
+            if snapshot is not None:
+                price = snapshot["price"]
                 # قیمت از candle_update (هر ۱۰ ثانیه)
                 # change_pct از REST (چون candle_update نداره)
                 stats = get_bitpin_stats(ticker) or {}
@@ -413,6 +477,8 @@ def fetch_quote(ticker, source="nobitex"):
                     "price": price,
                     "change_pct": change_pct,
                     "source": "bitpin",
+                    "price_type": "ws_update",
+                    **snapshot,
                 }
         except Exception as e:
             logger.debug(f"[Quote] WS bitpin: {e!r}")
@@ -425,12 +491,15 @@ def fetch_quote(ticker, source="nobitex"):
             from core.tabdeal_ws import get_tabdeal_price
 
             ws_data = get_tabdeal_price(ticker)
-            if ws_data and ws_data.get("price"):
+            snapshot = _fresh_ws_quote(ws_data, max_age_seconds=6)
+            if snapshot is not None:
                 return {
                     "ticker": ticker,
-                    "price": float(ws_data["price"]),
+                    "price": snapshot["price"],
                     "change_pct": 0.0,
                     "source": "tabdeal",
+                    "price_type": "orderbook_mid",
+                    **snapshot,
                 }
         except Exception as e:
             logger.debug(f"[Quote] WS tabdeal: {e!r}")
@@ -441,22 +510,27 @@ def fetch_quote(ticker, source="nobitex"):
 
             t = fetch_tabdeal_ticker(ticker)
             if t and t.get("price"):
-                return {
+                result = _stamp_rest_quote({
                     "ticker": ticker,
                     "price": float(t["price"]),
                     "change_pct": float(t.get("change_24h", 0) or 0),
                     "source": "tabdeal",
-                }
+                }, "tabdeal")
+                quote_cache.set(f"quote:{ticker}:{source}", result, 3)
+                return result
         except Exception as e:
             logger.debug(f"[Quote] REST tabdeal: {e!r}")
 
     # 🔴 فاز ۱۶.۵ — WebSocket والکس
     if source == "wallex":
         try:
-            from core.wallex_ws import get_wallex_price, get_wallex_stats
+            from core.wallex_ws import get_wallex_price_snapshot, get_wallex_stats
 
-            price = get_wallex_price(ticker)
-            if price is not None and price > 0:
+            snapshot = _fresh_ws_quote(
+                get_wallex_price_snapshot(ticker), max_age_seconds=15
+            )
+            if snapshot is not None:
+                price = snapshot["price"]
                 stats = get_wallex_stats(ticker) or {}
                 try:
                     change_pct = float(stats.get("24h_ch", 0) or 0)
@@ -468,6 +542,8 @@ def fetch_quote(ticker, source="nobitex"):
                     "price": price,
                     "change_pct": change_pct,
                     "source": "wallex",
+                    "price_type": "ws_update",
+                    **snapshot,
                 }
         except Exception as e:
             logger.debug(f"[Quote] WS wallex: {e!r}")
@@ -475,10 +551,13 @@ def fetch_quote(ticker, source="nobitex"):
     # 🔴 فاز ۱۶.۵ — WebSocket فارکس (Biquote)
     if source == "forex":
         try:
-            from core.forex_ws import get_forex_price, get_forex_stats
+            from core.forex_ws import get_forex_price_snapshot, get_forex_stats
 
-            price = get_forex_price(ticker)
-            if price is not None and price > 0:
+            snapshot = _fresh_ws_quote(
+                get_forex_price_snapshot(ticker), max_age_seconds=30
+            )
+            if snapshot is not None:
+                price = snapshot["price"]
                 stats = get_forex_stats(ticker) or {}
                 try:
                     change_pct = float(stats.get("dayDiffPercent", 0) or 0)
@@ -490,6 +569,8 @@ def fetch_quote(ticker, source="nobitex"):
                     "price": price,
                     "change_pct": change_pct,
                     "source": "forex",
+                    "price_type": "ws_update",
+                    **snapshot,
                 }
         except Exception as e:
             logger.debug(f"[Quote] WS forex: {e!r}")
@@ -504,6 +585,7 @@ def fetch_quote(ticker, source="nobitex"):
 
             t = fetch_forex_ticker(ticker)
             if t and t.get("price"):
+                t = _stamp_rest_quote(t, "forex")
                 quote_cache.set(cache_key, t, 3)
                 return t
         except Exception as e:
@@ -513,7 +595,7 @@ def fetch_quote(ticker, source="nobitex"):
     cache_key = f"quote:{ticker}:{source}"
     cached = quote_cache.get(cache_key)
     if cached is not None:
-        return cached
+        return _refresh_tsetmc_quote(cached) if source == "tsetmc" else cached
 
     try:
         result = fetch_quote_by_source(ticker, source)
@@ -522,6 +604,7 @@ def fetch_quote(ticker, source="nobitex"):
         result = None
 
     if result:
+        result = _stamp_rest_quote(result, source)
         quote_cache.set(cache_key, result, 3 if source == "tsetmc" else 1)
     return result
 
