@@ -22,10 +22,10 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             if not db_path.is_file():
                 raise FileNotFoundError("SQLite database not found")
             raw_path = backup_dir / f".tmp_backup_{timestamp}.db"
+            raw_fd = _create_private_file(raw_path)
+            os.close(raw_fd)
             source = sqlite3.connect(str(db_path), timeout=30)
             target = sqlite3.connect(str(raw_path))
-            if os.name == "posix":
-                os.chmod(raw_path, 0o600)
             try:
                 source.backup(target)
             finally:
@@ -41,6 +41,7 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             extension = "db"
         else:
             raw_path = backup_dir / f".tmp_backup_{timestamp}.sql"
+            raw_fd = _create_private_file(raw_path)
             url = engine.url
             command = ["pg_dump", "-U", str(url.username)]
             if url.host:
@@ -51,9 +52,7 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             env = os.environ.copy()
             if url.password:
                 env["PGPASSWORD"] = str(url.password)
-            with raw_path.open("wb") as output:
-                if os.name == "posix":
-                    os.chmod(raw_path, 0o600)
+            with os.fdopen(raw_fd, "wb") as output:
                 result = subprocess.run(command, stdout=output, stderr=subprocess.PIPE,
                                         env=env, timeout=900, check=False)
             if result.returncode:
@@ -61,12 +60,14 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             extension = "sql"
 
         archive_path = backup_dir / f"Trademun_Backup_{timestamp}.{extension}.gz"
-        with raw_path.open("rb") as source, gzip.open(archive_path, "wb") as target:
-            shutil.copyfileobj(source, target)
+        archive_fd = _create_private_file(archive_path)
+        with os.fdopen(archive_fd, "wb") as archive_file:
+            with raw_path.open("rb") as source, gzip.GzipFile(
+                fileobj=archive_file, mode="wb"
+            ) as target:
+                shutil.copyfileobj(source, target)
         if not archive_path.is_file() or archive_path.stat().st_size <= 0:
             raise RuntimeError("Backup archive is empty")
-        if os.name == "posix":
-            os.chmod(archive_path, 0o600)
         with gzip.open(archive_path, "rb") as verification_stream:
             while verification_stream.read(1024 * 1024):
                 pass
@@ -78,3 +79,44 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
     finally:
         if raw_path and raw_path.exists():
             raw_path.unlink(missing_ok=True)
+
+
+# Only these historical/current archive formats are accepted by admin endpoints.
+_BACKUP_FILENAME_RE = __import__("re").compile(
+    r"^Trademun_Backup_(?:[0-9]{8}_[0-9]{6}|pre_dedup_[0-9]{8}_[0-9]{6})\\.(?:sql|db)\\.gz$"
+)
+
+
+def is_valid_backup_filename(name):
+    """Return True only for a plain filename matching a supported backup format."""
+    return (
+        isinstance(name, str)
+        and len(name) <= 96
+        and _BACKUP_FILENAME_RE.fullmatch(name) is not None
+        and Path(name).name == name
+        and "/" not in name
+        and "\\\\" not in name
+    )
+
+
+def resolve_backup_file(backup_dir, name):
+    """Resolve an existing regular backup file without following symlinks."""
+    if not is_valid_backup_filename(name):
+        raise ValueError("invalid backup filename")
+    backup_dir = Path(backup_dir).resolve(strict=True)
+    candidate = Path(backup_dir) / name
+    if candidate.is_symlink():
+        raise ValueError("backup symlinks are not allowed")
+    resolved = candidate.resolve(strict=True)
+    if resolved.parent != backup_dir or not resolved.is_file():
+        raise ValueError("backup path is outside the backup directory")
+    return resolved
+
+
+def _create_private_file(path):
+    """Create a new file with private permissions from its first filesystem entry."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(str(path), flags, 0o600)
+    return fd
