@@ -14,6 +14,7 @@ WebSocket بیت‌پین (Centrifugo) — نسخه ۱.۰
 
 import asyncio
 import logging
+import time
 from typing import Optional
 
 from core.centrifuge_state import get_centrifuge_state
@@ -40,6 +41,7 @@ BITPIN_WS_URL = "wss://centrifugo.bitpin.ir/connection/websocket"
 # کش‌های سراسری
 _bitpin_prices: dict[str, float] = {}
 _bitpin_market_stats: dict[str, dict] = {}
+_bitpin_price_observed_at: dict[str, float] = {}
 
 # 🔴 نمادها (فرمت بیت‌پین: BTC_IRT، BTC_USDT)
 # این‌ها رو از core.bitpin_fetcher.map_symbol_to_bitpin می‌گیریم
@@ -110,6 +112,7 @@ def _process_publication(channel: str, data: dict) -> None:
                 return
 
             _bitpin_prices[ticker_std] = price
+            _bitpin_price_observed_at[ticker_std] = time.time()
             logger.debug(f"[BitpinWS] {ticker_std} = {price:,.2f} (candle)")
             return
 
@@ -133,6 +136,7 @@ def _process_publication(channel: str, data: dict) -> None:
                 return
 
             _bitpin_prices[ticker_std] = price
+            _bitpin_price_observed_at[ticker_std] = time.time()
             _bitpin_market_stats[ticker_std] = data
             logger.debug(f"[BitpinWS] {ticker_std} = {price:,.2f} (market)")
             return
@@ -162,6 +166,7 @@ def _process_publication(channel: str, data: dict) -> None:
                 return
 
             _bitpin_prices[ticker_std] = price
+            _bitpin_price_observed_at[ticker_std] = time.time()
             logger.debug(f"[BitpinWS] {ticker_std} = {price:,.2f} (match)")
             return
 
@@ -241,6 +246,15 @@ def start_bitpin_ws():
     task = asyncio.create_task(_listen_bitpin())
     logger.info("[BitpinWS] started")
     return task
+
+
+def get_bitpin_price_snapshot(ticker: str) -> Optional[dict]:
+    key = ticker.upper()
+    price = _bitpin_prices.get(key)
+    observed_at = _bitpin_price_observed_at.get(key)
+    if price is None or observed_at is None:
+        return None
+    return {"price": price, "observed_at": observed_at}
 
 
 def get_bitpin_price(ticker: str) -> Optional[float]:
