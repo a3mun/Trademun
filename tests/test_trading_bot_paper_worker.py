@@ -161,6 +161,66 @@ def test_quote_worker_rotates_sessions_without_touching_database_every_cycle(
     assert second.updated_at == datetime(2026, 12, 10, 0, 1, tzinfo=timezone.utc)
 
 
+def test_quote_worker_keeps_symbols_for_sessions_outside_current_batch(paper_worker_db, monkeypatch):
+    """Rotating the processed session batch must not unsubscribe other users' positions."""
+    from services import trading_bot_paper_worker as worker
+
+    first_session, _ = _seed_open_position(paper_worker_db)
+    second_user = User(id=802, phone="09120000802", is_active=True)
+    paper_worker_db.add(second_user)
+    paper_worker_db.commit()
+    second_session = create_paper_session(
+        paper_worker_db,
+        user_id=802,
+        initial_equity="1000",
+        config={"mode": "paper", "execution_authorized": False, "paper_execution_costs": {
+            "fee_rate": "0.001",
+            "exit_slippage_rate": "0.001",
+            "renewal_fee_per_candle": "0",
+            "cost_source": "user_estimate",
+            "user_confirmed": True,
+        }},
+    )
+    position, entry_fill = open_paper_position(
+        side="long", entry_price="100", quantity="1", stop_loss="90",
+        take_profits=[("110", "0.5"), ("120", "0.5")], fee_rate="0.001",
+    )
+    initial = update_paper_position(
+        position, candle_high="101", candle_low="99", mark_price="100", fee_rate="0.001",
+    )
+    persist_paper_update(
+        paper_worker_db, user_id=802, session_id=second_session.id, symbol="ETHUSDT",
+        timeframe="5m", position=position, update=initial, entry_fill=entry_fill,
+        event_key="seed-eth-position",
+        candle_timestamp=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+        cost_profile_snapshot={
+            "version": 1, "fee_rate": "0.001", "exit_slippage_rate": "0.001",
+            "captured_at": "2026-12-11T10:00:00+00:00", "source": "confirmed_session_settings",
+        },
+    )
+
+    monkeypatch.setattr(worker, "_quote_worker_session_cursor", 0)
+    requested_symbols = []
+    monkeypatch.setattr(
+        "core.nobitex_ws.set_nobitex_ws_symbols",
+        lambda symbols: requested_symbols.extend(symbols) or len(set(symbols)),
+    )
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda *args, **kwargs: None,
+    )
+
+    stats = process_nobitex_quote_exits(
+        paper_worker_db,
+        now=datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc),
+        max_sessions=1,
+    )
+
+    assert stats["sessions_seen"] == 1
+    assert set(requested_symbols) == {"BTCUSDT", "ETHUSDT"}
+    assert first_session.id != second_session.id
+
+
 def test_worker_continues_to_later_positions_after_one_position_loader_fails(paper_worker_db):
     paper, first_position_id = _seed_open_position(paper_worker_db)
     eth_position, eth_entry_fill = open_paper_position(
