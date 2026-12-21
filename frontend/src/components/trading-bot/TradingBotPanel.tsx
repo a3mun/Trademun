@@ -296,6 +296,7 @@ type PaperReport = {
   max_drawdown_usdt: string | null;
   max_drawdown_pct: string | null;
   drawdown_available: boolean;
+  period_return_available: boolean;
   period_start_equity: string | null;
   period_boundary_complete: boolean;
   period_boundary_trade_count: number;
@@ -2518,7 +2519,7 @@ export function TradingBotPanel() {
   const dashboardTotalPnlPercent = paperSession && dashboardTotalPnl !== null && Number(paperSession.initial_equity) > 0
     ? (dashboardTotalPnl / Number(paperSession.initial_equity)) * 100
     : null;
-  const reportReturnPct = paperReport?.drawdown_available === true
+  const reportReturnPct = paperReport?.period_return_available === true
     && paperReport.period_start_equity != null
     && Number(paperReport.period_start_equity) > 0
     ? (Number(paperReport.net_closed_pnl) / Number(paperReport.period_start_equity)) * 100
@@ -4545,7 +4546,8 @@ export function TradingBotPanel() {
                     {[
                       { label: "معاملات بسته‌شده", value: String(paperReport.closed_trades), tone: "text-white", note: paperReport.auditable_closed_trades + " قابل بررسی" },
                       { label: "نرخ برد", value: paperReport.win_rate_pct === null ? "—" : displayAmount(paperReport.win_rate_pct, 2) + "٪", tone: paperReport.win_rate_pct === null ? "text-slate-400" : "text-emerald-300", note: "از معاملات قابل بررسی" },
-                      { label: "سود/زیان پس از کارمزد اجرا", value: paperReport.auditable_closed_trades === 0 ? "—" : displayPnl(paperReport.net_closed_pnl, 2) + " USDT", tone: paperReport.auditable_closed_trades === 0 ? "text-slate-400" : pnlToneClass(paperReport.net_closed_pnl), note: paperReport.auditable_closed_trades === 0 ? "هنوز معامله بسته‌شده قابل بررسی ندارید" : reportReturnPct === null ? "بازده دوره قابل اتکا نیست" : displayPnl(String(reportReturnPct), 2) + "٪ بازده معاملات بسته" },
+                      { label: "سود/زیان پس از کارمزد اجرا", value: paperReport.auditable_closed_trades === 0 ? "—" : displayPnl(paperReport.net_closed_pnl, 2) + " USDT", tone: paperReport.auditable_closed_trades === 0 ? "text-slate-400" : pnlToneClass(paperReport.net_closed_pnl), note: paperReport.auditable_closed_trades === 0 ? "هنوز معامله بسته‌شده قابل بررسی ندارید" : "نتیجه کامل چرخه معاملات بسته‌شده در بازه" },
+                      { label: "بازده معاملات بسته در ۳۰ روز", value: reportReturnPct === null ? "—" : displayPnl(String(reportReturnPct), 2) + "٪", tone: reportReturnPct === null ? "text-slate-400" : pnlToneClass(String(reportReturnPct)), note: reportReturnPct !== null ? "سود خالص معاملات بسته نسبت به سرمایه ابتدای بازه" : paperReport.auditable_closed_trades === 0 ? "پس از ثبت معامله بسته قابل بررسی" : paperReport.period_boundary_trade_count > 0 ? "معامله‌ای از قبل باز بوده؛ مبنای ابتدای بازه مشخص نیست" : "سرمایه ابتدای بازه یا دامنه هزینه‌ها قابل تأیید نیست" },
                       { label: "میانگین خالص هر معامله", value: paperReport.expectancy_per_closed_trade === null ? "—" : displayPnl(paperReport.expectancy_per_closed_trade, 3) + " USDT", tone: paperReport.expectancy_per_closed_trade === null ? "text-slate-400" : pnlToneClass(paperReport.expectancy_per_closed_trade), note: "میانگین سود یا زیان معاملات بسته" },
                       { label: "ضریب سودآوری", value: paperReport.profit_factor === null ? "—" : displayAmount(paperReport.profit_factor, 2), tone: "text-white", note: "سود ناخالص ÷ زیان ناخالص" },
                       { label: "بیشترین افت بر اساس معاملات بسته‌شده", value: paperReport.drawdown_available && paperReport.max_drawdown_pct !== null ? displayAmount(paperReport.max_drawdown_pct, 2) + "٪" : "—", tone: "text-white", note: paperReport.drawdown_available && paperReport.max_drawdown_usdt !== null ? displayAmount(paperReport.max_drawdown_usdt, 2) + " USDT" : paperReport.period_boundary_trade_count > 0 ? "معامله‌ای از قبلِ شروع بازه عبور کرده؛ مبنای دوره نامشخص است" : "داده کافی نیست" },
