@@ -249,6 +249,7 @@ def _refresh_live_fields(
     df,
     live_quote: Optional[dict] = None,
     live_quote_checked: bool = False,
+    include_extras: bool = True,
 ) -> dict:
     try:
         if df is None or df.empty:
@@ -285,43 +286,43 @@ def _refresh_live_fields(
     except Exception as e:
         logger.warning(f"[Analyzer] _refresh: {e!r}")
 
-    try:
-        from core.contracts import get_fee_rate as _gfr
+    if include_extras:
+        try:
+            from core.contracts import get_fee_rate as _gfr
 
-        _fee = cached.get("fee_pct")
-        if _fee is None:
-            _mt = cached.get("market_type", "spot")
-            _fee = (
-                _gfr(
-                    cached.get("source_used") or cached.get("source") or "nobitex",
-                    market_type=_mt,
-                    ticker=cached.get("ticker", ""),
+            _fee = cached.get("fee_pct")
+            if _fee is None:
+                _mt = cached.get("market_type", "spot")
+                _fee = (
+                    _gfr(
+                        cached.get("source_used") or cached.get("source") or "nobitex",
+                        market_type=_mt,
+                        ticker=cached.get("ticker", ""),
+                    )
+                    * 100
                 )
-                * 100
+            out["fundamental_lines"] = _build_fundamental_context(
+                df=df,
+                r_main=cached,
+                ticker=cached.get("ticker", ""),
+                is_iranian=_is_iranian(cached.get("ticker", "")),
+                unit="تومان",
+                fee_pct=_fee,
             )
-        out["fundamental_lines"] = _build_fundamental_context(
-            df=df,
-            r_main=cached,
-            ticker=cached.get("ticker", ""),
-            is_iranian=_is_iranian(cached.get("ticker", "")),
-            unit="تومان",
-            fee_pct=_fee,
-        )
-    except Exception as e:
-        logger.warning(f"[Analyzer] _refresh fundamental: {e!r}")
+        except Exception as e:
+            logger.warning("[Analyzer] _refresh fundamental: %s", type(e).__name__)
 
-    try:
-        out["ai_export"] = _build_ai_export(
-            ticker=cached.get("ticker", ""),
-            name=cached.get("name", ""),
-            tf_name=cached.get("timeframe", "۵ دقیقه"),
-            analysis=out,
-            tfs_data=None,
-            df=df,
-        )
-    except Exception as e:
-        logger.warning(f"[Analyzer] _refresh ai_export: {e!r}")
-
+        try:
+            out["ai_export"] = _build_ai_export(
+                ticker=cached.get("ticker", ""),
+                name=cached.get("name", ""),
+                tf_name=cached.get("timeframe", "۵ دقیقه"),
+                analysis=out,
+                tfs_data=None,
+                df=df,
+            )
+        except Exception as e:
+            logger.warning("[Analyzer] _refresh ai_export: %s", type(e).__name__)
     return out
 
 
@@ -526,7 +527,7 @@ def _analyze_impl(
     fingerprint = _make_versioned_fingerprint(df, tf_name) if use_cache else ""
     cache_key = _make_cache_key(
         ticker, source, tf_name, market_type, risk_profile, strategy
-    )
+    ) + f":extras:{int(bool(include_extras))}"
     fp_key = f"{cache_key}:fp"
 
     if use_cache:
@@ -548,6 +549,7 @@ def _analyze_impl(
                 df,
                 live_quote=live_quote,
                 live_quote_checked=live_quote_checked,
+                include_extras=include_extras,
             )
             out["source_used"] = data_source
             out["is_fallback"] = data_source != source
@@ -784,8 +786,7 @@ def _analyze_impl(
 
     if use_cache:
         ttl = get_ttl(tf_name)
-        if include_extras:
-            analysis_cache.set(cache_key, guarded, ttl)
+        analysis_cache.set(cache_key, guarded, ttl)
         analysis_cache.set(fp_key, fingerprint, ttl)
 
     return guarded
@@ -836,7 +837,7 @@ from threading import Lock as _Lock
 # 🔴 فاز ۱۴.۹.۵ — cache سراسری برای /analyze/multi (TTL=60s)
 _multi_cache: dict = {}
 _multi_cache_lock = _Lock()
-_MULTI_CACHE_TTL = 60  # seconds
+_MULTI_CACHE_TTL = 10  # short-lived response deduplication only
 
 
 def _make_multi_cache_key(
@@ -856,7 +857,7 @@ def _make_multi_cache_key(
         else ",".join(sorted({str(tf).strip() for tf in tf_list if str(tf).strip()}))
     )
     return (
-        f"{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
+        f"analyzer={ANALYZER_VERSION}|{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
         f"{str(market_type).strip().lower()}|{str(risk_profile).strip().lower()}|"
         f"{str(strategy).strip().lower()}|tf={timeframe_key}"
     )
