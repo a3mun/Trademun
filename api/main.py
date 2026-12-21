@@ -49,6 +49,8 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+_startup_logger = logging.getLogger("trademun.startup")
+_startup_logger.setLevel(logging.INFO)
 
 from api.request_metrics import should_persist_last_seen as _should_persist_last_seen
 
@@ -65,11 +67,11 @@ async def lifespan(app: FastAPI):
     logger.info(f"🚀 {settings.APP_NAME} v{settings.APP_VERSION} در حال شروع...")
     init_started = _time.perf_counter()
     init_db()
-    logger.info("[Startup] init_db completed in %.1fms", (_time.perf_counter() - init_started) * 1000)
+    _startup_logger.info("[Startup] init_db completed in %.1fms", (_time.perf_counter() - init_started) * 1000)
     migration_started = _time.perf_counter()
     migrate_db()
-    logger.info("[Startup] migrate_db completed in %.1fms", (_time.perf_counter() - migration_started) * 1000)
-    logger.info("[Startup] database ready; elapsed_ms=%.1f", (_time.perf_counter() - startup_started) * 1000)
+    _startup_logger.info("[Startup] migrate_db completed in %.1fms", (_time.perf_counter() - migration_started) * 1000)
+    _startup_logger.info("[Startup] database ready; elapsed_ms=%.1f", (_time.perf_counter() - startup_started) * 1000)
 
     # 🔴 فاز ۱۶.۳ — pre-warm cache به صورت async (جلوگیری از بلاک شدن startup)
     import asyncio
@@ -82,7 +84,7 @@ async def lifespan(app: FastAPI):
             loop = asyncio.get_event_loop()
             prewarm_started = _time.perf_counter()
             await loop.run_in_executor(None, prewarm_cache)
-            logger.info(
+            _startup_logger.info(
                 "[Prewarm] cache warmed in %.1fms",
                 (_time.perf_counter() - prewarm_started) * 1000,
             )
