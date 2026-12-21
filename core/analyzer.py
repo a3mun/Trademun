@@ -1,8 +1,8 @@
 """
 core/analyzer.py
-موتور تحلیل تکنیکال — نسخه ۱۲.۲.۳ (اصلاح داده کهنه و پیش‌فرض اندیکاتورها)
+موتور تحلیل تکنیکال — نسخه ۱۲.۲.۴ (اصلاح داده کهنه، پیش‌فرض اندیکاتورها و سناریوها)
 ============================================================
-🔴 تغییرات نسخه ۱۲.۲.۳:
+🔴 تغییرات نسخه ۱۲.۲.۴:
   ۱. رفع باگ min_conf: حذف max(strategy_min_conf, profile_min_conf)
   ۲. _compute_confidence با پارامتر strategy (agreement پویا)
   ۳. تعریف strategy_cfg در ابتدای analyze_symbol (رفع خطای Pylance)
@@ -28,7 +28,7 @@ from .suggested_entry import compute_suggested_entry
 
 logger = logging.getLogger(__name__)
 
-ANALYZER_VERSION = "12.2.3"
+ANALYZER_VERSION = "12.2.4"
 
 from .contracts import (
     Signal as SigEnum,
