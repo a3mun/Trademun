@@ -27,7 +27,7 @@ def paper_worker_db():
     engine.dispose()
 
 
-def _seed_open_position(db, *, quantity="1"):
+def _seed_open_position(db, *, quantity="1", side="long"):
     paper = create_paper_session(
         db, user_id=801, initial_equity="1000",
         config={"mode": "paper", "execution_authorized": False, "paper_execution_costs": {
@@ -38,9 +38,12 @@ def _seed_open_position(db, *, quantity="1"):
             "user_confirmed": True,
         }},
     )
+    is_long = side == "long"
     position, entry_fill = open_paper_position(
-        side="long", entry_price="100", quantity=quantity, stop_loss="90",
-        take_profits=[("110", "0.5"), ("120", "0.5")],
+        side=side, entry_price="100", quantity=quantity,
+        stop_loss="90" if is_long else "110",
+        take_profits=[("110", "0.5"), ("120", "0.5")] if is_long
+        else [("90", "0.5"), ("80", "0.5")],
         fee_rate="0.001",
     )
     initial = update_paper_position(
@@ -1278,6 +1281,74 @@ def test_quote_worker_triggers_and_retries_partial_stop_from_fresh_book_with_sta
         _quote_payload(
             bids=[{"price": "89", "quantity": "0.6"}],
             asks=[{"price": "90", "quantity": "2"}],
+            trade_price="100",
+            book_at=second_now - timedelta(milliseconds=200),
+            trade_at=second_now - timedelta(seconds=30),
+        ),
+    ]
+    for payload in snapshots:
+        payload["trade_is_fresh"] = False
+        payload["trade_stale_reason"] = "trade_too_old"
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: snapshots.pop(0),
+    )
+
+    first = process_nobitex_quote_exits(paper_worker_db, now=first_now)
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    state = json.loads(row.state_json)
+    assert first["stale_trades"] == 1
+    assert first["fills"] == 1
+    assert row.status == "open"
+    assert state["stop_triggered"] is True
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.6")
+
+    second = process_nobitex_quote_exits(paper_worker_db, now=second_now)
+    paper_worker_db.refresh(row)
+    state = json.loads(row.state_json)
+    stop_fills = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+            TradingBotPaperFill.reason == "stop_loss",
+        )
+    ).all()
+    errors = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.position_id == position_id,
+            TradingBotPaperEvent.event_type == "worker_error",
+        )
+    ).all()
+
+    assert second["stale_trades"] == 1
+    assert second["fills"] == 1
+    assert second["closed_positions"] == 1
+    assert [Decimal(fill.quantity) for fill in stop_fills] == [
+        Decimal("0.4"), Decimal("0.6")
+    ]
+    assert row.status == "closed"
+    assert Decimal(state["remaining_quantity"]) == Decimal("0")
+    assert not errors
+
+
+
+def test_quote_worker_triggers_and_retries_short_partial_stop_from_fresh_book_with_stale_trade(
+    paper_worker_db, monkeypatch,
+):
+    import json
+    _, position_id = _seed_open_position(paper_worker_db, side="short")
+    first_now = datetime(2026, 12, 21, 12, 0, 5, tzinfo=timezone.utc)
+    second_now = first_now + timedelta(seconds=2)
+    snapshots = [
+        _quote_payload(
+            bids=[{"price": "109", "quantity": "2"}],
+            asks=[{"price": "110", "quantity": "0.4"}],
+            trade_price="100",
+            book_at=first_now - timedelta(milliseconds=200),
+            trade_at=first_now - timedelta(seconds=30),
+        ),
+        _quote_payload(
+            bids=[{"price": "109", "quantity": "2"}],
+            asks=[{"price": "110", "quantity": "0.6"}],
             trade_price="100",
             book_at=second_now - timedelta(milliseconds=200),
             trade_at=second_now - timedelta(seconds=30),
