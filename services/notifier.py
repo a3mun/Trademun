@@ -525,7 +525,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         if name and name.strip() != ticker.strip():
             header_line += f"\n{name}"
         direction_line = f" {direction_icon}{direction_fa} ({direction_en})"
-        conf_line = f"{conf_icon} {conf_fa} ({confidence}%)"
+        conf_line = f"{conf_icon} {conf_fa} ({confidence}/100)"
         strategy_line = f"{strategy_icon} {strategy_fa} | {market_fa} | {risk_fa}"
 
     # ═══ ساخت نهایی ═══
