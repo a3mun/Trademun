@@ -1,0 +1,60 @@
+# Production Readiness Checklist
+
+Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do not merge to `main` or modify the production host until explicitly approved.
+
+## Application and resource pressure
+
+- [x] Throttle authenticated-user `last_seen_at` writes to at most once per user per 60 seconds per API process; keep the database timestamp predicate as a cross-process guard.
+- [x] Bound the in-memory last-seen throttle cache to 10,000 entries.
+- [x] Bound in-memory rate-limit buckets to 10,000 keys so arbitrary client IPs cannot grow the dictionary without limit.
+- [x] Reduce `/analyze/multi` rate limit from 500 to 30 requests/minute per client IP.
+- [x] Add a 12 requests/minute limit to `/analyze/multi-stream`.
+- [x] Bound aggregate multi-stream analysis concurrency to 6 tasks per API process and cancel queued timeframe tasks when the client disconnects.
+- [x] Bound PostgreSQL SQLAlchemy pools per process: pool size 5, overflow 5, 10-second checkout timeout, 30-minute recycle, pre-ping enabled.
+- [x] Default API `DEBUG` to false; a weak/default JWT secret now fails startup unless explicitly running with debug enabled.
+- [ ] Compare API/Scheduler RSS, CPU, thread count, request latency, and event-loop lag over a sustained observation window. A single CPU/RAM sample is not proof of a leak.
+- [ ] Verify production `.env` explicitly sets a strong JWT secret, `DEBUG=false`, and the expected worker flags without displaying secret values.
+
+## Trading workers and market data
+
+- [x] QuoteWorker rotates session batches without updating `updated_at` on every 2-second cycle.
+- [x] QuoteWorker's WebSocket subscription universe now includes open positions across all active Nobitex sessions, not just the current 20-session processing batch.
+- [x] CandleWorker records a throttled `worker_skip` event with symbol, timeframe, candle watermark, and `no_new_closed_candles_after_watermark` reason when no new closed candle is available.
+- [x] Fresh executable order-book data can trigger stop/target processing independently of a stale last-trade stream.
+- [x] Centrifuge reconnect handling uses SDK `state` values and recreates the client only after terminal `disconnected`; transient `connecting` is left to the SDK.
+- [ ] Observe live quote age, book age, stale-trade reasons, reconnect count, subscribe/unsubscribe churn, and symbol-universe overflow on the host.
+- [ ] Confirm CandleWorker watermark progress and distinguish normal no-new-candle skips from data gaps or stale candles.
+- [ ] Confirm active symbol count remains within the 200-symbol dynamic WebSocket subscription cap. If it exceeds the cap, design a fair bounded rotation before increasing the limit.
+
+## Request cancellation and analysis
+
+- [x] Add explicit multi-stream rate limiting, aggregate concurrency control, and cleanup of queued tasks after client disconnect.
+- [ ] Correlate `context canceled` with client disconnects, reverse-proxy timeouts, request duration, and server exceptions before classifying them as overload.
+- [ ] Load-test concurrent `/analyze`, `/analyze/multi`, and `/analyze/multi-stream` requests against the production-sized environment.
+
+## Host and edge security
+
+- [x] API and frontend container ports remain bound to host loopback; PostgreSQL has no published host port in Compose.
+- [x] Caddy access logs rotate at 10 MiB, retain 5 files, and expire after 7 days.
+- [x] Caddy container stdout/stderr logs are capped at 10 MiB × 3 files.
+- [ ] On the host, verify SSH key-based access, disable password login only after testing a second session, restrict root login, and validate `sshd -t` before reload.
+- [ ] Verify host firewall allows only required SSH, HTTP, and HTTPS access; do not lock out the active management session.
+- [ ] Install/configure Fail2ban (or equivalent) for SSH and review bans/alerts.
+- [ ] Test direct-IP HTTP/HTTPS behavior and unknown Host headers; verify Caddy is the only public application ingress and API/PostgreSQL remain inaccessible externally.
+- [ ] Review Caddy access logs for scan patterns and confirm suspicious requests did not reach application handlers. A 308 response alone does not prove or disprove compromise.
+
+## Database, backups, and operations
+
+- [x] PostgreSQL is configured with `max_connections=50`; API and Scheduler pools are bounded to at most 10 connections each.
+- [x] Docker log rotation is configured for PostgreSQL, API, Scheduler, frontend, and Caddy.
+- [x] Automated daily compressed backups and 60-day retention are implemented.
+- [ ] Inspect active PostgreSQL connections, lock waits, long-running queries, and connection-pool checkout timeouts during peak load.
+- [ ] Verify backup file freshness, size, permissions, and available disk space.
+- [ ] Perform a restore test into an isolated database and verify application-level integrity before relying on backups.
+- [ ] Review container restart/OOM history, filesystem usage, and scheduler heartbeat after a sustained run.
+
+## Deployment gate
+
+- [ ] Relevant GitHub Actions must pass on the final feature-branch commit.
+- [ ] Review all changes and confirm no credentials, withdrawals, wallet transfers, or live-order execution paths were introduced.
+- [ ] Do not deploy or merge to `main` until local/demo behavior and host-only checks are explicitly approved.
