@@ -399,6 +399,7 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
     timeout_wins = sum(1 for r in rows if r.expired and r.expired_bias == "win")
     timeout_losses = sum(1 for r in rows if r.expired and r.expired_bias == "loss")
     timeout_flats = sum(1 for r in rows if r.expired and r.expired_bias == "flat")
+    timeout_unknown = sum(1 for r in rows if r.expired and r.expired_bias == "unknown")
 
     tp_full = sum(
         1 for r in rows
@@ -415,7 +416,7 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
         if not r.expired and (r.exit_reason == "sl_hit" or r.result == "loss")
     )
 
-    closed_real = total  # همه سیگنال‌های بسته شده
+    closed_real = total - timeout_unknown  # خروج‌های بدون داده از مخرج حذف می‌شوند
 
     # متریک‌های نهایی:
     # - win_rate: نرخ رسیدن به TP کامل یا TP1 (برد واقعی)
@@ -432,7 +433,7 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
 
     trend_correct, trend_wrong = 0, 0
     for r in rows:
-        if r.expired and r.expired_bias == "flat":
+        if r.expired and r.expired_bias in {"flat", "unknown"}:
             continue
         if not r.trend_predicted_at_entry or r.trend_predicted_at_entry == "flat":
             continue
@@ -457,6 +458,7 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
         "timeout_wins": timeout_wins,
         "timeout_losses": timeout_losses,
         "timeout_flats": timeout_flats,
+        "unknown": timeout_unknown,
         "closed_real": closed_real,
         "win_rate": round(win_rate, 2),
         "loss_rate": round(loss_rate, 2),
@@ -660,7 +662,7 @@ def get_site_stats(
     timeout_flats = sum(1 for r in rows if r.expired and r.expired_bias == "flat")
     # جهت/موفقیت باید بر تمام خروج‌های بسته سنجیده شود؛
     # حذف timeout خنثی از مخرج، درصد را به‌صورت مصنوعی بالا می‌برد.
-    directional_denominator = len(rows)
+    directional_denominator = core["closed_real"]
     tp1_rate = (
         (tp_any_hits / directional_denominator * 100)
         if directional_denominator
@@ -681,9 +683,13 @@ def get_site_stats(
                 "timeout_win": 0,
                 "timeout_loss": 0,
                 "flat": 0,
+                "unknown": 0,
                 "total": 0,
             },
         )
+        if r.expired and r.expired_bias == "unknown":
+            item["unknown"] += 1
+            continue
         item["total"] += 1
         if r.exit_reason == "tp_hit" or (r.tp_hit_level or 0) >= 3:
             item["tp_full"] += 1
@@ -705,6 +711,8 @@ def get_site_stats(
 
     def summarize(subset: list[SignalLog]) -> dict:
         n = len(subset)
+        unknown = sum(1 for r in subset if r.expired and r.expired_bias == "unknown")
+        evaluated = n - unknown
         tp = sum(
             1
             for r in subset
@@ -716,10 +724,11 @@ def get_site_stats(
         tw = sum(1 for r in subset if r.expired and r.expired_bias == "win")
         tl = sum(1 for r in subset if r.expired and r.expired_bias == "loss")
         flat = sum(1 for r in subset if r.expired and r.expired_bias == "flat")
-        # همه خروج‌های بسته در مخرج هستند؛ timeout خنثی هم نتیجه محسوب می‌شود.
-        den = n
+        # Unknown outcomes are reported separately and excluded from accuracy.
+        den = evaluated
         return {
-            "total": n,
+            "total": evaluated,
+            "unknown": unknown,
             "tp1_hits": tp,
             "sl_hits": sl,
             "timeout_wins": tw,
@@ -754,7 +763,11 @@ def get_site_stats(
 
     # Preserve legacy manual values, but never apply them to a filtered or time-scoped sample.
     use_legacy_override = (
-        time_filter == "all" and not tf and not risk_profile and not confidence_bucket
+        time_filter == "all"
+        and not tf
+        and not risk_profile
+        and not confidence_bucket
+        and timeout_unknown == 0
     )
 
     # رکوردهای قدیمی SiteStatsOverride با مقدار پیش‌فرض صفر ممکن است صرفاً
@@ -826,6 +839,8 @@ def get_site_stats(
         "timeout_wins": timeout_wins,
         "timeout_losses": timeout_losses,
         "timeout_flats": timeout_flats,
+        "unknown": timeout_unknown,
+        "evaluated_total_signals": core["closed_real"],
         "tp1_rate": round(tp1_rate, 2),
         "real_win_rate": round(core["win_rate"], 2),
         "real_loss_rate": round(core["loss_rate"], 2),
