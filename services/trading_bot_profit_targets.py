@@ -118,7 +118,10 @@ def weighted_net_rr(
             )
             gross_reward = (target_fill - entry_fill) * sign
             exit_fee = target_fill * fee
-            weighted_reward += fraction * (gross_reward - entry_fee - exit_fee)
+            net_reward = gross_reward - entry_fee - exit_fee
+            if net_reward <= 0:
+                return None
+            weighted_reward += fraction * net_reward
         return weighted_reward / risk_cost
     except (InvalidOperation, TypeError, ValueError, ZeroDivisionError):
         return None

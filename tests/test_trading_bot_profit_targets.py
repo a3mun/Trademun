@@ -53,8 +53,7 @@ def test_weighted_net_rr_rejects_ladder_when_costs_exceed_weighted_reward():
         entry_slippage_rate="0",
         exit_slippage_rate="0.001",
     )
-    assert result is not None
-    assert result <= 0
+    assert result is None
 
 
 def test_weighted_net_rr_handles_short_positions_symmetrically():
