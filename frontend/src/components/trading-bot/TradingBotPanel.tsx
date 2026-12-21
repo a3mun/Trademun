@@ -3815,7 +3815,7 @@ export function TradingBotPanel() {
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3 sm:p-4">
                       <div className="flex items-center justify-between gap-3">
-                        <div><p className="text-xs font-bold text-white">اهرم موقعیت</p><p className="mt-1 text-[10px] text-slate-500">اهرم بیشتر، وجه تضمین موردنیاز را کم می‌کند؛ ریسک قیمتی را حذف نمی‌کند.</p></div>
+                        <div><p className="text-xs font-bold text-white">اهرم ثابت موقعیت</p><p className="mt-1 text-[10px] leading-5 text-slate-500">در ورودهای دمو از همین اهرم استفاده می‌شود؛ محدودیت نماد و حساب همچنان بررسی می‌شود.</p></div>
                         <strong className="font-mono text-xl text-[#e2c17e]" dir="ltr">{paperRiskDraft.max_leverage}x</strong>
                       </div>
                       <input aria-label="اهرم مجاز" type="range" min={paperRiskDraft.risk_profile === "conservative" ? 1 : paperRiskDraft.risk_profile === "aggressive" ? 3 : 6} max={paperRiskDraft.risk_profile === "conservative" ? 3 : paperRiskDraft.risk_profile === "aggressive" ? 5.5 : 10} step="0.5" value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-4 h-2 w-full cursor-pointer accent-[#d6ad60]" />
