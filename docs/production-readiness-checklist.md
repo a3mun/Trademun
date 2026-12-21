@@ -20,6 +20,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 
 - [x] QuoteWorker rotates session batches without updating `updated_at` on every 2-second cycle.
 - [x] QuoteWorker's WebSocket subscription universe now includes open positions across all active Nobitex sessions, not just the current 20-session processing batch.
+- [x] QuoteWorker cycle metrics now report active symbols, subscribed symbols, and overflow beyond the 200-symbol dynamic subscription cap.
 - [x] CandleWorker records a throttled `worker_skip` event with symbol, timeframe, candle watermark, and `no_new_closed_candles_after_watermark` reason when no new closed candle is available.
 - [x] Fresh executable order-book data can trigger stop/target processing independently of a stale last-trade stream.
 - [x] Centrifuge reconnect handling uses SDK `state` values and recreates the client only after terminal `disconnected`; transient `connecting` is left to the SDK.
@@ -38,6 +39,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [x] API and frontend container ports remain bound to host loopback; PostgreSQL has no published host port in Compose.
 - [x] Caddy access logs rotate at 10 MiB, retain 5 files, and expire after 7 days.
 - [x] Caddy container stdout/stderr logs are capped at 10 MiB × 3 files.
+- [x] Add `scripts/read_only_host_security_audit.sh` to inspect SSH, Fail2ban, firewall, listening sockets, published ports, and container restart/OOM state without modifying the host.
 - [ ] On the host, verify SSH key-based access, disable password login only after testing a second session, restrict root login, and validate `sshd -t` before reload.
 - [ ] Verify host firewall allows only required SSH, HTTP, and HTTPS access; do not lock out the active management session.
 - [ ] Install/configure Fail2ban (or equivalent) for SSH and review bans/alerts.
