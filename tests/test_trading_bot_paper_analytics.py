@@ -436,3 +436,40 @@ def test_report_exposes_auditable_average_win_loss_and_trade_breakdowns():
     assert report["breakdown_by_timeframe"]["۵ دقیقه"]["trades"] == 2
     assert report["breakdown_by_direction"]["short"]["losses"] == 1
     assert report["breakdown_by_exit_reason"]["stop_loss"]["net_pnl_usdt"] == "-4"
+
+
+def test_report_keeps_period_return_when_open_fill_coverage_is_incomplete():
+    period_start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    period_end = period_start + timedelta(days=30)
+    closed_at = period_start + timedelta(days=2)
+    closed = SimpleNamespace(
+        id=71, status="closed", side="long", symbol="BTCUSDT", timeframe="15m",
+        realized_pnl="9.727",
+        state_json='{"renewal_fees":"0","quantity":"1","remaining_quantity":"0"}',
+        opened_at=period_start + timedelta(days=1), closed_at=closed_at, updated_at=closed_at,
+    )
+    open_position = SimpleNamespace(
+        id=72, status="open", side="long", symbol="ETHUSDT", timeframe="15m",
+        realized_pnl="0",
+        state_json='{"renewal_fees":"0","quantity":"1","remaining_quantity":"1"}',
+        opened_at=period_start + timedelta(days=3), closed_at=None, updated_at=period_start + timedelta(days=3),
+    )
+    fills = [
+        SimpleNamespace(position_id=71, reason="entry", price="100", quantity="1", fee="0.13", slippage="0", created_at=period_start + timedelta(days=1)),
+        SimpleNamespace(position_id=71, reason="take_profit", price="110", quantity="1", fee="0.143", slippage="0", created_at=closed_at),
+    ]
+
+    report = build_paper_performance_report(
+        [closed, open_position], fills,
+        initial_equity="1000", realized_pnl="9.727", unrealized_pnl="2.5",
+        current_equity="1012.227", open_equity_contribution="2.5",
+        open_equity_contribution_complete=True,
+        period_start=period_start, period_end=period_end,
+    )
+
+    assert report["auditable_closed_trades"] == 1
+    assert report["open_fill_data_complete"] is False
+    assert report["period_return_available"] is True
+    assert report["period_start_equity"] == "1000.000"
+    assert report["drawdown_available"] is False
+    assert report["max_drawdown_pct"] is None
