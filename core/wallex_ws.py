@@ -13,6 +13,7 @@ WebSocket والکس (Centrifugo) — نسخه ۱.۰
 
 import asyncio
 import logging
+import time
 from typing import Optional
 
 from core.centrifuge_state import get_centrifuge_state
@@ -38,6 +39,7 @@ WALLEX_WS_URL = "wss://api.wallex.ir/connection/websocket"
 # کش‌های سراسری
 _wallex_prices: dict[str, float] = {}
 _wallex_market_stats: dict[str, dict] = {}
+_wallex_price_observed_at: dict[str, float] = {}
 
 # کانال عمومی قیمت همه بازارها
 PRICE_CHANNEL = "public:all@price"
@@ -82,6 +84,7 @@ def _process_publication(channel: str, data: dict) -> None:
             return
 
         _wallex_prices[ticker_std] = price
+            _wallex_price_observed_at[ticker_std] = time.time()
         _wallex_market_stats[ticker_std] = data
         logger.debug(f"[WallexWS] {ticker_std} = {price:,.2f}")
     except Exception as e:
@@ -150,6 +153,15 @@ def start_wallex_ws():
     task = asyncio.create_task(_listen_wallex())
     logger.info("[WallexWS] started")
     return task
+
+
+def get_wallex_price_snapshot(ticker: str) -> Optional[dict]:
+    key = ticker.upper()
+    price = _wallex_prices.get(key)
+    observed_at = _wallex_price_observed_at.get(key)
+    if price is None or observed_at is None:
+        return None
+    return {"price": price, "observed_at": observed_at}
 
 
 def get_wallex_price(ticker: str) -> Optional[float]:
