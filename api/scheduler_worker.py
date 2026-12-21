@@ -68,7 +68,7 @@ def _should_log_periodic_worker_cycle(
     return False
 
 
-_QUOTE_WORKER_LOG_INTERVAL_SECONDS = 60.0
+_QUOTE_WORKER_LOG_INTERVAL_SECONDS = 300.0
 _quote_worker_last_summary_at: float | None = None
 _quote_worker_last_error_at: float | None = None
 

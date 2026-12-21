@@ -12,7 +12,7 @@ def test_quote_worker_summary_is_rate_limited_to_once_per_minute():
     assert scheduler_worker._should_log_paper_quote_worker_cycle(quiet, now_monotonic=100)
     assert not scheduler_worker._should_log_paper_quote_worker_cycle(quiet, now_monotonic=102)
     assert not scheduler_worker._should_log_paper_quote_worker_cycle(quiet, now_monotonic=159)
-    assert scheduler_worker._should_log_paper_quote_worker_cycle(quiet, now_monotonic=160)
+    assert scheduler_worker._should_log_paper_quote_worker_cycle(quiet, now_monotonic=400)
 
 
 def test_quote_worker_logs_meaningful_fill_immediately():
