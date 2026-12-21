@@ -6,6 +6,8 @@ FastAPI app — نقطه ورود
 """
 
 import logging
+import time as _time
+from collections import OrderedDict
 
 from fastapi.responses import JSONResponse
 from fastapi import Request
@@ -52,9 +54,6 @@ logger = logging.getLogger(__name__)
 # Avoid a synchronous database write on every authenticated API request.
 # The database predicate remains as a cross-process guard; this local cache
 # prevents repeated round-trips within the normal single-worker deployment.
-from collections import OrderedDict
-import time as _time
-
 _LAST_SEEN_WRITE_INTERVAL_SECONDS = 60.0
 _LAST_SEEN_CACHE_MAX_ENTRIES = 10000
 _last_seen_write_at: OrderedDict[str, float] = OrderedDict()
