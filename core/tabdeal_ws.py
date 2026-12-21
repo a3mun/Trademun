@@ -135,6 +135,9 @@ async def _listen_tabdeal():
                     except Exception as e:
                         logger.debug(f"[TabdealWS] parse error: {e}")
 
+            # A graceful server close also needs backoff; otherwise this loop
+            # can reconnect continuously without reaching the exception path.
+            await asyncio.sleep(5)
         except Exception as e:
             logger.warning(f"[TabdealWS] connection error: {e} — reconnect in 5s")
             await asyncio.sleep(5)
