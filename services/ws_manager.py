@@ -209,7 +209,7 @@ class WSManager:
                     try:
                         q = await run_in_threadpool(quote, ticker, source)
                         if q:
-                            _shared_quotes[key] = {**q, "_updated_at": time.time()}
+                            _shared_quotes[key] = {**q, "updated_at": time.time(), "_updated_at": time.time()}
                             logger.debug(f"[WS/shared] quote {key} = {q.get('price')}")
                         else:
                             logger.debug(f"[WS/shared] quote {key} → None")
