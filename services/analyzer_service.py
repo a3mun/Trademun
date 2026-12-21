@@ -904,14 +904,21 @@ def analyze_multi_tf(
 
         # Share market-only multi-timeframe results across API and Scheduler
         # processes in production. SQLite/local development keeps the bounded L1 cache.
+        normalized_timeframes = (
+            None
+            if tf_list is None
+            else list(dict.fromkeys(
+                str(value).strip() for value in tf_list if str(value).strip()
+            ))
+        )
         compute_kwargs = {
-            "ticker": ticker,
-            "source": source,
-            "tf_list": tf_list,
-            "market_type": market_type,
-            "risk_profile": risk_profile,
+            "ticker": str(ticker).strip().upper(),
+            "source": str(source).strip().lower(),
+            "tf_list": normalized_timeframes,
+            "market_type": str(market_type).strip().lower(),
+            "risk_profile": str(risk_profile).strip().lower(),
             "ticker_name": ticker_name,
-            "strategy": strategy,
+            "strategy": str(strategy).strip().lower(),
         }
         try:
             from api.database import engine, is_sqlite
