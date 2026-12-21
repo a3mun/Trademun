@@ -17,6 +17,8 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
         os.chmod(backup_dir, 0o700)
     raw_path = None
     archive_path = None
+    raw_created = False
+    archive_created = False
     try:
         if is_sqlite:
             db_path = base_dir / "data" / "trademun.db"
@@ -24,6 +26,7 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
                 raise FileNotFoundError("SQLite database not found")
             raw_path = backup_dir / f".tmp_backup_{timestamp}.db"
             raw_fd = _create_private_file(raw_path)
+            raw_created = True
             os.close(raw_fd)
             source = sqlite3.connect(str(db_path), timeout=30)
             target = sqlite3.connect(str(raw_path))
@@ -42,8 +45,9 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
             extension = "db"
         else:
             raw_path = backup_dir / f".tmp_backup_{timestamp}.sql"
-            raw_fd = _create_private_file(raw_path)
             url = engine.url
+            raw_fd = _create_private_file(raw_path)
+            raw_created = True
             command = ["pg_dump", "-U", str(url.username)]
             if url.host:
                 command += ["-h", str(url.host)]
@@ -62,6 +66,7 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
 
         archive_path = backup_dir / f"Trademun_Backup_{timestamp}.{extension}.gz"
         archive_fd = _create_private_file(archive_path)
+        archive_created = True
         with os.fdopen(archive_fd, "wb") as archive_file:
             with raw_path.open("rb") as source, gzip.GzipFile(
                 fileobj=archive_file, mode="wb"
@@ -74,11 +79,11 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
                 pass
         return archive_path
     except Exception:
-        if archive_path and archive_path.exists():
+        if archive_created and archive_path and archive_path.exists():
             archive_path.unlink(missing_ok=True)
         raise
     finally:
-        if raw_path and raw_path.exists():
+        if raw_created and raw_path and raw_path.exists():
             raw_path.unlink(missing_ok=True)
 
 
