@@ -9,6 +9,15 @@ from services import data_service
 import pytest
 
 
+def _assert_rest_quote_metadata(actual, expected):
+    for field in ("ticker", "price", "source"):
+        assert actual[field] == expected[field]
+    assert actual["is_stale"] is False
+    assert actual["price_type"] == "rest_snapshot"
+    assert actual["observed_at"]
+
+
+
 @pytest.fixture(autouse=True)
 def isolate_quote_cache():
     from core import nobitex_ws
@@ -220,7 +229,7 @@ def test_nobitex_quote_rejects_stale_websocket_and_uses_rest():
     ), patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
         quote = data_service.fetch_quote("BTC-USD", "nobitex")
 
-    assert quote == rest_quote
+    _assert_rest_quote_metadata(quote, rest_quote)
     rest.assert_called_once_with("BTC-USD", "nobitex")
 
 
@@ -233,7 +242,7 @@ def test_nobitex_quote_rejects_future_websocket_timestamp_and_uses_rest():
     ), patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
         quote = data_service.fetch_quote("BTC-USD", "nobitex")
 
-    assert quote == rest_quote
+    _assert_rest_quote_metadata(quote, rest_quote)
     rest.assert_called_once_with("BTC-USD", "nobitex")
 
 
@@ -367,7 +376,7 @@ def test_nobitex_quote_rejects_receipt_time_without_exchange_timestamp():
     ), patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
         quote = data_service.fetch_quote("BTC-USD", "nobitex")
 
-    assert quote == rest_quote
+    _assert_rest_quote_metadata(quote, rest_quote)
     rest.assert_called_once_with("BTC-USD", "nobitex")
 
 
@@ -450,7 +459,7 @@ def test_new_book_publication_does_not_refresh_an_older_last_trade():
     rest_quote = {"ticker": ticker, "price": 101.0, "source": "nobitex"}
     with patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
         quote = data_service.fetch_quote(ticker, "nobitex")
-    assert quote == rest_quote
+    _assert_rest_quote_metadata(quote, rest_quote)
     rest.assert_called_once_with(ticker, "nobitex")
 
 
@@ -474,7 +483,7 @@ def test_fresh_orderbook_does_not_make_old_last_trade_look_fresh():
     ), patch("services.data_service.fetch_quote_by_source", return_value=rest_quote) as rest:
         quote = data_service.fetch_quote("BTC-USD", "nobitex")
 
-    assert quote == rest_quote
+    _assert_rest_quote_metadata(quote, rest_quote)
     rest.assert_called_once_with("BTC-USD", "nobitex")
 
 
