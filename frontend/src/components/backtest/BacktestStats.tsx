@@ -59,7 +59,7 @@ const SOURCE_OPTIONS = [{ v: "", label: "همه" }, { v: "nobitex", label: "نو
 const TIME_OPTIONS = [{ v: "all", label: "همه" }, { v: "1d", label: "۱ روز" }, { v: "7d", label: "۷ روز" }, { v: "30d", label: "۳۰ روز" }];
 const LIMIT_OPTIONS = [{ v: 50, label: "۵۰ اخیر" }, { v: 100, label: "۱۰۰ اخیر" }, { v: 200, label: "۲۰۰ اخیر" }, { v: 500, label: "۵۰۰ اخیر" }];
 
-type AnalyticsOutcome = "tp" | "sl" | "timeout_win" | "timeout_loss" | "flat" | "pending";
+type AnalyticsOutcome = "tp" | "sl" | "timeout_win" | "timeout_loss" | "flat" | "unknown" | "pending";
 interface AnalyticsSignal {
   confidence?: number | null;
   direction?: string | null;
@@ -83,6 +83,7 @@ function classifyOutcome(item: AnalyticsSignal): AnalyticsOutcome {
   if (item.exit_reason === "timeout" || item.expired) {
     if (item.expired_bias === "win") return "timeout_win";
     if (item.expired_bias === "loss") return "timeout_loss";
+    if (item.expired_bias === "unknown") return "unknown";
     return "flat";
   }
 
@@ -200,13 +201,13 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
 
   const pendingCount = useMemo(() => items.filter((i) => !i.result && !i.expired).length, [items]);
   const closedCount = useMemo(() => items.filter((i) => i.result || i.expired).length, [items]);
-  const filteredItems = useMemo(() => { if (outcomeFilter === "all") return items; return items.filter((item) => { const row = item as SignalHistoryItem & { tp_hit_level?: number }; const reason = String(row.exit_reason ?? "").trim().toLowerCase(); const hitLevel = Number(row.tp_hit_level ?? 0); if (outcomeFilter === "tp1") return reason === "tp1_hit" || hitLevel === 1; if (outcomeFilter === "tp_full") return reason === "tp_hit" || hitLevel >= 3; if (outcomeFilter === "sl") return reason === "sl_hit" || item.result === "loss"; if (outcomeFilter === "timeout") return reason === "timeout" || item.expired; if (outcomeFilter === "pending") return !item.result && !item.expired; return true; }); }, [items, outcomeFilter]);
+  const filteredItems = useMemo(() => { if (outcomeFilter === "all") return items; return items.filter((item) => { const row = item as SignalHistoryItem & { tp_hit_level?: number; expired_bias?: string | null }; const reason = String(row.exit_reason ?? "").trim().toLowerCase(); const hitLevel = Number(row.tp_hit_level ?? 0); if (outcomeFilter === "tp1") return reason === "tp1_hit" || hitLevel === 1; if (outcomeFilter === "tp_full") return reason === "tp_hit" || hitLevel >= 3; if (outcomeFilter === "sl") return reason === "sl_hit" || item.result === "loss"; if (outcomeFilter === "timeout") return reason === "timeout" || item.expired; if (outcomeFilter === "unknown") return reason === "timeout" && row.expired_bias === "unknown"; if (outcomeFilter === "pending") return !item.result && !item.expired; return true; }); }, [items, outcomeFilter]);
 
   const analytics = useMemo(() => {
     const rows = filteredItems as unknown as AnalyticsSignal[];
-    const counts: Record<AnalyticsOutcome, number> = { tp: 0, sl: 0, timeout_win: 0, timeout_loss: 0, flat: 0, pending: 0 };
+    const counts: Record<AnalyticsOutcome, number> = { tp: 0, sl: 0, timeout_win: 0, timeout_loss: 0, flat: 0, unknown: 0, pending: 0 };
     rows.forEach((item) => { counts[classifyOutcome(item)] += 1; });
-    const closed = rows.length - counts.pending;
+    const closed = rows.length - counts.pending - counts.unknown;
     const tp1OnlyCount = rows.filter((item) => item.exit_reason === "tp1_hit" || (item.tp_hit_level ?? 0) === 1).length;
     const tpFullCount = rows.filter((item) => item.exit_reason === "tp_hit" || (item.tp_hit_level ?? 0) >= 3).length;
     const decisive = closed;
@@ -214,7 +215,7 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
     const tpSlOnly = counts.tp + counts.sl;
     const timeoutPnls = rows.filter((item) => item.exit_reason === "timeout" && typeof item.expired_pnl_pct === "number").map((item) => item.expired_pnl_pct as number).sort((a, b) => a - b);
     const medianPnl = timeoutPnls.length ? (timeoutPnls.length % 2 ? timeoutPnls[Math.floor(timeoutPnls.length / 2)] : (timeoutPnls[timeoutPnls.length / 2 - 1] + timeoutPnls[timeoutPnls.length / 2]) / 2) : null;
-    const buckets = [{ key: "کمتر از ۴۰", test: (v: number) => v < 40 }, { key: "۴۰ تا ۴۹", test: (v: number) => v >= 40 && v < 50 }, { key: "۵۰ تا ۵۹", test: (v: number) => v >= 50 && v < 60 }, { key: "۶۰ تا ۶۹", test: (v: number) => v >= 60 && v < 70 }, { key: "۷۰ به بالا", test: (v: number) => v >= 70 }].map((bucket) => { const subset = rows.filter((item) => bucket.test(Number(item.confidence ?? 0))); const c = { tp: 0, sl: 0, timeout_win: 0, timeout_loss: 0, flat: 0, pending: 0 }; subset.forEach((item) => { c[classifyOutcome(item)] += 1; }); const denominator = subset.length - c.pending; return { ...bucket, total: subset.length, ...c, success: pct(c.tp + c.timeout_win, denominator), denominator }; });
+    const buckets = [{ key: "کمتر از ۴۰", test: (v: number) => v < 40 }, { key: "۴۰ تا ۴۹", test: (v: number) => v >= 40 && v < 50 }, { key: "۵۰ تا ۵۹", test: (v: number) => v >= 50 && v < 60 }, { key: "۶۰ تا ۶۹", test: (v: number) => v >= 60 && v < 70 }, { key: "۷۰ به بالا", test: (v: number) => v >= 70 }].map((bucket) => { const subset = rows.filter((item) => bucket.test(Number(item.confidence ?? 0))); const c = { tp: 0, sl: 0, timeout_win: 0, timeout_loss: 0, flat: 0, unknown: 0, pending: 0 }; subset.forEach((item) => { c[classifyOutcome(item)] += 1; }); const denominator = subset.length - c.pending - c.unknown; return { ...bucket, total: subset.length, ...c, success: pct(c.tp + c.timeout_win, denominator), denominator }; });
     const groupBy = (key: "direction" | "source") => { const groups = new Map<string, AnalyticsSignal[]>(); rows.forEach((item) => { const value = String(item[key] || "نامشخص"); groups.set(value, [...(groups.get(value) || []), item]); }); return [...groups.entries()].map(([name, subset]) => { const c = { tp: 0, sl: 0, timeout_win: 0, timeout_loss: 0, flat: 0, pending: 0 }; subset.forEach((item) => { c[classifyOutcome(item)] += 1; }); const denominator = subset.length - c.pending; return { name, total: subset.length, ...c, success: pct(c.tp + c.timeout_win, denominator), denominator }; }).sort((a, b) => b.total - a.total); };
     return { counts, closed, decisive: closed, directionWins, tpSlOnly, tp1OnlyCount, tpFullCount, targetRate: pct(counts.tp, closed), directionalRate: pct(directionWins, closed), tpSlRate: pct(counts.tp, tpSlOnly), timeoutMean: timeoutPnls.length ? timeoutPnls.reduce((sum, value) => sum + value, 0) / timeoutPnls.length : null, timeoutMedian: medianPnl, timeoutPnlCount: timeoutPnls.length, confidence: buckets, directions: groupBy("direction"), sources: groupBy("source") };
   }, [filteredItems]);
@@ -329,15 +330,17 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
               <option value="tp_full">فقط TP کامل</option>
               <option value="sl">فقط SL</option>
               <option value="timeout">فقط Timeout</option>
+              <option value="unknown">داده ناکافی</option>
               <option value="pending">در انتظار</option>
             </select>
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <MetricCard label="دقت جهت در همه خروج‌های بسته" value={`${analytics.directionalRate.toFixed(1)}٪`} detail={`${analytics.directionWins} جهت درست از ${analytics.closed} خروج بسته (شامل خنثی)`} tone="gold" />
+            <MetricCard label="دقت جهت در نتایج قابل ارزیابی" value={`${analytics.directionalRate.toFixed(1)}٪`} detail={`${analytics.directionWins} جهت درست از ${analytics.closed} نتیجه قابل ارزیابی؛ داده ناکافی حذف شده`} tone="gold" />
             <MetricCard label="رسیدن به TP1 یا TP" value={`${analytics.targetRate.toFixed(1)}٪`} detail={`${analytics.counts.tp} از ${analytics.closed} خروج‌بسته`} tone="good" />
             <MetricCard label="نرخ رسیدن به هدف در خروج‌های TP/SL" value={`${analytics.tpSlRate.toFixed(1)}٪`} detail={`${analytics.counts.tp} برد از ${analytics.tpSlOnly} خروج TP/SL؛ تایم‌اوت حذف شده و هزینه اجرا محاسبه نشده`} tone="info" />
-            <MetricCard label="نتایج خنثی" value={analytics.counts.flat} detail={`از ${analytics.closed} خروج‌بسته`} />
+            <MetricCard label="نتایج خنثی" value={analytics.counts.flat} detail={`از ${analytics.closed} نتیجه قابل ارزیابی`} />
+            <MetricCard label="داده ناکافی" value={analytics.counts.unknown} detail="از نرخ موفقیت و دقت حذف شده" />
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
