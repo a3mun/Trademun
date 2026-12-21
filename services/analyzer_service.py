@@ -10,6 +10,8 @@ services/analyzer_service.py
 """
 
 import logging
+
+from sqlalchemy.exc import SQLAlchemyError
 import math
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
@@ -916,7 +918,6 @@ def analyze_multi_tf(
             if is_sqlite:
                 result = _compute_multi_tf(**compute_kwargs)
             else:
-                from sqlalchemy.exc import SQLAlchemyError
                 from sqlmodel import Session
                 from services.shared_analysis_cache import get_or_compute_analysis_result
 
