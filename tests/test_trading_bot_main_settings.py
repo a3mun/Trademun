@@ -174,6 +174,29 @@ def test_main_settings_accept_half_step_leverage_and_reject_quarter_steps():
     with pytest.raises(MainTradingSettingsError, match="main_leverage_half_step_required"):
         normalize({**BASE, "max_leverage": "2.25", "risk_profile": "conservative"})
 
+@pytest.mark.parametrize(
+    ("profile", "leverage", "acknowledged"),
+    [
+        ("conservative", "1", False),
+        ("conservative", "1.5", False),
+        ("conservative", "2", False),
+        ("aggressive", "5", False),
+        ("aggressive", "5.5", False),
+        ("high_leverage", "6", True),
+        ("high_leverage", "10", True),
+    ],
+)
+def test_main_settings_preserve_supported_leverage_boundaries(profile, leverage, acknowledged):
+    result = normalize({
+        **BASE,
+        "risk_profile": profile,
+        "max_leverage": leverage,
+        "risk_acknowledged": acknowledged,
+    })
+    assert Decimal(str(result["max_leverage"])) == Decimal(leverage)
+    assert result["execution_authorized"] is False
+
+
 def test_main_aggressive_profile_accepts_5_5x():
     result = normalize({**BASE, "max_leverage": "5.5", "risk_profile": "aggressive"})
     assert result["max_leverage"] == 5.5
