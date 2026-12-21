@@ -217,7 +217,7 @@ def test_quote_worker_keeps_symbols_for_sessions_outside_current_batch(paper_wor
     )
 
     assert stats["sessions_seen"] == 1
-    assert set(requested_symbols) == {"BTCUSDT", "ETHUSDT"}
+    assert set(requested_symbols) == {"BTC-USD", "ETH-USD"}
     assert first_session.id != second_session.id
 
 
