@@ -329,15 +329,17 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
                 df["bb_mid"] = bb_df.iloc[:, 1]
                 df["bb_upper"] = bb_df.iloc[:, 2]
             else:
-                df["bb_lower"] = df["bb_mid"] = df["bb_upper"] = df["close"]
+                # Missing/invalid Bollinger output is unavailable data, not a
+                # band centered on price (which can create a false lower-band cue).
+                df["bb_lower"] = df["bb_mid"] = df["bb_upper"] = np.nan
             df["bb_width_pct"] = (
                 (df["bb_upper"] - df["bb_lower"])
                 / df["bb_mid"].replace(0, np.nan)
                 * 100
             )
         else:
-            df["bb_lower"] = df["bb_mid"] = df["bb_upper"] = df["close"]
-            df["bb_width_pct"] = 0.0
+            df["bb_lower"] = df["bb_mid"] = df["bb_upper"] = np.nan
+            df["bb_width_pct"] = np.nan
 
         # 🔴 فاز ۱۶.۵ — اگه volume صفره (فارکس/CFD)، از range ساختگی بساز
         has_volume = "volume" in df.columns and df["volume"].sum() > 0
@@ -415,13 +417,17 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
                 st = ta.supertrend(
                     df["high"], df["low"], df["close"], length=10, multiplier=3.0
                 )
-                df["supertrend_dir"] = (
-                    st.iloc[:, 1] if st is not None and st.shape[1] > 1 else 1
-                )
+                if st is not None and st.shape[1] > 1:
+                    df["supertrend_dir"] = pd.to_numeric(
+                        st.iloc[:, 1], errors="coerce"
+                    ).fillna(0.0)
+                else:
+                    df["supertrend_dir"] = 0.0
             except Exception:
-                df["supertrend_dir"] = 1
+                # Indicator failure must not become a bullish vote.
+                df["supertrend_dir"] = 0.0
         else:
-            df["supertrend_dir"] = 1
+            df["supertrend_dir"] = 0.0
 
         if n >= 52:
             try:
@@ -758,7 +764,7 @@ def _analyze_trend(df: pd.DataFrame, _thresholds: tuple = None) -> dict:
         signals.append((-0.9, 1.1))
         reasons.append(f"DI-={dmn:.0f} > DI+={dmp:.0f} نزولی")
 
-    st_dir = safe_num(last.get("supertrend_dir"), 1)
+    st_dir = safe_num(last.get("supertrend_dir"), 0)
     if st_dir > 0:
         signals.append((+0.9, 1.1))
         reasons.append("Supertrend صعودی")
