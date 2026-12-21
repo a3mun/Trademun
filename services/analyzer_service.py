@@ -847,10 +847,19 @@ def _make_multi_cache_key(
     strategy: str,
     tf_list: list[str] | None,
 ) -> str:
-    # Explicit timeframe requests must never share cached results with a
-    # different timeframe set (or with the analyzer's default timeframe set).
-    timeframe_key = "default" if tf_list is None else ",".join(str(tf) for tf in tf_list)
-    return f"{ticker}|{source}|{market_type}|{risk_profile}|{strategy}|tf={timeframe_key}"
+    # Order and duplicate timeframe selections do not change analysis semantics.
+    # Keep default and explicit requests separate because strategy filtering applies
+    # only to the default list.
+    timeframe_key = (
+        "default"
+        if tf_list is None
+        else ",".join(sorted({str(tf).strip() for tf in tf_list if str(tf).strip()}))
+    )
+    return (
+        f"{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
+        f"{str(market_type).strip().lower()}|{str(risk_profile).strip().lower()}|"
+        f"{str(strategy).strip().lower()}|tf={timeframe_key}"
+    )
 
 
 def analyze_multi_tf(
@@ -866,11 +875,17 @@ def analyze_multi_tf(
     _key = _make_multi_cache_key(ticker, source, market_type, risk_profile, strategy, tf_list)
     _now = _time.time()
 
-    # 🔴 فاز ۱۶.۵.۱ — single-flight: سریع cache HIT چک کن
+    # Opportunistically purge expired entries while preserving live results.
     with _multi_cache_lock:
+        expired_keys = [
+            key for key, entry in _multi_cache.items()
+            if _now - entry["at"] >= _MULTI_CACHE_TTL
+        ]
+        for expired_key in expired_keys:
+            _multi_cache.pop(expired_key, None)
         _entry = _multi_cache.get(_key)
-        if _entry and (_now - _entry["at"]) < _MULTI_CACHE_TTL:
-            logger.debug(f"[AnalyzeMulti] cache HIT: {_key}")
+        if _entry is not None:
+            logger.debug("[AnalyzeMulti] cache HIT")
             return _entry["data"]
 
     # 🔴 فاز ۱۶.۵.۱ — single-flight: اگه cache miss، فقط یک نفر محاسبه کنه
@@ -881,7 +896,7 @@ def analyze_multi_tf(
         with _multi_cache_lock:
             _entry = _multi_cache.get(_key)
             if _entry and (_now2 - _entry["at"]) < _MULTI_CACHE_TTL:
-                logger.debug(f"[AnalyzeMulti] cache HIT after lock: {_key}")
+                logger.debug("[AnalyzeMulti] cache HIT after lock")
                 return _entry["data"]
 
         # محاسبه واقعی

@@ -5,6 +5,7 @@ services/cache.py
 """
 
 import hashlib
+from contextlib import contextmanager
 import logging
 import threading
 import time
@@ -20,50 +21,77 @@ UTC = timezone.utc
 
 
 class TTLCache:
-    """کش ساده in-memory با TTL"""
+    """Thread-safe bounded TTL/LRU cache for process-local hot data."""
 
     def __init__(self, max_size: int = 500):
-        self._store: dict[str, tuple[Any, float]] = {}
-        self._max_size = max_size
+        self._store: OrderedDict[str, tuple[Any, float]] = OrderedDict()
+        self._max_size = max(1, int(max_size))
+        self._lock = threading.RLock()
 
     def get(self, key: str) -> Optional[Any]:
-        if key not in self._store:
-            return None
-        value, expiry = self._store[key]
-        if time.time() > expiry:
-            del self._store[key]
-            return None
-        return value
+        now = time.time()
+        with self._lock:
+            item = self._store.get(key)
+            if item is None:
+                return None
+            value, expiry = item
+            if expiry <= now:
+                self._store.pop(key, None)
+                return None
+            self._store.move_to_end(key)
+            return value
 
     def set(self, key: str, value: Any, ttl: int) -> None:
-        # ─── حذف قدیمی‌ها اگه پر شد ───
-        if len(self._store) >= self._max_size:
+        expiry = time.time() + max(0, float(ttl))
+        with self._lock:
+            self._store.pop(key, None)
             now = time.time()
-            expired = [k for k, (_, exp) in self._store.items() if exp < now]
-            for k in expired:
-                del self._store[k]
-            # اگه هنوز پر، قدیمی‌ترین رو پاک کن
-            if len(self._store) >= self._max_size:
-                oldest = min(self._store.items(), key=lambda x: x[1][1])
-                del self._store[oldest[0]]
+            expired = [item_key for item_key, (_, item_expiry) in self._store.items()
+                       if item_expiry <= now]
+            for item_key in expired:
+                self._store.pop(item_key, None)
+            while len(self._store) >= self._max_size:
+                self._store.popitem(last=False)
+            self._store[key] = (value, expiry)
 
-        self._store[key] = (value, time.time() + ttl)
+    def delete(self, key: str) -> None:
+        with self._lock:
+            self._store.pop(key, None)
 
     def clear(self) -> None:
-        self._store.clear()
+        with self._lock:
+            self._store.clear()
 
     def purge_expired(self, now: Optional[float] = None) -> int:
         """Remove only expired entries; active cache values remain untouched."""
         current = time.time() if now is None else now
-        expired_keys = [key for key, (_, expiry) in list(self._store.items())
-                        if expiry <= current]
-        for key in expired_keys:
-            self._store.pop(key, None)
-        return len(expired_keys)
+        with self._lock:
+            expired_keys = [key for key, (_, expiry) in self._store.items()
+                            if expiry <= current]
+            for key in expired_keys:
+                self._store.pop(key, None)
+            return len(expired_keys)
 
     def size(self) -> int:
-        return len(self._store)
+        with self._lock:
+            return len(self._store)
 
+    def remaining_ttl(self, key: str, now: Optional[float] = None) -> int:
+        current = time.time() if now is None else now
+        with self._lock:
+            item = self._store.get(key)
+            if item is None:
+                return 0
+            remaining = int(item[1] - current)
+            if remaining <= 0:
+                self._store.pop(key, None)
+                return 0
+            return remaining
+
+    def active_keys(self) -> set[str]:
+        now = time.time()
+        with self._lock:
+            return {key for key, (_, expiry) in self._store.items() if expiry > now}
 
 # ═══════════════════════════════════════════════════════════
 # TTL بر اساس TF (ثانیه)
@@ -272,40 +300,42 @@ def make_fingerprint(
 #
 # راه‌حل سبک (بدون وابستگی جدید): قفل per-key.
 # thread اول شبکه را می‌زند، بقیه منتظر می‌مانند و از کش می‌خوانند.
-_key_locks: dict[str, threading.Lock] = {}
+_key_locks: dict[str, tuple[threading.Lock, int]] = {}
 _key_locks_guard = threading.Lock()
-
-# ─── سقف تعداد قفل هم‌زمان (جلوگیری از رشد بی‌نهایت) ───
+_key_locks_overflow = threading.Lock()
 _MAX_KEY_LOCKS = 256
 
 
-def key_lock(key: str) -> threading.Lock:
-    """
-    قفل مخصوص یک کلید کش — برای الگوی single-flight.
-
-    مثال استفاده::
-
-        with key_lock(cache_key):
-            cached = data_cache.get(cache_key)
-            if cached is not None:
-                return cached
-            value = expensive_fetch()
-            data_cache.set(cache_key, value, ttl)
-            return value
-    """
+@contextmanager
+def key_lock(key: str):
+    """Reference-counted per-key lock; waiting callers keep the lock registered."""
     with _key_locks_guard:
-        lock = _key_locks.get(key)
-        if lock is None:
-            if len(_key_locks) >= _MAX_KEY_LOCKS:
-                # ─── پاک‌سازی قفل‌های آزاد ───
-                for k in [k for k, l in _key_locks.items() if not l.locked()]:
-                    del _key_locks[k]
-                    if len(_key_locks) < _MAX_KEY_LOCKS:
-                        break
+        entry = _key_locks.get(key)
+        if entry is not None:
+            lock, users = entry
+            _key_locks[key] = (lock, users + 1)
+            overflow = False
+        elif len(_key_locks) < _MAX_KEY_LOCKS:
             lock = threading.Lock()
-            _key_locks[key] = lock
-        return lock
+            _key_locks[key] = (lock, 1)
+            overflow = False
+        else:
+            lock = _key_locks_overflow
+            overflow = True
 
+    try:
+        with lock:
+            yield
+    finally:
+        if not overflow:
+            with _key_locks_guard:
+                entry = _key_locks.get(key)
+                if entry is not None and entry[0] is lock:
+                    remaining = entry[1] - 1
+                    if remaining <= 0:
+                        _key_locks.pop(key, None)
+                    else:
+                        _key_locks[key] = (lock, remaining)
 
 # ═══════════════════════════════════════════════════════════
 # کش منفی — جلوگیری از تلاش مکرر برای دیتای ناموجود
@@ -347,11 +377,7 @@ def get_negative(key: str) -> bool:
 
 def get_negative_ttl(key: str) -> int:
     """TTL باقی‌مانده‌ی کش منفی (برای پیام بهتر)"""
-    item = _negative_cache._store.get(key)  # noqa: SLF001
-    if not item:
-        return 0
-    remaining = int(item[1] - time.time())
-    return max(0, remaining)
+    return _negative_cache.remaining_ttl(key)
 
 
 def set_negative(
@@ -380,7 +406,7 @@ def set_negative(
         # هم‌سقف با کش منفی نگه‌دار؛ کلیدهای evict/منقضی نباید
         # در set دائمی باقی بمانند و حافظه را به‌مرور رشد دهند.
         if len(_permanent_negative) > _negative_cache._max_size:
-            active_keys = set(_negative_cache._store)
+            active_keys = _negative_cache.active_keys()
             _permanent_negative.intersection_update(active_keys)
 
 
@@ -392,7 +418,7 @@ def is_permanent_failure(key: str) -> bool:
 
 def clear_negative(key: str) -> None:
     """پاک کردن شکست (وقتی دیتا موفق شد)"""
-    _negative_cache._store.pop(key, None)  # noqa: SLF001
+    _negative_cache.delete(key)
     with _permanent_lock:
         _permanent_negative.discard(key)
 
@@ -435,7 +461,7 @@ def cleanup_expired_caches() -> dict:
     before = {name: cache.size() for name, cache in caches.items()}
     removed = {name: cache.purge_expired() for name, cache in caches.items()}
     with _permanent_lock:
-        _permanent_negative.intersection_update(_negative_cache._store.keys())
+        _permanent_negative.intersection_update(_negative_cache.active_keys())
         permanent_remaining = len(_permanent_negative)
     after = {name: cache.size() for name, cache in caches.items()}
     return {

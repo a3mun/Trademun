@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterator
@@ -22,8 +21,6 @@ _CACHE_EVENT_TYPE = "opportunity_shared_cache"
 _CACHE_EVENT_PREFIX = "shared-opportunity-analysis:"
 _CACHE_VERSION = 2
 _TRANSIENT_ERROR_CACHE_TTL_SECONDS = 60
-_LOCAL_LOCKS: dict[str, threading.Lock] = {}
-_LOCAL_LOCKS_GUARD = threading.Lock()
 
 
 def shared_analysis_cache_key(
@@ -59,9 +56,9 @@ def _shared_lock(session: Session, cache_key: str) -> Iterator[None]:
         yield
         return
 
-    with _LOCAL_LOCKS_GUARD:
-        lock = _LOCAL_LOCKS.setdefault(cache_key, threading.Lock())
-    with lock:
+    from services.cache import key_lock
+
+    with key_lock("shared-analysis:" + cache_key):
         yield
 
 

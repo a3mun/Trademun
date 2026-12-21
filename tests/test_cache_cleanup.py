@@ -28,3 +28,29 @@ def test_cleanup_expired_caches_preserves_live_entries():
     assert cache.get_negative("live-negative") is True
     assert cache.is_permanent_failure("live-negative")
     assert not cache.is_permanent_failure("expired-negative")
+
+
+
+def test_ttl_cache_is_thread_safe_under_concurrent_set_get_and_purge():
+    from concurrent.futures import ThreadPoolExecutor
+
+    local_cache = cache.TTLCache(max_size=32)
+
+    def worker(index):
+        for step in range(200):
+            key = f"key-{(index + step) % 48}"
+            local_cache.set(key, (index, step), ttl=30)
+            local_cache.get(key)
+            local_cache.purge_expired()
+            local_cache.size()
+
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        list(pool.map(worker, range(12)))
+
+    assert local_cache.size() <= 32
+
+
+def test_single_flight_lock_registry_is_released_after_use():
+    with cache.key_lock("same-analysis-key"):
+        assert "same-analysis-key" in cache._key_locks
+    assert "same-analysis-key" not in cache._key_locks
