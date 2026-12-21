@@ -35,6 +35,39 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+_PERIODIC_WORKER_LOG_INTERVAL_SECONDS = 300.0
+_PERIODIC_WORKER_ERROR_LOG_INTERVAL_SECONDS = 60.0
+_periodic_worker_last_summary_at: dict[str, float] = {}
+_periodic_worker_last_error_at: dict[str, float] = {}
+
+
+def _should_log_periodic_worker_cycle(
+    worker: str,
+    stats: dict,
+    *,
+    meaningful_keys: tuple[str, ...],
+    error_keys: tuple[str, ...] = ("errors",),
+    now_monotonic: float | None = None,
+) -> bool:
+    """Suppress quiet cycle logs; keep meaningful transitions and sampled errors."""
+    current = time.monotonic() if now_monotonic is None else float(now_monotonic)
+    if any(int(stats.get(key) or 0) > 0 for key in meaningful_keys):
+        _periodic_worker_last_summary_at[worker] = current
+        return True
+    if any(int(stats.get(key) or 0) > 0 for key in error_keys):
+        previous_error = _periodic_worker_last_error_at.get(worker)
+        if previous_error is None or current - previous_error >= _PERIODIC_WORKER_ERROR_LOG_INTERVAL_SECONDS:
+            _periodic_worker_last_error_at[worker] = current
+            _periodic_worker_last_summary_at[worker] = current
+            return True
+        return False
+    previous = _periodic_worker_last_summary_at.get(worker)
+    if previous is None or current - previous >= _PERIODIC_WORKER_LOG_INTERVAL_SECONDS:
+        _periodic_worker_last_summary_at[worker] = current
+        return True
+    return False
+
+
 _QUOTE_WORKER_LOG_INTERVAL_SECONDS = 60.0
 _quote_worker_last_summary_at: float | None = None
 _quote_worker_last_error_at: float | None = None
@@ -327,9 +360,23 @@ def run_paper_position_management():
     try:
         with Session(engine) as db:
             stats = process_open_paper_positions(db, max_sessions=50, max_positions_per_session=100)
-        logger.info("[PaperWorker] cycle complete: %s", stats)
+        if _should_log_periodic_worker_cycle(
+            "paper_position",
+            stats,
+            meaningful_keys=("processed", "expired_positions", "ambiguous_intrabar"),
+            error_keys=("errors", "daily_baseline_errors", "blocked_cost_profile"),
+        ):
+            level = logging.WARNING if any(
+                int(stats.get(key) or 0) > 0
+                for key in ("errors", "daily_baseline_errors", "blocked_cost_profile")
+            ) else logging.INFO
+            logger.log(level, "[PaperWorker] cycle summary: %s", stats)
     except Exception as exc:
-        logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
+        if _should_log_periodic_worker_cycle(
+            "paper_position", {"errors": 1},
+            meaningful_keys=(), error_keys=("errors",),
+        ):
+            logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
 
 
 
