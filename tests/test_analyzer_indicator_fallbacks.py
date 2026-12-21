@@ -86,3 +86,21 @@ def test_synthetic_volume_path_does_not_recursively_recompute_indicators(monkeyp
     assert "obv" in enriched.columns
     assert "cmf" in enriched.columns
     assert "mfi" in enriched.columns
+
+def test_synthetic_range_proxy_never_votes_as_traded_volume():
+    frame = _ohlcv().drop(columns=["volume"])
+    enriched = analyzer.compute_indicators(frame)
+
+    assert enriched["volume_is_synthetic"].all()
+    assert enriched["volume"].sum() > 0  # retained only as a non-trading proxy
+
+    volume = analyzer._analyze_volume(enriched, market_type="futures")
+
+    assert volume["vote"] == 0
+    assert volume["score"] == 0.0
+    assert volume["details"]["has_volume"] is False
+    assert volume["details"]["volume_is_synthetic"] is True
+    assert not any(
+        reason.startswith(("OBV", "CMF=", "MFI=", "CVD"))
+        for reason in volume["reasons"]
+    )
