@@ -459,3 +459,15 @@ def _reject_paper_cost_event_update(mapper, connection, target):
 @event.listens_for(TradingBotPaperCostEvent, "before_delete")
 def _reject_paper_cost_event_delete(mapper, connection, target):
     raise ValueError("paper_cost_events_are_immutable")
+
+
+
+class SharedAnalysisCacheEntry(SQLModel, table=True):
+    """Short-lived cross-process cache for public market analysis results."""
+
+    __tablename__ = "shared_analysis_cache_entries"
+
+    cache_key: str = Field(primary_key=True, max_length=64)
+    payload_json: str
+    expires_at: datetime = Field(index=True)
+    updated_at: datetime = Field(default_factory=_utcnow, index=True)

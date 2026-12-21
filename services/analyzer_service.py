@@ -900,16 +900,42 @@ def analyze_multi_tf(
                 logger.debug("[AnalyzeMulti] cache HIT after lock")
                 return _entry["data"]
 
-        # محاسبه واقعی
-        result = _compute_multi_tf(
-            ticker=ticker,
-            source=source,
-            tf_list=tf_list,
-            market_type=market_type,
-            risk_profile=risk_profile,
-            ticker_name=ticker_name,
-            strategy=strategy,
-        )
+        # Share market-only multi-timeframe results across API and Scheduler
+        # processes in production. SQLite/local development keeps the bounded L1 cache.
+        compute_kwargs = {
+            "ticker": ticker,
+            "source": source,
+            "tf_list": tf_list,
+            "market_type": market_type,
+            "risk_profile": risk_profile,
+            "ticker_name": ticker_name,
+            "strategy": strategy,
+        }
+        try:
+            from api.database import engine, is_sqlite
+            if is_sqlite:
+                result = _compute_multi_tf(**compute_kwargs)
+            else:
+                from sqlalchemy.exc import SQLAlchemyError
+                from sqlmodel import Session
+                from services.shared_analysis_cache import get_or_compute_analysis_result
+
+                with Session(engine) as db:
+                    result, shared_hit = get_or_compute_analysis_result(
+                        db,
+                        cache_key=_key,
+                        compute=lambda: _compute_multi_tf(**compute_kwargs),
+                        ttl_seconds=_MULTI_CACHE_TTL,
+                    )
+                if shared_hit:
+                    logger.debug("[AnalyzeMulti] shared PostgreSQL cache hit")
+        except SQLAlchemyError as exc:
+            # Cache availability must never become analyzer availability.
+            logger.debug(
+                "[AnalyzeMulti] shared cache fallback error=%s",
+                type(exc).__name__,
+            )
+            result = _compute_multi_tf(**compute_kwargs)
 
         # ذخیره در cache
         with _multi_cache_lock:
