@@ -796,10 +796,14 @@ export function SignalCard() {
                     </p>
                   </div>
                   
-                  {/* درصد اطمینان (کوچیک‌تر و کم‌رنگ‌تر) */}
+                  {/* امتیاز ترکیبی تحلیل؛ احتمال موفقیت معامله نیست */}
                   <div className="flex shrink-0 flex-col items-center justify-center">
-                     <p className="num whitespace-nowrap text-[8px] font-bold text-muted-foreground/80 sm:text-[9px]">
-                       {data.confidence}%
+                     <p
+                       title="این عدد امتیاز ترکیبی شاخص‌های تحلیل است، نه درصد احتمال موفقیت معامله."
+                       aria-label={`امتیاز تحلیلی ${data.confidence} از ۱۰۰؛ نه احتمال موفقیت`}
+                       className="num whitespace-nowrap text-[8px] font-bold text-muted-foreground/80 sm:text-[9px]"
+                     >
+                       {data.confidence}/100
                      </p>
                   </div>
                 </div>
