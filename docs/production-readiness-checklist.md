@@ -8,6 +8,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [x] Bound the in-memory last-seen throttle cache to 10,000 entries.
 - [x] Bound in-memory rate-limit buckets to 10,000 keys so arbitrary client IPs cannot grow the dictionary without limit.
 - [x] Reduce `/analyze/multi` rate limit from 500 to 30 requests/minute per client IP.
+- [x] Cap concurrent `/analyze/multi` computations at 2 per API process.
 - [x] Add a 12 requests/minute limit to `/analyze/multi-stream`.
 - [x] Bound aggregate multi-stream analysis concurrency to 6 tasks per API process and cancel queued timeframe tasks when the client disconnects.
 - [x] Bound PostgreSQL SQLAlchemy pools per process: pool size 5, overflow 5, 10-second checkout timeout, 30-minute recycle, pre-ping enabled.
