@@ -3,8 +3,6 @@ from api.cache_metrics import record_shared_cache_access, take_shared_cache_metr
 
 def test_shared_cache_metrics_are_aggregated_and_emitted_only_after_five_minutes(monkeypatch):
     import api.cache_metrics as metrics
-    from collections import defaultdict
-
     with metrics._LOCK:
         metrics._counters.clear()
     monkeypatch.setattr(metrics, "_window_started", 100.0)
