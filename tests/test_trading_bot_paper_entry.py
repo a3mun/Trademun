@@ -197,6 +197,7 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert result["min_order_notional_usdt"] == "0.5"
     assert Decimal(result["options_min_order_reference_usdt"]) == Decimal("11")
     assert result["margin_min_notional_enforced"] is True
+    assert Decimal(result["tp_ladder_weighted_net_rr"]) > 0
     expected_margin = Decimal(result["quantity"]) * Decimal(result["entry_price"]) / Decimal("2")
     assert abs(Decimal(result["margin_usdt"]) - expected_margin) < Decimal("0.00000001")
     assert Decimal(result["notional_usdt"]) == Decimal(result["margin_usdt"]) * Decimal("2")
@@ -218,6 +219,7 @@ def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monke
     assert state["cost_profile_snapshot"]["margin_constraints"]["personal_limits_checked"] is False
     assert state["cost_profile_snapshot"]["margin_constraints"]["source"] == "public_market_metadata"
     assert state["cost_profile_snapshot"]["margin_constraints"]["market_max_leverage"] == "10"
+    assert state["cost_profile_snapshot"]["tp_ladder_weighted_net_rr"] == result["tp_ladder_weighted_net_rr"]
 
 
 def test_confirmed_paper_entry_is_idempotent(entry_db, monkeypatch):
@@ -948,3 +950,41 @@ def test_confirmed_paper_entry_preserves_half_step_leverage(entry_db, monkeypatc
     assert result["created"] is True
     assert Decimal(result["leverage"]) == Decimal("2.5")
     assert result["execution_authorized"] is False
+
+
+def test_confirmed_paper_entry_blocks_tp_tranche_that_does_not_cover_actual_costs(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    import services.trading_bot_paper_entry as entry
+
+    original = entry.analyze_bot_symbol
+
+    def candidate_with_unprofitable_first_target(*args, **kwargs):
+        result = original(*args, **kwargs)
+        result["candidates"][0]["take_profit_levels"] = {
+            "tp1": 101.1,
+            "tp2": 110.0,
+            "tp3": 115.0,
+        }
+        return result
+
+    monkeypatch.setattr(entry, "analyze_bot_symbol", candidate_with_unprofitable_first_target)
+    create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+
+    with pytest.raises(PaperEntryError, match="paper_tp_ladder_net_reward_not_positive"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="tp-ladder-cost-block-0001",
+        )
+
+    assert entry_db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.user_id == 911,
+            TradingBotPaperPosition.status == "open",
+        )
+    ).all() == []
