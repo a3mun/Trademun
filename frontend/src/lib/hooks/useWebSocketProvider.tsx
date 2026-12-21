@@ -32,6 +32,13 @@ export interface QuoteData {
   price: number;
   change_pct: number;
   source: string;
+  /** Server delivery time; not a substitute for the exchange trade time. */
+  updated_at?: number;
+  observed_at?: string | null;
+  age_seconds?: number | null;
+  is_stale?: boolean;
+  price_type?: string | null;
+  market_status?: string | null;
 }
 
 export interface OrderBookData {
