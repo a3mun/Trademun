@@ -424,7 +424,6 @@ export function SignalCard() {
       : tsetmcLastPriceAvailable
         ? polledQuote!.price
         : 0;
-  const showingTsetmcLastPrice = !websocketQuoteIsFresh && !polledQuoteIsFresh && tsetmcLastPriceAvailable;
 
   // تغییر رنگ فقط برای قیمت‌های خرید و فروش؛ قیمت تحلیل همیشه خاکستری می‌ماند.
   useEffect(() => {
@@ -819,9 +818,6 @@ export function SignalCard() {
                 </div>
                 )}
               </div>
-              {showingTsetmcLastPrice && (
-                <p className="mt-1 text-center text-[9px] text-muted-foreground">آخرین قیمت ثبت‌شده · بازار بسته</p>
-              )}
               {!isAnalysisUnavailable && analysisReferencePrice > 0 && (
                 <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9px] leading-none text-muted-foreground/80">
                   <span>
