@@ -366,16 +366,17 @@ def _get_trap_status(signal: dict) -> str:
 
 
 def _confidence_label(confidence: int, strategy: str) -> tuple[str, str]:
+    """Display the heuristic analysis score without implying a win probability."""
     min_conf = _get_min_confidence_telegram(strategy)
     if confidence >= 85:
-        return ("💎", "اطمینان طلایی")
+        return ("💎", "امتیاز تحلیلی بسیار بالا")
     elif confidence >= 70:
-        return ("🔥", "اطمینان قوی")
+        return ("🔥", "امتیاز تحلیلی بالا")
     elif confidence >= min_conf + 15:
-        return ("✅", "اطمینان معمولی")
+        return ("✅", "امتیاز تحلیلی متوسط")
     elif confidence >= min_conf:
-        return ("⚠️", "اطمینان ضعیف")
-    return ("⚪", "بدون اطمینان")
+        return ("⚠️", "امتیاز تحلیلی پایین")
+    return ("⚪", "امتیاز تحلیلی ناکافی")
 
 
 def _build_message(signal: dict, is_telegram: bool = True) -> str:
@@ -399,7 +400,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         else ("Short" if direction == "short" else "Neutral")
     )
 
-    # اطمینان
+    # امتیاز ترکیبی تحلیل؛ این مقدار احتمال موفقیت معامله نیست.
     conf_icon, conf_fa = _confidence_label(confidence, strategy)
 
     # استراتژی
@@ -515,7 +516,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         if name and name.strip() != ticker.strip():
             header_line += f"\n{name}"
         direction_line = f" {direction_icon}<b>{direction_fa}</b> ({direction_en})"
-        conf_line = f"{conf_icon} {conf_fa} ({confidence}%)"
+        conf_line = f"{conf_icon} {conf_fa} ({confidence}/100)"
         strategy_line = (
             f"{strategy_icon} <b>{strategy_fa}</b> | {market_fa} | {risk_fa}"
         )
