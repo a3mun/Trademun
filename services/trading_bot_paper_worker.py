@@ -104,6 +104,34 @@ def _record_worker_event(
 
 
 
+_quote_worker_session_cursor = 0
+
+
+def _select_quote_worker_sessions(db: Session, *, max_sessions: int) -> list[TradingBotPaperSession]:
+    """Select a bounded round-robin batch without writing session heartbeats every 2 seconds."""
+    global _quote_worker_session_cursor
+    base_query = select(TradingBotPaperSession).where(
+        TradingBotPaperSession.status == "active",
+        TradingBotPaperSession.provider == "nobitex",
+    )
+    cursor = _quote_worker_session_cursor
+    selected = db.exec(
+        base_query.where(TradingBotPaperSession.id > cursor)
+        .order_by(TradingBotPaperSession.id.asc())
+        .limit(max_sessions)
+    ).all()
+    if len(selected) < max_sessions and cursor > 0:
+        remaining = max_sessions - len(selected)
+        selected.extend(db.exec(
+            base_query.where(TradingBotPaperSession.id <= cursor)
+            .order_by(TradingBotPaperSession.id.asc())
+            .limit(remaining)
+        ).all())
+    if selected:
+        _quote_worker_session_cursor = int(selected[-1].id)
+    return selected
+
+
 def _touch_session(db: Session, *, session_id: int, current: datetime) -> None:
     """Advance the worker scheduling watermark even when positions were skipped."""
     row = db.exec(
@@ -278,15 +306,9 @@ def process_nobitex_quote_exits(
         "stale_quotes": 0, "stale_trades": 0, "ambiguous": 0, "blocked_depth": 0, "stop_latches": 0,
         "duplicates": 0, "errors": 0,
     }
-    sessions = db.exec(
-        select(TradingBotPaperSession)
-        .where(
-            TradingBotPaperSession.status == "active",
-            TradingBotPaperSession.provider == "nobitex",
-        )
-        .order_by(TradingBotPaperSession.updated_at.asc())
-        .limit(max_sessions)
-    ).all()
+    # A 2-second quote cycle must not update session.updated_at on every pass.
+    # Use an in-process cursor to rotate through all active sessions without DB write amplification.
+    sessions = _select_quote_worker_sessions(db, max_sessions=max_sessions)
 
     # Select the exact bounded position batch per session first, then
     # publish one union. This avoids overwriting one user's symbols with
