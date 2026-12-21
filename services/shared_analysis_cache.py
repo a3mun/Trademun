@@ -124,12 +124,7 @@ def get_or_compute_analysis_result(
                 row.expires_at = now + timedelta(seconds=ttl_seconds)
                 row.updated_at = now
             session.add(row)
-            # Cache rows are disposable; retain no expired history beyond one hour.
-            session.execute(
-                delete(SharedAnalysisCacheEntry).where(
-                    SharedAnalysisCacheEntry.expires_at < now - timedelta(hours=1)
-                )
-            )
+            # Expired cache rows are batch-pruned by the nightly maintenance job.
             session.commit()
             return payload, False
         except BaseException:

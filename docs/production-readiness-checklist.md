@@ -45,6 +45,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 
 - [x] Schedule disposable shared-cache cleanup at 03:20 Asia/Tehran; daily compressed backup remains at 04:30.
 - [x] Retain expired opportunity-cache event rows for no more than 6 hours; analysis result cache TTL remains 10 seconds.
+- [x] Avoid per-request DELETE queries for expired cache rows; prune them in one batch during the nightly window.
 - [ ] Observe maintenance duration, rows removed, database lock waits, and backup overlap before adding heavier maintenance jobs.
 - [ ] Keep live quote/position exits, risk controls, and signal-generation scans running continuously; do not defer safety-critical or market-current work to the night window.
 

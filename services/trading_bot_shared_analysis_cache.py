@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterator
 
-from sqlalchemy import delete, text
+from sqlalchemy import text
 from sqlmodel import Session, select
 
 from api.models import TradingBotPaperEvent
@@ -134,15 +134,8 @@ def get_or_compute_shared_analysis(
                 row.payload_json = envelope
                 row.created_at = now
             session.add(row)
-            # Keep this cache-only event subtype bounded; user-visible audit events
-            # and paper-position history are never pruned here.
-            session.execute(
-                delete(TradingBotPaperEvent).where(
-                    TradingBotPaperEvent.event_type == _CACHE_EVENT_TYPE,
-                    TradingBotPaperEvent.created_at < now - timedelta(hours=6),
-                    TradingBotPaperEvent.event_key != event_key,
-                )
-            )
+            # Expired rows are disposable and are batch-pruned in the nightly
+            # maintenance window; avoid a DELETE write on every cache miss.
             session.commit()
             return payload, False
         except BaseException:
