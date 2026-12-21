@@ -58,6 +58,12 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
   useEffect(() => {
     let cancelled = false;
     async function load() {
+      // Never carry a previous session's preferences into a newly selected
+      // session, including when the new session's market lookup fails.
+      setPreferences(null);
+      setSavedPreferences(null);
+      setMarkets([]);
+      setMarketSearch("");
       if (!sessionId) {
         setLoading(false);
         setPreferences(null);
@@ -106,7 +112,8 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
     && preferences.timeframes.length >= 1
     && preferences.timeframes.length <= MAX_TIMEFRAMES
     && !workloadExceeded
-    && markets.length > 0);
+    && markets.length > 0
+    && preferences.symbols.every((symbol) => availableSymbols.has(symbol)));
 
   const toggleSymbol = (symbol: string) => {
     setPreferences((current) => {
@@ -133,6 +140,10 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
 
   const save = useCallback(async (): Promise<boolean> => {
     if (!preferences || !headers.get("Authorization")) return false;
+    if (!preferencesValid) {
+      setError("نمادها یا بازه‌های زمانی انتخاب‌شده با بازارهای فعال نوبیتکس سازگار نیستند؛ انتخاب‌ها را اصلاح کنید.");
+      return false;
+    }
     setSaving(true);
     setError("");
     setNotice("");
@@ -159,7 +170,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
     } finally {
       setSaving(false);
     }
-  }, [preferences, headers]);
+  }, [preferences, preferencesValid, headers]);
 
   const preferencesDirty = Boolean(preferences && savedPreferences && (
     JSON.stringify(preferences.symbols) !== JSON.stringify(savedPreferences.symbols)
@@ -241,7 +252,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
                 const available = availableSymbols.has(symbol);
                 const checked = preferences.symbols.includes(symbol);
                 return (
-                  <button key={symbol} type="button" onClick={() => toggleSymbol(symbol)} disabled={!available || toggleDisabled(symbol)}
+                  <button key={symbol} type="button" onClick={() => toggleSymbol(symbol)} disabled={(!available && !checked) || toggleDisabled(symbol)}
                     aria-pressed={checked}
                     className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 font-mono text-xs transition disabled:cursor-not-allowed disabled:opacity-35 ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] text-slate-400"}`} dir="ltr">
                     <span>{symbol}</span>
