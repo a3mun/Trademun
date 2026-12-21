@@ -849,6 +849,7 @@ def _make_multi_cache_key(
     risk_profile: str,
     strategy: str,
     tf_list: list[str] | None,
+    ticker_name: str = "",
 ) -> str:
     # Order and duplicate timeframe selections do not change analysis semantics.
     # Keep default and explicit requests separate because strategy filtering applies
@@ -861,7 +862,7 @@ def _make_multi_cache_key(
     return (
         f"analyzer={ANALYZER_VERSION}|{str(ticker).strip().upper()}|{str(source).strip().lower()}|"
         f"{str(market_type).strip().lower()}|{str(risk_profile).strip().lower()}|"
-        f"{str(strategy).strip().lower()}|tf={timeframe_key}"
+        f"{str(strategy).strip().lower()}|name={str(ticker_name).strip().casefold()}|tf={timeframe_key}"
     )
 
 
@@ -874,8 +875,11 @@ def analyze_multi_tf(
     ticker_name: str = "",
     strategy: str = "swing",
 ) -> dict:
-    # 🔴 فاز ۱۴.۹.۵ — cache سراسری (TTL=60s)
-    _key = _make_multi_cache_key(ticker, source, market_type, risk_profile, strategy, tf_list)
+    # Shared, short-lived response cache (TTL=10s).
+    _key = _make_multi_cache_key(
+        ticker, source, market_type, risk_profile, strategy, tf_list,
+        ticker_name=ticker_name,
+    )
     _now = _time.time()
 
     # Opportunistically purge expired entries while preserving live results.

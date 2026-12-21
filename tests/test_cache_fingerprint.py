@@ -419,3 +419,8 @@ def test_multi_cache_key_normalizes_timeframe_order_and_duplicates():
         ["۱۵ دقیقه", "۵ دقیقه"],
     )
     assert first == second
+    named = _make_multi_cache_key(
+        "BTC-USD", "nobitex", "futures", "aggressive", "swing",
+        ["۵ دقیقه", "۱۵ دقیقه"], ticker_name="Bitcoin",
+    )
+    assert named != first

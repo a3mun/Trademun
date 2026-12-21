@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Any, Callable, Iterator
 
 from sqlalchemy import delete, text
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from api.models import SharedAnalysisCacheEntry
 
