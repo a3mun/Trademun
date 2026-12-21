@@ -6,6 +6,7 @@ WebSocket تبدیل — قیمت لحظه‌ای و ساخت کندل (فاز �
 import asyncio
 import json
 import logging
+import time
 from typing import Optional
 
 import websockets
@@ -127,6 +128,7 @@ async def _listen_tabdeal():
                                     "bid_volume": bid_vol,
                                     "ask_volume": ask_vol,
                                     "total_volume": total_vol,
+                                    "updated_at": time.time(),
                                 }
                                 # 🔴 بلاک candle_builder حذف شد (فاز ۱۶.۶)
 
