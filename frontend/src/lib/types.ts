@@ -418,7 +418,7 @@ export interface SignalHistoryItem {
   
   expired_at_price?: number | null;
   expired_pnl_pct?: number | null;
-  expired_bias?: "win" | "loss" | "flat" | null;
+  expired_bias?: "win" | "loss" | "flat" | "unknown" | null;
   
   had_trap: boolean;
   trap_type: string | null;
