@@ -577,7 +577,10 @@ def process_nobitex_quote_exits(
                     _record_worker_event(
                         db, user_id=paper_session.user_id, session_id=paper_session.id,
                         position_id=row.id, event_type="quote_exit_ambiguous",
-                        event_key=quote_key,
+                        event_key=(
+                            f"paper-quote-ambiguous:{paper_session.id}:{row.id}:"
+                            f"{int(book_at.timestamp() // 300)}"
+                        ),
                         payload={
                             "symbol": row.symbol, "side": restored.side,
                             "last_trade_price": str(raw["price"]),
@@ -612,7 +615,12 @@ def process_nobitex_quote_exits(
                     _record_worker_event(
                         db, user_id=paper_session.user_id, session_id=paper_session.id,
                         position_id=row.id, event_type="quote_exit_blocked",
-                        event_key=quote_key,
+                        event_key=(
+                            f"paper-quote-blocked:{paper_session.id}:{row.id}:"
+                            f"{str(decision.blocked_reason or decision.reason or 'unknown')[:40]}:"
+                            f"{decision.target_index if decision.target_index is not None else 'none'}:"
+                            f"{int(book_at.timestamp() // 300)}"
+                        ),
                         payload={
                             "symbol": row.symbol, "side": restored.side,
                             "target_index": decision.target_index,
@@ -669,7 +677,10 @@ def process_nobitex_quote_exits(
                         _record_worker_event(
                             db, user_id=paper_session.user_id, session_id=paper_session.id,
                             position_id=row.id, event_type="quote_exit_blocked",
-                            event_key=quote_key,
+                            event_key=(
+                                f"paper-quote-blocked:{paper_session.id}:{row.id}:"
+                                f"no-executable-depth:{int(book_at.timestamp() // 300)}"
+                            ),
                             payload={
                                 "symbol": row.symbol, "side": restored.side,
                                 "reason": "stop_triggered_but_no_executable_depth",
@@ -865,28 +876,11 @@ def process_open_paper_positions(
                 if not isinstance(candles, (list, tuple)):
                     raise PaperWorkerError("invalid_candle_batch")
                 if not candles:
+                    # A no-new-candle result is the normal idle state between
+                    # candle closes. Count it in cycle metrics; do not persist a
+                    # per-position event on every scheduler pass.
                     stats["skipped"] += 1
                     stats["skip_no_new_closed_candles"] += 1
-                    _record_worker_event(
-                        db,
-                        user_id=paper_session.user_id,
-                        session_id=paper_session.id,
-                        position_id=row.id,
-                        event_type="worker_skip",
-                        event_key=(
-                            f"paper-worker:no-new-candle:{paper_session.id}:{row.id}:"
-                            f"{int(current.timestamp() // 300)}"
-                        ),
-                        payload={
-                            "stage": "candle_exit",
-                            "reason": "no_new_closed_candles_after_watermark",
-                            "symbol": row.symbol,
-                            "timeframe": row.timeframe,
-                            "watermark": watermark.isoformat(),
-                            "checked_at": current.isoformat(),
-                        },
-                        occurred_at=current,
-                    )
                     continue
 
                 interval = _interval_seconds(row.timeframe)

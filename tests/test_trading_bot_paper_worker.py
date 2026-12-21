@@ -314,7 +314,7 @@ def test_worker_requires_explicit_execution_cost_profile(paper_worker_db):
     assert stats["processed"] == 0
 
 
-def test_worker_explains_no_new_closed_candle_skip(paper_worker_db):
+def test_worker_counts_no_new_closed_candle_without_persisting_routine_event(paper_worker_db):
     _seed_open_position(paper_worker_db)
 
     stats = process_open_paper_positions(
@@ -325,10 +325,10 @@ def test_worker_explains_no_new_closed_candle_skip(paper_worker_db):
 
     assert stats["skipped"] == 1
     assert stats["skip_no_new_closed_candles"] == 1
-    event = paper_worker_db.exec(
+    events = paper_worker_db.exec(
         select(TradingBotPaperEvent).where(TradingBotPaperEvent.event_type == "worker_skip")
-    ).one()
-    assert "no_new_closed_candles_after_watermark" in event.payload_json
+    ).all()
+    assert events == []
 
 
 def test_worker_duplicate_candle_does_not_duplicate_fills(paper_worker_db):
@@ -912,12 +912,23 @@ def test_quote_worker_fails_closed_and_audits_simultaneous_stop_and_target(
         asks=[{"price": "112", "quantity": "2"}],
         trade_price="89", book_at=book_at, trade_at=trade_at,
     )
+    later_now = now + timedelta(seconds=2)
+    later_payload = _quote_payload(
+        bids=[{"price": "111", "quantity": "2"}],
+        asks=[{"price": "112", "quantity": "2"}],
+        trade_price="89",
+        book_at=book_at + timedelta(seconds=2),
+        trade_at=trade_at + timedelta(seconds=2),
+    )
+    snapshots = [payload, later_payload]
     monkeypatch.setattr(
         "core.nobitex_ws.get_nobitex_execution_snapshot",
-        lambda ticker, **kwargs: payload,
+        lambda ticker, **kwargs: snapshots.pop(0),
     )
     stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    later_stats = process_nobitex_quote_exits(paper_worker_db, now=later_now)
     assert stats["ambiguous"] == 1
+    assert later_stats["ambiguous"] == 1
     assert stats["fills"] == 0
     events = paper_worker_db.exec(
         select(TradingBotPaperEvent).where(
