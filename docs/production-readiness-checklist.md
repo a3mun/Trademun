@@ -84,3 +84,10 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [ ] Relevant GitHub Actions must pass on the final feature-branch commit.
 - [ ] Review all changes and confirm no credentials, withdrawals, wallet transfers, or live-order execution paths were introduced.
 - [ ] Do not deploy or merge to `main` until local/demo behavior and host-only checks are explicitly approved.
+
+
+## Future performance work
+
+- [ ] Rust evaluation is deferred until this branch is approved/merged, demo stability is demonstrated, and Python resource baselines are measured.
+- [ ] Follow `docs/future-rust-evaluation-plan.md`; begin with the smallest profiled CPU-bound pure function, not a broad worker or WebSocket rewrite.
+- [ ] Require Python/Rust parity, demo shadow comparison, reversible fallback, and measurable end-to-end gains before any rollout.
