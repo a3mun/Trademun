@@ -53,3 +53,44 @@ def test_backup_directory_and_archive_permissions_are_private_on_posix(tmp_path)
 
     assert stat.S_IMODE(backup_dir.stat().st_mode) == 0o700
     assert stat.S_IMODE(archive.stat().st_mode) == 0o600
+
+
+
+def test_backup_filename_validation_accepts_current_and_legacy_names():
+    from services.backup import is_valid_backup_filename
+
+    assert is_valid_backup_filename("Trademun_Backup_20261221_043000.sql.gz")
+    assert is_valid_backup_filename("Trademun_Backup_14050912_115726.sql.gz")
+    assert is_valid_backup_filename("Trademun_Backup_pre_dedup_20261202_212011.sql.gz")
+    assert not is_valid_backup_filename("../Trademun_Backup_20261221_043000.sql.gz")
+    assert not is_valid_backup_filename("Trademun_Backup_20261221_043000.sql.gz/../../.env")
+    assert not is_valid_backup_filename("Trademun_Backup_20261221_043000.zip")
+    assert not is_valid_backup_filename("Trademun_Backup_20261221_043000.sql.gz\\\\evil")
+
+
+def test_resolve_backup_file_rejects_symlinks_and_outside_paths(tmp_path):
+    import pytest
+    from services.backup import resolve_backup_file
+
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    outside = tmp_path / "outside.sql.gz"
+    outside.write_bytes(b"private")
+    link = backup_dir / "Trademun_Backup_20261221_043000.sql.gz"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are unavailable on this platform")
+
+    with pytest.raises(ValueError):
+        resolve_backup_file(backup_dir, link.name)
+
+
+def test_resolve_backup_file_returns_only_regular_backup_inside_directory(tmp_path):
+    from services.backup import resolve_backup_file
+
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    archive = backup_dir / "Trademun_Backup_20261221_043000.sql.gz"
+    archive.write_bytes(b"archive")
+    assert resolve_backup_file(backup_dir, archive.name) == archive.resolve()
