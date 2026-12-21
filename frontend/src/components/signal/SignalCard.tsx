@@ -402,7 +402,7 @@ export function SignalCard() {
   const websocketQuoteIsFresh =
     quoteMatchesCurrent &&
     quote?.is_stale !== true &&
-    quoteDeliveryAgeMs >= 0 &&
+    quoteDeliveryAgeMs >= -5_000 &&
     quoteDeliveryAgeMs <= 10_000;
   const polledQuoteAgeMs = polledQuote ? Date.now() - polledQuote.receivedAt : Number.POSITIVE_INFINITY;
   const polledQuoteIsFresh =
