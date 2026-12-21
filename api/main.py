@@ -7,7 +7,6 @@ FastAPI app — نقطه ورود
 
 import logging
 import time as _time
-from collections import OrderedDict
 
 from fastapi.responses import JSONResponse
 from fastapi import Request
@@ -51,26 +50,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Avoid a synchronous database write on every authenticated API request.
-# The database predicate remains as a cross-process guard; this local cache
-# prevents repeated round-trips within the normal single-worker deployment.
-_LAST_SEEN_WRITE_INTERVAL_SECONDS = 60.0
-_LAST_SEEN_CACHE_MAX_ENTRIES = 10000
-_last_seen_write_at: OrderedDict[str, float] = OrderedDict()
-
-
-def _should_persist_last_seen(subject: str, *, now: float | None = None) -> bool:
-    current = _time.monotonic() if now is None else now
-    previous = _last_seen_write_at.get(subject)
-    if previous is not None and current - previous < _LAST_SEEN_WRITE_INTERVAL_SECONDS:
-        _last_seen_write_at.move_to_end(subject)
-        return False
-    _last_seen_write_at[subject] = current
-    _last_seen_write_at.move_to_end(subject)
-    while len(_last_seen_write_at) > _LAST_SEEN_CACHE_MAX_ENTRIES:
-        _last_seen_write_at.popitem(last=False)
-    return True
-
+from api.request_metrics import should_persist_last_seen as _should_persist_last_seen
 
 _process_memory_logger = logging.getLogger("trademun.process_memory")
 _process_memory_logger.setLevel(logging.INFO)
