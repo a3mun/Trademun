@@ -114,7 +114,9 @@ def test_older_trade_publication_cannot_roll_back_newer_trade_cache():
 
     snapshot = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
     assert snapshot["price"] == 101
-    assert datetime.fromisoformat(snapshot["price_observed_at"]) == newer
+    observed_at = datetime.fromisoformat(snapshot["price_observed_at"])
+    # Nobitex trade timestamps are millisecond-resolution Unix timestamps.
+    assert int(observed_at.timestamp() * 1000) == int(newer.timestamp() * 1000)
 
 
 def test_older_orderbook_publication_cannot_roll_back_newer_executable_book():
@@ -143,7 +145,9 @@ def test_older_orderbook_publication_cannot_roll_back_newer_executable_book():
     snapshot = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
     assert snapshot["best_bid"] == 100
     assert snapshot["best_ask"] == 101
-    assert datetime.fromisoformat(snapshot["book_observed_at"]) == newer
+    observed_at = datetime.fromisoformat(snapshot["book_observed_at"])
+    # Nobitex order-book timestamps are millisecond-resolution Unix timestamps.
+    assert int(observed_at.timestamp() * 1000) == int(newer.timestamp() * 1000)
 
 
 def test_execution_snapshot_rejects_book_without_exchange_timestamp():
