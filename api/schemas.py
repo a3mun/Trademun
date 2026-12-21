@@ -268,6 +268,8 @@ class BacktestStats(BaseModel):
     timeout_wins: int = 0
     timeout_losses: int = 0
     timeout_flats: int = 0
+    unknown: int = 0
+    closed_real: int = 0
 
     # ─── معیارهای اصلی ───
     win_rate: float = 0.0  # (TP + Timeout Win) / closed
