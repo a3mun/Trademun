@@ -159,7 +159,7 @@ def _check_one(log: SignalLog) -> Optional[str]:
     df = fetch_ohlcv(log.ticker, log.source, log.tf, limit=bars_needed)
     if df is None or len(df) == 0 or not isinstance(df.index, pd.DatetimeIndex):
         if elapsed_min >= timeout_min:
-            return _mark_expired(log, log.price, None)
+            return _mark_expired(log, None, None)
         return None
 
     df_idx_utc = (
