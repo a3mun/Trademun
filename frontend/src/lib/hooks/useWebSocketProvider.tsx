@@ -112,6 +112,30 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const [orderbook, setOrderbook] = useState<OrderBookData | null>(null);
   const [status, setStatus] = useState<WSStatus>("idle");
 
+  // Central freshness gate: every page consuming this context sees only a recent quote.
+  useEffect(() => {
+    if (!quote) return;
+    const expireIfStale = () => {
+      const updatedAt = quote.updated_at;
+      const ageMs = typeof updatedAt === "number"
+        ? Date.now() - updatedAt * 1000
+        : Number.POSITIVE_INFINITY;
+      if (
+        quote.is_stale === true ||
+        !Number.isFinite(ageMs) ||
+        ageMs < -5_000 ||
+        ageMs > 10_000
+      ) {
+        setQuote((current) =>
+          current?.updated_at === updatedAt ? null : current
+        );
+      }
+    };
+    expireIfStale();
+    const timer = setInterval(expireIfStale, 1_000);
+    return () => clearInterval(timer);
+  }, [quote]);
+
   const wsRef = useRef<WebSocket | null>(null);
   const authTokenRef = useRef<string | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -213,6 +237,17 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         if (msg.type === "quote") {
           if (msg.data?.ticker && msg.data.ticker !== currentTicker) return;
           if (msg.data?.source && msg.data.source !== currentSource) return;
+          const updatedAt = Number(msg.data?.updated_at);
+          const ageMs = Date.now() - updatedAt * 1000;
+          if (
+            msg.data?.is_stale === true ||
+            !Number.isFinite(updatedAt) ||
+            ageMs < -5_000 ||
+            ageMs > 10_000
+          ) {
+            setQuote(null);
+            return;
+          }
           setQuote(msg.data);
         } else if (msg.type === "orderbook") {
           if (msg.data?.ticker && msg.data.ticker !== currentTicker) return;
