@@ -94,3 +94,32 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 
 - [x] Aggregate shared-cache hits/misses, lock wait, DB lookup/write time, compute time, and payload sizes in bounded process-local counters; emit at most one summary per 5-minute window without per-request cache logs.
 - [x] Reduce Scheduler RSS log cadence from every 60 seconds to every 5 minutes; heartbeat status writes remain every 60 seconds.
+
+
+## ممیزی تازگی داده و اعتبار تحلیل — ۲۱ دسامبر ۲۰۲۶
+
+### انجام‌شده در شاخه feature/trading-bot-nobitex-v1
+- [x] استخراج زمان واقعی آخرین معامله TSETMC و انتقال is_stale تا API و WebSocket.
+- [x] جلوگیری از ورود قیمت کهنه بورس به آخرین کندل موتور تحلیل.
+- [x] حذف fallback قیمت قبلی از کارت سیگنال؛ قیمت زنده منقضی‌شده در Provider مرکزی پاک می‌شود.
+- [x] زمان‌گذاری کش‌های WebSocket بیت‌پین، والکس، تبدیل و فارکس و رد کردن snapshot منقضی.
+- [x] اصلاح تشخیص disconnected در Centrifuge بیت‌پین و والکس با client.state.
+- [x] backoff برای قطع عادی WebSocket تبدیل و SignalR فارکس.
+- [x] خنثی کردن fallback نامعتبر Supertrend، Bollinger Bands و Williams %R.
+- [x] حذف ضریب سشن ثابت و تأییدنشده TSETMC؛ تا اتصال تقویم معتبر ضریب ۱٫۰ اعمال می‌شود.
+- [x] بک‌تست فقط کندل‌های کاملاً بسته‌شده تا زمان timeout را بررسی می‌کند.
+- [x] نتیجه timeout بدون داده تازه، unknown است و از مخرج نرخ‌های موفقیت حذف می‌شود.
+- [x] نمایش confidence به‌عنوان امتیاز تحلیلی، نه احتمال برد؛ وزن سناریو غیرآماری معرفی می‌شود.
+- [x] پروتکل راستی‌آزمایی در docs/analysis-validation-protocol.md ثبت شد.
+
+### موارد باز برای بررسی مستقل؛ فعلاً بدون تغییر استراتژی
+- [ ] بررسی معنای find_swing_points؛ الگوریتم فعلی پنجره سمت چپ دارد و ممکن است بیشتر شکست سقف/کف را تشخیص دهد تا پیوت تأییدشده.
+- [ ] کالیبراسیون امتیاز تحلیل و وزن سناریو با داده خارج از نمونه؛ تا آن زمان هیچ‌کدام احتمال موفقیت نیستند.
+- [ ] تکمیل بک‌تست سود خالص با کارمزد، اسپرد، لغزش، عمق، حداقل سفارش و هزینه تأمین مالی.
+- [ ] بررسی ضریب سشن فارکس با تقویم DST-aware؛ پنجره‌های UTC فعلی تقریبی‌اند.
+- [ ] اتصال تقویم رسمی بورس تهران با ساعات معاملاتی و تعطیلات معتبر؛ از ساعت ثابت برای اعلام باز/بسته بودن استفاده نشود.
+- [ ] روشن‌کردن تفاوت تحلیل زنده مبتنی بر کندل در حال تشکیل با ورود ربات مبتنی بر کندل بسته.
+- [ ] تصمیم درباره بازحساب تاریخچه بک‌تست پس از تهیه نسخه پشتیبان و تأیید جداگانه؛ داده‌های بسته‌شده قبلی خودکار بازنویسی نشده‌اند.
+- [ ] اجرای دوره مشاهده دمو و مقایسه quote freshness، worker lag، hit-rate کش، CPU/RAM و خطاها در بار هم‌زمان واقعی.
+
+**محدودیت انتشار:** تمام تغییرات این مرحله فقط روی شاخه feature هستند. هیچ merge به main، استقرار سرور یا تغییر پایگاه داده تولید انجام نشده است.
