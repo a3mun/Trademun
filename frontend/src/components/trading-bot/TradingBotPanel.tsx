@@ -3264,9 +3264,12 @@ export function TradingBotPanel() {
               {(() => {
                 const eligible = marginMarkets.filter((market) => market.market_supported && market.market_active === true && (mainSettingsDraft.direction === "long" ? market.buy_enabled === true : mainSettingsDraft.direction === "short" ? market.sell_enabled === true : market.buy_enabled !== false || market.sell_enabled !== false));
                 const pinned = eligible.filter((market) => MAIN_DEFAULT_SYMBOLS.includes(market.symbol as typeof MAIN_DEFAULT_SYMBOLS[number]));
+                const eligibleSymbols = new Set(eligible.map((market) => market.symbol));
                 const query = mainSymbolSearch.trim().toUpperCase();
                 const searched = eligible.filter((market) => !MAIN_DEFAULT_SYMBOLS.includes(market.symbol as typeof MAIN_DEFAULT_SYMBOLS[number]) && query && (market.symbol.includes(query) || market.ticker.toUpperCase().includes(query))).slice(0, 20);
-                const customSelected = mainSettingsDraft.symbols.filter((symbol) => !MAIN_DEFAULT_SYMBOLS.includes(symbol as typeof MAIN_DEFAULT_SYMBOLS[number]));
+                const customSelected = mainSettingsDraft.symbols.filter((symbol) =>
+                  !MAIN_DEFAULT_SYMBOLS.includes(symbol as typeof MAIN_DEFAULT_SYMBOLS[number]) || !eligibleSymbols.has(symbol)
+                );
                 const toggle = (symbol: string, checked: boolean) => setMainSettingsDraft(v => v ? ({...v, symbols: checked ? (v.symbols.includes(symbol) || v.symbols.length >= 10 ? v.symbols : [...v.symbols, symbol]) : v.symbols.filter((item) => item !== symbol)}) : v);
                 return <>
                   <p className="mt-2 text-[10px] text-slate-500">حداکثر 10 نماد؛ برای سایر نمادها جست‌وجو کنید.</p>
@@ -3279,7 +3282,7 @@ export function TradingBotPanel() {
                     })}
                   </div>
                   <div className="mt-3 rounded-xl border border-white/[0.07] bg-[#09131d] p-3">
-                    <p className="text-[10px] font-bold text-slate-300">نمادهای انتخاب‌شده خارج از فهرست اصلی</p>
+                    <p className="text-[10px] font-bold text-slate-300">نمادهای انتخاب‌شده خارج از فهرست اصلی یا بازارهای فعال</p>
                     {customSelected.length ? <div className="mt-2 flex flex-wrap gap-2">{customSelected.map((symbol) => <button key={symbol} type="button" onClick={() => toggle(symbol,false)} className="rounded-lg border border-[#d6ad60]/25 bg-[#d6ad60]/[0.06] px-2 py-1.5 font-mono text-[10px] text-[#e2c17e]" dir="ltr">{symbol} ×</button>)}</div> : <p className="mt-1 text-[10px] text-slate-500">هنوز نماد اضافه‌ای انتخاب نشده است.</p>}
                     <Input value={mainSymbolSearch} onChange={(e) => setMainSymbolSearch(e.target.value)} placeholder="جست‌وجوی نماد؛ مثل ADAUSDT" dir="ltr" inputMode="search" className="mt-3 h-9 border-white/10 bg-[#07131c] text-left font-mono text-xs text-white"/>
                     {query ? <div className="mt-2 grid grid-cols-1 gap-2">{searched.map((market) => { const selected = mainSettingsDraft.symbols.includes(market.symbol); return <button key={market.symbol} type="button" aria-pressed={selected} onClick={() => toggle(market.symbol,!selected)} className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-[10px] font-mono transition-colors ${selected ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.06] text-slate-400"}`} dir="ltr"><span>{market.symbol}</span>{selected ? <Check className="h-3 w-3 shrink-0 text-[#e2c17e]"/> : null}</button>; })}</div> : <p className="mt-2 text-[10px] text-slate-500">برای نمایش سایر بازارها، نام نماد را جست‌وجو کنید.</p>}
