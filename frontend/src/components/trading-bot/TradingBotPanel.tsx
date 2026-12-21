@@ -925,7 +925,7 @@ function displayPnl(value: string | null | undefined, maxFractionDigits = 3): st
 export function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
-  const [paperPositionDisplayMode, setPaperPositionDisplayMode] = useState<"table" | "cards">("table");
+  const [paperPositionDisplayMode, setPaperPositionDisplayMode] = useState<"table" | "cards">("cards");
   const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
 
@@ -2959,9 +2959,29 @@ export function TradingBotPanel() {
             <div><h3 id="bot-main-report-title" className="text-sm font-bold text-white">گزارش معاملات اصلی</h3><p className="mt-1 text-[11px] text-slate-400">گزارش فقط از معاملات واقعی تأییدشده نوبیتکس ساخته می‌شود.</p></div>
             <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-3 py-1.5 text-[11px] font-bold text-amber-200">در انتظار فعال‌سازی ایمن</span>
           </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" aria-label="شاخص‌های عملکرد حساب اصلی">
+            {["معاملات بسته‌شده", "نرخ برد", "سود/زیان خالص", "میانگین سود هر معامله", "ضریب سودآوری", "حداکثر افت سرمایه"].map((label) => (
+              <div key={label} className="flex min-h-[76px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
+                <p className="text-[10px] leading-4 text-slate-400">{label}</p>
+                <p className="mt-2 font-mono text-sm font-bold text-slate-500" dir="ltr">—</p>
+                <p className="mt-1 text-[9px] leading-4 text-slate-500">پس از ثبت معاملات واقعی</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3">
+            <p className="mb-2 text-[10px] font-semibold text-slate-400">هزینه‌های اجرای واقعی</p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {["کارمزد واقعی", "اختلاف قیمت اجرا", "هزینه تمدید"].map((label) => (
+                <div key={label} className="min-w-0 rounded-xl border border-white/[0.06] bg-[#0b1822] p-3">
+                  <p className="text-[10px] text-slate-400">{label}</p>
+                  <p className="mt-2 font-mono text-sm font-bold text-slate-500" dir="ltr">—</p>
+                </div>
+              ))}
+            </div>
+          </div>
           <div className="mt-3 rounded-xl border border-dashed border-white/[0.09] bg-[#0b1822] p-4 text-center">
             <p className="text-xs font-semibold text-slate-200">هنوز معامله واقعی در ربات ثبت نشده است.</p>
-            <p className="mt-1 text-[11px] leading-5 text-slate-500">تا زمانی که ارسال سفارش واقعی، ثبت گردش معاملات و تطبیق کارمزدها فعال و ممیزی نشده‌اند، هیچ سود، زیان یا سرمایه درگردشی به‌صورت تخمینی یا ساختگی نمایش داده نمی‌شود.</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-500">تا زمان فعال‌سازی ایمن و تأیید گردش معاملات و کارمزدها، سود، زیان و عملکرد واقعی با عدد ساختگی نمایش داده نمی‌شود.</p>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500"><span>بازه‌های گزارش: 3، 7 و 30 روز · از ابتدا</span><span>تعداد سیگنال: 10 تا 100 مورد آخر</span></div>
         </section>
@@ -4546,6 +4566,7 @@ export function TradingBotPanel() {
                       </div>
                     </div>
                   </div>
+                  <p className="mt-3 text-[10px] leading-5 text-slate-500">{paperReport.drawdown_available ? "افت سرمایه از معاملات بسته‌شده و قابل بررسی محاسبه شده است؛ افت لحظه‌ای داخل معامله نیست." : paperReport.closed_trades === 0 ? "با ثبت معاملات بسته‌شده و قابل بررسی، افت سرمایه محاسبه می‌شود." : "به‌دلیل ناقص‌بودن داده‌ها، افت سرمایه برای جلوگیری از نمایش عدد گمراه‌کننده پنهان شده است."} هزینه تمدیدِ تأییدنشده وارد سود خالص نشده است.</p>
                 </>
               ) : <p className="text-xs text-slate-400">گزارش پس از ثبت معاملات دمو محاسبه می‌شود.</p>}
             </div>
