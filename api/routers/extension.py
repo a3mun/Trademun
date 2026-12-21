@@ -26,7 +26,7 @@ def _get_active_paid_extension_subscription(session: Session, user_id: int, now:
     rows = session.exec(
         select(Subscription)
         .where(Subscription.user_id == user_id)
-        .where(Subscription.status == "active")
+        .where(Subscription.status.in_(["active", "expired"]))
     ).all()
     eligible = []
     for sub in rows:
@@ -40,11 +40,17 @@ def _get_active_paid_extension_subscription(session: Session, user_id: int, now:
             end = end.replace(tzinfo=timezone.utc) if end.tzinfo is None else end.astimezone(timezone.utc)
         if (start is None or start <= now) and (end is None or end > now):
             eligible.append(sub)
-    return max(
-        eligible,
-        key=lambda item: (item.end_date or datetime.max.replace(tzinfo=timezone.utc), item.id or 0),
-        default=None,
-    )
+    def sort_key(item):
+        end = item.end_date
+        if end is None:
+            end = datetime.max.replace(tzinfo=timezone.utc)
+        elif end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        else:
+            end = end.astimezone(timezone.utc)
+        return end, item.id or 0
+
+    return max(eligible, key=sort_key, default=None)
 
 
 @router.get("/download")
