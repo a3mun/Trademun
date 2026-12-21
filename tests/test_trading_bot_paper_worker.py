@@ -314,6 +314,23 @@ def test_worker_requires_explicit_execution_cost_profile(paper_worker_db):
     assert stats["processed"] == 0
 
 
+def test_worker_explains_no_new_closed_candle_skip(paper_worker_db):
+    _seed_open_position(paper_worker_db)
+
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: None,
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+
+    assert stats["skipped"] == 1
+    assert stats["skip_no_new_closed_candles"] == 1
+    event = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(TradingBotPaperEvent.event_type == "worker_skip")
+    ).one()
+    assert "no_new_closed_candles_after_watermark" in event.payload_json
+
+
 def test_worker_duplicate_candle_does_not_duplicate_fills(paper_worker_db):
     paper, position_id = _seed_open_position(paper_worker_db)
     candle = _candle()
