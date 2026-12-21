@@ -100,6 +100,8 @@ def _record_worker_event(
         current_monotonic = time.monotonic()
         last_logged = _audit_persistence_error_last_logged_at.get(session_id)
         if last_logged is None or current_monotonic - last_logged >= 60.0:
+            if session_id not in _audit_persistence_error_last_logged_at and len(_audit_persistence_error_last_logged_at) >= 1000:
+                _audit_persistence_error_last_logged_at.pop(next(iter(_audit_persistence_error_last_logged_at)), None)
             _audit_persistence_error_last_logged_at[session_id] = current_monotonic
             logger.error(
                 "[PaperWorker] Audit event persistence failed (session_id=%s, event_type=%s, error=%s)",
@@ -755,7 +757,7 @@ def process_nobitex_quote_exits(
                     },
                     occurred_at=current,
                 )
-                if recorded is not False:
+                if recorded is True:
                     logger.warning(
                         "[PaperQuoteWorker] Position rejected (session_id=%s, position_id=%s, error_code=%s)",
                         paper_session.id, row.id, str(error_code)[:80],
@@ -773,7 +775,7 @@ def process_nobitex_quote_exits(
                     },
                     occurred_at=current,
                 )
-                if recorded is not False:
+                if recorded is True:
                     logger.error(
                         "[PaperQuoteWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
                         paper_session.id, row.id, type(exc).__name__,
@@ -1106,7 +1108,7 @@ def process_open_paper_positions(
                     },
                     occurred_at=current,
                 )
-                if recorded is not False:
+                if recorded is True:
                     logger.warning(
                         "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s)",
                         paper_session.id, row.id, str(exc)[:80],
@@ -1137,7 +1139,7 @@ def process_open_paper_positions(
                     },
                     occurred_at=current,
                 )
-                if recorded is not False:
+                if recorded is True:
                     logger.warning(
                         "[PaperWorker] Position processing rejected (session_id=%s, position_id=%s, error_code=%s, diagnostics=%s)",
                         paper_session.id, row.id, str(error_code)[:80], diagnostics,
@@ -1165,7 +1167,7 @@ def process_open_paper_positions(
                     },
                     occurred_at=current,
                 )
-                if recorded is not False:
+                if recorded is True:
                     logger.error(
                         "[PaperWorker] Position processing failed (session_id=%s, position_id=%s, error=%s)",
                         paper_session.id, row.id, type(exc).__name__,
@@ -1188,7 +1190,7 @@ def process_open_paper_positions(
                 },
                 occurred_at=current,
             )
-            if recorded is not False:
+            if recorded is True:
                 logger.error(
                     "[PaperWorker] Session scheduling watermark update failed (session_id=%s, error=%s)",
                     paper_session.id, type(exc).__name__,
