@@ -1,10 +1,11 @@
-from api import main
+from api import request_metrics as metrics
+from api import deps
 
 
 def test_last_seen_persistence_is_throttled_per_user():
-    main._last_seen_write_at.clear()
+    metrics._last_seen_write_at.clear()
 
-    assert main._should_persist_last_seen("user-a", now=100.0) is True
+    assert metrics.should_persist_last_seen("user-a", now=100.0) is True
     assert main._should_persist_last_seen("user-a", now=159.9) is False
     assert main._should_persist_last_seen("user-a", now=160.0) is True
 
@@ -19,7 +20,7 @@ def test_last_seen_throttle_is_independent_between_users():
 
 def test_last_seen_throttle_cache_has_a_hard_size_bound(monkeypatch):
     main._last_seen_write_at.clear()
-    monkeypatch.setattr(main, "_LAST_SEEN_CACHE_MAX_ENTRIES", 2)
+    monkeypatch.setattr(metrics, "LAST_SEEN_CACHE_MAX_ENTRIES", 2)
 
     assert main._should_persist_last_seen("user-a", now=100.0) is True
     assert main._should_persist_last_seen("user-b", now=101.0) is True
@@ -30,8 +31,6 @@ def test_last_seen_throttle_cache_has_a_hard_size_bound(monkeypatch):
 
 
 def test_rate_limit_bucket_cache_has_a_hard_size_bound(monkeypatch):
-    from api import deps
-
     deps._buckets.clear()
     monkeypatch.setattr(deps, "_MAX_RATE_LIMIT_BUCKETS", 2)
 
