@@ -21,6 +21,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [x] QuoteWorker rotates session batches without updating `updated_at` on every 2-second cycle.
 - [x] QuoteWorker's WebSocket subscription universe now includes open positions across all active Nobitex sessions, not just the current 20-session processing batch.
 - [x] QuoteWorker cycle metrics now report active symbols, subscribed symbols, and overflow beyond the 200-symbol dynamic subscription cap.
+- [x] Evict per-symbol WebSocket quote/order-book caches after both dynamic channels are unsubscribed, preventing historical symbol churn from accumulating in memory.
 - [x] CandleWorker records a throttled `worker_skip` event with symbol, timeframe, candle watermark, and `no_new_closed_candles_after_watermark` reason when no new closed candle is available.
 - [x] Fresh executable order-book data can trigger stop/target processing independently of a stale last-trade stream.
 - [x] Centrifuge reconnect handling uses SDK `state` values and recreates the client only after terminal `disconnected`; transient `connecting` is left to the SDK.
