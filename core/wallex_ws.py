@@ -15,6 +15,8 @@ import asyncio
 import logging
 from typing import Optional
 
+from core.centrifuge_state import get_centrifuge_state
+
 from centrifuge import (
     Client,
     ClientEventHandler,
@@ -126,10 +128,14 @@ async def _listen_wallex():
             await sub.subscribe()
             logger.info(f"[WallexWS] subscribed to {PRICE_CHANNEL}")
 
+            # Centrifuge owns temporary reconnects; recreate the client only
+            # after its explicit terminal disconnected state.
             while True:
-                await asyncio.sleep(30)
-                if not getattr(client, "connected", True):
-                    logger.warning("[WallexWS] client disconnected — reconnecting")
+                await asyncio.sleep(5)
+                state = get_centrifuge_state(client)
+                if state == "disconnected":
+                    logger.warning("[WallexWS] terminally disconnected — recreating client", state)
+                    await asyncio.sleep(5)
                     break
 
         except asyncio.CancelledError:
