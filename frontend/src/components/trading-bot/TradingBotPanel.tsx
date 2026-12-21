@@ -1204,7 +1204,9 @@ export function TradingBotPanel() {
       setError(errorText("main_market_leverage_unknown"));
       return;
     }
-    const marketLeverageLimit = Math.floor(marketLeverage);
+    // Nobitex may expose fractional leverage ceilings; preserve the
+    // exchange value exactly instead of rounding it down to a whole number.
+    const marketLeverageLimit = marketLeverage;
     if (requestedLeverage > marketLeverageLimit) {
       setError(`اهرم درخواستی ${requestedLeverage} برابر است، اما سقف مجاز نماد ${item.market_symbol} در نوبیتکس ${marketLeverageLimit} برابر است. اهرم تنظیمات را کاهش دهید یا نماد دیگری انتخاب کنید.`);
       return;
