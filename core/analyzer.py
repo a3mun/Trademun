@@ -356,17 +356,6 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
             df["volume"] = df["volume"].fillna(0)
             has_volume = df["volume"].sum() > 0
 
-            # 🔴 فاز ۱۶.۵ — اگه ستون‌های obv/vol_ma/cmf/mfi نیستن، compute_indicators رو صدا بزن
-            if has_volume and "obv" not in df.columns:
-                try:
-                    from .analyzer import compute_indicators
-
-                    df = compute_indicators(df)
-                except Exception as e:
-                    logger.warning(
-                        f"[Analyzer] _analyze_volume: compute_indicators failed: {e!r}"
-                    )
-
         if has_volume and n >= 20:
             df["obv"] = ta.obv(df["close"], df["volume"])
 
