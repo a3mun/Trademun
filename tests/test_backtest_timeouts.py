@@ -59,9 +59,11 @@ def test_due_signal_is_recorded_as_positive_or_negative_timeout(
     index = pd.date_range(entry + timedelta(minutes=1), periods=7, freq="min")
     candles = pd.DataFrame(
         {
-            "high": [105.0] * 7,
-            "low": [95.0] * 7,
-            "close": [100.0] * 6 + [last_close],
+            "high": [105.0] * 5 + [max(105.0, last_close), 105.0],
+            "low": [95.0] * 5 + [min(95.0, last_close), 95.0],
+            # The final fully closed candle is entry+6m; entry+7m closes
+            # after the seven-minute timeout boundary and must be ignored.
+            "close": [100.0] * 5 + [last_close, 100.0],
         },
         index=index,
     )
@@ -167,3 +169,63 @@ def test_core_stats_falls_back_to_legacy_result_and_tp_level_fields():
     assert stats["loss_rate"] == 20.0
     assert stats["direction_accuracy"] == 60.0
 
+
+
+
+def test_candle_closing_after_timeout_cannot_trigger_take_profit(monkeypatch):
+    now = datetime.now(timezone.utc)
+    entry = now - timedelta(minutes=10)
+    index = pd.date_range(entry + timedelta(minutes=1), periods=7, freq="min")
+    candles = pd.DataFrame(
+        {
+            "high": [105.0] * 6 + [130.0],
+            "low": [95.0] * 7,
+            "close": [100.0] * 5 + [110.0, 125.0],
+        },
+        index=index,
+    )
+    monkeypatch.setattr(backtest_service, "fetch_ohlcv", lambda *args, **kwargs: candles)
+
+    signal = _pending_signal(entry)
+    outcome = backtest_service._check_one(signal)
+
+    assert outcome == "expired"
+    assert signal.exit_reason == "timeout"
+    assert signal.result is None
+    assert signal.exit_price == 110.0
+    assert signal.tp_hit_level is None
+
+
+def test_timeout_without_market_history_is_unknown_not_flat(monkeypatch):
+    now = datetime.now(timezone.utc)
+    entry = now - timedelta(minutes=10)
+    monkeypatch.setattr(backtest_service, "fetch_ohlcv", lambda *args, **kwargs: None)
+
+    signal = _pending_signal(entry)
+    outcome = backtest_service._check_one(signal)
+
+    assert outcome == "expired"
+    assert signal.expired is True
+    assert signal.expired_bias == "unknown"
+    assert signal.expired_pnl_pct is None
+    assert signal.expired_at_price is None
+    assert signal.exit_price is None
+
+
+def test_timeout_with_stale_candle_tail_is_unknown_not_flat(monkeypatch):
+    now = datetime.now(timezone.utc)
+    entry = now - timedelta(minutes=10)
+    index = pd.DatetimeIndex([entry + timedelta(minutes=1)])
+    candles = pd.DataFrame(
+        {"high": [105.0], "low": [95.0], "close": [100.0]},
+        index=index,
+    )
+    monkeypatch.setattr(backtest_service, "fetch_ohlcv", lambda *args, **kwargs: candles)
+
+    signal = _pending_signal(entry)
+    outcome = backtest_service._check_one(signal)
+
+    assert outcome == "expired"
+    assert signal.expired_bias == "unknown"
+    assert signal.expired_pnl_pct is None
+    assert signal.exit_price is None
