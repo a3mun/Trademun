@@ -154,6 +154,12 @@ class QuoteResponse(BaseModel):
     change_pct: float = 0.0
     source: str
     available: bool = True
+    # Exchange observation time is distinct from API/WebSocket delivery time.
+    observed_at: Optional[datetime] = None
+    age_seconds: Optional[float] = None
+    is_stale: bool = False
+    price_type: Optional[str] = None
+    market_status: Optional[str] = None
 
 
 # ═══════════════════════════════════════════════════════════
