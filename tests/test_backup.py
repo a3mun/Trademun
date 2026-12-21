@@ -123,3 +123,30 @@ def test_backup_admin_gate_fails_closed_without_valid_primary_phone(monkeypatch)
     with pytest.raises(HTTPException) as exc:
         _require_main_admin(SimpleNamespace(phone="09123456789"))
     assert exc.value.status_code == 403
+
+
+
+def test_backup_creation_collision_never_overwrites_or_deletes_existing_archive(tmp_path):
+    import pytest
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    db_path = data_dir / "trademun.db"
+    connection = sqlite3.connect(db_path)
+    connection.execute("CREATE TABLE sample (value TEXT)")
+    connection.execute("INSERT INTO sample VALUES ('safe')")
+    connection.commit()
+    connection.close()
+
+    backup_dir = data_dir / "backups"
+    backup_dir.mkdir()
+    existing = backup_dir / "Trademun_Backup_collision.sql.gz"
+    existing.write_bytes(b"keep-this-file")
+
+    with pytest.raises(FileExistsError):
+        create_compressed_database_backup(
+            tmp_path, backup_dir, engine=None, is_sqlite=True, timestamp="collision"
+        )
+
+    assert existing.read_bytes() == b"keep-this-file"
+    assert not list(backup_dir.glob(".tmp_backup_*"))
