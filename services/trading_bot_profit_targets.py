@@ -56,7 +56,7 @@ def weighted_net_rr(
     entry_slippage_rate: Any = "0",
     exit_slippage_rate: Any = "0",
 ) -> Decimal | None:
-    """Calculate TP-ladder reward/risk after both-side fees and adverse slippage."""
+    """Calculate TP-ladder reward/risk after fees and adverse market-exit slippage."""
     try:
         side = str(direction or "").strip().lower()
         entry = Decimal(str(entry_price))
@@ -111,11 +111,9 @@ def weighted_net_rr(
             return None
         weighted_reward = Decimal("0")
         for (target, fraction), _expected in zip(levels, TP_FRACTIONS):
-            target_fill = target * (
-                Decimal("1") - exit_slippage
-                if side == "long"
-                else Decimal("1") + exit_slippage
-            )
+            # TP exits are modeled as resting limit fills in the engine, so
+            # configured market-exit slippage applies to the stop side only.
+            target_fill = target
             gross_reward = (target_fill - entry_fill) * sign
             exit_fee = target_fill * fee
             net_reward = gross_reward - entry_fee - exit_fee
