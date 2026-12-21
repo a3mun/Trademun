@@ -94,3 +94,32 @@ def test_resolve_backup_file_returns_only_regular_backup_inside_directory(tmp_pa
     archive = backup_dir / "Trademun_Backup_20261221_043000.sql.gz"
     archive.write_bytes(b"archive")
     assert resolve_backup_file(backup_dir, archive.name) == archive.resolve()
+
+
+
+def test_backup_admin_gate_allows_only_configured_primary_admin(monkeypatch):
+    import pytest
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from api.config import settings
+    from api.routers.admin import _require_main_admin
+
+    monkeypatch.setattr(settings, "ADMIN_PHONES", "09123456789,09129876543")
+    _require_main_admin(SimpleNamespace(phone="09123456789"))
+
+    with pytest.raises(HTTPException) as exc:
+        _require_main_admin(SimpleNamespace(phone="09129876543"))
+    assert exc.value.status_code == 403
+
+
+def test_backup_admin_gate_fails_closed_without_valid_primary_phone(monkeypatch):
+    import pytest
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from api.config import settings
+    from api.routers.admin import _require_main_admin
+
+    monkeypatch.setattr(settings, "ADMIN_PHONES", "")
+    with pytest.raises(HTTPException) as exc:
+        _require_main_admin(SimpleNamespace(phone="09123456789"))
+    assert exc.value.status_code == 403
