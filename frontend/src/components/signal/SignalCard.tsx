@@ -782,9 +782,7 @@ export function SignalCard() {
                 <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1.1rem,4.8vw,1.65rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
                   {livePrice > 0 ? formatNumber(livePrice) : "—"}
                 </p>
-                {showingTsetmcLastPrice && (
-                  <span className="sr-only">آخرین قیمت ثبت‌شده؛ بازار بسته یا داده قدیمی است.</span>
-                )}
+
 
                 {!isAnalysisUnavailable && (
                 <div className="flex w-[72px] min-w-0 shrink-0 flex-row items-center justify-end gap-0.5 sm:w-auto sm:min-w-[90px] sm:gap-2">
@@ -821,6 +819,9 @@ export function SignalCard() {
                 </div>
                 )}
               </div>
+              {showingTsetmcLastPrice && (
+                <p className="mt-1 text-center text-[9px] text-muted-foreground">آخرین قیمت ثبت‌شده · بازار بسته</p>
+              )}
               {!isAnalysisUnavailable && analysisReferencePrice > 0 && (
                 <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9px] leading-none text-muted-foreground/80">
                   <span>
