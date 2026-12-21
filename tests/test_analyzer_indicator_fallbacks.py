@@ -65,3 +65,24 @@ def test_tsetmc_session_multiplier_does_not_assume_fixed_utc_hours():
 
     assert multiplier == 1.0
     assert "بدون ضریب سشن" in label
+
+
+
+def test_synthetic_volume_path_does_not_recursively_recompute_indicators(monkeypatch):
+    frame = _ohlcv().drop(columns=["volume"])
+    original = analyzer.compute_indicators
+    calls = 0
+
+    def counted(data):
+        nonlocal calls
+        calls += 1
+        return original(data)
+
+    monkeypatch.setattr(analyzer, "compute_indicators", counted)
+    enriched = analyzer.compute_indicators(frame)
+
+    assert calls == 1
+    assert enriched["volume"].sum() > 0
+    assert "obv" in enriched.columns
+    assert "cmf" in enriched.columns
+    assert "mfi" in enriched.columns
