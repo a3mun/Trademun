@@ -564,7 +564,7 @@ export function SignalCard() {
               </div>
             </div>
             <div className="shrink-0 text-left">
-              <p className="text-[10px] text-gray-500">{showingTsetmcLastPrice ? "آخرین قیمت ثبت‌شده" : "قیمت لحظه‌ای"}</p>
+              <p className="text-[10px] text-gray-500">قیمت</p>
               <p className={"num mt-1 text-xl font-bold tabular-nums " + (priceFlash === "up" ? "text-green-400" : priceFlash === "down" ? "text-red-400" : "text-white")} dir="ltr">{livePrice > 0 ? formatNumber(livePrice) : "—"}</p>
             </div>
           </div>
