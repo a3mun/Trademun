@@ -17,6 +17,16 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [ ] Compare API/Scheduler RSS, CPU, thread count, request latency, and event-loop lag over a sustained observation window. A single CPU/RAM sample is not proof of a leak.
 - [ ] Verify production `.env` explicitly sets a strong JWT secret, `DEBUG=false`, and the expected worker flags without displaying secret values.
 
+## Cache architecture and repeated analysis
+
+- [x] Make process-local TTL caches thread-safe, bounded, and LRU-evicted; keep quote/order-book snapshots local and short-lived because their freshness is process/feed-specific.
+- [x] Share expensive multi-timeframe, market-only analysis results across API and Scheduler processes through PostgreSQL with advisory-lock single-flight coordination.
+- [x] Keep the shared analysis TTL at 10 seconds and key it by analyzer version, source, market, ticker, timeframe set, risk profile, and strategy.
+- [x] Cache core single-timeframe analysis even when optional extras are disabled; keep extras and core results in separate cache namespaces so lightweight bot analysis does not recompute indicators.
+- [x] Normalize timeframe-set keys and remove expired multi-timeframe L1 entries on access.
+- [ ] Measure PostgreSQL shared-cache hit rate, payload size, lock wait, and query overhead under concurrent API/Scheduler load.
+- [ ] Decide whether OHLCV snapshots should also be shared after measuring duplicate exchange requests; do not move live quotes/order-book snapshots into a slow persistent cache.
+
 ## Trading workers and market data
 
 - [x] QuoteWorker rotates session batches without updating `updated_at` on every 2-second cycle.
