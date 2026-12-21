@@ -171,7 +171,7 @@ export function SignalCard() {
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
   const [bidFlash, setBidFlash] = useState<"up" | "down" | null>(null);
   const [askFlash, setAskFlash] = useState<"up" | "down" | null>(null);
-  const [polledPrice, setPolledPrice] = useState<number>(0);
+  const [polledQuote, setPolledQuote] = useState<{ price: number; receivedAt: number; isStale: boolean } | null>(null);
   const [brentPrice, setBrentPrice] = useState<number | null>(null);
   const [sparklineSeries, setSparklineSeries] = useState<number[]>([]);
   const [now, setNow] = useState<Date>(() => new Date());
@@ -181,7 +181,6 @@ export function SignalCard() {
   const prevAskRef = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const lastGoldenKeyRef = useRef<string>("");
-  const lastKnownPriceRef = useRef<number>(0);
 
   // ═══ fetch تحلیل ═══
   useEffect(() => {
@@ -301,7 +300,9 @@ export function SignalCard() {
       fetching = true;
       try {
         const res = await api.get("/analyze/quote", { params: { ticker, source }, timeout: 10000 });
-        if (!cancelled && res.data?.price && res.data.price > 0) setPolledPrice(res.data.price);
+        if (!cancelled && res.data?.price && res.data.price > 0) {
+          setPolledQuote({ price: res.data.price, receivedAt: Date.now(), isStale: res.data.is_stale === true });
+        }
       } catch {
         // آخرین قیمت معتبر حفظ می‌شود؛ خطای کوتاه‌مدت نباید کارت را متوقف کند.
       } finally {
@@ -378,8 +379,7 @@ export function SignalCard() {
   }, [strategy, ticker, timeframe, marketType, riskProfile]);
 
   useEffect(() => {
-    setPolledPrice(0);
-    lastKnownPriceRef.current = 0;
+    setPolledQuote(null);
     prevPriceRef.current = null;
     prevBidRef.current = null;
     prevAskRef.current = null;
@@ -396,16 +396,26 @@ export function SignalCard() {
   const liveFallbackPrice = data?.price ?? 0;
   const analysisReferencePrice = data?.signal_entry_price ?? liveFallbackPrice;
   const quoteMatchesCurrent = quote != null && quote.price > 0 && quote.ticker === ticker && quote.source === source;
-  const livePrice = (() => {
-    const fromWs = quoteMatchesCurrent ? quote.price : 0;
-    const fromPoll = polledPrice > 0 ? polledPrice : 0;
-    const fromData = liveFallbackPrice > 0 ? liveFallbackPrice : 0;
-    const fallback = lastKnownPriceRef.current;
-    let final = fromWs || fromPoll || fallback;
-    if (final === 0 && fromData > 0) final = fromData;
-    if (final > 0) lastKnownPriceRef.current = final;
-    return final;
-  })();
+  const quoteDeliveryAgeMs = typeof quote?.updated_at === "number"
+    ? Date.now() - quote.updated_at * 1000
+    : Number.POSITIVE_INFINITY;
+  const websocketQuoteIsFresh =
+    quoteMatchesCurrent &&
+    quote?.is_stale !== true &&
+    quoteDeliveryAgeMs >= 0 &&
+    quoteDeliveryAgeMs <= 10_000;
+  const polledQuoteAgeMs = polledQuote ? Date.now() - polledQuote.receivedAt : Number.POSITIVE_INFINITY;
+  const polledQuoteIsFresh =
+    polledQuote !== null &&
+    !polledQuote.isStale &&
+    polledQuoteAgeMs >= 0 &&
+    polledQuoteAgeMs <= 20_000;
+  // Never relabel a cached analysis close or an expired quote as a live price.
+  const livePrice = websocketQuoteIsFresh
+    ? quote!.price
+    : polledQuoteIsFresh
+      ? polledQuote!.price
+      : 0;
 
   // تغییر رنگ فقط برای قیمت‌های خرید و فروش؛ قیمت تحلیل همیشه خاکستری می‌ماند.
   useEffect(() => {
