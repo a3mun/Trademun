@@ -350,7 +350,9 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
             and pd.to_numeric(df["volume"], errors="coerce").fillna(0).sum() > 0
         )
         if "volume_is_synthetic" in df.columns:
-            volume_is_synthetic = bool(df["volume_is_synthetic"].iloc[-1])
+            volume_is_synthetic = (
+                bool(df["volume_is_synthetic"].iloc[-1]) or not has_reported_volume
+            )
         else:
             volume_is_synthetic = not has_reported_volume
         df["volume_is_synthetic"] = volume_is_synthetic
