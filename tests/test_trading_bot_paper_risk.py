@@ -455,6 +455,42 @@ def test_quarter_step_leverage_is_rejected():
     with pytest.raises(PaperRiskError, match="leverage_outside_risk_profile"):
         validate_paper_risk_settings({**BASE, "max_leverage": "2.25"}, initial_equity="1000")
 
+@pytest.mark.parametrize(
+    ("profile", "leverage", "acknowledged"),
+    [
+        ("conservative", "1", False),
+        ("conservative", "1.5", False),
+        ("conservative", "2", False),
+        ("aggressive", "5", False),
+        ("aggressive", "5.5", False),
+        ("high_leverage", "6", True),
+        ("high_leverage", "10", True),
+    ],
+)
+def test_supported_leverage_boundaries_are_preserved_by_policy_and_sizing(profile, leverage, acknowledged):
+    settings = {
+        **BASE,
+        "risk_profile": profile,
+        "max_leverage": leverage,
+        "risk_acknowledged": acknowledged,
+    }
+    policy = validate_paper_risk_settings(settings, initial_equity="1000")
+    assert Decimal(str(policy["max_leverage"])) == Decimal(leverage)
+
+    preview = calculate_paper_position_size(
+        settings,
+        initial_equity="1000",
+        entry_price="100",
+        stop_loss="95",
+        side="long",
+        leverage=leverage,
+    )
+    assert Decimal(str(preview["leverage"])) == Decimal(leverage)
+    assert Decimal(preview["margin_required_usdt"]) == (
+        Decimal(preview["notional_usdt"]) / Decimal(leverage)
+    )
+
+
 def test_aggressive_profile_accepts_5_5x_without_high_leverage_acknowledgement():
     settings = {**BASE, "risk_profile": "aggressive", "max_leverage": "5.5"}
     result = validate_paper_risk_settings(settings, initial_equity="1000")
