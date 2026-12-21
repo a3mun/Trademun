@@ -305,6 +305,7 @@ def process_nobitex_quote_exits(
         "closed_positions": 0, "partial_stops": 0, "partial_take_profits": 0,
         "stale_quotes": 0, "stale_trades": 0, "ambiguous": 0, "blocked_depth": 0, "stop_latches": 0,
         "duplicates": 0, "errors": 0,
+        "active_symbols": 0, "subscribed_symbols": 0, "symbol_universe_overflow": 0,
     }
     # A 2-second quote cycle must not update session.updated_at on every pass.
     # Use an in-process cursor to rotate through all active sessions without DB write amplification.
@@ -327,7 +328,11 @@ def process_nobitex_quote_exits(
         .distinct()
         .order_by(TradingBotPaperPosition.symbol.asc())
     ).all()
-    set_nobitex_ws_symbols([_nobitex_ws_ticker(symbol) for symbol in active_symbols])
+    normalized_active_symbols = [_nobitex_ws_ticker(symbol) for symbol in active_symbols]
+    subscribed_symbol_count = set_nobitex_ws_symbols(normalized_active_symbols)
+    stats["active_symbols"] = len(set(normalized_active_symbols))
+    stats["subscribed_symbols"] = subscribed_symbol_count
+    stats["symbol_universe_overflow"] = max(0, stats["active_symbols"] - subscribed_symbol_count)
 
     # Processing remains bounded to the selected round-robin session batch.
     positions_by_session = {}
