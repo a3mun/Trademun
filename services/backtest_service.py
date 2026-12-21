@@ -420,9 +420,9 @@ def _compute_core_stats(rows: list[SignalLog]) -> dict:
 
     # متریک‌های نهایی:
     # - win_rate: نرخ رسیدن به TP کامل یا TP1 (برد واقعی)
-    # - direction_accuracy: (TP/TP1 + timeout-win) تقسیم بر تمام نتایج بسته
+    # - direction_accuracy: (TP/TP1 + timeout-win) تقسیم بر نتایج قابل ارزیابی
     # - trend_accuracy: صحت روند پیش‌بینی‌شده فقط در سیگنال‌های دارای روند غیرخنثی
-    # - loss_rate: برخورد با SL تقسیم بر تمام نتایج بسته
+    # - loss_rate: برخورد با SL تقسیم بر نتایج قابل ارزیابی
 
     real_wins = tp_full + tp1_hits
     direction_correct = tp_full + tp1_hits + timeout_wins
@@ -518,7 +518,8 @@ def compute_stats_by_strategy(
     for strat, items in by_strategy.items():
         core = _compute_core_stats(items)
         result[strat] = {
-            "total": core["total"],
+            "total": core["closed_real"],
+            "unknown": core["unknown"],
             "tp_hits": core["tp_hits"],
             "sl_hits": core["sl_hits"],
             "timeout_wins": core["timeout_wins"],
@@ -552,7 +553,8 @@ def compute_stats_by_tf(
     for tf_name, items in by_tf.items():
         core = _compute_core_stats(items)
         result[tf_name] = {
-            "total": core["total"],
+            "total": core["closed_real"],
+            "unknown": core["unknown"],
             "tp_hits": core["tp_hits"],
             "sl_hits": core["sl_hits"],
             "timeout_wins": core["timeout_wins"],
@@ -642,6 +644,7 @@ def get_site_stats(
         is_hidden = hidden_override.is_hidden if hidden_override else False
 
     core = _compute_core_stats(rows)
+    timeout_unknown = core["unknown"]
     tp1_hits = sum(
         1 for r in rows if r.exit_reason == "tp1_hit" or (r.tp_hit_level or 0) >= 1
     )
