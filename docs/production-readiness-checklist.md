@@ -51,6 +51,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [x] PostgreSQL is configured with `max_connections=50`; API and Scheduler pools are bounded to at most 10 connections each.
 - [x] Docker log rotation is configured for PostgreSQL, API, Scheduler, frontend, and Caddy.
 - [x] Automated daily compressed backups and 60-day retention are implemented.
+- [x] Backup directories are restricted to owner-only (0700) and backup archives to owner read/write (0600) on POSIX hosts.
 - [ ] Inspect active PostgreSQL connections, lock waits, long-running queries, and connection-pool checkout timeouts during peak load.
 - [ ] Verify backup file freshness, size, permissions, and available disk space.
 - [ ] Perform a restore test into an isolated database and verify application-level integrity before relying on backups.
