@@ -167,10 +167,17 @@ def _check_one(log: SignalLog) -> Optional[str]:
         if df.index.tz is None
         else df.index.tz_convert("UTC")
     )
-    df_after = df[(df_idx_utc >= entry_ts) & (df_idx_utc <= timeout_end)]
+    # OHLCV indices are candle-open timestamps. Use only bars that were fully
+    # closed by the timeout boundary; a bar that starts before timeout_end may
+    # still contain highs/lows formed after the signal's expiry.
+    bar_delta = pd.Timedelta(minutes=tf_min)
+    df_after = df[
+        (df_idx_utc >= entry_ts)
+        & ((df_idx_utc + bar_delta) <= timeout_end)
+    ]
     if df_after.empty:
         if elapsed_min >= timeout_min:
-            return _mark_expired(log, log.price, None)
+            return _mark_expired(log, None, None)
         return None
 
     tp_levels = _parse_tp_levels(log)
@@ -229,18 +236,34 @@ def _check_one(log: SignalLog) -> Optional[str]:
         return "loss"
 
     if elapsed_min >= timeout_min:
-        current_price = float(df_after["close"].iloc[-1])
         last_time = df_after.index[-1]
-        return _mark_expired(log, current_price, _to_utc_dt(last_time))
+        last_candle_closed_at = _to_utc_dt(last_time) + timedelta(minutes=tf_min)
+        # A missing tail/gap means the timeout price cannot be verified. Do not
+        # convert an entry-price fallback into a fabricated flat outcome.
+        if last_candle_closed_at < timeout_end - timedelta(minutes=tf_min):
+            return _mark_expired(log, None, None)
+        current_price = float(df_after["close"].iloc[-1])
+        return _mark_expired(log, current_price, last_candle_closed_at)
 
     return None
 
 
 def _mark_expired(
-    log: SignalLog, current_price: float, result_time: Optional[datetime] = None
+    log: SignalLog, current_price: Optional[float], result_time: Optional[datetime] = None
 ) -> str:
     log.expired = True
     log.exit_reason = "timeout"
+    log.result = None
+    log.result_time = result_time or _utcnow()
+
+    if current_price is None:
+        # No trustworthy post-entry market data: outcome is unknown, not flat.
+        log.expired_at_price = None
+        log.exit_price = None
+        log.expired_pnl_pct = None
+        log.expired_bias = "unknown"
+        return "expired"
+
     log.expired_at_price = current_price
     log.exit_price = current_price
 
