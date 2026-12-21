@@ -290,7 +290,7 @@ def analyze_bot_symbol(
         "note": (
             "Directional signals are not rejected solely by fee-assumption flags. "
             "The confirmed paper-session fee and slippage profile is applied during "
-            "risk sizing and simulated PnL. Exchange contract limits, permissions, "
+            "TP-ladder cost validation, risk sizing and simulated PnL. Exchange contract limits, permissions, "
             "live spread/liquidity, margin, funding, and portfolio risk remain separate gates."
         ),
     }

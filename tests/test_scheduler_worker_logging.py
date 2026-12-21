@@ -59,13 +59,13 @@ def test_quiet_position_worker_cycles_are_sampled_every_five_minutes():
 def test_position_worker_logs_meaningful_processing_immediately():
     setup_periodic_worker_logging()
     quiet = {"processed": 0, "expired_positions": 0, "errors": 0}
-    meaningful = {"processed": 1, "expired_positions": 0, "errors": 0}
+    meaningful = {"processed": 0, "positions_closed": 0, "take_profit_fills": 1, "expired_positions": 0, "errors": 0}
 
     assert scheduler_worker._should_log_periodic_worker_cycle(
-        "paper_position", quiet, meaningful_keys=("processed",), now_monotonic=100,
+        "paper_position", quiet, meaningful_keys=("take_profit_fills",), now_monotonic=100,
     )
     assert scheduler_worker._should_log_periodic_worker_cycle(
-        "paper_position", meaningful, meaningful_keys=("processed",), now_monotonic=101,
+        "paper_position", meaningful, meaningful_keys=("take_profit_fills",), now_monotonic=101,
     )
 
 

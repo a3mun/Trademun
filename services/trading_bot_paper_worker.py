@@ -782,7 +782,8 @@ def process_open_paper_positions(
     if candle_loader is not None and candles_loader is not None:
         raise PaperWorkerError("provide_only_one_candle_loader")
     stats = {"sessions_seen": 0, "positions_seen": 0, "processed": 0,
-             "expired_positions": 0, "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
+             "expired_positions": 0, "positions_closed": 0, "take_profit_fills": 0,
+             "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
              "skip_no_new_closed_candles": 0,
              "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0,
              "ambiguous_intrabar": 0}
@@ -1066,6 +1067,10 @@ def process_open_paper_positions(
                         stats["processed"] += 1
                         if update.ambiguous_intrabar:
                             stats["ambiguous_intrabar"] += 1
+                        if any(fill.reason == "take_profit" for fill in update.fills):
+                            stats["take_profit_fills"] += 1
+                        if update.position.status != "open":
+                            stats["positions_closed"] += 1
                         if any(fill.reason == "expired" for fill in update.fills):
                             stats["expired_positions"] += 1
                     else:

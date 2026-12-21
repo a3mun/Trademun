@@ -22,6 +22,7 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [x] Make process-local TTL caches thread-safe, bounded, and LRU-evicted; keep quote/order-book snapshots local and short-lived because their freshness is process/feed-specific.
 - [x] Share expensive multi-timeframe, market-only analysis results across API and Scheduler processes through PostgreSQL with advisory-lock single-flight coordination.
 - [x] Keep the shared analysis TTL at 10 seconds and key it by analyzer version, source, market, ticker, timeframe set, risk profile, and strategy.
+- [x] Rank opportunities by the 50/30/20 volume-weighted TP ladder, not only by the final target; validate each TP tranche against the user's actual two-sided fees and slippage before paper entry.
 - [x] Cache core single-timeframe analysis even when optional extras are disabled; keep extras and core results in separate cache namespaces so lightweight bot analysis does not recompute indicators.
 - [x] Normalize timeframe-set keys and remove expired multi-timeframe L1 entries on access.
 - [ ] Measure PostgreSQL shared-cache hit rate, payload size, lock wait, and query overhead under concurrent API/Scheduler load.

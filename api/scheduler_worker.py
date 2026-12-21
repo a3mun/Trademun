@@ -402,7 +402,7 @@ def run_paper_position_management():
         if _should_log_periodic_worker_cycle(
             "paper_position",
             stats,
-            meaningful_keys=("processed", "expired_positions", "ambiguous_intrabar"),
+            meaningful_keys=("positions_closed", "take_profit_fills", "expired_positions", "ambiguous_intrabar"),
             error_keys=("errors", "daily_baseline_errors", "blocked_cost_profile"),
         ):
             level = logging.WARNING if any(
