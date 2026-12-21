@@ -48,6 +48,31 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+# Avoid a synchronous database write on every authenticated API request.
+# The database predicate remains as a cross-process guard; this local cache
+# prevents repeated round-trips within the normal single-worker deployment.
+from collections import OrderedDict
+import time as _time
+
+_LAST_SEEN_WRITE_INTERVAL_SECONDS = 60.0
+_LAST_SEEN_CACHE_MAX_ENTRIES = 10000
+_last_seen_write_at: OrderedDict[str, float] = OrderedDict()
+
+
+def _should_persist_last_seen(subject: str, *, now: float | None = None) -> bool:
+    current = _time.monotonic() if now is None else now
+    previous = _last_seen_write_at.get(subject)
+    if previous is not None and current - previous < _LAST_SEEN_WRITE_INTERVAL_SECONDS:
+        _last_seen_write_at.move_to_end(subject)
+        return False
+    _last_seen_write_at[subject] = current
+    _last_seen_write_at.move_to_end(subject)
+    while len(_last_seen_write_at) > _LAST_SEEN_CACHE_MAX_ENTRIES:
+        _last_seen_write_at.popitem(last=False)
+    return True
+
+
 _process_memory_logger = logging.getLogger("trademun.process_memory")
 _process_memory_logger.setLevel(logging.INFO)
 
@@ -198,25 +223,27 @@ async def update_last_seen(request: Request, call_next):
             token = auth_header.split(" ")[1]
             payload = decode_token(token)
             if payload and "sub" in payload:
-                phone = payload["sub"]
-                now = datetime.now(timezone.utc)
-                with Session(engine) as session:
-                    result = session.exec(
-                        update(User)
-                        .where(User.phone == phone)
-                        .where(
-                            or_(
-                                User.last_seen_at.is_(None),
-                                User.last_seen_at < now - timedelta(seconds=60),
+                phone = str(payload["sub"])
+                if _should_persist_last_seen(phone):
+                    now = datetime.now(timezone.utc)
+                    with Session(engine) as session:
+                        result = session.exec(
+                            update(User)
+                            .where(User.phone == phone)
+                            .where(
+                                or_(
+                                    User.last_seen_at.is_(None),
+                                    User.last_seen_at < now - timedelta(seconds=60),
+                                )
                             )
+                            .values(last_seen_at=now)
                         )
-                        .values(last_seen_at=now)
-                    )
-                    if result.rowcount:
-                        session.commit()
+                        if result.rowcount:
+                            session.commit()
         except Exception as e:
-            # 🔴 این خط رو موقتاً نگه دار تا اگه خطایی بود ببینیم
-            print(f"Middleware error: {e}")
+            logger.warning(
+                "[LastSeen] persistence skipped: %s", type(e).__name__, exc_info=True,
+            )
 
     response = await call_next(request)
     return response
