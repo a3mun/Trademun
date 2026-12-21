@@ -1236,7 +1236,7 @@ export function TradingBotPanel() {
     if (feePct === null || slippagePct === null) { setError("کارمزد هر سمت باید بین صفر تا 10٪ و لغزش خروج بین صفر تا 5٪ باشد."); return; }
     const riskPerTrade = Number(mainSettingsDraft.risk_per_trade_pct);
     const dailyLossLimit = Number(mainSettingsDraft.max_daily_loss_pct);
-    if (!Number.isFinite(riskPerTrade) || riskPerTrade < 0.1 || riskPerTrade > 2) { setError("ریسک هر موقعیت باید بین 0.1 تا 2 درصد باشد؛ مطابق محدودیت حساب دمو."); return; }
+    if (!Number.isFinite(riskPerTrade) || riskPerTrade < 0.1 || riskPerTrade > 2) { setError("ریسک هر موقعیت اصلی باید بین 0.1 تا 2 درصد باشد."); return; }
     if (!Number.isFinite(dailyLossLimit) || dailyLossLimit < 0.5 || dailyLossLimit > 10 || riskPerTrade * Number(mainSettingsDraft.max_concurrent_positions) > dailyLossLimit) { setError("حد زیان روزانه باید بین 0.5 تا 10 درصد باشد و مجموع ریسک موقعیت‌های هم‌زمان را پوشش دهد."); return; }
     if (mainSettingsDraft.risk_profile === "high_leverage" && mainSettingsDraft.risk_acknowledged !== true) { setError("برای انتخاب اهرم 6 تا 10، تأیید ریسک اهرم بالا الزامی است."); return; }
     setMainSettingsSaving(true);
