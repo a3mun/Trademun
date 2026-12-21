@@ -1,0 +1,58 @@
+import numpy as np
+import pandas as pd
+
+from core import analyzer
+
+
+def _ohlcv(rows: int = 80) -> pd.DataFrame:
+    x = np.arange(rows, dtype=float)
+    close = 100.0 + x * 0.08 + np.sin(x / 3.0)
+    return pd.DataFrame(
+        {
+            "open": close - 0.1,
+            "high": close + 0.8,
+            "low": close - 0.8,
+            "close": close,
+            "volume": np.full(rows, 1000.0),
+        },
+        index=pd.date_range("2026-01-01", periods=rows, freq="h", tz="UTC"),
+    )
+
+
+def test_unavailable_supertrend_and_bollinger_do_not_create_bullish_cues(monkeypatch):
+    monkeypatch.setattr(analyzer.ta, "supertrend", lambda *args, **kwargs: None)
+    monkeypatch.setattr(analyzer.ta, "bbands", lambda *args, **kwargs: None)
+
+    enriched = analyzer.compute_indicators(_ohlcv())
+
+    assert enriched["supertrend_dir"].iloc[-1] == 0.0
+    assert np.isnan(enriched["bb_lower"].iloc[-1])
+    assert np.isnan(enriched["bb_mid"].iloc[-1])
+    assert np.isnan(enriched["bb_upper"].iloc[-1])
+
+    trend = analyzer._analyze_trend(enriched)
+    volatility = analyzer._analyze_volatility(enriched)
+
+    assert not any("Supertrend" in reason for reason in trend["reasons"])
+    assert not any("Bollinger" in reason for reason in volatility["reasons"])
+
+
+def test_supertrend_exception_is_neutral_not_bullish(monkeypatch):
+    def fail(*args, **kwargs):
+        raise RuntimeError("indicator calculation failed")
+
+    monkeypatch.setattr(analyzer.ta, "supertrend", fail)
+
+    enriched = analyzer.compute_indicators(_ohlcv())
+
+    assert enriched["supertrend_dir"].iloc[-1] == 0.0
+    trend = analyzer._analyze_trend(enriched)
+    assert not any("Supertrend صعودی" in reason for reason in trend["reasons"])
+
+
+def test_insufficient_history_does_not_invent_supertrend_or_bollinger_values():
+    enriched = analyzer.compute_indicators(_ohlcv(8))
+
+    assert enriched["supertrend_dir"].iloc[-1] == 0.0
+    assert np.isnan(enriched["bb_lower"].iloc[-1])
+    assert np.isnan(enriched["bb_upper"].iloc[-1])
