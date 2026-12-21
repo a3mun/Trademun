@@ -113,6 +113,54 @@ def test_worker_rotates_sessions_after_cost_profile_block(paper_worker_db):
 
 
 
+def test_quote_worker_rotates_sessions_without_touching_database_every_cycle(
+    paper_worker_db, monkeypatch,
+):
+    from services import trading_bot_paper_worker as worker
+
+    second_user = User(id=802, phone="09120000802", is_active=True)
+    paper_worker_db.add(second_user)
+    paper_worker_db.commit()
+    first = create_paper_session(
+        paper_worker_db, user_id=801, initial_equity="1000", config={},
+        started_at=datetime(2026, 12, 10, tzinfo=timezone.utc),
+    )
+    second = create_paper_session(
+        paper_worker_db, user_id=802, initial_equity="1000", config={},
+        started_at=datetime(2026, 12, 10, 0, 1, tzinfo=timezone.utc),
+    )
+    first.updated_at = datetime(2026, 12, 10, tzinfo=timezone.utc)
+    second.updated_at = datetime(2026, 12, 10, 0, 1, tzinfo=timezone.utc)
+    paper_worker_db.add(first)
+    paper_worker_db.add(second)
+    paper_worker_db.commit()
+
+    monkeypatch.setattr(worker, "_quote_worker_session_cursor", 0)
+    monkeypatch.setattr("core.nobitex_ws.set_nobitex_ws_symbols", lambda tickers: 0)
+    visited = []
+    monkeypatch.setattr(
+        worker,
+        "_record_worker_event",
+        lambda db, **kwargs: visited.append(kwargs["session_id"]),
+    )
+
+    now = datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc)
+    for offset in (0, 2, 4):
+        stats = process_nobitex_quote_exits(
+            paper_worker_db,
+            now=now + timedelta(seconds=offset),
+            max_sessions=1,
+        )
+        assert stats["sessions_seen"] == 1
+
+    assert visited == [first.id, second.id, first.id]
+    paper_worker_db.refresh(first)
+    paper_worker_db.refresh(second)
+    # Session recency is not mutated by the 2-second quote loop.
+    assert first.updated_at == datetime(2026, 12, 10, tzinfo=timezone.utc)
+    assert second.updated_at == datetime(2026, 12, 10, 0, 1, tzinfo=timezone.utc)
+
+
 def test_worker_continues_to_later_positions_after_one_position_loader_fails(paper_worker_db):
     paper, first_position_id = _seed_open_position(paper_worker_db)
     eth_position, eth_entry_fill = open_paper_position(
