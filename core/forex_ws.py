@@ -135,6 +135,9 @@ async def _listen_forex():
 
             logger.info(f"[ForexWS] connecting to {BIQUOTE_HUB_URL}...")
             await client.run()
+            # SignalR may return normally on a graceful close. Back off before
+            # creating another client to prevent a tight reconnect loop.
+            await asyncio.sleep(5)
 
         except asyncio.CancelledError:
             logger.info("[ForexWS] listen cancelled")
