@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pandas as pd
+
 from core import tsetmc_fetcher
 
 
@@ -127,3 +129,45 @@ def test_tsetmc_closing_price_fallback_is_not_treated_as_live_analysis_price():
         "is_stale": False,
         "price_type": "last_trade",
     }) is True
+
+
+
+def test_quote_router_preserves_tsetmc_trade_freshness_metadata(monkeypatch):
+    from core import data_fetcher
+
+    expected = {
+        "ticker": "فولاد",
+        "price": 12500.0,
+        "change_pct": 1.2,
+        "source": "tsetmc",
+        "observed_at": datetime.now(_TZ).isoformat(),
+        "age_seconds": 3.0,
+        "is_stale": True,
+        "price_type": "last_trade",
+        "market_status": "مجاز",
+    }
+    monkeypatch.setattr(tsetmc_fetcher, "fetch_tsetmc_live_quote", lambda symbol: expected)
+    result = data_fetcher.fetch_quote_by_source("فولاد", "tsetmc")
+
+    assert result["is_stale"] is True
+    assert result["observed_at"] == expected["observed_at"]
+    assert result["price_type"] == "last_trade"
+    assert result["market_status"] == "مجاز"
+
+
+def test_tsetmc_daily_candle_fallback_is_explicitly_stale(monkeypatch):
+    from core import data_fetcher
+
+    monkeypatch.setattr(tsetmc_fetcher, "fetch_tsetmc_live_quote", lambda symbol: None)
+    frame = pd.DataFrame(
+        {"close": [12000.0, 12400.0]},
+        index=pd.date_range("2026-12-20", periods=2, freq="D"),
+    )
+    monkeypatch.setattr(tsetmc_fetcher, "fetch_tsetmc_for_symbol", lambda symbol: frame)
+
+    result = data_fetcher.fetch_quote_by_source("فولاد", "tsetmc")
+
+    assert result["price"] == 12400.0
+    assert result["is_stale"] is True
+    assert result["price_type"] == "closing"
+    assert result["observed_at"] is None
