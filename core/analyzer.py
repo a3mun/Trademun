@@ -28,7 +28,7 @@ from .suggested_entry import compute_suggested_entry
 
 logger = logging.getLogger(__name__)
 
-ANALYZER_VERSION = "12.2.2"
+ANALYZER_VERSION = "12.2.3"
 
 from .contracts import (
     Signal as SigEnum,
@@ -273,7 +273,8 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
             else:
                 df["adx"] = df["dmp"] = df["dmn"] = 20.0
         else:
-            df["rsi"] = df["willr"] = 50.0
+            df["rsi"] = 50.0
+            df["willr"] = -50.0
             df["adx"] = df["dmp"] = df["dmn"] = 20.0
 
         if n >= 20:
@@ -1861,7 +1862,7 @@ def _explain_neutral(
     hint = None
     if tfs_data and current_tf:
         higher_tfs = [
-            f"{htf} ({r.get('signal')} · {r.get('confidence')}%)"
+            f"{htf} ({r.get('signal')} · امتیاز {r.get('confidence')}/100)"
             for htf in ["۱ ساعت", "روزانه"]
             if htf != current_tf
             and (r := tfs_data.get(htf))
@@ -1936,23 +1937,23 @@ def _determine_signal(
         WEAK_BUFFER = 20
 
     if confidence < 10:
-        return ("خنثی", f"بدون سیگنال ({confidence}٪)", "⚪ صبر کن")
+        return ("خنثی", f"بدون سیگنال (امتیاز {confidence}/100)", "⚪ صبر کن")
 
     if confidence < FAR_THRESHOLD:
-        return ("دور", f"دور از نقطه ورود ({confidence}٪)", "⚪ صبر کن")
+        return ("دور", f"دور از نقطه ورود (امتیاز {confidence}/100)", "⚪ صبر کن")
 
     if confidence < min_conf:
         return (
             "در حال تشکیل",
-            f"در حال شکل‌گیری ({confidence}٪) — نیاز به {min_conf}٪",
+            f"در حال شکل‌گیری (امتیاز {confidence}/100) — نیاز به امتیاز {min_conf}/100",
             "⚪ صبر کن",
         )
 
     if direction == "neutral" or is_boring:
-        return ("خنثی", f"بدون جهت مشخص ({confidence}٪)", "⚪ صبر کن")
+        return ("خنثی", f"بدون جهت مشخص (امتیاز {confidence}/100)", "⚪ صبر کن")
 
     if market_type == "spot" and direction == "short":
-        return "خنثی", f"🔴 در اسپات نمی‌تونی بفروشی ({confidence}٪)", "⚪ صبر کن"
+        return "خنثی", f"🔴 در اسپات نمی‌تونی بفروشی (امتیاز {confidence}/100)", "⚪ صبر کن"
 
     is_weak = min_conf <= confidence < (min_conf + WEAK_BUFFER)
     is_normal = (min_conf + WEAK_BUFFER) <= confidence < 70
@@ -1967,7 +1968,7 @@ def _determine_signal(
         elif is_normal:
             return "LONG", "🟡 سیگنال خرید معمولی", "🟢 بخر"
         else:
-            return "LONG ضعیف", f"🟠 خرید ضعیف ({confidence}٪)", "🟡 بخر با احتیاط"
+            return "LONG ضعیف", f"🟠 خرید ضعیف (امتیاز {confidence}/100)", "🟡 بخر با احتیاط"
     else:
         if is_golden:
             return "SHORT", "💎 سیگنال طلایی فروش", "🔴 SHORT بزن"
@@ -1976,7 +1977,7 @@ def _determine_signal(
         elif is_normal:
             return "SHORT", "🔴 سیگنال فروش معمولی", "🔴 SHORT بزن"
         else:
-            return "SHORT ضعیف", f"🟠 فروش ضعیف ({confidence}٪)", "🟠 SHORT ضعیف"
+            return "SHORT ضعیف", f"🟠 فروش ضعیف (امتیاز {confidence}/100)", "🟠 SHORT ضعیف"
 
 
 def _get_session_multiplier(source: str = "nobitex") -> tuple[float, str]:
@@ -1989,13 +1990,11 @@ def _get_session_multiplier(source: str = "nobitex") -> tuple[float, str]:
     if source in ("nobitex", "bitpin", "wallex", "tabdeal"):
         return 1.0, "⚖️ بازار ۲۴/۷ (کریپتو)"
 
-    # 🔴 بورس تهران: ساعت ۰۹:۰۰ تا ۱۲:۳۰ تهران (۰۵:۳۰ تا ۰۹:۰۰ GMT)
+    # TSETMC hours and holidays are not yet sourced from a verified live calendar.
+    # Do not boost or penalize analysis using a fixed UTC window (weekends,
+    # holidays, and the announced session-hour changes make that assumption unsafe).
     if source == "tsetmc":
-        now_utc = datetime.now(ZoneInfo("UTC"))
-        hour = now_utc.hour
-        if 5 <= hour < 9:
-            return 1.05, "🇮🇷 بورس تهران باز"
-        return 0.95, "🌙 بورس تهران بسته"
+        return 1.0, "🇮🇷 بورس تهران (بدون ضریب سشن)"
 
     # 🔴 بقیه (فارکس/کالا) — سشن‌های فارکس
     now_utc = datetime.now(ZoneInfo("UTC"))
