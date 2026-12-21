@@ -504,7 +504,11 @@ def fetch_quote(ticker, source="nobitex"):
         except Exception as e:
             logger.debug(f"[Quote] WS tabdeal: {e!r}")
 
-        # 🔴 مسیر جدید: اگر WebSocket نداد، مستقیم از REST خود تبدیل بگیر
+        # 🔴 مسیر جدید: اگر WebSocket نداد، REST کوتاه‌مدت مشترک را بررسی کن
+        cache_key = f"quote:{ticker}:{source}"
+        cached = quote_cache.get(cache_key)
+        if cached is not None:
+            return cached
         try:
             from core.tabdeal_fetcher import fetch_tabdeal_ticker
 
