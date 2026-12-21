@@ -509,6 +509,7 @@ type MarginMarketRow = {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 const MAIN_DEFAULT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "XAUTUSDT"] as const;
+const MAIN_SUPPORTED_TIMEFRAMES = ["۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت"] as const;
 
 function normalizeUsdtAmount(raw: string): string | null {
   const digits = raw
@@ -1127,6 +1128,14 @@ export function TradingBotPanel() {
       if (!response.ok || !payload.settings || typeof payload.settings !== "object") throw new Error(errorText(payload.detail));
       const saved = payload.settings as MainTradingSettings;
       const legacyRiskProfile = Number(saved.max_leverage) >= 6 ? "high_leverage" : Number(saved.max_leverage) >= 4 ? "aggressive" : "conservative";
+      const storedTimeframes = Array.isArray(saved.timeframes) ? saved.timeframes : ["۱۵ دقیقه", "۱ ساعت"];
+      const normalizedTimeframes = Array.from(new Set(
+        storedTimeframes.filter((value): value is string =>
+          typeof value === "string" && MAIN_SUPPORTED_TIMEFRAMES.includes(value as typeof MAIN_SUPPORTED_TIMEFRAMES[number])
+        )
+      )).slice(0, 3);
+      const safeTimeframes = normalizedTimeframes.length ? normalizedTimeframes : ["۱۵ دقیقه", "۱ ساعت"];
+      const legacyTimeframesNeedRepair = JSON.stringify(storedTimeframes) !== JSON.stringify(safeTimeframes);
       const displaySettings: MainTradingSettings = {
         ...saved,
         allocation_usdt: saved.allocation_usdt ?? "1000",
@@ -1145,7 +1154,7 @@ export function TradingBotPanel() {
         fee_rate: (Number(saved.fee_rate ?? "0.0013") * 100).toString(),
         slippage_rate: (Number(saved.slippage_rate ?? "0.0005") * 100).toString(),
         symbols: Array.isArray(saved.symbols) ? saved.symbols : [...MAIN_DEFAULT_SYMBOLS],
-        timeframes: Array.isArray(saved.timeframes) ? saved.timeframes : ["۱۵ دقیقه", "۱ ساعت"],
+        timeframes: safeTimeframes,
         direction: saved.direction ?? "both",
         analysis_risk_profile: saved.analysis_risk_profile ?? "aggressive",
         move_stop_to_breakeven_after_tp1: saved.move_stop_to_breakeven_after_tp1 !== false,
@@ -1156,7 +1165,10 @@ export function TradingBotPanel() {
       };
       setMainSettings(displaySettings);
       setMainSettingsDraft(displaySettings);
-      setMainSettingsConfigured(payload.configured === true);
+      setMainSettingsConfigured(payload.configured === true && !legacyTimeframesNeedRepair);
+      if (payload.configured === true && legacyTimeframesNeedRepair) {
+        setNotice("بازه‌های زمانی قدیمی و پشتیبانی‌نشده حذف شدند؛ بازه‌های معتبر را بررسی و تنظیمات را ذخیره کنید.");
+      }
     } catch (err) {
       setError(networkAwareError(err, "دریافت تنظیمات معاملات اصلی انجام نشد."));
     }
