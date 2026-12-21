@@ -778,7 +778,7 @@ def process_open_paper_positions(
         raise PaperWorkerError("provide_only_one_candle_loader")
     stats = {"sessions_seen": 0, "positions_seen": 0, "processed": 0,
              "expired_positions": 0, "duplicates": 0, "blocked_cost_profile": 0, "skipped": 0,
-             "skip_no_new_closed_candles": 0, "skip_duplicate_or_watermarked_candles": 0,
+             "skip_no_new_closed_candles": 0,
              "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0,
              "ambiguous_intrabar": 0}
     sessions = db.exec(
