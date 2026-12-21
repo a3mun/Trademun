@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     # ─── App ───
     APP_NAME: str = "Trademun API"
     APP_VERSION: str = "6.0.0"
-    DEBUG: bool = True
+    DEBUG: bool = False
     HOST: str = "0.0.0.0"
     PORT: int = 8000
     DATABASE_URL: str = f"sqlite:///{DATA_DIR / 'trademun.db'}"
