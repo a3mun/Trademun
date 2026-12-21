@@ -120,13 +120,13 @@ def _select_quote_worker_sessions(db: Session, *, max_sessions: int) -> list[Tra
         .order_by(TradingBotPaperSession.id.asc())
         .limit(max_sessions)
     ).all()
-    if len(selected) < max_sessions and cursor > 0:
-        remaining = max_sessions - len(selected)
-        selected.extend(db.exec(
-            base_query.where(TradingBotPaperSession.id <= cursor)
-            .order_by(TradingBotPaperSession.id.asc())
-            .limit(remaining)
-        ).all())
+    # Do not fill a short tail by wrapping in the same batch: that would
+    # revisit high IDs before the next cycle reaches the unprocessed middle.
+    if not selected and cursor > 0:
+        selected = db.exec(
+            base_query.order_by(TradingBotPaperSession.id.asc())
+            .limit(max_sessions)
+        ).all()
     if selected:
         _quote_worker_session_cursor = int(selected[-1].id)
     return selected
