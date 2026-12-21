@@ -2145,6 +2145,7 @@ def analyze_symbol(
             market_type,
             tf_name,
             strategy=strategy,
+            risk_profile=risk_profile,
         )
 
         divergence = _detect_divergence(groups["momentum"], groups["volume"])
