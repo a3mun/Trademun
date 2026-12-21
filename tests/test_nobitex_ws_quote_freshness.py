@@ -56,6 +56,36 @@ def test_scheduler_can_start_process_local_websocket_without_running_event_loop(
     assert not thread.is_alive()
 
 
+def test_unsubscribed_dynamic_symbol_cache_is_evicted():
+    from core import nobitex_ws
+
+    now = datetime.now(timezone.utc)
+    nobitex_ws._process_publication(
+        "public:trades-AVAXUSDT",
+        {"price": "30", "time": int(now.timestamp() * 1000), "type": "buy", "volume": "1"},
+    )
+    nobitex_ws._process_publication(
+        "public:orderbook-AVAXUSDT",
+        {
+            "lastUpdate": int(now.timestamp() * 1000),
+            "bids": [["29.9", "10"]],
+            "asks": [["30.1", "10"]],
+        },
+    )
+    assert "AVAX-USD" in nobitex_ws._nobitex_prices
+    assert "AVAX-USD" in nobitex_ws._nobitex_best_quotes
+
+    nobitex_ws._clear_nobitex_symbol_cache("AVAXUSDT")
+
+    assert "AVAX-USD" not in nobitex_ws._nobitex_prices
+    assert "AVAX-USD" not in nobitex_ws._nobitex_price_observed_at
+    assert "AVAX-USD" not in nobitex_ws._nobitex_price_timestamp_sources
+    assert "AVAX-USD" not in nobitex_ws._nobitex_book_observed_at
+    assert "AVAX-USD" not in nobitex_ws._nobitex_book_timestamp_sources
+    assert "AVAX-USD" not in nobitex_ws._nobitex_market_stats
+    assert "AVAX-USD" not in nobitex_ws._nobitex_best_quotes
+
+
 def test_execution_snapshot_requires_fresh_independent_book_and_trade_times():
     from core import nobitex_ws
 
