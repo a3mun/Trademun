@@ -13,7 +13,7 @@ api/models.py
 from datetime import datetime, timezone, date
 from typing import Optional
 from sqlmodel import Field, SQLModel
-from sqlalchemy import UniqueConstraint, event
+from sqlalchemy import DateTime, UniqueConstraint, event
 from datetime import datetime, timezone
 
 
@@ -469,5 +469,5 @@ class SharedAnalysisCacheEntry(SQLModel, table=True):
 
     cache_key: str = Field(primary_key=True, max_length=64)
     payload_json: str
-    expires_at: datetime = Field(index=True)
-    updated_at: datetime = Field(default_factory=_utcnow, index=True)
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True), index=True)
+    updated_at: datetime = Field(default_factory=_utcnow, sa_type=DateTime(timezone=True), index=True)
