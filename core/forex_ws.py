@@ -89,7 +89,7 @@ def _process_tick(tick: dict) -> None:
             return
 
         _forex_prices[ticker_std] = price
-            _forex_price_observed_at[ticker_std] = time.time()
+        _forex_price_observed_at[ticker_std] = time.time()
         _forex_stats[ticker_std] = tick
         logger.debug(f"[ForexWS] {ticker_std} = {price:,.4f}")
     except Exception as e:
