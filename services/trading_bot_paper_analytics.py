@@ -362,15 +362,28 @@ def build_paper_performance_report(
         and period_start_equity is not None
         and period_start_equity.is_finite() and period_start_equity > 0
     )
-    # A closed-trade return can be known from a complete period equity baseline
-    # even when open-position fill history is insufficient for a closed-trade
-    # drawdown curve. Keep the two availability decisions independent.
-    drawdown_available = period_return_available and open_fill_data_complete
+    # Drawdown is a closed-trade sequence metric, not an intratrade equity
+    # curve. With an explicit report window it requires a reconstructable
+    # period baseline; without one, use the supplied starting account equity
+    # as the baseline for the complete supplied history. In both cases, never
+    # infer drawdown from incomplete trades, renewal costs, or open-fill gaps.
+    drawdown_baseline = (
+        period_start_equity if period_start is not None else initial_equity_value
+    )
+    drawdown_scope_complete = (
+        bool(pnls) and unresolved_count == 0 and sample_complete
+        and renewal_scope_complete and renewal_fees_total == 0
+        and open_fill_data_complete
+        and drawdown_baseline is not None
+        and drawdown_baseline.is_finite() and drawdown_baseline > 0
+        and (period_start is None or period_return_available)
+    )
+    drawdown_available = drawdown_scope_complete
     max_drawdown = Decimal("0") if drawdown_available else None
     max_drawdown_pct = Decimal("0") if drawdown_available else None
     if drawdown_available:
-        curve = period_start_equity
-        peak = period_start_equity
+        curve = drawdown_baseline
+        peak = drawdown_baseline
         for pnl in pnls:
             curve += pnl
             peak = max(peak, curve)
