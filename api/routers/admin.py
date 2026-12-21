@@ -58,6 +58,7 @@ from api.models import (
 )
 from api.plans import PLANS
 from services.sms import send_subscription_activated_sms
+from services.backup import is_valid_backup_filename, resolve_backup_file
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -542,31 +543,39 @@ async def restore_backup(
 # ═══════════════════════════════════════════════════════════
 @router.get("/backups")
 async def list_backups(admin: User = Depends(require_admin)):
+    _require_main_admin(admin)
     backup_dir = BASE_DIR / "data" / "backups"
     files = []
-    if backup_dir.exists():
-        for f in backup_dir.glob("Trademun_Backup_*.gz"):
+    if backup_dir.is_dir():
+        for item in backup_dir.iterdir():
+            if not is_valid_backup_filename(item.name) or item.is_symlink():
+                continue
+            try:
+                resolved = resolve_backup_file(backup_dir, item.name)
+                stat_result = resolved.stat()
+            except (OSError, ValueError):
+                continue
             files.append(
                 {
-                    "name": f.name,
-                    "size": f.stat().st_size,
-                    "created_at": datetime.fromtimestamp(f.stat().st_mtime).isoformat(),
+                    "name": item.name,
+                    "size": stat_result.st_size,
+                    "created_at": datetime.fromtimestamp(stat_result.st_mtime).isoformat(),
                 }
             )
     files.sort(key=lambda x: x["created_at"], reverse=True)
     return {"ok": True, "items": files}
 
 
-# ⬅️ endpoint امن دانلود بک‌آپ (فقط ادمین)
 @router.get("/backups/{name}/download")
 async def download_backup(name: str, admin: User = Depends(require_admin)):
-    # جلوگیری از path traversal
     _require_main_admin(admin)
-    if ".." in name or "/" in name or "\\" in name:
-        raise HTTPException(status_code=400, detail="نام فایل نامعتبر")
-    file_path = BASE_DIR / "data" / "backups" / name
-    if not file_path.exists() or not file_path.is_file():
+    backup_dir = BASE_DIR / "data" / "backups"
+    try:
+        file_path = resolve_backup_file(backup_dir, name)
+    except FileNotFoundError:
         raise HTTPException(status_code=404, detail="فایل یافت نشد")
+    except (OSError, ValueError):
+        raise HTTPException(status_code=400, detail="نام یا مسیر فایل بک‌آپ نامعتبر است")
     return FileResponse(
         path=file_path,
         filename=name,
@@ -584,12 +593,27 @@ async def delete_backups(
 ):
     _require_main_admin(admin)
     backup_dir = BASE_DIR / "data" / "backups"
+    if not req.names:
+        return {"ok": True, "message": "هیچ بک‌آپی انتخاب نشده است", "deleted": []}
+    if len(req.names) > 100:
+        raise HTTPException(status_code=400, detail="حداکثر ۱۰۰ فایل در هر درخواست مجاز است")
+
+    # Validate every requested file before deleting anything (all-or-nothing).
+    if len(set(req.names)) != len(req.names):
+        raise HTTPException(status_code=400, detail="نام فایل تکراری است")
+    try:
+        files_to_delete = [
+            (name, resolve_backup_file(backup_dir, name)) for name in req.names
+        ]
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="یکی از فایل‌های بک‌آپ یافت نشد")
+    except (OSError, ValueError):
+        raise HTTPException(status_code=400, detail="نام یا مسیر فایل بک‌آپ نامعتبر است")
+
     deleted = []
-    for name in req.names:
-        file_path = backup_dir / name
-        if file_path.exists() and file_path.is_file():
-            file_path.unlink()
-            deleted.append(name)
+    for name, file_path in files_to_delete:
+        file_path.unlink()
+        deleted.append(name)
     return {"ok": True, "message": f"{len(deleted)} بک‌آپ حذف شد", "deleted": deleted}
 
 
