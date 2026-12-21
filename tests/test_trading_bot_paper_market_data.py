@@ -35,6 +35,17 @@ def test_adapter_uses_latest_closed_candle_and_ignores_incomplete(monkeypatch):
     assert candle.close == "107"
 
 
+@pytest.mark.parametrize("timeframe", ["4h", "240"])
+def test_paper_adapter_rejects_four_hour_timeframe_outside_trademun_engine(timeframe):
+    with pytest.raises(
+        market_data.PaperMarketDataError,
+        match="unsupported_paper_timeframe",
+    ) as error:
+        market_data.normalize_paper_timeframe(timeframe)
+
+    assert error.value.code == "unsupported_paper_timeframe"
+
+
 def test_adapter_rejects_fallback_candles(monkeypatch):
     idx = pd.to_datetime(["2026-12-11T10:00:00Z"], utc=True)
     monkeypatch.setattr(
