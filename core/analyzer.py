@@ -1274,7 +1274,7 @@ def build_scenarios(
                 scenarios.append(
                     {
                         "condition": f"اگه خریدارها قوی بمونن و قیمت بالای {_fmt(price + atr * 0.5)} تثبیت بشه",
-                        "action": f"می‌تونی سریع بخری · حد ضرر: {_fmt(sl)} · حد سود: {_fmt(tp)} (چند دقیقه)",
+                        "action": f"پس از تثبیت و تأیید، خرید را بررسی کن · حد ضرر: {_fmt(sl)} · حد سود: {_fmt(tp)}",
                         "probability": 0.65,
                         "color": "green",
                         "type": "entry",
@@ -1288,7 +1288,7 @@ def build_scenarios(
                 scenarios.append(
                     {
                         "condition": f"اگه فروشنده‌ها قوی بمونن و قیمت زیر {_fmt(price - atr * 0.5)} تثبیت بشه",
-                        "action": f"می‌تونی سریع بفروشی · حد ضرر: {_fmt(sl)} · حد سود: {_fmt(tp)} (چند دقیقه)",
+                        "action": f"پس از تثبیت و تأیید، فروش تعهدی را بررسی کن · حد ضرر: {_fmt(sl)} · حد سود: {_fmt(tp)}",
                         "probability": 0.65,
                         "color": "red",
                         "type": "entry",
@@ -1300,7 +1300,7 @@ def build_scenarios(
             scenarios.append(
                 {
                     "condition": "اگه قدرت خریدارها از فروشنده‌ها بیشتر بشه و کندل‌ها سبز بشن",
-                    "action": "می‌تونی سریع وارد شی · حد ضرر نزدیک (نصف ATR) · خروج در ۳-۵ کندل بعدی",
+                    "action": "پس از تأیید قدرت خریدارها، ورود را بررسی کن · حد ضرر نزدیک (نصف ATR) · بازبینی طی ۳ تا ۵ کندل",
                     "probability": 0.55,
                     "color": "yellow",
                     "type": "wait",
@@ -1319,7 +1319,7 @@ def build_scenarios(
                 scenarios.append(
                     {
                         "condition": f"اگه قیمت از {_fmt(resistance)} (مقاومت) با قدرت رد بشه — یعنی خریدارها برنده بشن",
-                        "action": f"بعد از یک کندل سبز که بالای {_fmt(resistance)} بسته بشه بخر · حد ضرر: {_fmt(resistance * 0.99)}",
+                        "action": f"پس از بسته‌شدن یک کندل سبز بالای {_fmt(resistance)}، خرید را بررسی کن · حد ضرر: {_fmt(resistance * 0.99)}",
                         "probability": 0.60,
                         "color": "green",
                         "type": "breakout",
@@ -1357,7 +1357,7 @@ def build_scenarios(
             scenarios.append(
                 {
                     "condition": "اگه روند صعودی ادامه داشته باشه (خریدارها قوی‌تر بمونن)",
-                    "action": "می‌تونی بخری — ولی چند تایم‌فریم بالاتر (مثلاً ۱ ساعته) رو هم چک کن که هم‌جهت باشن",
+                    "action": "در صورت هم‌جهتی تایم‌فریم‌های بالاتر (مثلاً ۱ ساعته)، خرید را بررسی کن",
                     "probability": 0.55,
                     "color": "yellow",
                     "type": "wait",
@@ -1415,7 +1415,7 @@ def build_scenarios(
             scenarios.append(
                 {
                     "condition": "اگه قیمت بالای میانگین بلندمدت بمونه",
-                    "action": "سرمایه‌گذاری تدریجی — طی ۳ تا ۵ هفته پله‌پله وارد شو",
+                    "action": "در صورت حفظ قیمت بالای میانگین بلندمدت، ورود پله‌ای طی ۳ تا ۵ هفته قابل بررسی است",
                     "probability": 0.65,
                     "color": "yellow",
                     "type": "wait",
@@ -1431,7 +1431,7 @@ def build_scenarios(
         scenarios.append(
             {
                 "condition": "اگه قیمت بعد از عبور، سریع برگرده پایین (نشونه فریب)",
-                "action": "⚠️ وارد نشو! این یعنی احتمالاً حرکت قلابیه — صبر کن تا مشخص بشه",
+                "action": "⚠️ در صورت برگشت سریع قیمت، تا روشن‌شدن حرکت و تأیید مجدد از ورود خودداری کن",
                 "probability": 0.70,
                 "color": "yellow",
                 "type": "warning",
@@ -1955,7 +1955,7 @@ def _determine_signal(
         elif is_strong:
             return "LONG", "🟢 سیگنال خرید قوی", "🟢 بررسی خرید"
         elif is_normal:
-            return "LONG", "🟡 سیگنال خرید معمولی", "🟢 بخر"
+            return "LONG", "🟡 سیگنال خرید معمولی", "🟢 بررسی خرید پس از تأیید"
         else:
             return "LONG ضعیف", f"🟠 خرید ضعیف (امتیاز {confidence}/100)", "🟡 صبر برای تأیید بیشتر"
     else:
