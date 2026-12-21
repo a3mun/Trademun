@@ -116,6 +116,13 @@ async def lifespan(app: FastAPI):
                     data_cache.size(), analysis_cache.size(), quote_cache.size(),
                     int(negative.get("total") or 0),
                 )
+                from api.cache_metrics import take_shared_cache_metrics_snapshot
+                cache_metrics = take_shared_cache_metrics_snapshot()
+                if cache_metrics:
+                    _process_memory_logger.info(
+                        "[SharedCacheMetrics] service=api windows=5m metrics=%s",
+                        cache_metrics,
+                    )
             except Exception as cache_error:
                 _process_memory_logger.debug(
                     "[ProcessCache] metrics unavailable: %s", type(cache_error).__name__,

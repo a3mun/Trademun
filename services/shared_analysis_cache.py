@@ -66,11 +66,17 @@ def get_or_compute_analysis_result(
     """Get a fresh shared result or compute it once across database processes."""
     if not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= _MAX_TTL_SECONDS:
         raise ValueError("invalid_shared_analysis_result_ttl")
-    key = _canonical_key(cache_key)
+    from api.cache_metrics import record_shared_cache_access
 
-    with _analysis_lock(session, key):
-        try:
+    key = _canonical_key(cache_key)
+    lock_started = time.perf_counter()
+    metrics_recorded = False
+    try:
+        with _analysis_lock(session, key):
+            lock_wait_ms = (time.perf_counter() - lock_started) * 1000
+            lookup_started = time.perf_counter()
             row = session.get(SharedAnalysisCacheEntry, key)
+            lookup_ms = (time.perf_counter() - lookup_started) * 1000
             now = datetime.now(timezone.utc)
             if row is not None:
                 expires_at = row.expires_at
@@ -87,11 +93,19 @@ def get_or_compute_analysis_result(
                             and isinstance(payload, dict)
                         ):
                             session.commit()
+                            record_shared_cache_access(
+                                "multi_timeframe", outcome="hit",
+                                lock_wait_ms=lock_wait_ms, lookup_ms=lookup_ms,
+                                payload_bytes=len(row.payload_json.encode("utf-8")),
+                            )
+                            metrics_recorded = True
                             return payload, True
                     except (TypeError, ValueError, json.JSONDecodeError):
                         pass
 
+            compute_started = time.perf_counter()
             payload = compute()
+            compute_ms = (time.perf_counter() - compute_started) * 1000
             if not isinstance(payload, dict):
                 raise ValueError("shared_analysis_result_must_be_dict")
             try:
@@ -110,6 +124,12 @@ def get_or_compute_analysis_result(
                 # Preserve analyzer availability if a future output adds an
                 # unsupported object; simply skip caching that response.
                 session.rollback()
+                record_shared_cache_access(
+                    "multi_timeframe", outcome="miss",
+                    lock_wait_ms=lock_wait_ms, lookup_ms=lookup_ms,
+                    compute_ms=compute_ms,
+                )
+                metrics_recorded = True
                 return payload, False
 
             if row is None:
@@ -124,12 +144,22 @@ def get_or_compute_analysis_result(
                 row.expires_at = now + timedelta(seconds=ttl_seconds)
                 row.updated_at = now
             session.add(row)
-            # Expired cache rows are batch-pruned by the nightly maintenance job.
+            write_started = time.perf_counter()
             session.commit()
+            write_ms = (time.perf_counter() - write_started) * 1000
+            record_shared_cache_access(
+                "multi_timeframe", outcome="miss",
+                lock_wait_ms=lock_wait_ms, lookup_ms=lookup_ms,
+                compute_ms=compute_ms, write_ms=write_ms,
+                payload_bytes=len(serialized.encode("utf-8")),
+            )
+            metrics_recorded = True
             return payload, False
-        except BaseException:
-            session.rollback()
-            raise
+    except BaseException:
+        if not metrics_recorded:
+            record_shared_cache_access("multi_timeframe", outcome="error")
+        session.rollback()
+        raise
 
 
 

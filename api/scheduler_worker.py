@@ -376,15 +376,30 @@ def scheduler_status_listener(event):
 scheduler_instance = None
 
 
+_scheduler_metrics_last_logged_at = 0.0
+
+
 def scheduler_heartbeat():
+    global _scheduler_metrics_last_logged_at
     try:
         from api.process_metrics import read_process_rss_bytes
 
-        rss_bytes = read_process_rss_bytes()
-        if rss_bytes is not None:
+        current_monotonic = time.monotonic()
+        if current_monotonic - _scheduler_metrics_last_logged_at >= 300.0:
+            rss_bytes = read_process_rss_bytes()
+            if rss_bytes is not None:
+                logger.info(
+                    "[ProcessMemory] service=scheduler rss_mb=%.1f",
+                    rss_bytes / (1024 * 1024),
+                )
+            _scheduler_metrics_last_logged_at = current_monotonic
+
+        from api.cache_metrics import take_shared_cache_metrics_snapshot
+        cache_metrics = take_shared_cache_metrics_snapshot()
+        if cache_metrics:
             logger.info(
-                "[ProcessMemory] service=scheduler rss_mb=%.1f",
-                rss_bytes / (1024 * 1024),
+                "[SharedCacheMetrics] service=scheduler window=5m metrics=%s",
+                cache_metrics,
             )
         write_scheduler_status(scheduler_instance)
     except Exception as exc:

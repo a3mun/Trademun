@@ -91,3 +91,6 @@ Scope: `feature/trading-bot-nobitex-v1` only. These changes are not deployed. Do
 - [ ] Rust evaluation is deferred until this branch is approved/merged, demo stability is demonstrated, and Python resource baselines are measured.
 - [ ] Follow `docs/future-rust-evaluation-plan.md`; begin with the smallest profiled CPU-bound pure function, not a broad worker or WebSocket rewrite.
 - [ ] Require Python/Rust parity, demo shadow comparison, reversible fallback, and measurable end-to-end gains before any rollout.
+
+- [x] Aggregate shared-cache hits/misses, lock wait, DB lookup/write time, compute time, and payload sizes in bounded process-local counters; emit at most one summary per 5-minute window without per-request cache logs.
+- [x] Reduce Scheduler RSS log cadence from every 60 seconds to every 5 minutes; heartbeat status writes remain every 60 seconds.
