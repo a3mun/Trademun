@@ -119,9 +119,6 @@ export function StatisticsBox() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(false);
-
     const params = new URLSearchParams({ time_filter: "all", limit: String(limit) });
 
     api.get<SiteStats & { ok: boolean }>(`/backtest/site-stats?${params.toString()}`)
@@ -206,7 +203,7 @@ export function StatisticsBox() {
           <button
             key={x.v}
             type="button"
-            onClick={() => setLimit(x.v)}
+            onClick={() => { setLoading(true); setError(false); setLimit(x.v); }}
             className={`rounded-md px-2 py-2 text-[10px] transition ${
               limit === x.v ? "bg-[#d6ad60]/15 font-bold text-[#d6ad60]" : "text-gray-400 hover:bg-white/5"
             }`}
