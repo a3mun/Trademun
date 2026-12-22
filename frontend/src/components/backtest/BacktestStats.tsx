@@ -199,7 +199,10 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
     } catch { setError("دریافت آمار ناموفق بود"); setLoading(false); }
   }, [source, profile, strategy, tf, time, displayLimit]);
 
-  useEffect(() => { void fetchAll(); }, [fetchAll]);
+  useEffect(() => {
+    const fetchTimer = window.setTimeout(() => { void fetchAll(); }, 0);
+    return () => window.clearTimeout(fetchTimer);
+  }, [fetchAll]);
 
   const handleRun = async () => { setRunning(true); setNotice(""); setError(""); try { const res = await api.post("/backtest/run"); const checked = res.data?.checked ?? 0; const updated = res.data?.updated ?? 0; setNotice(`${checked} سیگنال بررسی شد · ${updated} به‌روز شد`); await fetchAll(); } catch { setError("اجرای راستی‌آزمایی ناموفق بود"); } finally { setRunning(false); } };
   const handleDownload = async () => { setDownloading(true); setError(""); let url: string | null = null; try { const params = new URLSearchParams(); if (source) params.append("source", source); if (profile) params.append("risk_profile", profile); if (strategy) params.append("strategy", strategy); if (tf) params.append("tf", tf); params.append("limit", "200"); const res = await api.get(`/backtest/history?${params.toString()}`); const payload = JSON.stringify(res.data?.items ?? [], null, 2); const blob = new Blob([payload], { type: "application/json" }); url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; const ts = new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Tehran", }).format(new Date()).replace(/[/:,\s]/g, "-").replace(/-+/g, "-"); a.download = `trademun_signals_${ts}.json`; a.style.display = "none"; document.body.appendChild(a); a.click(); document.body.removeChild(a); } catch { setError("دانلود ناموفق بود"); } finally { if (url) URL.revokeObjectURL(url); setDownloading(false); } };
