@@ -309,7 +309,7 @@ export function TFTable() {
                   <TableCell className="text-center py-0">
                     <div className="leading-none flex flex-col items-center justify-center gap-1.5">
                       <div className="num text-[11px] sm:text-[12px] font-bold" style={{ color: isActiveSignal ? confStyle.text : "#475569" }}>
-                        {`${Math.round(conf)}%`}
+                        {confidenceIsValid && directionIsConsistent ? `${Math.round(conf)}%` : "—"}
                       </div>
                       <div className="h-1 w-10 sm:w-12 overflow-hidden rounded-full bg-white/5">
                         <div className="h-full rounded-full transition-all duration-500" style={{ width: `${conf}%`, background: isActiveSignal ? confStyle.bar : "#334155", boxShadow: isActiveSignal ? `0 0 8px ${confStyle.bar}` : "none" }} />
