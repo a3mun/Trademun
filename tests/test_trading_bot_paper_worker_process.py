@@ -120,3 +120,38 @@ def test_auto_entry_worker_is_disabled_by_default(monkeypatch):
 
     monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
     assert auto_entry_worker_enabled() is False
+
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("7", {7}),
+        ("7,8", {7, 8}),
+        (" 7 , 8 ", {7, 8}),
+    ],
+)
+def test_configured_paper_worker_session_scope(monkeypatch, raw, expected):
+    from api.paper_worker import configured_session_ids
+
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", raw)
+    assert configured_session_ids() == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["", "7,", ",7", "0", "-7", "7,7", "all", "7.0"],
+)
+def test_configured_paper_worker_rejects_invalid_session_scope(monkeypatch, raw):
+    from api.paper_worker import configured_session_ids
+
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", raw)
+    with pytest.raises(ValueError):
+        configured_session_ids()
+
+
+def test_configured_paper_worker_session_scope_is_unrestricted_only_when_unset(monkeypatch):
+    from api.paper_worker import configured_session_ids
+
+    monkeypatch.delenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", raising=False)
+    assert configured_session_ids() is None
