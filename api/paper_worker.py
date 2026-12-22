@@ -18,6 +18,21 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 WORKER_ENV = "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED"
 AUTO_ENTRY_WORKER_ENV = "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED"
+SESSION_SCOPE_ENV = "TRADING_BOT_PAPER_WORKER_SESSION_IDS"
+
+
+def configured_session_ids() -> set[int] | None:
+    """Return an optional fail-closed allowlist for paper worker sessions."""
+    raw = os.getenv(SESSION_SCOPE_ENV)
+    if raw is None:
+        return None
+    values = [part.strip() for part in raw.split(",")]
+    if not values or any(not part.isdecimal() or int(part) <= 0 for part in values):
+        raise ValueError(f"invalid_{SESSION_SCOPE_ENV.lower()}")
+    session_ids = {int(part) for part in values}
+    if len(session_ids) != len(values):
+        raise ValueError(f"duplicate_{SESSION_SCOPE_ENV.lower()}")
+    return session_ids
 
 
 def worker_enabled(value: str | None = None) -> bool:
@@ -36,9 +51,11 @@ def run_paper_position_cycle() -> dict[str, int]:
     from api.database import engine
     from services.trading_bot_paper_worker import process_open_paper_positions
 
+    session_ids = configured_session_ids()
     with Session(engine) as db:
         stats = process_open_paper_positions(
-            db, max_sessions=50, max_positions_per_session=100
+            db, max_sessions=50, max_positions_per_session=100,
+            session_ids=session_ids,
         )
     logger.info("[PaperWorker] cycle complete: %s", stats)
     return stats
@@ -50,9 +67,11 @@ def run_paper_quote_exit_cycle() -> dict[str, int]:
     from api.database import engine
     from services.trading_bot_paper_worker import process_nobitex_quote_exits
 
+    session_ids = configured_session_ids()
     with Session(engine) as db:
         stats = process_nobitex_quote_exits(
-            db, max_sessions=20, max_positions_per_session=10
+            db, max_sessions=20, max_positions_per_session=10,
+            session_ids=session_ids,
         )
     if int(stats.get("errors") or 0) or int(stats.get("fills") or 0):
         level = logging.WARNING if int(stats.get("errors") or 0) else logging.INFO
@@ -74,6 +93,11 @@ def run_paper_auto_entry_cycle() -> dict[str, int]:
 def main() -> None:
     position_enabled = worker_enabled()
     auto_entry_enabled = auto_entry_worker_enabled()
+    try:
+        session_ids = configured_session_ids()
+    except ValueError as exc:
+        logger.error("[PaperWorker] %s", exc)
+        raise SystemExit(4) from exc
     if not position_enabled:
         logger.error(
             "[PaperWorker] position manager must be enabled with %s=true",
@@ -126,8 +150,9 @@ def main() -> None:
         )
     logger.warning(
         "[PaperWorker] standalone mode enabled: position_manager=true "
-        "auto_entry=%s; user opt-in is still required; no live orders or transfers",
+        "auto_entry=%s session_scope=%s; no live orders or transfers",
         auto_entry_enabled,
+        sorted(session_ids) if session_ids is not None else "all_active_sessions",
     )
     scheduler.start()
 
