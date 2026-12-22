@@ -408,6 +408,10 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                             strategy=req.strategy,
                             ticker_name=req.ticker_name,
                             include_extras=needs_extras,
+                            # Background timeframe refreshes must not create a
+                            # new signal-history row on every cache refresh.
+                            # SignalCard records the selected timeframe itself.
+                            skip_record=True,
                         )
                         if res:
                             return (
