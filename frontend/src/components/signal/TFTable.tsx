@@ -157,7 +157,7 @@ export function TFTable() {
               <TableRow className="hover:bg-transparent border-b border-white/10">
               <TableHead className="w-[20%] px-1 py-1 text-right text-[9px] text-gray-400 sm:w-[18%] sm:text-[10px]">تایم‌فریم</TableHead>
               <TableHead className="w-[32%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[30%] sm:text-[10px]">سیگنال</TableHead>
-              <TableHead className="w-[18%] px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">اطمینان</TableHead>
+              <TableHead className="w-[18%] px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">امتیاز</TableHead>
               <TableHead className="w-[30%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[34%] sm:text-[10px]">نمودار</TableHead>
             </TableRow>
           </TableHeader>
