@@ -55,7 +55,7 @@ export function StickyMiniHeader() {
           : { key: quoteKey, price: quote.price, receivedAt: now }
       );
     }
-  }, [quoteIsFresh, quote, quoteKey]);
+  }, [quoteIsFresh, quote, quoteKey, now]);
 
   const retainedPrice =
     lastKnownQuote?.key === quoteKey && now - lastKnownQuote.receivedAt <= 60_000
