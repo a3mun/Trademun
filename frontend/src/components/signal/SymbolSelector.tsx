@@ -220,12 +220,14 @@ export function SymbolSelector() {
     return !q || normalize(item.name).includes(q) || normalize(item.ticker).includes(q);
   });
 
+  const [settledSearchQuery, setSettledSearchQuery] = useState<string | null>(null);
+  const searching = query.trim().length >= 2 && settledSearchQuery !== query;
+
   // جستجوی زنده
   useEffect(() => {
     if (query.trim().length < 2) return;
 
     let cancelled = false;
-    setSearching(true);
 
     const timer = setTimeout(() => {
       api
@@ -249,7 +251,7 @@ export function SymbolSelector() {
           if (!cancelled) setResults([]);
         })
         .finally(() => {
-          if (!cancelled) setSearching(false);
+          if (!cancelled) setSettledSearchQuery(query);
         });
     }, 300);
 
