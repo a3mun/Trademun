@@ -80,11 +80,27 @@ def test_scoped_quote_runner_rejects_wrong_session_identity_or_status(session):
     "positions",
     [
         [(20, 1, 7, "ETHUSDT", "short", "open")],
-        [(20, 1, 7, "ETHUSDT", "open"), (21, 1, 7, "XAUTUSDT", "short", "open"),
-         (22, 1, 7, "BTCUSDT", "open")],
-        [(20, 2, 7, "ETHUSDT", "short", "open"), (21, 1, 7, "XAUTUSDT", "open")],
-        [(20, 1, 5, "ETHUSDT", "short", "open"), (21, 1, 7, "XAUTUSDT", "open")],
-        [(20, 1, 7, "BTCUSDT", "short", "open"), (21, 1, 7, "XAUTUSDT", "open")],
+        [
+            (20, 1, 7, "ETHUSDT", "short", "open"),
+            (21, 1, 7, "XAUTUSDT", "short", "open"),
+            (22, 1, 7, "BTCUSDT", "short", "open"),
+        ],
+        [
+            (20, 2, 7, "ETHUSDT", "short", "open"),
+            (21, 1, 7, "XAUTUSDT", "short", "open"),
+        ],
+        [
+            (20, 1, 5, "ETHUSDT", "short", "open"),
+            (21, 1, 7, "XAUTUSDT", "short", "open"),
+        ],
+        [
+            (20, 1, 7, "BTCUSDT", "short", "open"),
+            (21, 1, 7, "XAUTUSDT", "short", "open"),
+        ],
+        [
+            (20, 1, 7, "ETHUSDT", "long", "open"),
+            (21, 1, 7, "XAUTUSDT", "short", "open"),
+        ],
     ],
 )
 def test_scoped_quote_runner_rejects_any_position_scope_drift(positions):
@@ -99,8 +115,8 @@ def test_scoped_quote_runner_rejects_any_position_scope_drift(positions):
 def test_scoped_quote_runner_ignores_closed_positions_but_requires_exact_open_set():
     connection = make_scope_db(
         positions=[
-            (20, 1, 7, "ETHUSDT", "open"),
-            (21, 1, 7, "XAUTUSDT", "open"),
+            (20, 1, 7, "ETHUSDT", "short", "open"),
+            (21, 1, 7, "XAUTUSDT", "short", "open"),
             (22, 1, 7, "BTCUSDT", "short", "closed"),
         ]
     )
