@@ -3840,7 +3840,7 @@ export function TradingBotPanel() {
                       </div>
                       <input aria-label="اهرم مجاز" type="range" min={paperRiskDraft.risk_profile === "conservative" ? 1 : paperRiskDraft.risk_profile === "aggressive" ? 3 : 6} max={paperRiskDraft.risk_profile === "conservative" ? 3 : paperRiskDraft.risk_profile === "aggressive" ? 5.5 : 10} step="0.5" value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-4 h-2 w-full cursor-pointer accent-[#d6ad60]" />
                       <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500" dir="ltr"><span>{paperRiskDraft.risk_profile === "conservative" ? "1x" : paperRiskDraft.risk_profile === "aggressive" ? "3x" : "6x"}</span><span>{paperRiskDraft.risk_profile === "conservative" ? "3x" : paperRiskDraft.risk_profile === "aggressive" ? "5.5x" : "10x"}</span></div>
-                      <p className="mt-3 rounded-lg bg-white/[0.035] px-3 py-2 text-[10px] leading-5 text-slate-400">حد نهایی اهرم هر نماد و جهت معامله همچنان از محدودیت واقعی وکالت نوبیتکس کمتر خواهد بود؛ این مقدار فقط سقف درخواستی حساب است.</p>
+                      <p className="mt-3 rounded-lg bg-white/[0.035] px-3 py-2 text-[10px] leading-5 text-slate-400">در هر ورود همین اهرم درخواست می‌شود؛ اگر محدودیت بازار یا وکالت کمتر باشد، ورود ثبت نمی‌شود و اهرم به‌صورت خودکار تغییر نمی‌کند.</p>
                       <div className="mt-2"><LockedFloatingLeverageOption /></div>
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3">
