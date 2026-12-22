@@ -51,7 +51,7 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
     setPriceFlash(nextPrice > previousPrice ? "up" : "down");
     const timeout = window.setTimeout(() => setPriceFlash(null), 400);
     return () => window.clearTimeout(timeout);
-  }, [currentQuote?.price]);
+  }, [currentQuote?.price, quoteIsFresh]);
 
   return (
     <section className="relative z-10 flex min-h-[360px] flex-col rounded-xl border border-white/10 bg-[#051118] shadow-xl sm:min-h-[400px]">
