@@ -419,13 +419,34 @@ export function SignalCard() {
     polledQuote !== null &&
     polledQuote.price > 0 &&
     polledQuote.isStale;
+  // Only fresh quotes feed alerts and live calculations.
   const livePrice = websocketQuoteIsFresh
     ? quote!.price
     : polledQuoteIsFresh
       ? polledQuote!.price
-      : tsetmcLastPriceAvailable
+      : 0;
+
+  // Preserve a recent last-known-good value for display during short data interruptions.
+  // This value is explicitly stale and is never passed to PriceAlertButton.
+  const retainedWebSocketPriceAvailable =
+    quoteMatchesCurrent &&
+    quote!.price > 0 &&
+    Number.isFinite(quoteDeliveryAgeMs) &&
+    quoteDeliveryAgeMs >= -5_000 &&
+    quoteDeliveryAgeMs <= 60_000;
+  const retainedPolledPriceAvailable =
+    polledQuote !== null &&
+    polledQuote.price > 0 &&
+    polledQuoteAgeMs >= 0 &&
+    polledQuoteAgeMs <= 60_000;
+  const displayPrice = livePrice > 0
+    ? livePrice
+    : retainedWebSocketPriceAvailable
+      ? quote!.price
+      : tsetmcLastPriceAvailable || retainedPolledPriceAvailable
         ? polledQuote!.price
         : 0;
+  const displayPriceIsStale = displayPrice > 0 && livePrice <= 0;
 
   // تغییر رنگ فقط برای قیمت‌های خرید و فروش؛ قیمت تحلیل همیشه خاکستری می‌ماند.
   useEffect(() => {
@@ -776,8 +797,12 @@ export function SignalCard() {
                   )}
                 </div>
 
-                <p className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1.1rem,4.8vw,1.65rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}>
-                  {livePrice > 0 ? formatNumber(livePrice) : "—"}
+                <p
+                  title={displayPriceIsStale ? "آخرین قیمت معتبر؛ قیمت زنده موقتاً در دسترس نیست" : "قیمت زنده"}
+                  aria-label={displayPriceIsStale ? "آخرین قیمت معتبر، نه قیمت زنده" : "قیمت زنده"}
+                  className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1.1rem,4.8vw,1.65rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}
+                >
+                  {displayPrice > 0 ? formatNumber(displayPrice) : "—"}
                 </p>
 
 
