@@ -171,7 +171,8 @@ export function SignalCard() {
   const currentAnalysisRequest = analysisRequestState?.key === analysisRequestKey
     ? analysisRequestState
     : null;
-  const loading = canRequestAnalysis && !data && currentAnalysisRequest?.status !== "error";
+  const loading = canRequestAnalysis && !data &&
+    currentAnalysisRequest?.status !== "error" && currentAnalysisRequest?.status !== "success";
   const error = !data && currentAnalysisRequest?.status === "error"
     ? currentAnalysisRequest.error
     : null;
