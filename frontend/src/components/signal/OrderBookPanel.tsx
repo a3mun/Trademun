@@ -61,8 +61,11 @@ export function OrderBookPanel() {
         const spreadPct = Number(res.data?.spread_pct);
         if (
           res.data?.ok &&
+          res.data?.ticker === ticker &&
+          res.data?.source === source &&
           Number.isFinite(imbalance) &&
           imbalance >= 0 &&
+          imbalance <= 1 &&
           Number.isFinite(spreadPct) &&
           spreadPct >= 0
         ) {
@@ -101,13 +104,14 @@ export function OrderBookPanel() {
     const nextData = wsData as OBData;
 
     if (
-      (nextData.ticker && nextData.ticker !== ticker) ||
-      (nextData.source && nextData.source !== source) ||
+      nextData.ticker !== ticker ||
+      nextData.source !== source ||
       typeof nextData.imbalance !== "number" ||
       typeof nextData.spread_pct !== "number" ||
       !Number.isFinite(nextData.imbalance) ||
       !Number.isFinite(nextData.spread_pct) ||
       nextData.imbalance < 0 ||
+      nextData.imbalance > 1 ||
       nextData.spread_pct < 0
     ) {
       return;
