@@ -47,14 +47,18 @@ function isValidDate(value: string | Date) {
   return !Number.isNaN(date.getTime());
 }
 
+type HeaderUser = NonNullable<ReturnType<typeof getUser>>;
+type SubscriptionData = { status?: string; end_date?: string; plan?: string } | null;
+type BotSubscriptionData = { active?: boolean; status?: string; end_date?: string } | null;
+
 // کامپوننت هدر
 export function Header() {
   const router = useRouter();
 
   const [isAccountOpen, setIsAccountOpen] = useState(false);
-  const [user, setUserData] = useState<any>(null);
-  const [subData, setSubData] = useState<any>(null);
-  const [botSubData, setBotSubData] = useState<any>(null);
+  const [user, setUserData] = useState<HeaderUser | null>(null);
+  const [subData, setSubData] = useState<SubscriptionData>(null);
+  const [botSubData, setBotSubData] = useState<BotSubscriptionData>(null);
   const [accountLoaded, setAccountLoaded] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -63,6 +67,14 @@ export function Header() {
 
   // وضعیت ورود را بعد از بارگذاری کلاینت بررسی می‌کنیم
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    const updateNow = () => setNow(Date.now());
+    updateNow();
+    const timer = window.setInterval(updateNow, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // دریافت و به‌روزرسانی اطلاعات حساب
   const loadAccountData = useCallback(() => {
@@ -111,7 +123,10 @@ export function Header() {
 
   // بارگذاری اولیه و همگام‌سازی اطلاعات
   useEffect(() => {
-    loadAccountData();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) loadAccountData();
+    });
 
     const handleFocus = () => {
       loadAccountData();
@@ -143,6 +158,7 @@ export function Header() {
     );
 
     return () => {
+      active = false;
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("trademun-auth-changed", handleFocus);
       window.removeEventListener("storage", handleStorage);
@@ -211,7 +227,8 @@ export function Header() {
     subData?.status === "active" &&
     !!subData?.end_date &&
     isValidDate(subData.end_date) &&
-    new Date(subData.end_date).getTime() > Date.now();
+    now !== null &&
+    new Date(subData.end_date).getTime() > now;
 
   const subscriptionEndDate = hasActiveSubscription
     ? new Date(subData.end_date)
