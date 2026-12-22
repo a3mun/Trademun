@@ -17,8 +17,9 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
   const { quote } = useWebSocket();
   const currentQuote = quote && quote.ticker === ticker && quote.source === source ? quote : null;
   const [now, setNow] = useState(() => Date.now());
-  const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
-  const previousPriceRef = useRef<number | null>(null);
+  const [priceFlash, setPriceFlash] = useState<{ key: string; direction: "up" | "down" } | null>(null);
+  const previousPriceRef = useRef<{ key: string; price: number } | null>(null);
+  const quoteKey = `${source}:${ticker}`;
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 5_000);
@@ -42,22 +43,17 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
   const displayQuotePrice = quoteCanBeDisplayed ? currentQuote.price : null;
 
   useEffect(() => {
-    previousPriceRef.current = null;
-    setPriceFlash(null);
-  }, [ticker, source]);
-
-  useEffect(() => {
     const nextPrice = quoteIsFresh ? currentQuote?.price : null;
     if (typeof nextPrice !== "number" || !Number.isFinite(nextPrice) || nextPrice <= 0) return;
 
-    const previousPrice = previousPriceRef.current;
-    previousPriceRef.current = nextPrice;
-    if (previousPrice == null || previousPrice === nextPrice) return;
+    const previous = previousPriceRef.current;
+    previousPriceRef.current = { key: quoteKey, price: nextPrice };
+    if (previous?.key !== quoteKey || previous.price === nextPrice) return;
 
-    setPriceFlash(nextPrice > previousPrice ? "up" : "down");
+    setPriceFlash({ key: quoteKey, direction: nextPrice > previous.price ? "up" : "down" });
     const timeout = window.setTimeout(() => setPriceFlash(null), 400);
     return () => window.clearTimeout(timeout);
-  }, [currentQuote?.price, quoteIsFresh]);
+  }, [currentQuote?.price, quoteIsFresh, quoteKey]);
 
   return (
     <section className="relative z-10 flex min-h-[360px] flex-col rounded-xl border border-white/10 bg-[#051118] shadow-xl sm:min-h-[400px]">
@@ -84,7 +80,7 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
               <span className="block text-[9px] text-slate-500">{quoteIsFresh ? "قیمت زنده" : displayQuotePrice ? "آخرین قیمت" : "قیمت ناموجود"}</span>
               <span className="mt-1 block text-[9px] text-slate-600">{quoteIsFresh ? "بازار آنلاین" : "به‌روزرسانی موقتاً متوقف است"}</span>
             </div>
-            <p className={`num min-w-0 flex-1 text-center text-[clamp(0.9rem,4vw,1.5rem)] font-bold leading-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-white"}`} dir="ltr">
+            <p className={`num min-w-0 flex-1 text-center text-[clamp(0.9rem,4vw,1.5rem)] font-bold leading-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash?.key === quoteKey && priceFlash.direction === "up" ? "text-green-500" : priceFlash?.key === quoteKey && priceFlash.direction === "down" ? "text-red-500" : "text-white"}`} dir="ltr">
               {displayQuotePrice ? formatNumber(displayQuotePrice) : "—"}
             </p>
             <div className="w-[62px] min-w-0 shrink-0 text-center sm:w-auto sm:min-w-[66px]">
