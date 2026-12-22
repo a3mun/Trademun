@@ -254,8 +254,25 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
           }
           setQuote(msg.data);
         } else if (msg.type === "orderbook") {
-          if (msg.data?.ticker && msg.data.ticker !== currentTicker) return;
-          if (msg.data?.source && msg.data.source !== currentSource) return;
+          // The server always tags snapshots with their instrument identity.
+          // Missing metadata is not safe to associate with the current selection.
+          if (msg.data?.ticker !== currentTicker || msg.data?.source !== currentSource) return;
+          const imbalance = msg.data?.imbalance;
+          const spreadPct = msg.data?.spread_pct;
+          const updatedAt = Number(msg.data?.updated_at);
+          const ageMs = Date.now() - updatedAt * 1000;
+          if (
+            typeof imbalance !== "number" ||
+            !Number.isFinite(imbalance) ||
+            imbalance < 0 ||
+            imbalance > 1 ||
+            typeof spreadPct !== "number" ||
+            !Number.isFinite(spreadPct) ||
+            spreadPct < 0 ||
+            !Number.isFinite(updatedAt) ||
+            ageMs < -5_000 ||
+            ageMs > 15_000
+          ) return;
           setOrderbook(msg.data);
         }
         // 🔴 فاز ۱۶.۵ — handler سیگنال حذف شد
