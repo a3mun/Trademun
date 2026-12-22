@@ -153,7 +153,6 @@ export function SymbolSelector() {
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SymbolItem[]>([]);
-  const [searching, setSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [allOpen, setAllOpen] = useState(false);
   const [allItems, setAllItems] = useState<SymbolItem[]>([]);
