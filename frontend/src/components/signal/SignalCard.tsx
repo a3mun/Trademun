@@ -166,10 +166,18 @@ function getEnglishSignal(signal: string) {
 // کامپوننت
 // ═══════════════════════════════════════════════════════════
 export function SignalCard() {
-  const {
-    ticker, tickerName, source, timeframe, marketType, riskProfile, strategy,
-    watchlist, addToWatchlist, removeFromWatchlist, getTfData, setTfData,
-  } = useAppStore();
+  const ticker = useAppStore((state) => state.ticker);
+  const tickerName = useAppStore((state) => state.tickerName);
+  const source = useAppStore((state) => state.source);
+  const timeframe = useAppStore((state) => state.timeframe);
+  const marketType = useAppStore((state) => state.marketType);
+  const riskProfile = useAppStore((state) => state.riskProfile);
+  const strategy = useAppStore((state) => state.strategy);
+  const watchlist = useAppStore((state) => state.watchlist);
+  const addToWatchlist = useAppStore((state) => state.addToWatchlist);
+  const removeFromWatchlist = useAppStore((state) => state.removeFromWatchlist);
+  const getTfData = useAppStore((state) => state.getTfData);
+  const setTfData = useAppStore((state) => state.setTfData);
 
   const capability = useAnalysisCapability(source);
   const sourceLabel = SOURCE_BY_KEY[source]?.label;
@@ -177,13 +185,14 @@ export function SignalCard() {
   const isWallexSource = source === "wallex" || sourceLabel === "والکس";
   const { quote, orderbook, status: wsStatus } = useWebSocket();
 
-  const tfDataCache = useAppStore((s) => s.tfDataCache);
-  void tfDataCache; 
+  // Subscribe only to this timeframe's entry; other timeframe updates
+  // are consumed by TFTable and should not rerender the signal card.
+  const currentTfEntry = useAppStore((state) => state.tfDataCache[state.timeframe] || null);
 
   const isSourceAnalysisUnsupported =
     !sourceSupportsAnalysis(source) || isTabdealSource ||
     (isWallexSource && !["۱ ساعت", "روزانه"].includes(timeframe));
-  const data: AnalyzeResponse | null = isSourceAnalysisUnsupported ? null : getTfData(timeframe);
+  const data: AnalyzeResponse | null = isSourceAnalysisUnsupported || !currentTfEntry ? null : getTfData(timeframe);
 
   const [retryKey, setRetryKey] = useState(0);
   const [analysisRequestState, setAnalysisRequestState] = useState<{
