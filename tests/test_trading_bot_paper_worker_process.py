@@ -155,3 +155,13 @@ def test_configured_paper_worker_session_scope_is_unrestricted_only_when_unset(m
 
     monkeypatch.delenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", raising=False)
     assert configured_session_ids() is None
+
+
+
+def test_paper_worker_rejects_auto_entry_with_explicit_session_scope(monkeypatch):
+    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", "7")
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 5
