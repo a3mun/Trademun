@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from contextlib import closing
 import sqlite3
 import sys
 import time
@@ -109,7 +110,7 @@ def run_once(*, apply: bool, confirmation: str | None) -> int:
         return 2
 
     try:
-        with open_readonly_database(DATABASE_PATH) as connection:
+        with closing(open_readonly_database(DATABASE_PATH)) as connection:
             positions = validate_scope(connection)
     except (sqlite3.Error, ScopeValidationError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
