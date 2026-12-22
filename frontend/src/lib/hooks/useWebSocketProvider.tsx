@@ -19,9 +19,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
-  useMemo,
   type ReactNode,
 } from "react";
 import { useAppStore } from "@/store/useAppStore";
@@ -105,8 +105,13 @@ function buildWsUrl(): string {
 // ═══ Provider ═══
 export function WebSocketProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy } =
-    useAppStore();
+  const ticker = useAppStore((state) => state.ticker);
+  const tickerName = useAppStore((state) => state.tickerName);
+  const source = useAppStore((state) => state.source);
+  const timeframe = useAppStore((state) => state.timeframe);
+  const marketType = useAppStore((state) => state.marketType);
+  const riskProfile = useAppStore((state) => state.riskProfile);
+  const strategy = useAppStore((state) => state.strategy);
   
   const [quote, setQuote] = useState<QuoteData | null>(null);
   const [orderbook, setOrderbook] = useState<OrderBookData | null>(null);
