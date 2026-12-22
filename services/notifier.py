@@ -193,7 +193,7 @@ def _should_skip(signal: dict, channel: str) -> bool:
             return True
 
     if confidence >= _get_strong_bypass(strategy):
-        logger.info(
+        logger.debug(
             f"[Notifier/{channel}] ⚡ قوی (bypass): {ticker} {tf} conf={confidence}%"
         )
         return False
