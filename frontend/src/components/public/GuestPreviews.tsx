@@ -16,11 +16,32 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
   const { ticker, tickerName, source, timeframe, marketType, riskProfile } = useAppStore();
   const { quote, status } = useWebSocket();
   const currentQuote = quote && quote.ticker === ticker && quote.source === source ? quote : null;
+  const [now, setNow] = useState(() => Date.now());
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
   const previousPriceRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const nextPrice = currentQuote?.price;
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const quoteAgeMs = typeof currentQuote?.updated_at === "number"
+    ? now - currentQuote.updated_at * 1000
+    : Number.POSITIVE_INFINITY;
+  const quoteIsFresh =
+    currentQuote !== null &&
+    currentQuote.is_stale !== true &&
+    quoteAgeMs >= -5_000 &&
+    quoteAgeMs <= 10_000;
+  const quoteCanBeDisplayed =
+    currentQuote !== null &&
+    currentQuote.price > 0 &&
+    quoteAgeMs >= -5_000 &&
+    quoteAgeMs <= 60_000;
+  const displayQuotePrice = quoteCanBeDisplayed ? currentQuote.price : null;
+
+  useEffect(() => {
+    const nextPrice = quoteIsFresh ? currentQuote?.price : null;
     if (typeof nextPrice !== "number" || !Number.isFinite(nextPrice) || nextPrice <= 0) return;
 
     const previousPrice = previousPriceRef.current;
@@ -39,7 +60,7 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
           <CryptoIcon ticker={ticker} size="sm" />
           <p className="min-w-0 line-clamp-2 break-words text-[11px] font-bold leading-tight text-white sm:text-sm">{tickerName || ticker}</p>
         </div>
-        <span className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-400">قیمت زنده</span>
+        <span className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-400">{quoteIsFresh ? "قیمت زنده" : displayQuotePrice ? "آخرین قیمت" : "قیمت ناموجود"}</span>
       </div>
 
       <div className="mt-0.5 flex shrink-0 flex-wrap items-center gap-1.5 px-2 text-[10px] text-slate-500">
@@ -54,11 +75,11 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
         <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.035] px-2.5 py-2">
           <div className="flex min-w-0 items-center justify-between gap-1.5">
             <div className="w-[54px] min-w-0 shrink-0 sm:w-auto sm:min-w-[58px]">
-              <span className="block text-[9px] text-slate-500">قیمت زنده</span>
-              <span className="mt-1 block text-[9px] text-slate-600">بازار آنلاین</span>
+              <span className="block text-[9px] text-slate-500">{quoteIsFresh ? "قیمت زنده" : "آخرین قیمت"}</span>
+              <span className="mt-1 block text-[9px] text-slate-600">{quoteIsFresh ? "بازار آنلاین" : "به‌روزرسانی موقتاً متوقف است"}</span>
             </div>
             <p className={`num min-w-0 flex-1 text-center text-[clamp(0.9rem,4vw,1.5rem)] font-bold leading-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-white"}`} dir="ltr">
-              {currentQuote ? formatNumber(currentQuote.price) : "—"}
+              {displayQuotePrice ? formatNumber(displayQuotePrice) : "—"}
             </p>
             <div className="w-[62px] min-w-0 shrink-0 text-center sm:w-auto sm:min-w-[66px]">
               <span className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-500">
