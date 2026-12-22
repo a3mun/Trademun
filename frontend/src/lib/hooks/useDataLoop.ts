@@ -132,6 +132,7 @@ export function useDataLoop(enabled = true) {
                   if (!VALID_TIMEFRAMES.has(tf) || !value || typeof value !== "object") continue;
                   const data = value as AnalyzeResponse;
                   if (
+                    data.ok !== true ||
                     data.ticker !== ticker ||
                     data.source !== source ||
                     data.timeframe !== tf ||
