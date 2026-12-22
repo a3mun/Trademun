@@ -40,9 +40,16 @@ def test_standalone_worker_registers_both_opt_in_jobs(monkeypatch):
     monkeypatch.setattr(database, "init_db", lambda: None)
     from core import nobitex_ws
     ws_started = []
+    class FakeWsThread:
+        def is_alive(self):
+            return True
+
+    def start_ws():
+        ws_started.append(True)
+        return FakeWsThread()
+
     monkeypatch.setattr(
-        nobitex_ws, "start_nobitex_ws_background_thread",
-        lambda: ws_started.append(True),
+        nobitex_ws, "start_nobitex_ws_background_thread", start_ws,
     )
     captured = {}
 
@@ -67,3 +74,41 @@ def test_standalone_worker_registers_both_opt_in_jobs(monkeypatch):
         "trading_bot_paper_quote_exit_manager",
         "trading_bot_paper_auto_entry",
     ]
+
+
+
+def test_standalone_worker_stops_if_quote_feed_startup_fails(monkeypatch):
+    import api.database as database
+    import api.paper_worker as worker
+    from core import nobitex_ws
+
+    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.setattr(database, "init_db", lambda: None)
+    monkeypatch.setattr(
+        nobitex_ws, "start_nobitex_ws_background_thread",
+        lambda: (_ for _ in ()).throw(RuntimeError("feed startup failed")),
+    )
+
+    class FakeScheduler:
+        def __init__(self, **kwargs):
+            self.started = False
+
+        def add_job(self, *args, **kwargs):
+            raise AssertionError("jobs must not be registered without the quote feed")
+
+        def start(self):
+            self.started = True
+
+    monkeypatch.setattr(worker, "BlockingScheduler", FakeScheduler)
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 3
+
+
+def test_auto_entry_worker_is_disabled_by_default(monkeypatch):
+    from api.paper_worker import auto_entry_worker_enabled
+
+    monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
+    assert auto_entry_worker_enabled() is False
