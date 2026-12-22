@@ -21,10 +21,10 @@ import {
   useEffect,
   useRef,
   useState,
+  useMemo,
   type ReactNode,
 } from "react";
 import { useAppStore } from "@/store/useAppStore";
-import { useDataLoop } from "./useDataLoop"; // مسیر رو چک کن فایل useDataLoop.ts رو کجا ساختی
 
 // ═══ Types ═══
 export interface QuoteData {
@@ -394,11 +394,15 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   }, [sendSubscribe, ticker, source]);
   
 
-  // 🔴 فاز ۱۶.۵ — شروع حلقه مرکزی دیتا
-  useDataLoop();
+  // Analysis polling is owned by the access-gated HomeDashboardClient.
+  // Keep this provider focused on live quotes/order-book transport.
+  const contextValue = useMemo(
+    () => ({ quote, orderbook, status }),
+    [quote, orderbook, status]
+  );
 
   return (
-    <WSContext.Provider value={{ quote, orderbook, status }}>
+    <WSContext.Provider value={contextValue}>
       {children}
     </WSContext.Provider>
   );
