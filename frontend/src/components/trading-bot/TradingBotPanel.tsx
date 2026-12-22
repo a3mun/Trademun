@@ -1128,6 +1128,15 @@ export function TradingBotPanel() {
       if (!response.ok || !payload.settings || typeof payload.settings !== "object") throw new Error(errorText(payload.detail));
       const saved = payload.settings as MainTradingSettings;
       const legacyRiskProfile = Number(saved.max_leverage) >= 6 ? "high_leverage" : Number(saved.max_leverage) >= 4 ? "aggressive" : "conservative";
+      const storedSymbols = Array.isArray(saved.symbols) ? saved.symbols : [];
+      const normalizedSymbols = Array.from(new Set(
+        storedSymbols.filter((value): value is string =>
+          typeof value === "string" && /^[A-Za-z0-9]{4,24}$/.test(value.trim())
+        ).map((value) => value.trim().toUpperCase())
+      )).slice(0, 10);
+      const safeSymbols = normalizedSymbols.length ? normalizedSymbols : [...MAIN_DEFAULT_SYMBOLS];
+      const legacySymbolsNeedRepair = !Array.isArray(saved.symbols)
+        || JSON.stringify(storedSymbols) !== JSON.stringify(safeSymbols);
       const storedTimeframes = Array.isArray(saved.timeframes) ? saved.timeframes : [];
       const normalizedTimeframes = Array.from(new Set(
         storedTimeframes.filter((value): value is string =>
@@ -1154,7 +1163,7 @@ export function TradingBotPanel() {
         risk_acknowledged: saved.risk_acknowledged === true,
         fee_rate: (Number(saved.fee_rate ?? "0.0013") * 100).toString(),
         slippage_rate: (Number(saved.slippage_rate ?? "0.0005") * 100).toString(),
-        symbols: Array.isArray(saved.symbols) ? saved.symbols : [...MAIN_DEFAULT_SYMBOLS],
+        symbols: safeSymbols,
         timeframes: safeTimeframes,
         direction: saved.direction ?? "both",
         analysis_risk_profile: saved.analysis_risk_profile ?? "aggressive",
@@ -1166,9 +1175,10 @@ export function TradingBotPanel() {
       };
       setMainSettings(displaySettings);
       setMainSettingsDraft(displaySettings);
-      setMainSettingsConfigured(payload.configured === true && !legacyTimeframesNeedRepair);
-      if (payload.configured === true && legacyTimeframesNeedRepair) {
-        setNotice("بازه‌های زمانی قدیمی و پشتیبانی‌نشده حذف شدند؛ بازه‌های معتبر را بررسی و تنظیمات را ذخیره کنید.");
+      const legacySettingsNeedRepair = legacyTimeframesNeedRepair || legacySymbolsNeedRepair;
+      setMainSettingsConfigured(payload.configured === true && !legacySettingsNeedRepair);
+      if (payload.configured === true && legacySettingsNeedRepair) {
+        setNotice("نمادها یا بازه‌های زمانی قدیمی و نامعتبر اصلاح شدند؛ انتخاب‌ها را بررسی و تنظیمات را ذخیره کنید.");
       }
     } catch (err) {
       setError(networkAwareError(err, "دریافت تنظیمات معاملات اصلی انجام نشد."));
