@@ -63,17 +63,20 @@ export function SupportResistance() {
     );
   }
 
-  const price = Number(data.price) || 0;
+  const rawPrice = Number(data.price);
+  const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 0;
   const pivots = (data.pivots || {}) as Record<string, number>;
 
-  let support = Number(data.support) || 0;
-  let resistance = Number(data.resistance) || 0;
+  const rawSupport = Number(data.support);
+  const rawResistance = Number(data.resistance);
+  let support = Number.isFinite(rawSupport) && rawSupport > 0 ? rawSupport : 0;
+  let resistance = Number.isFinite(rawResistance) && rawResistance > 0 ? rawResistance : 0;
 
   if (support <= 0 || support >= price) {
     support =
       [pivots.s1, pivots.s2, pivots.s3]
         .map(Number)
-        .filter((value) => value > 0 && value < price)
+        .filter((value) => Number.isFinite(value) && value > 0 && value < price)
         .sort((a, b) => b - a)[0] || 0;
   }
 
@@ -81,11 +84,14 @@ export function SupportResistance() {
     resistance =
       [pivots.r1, pivots.r2, pivots.r3]
         .map(Number)
-        .filter((value) => value > price)
+        .filter((value) => Number.isFinite(value) && value > price)
         .sort((a, b) => a - b)[0] || 0;
   }
 
   const hasData =
+    Number.isFinite(price) &&
+    Number.isFinite(support) &&
+    Number.isFinite(resistance) &&
     price > 0 &&
     support > 0 &&
     resistance > support;
