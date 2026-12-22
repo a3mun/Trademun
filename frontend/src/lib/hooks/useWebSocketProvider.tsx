@@ -243,6 +243,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
           // The freshness gate expires it after 60s; consumers must not treat it as live.
           if (
             msg.data?.is_stale === true ||
+            typeof msg.data?.price !== "number" ||
+            !Number.isFinite(msg.data.price) ||
+            msg.data.price <= 0 ||
             !Number.isFinite(updatedAt) ||
             ageMs < -5_000 ||
             ageMs > 10_000
