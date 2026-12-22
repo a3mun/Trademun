@@ -112,6 +112,35 @@ const TF_TO_SHORT: Record<string, string> = {
 
 function tfShort(tf: string): string { return TF_TO_SHORT[tf] || tf; }
 
+function matchesAnalysisRequest(
+  data: AnalyzeResponse,
+  expected: {
+    ticker: string;
+    source: string;
+    timeframe: string;
+    marketType: string;
+    riskProfile: string;
+    strategy: string;
+  },
+): boolean {
+  return (
+    data?.ok === true &&
+    data.ticker === expected.ticker &&
+    data.source === expected.source &&
+    data.timeframe === expected.timeframe &&
+    data.market_type === expected.marketType &&
+    data.risk_profile === expected.riskProfile &&
+    data.strategy === expected.strategy &&
+    data.analysis_available !== false &&
+    Number.isFinite(data.price) &&
+    data.price > 0 &&
+    Number.isFinite(data.confidence) &&
+    data.confidence >= 0 &&
+    data.confidence <= 100 &&
+    ["long", "short", "neutral"].includes(data.direction)
+  );
+}
+
 // 🔴 تابع ترجمه سیگنال‌ها به فارسی
 function translateSignal(signal: string) {
   if (!signal) return "";
@@ -229,6 +258,14 @@ export function SignalCard() {
       .then((res) => {
         if (cancelled) return;
         window.clearTimeout(timeoutId);
+        if (!matchesAnalysisRequest(res.data, { ticker, source, timeframe, marketType, riskProfile, strategy })) {
+          setAnalysisRequestState({
+            key: analysisRequestKey,
+            status: "error",
+            error: "پاسخ تحلیل با نماد یا تنظیمات فعلی مطابقت ندارد.",
+          });
+          return;
+        }
         setTfData(timeframe, res.data);
         setAnalysisRequestState({ key: analysisRequestKey, status: "success", error: null });
       })
@@ -281,7 +318,10 @@ export function SignalCard() {
           strategy,
           ticker_name: tickerName || ticker,
         });
-        if (!cancelled && response.data) setTfData(timeframe, response.data);
+        if (
+          !cancelled &&
+          matchesAnalysisRequest(response.data, { ticker, source, timeframe, marketType, riskProfile, strategy })
+        ) setTfData(timeframe, response.data);
       } catch {
         // در خطای موقت، آخرین تحلیل معتبر روی کارت باقی می‌ماند.
       } finally {
@@ -314,6 +354,8 @@ export function SignalCard() {
         const res = await api.get("/analyze/quote", { params: { ticker, source }, timeout: 10000 });
         if (
           !cancelled &&
+          res.data?.ticker === ticker &&
+          res.data?.source === source &&
           typeof res.data?.price === "number" &&
           Number.isFinite(res.data.price) &&
           res.data.price > 0
