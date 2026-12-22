@@ -28,11 +28,12 @@ function translateSignal(signal: string) {
   return signal.replace(/LONG/g, "خرید").replace(/SHORT/g, "فروش");
 }
 
-function signalDirection(signal: string): Direction | null {
+function signalDirection(signal: string): Direction | "conflict" | null {
   const value = signal.toUpperCase();
   const isLong = value.includes("LONG") || signal.includes("خرید") || signal.includes("صعودی");
   const isShort = value.includes("SHORT") || signal.includes("فروش") || signal.includes("نزولی");
-  if (isLong === isShort) return null;
+  if (isLong && isShort) return "conflict";
+  if (!isLong && !isShort) return null;
   return isLong ? "long" : "short";
 }
 
@@ -247,6 +248,8 @@ export function TFTable() {
                 isSignalActive(conf, dirFromBackend, rawSignal, strategy, riskProfile);
               const isDirectional = dirFromBackend === "long" || dirFromBackend === "short";
               const confLevel = getConfidenceLevel(conf, isDirectional);
+              const isFallback = Boolean(row.is_fallback) && row.source_used !== row.source;
+              const fallbackSourceLabel = SOURCE_BY_KEY[row.source_used || ""]?.label || row.source_used || "منبع دیگر";
 
               // 🔴 تعیین نوع نمایش سیگنال
               let displaySignal = "خنثی";
@@ -293,6 +296,11 @@ export function TFTable() {
                     <span className={`inline-flex w-full max-w-[110px] items-center justify-center rounded border px-1 sm:px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold tracking-wide transition-all duration-300 ${sigClass}`}>
                       {goldenMark}{displaySignal}
                     </span>
+                    {isFallback && (
+                      <span className="mt-0.5 block text-[8px] leading-tight text-amber-400">
+                        داده از {fallbackSourceLabel}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="text-center py-0">
                     <div className="leading-none flex flex-col items-center justify-center gap-1.5">
