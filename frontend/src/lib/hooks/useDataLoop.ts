@@ -21,7 +21,7 @@ export function useDataLoop(enabled = true) {
   const source = useAppStore((state) => state.source);
   const timeframe = useAppStore((state) => state.timeframe);
   // Selecting a table row must not tear down an in-flight multi-timeframe stream.
-  // The latest selection is picked up by the next scheduled refresh instead.
+  // A selection change is coalesced into an immediate refresh after the active stream.
   const timeframeRef = useRef(timeframe);
   const pendingRefreshRef = useRef(false);
   const refreshRef = useRef<((force?: boolean) => void) | null>(null);
