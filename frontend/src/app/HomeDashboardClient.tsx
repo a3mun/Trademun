@@ -30,6 +30,7 @@ import { WatchlistCard } from "@/components/signal/WatchlistCard";
 import { SupportResistance } from "@/components/signal/SupportResistance";
 
 import { useSignalData } from "@/hooks/useSignalData";
+import { useDataLoop } from "@/lib/hooks/useDataLoop";
 import { useAppStore } from "@/store/useAppStore";
 import { sourceSupportsPair } from "@/lib/sources";
 import { StickyMiniHeader } from "@/components/layout/StickyMiniHeader";
@@ -137,6 +138,10 @@ export default function HomeDashboardClient() {
 
 
   const { data } = useSignalData();
+
+  // Keep the signal card and timeframe table on one validated analysis stream.
+  // Guests and accounts without active access never start background analysis.
+  useDataLoop(hasAccess);
 
   const { ticker, source } = useAppStore();
 
