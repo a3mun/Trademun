@@ -54,9 +54,13 @@ export function FearGreed() {
     };
   }, [ticker, source, coherent]);
 
-  const value = data
-    ? Math.max(0, Math.min(100, Number(data.value) || 0))
-    : 0;
+  const rawValue = data ? Number(data.value) : Number.NaN;
+  const hasValidData =
+    data !== null &&
+    Number.isFinite(rawValue) &&
+    rawValue >= 0 &&
+    rawValue <= 100;
+  const value = hasValidData ? rawValue : 0;
 
   const cssColor =
     value <= 20
@@ -81,7 +85,7 @@ export function FearGreed() {
             ترس و طمع
           </CardTitle>
 
-          {data && !loading && (
+          {hasValidData && !loading && (
             <span
               className="hidden shrink-0 rounded-sm border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-medium leading-none sm:inline-flex"
               style={{ color: cssColor }}
@@ -99,7 +103,7 @@ export function FearGreed() {
             <Skeleton className="h-2 w-full bg-white/5" />
             <Skeleton className="h-5 w-full bg-white/5" />
           </div>
-        ) : !data ? (
+        ) : !hasValidData ? (
           <div className="flex min-h-0 flex-1 items-center justify-center">
             <p className="text-center text-[10px] text-gray-500">
               در دسترس نیست
