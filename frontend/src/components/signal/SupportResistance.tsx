@@ -26,16 +26,16 @@ export function SupportResistance() {
   const { data: signalData } = useSignalData();
   const { ticker, source, timeframe, marketType, riskProfile } = useAppStore();
   const [publicDataState, setPublicDataState] = useState<{ key: string; data: PublicLevelsData | null } | null>(null);
-  const [publicLoading, setPublicLoading] = useState(false);
+  const [settledRequestKey, setSettledRequestKey] = useState<string | null>(null);
   const requestKey = [ticker, source, timeframe, marketType, riskProfile].join(":");
   const publicData = publicDataState?.key === requestKey ? publicDataState.data : null;
   const data = signalData || publicData;
+  const publicLoading = !signalData && Boolean(ticker) && settledRequestKey !== requestKey;
 
   useEffect(() => {
     if (signalData || !ticker) return;
 
     let cancelled = false;
-    setPublicLoading(true);
     api.get("/analyze/public-levels", { params: { ticker, source, timeframe, market_type: marketType, risk_profile: riskProfile } })
       .then((res) => {
         if (!cancelled) setPublicDataState({ key: requestKey, data: res.data && typeof res.data === "object" ? res.data as PublicLevelsData : null });
@@ -44,7 +44,7 @@ export function SupportResistance() {
         if (!cancelled) setPublicDataState({ key: requestKey, data: null });
       })
       .finally(() => {
-        if (!cancelled) setPublicLoading(false);
+        if (!cancelled) setSettledRequestKey(requestKey);
       });
     return () => { cancelled = true; };
   }, [signalData, ticker, source, timeframe, marketType, riskProfile, requestKey]);
