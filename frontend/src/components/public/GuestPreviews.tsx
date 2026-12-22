@@ -80,7 +80,7 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
         <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.035] px-2.5 py-2">
           <div className="flex min-w-0 items-center justify-between gap-1.5">
             <div className="w-[54px] min-w-0 shrink-0 sm:w-auto sm:min-w-[58px]">
-              <span className="block text-[9px] text-slate-500">{quoteIsFresh ? "قیمت زنده" : "آخرین قیمت"}</span>
+              <span className="block text-[9px] text-slate-500">{quoteIsFresh ? "قیمت زنده" : displayQuotePrice ? "آخرین قیمت" : "قیمت ناموجود"}</span>
               <span className="mt-1 block text-[9px] text-slate-600">{quoteIsFresh ? "بازار آنلاین" : "به‌روزرسانی موقتاً متوقف است"}</span>
             </div>
             <p className={`num min-w-0 flex-1 text-center text-[clamp(0.9rem,4vw,1.5rem)] font-bold leading-tight tabular-nums transition-colors duration-300 sm:text-2xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-white"}`} dir="ltr">
