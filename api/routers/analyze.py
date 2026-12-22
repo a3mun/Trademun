@@ -425,7 +425,7 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                         if res:
                             return (
                                 tf,
-                                f"data: {json.dumps({tf: res}, ensure_ascii=False)}\\n\\n",
+                                f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n",
                             )
             except Exception as e:
                 logger.error(f"[Stream] {tf} failed: {e}")
