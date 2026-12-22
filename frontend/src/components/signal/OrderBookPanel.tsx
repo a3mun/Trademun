@@ -12,6 +12,8 @@ import { api } from "@/lib/api";
 const OB_SOURCES = new Set(["nobitex", "bitpin", "wallex", "tabdeal"]);
 
 interface OBData {
+  ticker?: string;
+  source?: string;
   imbalance: number;
   spread_pct: number;
   pressure_fa: string;
@@ -61,7 +63,11 @@ export function OrderBookPanel() {
         if (cancelled) return;
 
         if (res.data?.ok && res.data?.imbalance != null) {
-          setData({ ...res.data, receivedAt: Date.now() });
+          setData((current) =>
+            current?.updated_at != null
+              ? current
+              : { ...res.data, ticker, source, receivedAt: Date.now() }
+          );
         }
       })
       .catch(() => {
@@ -83,6 +89,8 @@ export function OrderBookPanel() {
     const nextData = wsData as OBData;
 
     if (
+      (nextData.ticker && nextData.ticker !== ticker) ||
+      (nextData.source && nextData.source !== source) ||
       typeof nextData.imbalance !== "number" ||
       typeof nextData.spread_pct !== "number" ||
       !Number.isFinite(nextData.imbalance) ||
@@ -91,7 +99,7 @@ export function OrderBookPanel() {
       return;
     }
 
-    setData({ ...nextData, receivedAt: Date.now() });
+    setData({ ...nextData, ticker, source, receivedAt: Date.now() });
     setLoading(false);
   }, [wsData, supported]);
 
@@ -102,7 +110,8 @@ export function OrderBookPanel() {
         ? now - data.receivedAt
         : Number.POSITIVE_INFINITY
     : Number.POSITIVE_INFINITY;
-  const dataIsFresh = dataAgeMs >= -5_000 && dataAgeMs <= 30_000;
+  const dataMatchesCurrent = data?.ticker === ticker && data?.source === source;
+  const dataIsFresh = dataMatchesCurrent && dataAgeMs >= -5_000 && dataAgeMs <= 30_000;
 
   // حالت بدون داده یا داده قدیمی
   if (!supported || !data || !dataIsFresh) {
