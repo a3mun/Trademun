@@ -31,8 +31,11 @@ git rev-parse --short HEAD
 
 ```powershell
 $repo = "C:\Users\asemu\Desktop\TradeYar Asemun"
-Test-Path "$repo\data\trading_bot_merged_preview.db"
-Get-Item "$repo\data\trading_bot_merged_preview.db" | Select-Object FullName, Length
+if (-not (Test-Path "$repo\data\trading_bot_local_qa.db")) {
+    New-Item -ItemType File -Path "$repo\data\trading_bot_local_qa.db" | Out-Null
+}
+Test-Path "$repo\data\trading_bot_local_qa.db"
+Get-Item "$repo\data\trading_bot_local_qa.db" | Select-Object FullName, Length
 ```
 
 ## ۳. اجرای API — ترمینال اول
@@ -41,7 +44,7 @@ Get-Item "$repo\data\trading_bot_merged_preview.db" | Select-Object FullName, Le
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 
 $python = ".\.venv\Scripts\python.exe"
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:SCHEDULER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
@@ -78,7 +81,7 @@ npm run dev -- --port 3000
 
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:SCHEDULER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
@@ -122,14 +125,14 @@ $env:TRADING_BOT_BENCHMARK_URL = "https://api.trademun.ir/trading-bot/paper/hist
 
 ## ۹. آزمون اختیاری ورود خودکار Paper — فقط روی دیتابیس محلی
 
-این مرحله را فقط پس از موفقیت آزمون دستی، با دیتابیس مستقل `data/trading_bot_merged_preview.db` و پس از بررسی تنظیمات ریسک انجام دهید. در این مرحله API و Worker هر دو باید به همان دیتابیس محلی متصل باشند؛ هرگز این مقادیر را روی Production تنظیم نکنید.
+این مرحله را فقط پس از موفقیت آزمون دستی، با دیتابیس مستقل `data/trading_bot_local_qa.db` و پس از بررسی تنظیمات ریسک انجام دهید. در این مرحله API و Worker هر دو باید به همان دیتابیس محلی متصل باشند؛ هرگز این مقادیر را روی Production تنظیم نکنید.
 
 ### ۹.۱ اجرای API با قابلیت Worker محلی
 
 در ترمینال API، قبل از اجرای Uvicorn:
 
 ```powershell
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:SCHEDULER_ENABLED = "false"
 
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
@@ -147,7 +150,7 @@ $env:DISABLE_NOTIFICATIONS = "true"
 
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
@@ -190,7 +193,7 @@ $env:DISABLE_NOTIFICATIONS = "true"
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 $python = ".\.venv\Scripts\python.exe"
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED = "true"
 & $python -c "from sqlmodel import Session; from api.database import engine; from services.trading_bot_background_scanner import process_background_opportunity_scans; db=Session(engine); print(process_background_opportunity_scans(db)); db.close()"
 ```
