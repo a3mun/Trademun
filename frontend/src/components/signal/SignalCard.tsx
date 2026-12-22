@@ -250,7 +250,13 @@ export function SignalCard() {
     if (!canRequestAnalysis || data) return;
 
     let cancelled = false;
-    const fallbackDelayMs = 26_000;
+    // Forex 1m/5m candles can occasionally arrive late or be omitted by
+    // the grouped stream. Keep the stream as the primary shared source, but
+    // recover these latency-sensitive frames with one single-TF request
+    // instead of leaving the card empty until the next 60s stream cycle.
+    const isFastForexTimeframe =
+      source === "forex" && ["۱ دقیقه", "۵ دقیقه"].includes(timeframe);
+    const fallbackDelayMs = isFastForexTimeframe ? 8_000 : 26_000;
     const errorDelayMs = fallbackDelayMs + (source === "tsetmc" ? 15_000 : 30_000);
 
     const errorTimeoutId = window.setTimeout(() => {
