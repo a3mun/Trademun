@@ -16,7 +16,14 @@ const VALID_TIMEFRAMES = new Set([
 ]);
 
 export function useDataLoop(enabled = true) {
-  const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData } = useAppStore();
+  const ticker = useAppStore((state) => state.ticker);
+  const tickerName = useAppStore((state) => state.tickerName);
+  const source = useAppStore((state) => state.source);
+  const timeframe = useAppStore((state) => state.timeframe);
+  const marketType = useAppStore((state) => state.marketType);
+  const riskProfile = useAppStore((state) => state.riskProfile);
+  const strategy = useAppStore((state) => state.strategy);
+  const setTfData = useAppStore((state) => state.setTfData);
   const fetchingRef = useRef(false);
   const authTokenRef = useRef<string | null>(null);
   const [authVersion, setAuthVersion] = useState(0);
