@@ -48,7 +48,24 @@ def validate_database_url(database_url: str, *, root: Path) -> Path:
     return path
 
 
-def build_child_environment(database_url: str, base: dict[str, str] | None = None) -> dict[str, str]:
+def parse_session_ids(raw: str | None) -> set[int] | None:
+    """Parse an optional comma-separated allowlist without accepting empty values."""
+    if raw is None:
+        return None
+    parts = [part.strip() for part in raw.split(",")]
+    if not parts or any(not part.isdecimal() or int(part) <= 0 for part in parts):
+        raise ValueError("invalid_session_ids")
+    result = {int(part) for part in parts}
+    if len(result) != len(parts):
+        raise ValueError("duplicate_session_ids")
+    return result
+
+
+def build_child_environment(
+    database_url: str,
+    base: dict[str, str] | None = None,
+    session_ids: set[int] | None = None,
+) -> dict[str, str]:
     """Give API and Paper worker identical, safe process-level configuration."""
     env = dict(os.environ if base is None else base)
     env.update(
@@ -62,6 +79,14 @@ def build_child_environment(database_url: str, base: dict[str, str] | None = Non
             "PYTHONUNBUFFERED": "1",
         }
     )
+    if session_ids is not None:
+        if not session_ids or any(not isinstance(value, int) or value <= 0 for value in session_ids):
+            raise ValueError("invalid_session_ids")
+        env["TRADING_BOT_PAPER_WORKER_SESSION_IDS"] = ",".join(
+            str(value) for value in sorted(session_ids)
+        )
+    else:
+        env.pop("TRADING_BOT_PAPER_WORKER_SESSION_IDS", None)
     return env
 
 
@@ -96,15 +121,24 @@ def stop_process(process: subprocess.Popen | None) -> None:
 def run(args: argparse.Namespace, *, root: Path | None = None) -> int:
     project_root = (root or Path(__file__).resolve().parents[1]).resolve()
     database_path = validate_database_url(args.database_url, root=project_root)
+    try:
+        session_ids = parse_session_ids(args.session_ids)
+        env = build_child_environment(args.database_url, session_ids=session_ids)
+    except ValueError as exc:
+        print(f"[LocalPaper] ERROR: {exc}", file=sys.stderr, flush=True)
+        return 2
     database_path.parent.mkdir(parents=True, exist_ok=True)
-    env = build_child_environment(args.database_url)
 
     api_process: subprocess.Popen | None = None
     paper_process: subprocess.Popen | None = None
     health_url = f"http://{args.host}:{args.port}/health"
 
     print(f"[LocalPaper] database={database_path}", flush=True)
-    print("[LocalPaper] auto-entry=disabled; opportunity-scanner=disabled", flush=True)
+    print(
+        f"[LocalPaper] auto-entry=disabled; opportunity-scanner=disabled; "
+        f"session_scope={sorted(session_ids) if session_ids is not None else 'all QA sessions'}",
+        flush=True,
+    )
     print("[LocalPaper] starting API (without reload)...", flush=True)
     try:
         api_process = subprocess.Popen(
@@ -162,6 +196,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--host", default=DEFAULT_HOST)
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--api-timeout", type=float, default=API_START_TIMEOUT_SECONDS)
+    parser.add_argument(
+        "--session-ids",
+        help="Optional comma-separated Paper session allowlist (for example: 7).",
+    )
     return parser.parse_args()
 
 
