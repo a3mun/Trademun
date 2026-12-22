@@ -162,6 +162,9 @@ export function SymbolSelector() {
   const [allLoaded, setAllLoaded] = useState(false);
   const [allError, setAllError] = useState(false);
 
+  const hasSearchQuery = query.trim().length >= 2;
+  const visibleResults = hasSearchQuery ? results : [];
+
   const activeTab: TabType =
     source === "forex"
       ? "forex"
@@ -219,12 +222,7 @@ export function SymbolSelector() {
 
   // جستجوی زنده
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setResults([]);
-      setShowDropdown(false);
-      setSearching(false);
-      return;
-    }
+    if (query.trim().length < 2) return;
 
     let cancelled = false;
     setSearching(true);
@@ -361,7 +359,7 @@ export function SymbolSelector() {
       <div className="relative" ref={dropdownRef}>
         <div className="flex gap-2">
           <div className="relative flex-1">
-            {searching ? (
+            {hasSearchQuery && searching ? (
               <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-gray-400" />
             ) : (
               <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -386,9 +384,9 @@ export function SymbolSelector() {
           </Button>
         </div>
 
-        {showDropdown && results.length > 0 && (
+        {hasSearchQuery && showDropdown && visibleResults.length > 0 && (
           <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-lg border border-white/5 bg-[#051118] shadow-lg">
-            {results.map((item) => {
+            {visibleResults.map((item) => {
               const inWatchlist = watchlist.some(
                 (w) => w.ticker === item.ticker
               );
