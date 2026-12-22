@@ -234,7 +234,7 @@ export function StatisticsBox() {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Breakdown title="⏱️ بر اساس تایم‌فریم" rows={stats.by_timeframe || {}} labels={byTfLabels} order={timeframeOrder} />
         <Breakdown title="🛡️ بر اساس ریسک" rows={stats.by_risk || {}} labels={byRiskLabels} />
-        <Breakdown title="🎯 بر اساس درصد اطمینان" rows={stats.by_confidence || {}} labels={byConfidenceLabels} />
+        <Breakdown title="🎯 بر اساس امتیاز تحلیلی" rows={stats.by_confidence || {}} labels={byConfidenceLabels} />
         <Breakdown title="📈 بر اساس استراتژی" rows={stats.by_strategy || {}} labels={byStrategyLabels} />
       </div>
 
