@@ -83,6 +83,13 @@ def fetch_forex_candles(
         # Biquote: openTime, open, high, low, close, volume
         df["time"] = pd.to_datetime(df["openTime"], utc=True)
         df.set_index("time", inplace=True)
+        # Preserve tickVolume before selecting the analyzer's OHLCV columns.
+        # The previous selection dropped it, making the fallback below unreachable.
+        tick_volume = (
+            pd.to_numeric(df["tickVolume"], errors="coerce").fillna(0)
+            if "tickVolume" in df.columns
+            else None
+        )
         df = df[["open", "high", "low", "close", "volume"]].copy()
 
         for col in ["open", "high", "low", "close", "volume"]:
@@ -92,10 +99,8 @@ def fetch_forex_candles(
 
         # 🔴 فاز ۱۶.۵ — اگه volume صفره (فارکس/CFD)، از tickVolume یا range استفاده کن
         if df["volume"].sum() == 0:
-            if "tickVolume" in df.columns:
-                df["volume"] = pd.to_numeric(df["tickVolume"], errors="coerce").fillna(
-                    0
-                )
+            if tick_volume is not None:
+                df["volume"] = tick_volume
             if df["volume"].sum() == 0:
                 # fallback: از range کندل به عنوان حجم ساختگی
                 df["volume"] = (df["high"] - df["low"]) / df["close"] * 1000
