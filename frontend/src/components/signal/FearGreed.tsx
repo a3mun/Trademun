@@ -35,7 +35,10 @@ export function FearGreed() {
     api
       .get("/analyze/fear-greed", { params: { ticker, source } })
       .then((res) => {
-        if (!cancelled) setDataState({ key: requestKey, data: res.data });
+        if (!cancelled) {
+          const matchesRequest = res.data?.ticker === ticker;
+          setDataState({ key: requestKey, data: matchesRequest ? res.data : null });
+        }
       })
       .catch(() => {
         if (!cancelled) setDataState({ key: requestKey, data: null });
