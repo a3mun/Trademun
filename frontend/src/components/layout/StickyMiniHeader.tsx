@@ -22,17 +22,39 @@ export function StickyMiniHeader() {
   const visible = useScrollVisibility(200);
 
   const signal = getTfData(timeframe);
-
-  const [lastKnownPrice, setLastKnownPrice] = useState(0);
+  const quoteKey = `${source}:${ticker}`;
+  const [lastKnownQuote, setLastKnownQuote] = useState<{ key: string; price: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const entryPrice = signal?.price ?? 0;
 
   useEffect(() => {
-    if (quote?.price && quote.price > 0) {
-      setLastKnownPrice(quote.price);
-    }
-  }, [quote]);
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  const displayPrice = quote?.price || lastKnownPrice || entryPrice || 0;
+  const quoteMatchesCurrent =
+    quote?.ticker === ticker &&
+    quote?.source === source &&
+    typeof quote.price === "number" &&
+    Number.isFinite(quote.price) &&
+    quote.price > 0;
+  const quoteAgeMs = typeof quote?.updated_at === "number"
+    ? now - quote.updated_at * 1000
+    : Number.POSITIVE_INFINITY;
+  const quoteIsFresh =
+    quoteMatchesCurrent &&
+    quote?.is_stale !== true &&
+    quoteAgeMs >= -5_000 &&
+    quoteAgeMs <= 10_000;
+
+  useEffect(() => {
+    if (quoteIsFresh && quote) {
+      setLastKnownQuote({ key: quoteKey, price: quote.price });
+    }
+  }, [quoteIsFresh, quote, quoteKey]);
+
+  const retainedPrice = lastKnownQuote?.key === quoteKey ? lastKnownQuote.price : 0;
+  const displayPrice = quoteIsFresh ? quote!.price : retainedPrice || entryPrice || 0;
 
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
   const prevPriceRef = useRef<number | null>(null);
