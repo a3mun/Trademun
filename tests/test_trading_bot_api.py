@@ -1435,6 +1435,15 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
     from decimal import Decimal
     from types import SimpleNamespace
     from services import trading_bot_signal_provider, trading_bot_paper_orderbook
+    from services import trading_bot_paper_market_data
+
+    # Risk-preview freshness is validated separately; keep this API test isolated
+    # from the live Nobitex UDF endpoint on every CI operating system.
+    monkeypatch.setattr(
+        trading_bot_paper_market_data,
+        "get_latest_closed_nobitex_candle",
+        lambda *args, **kwargs: SimpleNamespace(),
+    )
 
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
@@ -1562,6 +1571,15 @@ def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
     from decimal import Decimal
     from types import SimpleNamespace
     from services import trading_bot_signal_provider, trading_bot_paper_orderbook
+    from services import trading_bot_paper_market_data
+
+    # Risk-preview freshness is validated separately; keep this API test isolated
+    # from the live Nobitex UDF endpoint on every CI operating system.
+    monkeypatch.setattr(
+        trading_bot_paper_market_data,
+        "get_latest_closed_nobitex_candle",
+        lambda *args, **kwargs: SimpleNamespace(),
+    )
 
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
