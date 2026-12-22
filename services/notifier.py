@@ -117,12 +117,12 @@ def _is_recent_duplicate(signal: dict, channel: str) -> bool:
     cooldown = _TF_COOLDOWN_SEC.get(tf, _DEFAULT_COOLDOWN)
     exact_at = channel_dict.get(exact_key)
     if exact_at is not None and now - exact_at < cooldown:
-        logger.info(f"[Notifier/{channel}] ⏭ تکراری دقیق: {ticker} {tf} {strategy}")
+        logger.debug(f"[Notifier/{channel}] ⏭ تکراری دقیق: {ticker} {tf} {strategy}")
         return True
 
     group_at = channel_dict.get(group_key)
     if group_at is not None and now - group_at < _CROSS_SOURCE_COOLDOWN_SEC:
-        logger.info(
+        logger.debug(
             f"[Notifier/{channel}] ⏭ تکرار دارایی: "
             f"{_notification_asset_key(ticker, signal.get('source', ''))} "
             f"(source/TF متفاوت، {_CROSS_SOURCE_COOLDOWN_SEC}s)"
@@ -154,17 +154,17 @@ def _should_skip(signal: dict, channel: str) -> bool:
         rr_raw_f = float(rr_raw)
         rr_net_f = float(signal.get("rr_net"))
     except (TypeError, ValueError):
-        logger.info(f"[Notifier/{channel}] ⏭ {ticker} {tf}: R:R یا قیمت ناقص")
+        logger.debug(f"[Notifier/{channel}] ⏭ {ticker} {tf}: R:R یا قیمت ناقص")
         return True
     if not all(math.isfinite(v) and v > 0 for v in (entry_f, sl_f, tp_f, rr_raw_f, rr_net_f)):
-        logger.info(f"[Notifier/{channel}] ⏭ {ticker} {tf}: R:R یا قیمت نامعتبر")
+        logger.debug(f"[Notifier/{channel}] ⏭ {ticker} {tf}: R:R یا قیمت نامعتبر")
         return True
     valid_geometry = (
         sl_f < entry_f < tp_f if direction == "long"
         else tp_f < entry_f < sl_f
     )
     if not valid_geometry:
-        logger.info(f"[Notifier/{channel}] ⏭ {ticker} {tf}: ترتیب Entry/SL/TP نامعتبر")
+        logger.debug(f"[Notifier/{channel}] ⏭ {ticker} {tf}: ترتیب Entry/SL/TP نامعتبر")
         return True
 
     min_conf = _get_min_confidence_telegram(strategy)
@@ -186,7 +186,7 @@ def _should_skip(signal: dict, channel: str) -> bool:
     if traps_summary.get("has_high_risk"):
         max_sev = traps_summary.get("max_severity", 0)
         if confidence < 80:
-            logger.info(
+            logger.debug(
                 f"[Notifier/{channel}] ⏭ {ticker} {tf}: "
                 f"تله پرخطر (severity={max_sev}) + اطمینان {confidence}% < 80%"
             )
@@ -516,7 +516,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         if name and name.strip() != ticker.strip():
             header_line += f"\n{name}"
         direction_line = f" {direction_icon}<b>{direction_fa}</b> ({direction_en})"
-        conf_line = f"{conf_icon} {conf_fa} ({confidence}/100)"
+        conf_line = f"📊 امتیاز تحلیل: {confidence} از 100"
         strategy_line = (
             f"{strategy_icon} <b>{strategy_fa}</b> | {market_fa} | {risk_fa}"
         )
@@ -525,7 +525,7 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
         if name and name.strip() != ticker.strip():
             header_line += f"\n{name}"
         direction_line = f" {direction_icon}{direction_fa} ({direction_en})"
-        conf_line = f"{conf_icon} {conf_fa} ({confidence}/100)"
+        conf_line = f"📊 امتیاز تحلیل: {confidence} از 100"
         strategy_line = f"{strategy_icon} {strategy_fa} | {market_fa} | {risk_fa}"
 
     # ═══ ساخت نهایی ═══
@@ -550,7 +550,7 @@ def send_telegram(signal: dict) -> bool:
     if DISABLE_NOTIFY:
         logger.debug("[Notifier/telegram] غیرفعال (DISABLE_NOTIFICATIONS=true)")
         return False
-    logger.info(
+    logger.debug(
         f"[Notifier/telegram] 🔍 چک: {signal.get('ticker')} {signal.get('tf')} "
         f"strategy={signal.get('strategy')} conf={signal.get('confidence')}%"
     )
@@ -600,7 +600,7 @@ def send_bale(signal: dict) -> bool:
     if DISABLE_NOTIFY:
         logger.debug("[Notifier/bale] غیرفعال (DISABLE_NOTIFICATIONS=true)")
         return False
-    logger.info(
+    logger.debug(
         f"[Notifier/bale] 🔍 چک: {signal.get('ticker')} {signal.get('tf')} "
         f"strategy={signal.get('strategy')} conf={signal.get('confidence')}%"
     )
@@ -647,7 +647,7 @@ def notify_signal(signal: dict) -> None:
     tg = send_telegram(signal)
     bale = send_bale(dict(signal))
     if not tg and not bale:
-        logger.info(
+        logger.debug(
             f"[Notifier] هیچ‌کدام ارسال نشد: "
             f"{signal.get('ticker')} {signal.get('tf')} "
             f"strategy={signal.get('strategy')} conf={signal.get('confidence')}%"
