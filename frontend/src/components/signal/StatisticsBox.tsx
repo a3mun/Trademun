@@ -49,11 +49,9 @@ function count(value: number | undefined): string {
 
 // 🔴 رنگ‌بندی بر اساس درصد موفقیت
 function getBarColor(rate: number) {
-  if (rate < 20) return "bg-green-500/60";
-  if (rate < 30) return "bg-green-500/70";
-  if (rate < 40) return "bg-green-500/80";
-  if (rate < 50) return "bg-green-500/90";
-  return "bg-green-500";
+  if (rate < 30) return "bg-red-500/75";
+  if (rate < 50) return "bg-amber-500/75";
+  return "bg-emerald-500/80";
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -179,9 +177,9 @@ export function StatisticsBox() {
     );
   }
 
-  const totalSignals = stats.real_total_signals || 1;
-  const closedSignals = stats.tp1_hits + stats.sl_hits;
-  const winRateAll = (stats.tp1_hits / totalSignals) * 100;
+  const totalSignals = Math.max(0, Number(stats.real_total_signals) || 0);
+  const closedSignals = Math.max(0, (Number(stats.tp1_hits) || 0) + (Number(stats.sl_hits) || 0));
+  const winRateAll = totalSignals > 0 ? (stats.tp1_hits / totalSignals) * 100 : 0;
   const winRateClosed = closedSignals > 0 ? (stats.tp1_hits / closedSignals) * 100 : 0;
 
   return (
