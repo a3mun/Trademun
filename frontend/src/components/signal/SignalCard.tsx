@@ -311,7 +311,12 @@ export function SignalCard() {
       fetching = true;
       try {
         const res = await api.get("/analyze/quote", { params: { ticker, source }, timeout: 10000 });
-        if (!cancelled && res.data?.price && res.data.price > 0) {
+        if (
+          !cancelled &&
+          typeof res.data?.price === "number" &&
+          Number.isFinite(res.data.price) &&
+          res.data.price > 0
+        ) {
           setPolledQuoteState({ key: quoteKey, price: res.data.price, receivedAt: Date.now(), isStale: res.data.is_stale === true, priceType: res.data.price_type ?? null, marketStatus: res.data.market_status ?? null });
         }
       } catch {
@@ -397,7 +402,12 @@ export function SignalCard() {
   // ═══ livePrice ═══
   const liveFallbackPrice = data?.price ?? 0;
   const analysisReferencePrice = data?.signal_entry_price ?? liveFallbackPrice;
-  const quoteMatchesCurrent = quote != null && quote.price > 0 && quote.ticker === ticker && quote.source === source;
+  const quoteMatchesCurrent =
+    quote != null &&
+    Number.isFinite(quote.price) &&
+    quote.price > 0 &&
+    quote.ticker === ticker &&
+    quote.source === source;
   const quoteDeliveryAgeMs = typeof quote?.updated_at === "number"
     ? now.getTime() - quote.updated_at * 1000
     : Number.POSITIVE_INFINITY;
@@ -409,6 +419,8 @@ export function SignalCard() {
   const polledQuoteAgeMs = polledQuote ? now.getTime() - polledQuote.receivedAt : Number.POSITIVE_INFINITY;
   const polledQuoteIsFresh =
     polledQuote !== null &&
+    Number.isFinite(polledQuote.price) &&
+    polledQuote.price > 0 &&
     !polledQuote.isStale &&
     polledQuoteAgeMs >= 0 &&
     polledQuoteAgeMs <= 20_000;
@@ -417,6 +429,7 @@ export function SignalCard() {
   const tsetmcLastPriceAvailable =
     source === "tsetmc" &&
     polledQuote !== null &&
+    Number.isFinite(polledQuote.price) &&
     polledQuote.price > 0 &&
     polledQuote.isStale;
   // Only fresh quotes feed alerts and live calculations.
@@ -436,6 +449,7 @@ export function SignalCard() {
     quoteDeliveryAgeMs <= 60_000;
   const retainedPolledPriceAvailable =
     polledQuote !== null &&
+    Number.isFinite(polledQuote.price) &&
     polledQuote.price > 0 &&
     polledQuoteAgeMs >= 0 &&
     polledQuoteAgeMs <= 60_000;
