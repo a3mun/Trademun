@@ -280,7 +280,7 @@ function ScenarioCard({
                 className="num shrink-0 text-[9px] font-bold text-muted-foreground whitespace-nowrap"
                 title="وزن قاعده‌محور سناریو است؛ احتمال آماری وقوع یا موفقیت نیست."
               >
-                وزن سناریو {scenarioWeight}/100
+                وزن: {scenarioWeight}%
               </span>
             </div>
           )}
