@@ -23,7 +23,7 @@ export function StickyMiniHeader() {
 
   const signal = getTfData(timeframe);
   const quoteKey = `${source}:${ticker}`;
-  const [lastKnownQuote, setLastKnownQuote] = useState<{ key: string; price: number } | null>(null);
+  const [lastKnownQuote, setLastKnownQuote] = useState<{ key: string; price: number; receivedAt: number } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const entryPrice = signal?.price ?? 0;
 
@@ -49,12 +49,26 @@ export function StickyMiniHeader() {
 
   useEffect(() => {
     if (quoteIsFresh && quote) {
-      setLastKnownQuote({ key: quoteKey, price: quote.price });
+      setLastKnownQuote((current) =>
+        current?.key === quoteKey && current.price === quote.price
+          ? current
+          : { key: quoteKey, price: quote.price, receivedAt: now }
+      );
     }
   }, [quoteIsFresh, quote, quoteKey]);
 
-  const retainedPrice = lastKnownQuote?.key === quoteKey ? lastKnownQuote.price : 0;
+  const retainedPrice =
+    lastKnownQuote?.key === quoteKey && now - lastKnownQuote.receivedAt <= 60_000
+      ? lastKnownQuote.price
+      : 0;
   const displayPrice = quoteIsFresh ? quote!.price : retainedPrice || entryPrice || 0;
+  const displayPriceLabel = quoteIsFresh
+    ? "زنده"
+    : retainedPrice > 0
+      ? "آخرین قیمت"
+      : entryPrice > 0
+        ? "قیمت تحلیل"
+        : "—";
 
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
   const prevPriceRef = useRef<number | null>(null);
@@ -227,6 +241,8 @@ export function StickyMiniHeader() {
 
             <span className="text-white/20">·</span>
             <span>{timeframe}</span>
+            <span className="text-white/20">·</span>
+            <span>{displayPriceLabel}</span>
           </span>
         </div>
       </button>
