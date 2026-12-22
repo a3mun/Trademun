@@ -25,7 +25,8 @@ export function StickyMiniHeader() {
   const quoteKey = `${source}:${ticker}`;
   const [lastKnownQuote, setLastKnownQuote] = useState<{ key: string; price: number; receivedAt: number } | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const entryPrice = signal?.price ?? 0;
+  const rawEntryPrice = Number(signal?.price);
+  const entryPrice = Number.isFinite(rawEntryPrice) && rawEntryPrice > 0 ? rawEntryPrice : 0;
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 5_000);
