@@ -58,6 +58,7 @@ export function Header() {
   const [accountLoaded, setAccountLoaded] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const accountRequestIdRef = useRef(0);
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   // وضعیت ورود را بعد از بارگذاری کلاینت بررسی می‌کنیم
@@ -65,6 +66,7 @@ export function Header() {
 
   // دریافت و به‌روزرسانی اطلاعات حساب
   const loadAccountData = useCallback(() => {
+    const requestId = ++accountRequestIdRef.current;
     const token = getToken();
     const currentUser = getUser();
 
@@ -79,29 +81,16 @@ export function Header() {
     }
 
     try {
-      const storedSubscription = localStorage.getItem(
-        "trademun_subscription"
-      );
-
-      if (storedSubscription) {
-        const parsedSubscription = JSON.parse(storedSubscription);
-
-        setSubData(
-          parsedSubscription &&
-            typeof parsedSubscription === "object"
-            ? parsedSubscription
-            : null
-        );
-      } else {
-        setSubData(null);
-      }
+      const storedSubscription = localStorage.getItem("trademun_subscription");
+      const parsedSubscription = storedSubscription ? JSON.parse(storedSubscription) : null;
+      setSubData(parsedSubscription && typeof parsedSubscription === "object" ? parsedSubscription : null);
     } catch {
       setSubData(null);
     }
 
     setAccountLoaded(false);
 
-    // Refresh subscription entitlements from the server; localStorage is only a fallback.
+    // Refresh subscription entitlements from the server; ignore responses from a previous account/session.
     void fetch(`${apiUrl}/subscription/my`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
@@ -109,10 +98,12 @@ export function Header() {
       if (!response.ok) throw new Error("subscription_status_unavailable");
       return response.json();
     }).then((payload) => {
+      if (requestId !== accountRequestIdRef.current || getToken() !== token) return;
       setSubData(payload?.subscription ?? null);
       setBotSubData(payload?.trading_bot_subscription ?? null);
       setAccountLoaded(true);
     }).catch(() => {
+      if (requestId !== accountRequestIdRef.current || getToken() !== token) return;
       setBotSubData({ status: "unavailable" });
       setAccountLoaded(true);
     });
