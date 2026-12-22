@@ -9,7 +9,7 @@ export function WatchlistCard() {
   const {
     watchlist,
     removeFromWatchlist,
-    setTicker,
+    forceSelectSymbol,
     ticker: currentTicker,
   } = useAppStore();
 
@@ -61,7 +61,7 @@ export function WatchlistCard() {
                   title={`${w.name} — ${w.ticker}`}
                 >
                   <button
-                    onClick={() => setTicker(w.ticker, w.name)}
+                    onClick={() => forceSelectSymbol(w.ticker, w.name, w.source as "nobitex" | "bitpin" | "wallex" | "tabdeal" | "forex" | "tsetmc")}
                     className="flex min-w-0 items-center gap-0.5 sm:gap-1"
                   >
                     <span className="shrink-0 scale-[0.82] sm:scale-100"><CryptoIcon ticker={w.ticker} size="sm" /></span>
