@@ -31,7 +31,7 @@ export function OrderBookPanel() {
   const { orderbook: wsData } = useWebSocket();
 
   const [data, setData] = useState<OBData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -41,17 +41,14 @@ export function OrderBookPanel() {
 
   const supported =
     OB_SOURCES.has(source) && sourceSupportsPair(source, ticker);
+  const requestKey = `${source}:${ticker}`;
+  const loading = supported && settledKey !== requestKey;
 
   // دریافت اطلاعات API هنگام تغییر نماد یا صرافی
   useEffect(() => {
     let cancelled = false;
 
-    if (!supported) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
+    if (!supported) return;
 
     api
       .get(`/orderbook/${ticker}`, {
@@ -89,13 +86,13 @@ export function OrderBookPanel() {
         if (!cancelled) setData(null);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setSettledKey(requestKey);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [ticker, source, supported]);
+  }, [ticker, source, supported, requestKey]);
 
   // دریافت داده WebSocket فقط برای منبع پشتیبانی‌شده
   useEffect(() => {
@@ -119,7 +116,6 @@ export function OrderBookPanel() {
     // Synchronize the validated WebSocket order-book snapshot.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setData({ ...nextData, ticker, source, receivedAt: Date.now() });
-    setLoading(false);
   }, [wsData, supported, ticker, source]);
 
   const dataAgeMs = data
