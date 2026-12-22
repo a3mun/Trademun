@@ -243,14 +243,18 @@ export function SignalCard() {
   const lastGoldenKeyRef = useRef<string>("");
   const [lastKnownPriceState, setLastKnownPriceState] = useState<{ key: string; price: number } | null>(null);
 
-  // ═══ fetch تحلیل ═══
+  // The shared multi-timeframe stream is the primary analysis source.
+  // A delayed single-timeframe request is only a fallback if the stream
+  // has not populated this timeframe after its own timeout window.
   useEffect(() => {
-    if (!canRequestAnalysis || getTfData(timeframe)) return;
+    if (!canRequestAnalysis || currentTfEntry) return;
 
     let cancelled = false;
-    const waitMs = source === "tsetmc" ? 15_000 : 30_000;
-    const timeoutId = window.setTimeout(() => {
-      if (cancelled) return;
+    const fallbackDelayMs = 26_000;
+    const errorDelayMs = fallbackDelayMs + (source === "tsetmc" ? 15_000 : 30_000);
+
+    const errorTimeoutId = window.setTimeout(() => {
+      if (cancelled || getTfData(timeframe)) return;
       setAnalysisRequestState({
         key: analysisRequestKey,
         status: "error",
@@ -258,98 +262,47 @@ export function SignalCard() {
           ? "قیمت زنده مستقل از تحلیل دریافت می‌شود؛ آماده‌سازی تحلیل بورس بیشتر از حد معمول زمان برد."
           : "داده‌ی این نماد در این تایم‌فریم در دسترس نیست",
       });
-    }, waitMs);
+    }, errorDelayMs);
 
-    api.post<AnalyzeResponse>("/analyze", {
-      ticker, source, timeframe, market_type: marketType,
-      risk_profile: riskProfile, strategy, ticker_name: tickerName || ticker,
-    })
-      .then((res) => {
-        if (cancelled) return;
-        window.clearTimeout(timeoutId);
-        if (!matchesAnalysisRequest(res.data, { ticker, source, timeframe, marketType, riskProfile, strategy })) {
-          setAnalysisRequestState({
-            key: analysisRequestKey,
-            status: "error",
-            error: "پاسخ تحلیل با نماد یا تنظیمات فعلی مطابقت ندارد.",
-          });
-          return;
-        }
-        setTfData(timeframe, res.data);
-        setAnalysisRequestState({ key: analysisRequestKey, status: "success", error: null });
+    const fallbackTimeoutId = window.setTimeout(() => {
+      if (cancelled || getTfData(timeframe)) return;
+
+      api.post<AnalyzeResponse>("/analyze", {
+        ticker, source, timeframe, market_type: marketType,
+        risk_profile: riskProfile, strategy, ticker_name: tickerName || ticker,
       })
-      .catch((err) => {
-        if (cancelled) return;
-        window.clearTimeout(timeoutId);
-        const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-        let msg = "تحلیل ناموفق بود";
-        if (typeof detail === "string") msg = detail;
-        else if (Array.isArray(detail) && detail.length > 0) {
-          const first = detail[0] as { msg?: string } | undefined;
-          msg = first?.msg || msg;
-        }
-        setAnalysisRequestState({ key: analysisRequestKey, status: "error", error: msg });
-      });
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeoutId);
-    };
-  }, [analysisRequestKey, canRequestAnalysis, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
-
-  // تحلیل سایت می‌تواند از کندل در حال تشکیل استفاده کند و تا بسته‌شدن آن تغییر کند.
-  // تصمیم ورود ربات دمو مسیر جداگانه‌ای دارد و بر پایه کندل بسته و داده اجرایی تازه است.
-  useEffect(() => {
-    if (!data || !ticker || !source) return;
-
-    const refreshIntervals: Record<string, number> = {
-      "۱ دقیقه": 60_000,
-      "۵ دقیقه": 120_000,
-      "۱۵ دقیقه": 300_000,
-      "۳۰ دقیقه": 600_000,
-      "۱ ساعت": 900_000,
-      "روزانه": 1_800_000,
-    };
-    const intervalMs = refreshIntervals[timeframe] || 120_000;
-    let cancelled = false;
-    let refreshing = false;
-
-    const refreshAnalysis = async () => {
-      if (cancelled || refreshing || document.visibilityState !== "visible") return;
-      refreshing = true;
-      try {
-        const response = await api.post<AnalyzeResponse>("/analyze", {
-          ticker,
-          source,
-          timeframe,
-          market_type: marketType,
-          risk_profile: riskProfile,
-          strategy,
-          ticker_name: tickerName || ticker,
+        .then((res) => {
+          if (cancelled) return;
+          if (!matchesAnalysisRequest(res.data, { ticker, source, timeframe, marketType, riskProfile, strategy })) {
+            setAnalysisRequestState({
+              key: analysisRequestKey,
+              status: "error",
+              error: "پاسخ تحلیل با نماد یا تنظیمات فعلی مطابقت ندارد.",
+            });
+            return;
+          }
+          setTfData(timeframe, res.data);
+          setAnalysisRequestState({ key: analysisRequestKey, status: "success", error: null });
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+          let msg = "تحلیل ناموفق بود";
+          if (typeof detail === "string") msg = detail;
+          else if (Array.isArray(detail) && detail.length > 0) {
+            const first = detail[0] as { msg?: string } | undefined;
+            msg = first?.msg || msg;
+          }
+          setAnalysisRequestState({ key: analysisRequestKey, status: "error", error: msg });
         });
-        if (
-          !cancelled &&
-          matchesAnalysisRequest(response.data, { ticker, source, timeframe, marketType, riskProfile, strategy })
-        ) setTfData(timeframe, response.data);
-      } catch {
-        // در خطای موقت، آخرین تحلیل معتبر روی کارت باقی می‌ماند.
-      } finally {
-        refreshing = false;
-      }
-    };
-
-    const intervalId = window.setInterval(refreshAnalysis, intervalMs);
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") void refreshAnalysis();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    }, fallbackDelayMs);
 
     return () => {
       cancelled = true;
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.clearTimeout(fallbackTimeoutId);
+      window.clearTimeout(errorTimeoutId);
     };
-  }, [data, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, setTfData]);
+  }, [analysisRequestKey, canRequestAnalysis, currentTfEntry, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
 
   // ═══ polling قیمت ═══
   useEffect(() => {
@@ -931,10 +884,10 @@ export function SignalCard() {
                   <div className="flex shrink-0 flex-col items-center justify-center">
                      <p
                        title="این عدد امتیاز ترکیبی شاخص‌های تحلیل است، نه درصد احتمال موفقیت معامله."
-                       aria-label={`امتیاز تحلیلی ${data.confidence} از 100؛ نه احتمال موفقیت`}
+                       aria-label={`امتیاز تحلیلی ${Math.round(data.confidence)} درصد؛ نه احتمال موفقیت`}
                        className="num whitespace-nowrap text-[8px] font-bold text-muted-foreground/80 sm:text-[9px]"
                      >
-                       {data.confidence}/100
+                       {`${Math.round(data.confidence)}%`}
                      </p>
                   </div>
                 </div>
