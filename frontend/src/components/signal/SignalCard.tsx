@@ -319,6 +319,11 @@ export function SignalCard() {
           res.data.price > 0
         ) {
           setPolledQuoteState({ key: quoteKey, price: res.data.price, receivedAt: Date.now(), isStale: res.data.is_stale === true, priceType: res.data.price_type ?? null, marketStatus: res.data.market_status ?? null });
+          setLastKnownPriceState((previous) =>
+            previous?.key === quoteKey && previous.price === res.data.price
+              ? previous
+              : { key: quoteKey, price: res.data.price },
+          );
         }
       } catch {
         // آخرین قیمت معتبر حفظ می‌شود؛ خطای کوتاه‌مدت نباید کارت را متوقف کند.
@@ -472,16 +477,6 @@ export function SignalCard() {
             ? liveFallbackPrice
             : 0;
   const displayPriceIsStale = displayPrice > 0 && livePrice <= 0;
-
-  useEffect(() => {
-    if (displayPrice > 0 && Number.isFinite(displayPrice)) {
-      setLastKnownPriceState((previous) =>
-        previous?.key === quoteKey && previous.price === displayPrice
-          ? previous
-          : { key: quoteKey, price: displayPrice },
-      );
-    }
-  }, [displayPrice, quoteKey]);
 
   // تغییر رنگ فقط برای قیمت‌های خرید و فروش؛ قیمت تحلیل همیشه خاکستری می‌ماند.
   useEffect(() => {
