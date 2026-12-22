@@ -260,7 +260,12 @@ async def quote_batch_endpoint(
             try:
                 result = await run_in_threadpool(get_quote, ticker=ticker, source=source)
                 price = float(result.get("price") or 0) if result else 0
-                return {"ticker": ticker, "source": source, "price": price if price > 0 else None}
+                return {
+                    "ticker": ticker,
+                    "source": source,
+                    "price": price if price > 0 else None,
+                    "is_stale": bool(result.get("is_stale")) if result else True,
+                }
             except Exception:
                 logger.debug("[QuoteBatch] quote failed for %s/%s", ticker, source, exc_info=True)
                 return {"ticker": ticker, "source": source, "price": None}
