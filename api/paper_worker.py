@@ -1,7 +1,7 @@
 """Standalone Paper-only worker for local testing.
 
-It manages exits and, only when separately enabled, automatic paper entries.
-It never submits live exchange orders or transfers funds.
+It manages candle-based and live quote/depth exits and, only when separately enabled,
+automatic paper entries. It never submits live exchange orders or transfers funds.
 """
 from __future__ import annotations
 
@@ -44,6 +44,21 @@ def run_paper_position_cycle() -> dict[str, int]:
     return stats
 
 
+def run_paper_quote_exit_cycle() -> dict[str, int]:
+    """Run one quote/depth-based Paper exit cycle using the local WS cache."""
+    from sqlmodel import Session
+    from api.database import engine
+    from services.trading_bot_paper_worker import process_nobitex_quote_exits
+
+    with Session(engine) as db:
+        stats = process_nobitex_quote_exits(
+            db, max_sessions=20, max_positions_per_session=10
+        )
+    if int(stats.get("errors") or 0) or int(stats.get("fills") or 0):
+        level = logging.WARNING if int(stats.get("errors") or 0) else logging.INFO
+        logger.log(level, "[PaperQuoteWorker] cycle complete: %s", stats)
+    return stats
+
 
 
 def run_paper_auto_entry_cycle() -> dict[str, int]:
@@ -78,6 +93,23 @@ def main() -> None:
         max_instances=1,
         coalesce=True,
         misfire_grace_time=30,
+    )
+    # The quote manager is required for intrabar stop/target checks. It uses
+    # this worker process's own public Nobitex WebSocket cache.
+    try:
+        from core.nobitex_ws import start_nobitex_ws_background_thread
+
+        start_nobitex_ws_background_thread()
+    except Exception:
+        logger.exception("[NobitexWS] Paper worker feed startup failed")
+
+    scheduler.add_job(
+        run_paper_quote_exit_cycle,
+        IntervalTrigger(seconds=2),
+        id="trading_bot_paper_quote_exit_manager",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=5,
     )
     if auto_entry_enabled:
         scheduler.add_job(
