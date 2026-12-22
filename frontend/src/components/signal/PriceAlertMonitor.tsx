@@ -123,7 +123,8 @@ export function PriceAlertMonitor() {
           });
           for (const item of response.data?.items || []) {
             const price = Number(item?.price);
-            if (Number.isFinite(price) && price > 0) {
+            // Closing/stale quotes must never trigger a live price alert.
+            if (item?.is_stale !== true && Number.isFinite(price) && price > 0) {
               quoteMap.set(`${String(item.ticker).toUpperCase()}|${item.source}`, price);
             }
           }
