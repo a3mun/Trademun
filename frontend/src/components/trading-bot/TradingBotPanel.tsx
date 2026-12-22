@@ -4497,7 +4497,7 @@ export function TradingBotPanel() {
                             </div>
                           )}
                           <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-                            <span className="text-slate-400">اطمینان: <b className="text-white">{item.confidence}٪</b></span>
+                            <span className="text-slate-400">امتیاز تحلیل: <b className="text-white">{item.confidence} از 100</b></span>
                             <span className="text-slate-400">RR خالص: <b className="text-white">{displayAmount(String(item.rr_net), 2)}</b></span>
                             <span className="text-slate-400">ورود تحلیلی: <b className="font-mono text-white" dir="ltr">{displayAmount(String(item.price), 3)}</b></span>
                             <span className="text-slate-400">{item.historical_evidence.match_level === "unavailable" ? "شواهد تاریخی هم‌گروه: در دسترس نیست" : <>نتایج قطعی: <b className="text-white">{item.historical_evidence.decided} از {item.historical_evidence.signals}</b> · نمونه R خالص مدل‌شده: <b className="text-white">{item.historical_evidence.realized_net_r_sample}</b> · {item.historical_evidence.sample_sufficient ? "نمونه کافی" : "نمونه محدود"}</>}</span>
