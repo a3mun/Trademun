@@ -626,7 +626,7 @@ def send_bale(signal: dict) -> bool:
 
 def notify_signal(signal: dict) -> None:
     if DISABLE_NOTIFY:
-        logger.info("[Notify] ارسال غیرفعال است (DISABLE_NOTIFICATIONS=true)")
+        logger.debug("[Notify] ارسال غیرفعال است (DISABLE_NOTIFICATIONS=true)")
         return
 
     tg = send_telegram(signal)
