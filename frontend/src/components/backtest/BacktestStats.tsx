@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Download, Loader2, RefreshCw, Trash2, ChevronDown, BarChart3, PieChart,
+  Download, Loader2, RefreshCw, Trash2, ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -203,7 +203,6 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
   const handleDownload = async () => { setDownloading(true); setError(""); let url: string | null = null; try { const params = new URLSearchParams(); if (source) params.append("source", source); if (profile) params.append("risk_profile", profile); if (strategy) params.append("strategy", strategy); if (tf) params.append("tf", tf); params.append("limit", "200"); const res = await api.get(`/backtest/history?${params.toString()}`); const payload = JSON.stringify(res.data?.items ?? [], null, 2); const blob = new Blob([payload], { type: "application/json" }); url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; const ts = new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Tehran", }).format(new Date()).replace(/[/:,\s]/g, "-").replace(/-+/g, "-"); a.download = `trademun_signals_${ts}.json`; a.style.display = "none"; document.body.appendChild(a); a.click(); document.body.removeChild(a); } catch { setError("دانلود ناموفق بود"); } finally { if (url) URL.revokeObjectURL(url); setDownloading(false); } };
   const handleResetSuccess = (deleted: number) => { setNotice(`${deleted} سیگنال حذف شد`); setError(""); fetchAll(); };
 
-  const pendingCount = useMemo(() => items.filter((i) => !i.result && !i.expired).length, [items]);
   const closedCount = useMemo(() => items.filter((i) => i.result || (i.expired && (i as SignalHistoryItem & { expired_bias?: string | null }).expired_bias !== "unknown")).length, [items]);
   const filteredItems = useMemo(() => { if (outcomeFilter === "all") return items; return items.filter((item) => { const row = item as SignalHistoryItem & { tp_hit_level?: number; expired_bias?: string | null }; const reason = String(row.exit_reason ?? "").trim().toLowerCase(); const hitLevel = Number(row.tp_hit_level ?? 0); if (outcomeFilter === "tp1") return reason === "tp1_hit" || hitLevel === 1; if (outcomeFilter === "tp_full") return reason === "tp_hit" || hitLevel >= 3; if (outcomeFilter === "sl") return reason === "sl_hit" || item.result === "loss"; if (outcomeFilter === "timeout") return reason === "timeout" || item.expired; if (outcomeFilter === "unknown") return reason === "timeout" && row.expired_bias === "unknown"; if (outcomeFilter === "pending") return !item.result && !item.expired; return true; }); }, [items, outcomeFilter]);
 
@@ -214,7 +213,6 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
     const closed = rows.length - counts.pending - counts.unknown;
     const tp1OnlyCount = rows.filter((item) => item.exit_reason === "tp1_hit" || (item.tp_hit_level ?? 0) === 1).length;
     const tpFullCount = rows.filter((item) => item.exit_reason === "tp_hit" || (item.tp_hit_level ?? 0) >= 3).length;
-    const decisive = closed;
     const directionWins = counts.tp + counts.timeout_win;
     const tpSlOnly = counts.tp + counts.sl;
     const timeoutPnls = rows.filter((item) => item.exit_reason === "timeout" && typeof item.expired_pnl_pct === "number").map((item) => item.expired_pnl_pct as number).sort((a, b) => a - b);
