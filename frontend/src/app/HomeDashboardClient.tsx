@@ -143,7 +143,8 @@ export default function HomeDashboardClient() {
   // Guests and accounts without active access never start background analysis.
   useDataLoop(hasAccess);
 
-  const { ticker, source } = useAppStore();
+  const ticker = useAppStore((state) => state.ticker);
+  const source = useAppStore((state) => state.source);
 
   useEffect(() => {
     let cancelled = false;
