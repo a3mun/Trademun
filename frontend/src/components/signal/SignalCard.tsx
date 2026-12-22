@@ -247,7 +247,7 @@ export function SignalCard() {
   // A delayed single-timeframe request is only a fallback if the stream
   // has not populated this timeframe after its own timeout window.
   useEffect(() => {
-    if (!canRequestAnalysis || currentTfEntry) return;
+    if (!canRequestAnalysis || data) return;
 
     let cancelled = false;
     const fallbackDelayMs = 26_000;
@@ -302,7 +302,7 @@ export function SignalCard() {
       window.clearTimeout(fallbackTimeoutId);
       window.clearTimeout(errorTimeoutId);
     };
-  }, [analysisRequestKey, canRequestAnalysis, currentTfEntry, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
+  }, [analysisRequestKey, canRequestAnalysis, data, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
 
   // ═══ polling قیمت ═══
   useEffect(() => {
