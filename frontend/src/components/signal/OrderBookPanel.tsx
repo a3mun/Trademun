@@ -46,8 +46,6 @@ export function OrderBookPanel() {
   useEffect(() => {
     let cancelled = false;
 
-    setData(null);
-
     if (!supported) {
       setLoading(false);
       return;
@@ -118,9 +116,11 @@ export function OrderBookPanel() {
       return;
     }
 
+    // Synchronize the validated WebSocket order-book snapshot.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setData({ ...nextData, ticker, source, receivedAt: Date.now() });
     setLoading(false);
-  }, [wsData, supported]);
+  }, [wsData, supported, ticker, source]);
 
   const dataAgeMs = data
     ? typeof data.updated_at === "number"
