@@ -203,6 +203,7 @@ export function SignalCard() {
   const prevAskRef = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const lastGoldenKeyRef = useRef<string>("");
+  const lastKnownPriceRef = useRef<{ key: string; price: number } | null>(null);
 
   // ═══ fetch تحلیل ═══
   useEffect(() => {
@@ -395,6 +396,10 @@ export function SignalCard() {
   }, [ticker, source]);
 
   useEffect(() => {
+    lastKnownPriceRef.current = null;
+  }, [quoteKey]);
+
+  useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 10_000);
     return () => clearInterval(t);
   }, []);
@@ -453,14 +458,30 @@ export function SignalCard() {
     polledQuote.price > 0 &&
     polledQuoteAgeMs >= 0 &&
     polledQuoteAgeMs <= 60_000;
+  // Keep the last usable display value for this instrument, matching the stable
+  // pre-freshness-gating behavior. It is display-only; livePrice remains freshness-gated.
+  const lastKnownDisplayPrice =
+    lastKnownPriceRef.current?.key === quoteKey
+      ? lastKnownPriceRef.current.price
+      : 0;
   const displayPrice = livePrice > 0
     ? livePrice
     : retainedWebSocketPriceAvailable
       ? quote!.price
       : tsetmcLastPriceAvailable || retainedPolledPriceAvailable
         ? polledQuote!.price
-        : 0;
+        : lastKnownDisplayPrice > 0
+          ? lastKnownDisplayPrice
+          : liveFallbackPrice > 0
+            ? liveFallbackPrice
+            : 0;
   const displayPriceIsStale = displayPrice > 0 && livePrice <= 0;
+
+  useEffect(() => {
+    if (displayPrice > 0 && Number.isFinite(displayPrice)) {
+      lastKnownPriceRef.current = { key: quoteKey, price: displayPrice };
+    }
+  }, [displayPrice, quoteKey]);
 
   // تغییر رنگ فقط برای قیمت‌های خرید و فروش؛ قیمت تحلیل همیشه خاکستری می‌ماند.
   useEffect(() => {
