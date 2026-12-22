@@ -28,11 +28,17 @@ function translateSignal(signal: string) {
   return signal.replace(/LONG/g, "خرید").replace(/SHORT/g, "فروش");
 }
 
-function sparkColorFromSignal(signal: string): "green" | "red" | "neutral" {
-  if (!signal) return "neutral";
-  const s = signal.toUpperCase();
-  if (s.includes("LONG") || signal.includes("صعودی") || signal.includes("خرید")) return "green";
-  if (s.includes("SHORT") || signal.includes("نزولی") || signal.includes("فروش")) return "red";
+function signalDirection(signal: string): Direction | null {
+  const value = signal.toUpperCase();
+  const isLong = value.includes("LONG") || signal.includes("خرید") || signal.includes("صعودی");
+  const isShort = value.includes("SHORT") || signal.includes("فروش") || signal.includes("نزولی");
+  if (isLong === isShort) return null;
+  return isLong ? "long" : "short";
+}
+
+function sparkColorFromDirection(direction: string): "green" | "red" | "neutral" {
+  if (direction === "long") return "green";
+  if (direction === "short") return "red";
   return "neutral";
 }
 
@@ -229,27 +235,27 @@ export function TFTable() {
                 );
               }
 
-              const conf = row.confidence || 0;
+              const rawSignal = row.signal || "";
+              const rawDirection = signalDirection(rawSignal);
               const dirFromBackend: Direction = row.direction === "long" ? "long" : row.direction === "short" ? "short" : "neutral";
-              const isActiveSignal = isSignalActive(conf, row.direction || "neutral", row.signal || "", strategy, riskProfile);
+              const confidenceIsValid = Number.isFinite(row.confidence) && row.confidence >= 0 && row.confidence <= 100;
+              const directionIsConsistent = rawDirection === null || rawDirection === dirFromBackend;
+              // Structured direction is authoritative. Conflicting or invalid payloads
+              // are never rendered as an actionable signal.
+              const conf = confidenceIsValid && directionIsConsistent ? row.confidence : 0;
+              const isActiveSignal = confidenceIsValid && directionIsConsistent &&
+                isSignalActive(conf, dirFromBackend, rawSignal, strategy, riskProfile);
               const isDirectional = dirFromBackend === "long" || dirFromBackend === "short";
               const confLevel = getConfidenceLevel(conf, isDirectional);
-
-              // 🔴 تشخیص جهت بر اساس رشته سیگنال برای باکس
-              const rawSignal = row.signal || "";
-              const rawSignalUpper = rawSignal.toUpperCase();
-              let effectiveDirection: Direction = dirFromBackend;
-              if (rawSignalUpper.includes("LONG") || rawSignal.includes("خرید") || rawSignal.includes("صعودی")) {
-                effectiveDirection = "long";
-              } else if (rawSignalUpper.includes("SHORT") || rawSignal.includes("فروش") || rawSignal.includes("نزولی")) {
-                effectiveDirection = "short";
-              }
 
               // 🔴 تعیین نوع نمایش سیگنال
               let displaySignal = "خنثی";
               let statusText = "";
 
-              if (isActiveSignal) {
+              if (!confidenceIsValid || !directionIsConsistent) {
+                displaySignal = "داده نامعتبر";
+                statusText = "خنثی";
+              } else if (isActiveSignal) {
                 displaySignal = translateSignal(rawSignal);
                 statusText = "فعال";
               } else if (rawSignal.includes("در حال تشکیل") || conf >= 25) {
@@ -264,13 +270,13 @@ export function TFTable() {
               }
 
               // 🔴 تعیین استایل سیگنال
-              const sigClass = getSignalStyle(effectiveDirection, confLevel, isActiveSignal, statusText);
+              const sigClass = getSignalStyle(directionIsConsistent ? dirFromBackend : "neutral", confLevel, isActiveSignal, statusText);
               
               // رنگ نوار درصد
               const confStyle = CONF_BAR_COLOR[confLevel];
 
               // 🔴 نمودار همیشه رنگ خودش رو داره
-              const sparkColor = sparkColorFromSignal(rawSignal);
+              const sparkColor = sparkColorFromDirection(dirFromBackend);
 
               const rowClass = isActive
                 ? "cursor-pointer transition-all duration-200 bg-white/[0.02] border-r-2 border-[#d6ad60]"
