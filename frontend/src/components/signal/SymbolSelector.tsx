@@ -218,9 +218,11 @@ export function SymbolSelector() {
     if (query.trim().length < 2) {
       setResults([]);
       setShowDropdown(false);
+      setSearching(false);
       return;
     }
 
+    let cancelled = false;
     setSearching(true);
 
     const timer = setTimeout(() => {
@@ -229,6 +231,7 @@ export function SymbolSelector() {
           params: { q: query.trim(), limit: 15 },
         })
         .then((res) => {
+          if (cancelled) return;
           const q = normalize(query);
 
           const filtered = (res.data.items || []).filter(
@@ -240,11 +243,18 @@ export function SymbolSelector() {
           setResults(filtered);
           setShowDropdown(true);
         })
-        .catch(() => setResults([]))
-        .finally(() => setSearching(false));
+        .catch(() => {
+          if (!cancelled) setResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [query]);
 
   useEffect(() => {
