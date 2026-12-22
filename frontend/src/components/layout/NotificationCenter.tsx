@@ -87,8 +87,10 @@ export function NotificationCenter() {
       setLoggedIn(Boolean(getToken()));
       void loadNotifications(false, false);
     };
-    setLoggedIn(Boolean(getToken()));
-    setPermission("Notification" in window ? Notification.permission : "unsupported");
+    const initializationTimer = window.setTimeout(() => {
+      setLoggedIn(Boolean(getToken()));
+      setPermission("Notification" in window ? Notification.permission : "unsupported");
+    }, 0);
     lastIdsRef.current = null;
     // بارگذاری اولیه فقط فهرست را همگام می‌کند؛ اعلان‌های قبلی دوباره پاپ‌آپ نمی‌شوند.
     void loadNotifications(false, false);
@@ -101,6 +103,7 @@ export function NotificationCenter() {
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.clearInterval(interval);
+      window.clearTimeout(initializationTimer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("trademun-auth-changed", onAuthChange);
       window.removeEventListener("trademun-notifications-updated", onNotificationsUpdated);
