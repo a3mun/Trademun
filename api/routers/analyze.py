@@ -138,7 +138,6 @@ async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
             risk_profile=req.risk_profile,
             strategy=req.strategy,  # 🔴 فاز C
             ticker_name=req.ticker_name or req.ticker,
-            main_tf=req.timeframe,  # 🔴 جدید
         )
 
     if not tfs:
