@@ -157,10 +157,13 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    setSource(initSource);
-    setProfile(initProfile);
-    setTime(initTime);
-    setDisplayLimit(initLimit);
+    const syncTimer = window.setTimeout(() => {
+      setSource(initSource);
+      setProfile(initProfile);
+      setTime(initTime);
+      setDisplayLimit(initLimit);
+    }, 0);
+    return () => window.clearTimeout(syncTimer);
   }, [initSource, initProfile, initTime, initLimit]);
 
   const fetchAll = useCallback(async () => {
