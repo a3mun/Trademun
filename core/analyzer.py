@@ -1,8 +1,8 @@
 """
 core/analyzer.py
-موتور تحلیل تکنیکال — نسخه ۱۲.۲.۱ (فاز ۱۴.۹ — رفع باگ اسکالپ + Pylance)
+موتور تحلیل تکنیکال — نسخه ۱۲.۲.۵ (اصلاح برچسب امتیاز تحلیل)
 ============================================================
-🔴 تغییرات نسخه ۱۲.۲.۱:
+🔴 تغییرات نسخه ۱۲.۲.۵:
   ۱. رفع باگ min_conf: حذف max(strategy_min_conf, profile_min_conf)
   ۲. _compute_confidence با پارامتر strategy (agreement پویا)
   ۳. تعریف strategy_cfg در ابتدای analyze_symbol (رفع خطای Pylance)
@@ -28,7 +28,7 @@ from .suggested_entry import compute_suggested_entry
 
 logger = logging.getLogger(__name__)
 
-ANALYZER_VERSION = "12.2.1"
+ANALYZER_VERSION = "12.2.5"
 
 from .contracts import (
     Signal as SigEnum,
@@ -273,7 +273,8 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
             else:
                 df["adx"] = df["dmp"] = df["dmn"] = 20.0
         else:
-            df["rsi"] = df["willr"] = 50.0
+            df["rsi"] = 50.0
+            df["willr"] = -50.0
             df["adx"] = df["dmp"] = df["dmn"] = 20.0
 
         if n >= 20:
@@ -329,18 +330,34 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
                 df["bb_mid"] = bb_df.iloc[:, 1]
                 df["bb_upper"] = bb_df.iloc[:, 2]
             else:
-                df["bb_lower"] = df["bb_mid"] = df["bb_upper"] = df["close"]
+                # Missing/invalid Bollinger output is unavailable data, not a
+                # band centered on price (which can create a false lower-band cue).
+                df["bb_lower"] = df["bb_mid"] = df["bb_upper"] = np.nan
             df["bb_width_pct"] = (
                 (df["bb_upper"] - df["bb_lower"])
                 / df["bb_mid"].replace(0, np.nan)
                 * 100
             )
         else:
-            df["bb_lower"] = df["bb_mid"] = df["bb_upper"] = df["close"]
-            df["bb_width_pct"] = 0.0
+            df["bb_lower"] = df["bb_mid"] = df["bb_upper"] = np.nan
+            df["bb_width_pct"] = np.nan
 
-        # 🔴 فاز ۱۶.۵ — اگه volume صفره (فارکس/CFD)، از range ساختگی بساز
-        has_volume = "volume" in df.columns and df["volume"].sum() > 0
+        # Range-derived activity is a volatility proxy, not traded volume.
+        # Preserve its provenance so downstream signal groups never treat it
+        # as real OBV/CMF/MFI/CVD evidence. Keep an existing marker on re-entry.
+        has_reported_volume = (
+            "volume" in df.columns
+            and pd.to_numeric(df["volume"], errors="coerce").fillna(0).sum() > 0
+        )
+        if "volume_is_synthetic" in df.columns:
+            volume_is_synthetic = (
+                bool(df["volume_is_synthetic"].iloc[-1]) or not has_reported_volume
+            )
+        else:
+            volume_is_synthetic = not has_reported_volume
+        df["volume_is_synthetic"] = volume_is_synthetic
+
+        has_volume = has_reported_volume and not volume_is_synthetic
         if (
             not has_volume
             and "high" in df.columns
@@ -351,18 +368,6 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
                 (df["high"] - df["low"]) / df["close"].replace(0, np.nan) * 1000
             )
             df["volume"] = df["volume"].fillna(0)
-            has_volume = df["volume"].sum() > 0
-
-            # 🔴 فاز ۱۶.۵ — اگه ستون‌های obv/vol_ma/cmf/mfi نیستن، compute_indicators رو صدا بزن
-            if has_volume and "obv" not in df.columns:
-                try:
-                    from .analyzer import compute_indicators
-
-                    df = compute_indicators(df)
-                except Exception as e:
-                    logger.warning(
-                        f"[Analyzer] _analyze_volume: compute_indicators failed: {e!r}"
-                    )
 
         if has_volume and n >= 20:
             df["obv"] = ta.obv(df["close"], df["volume"])
@@ -415,13 +420,17 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
                 st = ta.supertrend(
                     df["high"], df["low"], df["close"], length=10, multiplier=3.0
                 )
-                df["supertrend_dir"] = (
-                    st.iloc[:, 1] if st is not None and st.shape[1] > 1 else 1
-                )
+                if st is not None and st.shape[1] > 1:
+                    df["supertrend_dir"] = pd.to_numeric(
+                        st.iloc[:, 1], errors="coerce"
+                    ).fillna(0.0)
+                else:
+                    df["supertrend_dir"] = 0.0
             except Exception:
-                df["supertrend_dir"] = 1
+                # Indicator failure must not become a bullish vote.
+                df["supertrend_dir"] = 0.0
         else:
-            df["supertrend_dir"] = 1
+            df["supertrend_dir"] = 0.0
 
         if n >= 52:
             try:
@@ -758,7 +767,7 @@ def _analyze_trend(df: pd.DataFrame, _thresholds: tuple = None) -> dict:
         signals.append((-0.9, 1.1))
         reasons.append(f"DI-={dmn:.0f} > DI+={dmp:.0f} نزولی")
 
-    st_dir = safe_num(last.get("supertrend_dir"), 1)
+    st_dir = safe_num(last.get("supertrend_dir"), 0)
     if st_dir > 0:
         signals.append((+0.9, 1.1))
         reasons.append("Supertrend صعودی")
@@ -933,21 +942,14 @@ def _analyze_volume(
             except Exception:
                 pass
 
-        # ─── بررسی volume ───
-        has_volume = "volume" in df.columns and df["volume"].sum() > 0
-        if not has_volume:
-            # volume ساختگی از range کندل (برای فارکس/CFD)
-            if "high" in df.columns and "low" in df.columns and "close" in df.columns:
-                tmp = df.copy()
-                tmp["volume"] = (
-                    (tmp["high"] - tmp["low"])
-                    / tmp["close"].replace(0, float("nan"))
-                    * 1000
-                )
-                tmp["volume"] = tmp["volume"].fillna(0)
-                if tmp["volume"].sum() > 0:
-                    df = tmp
-                    has_volume = True
+        # A candle-range proxy may describe activity/volatility, but it is not
+        # exchange-reported traded volume and must not vote as OBV/CMF/MFI/CVD.
+        volume_is_synthetic = bool(last.get("volume_is_synthetic", False))
+        has_volume = (
+            not volume_is_synthetic
+            and "volume" in df.columns
+            and pd.to_numeric(df["volume"], errors="coerce").fillna(0).sum() > 0
+        )
 
         if not has_volume:
             total_w = sum(w for _, w in signals)
@@ -958,7 +960,11 @@ def _analyze_volume(
                 "vote": vote,
                 "score": round(score, 3),
                 "reasons": reasons or ["حجم در دسترس نیست"],
-                "details": {**ob_details, "has_volume": False},
+                "details": {
+                    **ob_details,
+                    "has_volume": False,
+                    "volume_is_synthetic": volume_is_synthetic,
+                },
                 "weight": 1.0,
             }
 
@@ -1278,7 +1284,7 @@ def build_scenarios(
                 scenarios.append(
                     {
                         "condition": f"اگه خریدارها قوی بمونن و قیمت بالای {_fmt(price + atr * 0.5)} تثبیت بشه",
-                        "action": f"می‌تونی سریع بخری · حد ضرر: {_fmt(sl)} · حد سود: {_fmt(tp)} (چند دقیقه)",
+                        "action": f"پس از تثبیت و تأیید، خرید را بررسی کن · حد ضرر: {_fmt(sl)} · حد سود: {_fmt(tp)}",
                         "probability": 0.65,
                         "color": "green",
                         "type": "entry",
@@ -1292,7 +1298,7 @@ def build_scenarios(
                 scenarios.append(
                     {
                         "condition": f"اگه فروشنده‌ها قوی بمونن و قیمت زیر {_fmt(price - atr * 0.5)} تثبیت بشه",
-                        "action": f"می‌تونی سریع بفروشی · حد ضرر: {_fmt(sl)} · حد سود: {_fmt(tp)} (چند دقیقه)",
+                        "action": f"پس از تثبیت و تأیید، فروش تعهدی را بررسی کن · حد ضرر: {_fmt(sl)} · حد سود: {_fmt(tp)}",
                         "probability": 0.65,
                         "color": "red",
                         "type": "entry",
@@ -1304,7 +1310,7 @@ def build_scenarios(
             scenarios.append(
                 {
                     "condition": "اگه قدرت خریدارها از فروشنده‌ها بیشتر بشه و کندل‌ها سبز بشن",
-                    "action": "می‌تونی سریع وارد شی · حد ضرر نزدیک (نصف ATR) · خروج در ۳-۵ کندل بعدی",
+                    "action": "پس از تأیید قدرت خریدارها، ورود را بررسی کن · حد ضرر نزدیک (نصف ATR) · بازبینی طی ۳ تا ۵ کندل",
                     "probability": 0.55,
                     "color": "yellow",
                     "type": "wait",
@@ -1323,7 +1329,7 @@ def build_scenarios(
                 scenarios.append(
                     {
                         "condition": f"اگه قیمت از {_fmt(resistance)} (مقاومت) با قدرت رد بشه — یعنی خریدارها برنده بشن",
-                        "action": f"بعد از یک کندل سبز که بالای {_fmt(resistance)} بسته بشه بخر · حد ضرر: {_fmt(resistance * 0.99)}",
+                        "action": f"پس از بسته‌شدن یک کندل سبز بالای {_fmt(resistance)}، خرید را بررسی کن · حد ضرر: {_fmt(resistance * 0.99)}",
                         "probability": 0.60,
                         "color": "green",
                         "type": "breakout",
@@ -1361,7 +1367,7 @@ def build_scenarios(
             scenarios.append(
                 {
                     "condition": "اگه روند صعودی ادامه داشته باشه (خریدارها قوی‌تر بمونن)",
-                    "action": "می‌تونی بخری — ولی چند تایم‌فریم بالاتر (مثلاً ۱ ساعته) رو هم چک کن که هم‌جهت باشن",
+                    "action": "در صورت هم‌جهتی تایم‌فریم‌های بالاتر (مثلاً ۱ ساعته)، خرید را بررسی کن",
                     "probability": 0.55,
                     "color": "yellow",
                     "type": "wait",
@@ -1419,7 +1425,7 @@ def build_scenarios(
             scenarios.append(
                 {
                     "condition": "اگه قیمت بالای میانگین بلندمدت بمونه",
-                    "action": "سرمایه‌گذاری تدریجی — طی ۳ تا ۵ هفته پله‌پله وارد شو",
+                    "action": "در صورت حفظ قیمت بالای میانگین بلندمدت، ورود پله‌ای طی ۳ تا ۵ هفته قابل بررسی است",
                     "probability": 0.65,
                     "color": "yellow",
                     "type": "wait",
@@ -1435,7 +1441,7 @@ def build_scenarios(
         scenarios.append(
             {
                 "condition": "اگه قیمت بعد از عبور، سریع برگرده پایین (نشونه فریب)",
-                "action": "⚠️ وارد نشو! این یعنی احتمالاً حرکت قلابیه — صبر کن تا مشخص بشه",
+                "action": "⚠️ در صورت برگشت سریع قیمت، تا روشن‌شدن حرکت و تأیید مجدد از ورود خودداری کن",
                 "probability": 0.70,
                 "color": "yellow",
                 "type": "warning",
@@ -1602,7 +1608,7 @@ def _aggregate_votes(
     )
 
     # 🔴 فاز ۱۴.۹.۳: آستانه‌ی جهت‌گیری برای اسکالپ خیلی پایین‌تر
-    if strategy == "scalp":
+    if strategy == "scalp" and risk_profile == "aggressive":
         WEIGHTED_DIR_THRESHOLD = 0.05
     else:
         WEIGHTED_DIR_THRESHOLD = 0.15
@@ -1627,7 +1633,11 @@ def _aggregate_votes(
     required_votes = max(min_votes, _tf_threshold)
 
     # 🔴 فاز ۱۴.۹.۲: اسکالپ جسورانه — ۱ رأی کافیه
-    if strategy == "scalp" and tf_hint in ("۱ دقیقه", "۵ دقیقه"):
+    if (
+        strategy == "scalp"
+        and risk_profile == "aggressive"
+        and tf_hint in ("۱ دقیقه", "۵ دقیقه")
+    ):
         required_votes = 1
 
     min_adx = profile_cfg.get("min_adx", 0)
@@ -1677,7 +1687,12 @@ def _aggregate_votes(
         direction, consensus = "neutral", "neutral"
 
     # 🔴 فاز ۱۴.۹.۳: fallback نهایی — بهترین گروه با score ≥ 0.2
-    if strategy == "scalp" and direction == "neutral" and groups_summary:
+    if (
+        strategy == "scalp"
+        and risk_profile == "aggressive"
+        and direction == "neutral"
+        and groups_summary
+    ):
         best_group_name, best_group = max(
             groups_summary.items(),
             key=lambda kv: abs(kv[1].get("score", 0)),
@@ -1855,7 +1870,7 @@ def _explain_neutral(
     hint = None
     if tfs_data and current_tf:
         higher_tfs = [
-            f"{htf} ({r.get('signal')} · {r.get('confidence')}%)"
+            f"{htf} ({r.get('signal')} · امتیاز {r.get('confidence')}/100)"
             for htf in ["۱ ساعت", "روزانه"]
             if htf != current_tf
             and (r := tfs_data.get(htf))
@@ -1930,23 +1945,23 @@ def _determine_signal(
         WEAK_BUFFER = 20
 
     if confidence < 10:
-        return ("خنثی", f"بدون سیگنال ({confidence}٪)", "⚪ صبر کن")
+        return ("خنثی", f"بدون سیگنال (امتیاز {confidence}/100)", "⚪ صبر کن")
 
     if confidence < FAR_THRESHOLD:
-        return ("دور", f"دور از نقطه ورود ({confidence}٪)", "⚪ صبر کن")
+        return ("دور", f"دور از نقطه ورود (امتیاز {confidence}/100)", "⚪ صبر کن")
 
     if confidence < min_conf:
         return (
             "در حال تشکیل",
-            f"در حال شکل‌گیری ({confidence}٪) — نیاز به {min_conf}٪",
+            f"در حال شکل‌گیری (امتیاز {confidence}/100) — نیاز به امتیاز {min_conf}/100",
             "⚪ صبر کن",
         )
 
     if direction == "neutral" or is_boring:
-        return ("خنثی", f"بدون جهت مشخص ({confidence}٪)", "⚪ صبر کن")
+        return ("خنثی", f"بدون جهت مشخص (امتیاز {confidence}/100)", "⚪ صبر کن")
 
     if market_type == "spot" and direction == "short":
-        return "خنثی", f"🔴 در اسپات نمی‌تونی بفروشی ({confidence}٪)", "⚪ صبر کن"
+        return "خنثی", f"🔴 در اسپات نمی‌تونی بفروشی (امتیاز {confidence}/100)", "⚪ صبر کن"
 
     is_weak = min_conf <= confidence < (min_conf + WEAK_BUFFER)
     is_normal = (min_conf + WEAK_BUFFER) <= confidence < 70
@@ -1955,22 +1970,22 @@ def _determine_signal(
 
     if direction == "long":
         if is_golden:
-            return "LONG", "💎 سیگنال طلایی خرید", "🟢 LONG بزن"
+            return "LONG", "💎 سیگنال طلایی خرید", "🟢 بررسی خرید پس از تأیید"
         elif is_strong:
-            return "LONG", "🟢 سیگنال خرید قوی", "🟢 بخر"
+            return "LONG", "🟢 سیگنال خرید قوی", "🟢 بررسی خرید"
         elif is_normal:
-            return "LONG", "🟡 سیگنال خرید معمولی", "🟢 بخر"
+            return "LONG", "🟡 سیگنال خرید معمولی", "🟢 بررسی خرید پس از تأیید"
         else:
-            return "LONG ضعیف", f"🟠 خرید ضعیف ({confidence}٪)", "🟡 بخر با احتیاط"
+            return "LONG ضعیف", f"🟠 خرید ضعیف (امتیاز {confidence}/100)", "🟡 صبر برای تأیید بیشتر"
     else:
         if is_golden:
-            return "SHORT", "💎 سیگنال طلایی فروش", "🔴 SHORT بزن"
+            return "SHORT", "💎 سیگنال طلایی فروش", "🔴 بررسی فروش تعهدی پس از تأیید"
         elif is_strong:
-            return "SHORT", "🔴 سیگنال فروش قوی", "🔴 SHORT بزن"
+            return "SHORT", "🔴 سیگنال فروش قوی", "🔴 بررسی فروش تعهدی پس از تأیید"
         elif is_normal:
-            return "SHORT", "🔴 سیگنال فروش معمولی", "🔴 SHORT بزن"
+            return "SHORT", "🔴 سیگنال فروش معمولی", "🔴 بررسی فروش تعهدی پس از تأیید"
         else:
-            return "SHORT ضعیف", f"🟠 فروش ضعیف ({confidence}٪)", "🟠 SHORT ضعیف"
+            return "SHORT ضعیف", f"🟠 فروش ضعیف (امتیاز {confidence}/100)", "🟠 SHORT ضعیف"
 
 
 def _get_session_multiplier(source: str = "nobitex") -> tuple[float, str]:
@@ -1983,13 +1998,11 @@ def _get_session_multiplier(source: str = "nobitex") -> tuple[float, str]:
     if source in ("nobitex", "bitpin", "wallex", "tabdeal"):
         return 1.0, "⚖️ بازار ۲۴/۷ (کریپتو)"
 
-    # 🔴 بورس تهران: ساعت ۰۹:۰۰ تا ۱۲:۳۰ تهران (۰۵:۳۰ تا ۰۹:۰۰ GMT)
+    # TSETMC hours and holidays are not yet sourced from a verified live calendar.
+    # Do not boost or penalize analysis using a fixed UTC window (weekends,
+    # holidays, and the announced session-hour changes make that assumption unsafe).
     if source == "tsetmc":
-        now_utc = datetime.now(ZoneInfo("UTC"))
-        hour = now_utc.hour
-        if 5 <= hour < 9:
-            return 1.05, "🇮🇷 بورس تهران باز"
-        return 0.95, "🌙 بورس تهران بسته"
+        return 1.0, "🇮🇷 بورس تهران (بدون ضریب سشن)"
 
     # 🔴 بقیه (فارکس/کالا) — سشن‌های فارکس
     now_utc = datetime.now(ZoneInfo("UTC"))
@@ -2045,7 +2058,14 @@ def analyze_symbol(
         bb_width_pct = safe_num(last.get("bb_width_pct"), None)
         vol = safe_num(last.get("volume"))
         vol_ma = safe_num(last.get("vol_ma"))
-        vol_ratio = vol / vol_ma if vol_ma > 0 else 1.0
+        # Never feed range-derived proxy values into volume-based regime/trap
+        # decisions; they are not exchange-reported traded volume.
+        volume_is_synthetic = bool(last.get("volume_is_synthetic", False))
+        vol_ratio = (
+            vol / vol_ma
+            if not volume_is_synthetic and vol_ma > 0
+            else 1.0
+        )
 
         ema200_val = safe_num(last.get("ema200"))
         prev_ema200 = (
@@ -2125,6 +2145,7 @@ def analyze_symbol(
             market_type,
             tf_name,
             strategy=strategy,
+            risk_profile=risk_profile,
         )
 
         divergence = _detect_divergence(groups["momentum"], groups["volume"])
@@ -2442,14 +2463,14 @@ def analyze_symbol(
                 tier = _confidence_tier(confidence)
                 all_reasons.insert(
                     0,
-                    f"⚠️ R:R خالص {_soft_rr_net:.2f} خیلی پایین — اطمینان کاهش یافت",
+                    f"⚠️ R:R خالص {_soft_rr_net:.2f} خیلی پایین — امتیاز تحلیل کاهش یافت",
                 )
             elif _soft_rr_net < min_rr:
                 confidence = int(confidence * RR_LOW_PENALTY)
                 tier = _confidence_tier(confidence)
                 all_reasons.insert(
                     0,
-                    f"⚠️ R:R خالص {_soft_rr_net:.2f} — هزینه بالا، اطمینان کاهش یافت",
+                    f"⚠️ R:R خالص {_soft_rr_net:.2f} — هزینه بالا، امتیاز تحلیل کاهش یافت",
                 )
 
             signal, explanation, action_fa = _determine_signal(
@@ -2800,7 +2821,7 @@ def build_checklist_weighted(
             "قوی" if confidence >= 70 else ("معمولی" if confidence >= 55 else "ضعیف")
         )
         final, final_color = (
-            f"🟢 سیگنال خرید {strength_label}{golden_mark} — {confidence}% ({regime_fa})",
+            f"🟢 سیگنال خرید {strength_label}{golden_mark} — امتیاز {confidence}/100 ({regime_fa})",
             "green",
         )
     elif SigEnum.is_short(signal):
@@ -2809,7 +2830,7 @@ def build_checklist_weighted(
             "قوی" if confidence >= 70 else ("معمولی" if confidence >= 55 else "ضعیف")
         )
         final, final_color = (
-            f"🔴 سیگنال فروش {strength_label}{golden_mark} — {confidence}% ({regime_fa})",
+            f"🔴 سیگنال فروش {strength_label}{golden_mark} — امتیاز {confidence}/100 ({regime_fa})",
             "red",
         )
     else:
@@ -3025,31 +3046,31 @@ def build_analysis_paragraph(
 
     if SigEnum.is_long(signal):
         if confidence >= 85:
-            main_line = f"💎 **سیگنال طلایی خرید** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی بسیار بالا برای خرید** · {confidence}/100"
         elif confidence >= 70:
-            main_line = f"✅ **خرید قوی** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی بالا برای خرید** · {confidence}/100"
         elif confidence >= 55:
-            main_line = f"🟢 **خرید** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی خرید** · {confidence}/100"
         else:
-            main_line = f"🟡 **خرید ضعیف** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی خرید پایین** · {confidence}/100"
     elif SigEnum.is_short(signal):
         if confidence >= 85:
-            main_line = f"💎 **سیگنال طلایی فروش** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی بسیار بالا برای فروش** · {confidence}/100"
         elif confidence >= 70:
-            main_line = f"🔴 **فروش قوی** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی بالا برای فروش** · {confidence}/100"
         elif confidence >= 55:
-            main_line = f"🔴 **فروش** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی فروش** · {confidence}/100"
         else:
-            main_line = f"🟠 **فروش ضعیف** · اطمینان {confidence}٪"
+            main_line = f"**امتیاز تحلیلی فروش پایین** · {confidence}/100"
     elif "در حال تشکیل" in signal:
-        main_line = f"⏳ **در حال تشکیل** · {confidence}٪ (نزدیک به سیگنال)"
+        main_line = f"⏳ **در حال تشکیل** · امتیاز {confidence}/100 (نزدیک به سیگنال)"
     elif "دور" in signal:
-        main_line = f"⚪ **دور از ورود** · {confidence}٪"
+        main_line = f"⚪ **دور از ورود** · امتیاز {confidence}/100"
     else:
         main_line = (
             "🚫 **بلاک شده** — روند مخالف قویه"
             if override_reason
-            else f"⚪ **صبر کن** — سیگنال واضحی نیست ({confidence}٪)"
+            else f"⚪ **صبر کن** — سیگنال واضحی نیست (امتیاز {confidence}/100)"
         )
     lines.extend([main_line, ""])
 
@@ -3302,7 +3323,7 @@ def build_analysis_paragraph(
         for sc in scenarios[:3]:
             lines.extend(
                 [
-                    f"{sc.get('icon', '•')} {sc.get('condition', '')} (احتمال {int(sc.get('probability', 0.5) * 100)}٪)",
+                    f"{sc.get('icon', '•')} {sc.get('condition', '')} (وزن سناریو {int(sc.get('probability', 0.5) * 100)}/100؛ غیرآماری)",
                     f"   ↪️ {sc.get('action', '')}",
                     "",
                 ]
@@ -3310,27 +3331,27 @@ def build_analysis_paragraph(
 
     lines.extend([H("جمع‌بندی"), ""])
     if SigEnum.is_long(signal) and confidence >= 85 and not active_traps:
-        lines.append("💎 **سیگنال طلایی!** — این فرصت نایابه. با اطمینان بالا وارد شو.")
+        lines.append("امتیاز تحلیلی بالاست؛ این عدد احتمال موفقیت نیست. پیش از هر تصمیم، حد ضرر، هزینه معامله و اندازه موقعیت را بررسی کن.")
     elif SigEnum.is_long(signal) and confidence >= 70 and not active_traps:
-        lines.append("✅ **می‌تونی وارد شی** — اطمینان بالا، تله‌ای نیست.")
+        lines.append("امتیاز تحلیلی بالاست؛ نبود هشدار تله به‌معنای نبود ریسک نیست. حد ضرر و اندازه موقعیت را بررسی کن.")
         if r > 0 and (r - price) / price * 100 < 1.5:
             lines.append(f"⚠️ ولی مقاومت {_fmt(r)} نزدیکه — TP رو کمی پایین‌تر بذار.")
     elif SigEnum.is_long(signal) and active_traps:
         lines.append("🚨 **صبر کن** — تله فعاله. حتی با سیگنال LONG، الان نخر.")
     elif SigEnum.is_long(signal) and confidence >= 55:
-        lines.append("⚠️ **با احتیاط وارد شو** — فقط با ۰.۵-۱٪ سرمایه.")
+        lines.append("در صورت تصمیم به معامله، اندازه موقعیت را بر اساس سقف ریسک از پیش تعیین‌شده تنظیم کن.")
     elif SigEnum.is_long(signal):
-        lines.append("🟡 **صبر کن** — سیگنال ضعیفه، احتمال خطا بالاست.")
+        lines.append("سیگنال ضعیف است؛ برای تأیید بیشتر صبر کن.")
     elif SigEnum.is_short(signal) and confidence >= 85 and not active_traps:
-        lines.append("💎 **سیگنال طلایی فروش!** — این فرصت نایابه.")
+        lines.append("امتیاز تحلیلی فروش بالاست؛ این عدد احتمال موفقیت نیست. ریسک اهرم و حد ضرر را پیش از هر تصمیم بررسی کن.")
     elif SigEnum.is_short(signal) and confidence >= 70:
-        lines.append("🔴 **SHORT منطقیه** — ولی SL تنگ بذار، نوسان بالاست.")
+        lines.append("جهت نزولی پررنگ است؛ پیش از بررسی فروش تعهدی، حد ضرر و ریسک اهرم را ارزیابی کن.")
     elif SigEnum.is_short(signal) and confidence >= 55:
         lines.append(
-            "🔴 **فروش (SHORT)** — جهت نزولیه، اما حد ضرر رو نزدیک بذار و مراقب برگشت ناگهانی باش."
+            "جهت نزولی دیده می‌شود؛ ریسک برگشت ناگهانی و هزینه‌های فروش تعهدی را بررسی کن."
         )
     elif SigEnum.is_short(signal):
-        lines.append("🟠 **صبر کن** — ریسک SHORT ضعیف بالاست.")
+        lines.append("سیگنال فروش ضعیف است؛ برای تأیید بیشتر صبر کن.")
     else:
         if override_reason:
             lines.append("⏸ **وارد نشو** — رفتن خلاف روند قوی، پول سوزوندنه.")

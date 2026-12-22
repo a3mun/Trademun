@@ -19,12 +19,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useAppStore } from "@/store/useAppStore";
-import { useDataLoop } from "./useDataLoop"; // مسیر رو چک کن فایل useDataLoop.ts رو کجا ساختی
 
 // ═══ Types ═══
 export interface QuoteData {
@@ -32,6 +32,13 @@ export interface QuoteData {
   price: number;
   change_pct: number;
   source: string;
+  /** Server delivery time; not a substitute for the exchange trade time. */
+  updated_at?: number;
+  observed_at?: string | null;
+  age_seconds?: number | null;
+  is_stale?: boolean;
+  price_type?: string | null;
+  market_status?: string | null;
 }
 
 export interface OrderBookData {
@@ -40,6 +47,9 @@ export interface OrderBookData {
   source: string;
   imbalance: number;
   spread_pct: number;
+  best_bid?: number | null;
+  best_ask?: number | null;
+  updated_at?: number;
   pressure_fa: string;
   has_bid_wall: boolean;
   has_ask_wall: boolean;
@@ -95,12 +105,41 @@ function buildWsUrl(): string {
 // ═══ Provider ═══
 export function WebSocketProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy } =
-    useAppStore();
+  const ticker = useAppStore((state) => state.ticker);
+  const tickerName = useAppStore((state) => state.tickerName);
+  const source = useAppStore((state) => state.source);
+  const timeframe = useAppStore((state) => state.timeframe);
+  const marketType = useAppStore((state) => state.marketType);
+  const riskProfile = useAppStore((state) => state.riskProfile);
+  const strategy = useAppStore((state) => state.strategy);
   
   const [quote, setQuote] = useState<QuoteData | null>(null);
   const [orderbook, setOrderbook] = useState<OrderBookData | null>(null);
   const [status, setStatus] = useState<WSStatus>("idle");
+
+  // Central freshness gate: every page consuming this context sees only a recent quote.
+  useEffect(() => {
+    if (!quote) return;
+    const expireIfStale = () => {
+      const updatedAt = quote.updated_at;
+      const ageMs = typeof updatedAt === "number"
+        ? Date.now() - updatedAt * 1000
+        : Number.POSITIVE_INFINITY;
+      if (
+        quote.is_stale === true ||
+        !Number.isFinite(ageMs) ||
+        ageMs < -5_000 ||
+        ageMs > 60_000
+      ) {
+        setQuote((current) =>
+          current?.updated_at === updatedAt ? null : current
+        );
+      }
+    };
+    expireIfStale();
+    const timer = setInterval(expireIfStale, 1_000);
+    return () => clearInterval(timer);
+  }, [quote]);
 
   const wsRef = useRef<WebSocket | null>(null);
   const authTokenRef = useRef<string | null>(null);
@@ -203,10 +242,42 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         if (msg.type === "quote") {
           if (msg.data?.ticker && msg.data.ticker !== currentTicker) return;
           if (msg.data?.source && msg.data.source !== currentSource) return;
+          const updatedAt = Number(msg.data?.updated_at);
+          const ageMs = Date.now() - updatedAt * 1000;
+          // Ignore stale/invalid deliveries without erasing the last known-good quote.
+          // The freshness gate expires it after 60s; consumers must not treat it as live.
+          if (
+            msg.data?.is_stale === true ||
+            typeof msg.data?.price !== "number" ||
+            !Number.isFinite(msg.data.price) ||
+            msg.data.price <= 0 ||
+            !Number.isFinite(updatedAt) ||
+            ageMs < -5_000 ||
+            ageMs > 10_000
+          ) {
+            return;
+          }
           setQuote(msg.data);
         } else if (msg.type === "orderbook") {
-          if (msg.data?.ticker && msg.data.ticker !== currentTicker) return;
-          if (msg.data?.source && msg.data.source !== currentSource) return;
+          // The server always tags snapshots with their instrument identity.
+          // Missing metadata is not safe to associate with the current selection.
+          if (msg.data?.ticker !== currentTicker || msg.data?.source !== currentSource) return;
+          const imbalance = msg.data?.imbalance;
+          const spreadPct = msg.data?.spread_pct;
+          const updatedAt = Number(msg.data?.updated_at);
+          const ageMs = Date.now() - updatedAt * 1000;
+          if (
+            typeof imbalance !== "number" ||
+            !Number.isFinite(imbalance) ||
+            imbalance < 0 ||
+            imbalance > 1 ||
+            typeof spreadPct !== "number" ||
+            !Number.isFinite(spreadPct) ||
+            spreadPct < 0 ||
+            !Number.isFinite(updatedAt) ||
+            ageMs < -5_000 ||
+            ageMs > 15_000
+          ) return;
           setOrderbook(msg.data);
         }
         // 🔴 فاز ۱۶.۵ — handler سیگنال حذف شد
@@ -266,7 +337,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   // ═══ mount: باز کردن اتصال ═══
   useEffect(() => {
     mountedRef.current = true;
-    connect();
+    const initialConnectTimer = window.setTimeout(() => {
+      connectRef.current();
+    }, 0);
 
     const handleAuthChanged = () => {
       const nextToken = getToken();
@@ -289,6 +362,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("trademun-auth-changed", handleAuthChanged);
       window.removeEventListener("storage", handleStorage);
       mountedRef.current = false;
+      window.clearTimeout(initialConnectTimer);
       if (pingTimerRef.current) clearInterval(pingTimerRef.current);
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       if (wsRef.current) {
@@ -311,25 +385,29 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     const changed = prevTickerSourceRef.current !== currentKey;
     prevTickerSourceRef.current = currentKey;
 
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-
-    // 🔴 فقط اگر ticker یا source عوض شده، quote/orderbook رو پاک کن
+    // Never retain a quote/orderbook from the previous instrument, even while reconnecting.
     if (changed) {
       setQuote(null);
       setOrderbook(null);
     }
+
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
 
     // ارسال subscribe جدید با نسخه به‌روز از sendSubscribe
     sendSubscribeRef.current(ws);
   }, [sendSubscribe, ticker, source]);
   
 
-  // 🔴 فاز ۱۶.۵ — شروع حلقه مرکزی دیتا
-  useDataLoop();
+  // Analysis polling is owned by the access-gated HomeDashboardClient.
+  // Keep this provider focused on live quotes/order-book transport.
+  const contextValue = useMemo(
+    () => ({ quote, orderbook, status }),
+    [quote, orderbook, status]
+  );
 
   return (
-    <WSContext.Provider value={{ quote, orderbook, status }}>
+    <WSContext.Provider value={contextValue}>
       {children}
     </WSContext.Provider>
   );

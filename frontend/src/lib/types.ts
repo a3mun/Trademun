@@ -65,6 +65,8 @@ export interface AnalyzeResponse {
   close_series?: number[];
 
   price: number;
+  /** Price basis used to calculate SL/TP; distinct from the refreshed live quote. */
+  signal_entry_price?: number | null;
   signal: string;
   direction: "long" | "short" | "neutral";
   confidence: number;
@@ -416,7 +418,7 @@ export interface SignalHistoryItem {
   
   expired_at_price?: number | null;
   expired_pnl_pct?: number | null;
-  expired_bias?: "win" | "loss" | "flat" | null;
+  expired_bias?: "win" | "loss" | "flat" | "unknown" | null;
   
   had_trap: boolean;
   trap_type: string | null;

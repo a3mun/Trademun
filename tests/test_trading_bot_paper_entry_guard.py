@@ -125,7 +125,7 @@ def test_missing_daily_baseline_fails_closed():
 
 
 def test_daily_loss_uses_daily_equity_baseline_not_session_initial_equity():
-    result = evaluate(current_equity="985", daily_start_equity="1000")
+    result = evaluate(current_equity="985", daily_start_equity="1000", open_positions=0)
     assert result["daily_loss_pct"] == "1.5"
     assert result["paper_entry_gate_passed"] is True
 
@@ -147,7 +147,7 @@ def test_daily_loss_limit_is_strictly_blocked_at_or_above_threshold():
     [
         {"open_positions": 1.5},
         {"trades_today": True},
-        {"current_equity": "1000", "daily_start_equity": "1000", "requested_leverage": "2.5"},
+        {"current_equity": "1000", "daily_start_equity": "1000", "requested_leverage": "2.25"},
     ],
 )
 def test_guard_rejects_fractional_or_boolean_counts_and_leverage(override):
@@ -190,7 +190,7 @@ def test_guard_rejects_allocation_above_initial_paper_equity():
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"max_leverage": "2.5"},
+        {"max_leverage": "2.25"},
         {"max_leverage": "11"},
         {"max_daily_loss_pct": "0.1"},
     ],
@@ -208,7 +208,7 @@ def test_guard_rejects_invalid_hard_risk_caps(overrides):
 
 
 def test_guard_supports_configured_position_limit_up_to_five():
-    policy = settings(max_concurrent_positions=5)
+    policy = settings(max_concurrent_positions=5, max_daily_loss_pct="5")
     allowed = evaluate_paper_entry_guard(
         policy,
         initial_equity="1000", current_equity="1000",
@@ -260,6 +260,94 @@ def test_guard_rejects_position_limit_above_five():
     with pytest.raises(PaperEntryGuardError, match="invalid_count_limit"):
         evaluate_paper_entry_guard(
             settings(max_concurrent_positions=6),
+            initial_equity="1000", current_equity="1000",
+            daily_start_equity="1000", committed_margin="0",
+            requested_margin="50", requested_leverage=3,
+            open_positions=0, trades_today=0, has_stop_loss=True,
+            market_data_fresh=True, market_enabled=True,
+        )
+
+def test_admin_guard_accepts_ten_concurrent_positions_and_twenty_daily_entries():
+    policy = settings(max_concurrent_positions=10, max_daily_trades=20, max_daily_loss_pct="10")
+    result = evaluate_paper_entry_guard(
+        policy,
+        initial_equity="1000", current_equity="1000",
+        daily_start_equity="1000", committed_margin="600",
+        requested_margin="50", requested_leverage=3,
+        open_positions=9, trades_today=19, has_stop_loss=True,
+        market_data_fresh=True, market_enabled=True,
+        max_allowed_concurrent_positions=10,
+        max_allowed_daily_trades=20,
+    )
+    assert result["paper_entry_gate_passed"] is True
+
+    blocked = evaluate_paper_entry_guard(
+        policy,
+        initial_equity="1000", current_equity="1000",
+        daily_start_equity="1000", committed_margin="600",
+        requested_margin="50", requested_leverage=3,
+        open_positions=10, trades_today=20, has_stop_loss=True,
+        market_data_fresh=True, market_enabled=True,
+        max_allowed_concurrent_positions=10,
+        max_allowed_daily_trades=20,
+    )
+    assert "concurrent_position_limit_reached" in blocked["blocked_reasons"]
+    assert "daily_trade_limit_reached" in blocked["blocked_reasons"]
+
+
+def test_regular_user_guard_rejects_admin_only_limits():
+    with pytest.raises(PaperEntryGuardError, match="invalid_count_limit"):
+        evaluate_paper_entry_guard(
+            settings(max_concurrent_positions=6),
+            initial_equity="1000", current_equity="1000",
+            daily_start_equity="1000", committed_margin="0",
+            requested_margin="50", requested_leverage=3,
+            open_positions=0, trades_today=0, has_stop_loss=True,
+            market_data_fresh=True, market_enabled=True,
+        )
+    with pytest.raises(PaperEntryGuardError, match="invalid_count_limit"):
+        evaluate_paper_entry_guard(
+            settings(max_daily_trades=11),
+            initial_equity="1000", current_equity="1000",
+            daily_start_equity="1000", committed_margin="0",
+            requested_margin="50", requested_leverage=3,
+            open_positions=0, trades_today=0, has_stop_loss=True,
+            market_data_fresh=True, market_enabled=True,
+            max_allowed_daily_trades=10,
+        )
+
+
+def test_entry_guard_accepts_half_step_leverage_and_preserves_profile_acknowledgement():
+    result = evaluate_paper_entry_guard(
+        settings(max_leverage="2.5"),
+        initial_equity="1000", current_equity="1000",
+        daily_start_equity="1000", committed_margin="200",
+        requested_margin="100", requested_leverage="2.5",
+        open_positions=1, trades_today=2, has_stop_loss=True,
+        market_data_fresh=True, market_enabled=True,
+    )
+    assert result["paper_entry_gate_passed"] is True
+
+
+def test_entry_guard_rejects_quarter_step_leverage():
+    with pytest.raises(PaperEntryGuardError, match="invalid_requested_leverage"):
+        evaluate(requested_leverage="2.25")
+
+def test_daily_loss_guard_reserves_risk_for_open_and_proposed_positions():
+    result = evaluate(
+        current_equity="985",
+        daily_start_equity="1000",
+        open_positions=1,
+    )
+    assert result["daily_loss_pct"] == "1.5"
+    assert result["paper_entry_gate_passed"] is False
+    assert "daily_loss_limit_reached" in result["blocked_reasons"]
+
+
+def test_guard_rejects_aggregate_risk_above_daily_loss_limit():
+    with pytest.raises(PaperEntryGuardError, match="invalid_risk_settings"):
+        evaluate_paper_entry_guard(
+            settings(max_concurrent_positions=5, max_daily_loss_pct="3"),
             initial_equity="1000", current_equity="1000",
             daily_start_equity="1000", committed_margin="0",
             requested_margin="50", requested_leverage=3,

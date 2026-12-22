@@ -58,6 +58,7 @@ class AnalyzeResponse(BaseModel):
 
     # ═══ نتیجه تحلیل ═══
     price: float
+    signal_entry_price: Optional[float] = None
     signal: str
     direction: str
     confidence: int
@@ -82,7 +83,8 @@ class AnalyzeResponse(BaseModel):
     # ═══ کارمزد و R:R واقعی ═══
     rr_gross: Optional[float] = None
     rr_net: Optional[float] = None
-    fee_pct: Optional[float] = None
+    fee_pct: Optional[float] = None  # نام قدیمی؛ ممکن است هزینه اجرای مدل‌شده را هم شامل شود
+    round_trip_cost_pct: Optional[float] = None
     fee_ratio: Optional[float] = None
     breakeven_pct: Optional[float] = None
     is_worthwhile: Optional[bool] = None
@@ -152,6 +154,12 @@ class QuoteResponse(BaseModel):
     change_pct: float = 0.0
     source: str
     available: bool = True
+    # Exchange observation time is distinct from API/WebSocket delivery time.
+    observed_at: Optional[datetime] = None
+    age_seconds: Optional[float] = None
+    is_stale: bool = False
+    price_type: Optional[str] = None
+    market_status: Optional[str] = None
 
 
 # ═══════════════════════════════════════════════════════════
@@ -260,25 +268,27 @@ class BacktestStats(BaseModel):
     timeout_wins: int = 0
     timeout_losses: int = 0
     timeout_flats: int = 0
+    unknown: int = 0
+    closed_real: int = 0
 
     # ─── معیارهای اصلی ───
     win_rate: float = 0.0  # (TP + Timeout Win) / closed
-    tp_hit_rate: float = 0.0  # 🆕 فقط TP / closed
+    tp_hit_rate: Optional[float] = None  # محاسبه‌نشده در گزارش برخورد سیگنال
     direction_accuracy: float = 0.0  # (TP + Timeout Win) / closed
 
     # ─── 🆕 فاز ۱۴.۷.۱ ───
-    avg_tp_level: float = 0.0  # میانگین TP لمس‌شده (1-3)
+    avg_tp_level: Optional[float] = None  # میانگین TP لمس‌شده (1-3)
 
     # ─── روند ───
     trend_correct: int = 0
     trend_wrong: int = 0
-    trend_accuracy: float = 0.0
+    trend_accuracy: Optional[float] = None
 
     # ─── بقیه ───
-    profit_factor: float = 0.0
-    avg_rr: float = 0.0
-    avg_rr_net: float = 0.0
-    expectancy: float = 0.0
+    profit_factor: Optional[float] = None
+    avg_rr: Optional[float] = None
+    avg_rr_net: Optional[float] = None
+    expectancy: Optional[float] = None
 
 
 class BacktestResponse(BaseModel):

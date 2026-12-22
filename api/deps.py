@@ -14,7 +14,7 @@ Dependencyهای مشترک FastAPI — احراز هویت و rate limiting
 import logging
 import secrets
 import time
-from collections import defaultdict
+from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -78,7 +78,8 @@ async def require_admin(
 # ═══════════════════════════════════════════════════════════
 # ۲. Rate limiting ساده
 # ═══════════════════════════════════════════════════════════
-_buckets: dict[str, list[float]] = defaultdict(list)
+_buckets: OrderedDict[str, list[float]] = OrderedDict()
+_MAX_RATE_LIMIT_BUCKETS = 10000
 _ADMIN_RATE_BYPASS_TTL = 5.0
 _admin_rate_bypass_cache: dict[str, tuple[float, bool]] = {}
 
@@ -124,13 +125,19 @@ def _is_verified_admin_request(request: Request) -> bool:
 
 def rate_limit(key: str, limit: int, window_sec: int = 60) -> None:
     now = time.time()
-    bucket = _buckets[key]
+    bucket = _buckets.get(key)
+    if bucket is None:
+        bucket = []
+    else:
+        _buckets.move_to_end(key)
 
     cutoff = now - window_sec
     while bucket and bucket[0] < cutoff:
         bucket.pop(0)
 
     if len(bucket) >= limit:
+        _buckets[key] = bucket
+        _buckets.move_to_end(key)
         retry_after = int(bucket[0] + window_sec - now) + 1
         logger.warning(f"[RateLimit] ⚠️ {key} از حد گذشت ({limit}/{window_sec}s)")
         raise HTTPException(
@@ -140,6 +147,10 @@ def rate_limit(key: str, limit: int, window_sec: int = 60) -> None:
         )
 
     bucket.append(now)
+    _buckets[key] = bucket
+    _buckets.move_to_end(key)
+    while len(_buckets) > _MAX_RATE_LIMIT_BUCKETS:
+        _buckets.popitem(last=False)
 
 
 def reset_rate_limits() -> None:

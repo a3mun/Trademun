@@ -47,24 +47,38 @@ function isValidDate(value: string | Date) {
   return !Number.isNaN(date.getTime());
 }
 
+type HeaderUser = NonNullable<ReturnType<typeof getUser>>;
+type SubscriptionData = { status?: string; end_date?: string; plan?: string } | null;
+type BotSubscriptionData = { active?: boolean; status?: string; end_date?: string } | null;
+
 // کامپوننت هدر
 export function Header() {
   const router = useRouter();
 
   const [isAccountOpen, setIsAccountOpen] = useState(false);
-  const [user, setUserData] = useState<any>(null);
-  const [subData, setSubData] = useState<any>(null);
-  const [botSubData, setBotSubData] = useState<any>(null);
+  const [user, setUserData] = useState<HeaderUser | null>(null);
+  const [subData, setSubData] = useState<SubscriptionData>(null);
+  const [botSubData, setBotSubData] = useState<BotSubscriptionData>(null);
   const [accountLoaded, setAccountLoaded] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const accountRequestIdRef = useRef(0);
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   // وضعیت ورود را بعد از بارگذاری کلاینت بررسی می‌کنیم
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    const updateNow = () => setNow(Date.now());
+    updateNow();
+    const timer = window.setInterval(updateNow, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // دریافت و به‌روزرسانی اطلاعات حساب
   const loadAccountData = useCallback(() => {
+    const requestId = ++accountRequestIdRef.current;
     const token = getToken();
     const currentUser = getUser();
 
@@ -79,29 +93,16 @@ export function Header() {
     }
 
     try {
-      const storedSubscription = localStorage.getItem(
-        "trademun_subscription"
-      );
-
-      if (storedSubscription) {
-        const parsedSubscription = JSON.parse(storedSubscription);
-
-        setSubData(
-          parsedSubscription &&
-            typeof parsedSubscription === "object"
-            ? parsedSubscription
-            : null
-        );
-      } else {
-        setSubData(null);
-      }
+      const storedSubscription = localStorage.getItem("trademun_subscription");
+      const parsedSubscription = storedSubscription ? JSON.parse(storedSubscription) : null;
+      setSubData(parsedSubscription && typeof parsedSubscription === "object" ? parsedSubscription : null);
     } catch {
       setSubData(null);
     }
 
     setAccountLoaded(false);
 
-    // Refresh subscription entitlements from the server; localStorage is only a fallback.
+    // Refresh subscription entitlements from the server; ignore responses from a previous account/session.
     void fetch(`${apiUrl}/subscription/my`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
@@ -109,10 +110,12 @@ export function Header() {
       if (!response.ok) throw new Error("subscription_status_unavailable");
       return response.json();
     }).then((payload) => {
+      if (requestId !== accountRequestIdRef.current || getToken() !== token) return;
       setSubData(payload?.subscription ?? null);
       setBotSubData(payload?.trading_bot_subscription ?? null);
       setAccountLoaded(true);
     }).catch(() => {
+      if (requestId !== accountRequestIdRef.current || getToken() !== token) return;
       setBotSubData({ status: "unavailable" });
       setAccountLoaded(true);
     });
@@ -120,7 +123,10 @@ export function Header() {
 
   // بارگذاری اولیه و همگام‌سازی اطلاعات
   useEffect(() => {
-    loadAccountData();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) loadAccountData();
+    });
 
     const handleFocus = () => {
       loadAccountData();
@@ -135,6 +141,7 @@ export function Header() {
     const handleStorage = (event: StorageEvent) => {
       if (
         event.key === "trademun_subscription" ||
+        event.key === "trademun_token" ||
         event.key === null
       ) {
         loadAccountData();
@@ -151,6 +158,7 @@ export function Header() {
     );
 
     return () => {
+      active = false;
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("trademun-auth-changed", handleFocus);
       window.removeEventListener("storage", handleStorage);
@@ -219,11 +227,14 @@ export function Header() {
     subData?.status === "active" &&
     !!subData?.end_date &&
     isValidDate(subData.end_date) &&
-    new Date(subData.end_date).getTime() > Date.now();
+    now !== null &&
+    new Date(subData.end_date).getTime() > now;
 
-  const subscriptionEndDate = hasActiveSubscription
-    ? new Date(subData.end_date)
+  const subscriptionEndDateValue = subData?.end_date;
+  const subscriptionEndDate = hasActiveSubscription && subscriptionEndDateValue
+    ? new Date(subscriptionEndDateValue)
     : null;
+  const botSubscriptionEndDate = botSubData?.end_date;
   const botSubscriptionActive = botSubData?.active === true;
   const botSubscriptionReserved = botSubData?.status === "reserved";
 
@@ -347,10 +358,10 @@ export function Header() {
                             <p className="mt-1 flex items-center gap-1 text-[9px] text-gray-500">
                               <Clock className="h-3 w-3" />
 
-                              اشتراک: {getPlanName(subData.plan)} تا{" "}
+                              اشتراک: {getPlanName(subData?.plan ?? "free")} تا{" "}
 
                               {new Intl.DateTimeFormat("fa-IR").format(
-                                subscriptionEndDate!
+                                subscriptionEndDate as Date
                               )}
                             </p>
                           ) : (
@@ -365,7 +376,7 @@ export function Header() {
                               {botSubData?.status === "unavailable"
                                 ? "وضعیت دسترسی ربات دریافت نشد"
                                 : botSubscriptionActive
-                                  ? `دسترسی نسخه دمو تا ${botSubData?.end_date ? new Intl.DateTimeFormat("fa-IR").format(new Date(botSubData.end_date)) : "نامشخص"} فعال است`
+                                  ? `دسترسی نسخه دمو تا ${botSubscriptionEndDate ? new Intl.DateTimeFormat("fa-IR").format(new Date(botSubscriptionEndDate)) : "نامشخص"} فعال است`
                                   : botSubscriptionReserved
                                     ? "تمدید دسترسی نسخه دمو رزرو شده است"
                                     : "دسترسی نسخه دمو فعال نیست"}

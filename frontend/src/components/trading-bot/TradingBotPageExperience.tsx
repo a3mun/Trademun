@@ -23,7 +23,7 @@ export function TradingBotPageExperience({ children }: { children: ReactNode }) 
           <div className="text-center">
             <p className="text-[10px] font-bold text-[#d6ad60]">ورود و دسترسی</p>
             <h2 id="bot-access-title" className="mt-1 text-lg font-black text-white">دسترسی به مرکز ربات معامله‌گر</h2>
-            <p className="mt-1 text-xs text-slate-500">ربات دو حالت حساب دمو و حساب اصلی دارد؛ فعلاً حساب دمو فعال است و حساب اصلی تا تکمیل آزمون‌های ایمنی قفل است.</p>
+            <p className="mt-1 text-xs text-slate-500">ربات دو حالت حساب دمو و حساب اصلی دارد؛ معاملات دمو قابل اجرا هستند و حساب اصلی برای مشاهده اطلاعات و آماده‌سازی تنظیمات مستقل در دسترس است، اما اجرای سفارش واقعی غیرفعال است.</p>
           </div>
         )}
         <TradingBotAccessGate onReadyChange={handleAccessChange} />

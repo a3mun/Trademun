@@ -14,7 +14,8 @@ import os
 import gzip
 import shutil
 import subprocess
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.blocking import BlockingScheduler
@@ -33,6 +34,78 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+_PERIODIC_WORKER_LOG_INTERVAL_SECONDS = 300.0
+_PERIODIC_WORKER_ERROR_LOG_INTERVAL_SECONDS = 60.0
+_periodic_worker_last_summary_at: dict[str, float] = {}
+_periodic_worker_last_error_at: dict[str, float] = {}
+
+
+def _should_log_periodic_worker_cycle(
+    worker: str,
+    stats: dict,
+    *,
+    meaningful_keys: tuple[str, ...],
+    error_keys: tuple[str, ...] = ("errors",),
+    now_monotonic: float | None = None,
+) -> bool:
+    """Suppress quiet cycle logs; keep meaningful transitions and sampled errors."""
+    current = time.monotonic() if now_monotonic is None else float(now_monotonic)
+    if any(int(stats.get(key) or 0) > 0 for key in meaningful_keys):
+        _periodic_worker_last_summary_at[worker] = current
+        return True
+    if any(int(stats.get(key) or 0) > 0 for key in error_keys):
+        previous_error = _periodic_worker_last_error_at.get(worker)
+        if previous_error is None or current - previous_error >= _PERIODIC_WORKER_ERROR_LOG_INTERVAL_SECONDS:
+            _periodic_worker_last_error_at[worker] = current
+            _periodic_worker_last_summary_at[worker] = current
+            return True
+        return False
+    previous = _periodic_worker_last_summary_at.get(worker)
+    if previous is None or current - previous >= _PERIODIC_WORKER_LOG_INTERVAL_SECONDS:
+        _periodic_worker_last_summary_at[worker] = current
+        return True
+    return False
+
+
+_QUOTE_WORKER_LOG_INTERVAL_SECONDS = 300.0
+_QUOTE_WORKER_ERROR_LOG_INTERVAL_SECONDS = 60.0
+_quote_worker_last_summary_at: float | None = None
+_quote_worker_last_error_at: float | None = None
+
+
+def _should_log_paper_quote_worker_cycle(
+    stats: dict, *, now_monotonic: float | None = None
+) -> bool:
+    """Rate-limit 2-second quote-worker summaries while keeping fills/errors visible."""
+    global _quote_worker_last_summary_at, _quote_worker_last_error_at
+    current = time.monotonic() if now_monotonic is None else float(now_monotonic)
+    meaningful = any(
+        int(stats.get(key) or 0) > 0
+        for key in ("fills", "closed_positions", "partial_stops", "partial_take_profits", "stop_latches")
+    )
+    if meaningful:
+        _quote_worker_last_summary_at = current
+        if stats.get("errors"):
+            _quote_worker_last_error_at = current
+        return True
+    if int(stats.get("errors") or 0) > 0:
+        if (
+            _quote_worker_last_error_at is None
+            or current - _quote_worker_last_error_at >= _QUOTE_WORKER_ERROR_LOG_INTERVAL_SECONDS
+        ):
+            _quote_worker_last_error_at = current
+            _quote_worker_last_summary_at = current
+            return True
+        return False
+    if (
+        _quote_worker_last_summary_at is None
+        or current - _quote_worker_last_summary_at >= _QUOTE_WORKER_LOG_INTERVAL_SECONDS
+    ):
+        _quote_worker_last_summary_at = current
+        return True
+    return False
+
 
 # ═══════════════════════════════════════════════════════════
 # لیست نمادها
@@ -205,11 +278,54 @@ def auto_backup():
             except OSError as cleanup_error:
                 logger.warning("[AutoBackup] Could not remove old backup %s: %s",
                                old_backup.name, cleanup_error)
-        logger.info("[AutoBackup] ✅ Backup created: %s | old backups removed: %s",
-                    archive_path.name, removed)
+        archive_size_mb = archive_path.stat().st_size / (1024 * 1024)
+        disk_free_gb = shutil.disk_usage(backup_dir).free / (1024 * 1024 * 1024)
+        logger.info(
+            "[AutoBackup] Backup created: %s | size_mb=%.2f | disk_free_gb=%.2f | old_backups_removed=%s",
+            archive_path.name, archive_size_mb, disk_free_gb, removed,
+        )
     except Exception as exc:
         logger.error("[AutoBackup] ❌ خطا: %s", exc, exc_info=True)
 
+
+
+
+
+
+def run_nightly_cache_maintenance():
+    """Purge expired disposable caches during the Tehran low-traffic window."""
+    from sqlalchemy import delete
+    from sqlmodel import Session
+    from api.database import engine
+    from api.models import TradingBotPaperEvent
+    from services.cache import cleanup_expired_caches
+    from services.shared_analysis_cache import cleanup_expired_shared_analysis_cache
+
+    current = datetime.now(timezone.utc)
+    try:
+        with Session(engine) as db:
+            shared_removed = cleanup_expired_shared_analysis_cache(db, now=current)
+            bot_result = db.execute(
+                delete(TradingBotPaperEvent).where(
+                    TradingBotPaperEvent.event_type == "opportunity_shared_cache",
+                    TradingBotPaperEvent.created_at < current - timedelta(hours=6),
+                )
+            )
+            bot_removed = int(bot_result.rowcount or 0)
+            db.commit()
+        local_report = cleanup_expired_caches()
+        logger.info(
+            "[NightlyCacheMaintenance] expired_rows_removed=%s bot_cache_rows_removed=%s local_cache_entries_removed=%s",
+            shared_removed,
+            bot_removed,
+            local_report["total_removed"],
+        )
+    except Exception as exc:
+        logger.error(
+            "[NightlyCacheMaintenance] failed: %s",
+            type(exc).__name__,
+            exc_info=True,
+        )
 
 
 def write_scheduler_status(scheduler, event=None):
@@ -260,8 +376,31 @@ def scheduler_status_listener(event):
 scheduler_instance = None
 
 
+_scheduler_metrics_last_logged_at = 0.0
+
+
 def scheduler_heartbeat():
+    global _scheduler_metrics_last_logged_at
     try:
+        from api.process_metrics import read_process_rss_bytes
+
+        current_monotonic = time.monotonic()
+        if current_monotonic - _scheduler_metrics_last_logged_at >= 300.0:
+            rss_bytes = read_process_rss_bytes()
+            if rss_bytes is not None:
+                logger.info(
+                    "[ProcessMemory] service=scheduler rss_mb=%.1f",
+                    rss_bytes / (1024 * 1024),
+                )
+            _scheduler_metrics_last_logged_at = current_monotonic
+
+        from api.cache_metrics import take_shared_cache_metrics_snapshot
+        cache_metrics = take_shared_cache_metrics_snapshot()
+        if cache_metrics:
+            logger.info(
+                "[SharedCacheMetrics] service=scheduler window=5m metrics=%s",
+                cache_metrics,
+            )
         write_scheduler_status(scheduler_instance)
     except Exception as exc:
         logger.warning("[SchedulerStatus] Heartbeat failed: %s", type(exc).__name__)
@@ -276,10 +415,53 @@ def run_paper_position_management():
     try:
         with Session(engine) as db:
             stats = process_open_paper_positions(db, max_sessions=50, max_positions_per_session=100)
-        logger.info("[PaperWorker] cycle complete: %s", stats)
+        if _should_log_periodic_worker_cycle(
+            "paper_position",
+            stats,
+            meaningful_keys=("positions_closed", "take_profit_fills", "expired_positions", "ambiguous_intrabar"),
+            error_keys=("errors", "daily_baseline_errors", "blocked_cost_profile"),
+        ):
+            level = logging.WARNING if any(
+                int(stats.get(key) or 0) > 0
+                for key in ("errors", "daily_baseline_errors", "blocked_cost_profile")
+            ) else logging.INFO
+            logger.log(level, "[PaperWorker] cycle summary: %s", stats)
     except Exception as exc:
-        logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
+        if _should_log_periodic_worker_cycle(
+            "paper_position", {"errors": 1},
+            meaningful_keys=(), error_keys=("errors",),
+        ):
+            logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
 
+
+
+
+
+def run_paper_quote_exit_management():
+    """Run the read-only WebSocket quote/depth exit manager."""
+    from sqlmodel import Session
+    from api.database import engine
+    from services.trading_bot_paper_worker import process_nobitex_quote_exits
+
+    started_at = time.monotonic()
+    try:
+        with Session(engine) as db:
+            stats = process_nobitex_quote_exits(db, max_sessions=20, max_positions_per_session=10)
+        elapsed_ms = (time.monotonic() - started_at) * 1000
+        if _should_log_paper_quote_worker_cycle(stats):
+            level = logging.WARNING if int(stats.get("errors") or 0) else logging.INFO
+            logger.log(
+                level,
+                "[PaperQuoteWorker] cycle complete: %s duration_ms=%.1f",
+                stats, elapsed_ms,
+            )
+    except Exception as exc:
+        if _should_log_paper_quote_worker_cycle({"errors": 1}):
+            logger.error(
+                "[PaperQuoteWorker] cycle failed: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
 
 
 def run_paper_opportunity_scan_cycle():
@@ -380,13 +562,13 @@ def main():
             "(TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED=false)"
         )
 
-    # Automatic paper entries are a separate opt-in from position management.
-    # User-level paper_auto_entry_enabled must also be true; no live order API exists here.
+    # Paper workers are available by default; actual entries still require explicit per-user opt-in.
+    # No live order API exists in this worker.
     paper_auto_entry_worker_enabled = os.getenv(
-        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     paper_position_worker_requested = os.getenv(
-        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     if paper_auto_entry_worker_enabled and not paper_position_worker_requested:
         logger.error(
@@ -410,12 +592,24 @@ def main():
     else:
         logger.info("[PaperAutoEntry] disabled (TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false)")
 
-    # Paper position manager is opt-in and only manages existing paper positions.
+    # Paper position manager runs by default and only manages existing paper positions.
     # It never opens new positions or submits exchange orders.
     paper_worker_enabled = os.getenv(
-        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
     if paper_worker_enabled:
+        # Scheduler is a separate process from FastAPI and has an independent
+        # in-memory quote cache. Start its own public Nobitex feed here.
+        try:
+            from core.nobitex_ws import start_nobitex_ws_background_thread
+
+            start_nobitex_ws_background_thread()
+        except Exception as exc:
+            logger.error(
+                "[NobitexWS] scheduler feed startup failed: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
         scheduler.add_job(
             run_paper_position_management,
             IntervalTrigger(minutes=1),
@@ -423,6 +617,14 @@ def main():
             max_instances=1,
             coalesce=True,
             misfire_grace_time=30,
+        )
+        scheduler.add_job(
+            run_paper_quote_exit_management,
+            IntervalTrigger(seconds=2),
+            id="trading_bot_paper_quote_exit_manager",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=5,
         )
         logger.warning(
             "[PaperWorker] ENABLED: managing existing paper positions only; "
@@ -442,6 +644,16 @@ def main():
     scheduler.add_listener(
         scheduler_status_listener,
         EVENT_JOB_EXECUTED | EVENT_JOB_ERROR | EVENT_SCHEDULER_STARTED,
+    )
+
+    # Disposable-cache cleanup at 03:20 Tehran; live market and position workers stay active.
+    scheduler.add_job(
+        run_nightly_cache_maintenance,
+        CronTrigger(hour=3, minute=20, timezone=ZoneInfo("Asia/Tehran")),
+        id="nightly_cache_maintenance",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=3600,
     )
 
     # بک‌آپ خودکار هر روز ساعت ۰۴:۳۰ به وقت تهران

@@ -1,13 +1,14 @@
-"""Rank analyzer candidates using Trademun's verified signal history as a benchmark.
+"""Rank directional analyzer candidates using verified Trademun history.
 
 Historical data enriches ranking and transparency; it is never a mandatory gate.
-The analyzer's own signal-quality and cost checks remain authoritative.
+User-specific paper execution costs are applied later during risk sizing and PnL.
 """
 from __future__ import annotations
 
 from typing import Any, Iterable
 
 from services.trading_bot_signal_analytics import _confidence_band, normalize_signal_symbol
+from services.trading_bot_profit_targets import weighted_gross_rr
 
 DEFAULT_MIN_GROUP_SAMPLES = 20
 PRIOR_STRENGTH = 20.0
@@ -56,6 +57,19 @@ def _historical_evidence(
     strict_key = f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|{strategy}|{risk_profile}"
     lookups = [
         ("exact", "symbol_timeframe_confidence_direction_regime_strategy_risk", strict_key),
+        ("symbol_timeframe_confidence_direction_regime_strategy",
+         "symbol_timeframe_confidence_direction_regime_strategy",
+         f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}|{strategy}"),
+        ("symbol_timeframe_confidence_strategy", "symbol_timeframe_confidence_strategy",
+         f"{symbol}|{timeframe}|{confidence}|{strategy}"),
+        ("symbol_timeframe_strategy", "symbol_timeframe_strategy", f"{symbol}|{timeframe}|{strategy}"),
+        ("timeframe_confidence_strategy", "timeframe_confidence_strategy",
+         f"{timeframe}|{confidence}|{strategy}"),
+        ("timeframe_strategy", "timeframe_strategy", f"{timeframe}|{strategy}"),
+        ("symbol_strategy", "symbol_strategy", f"{symbol}|{strategy}"),
+        ("strategy", "strategy", strategy),
+        # Cross-strategy groups are last-resort fallbacks only when no
+        # evidence exists for the candidate's own strategy.
         ("symbol_timeframe_confidence_direction_regime", "symbol_timeframe_confidence_direction_regime",
          f"{symbol}|{timeframe}|{confidence}|{direction}|{regime}"),
         ("symbol_timeframe_confidence", "symbol_timeframe_confidence",
@@ -63,7 +77,6 @@ def _historical_evidence(
         ("symbol_timeframe", "symbol_timeframe", f"{symbol}|{timeframe}"),
         ("timeframe_confidence", "timeframe_confidence", f"{timeframe}|{confidence}"),
         ("timeframe", "timeframe", timeframe),
-        ("strategy", "strategy", strategy),
     ]
 
     available: list[tuple[str, str, dict[str, Any]]] = []
@@ -73,18 +86,55 @@ def _historical_evidence(
         if isinstance(item, dict) and int(item.get("signals") or 0) > 0:
             available.append((level, key, item))
 
-    # Prefer the narrowest group with enough realized outcomes. Otherwise use
-    # the most specific available group without turning missing data into a veto.
-    for level, key, item in available:
+    strategy_levels = {
+        "exact",
+        "symbol_timeframe_confidence_direction_regime_strategy",
+        "symbol_timeframe_confidence_strategy",
+        "symbol_timeframe_strategy",
+        "timeframe_confidence_strategy",
+        "timeframe_strategy",
+        "symbol_strategy",
+        "strategy",
+    }
+    strategy_available = [item for item in available if item[0] in strategy_levels]
+    fallback_available = [item for item in available if item[0] not in strategy_levels]
+
+    # Never prefer a larger cross-strategy sample over available evidence for
+    # this strategy. Within the same strategy, prefer a sufficiently populated
+    # narrow group; otherwise retain the most specific available sample.
+    for level, key, item in strategy_available:
         if (
             int(item.get("signals") or 0) >= min_group_samples
             and int(item.get("decided") or 0) >= min_group_samples
             and int(item.get("realized_net_r_sample") or 0) >= min_group_samples
         ):
             return level, key, item
+    if strategy_available:
+        return max(
+            strategy_available,
+            key=lambda row: (
+                int(row[2].get("realized_net_r_sample") or 0),
+                int(row[2].get("decided") or 0),
+                int(row[2].get("signals") or 0),
+            ),
+        )
 
-    if available:
-        return available[0]
+    for level, key, item in fallback_available:
+        if (
+            int(item.get("signals") or 0) >= min_group_samples
+            and int(item.get("decided") or 0) >= min_group_samples
+            and int(item.get("realized_net_r_sample") or 0) >= min_group_samples
+        ):
+            return level, key, item
+    if fallback_available:
+        return max(
+            fallback_available,
+            key=lambda row: (
+                int(row[2].get("realized_net_r_sample") or 0),
+                int(row[2].get("decided") or 0),
+                int(row[2].get("signals") or 0),
+            ),
+        )
 
     overall = report.get("overall") if isinstance(report, dict) else None
     if isinstance(overall, dict) and int(overall.get("signals") or 0) > 0:
@@ -100,10 +150,12 @@ def rank_opportunity_candidates(
     min_win_rate_pct: float = 50.0,
     min_planned_rr_net: float = 1.0,
 ) -> dict[str, Any]:
-    """Rank valid analyzer candidates; historical evidence never blocks them.
+    """Rank candidates using weighted TP-ladder geometry and verified history.
 
-    min_win_rate_pct and min_planned_rr_net remain accepted for call compatibility;
-    the analyzer's own worthwhile/cost checks are the candidate quality gate.
+    Cost-adjusted R:R depends on the user's actual fee tier. It is reported but
+    never used as a mandatory gate here; the confirmed paper-session cost profile
+    is applied by position sizing and simulated PnL. Legacy threshold arguments
+    remain accepted for call compatibility.
     """
     if min_group_samples < 1:
         raise ValueError("min_group_samples must be positive")
@@ -123,7 +175,23 @@ def rank_opportunity_candidates(
         regime = str(candidate.get("regime") or "unknown").strip().lower()
         strategy = str(candidate.get("strategy") or "unknown").strip().lower()
         risk_profile = str(candidate.get("risk_profile") or "unknown").strip().lower()
-        planned_rr = _finite_positive(candidate.get("rr_net"))
+        planned_rr = _finite_positive(candidate.get("rr_gross"))
+        if planned_rr is None:
+            # Older analyzer adapters may expose only the entry/SL/TP levels.
+            # Reconstruct gross geometry from those levels; never substitute
+            # cost-adjusted rr_net, which depends on user-specific fee assumptions.
+            entry = _finite_positive(candidate.get("price"))
+            stop = _finite_positive(candidate.get("stop_loss"))
+            target = _finite_positive(candidate.get("take_profit"))
+            valid_geometry = (
+                entry is not None and stop is not None and target is not None
+                and (
+                    (direction == "long" and stop < entry < target)
+                    or (direction == "short" and target < entry < stop)
+                )
+            )
+            if valid_geometry:
+                planned_rr = abs(target - entry) / abs(entry - stop)
 
         reasons: list[str] = []
         if direction not in {"long", "short"}:
@@ -135,7 +203,7 @@ def rank_opportunity_candidates(
         if risk_profile not in {"conservative", "aggressive"}:
             reasons.append("candidate_risk_profile_unavailable")
         if planned_rr is None:
-            reasons.append("candidate_net_rr_unavailable")
+            reasons.append("candidate_gross_rr_unavailable")
 
         match_level, group_key, evidence = _historical_evidence(
             candidate, signal_report if isinstance(signal_report, dict) else {},
@@ -149,7 +217,6 @@ def rank_opportunity_candidates(
         if signal_success_rate is None and signals > 0:
             # Backward compatibility with older aggregate reports.
             signal_success_rate = wins / signals * 100.0
-        historical_rr = _finite_positive(evidence.get("avg_planned_rr_net"))
         realized_sample = int(evidence.get("realized_net_r_sample") or 0)
         net_expectancy_r = _finite_number(evidence.get("net_expectancy_r"))
         profit_factor = _finite_nonnegative(evidence.get("profit_factor"))
@@ -165,7 +232,10 @@ def rank_opportunity_candidates(
             ) / (signals + PRIOR_STRENGTH)
             if signal_success_rate is not None else 50.0
         )
-        rr_reference = min(planned_rr, historical_rr) if planned_rr and historical_rr else planned_rr
+        # The final target overstates reward when the position exits in 50/30/20
+        # tranches. Rank with the actual volume-weighted TP ladder where available.
+        weighted_rr = weighted_gross_rr(candidate)
+        rr_reference = float(weighted_rr) if weighted_rr is not None else planned_rr
         rr_component = min((rr_reference or 0.0) / 2.0, 1.0) * 100.0
         expectancy_component = (
             max(0.0, min(100.0, 50.0 + net_expectancy_r * 50.0))
@@ -195,6 +265,13 @@ def rank_opportunity_candidates(
         )
         row = {
             **candidate,
+            "final_target_rr_gross": planned_rr,
+            "tp_ladder_weighted_rr_gross": (
+                float(weighted_rr) if weighted_rr is not None else None
+            ),
+            "screening_rr_basis": (
+                "weighted_tp_ladder" if weighted_rr is not None else "final_target"
+            ),
             "historical_evidence": {
                 "group_key": group_key,
                 "match_level": match_level,

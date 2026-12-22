@@ -6,6 +6,7 @@ WebSocket تبدیل — قیمت لحظه‌ای و ساخت کندل (فاز �
 import asyncio
 import json
 import logging
+import time
 from typing import Optional
 
 import websockets
@@ -127,12 +128,16 @@ async def _listen_tabdeal():
                                     "bid_volume": bid_vol,
                                     "ask_volume": ask_vol,
                                     "total_volume": total_vol,
+                                    "updated_at": time.time(),
                                 }
                                 # 🔴 بلاک candle_builder حذف شد (فاز ۱۶.۶)
 
                     except Exception as e:
                         logger.debug(f"[TabdealWS] parse error: {e}")
 
+            # A graceful server close also needs backoff; otherwise this loop
+            # can reconnect continuously without reaching the exception path.
+            await asyncio.sleep(5)
         except Exception as e:
             logger.warning(f"[TabdealWS] connection error: {e} — reconnect in 5s")
             await asyncio.sleep(5)
@@ -140,9 +145,9 @@ async def _listen_tabdeal():
 
 def start_tabdeal_ws():
     """شروع WebSocket در پس‌زمینه (از lifespan صدا زده می‌شه)"""
-    loop = asyncio.get_event_loop()
-    loop.create_task(_listen_tabdeal())
+    task = asyncio.create_task(_listen_tabdeal())
     logger.info("[TabdealWS] started")
+    return task
 
 
 def get_tabdeal_price(ticker: str) -> Optional[dict]:

@@ -6,14 +6,16 @@ WebSocket نوبیتکس (Centrifugo) — نسخه ۸.۰ (نهایی)
    WebSocket نوبیتکس قیمت رو لحظه‌ای push می‌کنه.
 
 نسخه ۸.۰ — فاز ۱۶.۵ (نهایی):
-  • کانال `public:orderbook-{SYMBOL}` (هر ۱ ثانیه پیام)
-  • قیمت = `lastTradePrice` (دقیقاً همون «آخرین معامله» در پنل نوبیتکس)
-  • `/10` برای IRT (نوبیتکس ریالی می‌ده)
+  • کانال `public:orderbook-{SYMBOL}` برای Bid/Ask و عمق قابل معامله
+  • کانال `public:trades-{SYMBOL}` برای آخرین معامله با زمان واقعی معامله
+  • زمان آخرین معامله و زمان آخرین تغییر دفتر سفارش جدا نگه داشته می‌شوند
+  • `/10` برای IRT (نوبیتکس ریالی می‌دهد)
   • logging دقیق برای دیباگ
 """
 
 import asyncio
 import logging
+import threading
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -39,7 +41,11 @@ NOBITEX_WS_URL = "wss://ws.nobitex.ir/connection/websocket"
 # کش‌های سراسری
 _nobitex_prices: dict[str, float] = {}
 _nobitex_price_observed_at: dict[str, datetime] = {}
+_nobitex_price_timestamp_sources: dict[str, str] = {}
+_nobitex_book_observed_at: dict[str, datetime] = {}
+_nobitex_book_timestamp_sources: dict[str, str] = {}
 _nobitex_market_stats: dict[str, dict] = {}
+_nobitex_best_quotes: dict[str, dict] = {}
 
 
 # 🔴 کانال‌های اردربوک — سریع‌تر از market-stats (برای قیمت)
@@ -56,6 +62,12 @@ SUBSCRIBE_ORDERBOOK_CHANNELS = [
     "public:orderbook-SOLUSDT",
     "public:orderbook-XRPUSDT",
     "public:orderbook-DOGEUSDT",
+]
+
+# Public trades carry the exchange timestamp of each actual trade.
+SUBSCRIBE_TRADES_CHANNELS = [
+    channel.replace("public:orderbook-", "public:trades-")
+    for channel in SUBSCRIBE_ORDERBOOK_CHANNELS
 ]
 
 # 🔴 کانال‌های market-stats — برای change_pct (دقیق، ولی آهسته‌تر)
@@ -87,35 +99,136 @@ def _nobitex_to_standard(symbol: str) -> Optional[str]:
     return None
 
 
+def _clear_nobitex_symbol_cache(exchange_symbol: str) -> None:
+    """Drop cached quote state when a non-static dynamic symbol is unsubscribed."""
+    ticker = _nobitex_to_standard(exchange_symbol)
+    if not ticker:
+        return
+    _nobitex_prices.pop(ticker, None)
+    _nobitex_price_observed_at.pop(ticker, None)
+    _nobitex_price_timestamp_sources.pop(ticker, None)
+    _nobitex_book_observed_at.pop(ticker, None)
+    _nobitex_book_timestamp_sources.pop(ticker, None)
+    _nobitex_market_stats.pop(ticker, None)
+    _nobitex_best_quotes.pop(ticker, None)
+
+
 def _process_publication(channel: str, data: dict) -> None:
     """پردازش پیام منتشرشده از کانال (orderbook یا market-stats)"""
     try:
         if not isinstance(data, dict):
             return
 
-        # ─── کانال orderbook → قیمت ───
+        # ─── کانال public trades → آخرین معامله با زمان واقعی معامله ───
+        if channel.startswith("public:trades-"):
+            symbol = channel.replace("public:trades-", "")
+            ticker_std = _nobitex_to_standard(symbol)
+            if not ticker_std:
+                return
+            try:
+                price = float(data.get("price"))
+                trade_time_ms = float(data.get("time"))
+                if (
+                    not (price > 0 and price < float("inf"))
+                    or not (trade_time_ms > 0 and trade_time_ms < float("inf"))
+                ):
+                    return
+                observed_at = datetime.fromtimestamp(
+                    trade_time_ms / 1000.0, tz=timezone.utc
+                )
+            except (OverflowError, OSError, TypeError, ValueError):
+                return
+
+            if ticker_std.endswith("-IRT"):
+                price /= 10.0
+            previous_trade_at = _nobitex_price_observed_at.get(ticker_std)
+            # Centrifugo publications can be delayed or replayed. Never let an
+            # older exchange trade roll the process-local quote cache backwards.
+            if previous_trade_at is not None and observed_at < previous_trade_at:
+                return
+            _nobitex_prices[ticker_std] = price
+            _nobitex_price_observed_at[ticker_std] = observed_at
+            _nobitex_price_timestamp_sources[ticker_std] = "exchange_trade_time"
+            if logger.isEnabledFor(logging.DEBUG):
+                logger.debug(
+                    "[NobitexWS] %s trade=%s at=%s",
+                    ticker_std, price, observed_at.isoformat(),
+                )
+            return
+
+        # ─── کانال orderbook → فقط قیمت‌های قابل معامله و spread ───
         if channel.startswith("public:orderbook-"):
             symbol = channel.replace("public:orderbook-", "")
             ticker_std = _nobitex_to_standard(symbol)
             if not ticker_std:
                 return
 
-            last_price = data.get("lastTradePrice")
-            if last_price is None:
-                return
-
+            best_bid = best_ask = mid = spread_pct = None
+            normalized_bids = normalized_asks = None
             try:
-                price = float(last_price)
-            except (TypeError, ValueError):
-                return
+                # Official Nobitex semantics: bids are buys, asks are sells.
+                # A crossed or malformed book is rejected, never side-swapped.
+                from core.orderbook import normalize_orderbook
 
-            # 🔴 نوبیتکس `lastTradePrice` رو ریالی می‌ده؛ /10 برای IRT
-            if ticker_std.endswith("-IRT"):
-                price = price / 10.0
+                book = normalize_orderbook(ticker_std, "nobitex", data, depth=20)
+                if book:
+                    divisor = 10.0 if ticker_std.endswith("-IRT") else 1.0
+                    best_bid = float(book["best_bid"]) / divisor
+                    best_ask = float(book["best_ask"]) / divisor
+                    mid = float(book["mid"]) / divisor
+                    spread_pct = float(book["spread_pct"])
+                    normalized_bids = [
+                        {"price": float(level["price"]) / divisor, "quantity": float(level["quantity"])}
+                        for level in book["bids"]
+                    ]
+                    normalized_asks = [
+                        {"price": float(level["price"]) / divisor, "quantity": float(level["quantity"])}
+                        for level in book["asks"]
+                    ]
+                    if not (0 < best_bid < best_ask and mid > 0):
+                        best_bid = best_ask = mid = spread_pct = None
+                        normalized_bids = normalized_asks = None
+            except (ArithmeticError, KeyError, TypeError, ValueError):
+                pass
 
-            _nobitex_prices[ticker_std] = price
-            _nobitex_price_observed_at[ticker_std] = datetime.now(timezone.utc)
-            logger.debug(f"[NobitexWS] {ticker_std} = {price:,.2f} (orderbook)")
+            if best_bid is None or best_ask is None:
+                _nobitex_book_observed_at.pop(ticker_std, None)
+                _nobitex_book_timestamp_sources.pop(ticker_std, None)
+            else:
+                received_at = datetime.now(timezone.utc)
+                observed_at = received_at
+                timestamp_source = "received_at"
+                raw_last_update = data.get("lastUpdate")
+                try:
+                    last_update_ms = float(raw_last_update)
+                    if last_update_ms > 0 and last_update_ms < float("inf"):
+                        observed_at = datetime.fromtimestamp(
+                            last_update_ms / 1000.0, tz=timezone.utc
+                        )
+                        timestamp_source = "exchange_last_update"
+                except (OverflowError, OSError, TypeError, ValueError):
+                    pass
+                previous_book_at = _nobitex_book_observed_at.get(ticker_std)
+                # Ignore out-of-order exchange snapshots instead of replacing a
+                # newer executable book with an older one.
+                if previous_book_at is not None and observed_at < previous_book_at:
+                    return
+                _nobitex_book_observed_at[ticker_std] = observed_at
+                _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
+
+            _nobitex_best_quotes[ticker_std] = {
+                "best_bid": best_bid,
+                "best_ask": best_ask,
+                "mid": mid,
+                "spread_pct": spread_pct,
+                "bids": normalized_bids,
+                "asks": normalized_asks,
+            }
+            if logger.isEnabledFor(logging.DEBUG):
+                logger.debug(
+                    "[NobitexWS] %s bid=%s ask=%s (orderbook)",
+                    ticker_std, best_bid, best_ask,
+                )
             return
 
         # ─── کانال market-stats → change_pct ───
@@ -127,11 +240,12 @@ def _process_publication(channel: str, data: dict) -> None:
 
             # فقط stats رو ذخیره کن — قیمت همچنان از orderbook میاد
             _nobitex_market_stats[ticker_std] = data
-            logger.debug(f"[NobitexWS] {ticker_std} stats updated")
+            if logger.isEnabledFor(logging.DEBUG):
+                logger.debug("[NobitexWS] %s stats updated", ticker_std)
             return
 
     except Exception as e:
-        logger.debug(f"[NobitexWS] process error: {e!r}")
+        logger.debug("[NobitexWS] process error: %r", e)
 
 
 class _NobitexClientEventHandler(ClientEventHandler):
@@ -144,26 +258,109 @@ class _NobitexClientEventHandler(ClientEventHandler):
         logger.warning(f"[NobitexWS] disconnected — code={getattr(ctx, 'code', '?')}")
 
     async def on_error(self, ctx) -> None:
-        logger.warning(f"[NobitexWS] error — {getattr(ctx, 'error', ctx)}")
+        error = getattr(ctx, "error", None)
+        logger.warning(
+            "[NobitexWS] error — code=%s type=%s",
+            getattr(ctx, "code", None), type(error).__name__,
+        )
 
 
 class _StatsHandler(SubscriptionEventHandler):
-    """Handler برای کانال orderbook"""
+    """Process market publications and expose bounded trade-subscription diagnostics."""
 
-    def __init__(self, channel: str):
+    def __init__(self, channel: str, *, dynamic: bool = False):
         self.channel = channel
+        self.dynamic = dynamic
+        self._first_trade_publication_logged = False
+        self._first_trade_publication_warning_logged = False
+
+    def _is_active_trade_channel(self) -> bool:
+        if not self.channel.startswith("public:trades-"):
+            return False
+        exchange_symbol = self.channel.removeprefix("public:trades-")
+        with _nobitex_dynamic_symbols_lock:
+            return exchange_symbol in _nobitex_dynamic_symbols
+
+    async def on_subscribed(self, ctx) -> None:
+        # Dynamic channels are always active; static channels are logged only
+        # while an open paper position makes their trade feed operationally relevant.
+        if self.channel.startswith("public:trades-") and (
+            self.dynamic or self._is_active_trade_channel()
+        ):
+            logger.info("[NobitexWS] active trade channel subscribed: %s", self.channel)
+
+    async def on_subscribing(self, ctx) -> None:
+        if self.channel.startswith("public:trades-") and (
+            self.dynamic or self._is_active_trade_channel()
+        ):
+            # A normal subscribe/re-subscribe is informational, not an error.
+            logger.info(
+                "[NobitexWS] active trade channel subscribing/reconnecting: %s code=%s reason=%s",
+                self.channel, getattr(ctx, "code", None), getattr(ctx, "reason", None),
+            )
+
+    async def on_error(self, ctx) -> None:
+        if self.channel.startswith("public:trades-"):
+            logger.warning(
+                "[NobitexWS] trade channel subscription error: %s code=%s error=%s",
+                self.channel, getattr(ctx, "code", None),
+                type(getattr(ctx, "error", None)).__name__,
+            )
 
     async def on_publication(self, ctx: PublicationContext) -> None:
         try:
             data = ctx.pub.data
+            is_trade_channel = self.channel.startswith("public:trades-")
+            exchange_symbol = self.channel.replace("public:trades-", "") if is_trade_channel else ""
+            ticker_std = _nobitex_to_standard(exchange_symbol) if is_trade_channel else None
+            with _nobitex_dynamic_symbols_lock:
+                symbol_is_active = exchange_symbol in _nobitex_dynamic_symbols
+            is_active_trade = is_trade_channel and (self.dynamic or symbol_is_active)
+            previous_trade_at = (
+                _nobitex_price_observed_at.get(ticker_std) if is_active_trade and ticker_std else None
+            )
             _process_publication(self.channel, data)
+            if is_active_trade and not self._first_trade_publication_logged:
+                observed_at = _nobitex_price_observed_at.get(ticker_std)
+                if observed_at is not None and observed_at != previous_trade_at:
+                    age_seconds = (datetime.now(timezone.utc) - observed_at).total_seconds()
+                    if -5 <= age_seconds <= 60:
+                        logger.info(
+                            "[NobitexWS] first trade publication processed: %s age=%.1fs",
+                            self.channel, age_seconds,
+                        )
+                    else:
+                        logger.warning(
+                            "[NobitexWS] first trade publication has stale exchange time: %s age=%.1fs",
+                            self.channel, age_seconds,
+                        )
+                    self._first_trade_publication_logged = True
+                elif not self._first_trade_publication_warning_logged:
+                    payload_keys = sorted(data.keys())[:8] if isinstance(data, dict) else []
+                    logger.warning(
+                        "[NobitexWS] first trade publication did not update quote cache: %s keys=%s",
+                        self.channel, payload_keys,
+                    )
+                    self._first_trade_publication_warning_logged = True
         except Exception as e:
-            logger.debug(f"[NobitexWS] handler error ({self.channel}): {e!r}")
+            logger.debug("[NobitexWS] handler error (%s): %r", self.channel, e)
+
+
+async def _disconnect_nobitex_client(client) -> None:
+    """Release a client after a terminal disconnect, error, or shutdown."""
+    disconnect = getattr(client, "disconnect", None)
+    if callable(disconnect):
+        try:
+            await disconnect()
+        except Exception as exc:
+            logger.debug("[NobitexWS] client cleanup failed: %s", type(exc).__name__)
 
 
 async def _listen_nobitex():
-    """حلقه‌ی اتصال با reconnect خودکار"""
+    """Follow the SDK reconnect state; recreate only terminally disconnected clients."""
+    reconnect_delay = 5
     while True:
+        client = None
         try:
             client = Client(
                 address=NOBITEX_WS_URL,
@@ -171,43 +368,182 @@ async def _listen_nobitex():
             )
 
             subscriptions = []
-            all_channels = SUBSCRIBE_ORDERBOOK_CHANNELS + SUBSCRIBE_STATS_CHANNELS
+            all_channels = (
+                SUBSCRIBE_ORDERBOOK_CHANNELS
+                + SUBSCRIBE_TRADES_CHANNELS
+                + SUBSCRIBE_STATS_CHANNELS
+            )
+            static_channels = set(all_channels)
+            subscribed_channels = set(static_channels)
+            dynamic_subscriptions = {}
             for channel in all_channels:
                 handler = _StatsHandler(channel)
                 sub = client.new_subscription(channel, handler)
                 subscriptions.append(sub)
 
             await client.connect()
-            logger.info(f"[NobitexWS] connected to {NOBITEX_WS_URL}")
+            # The SDK owns transient reconnects. on_connected logs success; the
+            # outer loop only watches for a terminally disconnected state.
 
             for sub in subscriptions:
                 await sub.subscribe()
             logger.info(
-                f"[NobitexWS] subscribed to {len(subscriptions)} channels "
-                f"({len(SUBSCRIBE_ORDERBOOK_CHANNELS)} orderbook + "
-                f"{len(SUBSCRIBE_STATS_CHANNELS)} market-stats)"
+                f"[NobitexWS] subscribed to %d static channels",
+                len(subscriptions),
             )
 
-            # SDK خودش ping/pong و reconnect رو مدیریت می‌کنه
+            # Reconcile the bounded active paper-position universe. Unsubscribe
+            # closed markets so symbol churn cannot exhaust the channel budget.
             while True:
-                await asyncio.sleep(30)
-                if not getattr(client, "connected", True):
-                    logger.warning("[NobitexWS] client disconnected — reconnecting")
+                await asyncio.sleep(2)
+                client_state = getattr(client, "state", None)
+                state_value = getattr(client_state, "value", client_state)
+                if state_value is not None:
+                    connected = state_value == "connected"
+                    if connected:
+                        reconnect_delay = 5
+                    terminally_disconnected = state_value == "disconnected"
+                else:
+                    # Compatibility for lightweight test doubles without SDK state.
+                    connected = getattr(client, "connected", True)
+                    if connected:
+                        reconnect_delay = 5
+                    terminally_disconnected = not connected
+                if terminally_disconnected:
+                    # Only terminal state=disconnected should create a new client.
                     break
+                if not connected:
+                    # Let Centrifuge finish its own reconnect before changing subscriptions.
+                    continue
+                desired_channels = _dynamic_nobitex_ws_channels()
+                for channel in sorted(desired_channels - subscribed_channels):
+                    handler = _StatsHandler(channel, dynamic=True)
+                    sub = client.new_subscription(channel, handler)
+                    await sub.subscribe()
+                    dynamic_subscriptions[channel] = sub
+                    subscribed_channels.add(channel)
+                    if not channel.startswith("public:trades-"):
+                        logger.info("[NobitexWS] dynamically subscribed: %s", channel)
+                for channel in sorted(set(dynamic_subscriptions) - desired_channels):
+                    sub = dynamic_subscriptions.pop(channel)
+                    await sub.unsubscribe()
+                    client.remove_subscription(sub)
+                    subscribed_channels.discard(channel)
+                    exchange_symbol = channel.rsplit("-", 1)[-1]
+                    if not any(
+                        active_channel.endswith(f"-{exchange_symbol}")
+                        for active_channel in dynamic_subscriptions
+                    ):
+                        _clear_nobitex_symbol_cache(exchange_symbol)
+                    logger.info("[NobitexWS] dynamically unsubscribed: %s", channel)
+
+            await _disconnect_nobitex_client(client)
+            logger.info("[NobitexWS] reconnect scheduled in %ss after terminal disconnect", reconnect_delay)
+            await asyncio.sleep(reconnect_delay)
+            reconnect_delay = min(reconnect_delay * 2, 60)
 
         except asyncio.CancelledError:
+            if client is not None:
+                await _disconnect_nobitex_client(client)
             logger.info("[NobitexWS] listen cancelled")
             return
         except Exception as e:
-            logger.warning(f"[NobitexWS] reconnect in 5s: {e!r}")
-            await asyncio.sleep(5)
+            if client is not None:
+                await _disconnect_nobitex_client(client)
+            logger.warning(
+                "[NobitexWS] reconnect in %ss after error=%s",
+                reconnect_delay, type(e).__name__,
+            )
+            await asyncio.sleep(reconnect_delay)
+            reconnect_delay = min(reconnect_delay * 2, 60)
+
+
+_background_ws_thread: threading.Thread | None = None
+_background_ws_lock = threading.Lock()
+
+# Symbols held by active paper positions. The scheduler refreshes this set;
+# the WS loop subscribes to their orderbook and trade channels dynamically.
+_nobitex_dynamic_symbols: set[str] = set()
+_nobitex_dynamic_symbols_lock = threading.Lock()
+_MAX_DYNAMIC_WS_SYMBOLS = 200
+
+
+def _nobitex_exchange_symbol(ticker: str) -> Optional[str]:
+    value = str(ticker or "").strip().upper().replace("_", "").replace("-", "")
+    if value.endswith("USDT") and len(value) > 4:
+        return value
+    if value.endswith("USD") and len(value) > 3:
+        return value[:-3] + "USDT"
+    if value.endswith("IRT") and len(value) > 3:
+        return value
+    return None
+
+
+def set_nobitex_ws_symbols(tickers) -> int:
+    """Set the bounded dynamic subscription universe for active paper positions."""
+    normalized = {
+        symbol for ticker in (tickers or [])
+        if (symbol := _nobitex_exchange_symbol(ticker)) is not None
+    }
+    selected = set(sorted(normalized)[:_MAX_DYNAMIC_WS_SYMBOLS])
+    with _nobitex_dynamic_symbols_lock:
+        _nobitex_dynamic_symbols.clear()
+        _nobitex_dynamic_symbols.update(selected)
+    return len(selected)
+
+
+def _dynamic_nobitex_ws_channels() -> set[str]:
+    with _nobitex_dynamic_symbols_lock:
+        symbols = tuple(_nobitex_dynamic_symbols)
+    channels = set()
+    for symbol in symbols:
+        channels.add(f"public:orderbook-{symbol}")
+        channels.add(f"public:trades-{symbol}")
+    return channels
+
 
 
 def start_nobitex_ws():
-    """شروع WebSocket در پس‌زمینه (از lifespan صدا زده می‌شه)"""
-    loop = asyncio.get_event_loop()
-    loop.create_task(_listen_nobitex())
-    logger.info("[NobitexWS] started")
+    """Start the WebSocket task on the caller's running asyncio loop."""
+    task = asyncio.create_task(_listen_nobitex())
+    logger.info("[NobitexWS] started on current event loop")
+    return task
+
+
+def start_nobitex_ws_background_thread():
+    """Start a dedicated event loop for standalone workers without an asyncio loop.
+
+    FastAPI should keep using start_nobitex_ws() from its lifespan. The
+    standalone APScheduler process calls this function so its own process-local
+    quote cache is populated as well.
+    """
+    global _background_ws_thread
+    with _background_ws_lock:
+        if _background_ws_thread is not None and _background_ws_thread.is_alive():
+            return _background_ws_thread
+
+        def _run():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            try:
+                loop.run_until_complete(_listen_nobitex())
+            finally:
+                pending = asyncio.all_tasks(loop)
+                for task in pending:
+                    task.cancel()
+                if pending:
+                    loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+                loop.close()
+
+        thread = threading.Thread(
+            target=_run,
+            name="nobitex-ws-scheduler",
+            daemon=True,
+        )
+        _background_ws_thread = thread
+        thread.start()
+        logger.info("[NobitexWS] started dedicated scheduler thread")
+        return thread
 
 
 def get_nobitex_price(ticker: str) -> Optional[float]:
@@ -215,13 +551,122 @@ def get_nobitex_price(ticker: str) -> Optional[float]:
 
 
 def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
-    """Return a public mark price and its UTC observation time, if available."""
+    """Return last trade plus normalized executable best bid/ask and UTC time."""
     key = ticker.upper()
     price = _nobitex_prices.get(key)
-    observed_at = _nobitex_price_observed_at.get(key)
-    if price is None or observed_at is None:
+    price_observed_at = _nobitex_price_observed_at.get(key)
+    book_observed_at = _nobitex_book_observed_at.get(key)
+    observed_at = book_observed_at or price_observed_at
+    if observed_at is None:
         return None
-    return {"price": price, "observed_at": observed_at.isoformat()}
+    quote = _nobitex_best_quotes.get(key, {})
+    return {
+        "price": price,
+        "observed_at": observed_at.isoformat(),
+        "timestamp_source": (
+            _nobitex_book_timestamp_sources.get(key)
+            if book_observed_at is not None
+            else _nobitex_price_timestamp_sources.get(key, "received_at")
+        ),
+        "price_observed_at": price_observed_at.isoformat() if price_observed_at is not None else None,
+        "price_timestamp_source": _nobitex_price_timestamp_sources.get(key),
+        "book_observed_at": book_observed_at.isoformat() if book_observed_at is not None else None,
+        "book_timestamp_source": _nobitex_book_timestamp_sources.get(key),
+        "best_bid": quote.get("best_bid"),
+        "best_ask": quote.get("best_ask"),
+        "mid": quote.get("mid"),
+        "spread_pct": quote.get("spread_pct"),
+        "bids": [dict(level) for level in quote.get("bids", [])] if quote.get("bids") else None,
+        "asks": [dict(level) for level in quote.get("asks", [])] if quote.get("asks") else None,
+    }
+
+
+def get_nobitex_execution_snapshot(
+    ticker: str,
+    *,
+    max_book_age_seconds: float = 5.0,
+    max_trade_age_seconds: float = 5.0,
+    now: datetime | None = None,
+) -> Optional[dict]:
+    """Return a fresh executable book and independent last-trade evidence.
+
+    The book timestamp and trade timestamp are validated independently. This
+    helper is process-local and never performs a REST request or invents a
+    receive timestamp for an exchange trade.
+    """
+    if (
+        not isinstance(max_book_age_seconds, (int, float))
+        or max_book_age_seconds <= 0
+        or max_book_age_seconds > 30
+        or not isinstance(max_trade_age_seconds, (int, float))
+        or max_trade_age_seconds <= 0
+        or max_trade_age_seconds > 30
+    ):
+        return None
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        return None
+    current = current.astimezone(timezone.utc)
+    snapshot = get_nobitex_price_snapshot(ticker)
+    if not isinstance(snapshot, dict):
+        return None
+    try:
+        # Receipt time alone does not prove that an exchange snapshot is current.
+        # Nobitex documents lastUpdate as the exchange-side Unix-ms timestamp.
+        if snapshot.get("book_timestamp_source") != "exchange_last_update":
+            return None
+        book_at = datetime.fromisoformat(str(snapshot["book_observed_at"]).replace("Z", "+00:00"))
+        if book_at.tzinfo is None or book_at.utcoffset() is None:
+            return None
+        book_age = (current - book_at.astimezone(timezone.utc)).total_seconds()
+        bids, asks = snapshot.get("bids"), snapshot.get("asks")
+        best_bid, best_ask = float(snapshot["best_bid"]), float(snapshot["best_ask"])
+        if (
+            book_age < 0
+            or book_age > max_book_age_seconds
+            or not isinstance(bids, list)
+            or not isinstance(asks, list)
+            or not bids
+            or not asks
+            or not (0 < best_bid < best_ask)
+            or float(bids[0]["price"]) != best_bid
+            or float(asks[0]["price"]) != best_ask
+        ):
+            return None
+        # Trade evidence is independent from the executable order book.
+        # A quiet market may have no recent trade while the book keeps updating.
+        # The fresh exchange-timestamped executable book can trigger both TP and
+        # SL; a fresh trade is only additional stop evidence, never a prerequisite.
+        trade_at_raw = snapshot.get("price_observed_at")
+        trade_age = None
+        trade_is_fresh = False
+        trade_stale_reason = "trade_timestamp_missing"
+        if trade_at_raw and snapshot.get("price_timestamp_source") == "exchange_trade_time":
+            try:
+                trade_at = datetime.fromisoformat(str(trade_at_raw).replace("Z", "+00:00"))
+                if trade_at.tzinfo is not None and trade_at.utcoffset() is not None:
+                    trade_age = (current - trade_at.astimezone(timezone.utc)).total_seconds()
+                    trade_is_fresh = 0 <= trade_age <= max_trade_age_seconds
+                    trade_stale_reason = (
+                        None if trade_is_fresh
+                        else "trade_timestamp_in_future" if trade_age < 0
+                        else "trade_too_old"
+                    )
+                else:
+                    trade_stale_reason = "trade_timestamp_timezone_missing"
+            except (TypeError, ValueError, OverflowError):
+                trade_stale_reason = "trade_timestamp_invalid"
+        elif trade_at_raw:
+            trade_stale_reason = "trade_timestamp_source_untrusted"
+        return {
+            **snapshot,
+            "book_age_seconds": book_age,
+            "trade_age_seconds": trade_age,
+            "trade_is_fresh": trade_is_fresh,
+            "trade_stale_reason": trade_stale_reason,
+        }
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
 
 
 def get_nobitex_stats(ticker: str) -> Optional[dict]:

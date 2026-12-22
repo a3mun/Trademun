@@ -9,7 +9,7 @@ core/orderbook.py
 هر صرافی عمق بازار را **فرمت متفاوتی** می‌دهد:
 
     نوبیتکس : {last_price, best_bid, best_ask, spread, bids, asks}
-              🔴 bid و ask برعکس! (best_bid > best_ask)
+              bids = سفارش خرید، asks = سفارش فروش (مطابق مستند رسمی)
     بیت‌پین : {bids, asks}                    ← فقط خام
     والکس   : {bids, asks}                    ← فقط خام
     تبدیل   : {bids, asks, imbalance, ...}    ← کامل‌ترین
@@ -50,6 +50,7 @@ core/orderbook.py
 """
 
 import logging
+import math
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -93,7 +94,7 @@ def _parse_levels(raw, limit: int = DEFAULT_DEPTH) -> list[dict]:
             else:
                 continue
 
-            if p > 0 and q > 0:
+            if math.isfinite(p) and math.isfinite(q) and p > 0 and q > 0:
                 out.append({"price": p, "quantity": q})
         except (TypeError, ValueError):
             continue
@@ -144,24 +145,14 @@ def normalize_orderbook(
     """
     نرمال‌سازی یک عمق بازار خام به فرمت یکسان.
 
-    ═══ 🔴 کشف مهم: بعضی صرافی‌ها bids/asks را جابه‌جا می‌دهند ═══
+    قرارداد رسمی نوبیتکس:
+      • ``bids`` سفارش‌های خرید هستند و باید نزولی مرتب شوند.
+      • ``asks`` سفارش‌های فروش هستند و باید صعودی مرتب شوند.
+      • بالاترین bid باید پایین‌تر از پایین‌ترین ask باشد.
 
-    نوبیتکس (تأیید تجربی ۱۴۰۵/۰۷) در پاسخش:
-        ``bids`` → قیمت‌های **فروش** (باید نزولی باشد، صعودی است)
-        ``asks`` → قیمت‌های **خرید**  (باید صعودی باشد، نزولی است)
-        ``best_bid`` (۸۴۸۳۶) > ``best_ask`` (۸۴۵۳۰)  ← غیرممکن
-
-    این باعث spread **منفی** می‌شد.
-
-    ═══ راه‌حل: به برچسب‌ها اعتماد نکن ═══
-
-    ریاضی نمی‌تواند غلط باشد:
-      • **همیشه** بالاترین قیمت خرید = best_bid
-      • **همیشه** پایین‌ترین قیمت فروش = best_ask
-
-    پس دو مجموعه را با هم ادغام می‌کنیم، min/max می‌گیریم و
-    بر اساس آن‌ها بازچینش می‌کنیم. این روش برای **همه‌ی**
-    صرافی‌ها کار می‌کند — چه برچسب‌ها درست باشند چه جابه‌جا.
+    دفتر متقاطع یا ناسازگار از هر صرافی رد می‌شود؛ هرگز سمت‌ها را
+    حدس نمی‌زنیم یا جابه‌جا نمی‌کنیم، چون این کار می‌تواند قیمت
+    اجرای خرید و فروش و محاسبه‌ی عمق را معکوس کند.
 
     Args:
         ticker: نماد استاندارد ما (``BTC-USD``)
@@ -188,37 +179,15 @@ def normalize_orderbook(
     best_bid = bids[0]["price"]
     best_ask = asks[0]["price"]
 
-    # ═══ 🔴 تشخیص و اصلاح برچسب برعکس ═══
-    #
-    # اگر «bid» از «ask» بالاتر باشد، برچسب‌ها قطعاً جابه‌جا
-    # هستند — چون خرید همیشه زیر فروش است.
+    # A crossed book is invalid for execution and analytics. Never swap
+    # exchange sides heuristically: Nobitex documents bids as buys and asks
+    # as sells, and guessing can invert the executable side.
     if best_bid >= best_ask:
-        # ─── ادغام هر دو مجموعه و تفکیک بر اساس mid ───
-        all_levels = bids + asks
-        all_levels.sort(key=lambda x: x["price"], reverse=True)
-
-        true_best_bid = all_levels[0]["price"]
-        true_best_ask = all_levels[-1]["price"]
-
-        # ─── امنیت: اگر داده واقعاً خراب بود، رد کن ───
-        if true_best_bid <= true_best_ask:
-            logger.warning(
-                f"[OrderBook] {source}/{ticker}: داده‌ی عمق نامعتبر "
-                f"({true_best_bid} <= {true_best_ask}) — رد شد"
-            )
-            return None
-
-        logger.debug(
-            f"[OrderBook] {source}/{ticker}: bids/asks جابه‌جا بودند "
-            f"({best_bid} >= {best_ask}) — اصلاح شد"
+        logger.warning(
+            f"[OrderBook] {source}/{ticker}: crossed orderbook "
+            f"(bid={best_bid}, ask={best_ask}) — rejected"
         )
-        # ─── جابه‌جایی نقش‌ها ───
-        bids, asks = asks, bids
-        # ─── بازمرتب‌سازی ───
-        bids.sort(key=lambda x: x["price"], reverse=True)
-        asks.sort(key=lambda x: x["price"])
-        best_bid = bids[0]["price"]
-        best_ask = asks[0]["price"]
+        return None
 
     mid = (best_bid + best_ask) / 2
     spread = best_ask - best_bid
@@ -265,6 +234,10 @@ def normalize_orderbook(
         "depth_value": depth_value,
         "wall": wall,
         "pressure_fa": pressure_fa,
+        # Keep Nobitex exchange timestamps through normalization; paper
+        # execution must not substitute request/receipt time for exchange time.
+        "last_update": raw.get("last_update"),
+        "last_trade_price": raw.get("last_trade_price"),
     }
 
 
@@ -283,14 +256,6 @@ def get_orderbook(
     raw = _fetch_raw(ticker, source, depth)
     if raw is None:
         return None
-
-    # ─── بعضی fetcherها خودشان نرمال می‌کنند ───
-    if raw.get("imbalance") is not None and raw.get("best_bid"):
-        # ─── ولی باز هم اعتبارسنجی کن ───
-        if raw.get("best_bid", 0) >= raw.get("best_ask", 0):
-            raw = dict(raw)
-            raw["best_bid"], raw["best_ask"] = raw["best_ask"], raw["best_bid"]
-            raw["spread"] = abs(raw["best_ask"] - raw["best_bid"])
 
     return normalize_orderbook(ticker, source, raw, depth)
 

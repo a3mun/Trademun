@@ -13,7 +13,10 @@ WebSocket والکس (Centrifugo) — نسخه ۱.۰
 
 import asyncio
 import logging
+import time
 from typing import Optional
+
+from core.centrifuge_state import get_centrifuge_state
 
 from centrifuge import (
     Client,
@@ -36,6 +39,7 @@ WALLEX_WS_URL = "wss://api.wallex.ir/connection/websocket"
 # کش‌های سراسری
 _wallex_prices: dict[str, float] = {}
 _wallex_market_stats: dict[str, dict] = {}
+_wallex_price_observed_at: dict[str, float] = {}
 
 # کانال عمومی قیمت همه بازارها
 PRICE_CHANNEL = "public:all@price"
@@ -80,6 +84,7 @@ def _process_publication(channel: str, data: dict) -> None:
             return
 
         _wallex_prices[ticker_std] = price
+        _wallex_price_observed_at[ticker_std] = time.time()
         _wallex_market_stats[ticker_std] = data
         logger.debug(f"[WallexWS] {ticker_std} = {price:,.2f}")
     except Exception as e:
@@ -126,10 +131,14 @@ async def _listen_wallex():
             await sub.subscribe()
             logger.info(f"[WallexWS] subscribed to {PRICE_CHANNEL}")
 
+            # Centrifuge owns temporary reconnects; recreate the client only
+            # after its explicit terminal disconnected state.
             while True:
-                await asyncio.sleep(30)
-                if not getattr(client, "connected", True):
-                    logger.warning("[WallexWS] client disconnected — reconnecting")
+                await asyncio.sleep(5)
+                state = get_centrifuge_state(client)
+                if state == "disconnected":
+                    logger.warning("[WallexWS] terminally disconnected (%s) — recreating client", state)
+                    await asyncio.sleep(5)
                     break
 
         except asyncio.CancelledError:
@@ -141,9 +150,18 @@ async def _listen_wallex():
 
 
 def start_wallex_ws():
-    loop = asyncio.get_event_loop()
-    loop.create_task(_listen_wallex())
+    task = asyncio.create_task(_listen_wallex())
     logger.info("[WallexWS] started")
+    return task
+
+
+def get_wallex_price_snapshot(ticker: str) -> Optional[dict]:
+    key = ticker.upper()
+    price = _wallex_prices.get(key)
+    observed_at = _wallex_price_observed_at.get(key)
+    if price is None or observed_at is None:
+        return None
+    return {"price": price, "observed_at": observed_at}
 
 
 def get_wallex_price(ticker: str) -> Optional[float]:

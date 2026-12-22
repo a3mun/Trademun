@@ -13,7 +13,7 @@ api/models.py
 from datetime import datetime, timezone, date
 from typing import Optional
 from sqlmodel import Field, SQLModel
-from sqlalchemy import UniqueConstraint, event
+from sqlalchemy import DateTime, UniqueConstraint, event
 from datetime import datetime, timezone
 
 
@@ -129,29 +129,16 @@ class TradingBotCredential(SQLModel, table=True):
     revoked_at: Optional[datetime] = None
 
 
-class TradingBotWalletTransfer(SQLModel, table=True):
-    """Idempotent audit ledger for user-confirmed spot/margin transfers only."""
-    __tablename__ = "trading_bot_wallet_transfers"
+class TradingBotMainSettings(SQLModel, table=True):
+    """User-owned live-account settings, isolated from paper session config."""
+    __tablename__ = "trading_bot_main_settings"
     __table_args__ = (
-        UniqueConstraint("user_id", "event_key", name="uq_bot_wallet_transfer_user_key"),
+        UniqueConstraint("user_id", name="uq_bot_main_settings_user"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
-    event_key: str = Field(max_length=128)
-    currency: str = Field(max_length=16)
-    amount: str = Field(max_length=48)
-    source_wallet: str = Field(max_length=16)
-    destination_wallet: str = Field(max_length=16)
-    status: str = Field(default="pending", max_length=32, index=True)
-    error_code: Optional[str] = Field(default=None, max_length=96)
-    exchange_transfer_id: Optional[str] = Field(default=None, max_length=96)
-    source_balance_before: Optional[str] = Field(default=None, max_length=48)
-    source_balance_after: Optional[str] = Field(default=None, max_length=48)
-    destination_balance_before: Optional[str] = Field(default=None, max_length=48)
-    destination_balance_after: Optional[str] = Field(default=None, max_length=48)
-    reconciled: bool = Field(default=False, index=True)
-    created_at: datetime = Field(default_factory=_utcnow, index=True)
+    settings_json: str = Field(default="{}")
     updated_at: datetime = Field(default_factory=_utcnow)
 
 
@@ -472,3 +459,15 @@ def _reject_paper_cost_event_update(mapper, connection, target):
 @event.listens_for(TradingBotPaperCostEvent, "before_delete")
 def _reject_paper_cost_event_delete(mapper, connection, target):
     raise ValueError("paper_cost_events_are_immutable")
+
+
+
+class SharedAnalysisCacheEntry(SQLModel, table=True):
+    """Short-lived cross-process cache for public market analysis results."""
+
+    __tablename__ = "shared_analysis_cache_entries"
+
+    cache_key: str = Field(primary_key=True, max_length=64)
+    payload_json: str
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True), index=True)
+    updated_at: datetime = Field(default_factory=_utcnow, sa_type=DateTime(timezone=True), index=True)

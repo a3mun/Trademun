@@ -9,6 +9,7 @@ WebSocket فارکس (Biquote + SignalR) — نسخه ۳.۰
 
 import asyncio
 import logging
+import time
 
 from core.forex_symbols import get_global_symbol_map, get_global_subscription_symbols
 from typing import Optional
@@ -33,6 +34,7 @@ BIQUOTE_HUB_URL = "https://biquote.io/hubs/tick"
 # کش‌های سراسری
 _forex_prices: dict[str, float] = {}
 _forex_stats: dict[str, dict] = {}
+_forex_price_observed_at: dict[str, float] = {}
 
 # فهرست fallback برای مواقعی که کاتالوگ بیرونی در دسترس نیست.
 SUBSCRIBE_SYMBOLS = [
@@ -87,6 +89,7 @@ def _process_tick(tick: dict) -> None:
             return
 
         _forex_prices[ticker_std] = price
+        _forex_price_observed_at[ticker_std] = time.time()
         _forex_stats[ticker_std] = tick
         logger.debug(f"[ForexWS] {ticker_std} = {price:,.4f}")
     except Exception as e:
@@ -132,6 +135,9 @@ async def _listen_forex():
 
             logger.info(f"[ForexWS] connecting to {BIQUOTE_HUB_URL}...")
             await client.run()
+            # SignalR may return normally on a graceful close. Back off before
+            # creating another client to prevent a tight reconnect loop.
+            await asyncio.sleep(5)
 
         except asyncio.CancelledError:
             logger.info("[ForexWS] listen cancelled")
@@ -142,9 +148,18 @@ async def _listen_forex():
 
 
 def start_forex_ws():
-    loop = asyncio.get_event_loop()
-    loop.create_task(_listen_forex())
+    task = asyncio.create_task(_listen_forex())
     logger.info("[ForexWS] started")
+    return task
+
+
+def get_forex_price_snapshot(ticker: str) -> Optional[dict]:
+    key = ticker.upper()
+    price = _forex_prices.get(key)
+    observed_at = _forex_price_observed_at.get(key)
+    if price is None or observed_at is None:
+        return None
+    return {"price": price, "observed_at": observed_at}
 
 
 def get_forex_price(ticker: str) -> Optional[float]:

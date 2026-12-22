@@ -30,6 +30,7 @@ import { WatchlistCard } from "@/components/signal/WatchlistCard";
 import { SupportResistance } from "@/components/signal/SupportResistance";
 
 import { useSignalData } from "@/hooks/useSignalData";
+import { useDataLoop } from "@/lib/hooks/useDataLoop";
 import { useAppStore } from "@/store/useAppStore";
 import { sourceSupportsPair } from "@/lib/sources";
 import { StickyMiniHeader } from "@/components/layout/StickyMiniHeader";
@@ -138,77 +139,146 @@ export default function HomeDashboardClient() {
 
   const { data } = useSignalData();
 
-  const { ticker, source } = useAppStore();
+  // Keep the signal card and timeframe table on one validated analysis stream.
+  // Guests and accounts without active access never start background analysis.
+  useDataLoop(hasAccess);
+
+  const ticker = useAppStore((state) => state.ticker);
+  const source = useAppStore((state) => state.source);
 
   useEffect(() => {
-    const token = getToken();
-    const user = getUser();
+    let cancelled = false;
+    let requestId = 0;
 
-    if (!token || !user) {
-      setIsLoggedIn(false);
-      setHasAccess(false);
-      setActiveBotUntil(null);
-      setIsChecking(false);
-      return;
-    }
+    const refreshAccess = () => {
+      const currentRequestId = ++requestId;
+      const token = getToken();
+      const user = getUser();
 
-    setIsLoggedIn(true);
-    setIsChecking(true);
-
-    if (user.is_admin) {
-      clearAccessBlock();
-      setHasAccess(true);
-      setActiveBotUntil(null);
-      setIsChecking(false);
-      return;
-    }
-
-    const apiUrl =
-      process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-
-    fetch(`${apiUrl}/subscription/my`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        const sub = data.subscription;
-        const botSubscription = data.trading_bot_subscription;
-        const endDate = sub?.end_date ? new Date(sub.end_date) : null;
-        const now = new Date();
-
-        const isExpired = endDate
-          ? endDate.getTime() < now.getTime()
-          : false;
-
-        if (sub && sub.status === "active" && !isExpired) {
-          clearAccessBlock();
-          setHasAccess(true);
-          setActiveBotUntil(null);
-
-          localStorage.setItem(
-            "trademun_subscription",
-            JSON.stringify(sub)
-          );
-        } else {
-          blockAccessFor(5 * 60_000);
-          setHasAccess(false);
-          setActiveBotUntil(
-            botSubscription?.active === true && typeof botSubscription.end_date === "string"
-              ? botSubscription.end_date
-              : null
-          );
-          localStorage.removeItem("trademun_subscription");
-        }
-      })
-      .catch(() => {
-        blockAccessFor(60_000);
+      if (!token || !user) {
+        setIsLoggedIn(false);
         setHasAccess(false);
         setActiveBotUntil(null);
-        localStorage.removeItem("trademun_subscription");
-      })
-      .finally(() => {
         setIsChecking(false);
-      });
+        return;
+      }
+
+      setIsLoggedIn(true);
+      setIsChecking(true);
+
+      if (user.is_admin) {
+        clearAccessBlock();
+        setHasAccess(true);
+        setActiveBotUntil(null);
+        setIsChecking(false);
+        return;
+      }
+
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
+      void fetch(`${apiUrl}/subscription/my`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      })
+        .then((response) => {
+          if (!response.ok) {
+            if (response.status === 401 || response.status === 403) {
+              throw new Error("subscription_access_denied");
+            }
+            throw new Error("subscription_status_unavailable");
+          }
+          return response.json();
+        })
+        .then((data) => {
+          if (cancelled || currentRequestId !== requestId || getToken() !== token) return;
+
+          const sub = data.subscription;
+          const botSubscription = data.trading_bot_subscription;
+          const endDate = sub?.end_date ? new Date(sub.end_date) : null;
+          const hasValidEndDate = endDate !== null && Number.isFinite(endDate.getTime());
+          const hasActiveSubscription =
+            sub?.status === "active" &&
+            hasValidEndDate &&
+            endDate!.getTime() > Date.now();
+
+          if (hasActiveSubscription) {
+            clearAccessBlock();
+            setHasAccess(true);
+            setActiveBotUntil(null);
+            try {
+              localStorage.setItem("trademun_subscription", JSON.stringify(sub));
+            } catch {
+              // Subscription access must not depend on browser storage availability.
+            }
+          } else {
+            blockAccessFor(5 * 60_000);
+            setHasAccess(false);
+            const botEndDate = typeof botSubscription?.end_date === "string"
+              ? new Date(botSubscription.end_date)
+              : null;
+            setActiveBotUntil(
+              botSubscription?.active === true &&
+              botEndDate !== null &&
+              Number.isFinite(botEndDate.getTime()) &&
+              botEndDate.getTime() > Date.now()
+                ? botSubscription.end_date
+                : null
+            );
+            try {
+              localStorage.removeItem("trademun_subscription");
+            } catch {
+              // Access state is enforced in memory even when browser storage is unavailable.
+            }
+          }
+        })
+        .catch((error) => {
+          if (cancelled || currentRequestId !== requestId || getToken() !== token) return;
+
+          // A temporary network/server failure must not unmount analysis that
+          // was already authorized. Only an explicit auth/access denial closes it.
+          const accessDenied =
+            error instanceof Error && error.message === "subscription_access_denied";
+          if (accessDenied) {
+            blockAccessFor(60_000);
+            setHasAccess(false);
+            setActiveBotUntil(null);
+            try {
+              localStorage.removeItem("trademun_subscription");
+            } catch {
+              // Ignore browser storage failures while closing access.
+            }
+          }
+        })
+        .finally(() => {
+          if (!cancelled && currentRequestId === requestId && getToken() === token) {
+            setIsChecking(false);
+          }
+        });
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === "trademun_token" || event.key === "trademun_subscription" || event.key === null) {
+        refreshAccess();
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshAccess();
+    };
+
+    refreshAccess();
+    window.addEventListener("trademun-auth-changed", refreshAccess);
+    window.addEventListener("focus", refreshAccess);
+    window.addEventListener("storage", handleStorage);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      requestId += 1;
+      window.removeEventListener("trademun-auth-changed", refreshAccess);
+      window.removeEventListener("focus", refreshAccess);
+      window.removeEventListener("storage", handleStorage);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, []);
 
   const coherent = sourceSupportsPair(source, ticker);

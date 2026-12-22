@@ -123,18 +123,22 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
 @router.post("/multi", dependencies=[Depends(require_access)])
 async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل نماد در همه تایم‌فریم‌ها (برای جدول TF)."""
-    rate_limit_for(request, "analyze_multi", limit=500, window_sec=60)
+    rate_limit_for(request, "analyze_multi", limit=30, window_sec=60)
+    shared_semaphore = getattr(request.app.state, "analyze_multi_request_semaphore", None)
+    if shared_semaphore is None:
+        shared_semaphore = asyncio.Semaphore(2)
+        request.app.state.analyze_multi_request_semaphore = shared_semaphore
 
-    tfs = await run_in_threadpool(
-        analyze_multi_tf,
-        ticker=req.ticker,
-        source=req.source,
-        market_type=req.market_type,
-        risk_profile=req.risk_profile,
-        strategy=req.strategy,  # 🔴 فاز C
-        ticker_name=req.ticker_name or req.ticker,
-        main_tf=req.timeframe,  # 🔴 جدید
-    )
+    async with shared_semaphore:
+        tfs = await run_in_threadpool(
+            analyze_multi_tf,
+            ticker=req.ticker,
+            source=req.source,
+            market_type=req.market_type,
+            risk_profile=req.risk_profile,
+            strategy=req.strategy,  # 🔴 فاز C
+            ticker_name=req.ticker_name or req.ticker,
+        )
 
     if not tfs:
         raise HTTPException(status_code=404, detail="تحلیل چند TF ناموفق بود")
@@ -255,7 +259,12 @@ async def quote_batch_endpoint(
             try:
                 result = await run_in_threadpool(get_quote, ticker=ticker, source=source)
                 price = float(result.get("price") or 0) if result else 0
-                return {"ticker": ticker, "source": source, "price": price if price > 0 else None}
+                return {
+                    "ticker": ticker,
+                    "source": source,
+                    "price": price if price > 0 else None,
+                    "is_stale": bool(result.get("is_stale")) if result else True,
+                }
             except Exception:
                 logger.debug("[QuoteBatch] quote failed for %s/%s", ticker, source, exc_info=True)
                 return {"ticker": ticker, "source": source, "price": None}
@@ -352,13 +361,20 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     """
     🔴 فاز ۱۶.۹ — استریم موازی و بهینه
     """
+    rate_limit_for(request, "analyze_multi_stream", limit=12, window_sec=60)
+    shared_semaphore = getattr(request.app.state, "analyze_multi_stream_semaphore", None)
+    if shared_semaphore is None:
+        shared_semaphore = asyncio.Semaphore(6)
+        request.app.state.analyze_multi_stream_semaphore = shared_semaphore
     from services.analyzer_service import analyze
     from core.contracts import TF_NAMES
     from core.strategies import get_strategy
 
     # فیلتر TFهای مجاز
     strategy_cfg = get_strategy(req.strategy)
-    allowed_tfs = strategy_cfg.get("recommended_tfs", list(TF_NAMES))
+    # Never mutate the shared strategy configuration: concurrent requests
+    # may select different main timeframes.
+    allowed_tfs = list(strategy_cfg.get("recommended_tfs", TF_NAMES))
 
     # اولویت‌بندی: تایم‌فریم انتخابی کاربر اول باشه
     if req.timeframe in allowed_tfs:
@@ -372,49 +388,63 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
         # 🔴 محدودیت ۳ پردازش همزمان (برای جلوگیری از فشار به صرافی)
         semaphore = asyncio.Semaphore(3)
 
-        async def process_tf(tf: str, is_priority: bool = False):
-            async with semaphore:
-                try:
-                    # 🔴 فاز ۱۶.۹ — بهینه‌سازی سرعت multi-stream
-                    # فقط برای تایم‌فریم اصلی (main_tf) دیتای سنگین (extras) محاسبه شود
-                    # تایم‌فریم‌های فرعی فقط دیتای پایه لازم دارند
-                    needs_extras = tf == req.timeframe
-
-                    res = await run_in_threadpool(
-                        analyze,
-                        ticker=req.ticker,
-                        source=req.source,
-                        tf_name=tf,
-                        market_type=req.market_type,
-                        risk_profile=req.risk_profile,
-                        strategy=req.strategy,
-                        ticker_name=req.ticker_name,
-                        include_extras=needs_extras,
-                    )
-                    if res:
-                        return (
-                            tf,
-                            f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n",
+        async def process_tf(tf: str):
+            queued_at = asyncio.get_running_loop().time()
+            try:
+                # Acquire the per-request slot first. Otherwise one request can
+                # reserve all shared slots while its extra timeframe tasks wait
+                # behind the local limit, starving other users' streams.
+                async with semaphore:
+                    worker_acquired_at = asyncio.get_running_loop().time()
+                    async with shared_semaphore:
+                        shared_acquired_at = asyncio.get_running_loop().time()
+                        analysis_started_at = shared_acquired_at
+                        # Only the selected timeframe computes heavy extras.
+                        needs_extras = tf == req.timeframe
+                        res = await run_in_threadpool(
+                            analyze,
+                            ticker=req.ticker,
+                            source=req.source,
+                            tf_name=tf,
+                            market_type=req.market_type,
+                            risk_profile=req.risk_profile,
+                            strategy=req.strategy,
+                            ticker_name=req.ticker_name,
+                            include_extras=needs_extras,
+                            skip_record=True,
                         )
-                except Exception as e:
-                    logger.error(f"[Stream] {tf} failed: {e}")
-                return (tf, None)
+                        completed_at = asyncio.get_running_loop().time()
+                        logger.debug(
+                            "[StreamTiming] ticker=%s source=%s tf=%s "
+                            "worker_wait_ms=%.1f shared_wait_ms=%.1f analyze_ms=%.1f",
+                            req.ticker, req.source, tf,
+                            (worker_acquired_at - queued_at) * 1000,
+                            (shared_acquired_at - worker_acquired_at) * 1000,
+                            (completed_at - analysis_started_at) * 1000,
+                        )
+                        if res:
+                            return (
+                                tf,
+                                f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n",
+                            )
+            except Exception as e:
+                logger.error(f"[Stream] {tf} failed: {e}")
+            return (tf, None)
 
-        # 🔴 مرحله ۱: تایم‌فریم اصلی رو فوراً بفرست (بدون معطلی)
-        main_tf = allowed_tfs[0]
-        rest_tfs = allowed_tfs[1:]
-
-        main_result = await process_tf(main_tf, is_priority=True)
-        if main_result[1]:
-            yield main_result[1]
-
-        # 🔴 مرحله ۲: بقیه رو موازی بفرست (هر کدوم زودتر آماده شد، زودتر بره)
-        tasks = [asyncio.create_task(process_tf(tf)) for tf in rest_tfs]
-
-        for future in asyncio.as_completed(tasks):
-            tf, result = await future
-            if result:
-                yield result
+        # Start every timeframe immediately. A slow selected timeframe must
+        # never block the other rows from being analyzed and streamed.
+        tasks = [asyncio.create_task(process_tf(tf)) for tf in allowed_tfs]
+        try:
+            for future in asyncio.as_completed(tasks):
+                tf, result = await future
+                if result:
+                    yield result
+        finally:
+            pending = [task for task in tasks if not task.done()]
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
 
         yield "data: [DONE]\n\n"
 

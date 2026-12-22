@@ -13,9 +13,11 @@ def good_result(**overrides):
         "direction": "long",
         "confidence": 82,
         "price": 100.0,
+        "signal_entry_price": 100.0,
         "sl": 95.0,
         "tp": 112.0,
         "rr_net": 1.8,
+        "rr_gross": 2.4,
         "is_worthwhile": True,
         "timeframe_viable": True,
         "tp_levels": {"tp1": 105, "tp2": 108, "tp3": 112},
@@ -61,6 +63,7 @@ def test_adapter_calls_existing_analyzer_for_nobitex_futures():
     )
     assert report["candidate_count"] == 1
     assert report["candidates"][0]["rr_net"] == 1.8
+    assert report["candidates"][0]["rr_gross"] == 2.4
     assert report["execution_authorized"] is False
     assert report["candidates"][0]["execution_authorized"] is False
 
@@ -69,16 +72,11 @@ def test_adapter_calls_existing_analyzer_for_nobitex_futures():
     ("overrides", "reason"),
     [
         ({"is_fallback": True}, "fallback_data"),
-        ({"is_worthwhile": False}, "not_worthwhile_after_costs"),
-        ({"timeframe_viable": False}, "timeframe_not_viable"),
-        ({"rr_net": 0}, "non_positive_net_rr"),
         ({"direction": "neutral"}, "no_directional_signal"),
         ({"sl": 105}, "invalid_long_geometry"),
-        ({"price": float("inf")}, "invalid_trade_levels"),
+        ({"price": float("inf"), "signal_entry_price": float("inf")}, "invalid_trade_levels"),
         ({"sl": float("nan")}, "invalid_trade_levels"),
         ({"tp": True}, "invalid_trade_levels"),
-        ({"rr_net": float("inf")}, "non_positive_net_rr"),
-        ({"rr_net": True}, "non_positive_net_rr"),
         ({"confidence": float("nan")}, "invalid_confidence"),
         ({"confidence": True}, "invalid_confidence"),
     ],
@@ -101,6 +99,39 @@ def test_unsafe_or_low_quality_analyzer_output_is_rejected(overrides, reason):
         assert engine["votes_long"] == 2
         assert engine["required_votes"] == 3
         assert engine["thresholds_used"]["min_adx"] == 18
+
+
+def test_adapter_derives_three_targets_when_analyzer_only_returns_final_tp():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={"۱۵ دقیقه": good_result(tp_levels=None)},
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 1
+    candidate = report["candidates"][0]
+    assert candidate["take_profit_levels_source"] == "derived_from_analyzer_final_target"
+    levels = candidate["take_profit_levels"]
+    assert levels["tp1"] == pytest.approx(103.96)
+    assert levels["tp2"] == pytest.approx(107.92)
+    assert levels["tp3"] == 112.0
+
+
+def test_adapter_replaces_malformed_tp_ladder_with_valid_final_target_ladder():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={
+            "۱ ساعت": good_result(
+                tp_levels={"tp1": 120, "tp2": 108, "tp3": 112}
+            )
+        },
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱ ساعت"])
+
+    assert report["candidate_count"] == 1
+    candidate = report["candidates"][0]
+    assert candidate["take_profit_levels_source"] == "derived_from_analyzer_final_target"
+    assert candidate["take_profit_levels"]["tp1"] < candidate["take_profit_levels"]["tp2"] < candidate["take_profit_levels"]["tp3"]
 
 
 def test_short_geometry_is_validated():
@@ -196,3 +227,59 @@ def test_missing_analyzer_result_keeps_requested_market_context():
         assert row["engine"]["risk_profile"] == "conservative"
         assert row["engine"]["strategy"] == "swing"
         assert row["engine"]["analysis_result_missing"] is True
+
+
+def test_fee_assumptions_do_not_discard_directional_trademun_signal():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={
+            "۱۵ دقیقه": good_result(
+                is_worthwhile=False,
+                timeframe_viable=False,
+                rr_net=-0.25,
+            )
+        },
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 1
+    candidate = report["candidates"][0]
+    assert candidate["rr_gross"] == 2.4
+    assert candidate["rr_net"] == -0.25
+    assert candidate["is_worthwhile"] is False
+    assert candidate["timeframe_viable"] is False
+
+
+@pytest.mark.parametrize("invalid_rr_net", [float("inf"), float("nan"), True])
+def test_invalid_cost_adjusted_rr_is_not_used_as_a_candidate_gate(invalid_rr_net):
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={"۱۵ دقیقه": good_result(rr_net=invalid_rr_net)},
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 1
+    assert report["candidates"][0]["rr_net"] is None
+
+
+def test_candidate_entry_uses_signal_reference_not_refreshed_display_quote():
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        return_value={
+            "۱۵ دقیقه": good_result(price=110.0, signal_entry_price=100.0)
+        },
+    ):
+        report = analyze_bot_symbol("BTCUSDT", timeframes=["۱۵ دقیقه"])
+
+    assert report["candidate_count"] == 1
+    assert report["candidates"][0]["price"] == 100.0
+
+@pytest.mark.parametrize("timeframe", ["۱ دقیقه", "روزانه", "۴ ساعت"])
+def test_adapter_rejects_locked_or_unsupported_bot_timeframes_before_analyzer_call(timeframe):
+    with patch(
+        "services.analyzer_service.analyze_multi_tf",
+        side_effect=AssertionError("unsupported timeframe must not reach analyzer"),
+    ):
+        with pytest.raises(ValueError, match="unsupported bot timeframe"):
+            analyze_bot_symbol("BTCUSDT", timeframes=[timeframe])
+

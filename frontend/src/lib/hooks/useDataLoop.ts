@@ -2,22 +2,40 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store/useAppStore";
-import { sourceSupportsPair } from "@/lib/sources";
+import { sourceSupportsAnalysis, sourceSupportsPair } from "@/lib/sources";
 import type { AnalyzeResponse } from "@/lib/types";
 import { getToken } from "@/lib/auth";
 import { handleAuthFailure, isAccessBlocked } from "@/lib/api";
 
-const POLL_BY_TF: Record<string, number> = {
-  "۱ دقیقه": 10_000, "۵ دقیقه": 15_000, "۱۵ دقیقه": 20_000,
-  "۳۰ دقیقه": 30_000, "۱ ساعت": 45_000, "روزانه": 60_000,
-};
+// Prices are streamed independently. Analysis is candle-based, so one
+// grouped refresh per minute is sufficient; backend per-timeframe TTLs prevent
+// unnecessary recomputation for higher timeframes.
+const ANALYSIS_REFRESH_MS = 60_000;
+const VALID_TIMEFRAMES = new Set([
+  "۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه",
+]);
 
-export function useDataLoop() {
-  const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData } = useAppStore();
+export function useDataLoop(enabled = true) {
+  const ticker = useAppStore((state) => state.ticker);
+  const tickerName = useAppStore((state) => state.tickerName);
+  const source = useAppStore((state) => state.source);
+  const timeframe = useAppStore((state) => state.timeframe);
+  const marketType = useAppStore((state) => state.marketType);
+  const riskProfile = useAppStore((state) => state.riskProfile);
+  const strategy = useAppStore((state) => state.strategy);
+  const setTfData = useAppStore((state) => state.setTfData);
   const fetchingRef = useRef(false);
   const authTokenRef = useRef<string | null>(null);
   const [authVersion, setAuthVersion] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
+  const timeframeRef = useRef(timeframe);
+  const pendingRefreshRef = useRef(false);
+  const refreshRef = useRef<((force?: boolean) => void) | null>(null);
+
+  useEffect(() => {
+    timeframeRef.current = timeframe;
+    refreshRef.current?.(true);
+  }, [timeframe]);
 
   useEffect(() => {
     authTokenRef.current = getToken();
@@ -40,18 +58,26 @@ export function useDataLoop() {
   }, []);
 
   useEffect(() => {
-    if (!getToken() || !ticker || !sourceSupportsPair(source, ticker)) return;
+    if (
+      !enabled ||
+      !getToken() ||
+      !ticker ||
+      !sourceSupportsAnalysis(source) ||
+      !sourceSupportsPair(source, ticker)
+    ) return;
 
     let cancelled = false;
 
-    const fetchStream = async () => {
+    const fetchStream = async (force = false) => {
       // 🔒 بدون ورود، یا وقتی اشتراک تمام شده، درخواست نفرست
-      if (!getToken() || isAccessBlocked()) return;
-      // اگر fetch قبلی باز است، لغو کن تا درخواست جدید پاس شود
-      if (fetchingRef.current) {
-        abortRef.current?.abort();
-      }
+      if (!getToken() || isAccessBlocked() || document.visibilityState !== "visible") return;
+      // یک چرخه‌ی دریافت باید کامل یا لغو شود؛ درخواست هم‌پوشان
+      // باعث رقابت در نوشتن کش و افزایش بی‌دلیل بار تحلیل می‌شود.
       if (cancelled) return;
+      if (fetchingRef.current) {
+        if (force) pendingRefreshRef.current = true;
+        return;
+      }
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -72,7 +98,7 @@ export function useDataLoop() {
           },
           signal: controller.signal,
           body: JSON.stringify({
-            ticker, source, timeframe,
+            ticker, source, timeframe: timeframeRef.current,
             market_type: marketType, risk_profile: riskProfile,
             strategy, ticker_name: tickerName,
           }),
@@ -114,8 +140,26 @@ export function useDataLoop() {
               }
               try {
                 const parsed = JSON.parse(dataStr);
-                for (const [tf, data] of Object.entries(parsed)) {
-                  setTfData(tf, data as AnalyzeResponse);
+                for (const [tf, value] of Object.entries(parsed)) {
+                  if (!VALID_TIMEFRAMES.has(tf) || !value || typeof value !== "object") continue;
+                  const data = value as AnalyzeResponse;
+                  if (
+                    data.ok !== true ||
+                    data.ticker !== ticker ||
+                    data.source !== source ||
+                    data.timeframe !== tf ||
+                    data.market_type !== marketType ||
+                    data.risk_profile !== riskProfile ||
+                    data.strategy !== strategy ||
+                    data.analysis_available === false ||
+                    !Number.isFinite(data.price) ||
+                    data.price <= 0 ||
+                    !Number.isFinite(data.confidence) ||
+                    data.confidence < 0 ||
+                    data.confidence > 100 ||
+                    !["long", "short", "neutral"].includes(data.direction)
+                  ) continue;
+                  setTfData(tf, data);
                 }
               } catch {}
             }
@@ -132,15 +176,24 @@ export function useDataLoop() {
         }
       } finally {
         clearTimeout(timeoutId);
-        // 🔴 همیشه قفل را آزاد کن
-        fetchingRef.current = false;
-        if (abortRef.current === controller) abortRef.current = null;
+        // فقط همان درخواستی که مالک قفل است می‌تواند آن را آزاد کند.
+        // پاسخ دیررسِ درخواست لغوشده نباید قفل درخواست جدید را باز کند.
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          fetchingRef.current = false;
+          if (pendingRefreshRef.current && !cancelled) {
+            pendingRefreshRef.current = false;
+            window.setTimeout(() => {
+              if (!cancelled) void fetchStream();
+            }, 0);
+          }
+        }
       }
     };
 
+    refreshRef.current = fetchStream;
     fetchStream();
-    const interval = POLL_BY_TF[timeframe] || 20_000;
-    const timerId = setInterval(fetchStream, interval);
+    const timerId = setInterval(fetchStream, ANALYSIS_REFRESH_MS);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible" && !cancelled) fetchStream();
@@ -151,9 +204,14 @@ export function useDataLoop() {
       cancelled = true;
       clearInterval(timerId);
       document.removeEventListener("visibilitychange", handleVisibility);
-      abortRef.current?.abort();
-      abortRef.current = null;
-      fetchingRef.current = false;
+      const activeController = abortRef.current;
+      activeController?.abort();
+      pendingRefreshRef.current = false;
+      if (refreshRef.current === fetchStream) refreshRef.current = null;
+      if (abortRef.current === activeController) {
+        abortRef.current = null;
+        fetchingRef.current = false;
+      }
     };
-  }, [ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
+  }, [enabled, ticker, tickerName, source, marketType, riskProfile, strategy, setTfData, authVersion]);
 }

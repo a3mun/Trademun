@@ -1,6 +1,6 @@
-# راهنمای آزمون محلی ربات نوبیتکس — Paper Trading
+# راهنمای آزمون محلی ربات نوبیتکس — حساب دمو
 
-این راهنما برای اجرای آزمون روی **پوشه اصلی پروژه** و شاخه توسعه `feature/trading-bot-ux-account-modes-20261214` است. اجرای آن فقط باید از دیتابیس مستقل `data/trading_bot_merged_preview.db` استفاده کند؛ دیتابیس اصلی `data/trademun.db` و Production نباید تغییر کنند.
+این راهنما برای شاخه توسعه فعلی `feature/trading-bot-nobitex-v1` است. پیش از اجرا، SHA شاخه را از GitHub با نسخه محلی تطبیق دهید. تمام آزمون‌ها باید فقط از دیتابیس مستقل `data/trading_bot_local_qa.db` استفاده کنند؛ دیتابیس اصلی `data/trademun.db` و Production نباید تغییر کنند. این راهنما فقط برای آزمون محلی است و دستورهای آن را روی سرور اجرا نکنید.
 
 ## ۱. کنترل شاخه و وضعیت مخزن
 
@@ -10,7 +10,7 @@
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 git status --short --branch
 git fetch origin
-git pull --ff-only origin feature/trading-bot-ux-account-modes-20261214
+git pull --ff-only origin feature/trading-bot-nobitex-v1
 git rev-parse --short HEAD
 ```
 
@@ -18,21 +18,24 @@ git rev-parse --short HEAD
 
 ## ۲. حفاظت از دیتابیس و تنظیمات
 
-- دیتابیس آزمون: `data/trading_bot_merged_preview.db`
+- دیتابیس آزمون: `data/trading_bot_local_qa.db`
 - دیتابیس اصلی: `data/trademun.db` — فقط نگهداری شود و در این آزمون استفاده نشود.
 - دیتابیس Production: مطلقاً به آن متصل نشوید.
 - فایل `.env` پوشه اصلی را کپی، چاپ یا ارسال نکنید. کلید رمزنگاری محلی موجود برای خواندن credential ذخیره‌شده لازم است.
 - متغیر `DATABASE_URL` را در **هر ترمینال API** صریحاً روی دیتابیس آزمون تنظیم کنید؛ متغیر محیطی بر مقدار احتمالی فایل `.env` اولویت دارد.
 - هرگز API Key، Secret، JWT secret یا `TRADING_BOT_ENCRYPTION_KEY` را در Git، چت یا لاگ قابل اشتراک قرار ندهید.
-- انتقال داخلی وجه، اعلان‌ها، Scheduler و هر دو Paper Worker باید خاموش بمانند.
-- فقط مجوز READ نوبیتکس مجاز است. این آزمون سفارش واقعی یا انتقال وجه انجام نمی‌دهد.
+- اعلان‌ها، Scheduler و هر دو Paper Worker باید خاموش بمانند.
+- فقط مجوز READ نوبیتکس مجاز است. این آزمون فقط‌خواندنی است و هیچ سفارش یا تغییری در موجودی واقعی انجام نمی‌دهد.
 
 پیش از شروع، وجود دیتابیس آزمون را کنترل کنید:
 
 ```powershell
 $repo = "C:\Users\asemu\Desktop\TradeYar Asemun"
-Test-Path "$repo\data\trading_bot_merged_preview.db"
-Get-Item "$repo\data\trading_bot_merged_preview.db" | Select-Object FullName, Length
+if (-not (Test-Path "$repo\data\trading_bot_local_qa.db")) {
+    New-Item -ItemType File -Path "$repo\data\trading_bot_local_qa.db" | Out-Null
+}
+Test-Path "$repo\data\trading_bot_local_qa.db"
+Get-Item "$repo\data\trading_bot_local_qa.db" | Select-Object FullName, Length
 ```
 
 ## ۳. اجرای API — ترمینال اول
@@ -41,11 +44,10 @@ Get-Item "$repo\data\trading_bot_merged_preview.db" | Select-Object FullName, Le
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 
 $python = ".\.venv\Scripts\python.exe"
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:SCHEDULER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & $python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
@@ -79,11 +81,10 @@ npm run dev -- --port 3000
 
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:SCHEDULER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & ".\.venv\Scripts\python.exe" -m pytest -q tests/test_trading_bot_api.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_trading_bot_paper_auto_worker.py tests/test_trading_bot_paper_market_data.py tests/test_trading_bot_paper_cost_ledger.py
@@ -105,7 +106,7 @@ $env:DISABLE_NOTIFICATIONS = "true"
 ## محدودیت‌ها و ممنوعیت‌های فعلی
 
 - حالت اجرا فقط Paper است و `execution_authorized` باید `false` بماند.
-- سفارش واقعی، لغو سفارش واقعی و انتقال وجه در این آزمون مجاز نیست.
+- سفارش واقعی و لغو سفارش واقعی در این آزمون مجاز نیست.
 - هر دو Paper Worker و Scheduler خاموش می‌مانند.
 - مدل فعلی دفتر سفارش مبتنی بر عمق قابل مشاهده است؛ صف Limit، اولویت زمانی سفارش و تغییرات لحظه‌ای دفتر در حین اجرا به‌طور کامل شبیه‌سازی نمی‌شوند.
 - هزینه تمدید تعهدی زمان‌محور هنوز پشتیبانی کامل ندارد؛ هزینه غیرصفر نباید با حدس یا مقدار ساختگی ثبت شود.
@@ -124,16 +125,16 @@ $env:TRADING_BOT_BENCHMARK_URL = "https://api.trademun.ir/trading-bot/paper/hist
 
 ## ۹. آزمون اختیاری ورود خودکار Paper — فقط روی دیتابیس محلی
 
-این مرحله را فقط پس از موفقیت آزمون دستی، با دیتابیس مستقل `data/trading_bot_merged_preview.db` و پس از بررسی تنظیمات ریسک انجام دهید. در این مرحله API و Worker هر دو باید به همان دیتابیس محلی متصل باشند؛ هرگز این مقادیر را روی Production تنظیم نکنید.
+این مرحله را فقط پس از موفقیت آزمون دستی، با دیتابیس مستقل `data/trading_bot_local_qa.db` و پس از بررسی تنظیمات ریسک انجام دهید. در این مرحله API و Worker هر دو باید به همان دیتابیس محلی متصل باشند؛ هرگز این مقادیر را روی Production تنظیم نکنید.
 
 ### ۹.۱ اجرای API با قابلیت Worker محلی
 
 در ترمینال API، قبل از اجرای Uvicorn:
 
 ```powershell
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:SCHEDULER_ENABLED = "false"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
+
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
 $env:DISABLE_NOTIFICATIONS = "true"
@@ -149,8 +150,8 @@ $env:DISABLE_NOTIFICATIONS = "true"
 
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
-$env:TRADING_BOT_INTERNAL_TRANSFERS_ENABLED = "false"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
+
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
 $env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
 $env:DISABLE_NOTIFICATIONS = "true"
@@ -177,7 +178,7 @@ $env:DISABLE_NOTIFICATIONS = "true"
 - دکمه فعال‌سازی همیشه در حساب دمو فعال و دارای تنظیمات معتبر قابل مشاهده است؛ با انتخاب آن، API وضعیت Workerها را بررسی می‌کند و علت دقیق مانع را برمی‌گرداند. نمایش دکمه به‌معنای فعال بودن Worker یا اجرای معامله نیست.
 - برای آزمون واقعی ورود خودکار محلی، بخش ۹ را کامل اجرا کنید: API و پردازش مستقل `api.paper_worker` باید هر دو با همان دیتابیس آزمون و هر دو flag روشن اجرا شوند.
 - اگر یکی از Workerها خاموش باشد، API باید با خطای مشخص `paper_position_worker_not_enabled` یا `paper_auto_entry_worker_not_enabled` درخواست را رد کند؛ این محدودیت نباید با دور زدن کنترل رابط کاربری حذف شود.
-- پیش‌فرض تنظیمات برنامه همچنان خاموش است؛ flagها را فقط در ترمینال‌های PowerShell آزمون محلی روشن کنید و پس از پایان، هر دو را خاموش کنید.
+- مقدار پیش‌فرض Workerها در کد Scheduler با مقدارهای صریح این راهنمای آزمون محلی یکی نیست؛ در آزمون محلی همیشه envهای هر پردازش را صریح تنظیم کنید. این راهنما Workerها را در شروع خاموش می‌کند و فقط در بخش‌های اختیاری، برای همان آزمون محلی روشن می‌کند.
 
 ## ۱۱. آزمون پایش خودکار فرصت‌ها (فقط تحلیل؛ بدون ورود خودکار)
 
@@ -192,7 +193,7 @@ $env:DISABLE_NOTIFICATIONS = "true"
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 $python = ".\.venv\Scripts\python.exe"
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_merged_preview.db"
+$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED = "true"
 & $python -c "from sqlmodel import Session; from api.database import engine; from services.trading_bot_background_scanner import process_background_opportunity_scans; db=Session(engine); print(process_background_opportunity_scans(db)); db.close()"
 ```
@@ -202,6 +203,5 @@ $env:TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED = "true"
 7. در این آزمون این متغیرها همچنان خاموش بمانند:
    - `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=false`
    - `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false`
-   - `TRADING_BOT_INTERNAL_TRANSFERS_ENABLED=false`
 
 اگر Worker پایش خاموش باشد، API فعال‌سازی را با خطای مشخص رد می‌کند؛ رابط نباید وضعیت فعال را به‌صورت کاذب نشان دهد. پس از پایان آزمون، مقدار Worker پایش را نیز به `false` برگردانید.

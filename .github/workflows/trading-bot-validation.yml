@@ -1,9 +1,14 @@
 name: Trading bot foundation validation
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
       - feature/trading-bot-ux-account-modes-20261214
+      - feature/trading-bot-nobitex-v1
   pull_request:
     branches:
       - main
@@ -34,7 +39,7 @@ jobs:
       - name: Run trading bot analytics tests
         run: |
           python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
-          pytest tests/test_trading_bot_signal_analytics.py tests/test_trading_bot_signal_benchmark.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_nobitex_margin_market_catalog.py tests/test_trading_bot_credential_crypto.py tests/test_nobitex_api_key_client.py tests/test_trading_bot_credentials.py tests/test_trading_bot_api.py tests/test_trading_bot_paper_engine.py tests/test_trading_bot_paper_persistence.py tests/test_trading_bot_paper_market_data.py tests/test_trading_bot_paper_api.py tests/test_trading_bot_paper_analytics.py tests/test_nobitex_wallet_valuation.py tests/test_trading_bot_equity_snapshots.py tests/test_trading_bot_provider_registry.py tests/test_trading_bot_paper_worker.py tests/test_trading_bot_paper_orderbook.py tests/test_trading_bot_paper_daily_risk.py tests/test_trading_bot_paper_costs.py tests/test_trading_bot_paper_entry.py tests/test_trading_bot_paper_close.py tests/test_trading_bot_paper_auto_worker.py tests/test_trading_bot_paper_worker_process.py tests/test_trading_bot_paper_risk.py tests/test_trading_bot_paper_risk_api.py tests/test_trading_bot_paper_entry_guard.py tests/test_trading_bot_paper_cost_ledger.py -q
+          pytest tests/test_trading_bot_signal_analytics.py tests/test_trading_bot_signal_benchmark.py tests/test_trading_bot_signal_provider.py tests/test_trading_bot_opportunity_selector.py tests/test_nobitex_margin_market_catalog.py tests/test_trading_bot_credential_crypto.py tests/test_nobitex_api_key_client.py tests/test_trading_bot_credentials.py tests/test_trading_bot_api.py tests/test_trading_bot_paper_engine.py tests/test_trading_bot_paper_persistence.py tests/test_trading_bot_paper_market_data.py tests/test_trading_bot_paper_api.py tests/test_trading_bot_paper_analytics.py tests/test_nobitex_wallet_valuation.py tests/test_trading_bot_equity_snapshots.py tests/test_trading_bot_provider_registry.py tests/test_trading_bot_paper_worker.py tests/test_trading_bot_paper_orderbook.py tests/test_trading_bot_paper_daily_risk.py tests/test_trading_bot_paper_costs.py tests/test_trading_bot_paper_entry.py tests/test_trading_bot_paper_close.py tests/test_trading_bot_paper_auto_worker.py tests/test_trading_bot_paper_worker_process.py tests/test_trading_bot_paper_risk.py tests/test_trading_bot_main_settings.py tests/test_trading_bot_paper_risk_api.py tests/test_trading_bot_paper_entry_guard.py tests/test_trading_bot_paper_cost_ledger.py -q
 
 
       - name: Run paper cost ledger tests
@@ -119,7 +124,7 @@ jobs:
         run: npm ci
       - name: Lint trading bot panel
         working-directory: frontend
-        run: npx eslint src/components/trading-bot/TradingBotPanel.tsx src/components/trading-bot/NobitexOpportunityPreferences.tsx
+        run: npx eslint src/components/trading-bot/TradingBotPanel.tsx src/components/trading-bot/NobitexOpportunityPreferences.tsx src/components/admin/TradingBotDiagnosticsPanel.tsx
       - name: Build frontend
         working-directory: frontend
         env:

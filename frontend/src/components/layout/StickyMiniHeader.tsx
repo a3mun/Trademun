@@ -22,17 +22,56 @@ export function StickyMiniHeader() {
   const visible = useScrollVisibility(200);
 
   const signal = getTfData(timeframe);
-
-  const [lastKnownPrice, setLastKnownPrice] = useState(0);
-  const entryPrice = signal?.price ?? 0;
+  const quoteKey = `${source}:${ticker}`;
+  const [lastKnownQuote, setLastKnownQuote] = useState<{ key: string; price: number; receivedAt: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const rawEntryPrice = Number(signal?.price);
+  const entryPrice = Number.isFinite(rawEntryPrice) && rawEntryPrice > 0 ? rawEntryPrice : 0;
 
   useEffect(() => {
-    if (quote?.price && quote.price > 0) {
-      setLastKnownPrice(quote.price);
-    }
-  }, [quote]);
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  const displayPrice = quote?.price || lastKnownPrice || entryPrice || 0;
+  const quoteMatchesCurrent =
+    quote?.ticker === ticker &&
+    quote?.source === source &&
+    typeof quote.price === "number" &&
+    Number.isFinite(quote.price) &&
+    quote.price > 0;
+  const quoteAgeMs = typeof quote?.updated_at === "number"
+    ? now - quote.updated_at * 1000
+    : Number.POSITIVE_INFINITY;
+  const quoteIsFresh =
+    quoteMatchesCurrent &&
+    quote?.is_stale !== true &&
+    quoteAgeMs >= -5_000 &&
+    quoteAgeMs <= 10_000;
+
+  useEffect(() => {
+    if (quoteIsFresh && quote) {
+      // This state update records a validated external WebSocket snapshot.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLastKnownQuote((current) =>
+        current?.key === quoteKey && current.price === quote.price
+          ? current
+          : { key: quoteKey, price: quote.price, receivedAt: now }
+      );
+    }
+  }, [quoteIsFresh, quote, quoteKey, now]);
+
+  const retainedPrice =
+    lastKnownQuote?.key === quoteKey && now - lastKnownQuote.receivedAt <= 60_000
+      ? lastKnownQuote.price
+      : 0;
+  const displayPrice = quoteIsFresh ? quote!.price : retainedPrice || entryPrice || 0;
+  const displayPriceLabel = quoteIsFresh
+    ? "زنده"
+    : retainedPrice > 0
+      ? "آخرین قیمت"
+      : entryPrice > 0
+        ? "قیمت تحلیل"
+        : "—";
 
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
   const prevPriceRef = useRef<number | null>(null);
@@ -205,6 +244,8 @@ export function StickyMiniHeader() {
 
             <span className="text-white/20">·</span>
             <span>{timeframe}</span>
+            <span className="text-white/20">·</span>
+            <span>{displayPriceLabel}</span>
           </span>
         </div>
       </button>

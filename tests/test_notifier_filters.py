@@ -48,6 +48,7 @@ def test_low_worthwhile_swing_is_blocked_but_strong_bypass_survives():
 def test_message_displays_only_raw_rr():
     message = notifier._build_message(_signal(rr=2.25, rr_net=1.35), is_telegram=False)
     assert "ریسک به ریوارد: 2.25" in message
+    assert "امتیاز تحلیل: 60 از 100" in message
     assert "R:R خام:" not in message
     assert "R:R خالص:" not in message
 
@@ -55,6 +56,7 @@ def test_message_displays_only_raw_rr():
         _signal(rr=2.25, rr_net=1.35), is_telegram=True
     )
     assert "ریسک به ریوارد: <b>2.25</b>" in telegram_message
+    assert "امتیاز تحلیل: 60 از 100" in telegram_message
     assert "R:R:" not in telegram_message
 
 

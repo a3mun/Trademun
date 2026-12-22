@@ -12,6 +12,7 @@ def candidate(**overrides):
         "regime": "range",
         "strategy": "swing",
         "risk_profile": "aggressive",
+        "rr_gross": 2.4,
         "rr_net": 1.8,
         "execution_authorized": False,
     }
@@ -68,13 +69,17 @@ def test_empty_local_history_does_not_block_analyzer_candidate():
     assert row["execution_authorized"] is False
 
 
-def test_small_exact_sample_falls_back_to_broader_comparable_history():
+def test_small_exact_sample_falls_back_to_broader_same_strategy_history_first():
     exact_key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|aggressive"
+    strategy_key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing"
     broad_key = "BTCUSDT|۱۵ دقیقه|80-100|long|range"
     payload = {
         "by": {
             "symbol_timeframe_confidence_direction_regime_strategy_risk": {
                 exact_key: evidence(signals=3, decided=2, realized_net_r_sample=2)
+            },
+            "symbol_timeframe_confidence_direction_regime_strategy": {
+                strategy_key: evidence(signals=12, decided=9, realized_net_r_sample=8)
             },
             "symbol_timeframe_confidence_direction_regime": {
                 broad_key: evidence(signals=60, decided=45, realized_net_r_sample=40)
@@ -85,9 +90,9 @@ def test_small_exact_sample_falls_back_to_broader_comparable_history():
     result = rank_opportunity_candidates([candidate()], payload)
     row = result["ranked_candidates"][0]
 
-    assert row["historical_evidence"]["match_level"] == "symbol_timeframe_confidence_direction_regime"
-    assert row["historical_evidence"]["signals"] == 60
-    assert row["historical_evidence"]["sample_sufficient"] is True
+    assert row["historical_evidence"]["match_level"] == "symbol_timeframe_confidence_direction_regime_strategy"
+    assert row["historical_evidence"]["signals"] == 12
+    assert row["historical_evidence"]["sample_sufficient"] is False
 
 
 def test_low_win_rate_and_negative_historical_expectancy_are_ranking_only():
@@ -131,11 +136,18 @@ def test_positive_net_rr_below_one_is_not_blocked_by_duplicate_rr_gate():
     assert result["ranked_candidates"][0]["rr_net"] == 0.95
 
 
-def test_non_positive_or_missing_net_rr_is_blocked():
+def test_non_positive_or_missing_cost_adjusted_rr_does_not_block_candidate():
     for value in (None, 0, -0.1):
         result = rank_opportunity_candidates([candidate(rr_net=value)], {})
+        assert result["screenable_count"] == 1
+        assert result["ranked_candidates"][0]["rr_net"] == value
+
+
+def test_missing_or_invalid_gross_rr_is_blocked():
+    for value in (None, 0, -0.1, float("inf"), float("nan")):
+        result = rank_opportunity_candidates([candidate(rr_gross=value)], {})
         assert result["screenable_count"] == 0
-        assert "candidate_net_rr_unavailable" in result["blocked_candidates"][0]["screening_reasons"]
+        assert "candidate_gross_rr_unavailable" in result["blocked_candidates"][0]["screening_reasons"]
 
 
 def test_missing_direction_regime_strategy_or_risk_profile_is_blocked():
@@ -169,3 +181,45 @@ def test_overall_history_is_used_when_no_comparable_subgroup_exists():
     row = result["ranked_candidates"][0]
     assert row["historical_evidence"]["match_level"] == "overall"
     assert row["historical_evidence"]["signals"] == 500
+
+
+def test_gross_rr_is_not_compared_with_historical_net_rr():
+    key = "BTCUSDT|۱۵ دقیقه|80-100|long|range|swing|aggressive"
+    result = rank_opportunity_candidates(
+        [candidate(rr_gross=2.4, rr_net=-0.3)],
+        report({key: evidence(avg_planned_rr_net=0.4)}),
+    )
+    assert result["screenable_count"] == 1
+    assert result["ranked_candidates"][0]["screening_reasons"] == []
+
+
+
+def test_screening_score_uses_weighted_tp_ladder_not_only_final_target():
+    row = candidate(
+        price=100,
+        stop_loss=95,
+        take_profit=112,
+        take_profit_levels={"tp1": 104, "tp2": 108, "tp3": 112},
+        rr_gross=2.4,
+    )
+    result = rank_opportunity_candidates([row], {})
+    ranked = result["ranked_candidates"][0]
+
+    assert ranked["final_target_rr_gross"] == pytest.approx(2.4)
+    assert ranked["tp_ladder_weighted_rr_gross"] == pytest.approx(1.36)
+    assert ranked["screening_rr_basis"] == "weighted_tp_ladder"
+
+
+def test_weighted_tp_ladder_rejects_invalid_target_geometry_for_scoring_fallback():
+    row = candidate(
+        price=100,
+        stop_loss=95,
+        take_profit=112,
+        take_profit_levels={"tp1": 108, "tp2": 104, "tp3": 112},
+        rr_gross=2.4,
+    )
+    result = rank_opportunity_candidates([row], {})
+    ranked = result["ranked_candidates"][0]
+
+    assert ranked["tp_ladder_weighted_rr_gross"] is None
+    assert ranked["screening_rr_basis"] == "final_target"

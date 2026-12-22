@@ -465,3 +465,53 @@ if __name__ == "__main__":
     import sys
 
     sys.exit(pytest.main([__file__, "-v", "--tb=short"]))
+
+
+def test_analyzer_records_reference_price_used_for_sl_tp_not_live_display_price(monkeypatch):
+    from services.analyzer_service import _record_signal_safe
+
+    captured = {}
+    monkeypatch.setattr(
+        "services.signal_recorder.record_signal",
+        lambda **kwargs: captured.update(kwargs),
+    )
+    _record_signal_safe(
+        ticker="BTC-USD",
+        ticker_name="Bitcoin",
+        tf_name="۱۵ دقیقه",
+        source="nobitex",
+        market_type="futures",
+        risk_profile="moderate",
+        strategy="swing",
+        output={
+            "is_fallback": False,
+            "signal": "LONG",
+            "price": 110.0,
+            "signal_entry_price": 100.0,
+            "sl": 95.0,
+            "tp": 110.0,
+            "direction": "long",
+            "confidence": 80,
+        },
+        skip_record=False,
+    )
+    assert captured["price"] == 100.0
+    assert captured["execution_cost"]["entry_price_basis"] == "analysis_reference"
+    assert captured["sl_tp"]["sl"] == 95.0
+    assert captured["sl_tp"]["tp"] == 110.0
+
+
+def test_timeout_uses_signal_entry_reference_and_direct_tp_field():
+    from services.analyzer_service import _compute_timeout_planned_min
+
+    timeout = _compute_timeout_planned_min(
+        {
+            "price": 110.0,
+            "signal_entry_price": 100.0,
+            "atr": 2.0,
+            "tp": 110.0,
+        },
+        tf_name="۱۵ دقیقه",
+        market_type="spot",
+    )
+    assert timeout == 112

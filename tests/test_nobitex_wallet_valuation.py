@@ -76,6 +76,9 @@ def test_wallet_valuation_exposes_active_usdt_total_without_guessing(monkeypatch
     assert totals["spot_active_usdt"] == "100"
     assert Decimal(totals["margin_active_usdt"]) == Decimal("600")
     assert Decimal(totals["total_active_usdt"]) == Decimal("700")
+    assert Decimal(totals["spot_blocked_usdt"]) == Decimal("20")
+    assert Decimal(totals["margin_blocked_usdt"]) == Decimal("300")
+    assert Decimal(totals["total_blocked_usdt"]) == Decimal("320")
     assert totals["margin_usdt_valuation_complete"] == "true"
     assert Decimal(totals["total_usdt"]) == Decimal("1020")
     assert visible[0]["active_value_usdt"] == "100"

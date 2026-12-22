@@ -428,7 +428,23 @@ def fetch_tsetmc_live_quote(symbol: str) -> Optional[dict]:
         price_max = safe_num(info.get("priceMax"))
         closing = safe_num(info.get("pClosing"))
 
+        # TSETMC exposes the timestamp of the last actual trade separately
+        # from the HTTP response time. Never label a previous-session trade as live.
+        raw_trade_date = safe_num(info.get("finalLastDate")) or safe_num(info.get("dEven"))
+        raw_trade_time = safe_num(info.get("lastHEven")) or safe_num(info.get("hEven"))
+        trade_at = None
+        try:
+            if raw_trade_date > 0 and raw_trade_time >= 0:
+                date_part = str(int(raw_trade_date))
+                time_part = f"{int(raw_trade_time):06d}"
+                trade_at = datetime.strptime(
+                    date_part + time_part, "%Y%m%d%H%M%S"
+                ).replace(tzinfo=__import__("zoneinfo").ZoneInfo(TEHRAN))
+        except (OverflowError, TypeError, ValueError):
+            trade_at = None
+
         # ─── اگه معامله‌ای نشده، از pClosing استفاده کن ───
+        price_type = "last_trade" if price and price > 0 else "closing"
         if not price or price <= 0:
             price = closing or price_yesterday
 
@@ -440,6 +456,23 @@ def fetch_tsetmc_live_quote(symbol: str) -> Optional[dict]:
         if price_yesterday and price_yesterday > 0:
             change_pct = (price - price_yesterday) / price_yesterday * 100
 
+        age_seconds = None
+        if trade_at is not None:
+            age_seconds = (datetime.now(trade_at.tzinfo) - trade_at).total_seconds()
+        # Conservative live-quote policy: missing, future, or >120s old trade
+        # remains a valid last price, but must not be presented as a live quote.
+        is_stale = (
+            price_type != "last_trade"
+            or age_seconds is None
+            or age_seconds < -5
+            or age_seconds > 120
+        )
+        market_state = info.get("instrumentState") or {}
+        market_status = (
+            market_state.get("cEtavalTitle")
+            if isinstance(market_state, dict) else None
+        )
+
         return {
             "ticker": symbol,
             "price": float(price),
@@ -449,6 +482,11 @@ def fetch_tsetmc_live_quote(symbol: str) -> Optional[dict]:
             "price_min": float(price_min) if price_min else None,
             "price_max": float(price_max) if price_max else None,
             "closing": float(closing) if closing else None,
+            "observed_at": trade_at.isoformat() if trade_at else None,
+            "age_seconds": round(age_seconds, 3) if age_seconds is not None else None,
+            "is_stale": is_stale,
+            "price_type": price_type,
+            "market_status": market_status,
         }
     except (KeyError, TypeError) as e:
         print(f"[TSETMC] live quote parse: {e}")

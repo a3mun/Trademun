@@ -49,11 +49,9 @@ function count(value: number | undefined): string {
 
 // 🔴 رنگ‌بندی بر اساس درصد موفقیت
 function getBarColor(rate: number) {
-  if (rate < 20) return "bg-green-500/60";
-  if (rate < 30) return "bg-green-500/70";
-  if (rate < 40) return "bg-green-500/80";
-  if (rate < 50) return "bg-green-500/90";
-  return "bg-green-500";
+  if (rate < 30) return "bg-red-500/75";
+  if (rate < 50) return "bg-amber-500/75";
+  return "bg-emerald-500/80";
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -119,9 +117,6 @@ export function StatisticsBox() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(false);
-
     const params = new URLSearchParams({ time_filter: "all", limit: String(limit) });
 
     api.get<SiteStats & { ok: boolean }>(`/backtest/site-stats?${params.toString()}`)
@@ -182,9 +177,9 @@ export function StatisticsBox() {
     );
   }
 
-  const totalSignals = stats.real_total_signals || 1;
-  const closedSignals = stats.tp1_hits + stats.sl_hits;
-  const winRateAll = (stats.tp1_hits / totalSignals) * 100;
+  const totalSignals = Math.max(0, Number(stats.real_total_signals) || 0);
+  const closedSignals = Math.max(0, (Number(stats.tp1_hits) || 0) + (Number(stats.sl_hits) || 0));
+  const winRateAll = totalSignals > 0 ? (stats.tp1_hits / totalSignals) * 100 : 0;
   const winRateClosed = closedSignals > 0 ? (stats.tp1_hits / closedSignals) * 100 : 0;
 
   return (
@@ -206,7 +201,7 @@ export function StatisticsBox() {
           <button
             key={x.v}
             type="button"
-            onClick={() => setLimit(x.v)}
+            onClick={() => { setLoading(true); setError(false); setLimit(x.v); }}
             className={`rounded-md px-2 py-2 text-[10px] transition ${
               limit === x.v ? "bg-[#d6ad60]/15 font-bold text-[#d6ad60]" : "text-gray-400 hover:bg-white/5"
             }`}
@@ -219,19 +214,19 @@ export function StatisticsBox() {
       {/* کارت‌های اصلی */}
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-lg border border-white/5 bg-black/20 p-2.5 text-center">
-          <p className="text-[9px] text-gray-500 mb-1">نرخ برد (کل)</p>
+          <p className="text-[9px] text-gray-500 mb-1">نرخ رسیدن به هدف (کل)</p>
           <p className="num text-lg font-bold text-emerald-400/85">{pct(winRateAll)}</p>
           <p className="mt-0.5 text-[8px] text-gray-500">{count(stats.tp1_hits)} از {count(totalSignals)}</p>
         </div>
         <div className="rounded-lg border border-white/5 bg-black/20 p-2.5 text-center">
-          <p className="text-[9px] text-gray-500 mb-1">نرخ برد (بدون تایم‌اوت)</p>
+          <p className="text-[9px] text-gray-500 mb-1">نرخ رسیدن به هدف (نتایج قطعی)</p>
           <p className="num text-lg font-bold text-emerald-400/75">{pct(winRateClosed)}</p>
           <p className="mt-0.5 text-[8px] text-gray-500">{count(stats.tp1_hits)} از {count(closedSignals)} قطعی</p>
         </div>
         <div className="rounded-lg border border-white/5 bg-black/20 p-2.5 text-center">
-          <p className="text-[9px] text-gray-500 mb-1">دقت پیش‌بینی روند</p>
+          <p className="text-[9px] text-gray-500 mb-1">نتیجه همسو با جهت</p>
           <p className="num text-lg font-bold text-sky-400/80">{pct(stats.real_direction_accuracy)}</p>
-          <p className="mt-0.5 text-[8px] text-gray-500">جهت درست</p>
+          <p className="mt-0.5 text-[8px] text-gray-500">TP/TP1 یا تایم‌اوت مثبت</p>
         </div>
       </div>
 
@@ -239,7 +234,7 @@ export function StatisticsBox() {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Breakdown title="⏱️ بر اساس تایم‌فریم" rows={stats.by_timeframe || {}} labels={byTfLabels} order={timeframeOrder} />
         <Breakdown title="🛡️ بر اساس ریسک" rows={stats.by_risk || {}} labels={byRiskLabels} />
-        <Breakdown title="🎯 بر اساس درصد اطمینان" rows={stats.by_confidence || {}} labels={byConfidenceLabels} />
+        <Breakdown title="🎯 بر اساس امتیاز تحلیلی" rows={stats.by_confidence || {}} labels={byConfidenceLabels} />
         <Breakdown title="📈 بر اساس استراتژی" rows={stats.by_strategy || {}} labels={byStrategyLabels} />
       </div>
 

@@ -316,15 +316,14 @@ export function Footer() {
               </Link>
               <p className="text-[11px] font-medium leading-7">
                 <span className="text-white/90">
-                معامله هوشمند، از اینجا شروع می‌شه!
-              </span>{" "}
-              <span className="text-[#d6ad60]">تریدمون نشه؟</span>
-            
+                  معامله هوشمند، از اینجا شروع می‌شه!
+                </span>{" "}
+                <span className="text-[#d6ad60]">تریدمون نشه؟</span>
               </p>
             </div>
 
-            {/* ستون ۲: دسترسی سریع در دو بخش کنار هم */}
-            <div className="col-span-4 grid grid-cols-2 gap-5 pt-3">
+            {/* سه ستون لینک؛ با فاصله کم و کمی متمایل به راست */}
+            <div className="col-span-4 grid grid-cols-2 gap-5 pt-3 md:translate-x-6">
               <div className="space-y-3">
                 <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                   دسترسی سریع
@@ -357,8 +356,8 @@ export function Footer() {
               </div>
             </div>
 
-            {/* ستون ۳: کانال‌ها و پشتیبانی */}
-            <div className="col-span-2 space-y-3 pt-3">
+            {/* ستون کانال‌ها؛ هم‌راستا با سه ستون میانی */}
+            <div className="col-span-2 space-y-3 pt-3 md:translate-x-6">
               <h4 className="mb-4 text-xs font-bold text-[#d6ad60]">
                 کانال‌ها و پشتیبانی
               </h4>
@@ -376,7 +375,7 @@ export function Footer() {
               ))}
             </div>
 
-            {/* ستون ۴: نمادهای اعتماد */}
+            {/* ستون نمادهای اعتماد */}
             <div className="col-span-2 flex items-start justify-center pt-4">
               <TrustBadges />
             </div>

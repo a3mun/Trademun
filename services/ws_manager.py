@@ -87,21 +87,25 @@ class Connection:
     orderbook_task: Optional[asyncio.Task] = None
     signal_task: Optional[asyncio.Task] = None
 
+    # Starlette's send_context is not re-entrant; quote/orderbook/signal/pong
+    # producers must serialize writes to the same WebSocket connection.
+    send_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     closed: bool = False
     last_pong: float = 0.0
 
     async def send_json(self, payload: dict) -> bool:
-        if self.closed:
-            return False
-        try:
-            if self.ws.client_state != WebSocketState.CONNECTED:
+        async with self.send_lock:
+            if self.closed:
                 return False
-            await self.ws.send_text(json.dumps(payload, ensure_ascii=False))
-            return True
-        except Exception as e:
-            logger.debug(f"[WS] send error ({self.id}): {e!r}")
-            self.closed = True
-            return False
+            try:
+                if self.ws.client_state != WebSocketState.CONNECTED:
+                    return False
+                await self.ws.send_text(json.dumps(payload, ensure_ascii=False))
+                return True
+            except Exception as e:
+                logger.debug(f"[WS] send error ({self.id}): {e!r}")
+                self.closed = True
+                return False
 
     async def cancel_tasks(self):
         self.closed = True
@@ -153,6 +157,30 @@ class WSManager:
         self.connections.pop(conn.id, None)
         logger.info(f"[WS] قطع {conn.id} — باقی‌مانده: {len(self.connections)}")
 
+    async def shutdown(self):
+        """Cancel and await every connection producer and shared loop on app shutdown."""
+        global _shared_quote_loop_task, _shared_orderbook_loop_task
+
+        for conn in list(self.connections.values()):
+            await self.disconnect(conn)
+
+        shared_tasks = [
+            task for task in (_shared_quote_loop_task, _shared_orderbook_loop_task)
+            if task is not None
+        ]
+        for task in shared_tasks:
+            if not task.done():
+                task.cancel()
+        if shared_tasks:
+            await asyncio.gather(*shared_tasks, return_exceptions=True)
+
+        _shared_quote_loop_task = None
+        _shared_orderbook_loop_task = None
+        self._loop_started = False
+        _shared_quotes.clear()
+        _shared_orderbooks.clear()
+        logger.info("[WS/shared] all background loops stopped")
+
     # ═══════════════════════════════════════════════════════
     # Producer های مشترک (Global)
     # ═══════════════════════════════════════════════════════
@@ -161,9 +189,12 @@ class WSManager:
         from services.analyzer_service import quote
 
         logger.info("[WS/shared] quote loop started")
+        last_cycle_log = 0.0
         while True:
             try:
                 await asyncio.sleep(SHARED_QUOTE_INTERVAL)
+                cycle_started = time.perf_counter()
+                fresh_quotes = stale_quotes = missing_quotes = quote_errors = 0
 
                 # جمع‌آوری جفت‌های فعال
                 active_keys: set[str] = set()
@@ -181,11 +212,17 @@ class WSManager:
                     try:
                         q = await run_in_threadpool(quote, ticker, source)
                         if q:
-                            _shared_quotes[key] = {**q, "_updated_at": time.time()}
+                            _shared_quotes[key] = {**q, "updated_at": time.time(), "_updated_at": time.time()}
+                            if q.get("is_stale") is True:
+                                stale_quotes += 1
+                            else:
+                                fresh_quotes += 1
                             logger.debug(f"[WS/shared] quote {key} = {q.get('price')}")
                         else:
+                            missing_quotes += 1
                             logger.debug(f"[WS/shared] quote {key} → None")
                     except Exception as e:
+                        quote_errors += 1
                         logger.warning(f"[WS/shared] quote {key} error: {e!r}")
 
                 # پاک‌سازی
@@ -197,6 +234,21 @@ class WSManager:
                 ]
                 for k in stale:
                     _shared_quotes.pop(k, None)
+
+                cycle_duration_ms = (time.perf_counter() - cycle_started) * 1000
+                monitor_now = time.monotonic()
+                if monitor_now - last_cycle_log >= 300:
+                    logger.info(
+                        "[WS/shared] quote_cycle active=%d fresh=%d stale=%d missing=%d errors=%d duration_ms=%.1f overrun=%s",
+                        len(active_keys),
+                        fresh_quotes,
+                        stale_quotes,
+                        missing_quotes,
+                        quote_errors,
+                        cycle_duration_ms,
+                        cycle_duration_ms > SHARED_QUOTE_INTERVAL * 1000,
+                    )
+                    last_cycle_log = monitor_now
 
             except asyncio.CancelledError:
                 logger.info("[WS/shared] quote loop cancelled")
@@ -244,6 +296,9 @@ class WSManager:
                                 "source": source,
                                 "imbalance": ob["imbalance"],
                                 "spread_pct": ob["spread_pct"],
+                                "best_bid": ob.get("best_bid"),
+                                "best_ask": ob.get("best_ask"),
+                                "updated_at": time.time(),
                                 "pressure_fa": ob["pressure_fa"],
                                 "has_bid_wall": wall.get("side") == "bid",
                                 "has_ask_wall": wall.get("side") == "ask",

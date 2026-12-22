@@ -84,3 +84,56 @@ def test_postgres_advisory_lock_coalesces_concurrent_users_across_connections():
     finally:
         SQLModel.metadata.drop_all(engine)
         engine.dispose()
+
+
+
+def test_postgres_shared_multi_timeframe_analysis_cache_coalesces_across_connections():
+    database_url = os.getenv("TRADING_BOT_SHARED_CACHE_TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("PostgreSQL shared-cache integration URL is not configured")
+
+    from hashlib import sha256
+    from sqlalchemy import delete
+    from api.models import SharedAnalysisCacheEntry
+    from services.shared_analysis_cache import get_or_compute_analysis_result
+
+    engine = create_engine(database_url, pool_size=8, max_overflow=4)
+    SQLModel.metadata.create_all(engine)
+    cache_key = f"multi-timeframe:{uuid4().hex}"
+    cache_row_key = sha256(cache_key.encode("utf-8")).hexdigest()
+    compute_count = 0
+    compute_guard = threading.Lock()
+
+    def compute():
+        nonlocal compute_count
+        with compute_guard:
+            compute_count += 1
+        time.sleep(0.15)
+        return {"BTC-USD": {"۵ دقیقه": {"confidence": 74}}}
+
+    def request(_):
+        with Session(engine) as db:
+            return get_or_compute_analysis_result(
+                db,
+                cache_key=cache_key,
+                compute=compute,
+                ttl_seconds=10,
+            )
+
+    try:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(request, range(4)))
+
+        assert compute_count == 1
+        assert sum(1 for _payload, cached in results if not cached) == 1
+        assert sum(1 for _payload, cached in results if cached) == 3
+        assert all(payload["BTC-USD"]["۵ دقیقه"]["confidence"] == 74 for payload, _ in results)
+    finally:
+        with Session(engine) as db:
+            db.execute(
+                delete(SharedAnalysisCacheEntry).where(
+                    SharedAnalysisCacheEntry.cache_key == cache_row_key
+                )
+            )
+            db.commit()
+        engine.dispose()

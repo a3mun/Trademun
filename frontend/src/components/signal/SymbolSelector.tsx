@@ -153,7 +153,6 @@ export function SymbolSelector() {
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SymbolItem[]>([]);
-  const [searching, setSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [allOpen, setAllOpen] = useState(false);
   const [allItems, setAllItems] = useState<SymbolItem[]>([]);
@@ -161,6 +160,9 @@ export function SymbolSelector() {
   const [allLoading, setAllLoading] = useState(false);
   const [allLoaded, setAllLoaded] = useState(false);
   const [allError, setAllError] = useState(false);
+
+  const hasSearchQuery = query.trim().length >= 2;
+  const visibleResults = hasSearchQuery ? results : [];
 
   const activeTab: TabType =
     source === "forex"
@@ -170,6 +172,7 @@ export function SymbolSelector() {
         : "crypto";
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const allSymbolsRequestRef = useRef(0);
 
   const currentList =
     activeTab === "crypto"
@@ -185,15 +188,18 @@ export function SymbolSelector() {
     setAllOpen(true);
     setAllQuery("");
     if (allLoaded || allLoading) return;
+    const requestId = ++allSymbolsRequestRef.current;
+    const requestedTab = activeTab;
     setAllLoading(true);
     setAllError(false);
     try {
       const response =
-        activeTab === "crypto"
+        requestedTab === "crypto"
           ? await api.get("/symbols", { params: { source: "nobitex" } })
-          : activeTab === "forex"
+          : requestedTab === "forex"
             ? await api.get("/symbols/forex")
             : await api.get("/symbols/iran-stocks");
+      if (requestId !== allSymbolsRequestRef.current) return;
       const items = Array.isArray(response.data?.items) ? response.data.items : [];
       const unique = new Map<string, SymbolItem>();
       for (const item of items as SymbolItem[]) {
@@ -202,9 +208,9 @@ export function SymbolSelector() {
       setAllItems(Array.from(unique.values()));
       setAllLoaded(true);
     } catch {
-      setAllError(true);
+      if (requestId === allSymbolsRequestRef.current) setAllError(true);
     } finally {
-      setAllLoading(false);
+      if (requestId === allSymbolsRequestRef.current) setAllLoading(false);
     }
   };
 
@@ -213,15 +219,14 @@ export function SymbolSelector() {
     return !q || normalize(item.name).includes(q) || normalize(item.ticker).includes(q);
   });
 
+  const [settledSearchQuery, setSettledSearchQuery] = useState<string | null>(null);
+  const searching = query.trim().length >= 2 && settledSearchQuery !== query;
+
   // جستجوی زنده
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setResults([]);
-      setShowDropdown(false);
-      return;
-    }
+    if (query.trim().length < 2) return;
 
-    setSearching(true);
+    let cancelled = false;
 
     const timer = setTimeout(() => {
       api
@@ -229,6 +234,7 @@ export function SymbolSelector() {
           params: { q: query.trim(), limit: 15 },
         })
         .then((res) => {
+          if (cancelled) return;
           const q = normalize(query);
 
           const filtered = (res.data.items || []).filter(
@@ -240,11 +246,18 @@ export function SymbolSelector() {
           setResults(filtered);
           setShowDropdown(true);
         })
-        .catch(() => setResults([]))
-        .finally(() => setSearching(false));
+        .catch(() => {
+          if (!cancelled) setResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSettledSearchQuery(query);
+        });
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [query]);
 
   useEffect(() => {
@@ -293,6 +306,8 @@ export function SymbolSelector() {
   };
 
   const handleTabChange = (tab: TabType) => {
+    allSymbolsRequestRef.current += 1;
+    setAllLoading(false);
     setAllLoaded(false);
     setAllItems([]);
     setAllQuery("");
@@ -345,7 +360,7 @@ export function SymbolSelector() {
       <div className="relative" ref={dropdownRef}>
         <div className="flex gap-2">
           <div className="relative flex-1">
-            {searching ? (
+            {hasSearchQuery && searching ? (
               <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-gray-400" />
             ) : (
               <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -370,9 +385,9 @@ export function SymbolSelector() {
           </Button>
         </div>
 
-        {showDropdown && results.length > 0 && (
+        {hasSearchQuery && showDropdown && visibleResults.length > 0 && (
           <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-lg border border-white/5 bg-[#051118] shadow-lg">
-            {results.map((item) => {
+            {visibleResults.map((item) => {
               const inWatchlist = watchlist.some(
                 (w) => w.ticker === item.ticker
               );
@@ -465,7 +480,11 @@ export function SymbolSelector() {
         <div className="p-1.5 sm:p-2">
           <div className="grid grid-cols-5 gap-1 sm:grid-cols-10 sm:gap-1.5">
             {currentList.map((item) => {
-              const isActive = ticker === item.ticker;
+              const isActive =
+                ticker === item.ticker &&
+                ((activeTab === "crypto" && source !== "forex" && source !== "tsetmc") ||
+                  (activeTab === "forex" && source === "forex") ||
+                  (activeTab === "iran_stocks" && source === "tsetmc"));
 
               return (
                 <button

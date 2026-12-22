@@ -122,6 +122,24 @@ export const useAppStore = create<AppState>()(
       // ─── cache ───
       setTfData: (tf, data) => {
         const state = get();
+        // Cache writes are the final boundary for analysis identity and quality.
+        // A late response for another symbol/settings must never enter the active cache.
+        if (
+          data?.ok !== true ||
+          data.ticker !== state.ticker ||
+          data.source !== state.source ||
+          data.timeframe !== tf ||
+          data.market_type !== state.marketType ||
+          data.risk_profile !== state.riskProfile ||
+          data.strategy !== state.strategy ||
+          data.analysis_available === false ||
+          !Number.isFinite(data.price) ||
+          data.price <= 0 ||
+          !Number.isFinite(data.confidence) ||
+          data.confidence < 0 ||
+          data.confidence > 100 ||
+          !["long", "short", "neutral"].includes(data.direction)
+        ) return;
         const key = buildCacheKey(
           state.ticker,
           state.source,

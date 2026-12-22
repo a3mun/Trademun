@@ -133,12 +133,11 @@ Trademun has been independently designed and developed by **Mohammad Mahdi Mazin
 
 ### Phase 2 — Nobitex trading bot (Paper-only rollout)
 
-- The dedicated bot dashboard, encrypted user-scoped READ credential flow, wallet snapshots, opportunity scanning, event ledger, Paper engine, risk controls, and background workers are included in the `main` production code line (release commit `ff97d66`, 2026-12-15).
-- The current boundary is read-only Nobitex account access plus **Paper Trading**: opportunity screening, risk-based sizing, depth-aware simulated fills, stop-loss and staged take-profits, manual/partial simulated closes, daily-loss controls, and explicitly opted-in automatic simulated entries.
-- Production Paper worker flags were observed enabled; per-user automatic entry remains opt-in and guarded. Worker flags alone do not authorize entry for every user.
-- Owner-led manual acceptance testing of live market data, 15m/1h signal discovery, event history, Paper position lifecycle, costs, and resource usage is still in progress.
+- The production product includes a Nobitex account-information view and an internal **demo trading** workflow. Demo positions, simulated fills, fees, risk limits, staged exits, event history, and performance reporting are maintained inside Trademun; they are not exchange orders.
+- The active development branch `feature/trading-bot-nobitex-v1` extends the bot experience with aligned demo/main settings, improved position and account reporting, safer worker lifecycle handling, and additional preflight and risk controls. This branch is still under validation and is not the production release.
+- Automatic demo entry is a separate user-controlled option and remains subject to server readiness, subscription eligibility, fresh market data, and risk guards. Finding an opportunity does not guarantee that an entry will be accepted.
 
-**Trading bot status:** The Paper-only implementation has been deployed as part of the production code line; final product acceptance and broader release remain pending. No live trading orders, withdrawals, or user-facing fund transfers are enabled. The observed Nobitex credential scope is READ. Paper results are simulations and do not predict live execution or returns.
+**Trading bot boundary:** The current user-facing workflow reads Nobitex account information and manages simulated positions inside Trademun; it does not submit live orders. The main account view is for observing account information and preparing separate settings. No live orders, withdrawals, or internal fund transfers are enabled. Demo results are simulations and do not predict live execution or returns.
 
 The development approach combines product thinking and human technical ownership with AI-assisted research, implementation, review, testing, debugging, and iteration. AI tools support the workflow; product decisions, validation, and responsibility for delivery remain human-led.
 

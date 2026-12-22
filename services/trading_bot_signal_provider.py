@@ -8,6 +8,8 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable
 
+from services.trading_bot_timeframes import ALLOWED_TIMEFRAMES
+
 SUPPORTED_RISK_PROFILES = {"conservative", "aggressive"}
 SUPPORTED_DIRECTIONS = {"long", "short"}
 
@@ -30,6 +32,7 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
     diagnostic: dict[str, Any] = {}
     for key in (
         "ticker", "timeframe", "source", "source_requested", "source_used",
+        "signal_entry_price",
         "market_type", "direction", "signal", "consensus", "regime",
         "risk_profile", "strategy", "strategy_used", "is_fallback",
         "multi_tf_ok", "is_worthwhile", "timeframe_viable", "adx_ok",
@@ -41,7 +44,9 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
 
     for key in (
         "confidence", "score", "raw_score", "adx", "votes_long",
-        "votes_short", "votes_neutral", "required_votes", "rr_net",
+        "votes_short", "votes_neutral", "required_votes", "rr_net", "rr_gross",
+        "signal_entry_price",
+        "round_trip_cost_pct",
     ):
         value = result.get(key)
         if _is_finite_number(value):
@@ -74,6 +79,45 @@ def _engine_diagnostic(result: dict[str, Any]) -> dict[str, Any]:
         }
     return diagnostic
 
+def _validated_take_profit_levels(
+    *,
+    direction: str,
+    entry_price: float,
+    final_target: float,
+    raw_levels: Any,
+) -> tuple[dict[str, float] | None, str | None]:
+    """Normalize analyzer TP levels or derive the same 33/66/100 ladder from its final TP."""
+    def ordered(levels: dict[str, Any]) -> dict[str, float] | None:
+        values = [levels.get(key) for key in ("tp1", "tp2", "tp3")]
+        if not all(_is_finite_positive_number(value) for value in values):
+            return None
+        first, second, third = (float(value) for value in values)
+        tolerance = max(abs(final_target) * 1e-9, 1e-12)
+        if abs(third - final_target) > tolerance:
+            return None
+        if direction == "long" and entry_price < first < second < third:
+            return {"tp1": first, "tp2": second, "tp3": final_target}
+        if direction == "short" and entry_price > first > second > third:
+            return {"tp1": first, "tp2": second, "tp3": final_target}
+        return None
+
+    if isinstance(raw_levels, dict):
+        normalized = ordered(raw_levels)
+        if normalized is not None:
+            return normalized, "analyzer"
+
+    distance = final_target - entry_price
+    derived = {
+        "tp1": entry_price + distance * 0.33,
+        "tp2": entry_price + distance * 0.66,
+        "tp3": final_target,
+    }
+    normalized = ordered(derived)
+    if normalized is None:
+        return None, None
+    return normalized, "derived_from_analyzer_final_target"
+
+
 def analyze_bot_symbol(
     ticker: str,
     *,
@@ -88,6 +132,8 @@ def analyze_bot_symbol(
         raise ValueError("ticker is required")
     if not tfs:
         raise ValueError("at least one timeframe is required")
+    if any(timeframe not in ALLOWED_TIMEFRAMES for timeframe in tfs):
+        raise ValueError("unsupported bot timeframe")
     if risk_profile not in SUPPORTED_RISK_PROFILES:
         raise ValueError("unsupported risk profile")
 
@@ -145,30 +191,56 @@ def analyze_bot_symbol(
             rejected.append({"timeframe": timeframe, "reason": "invalid_confidence", "engine": _engine_diagnostic(result)})
             continue
         confidence = int(raw_confidence)
-        price = result.get("price")
+        # SL/TP are generated from the analyzer's reference price. Never
+        # substitute a separately refreshed display quote as the bot's entry basis.
+        price = result.get("signal_entry_price")
+        if not _is_finite_positive_number(price):
+            price = result.get("price")
         stop_loss = result.get("sl")
         take_profit = result.get("tp")
         rr_net = result.get("rr_net")
+        rr_gross = result.get("rr_gross", result.get("rr"))
         if direction not in SUPPORTED_DIRECTIONS:
             rejected.append({"timeframe": timeframe, "reason": "no_directional_signal", "engine": _engine_diagnostic(result)})
             continue
-        if not result.get("is_worthwhile"):
-            rejected.append({"timeframe": timeframe, "reason": "not_worthwhile_after_costs", "engine": _engine_diagnostic(result)})
-            continue
-        if result.get("timeframe_viable") is False:
-            rejected.append({"timeframe": timeframe, "reason": "timeframe_not_viable", "engine": _engine_diagnostic(result)})
-            continue
         if not all(_is_finite_positive_number(v) for v in (price, stop_loss, take_profit)):
             rejected.append({"timeframe": timeframe, "reason": "invalid_trade_levels", "engine": _engine_diagnostic(result)})
-            continue
-        if not _is_finite_positive_number(rr_net):
-            rejected.append({"timeframe": timeframe, "reason": "non_positive_net_rr", "engine": _engine_diagnostic(result)})
             continue
         if direction == "long" and not (stop_loss < price < take_profit):
             rejected.append({"timeframe": timeframe, "reason": "invalid_long_geometry", "engine": _engine_diagnostic(result)})
             continue
         if direction == "short" and not (take_profit < price < stop_loss):
             rejected.append({"timeframe": timeframe, "reason": "invalid_short_geometry", "engine": _engine_diagnostic(result)})
+            continue
+
+        # Candidate qualification is based on the directional plan and its
+        # gross geometry. Cost-adjusted flags depend on assumed fees; the actual
+        # confirmed paper-session cost profile is applied later by risk sizing
+        # and PnL accounting, so a user's fee tier cannot erase a valid signal.
+        computed_rr_gross = abs(float(take_profit) - float(price)) / abs(float(price) - float(stop_loss))
+        safe_rr_net = (
+            float(rr_net)
+            if _is_finite_number(rr_net)
+            else None
+        )
+        safe_rr_gross = (
+            float(rr_gross)
+            if _is_finite_positive_number(rr_gross)
+            else computed_rr_gross
+        )
+
+        take_profit_levels, take_profit_levels_source = _validated_take_profit_levels(
+            direction=direction,
+            entry_price=float(price),
+            final_target=float(take_profit),
+            raw_levels=result.get("tp_levels"),
+        )
+        if take_profit_levels is None:
+            rejected.append({
+                "timeframe": timeframe,
+                "reason": "invalid_take_profit_ladder",
+                "engine": _engine_diagnostic(result),
+            })
             continue
 
         candidates.append({
@@ -184,8 +256,10 @@ def analyze_bot_symbol(
             "price": float(price),
             "stop_loss": float(stop_loss),
             "take_profit": float(take_profit),
-            "take_profit_levels": result.get("tp_levels"),
-            "rr_net": float(rr_net),
+            "take_profit_levels": take_profit_levels,
+            "take_profit_levels_source": take_profit_levels_source,
+            "rr_gross": safe_rr_gross,
+            "rr_net": safe_rr_net,
             "fee_pct": result.get("fee_pct"),
             "fee_ratio": result.get("fee_ratio"),
             "breakeven_pct": result.get("breakeven_pct"),
@@ -195,7 +269,7 @@ def analyze_bot_symbol(
             "multi_tf_ok": result.get("multi_tf_ok"),
             "analyzer_version": result.get("analyzer_version"),
             "analysis_fingerprint": result.get("fingerprint"),
-            "is_worthwhile": True,
+            "is_worthwhile": result.get("is_worthwhile"),
             "timeframe_viable": result.get("timeframe_viable"),
             # Candidate means passed analyzer-level checks only. It is not
             # authorization to send an order.
@@ -214,8 +288,9 @@ def analyze_bot_symbol(
         "rejected": rejected,
         "execution_authorized": False,
         "note": (
-            "Existing Trademun analyzer output only. Exchange contract limits, "
-            "account permissions, live spread/liquidity, margin, funding, and "
-            "portfolio risk must pass separate checks before any order."
+            "Directional signals are not rejected solely by fee-assumption flags. "
+            "The confirmed paper-session fee and slippage profile is applied during "
+            "TP-ladder cost validation, risk sizing and simulated PnL. Exchange contract limits, permissions, "
+            "live spread/liquidity, margin, funding, and portfolio risk remain separate gates."
         ),
     }

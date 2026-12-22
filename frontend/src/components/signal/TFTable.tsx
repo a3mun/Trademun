@@ -28,11 +28,18 @@ function translateSignal(signal: string) {
   return signal.replace(/LONG/g, "خرید").replace(/SHORT/g, "فروش");
 }
 
-function sparkColorFromSignal(signal: string): "green" | "red" | "neutral" {
-  if (!signal) return "neutral";
-  const s = signal.toUpperCase();
-  if (s.includes("LONG") || signal.includes("صعودی") || signal.includes("خرید")) return "green";
-  if (s.includes("SHORT") || signal.includes("نزولی") || signal.includes("فروش")) return "red";
+function signalDirection(signal: string): Direction | "conflict" | null {
+  const value = signal.toUpperCase();
+  const isLong = value.includes("LONG") || signal.includes("خرید") || signal.includes("صعودی");
+  const isShort = value.includes("SHORT") || signal.includes("فروش") || signal.includes("نزولی");
+  if (isLong && isShort) return "conflict";
+  if (!isLong && !isShort) return null;
+  return isLong ? "long" : "short";
+}
+
+function sparkColorFromDirection(direction: string): "green" | "red" | "neutral" {
+  if (direction === "long") return "green";
+  if (direction === "short") return "red";
   return "neutral";
 }
 
@@ -83,10 +90,14 @@ function getSignalStyle(direction: Direction, confLevel: ConfidenceLevel, isActi
 }
 
 export function TFTable() {
-  const {
-    ticker, source, timeframe, riskProfile, strategy,
-    setTimeframe, getTfData, tfDataCache,
-  } = useAppStore();
+  const ticker = useAppStore((state) => state.ticker);
+  const source = useAppStore((state) => state.source);
+  const timeframe = useAppStore((state) => state.timeframe);
+  const riskProfile = useAppStore((state) => state.riskProfile);
+  const strategy = useAppStore((state) => state.strategy);
+  const setTimeframe = useAppStore((state) => state.setTimeframe);
+  const getTfData = useAppStore((state) => state.getTfData);
+  const tfDataCache = useAppStore((state) => state.tfDataCache);
 
   const [showDisabledHint, setShowDisabledHint] = useState<string | null>(null);
 
@@ -150,7 +161,7 @@ export function TFTable() {
               <TableRow className="hover:bg-transparent border-b border-white/10">
               <TableHead className="w-[20%] px-1 py-1 text-right text-[9px] text-gray-400 sm:w-[18%] sm:text-[10px]">تایم‌فریم</TableHead>
               <TableHead className="w-[32%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[30%] sm:text-[10px]">سیگنال</TableHead>
-              <TableHead className="w-[18%] px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">اطمینان</TableHead>
+              <TableHead className="w-[18%] px-1 py-1 text-center text-[9px] text-gray-400 sm:text-[10px]">امتیاز</TableHead>
               <TableHead className="w-[30%] px-1 py-1 text-center text-[9px] text-gray-400 sm:w-[34%] sm:text-[10px]">نمودار</TableHead>
             </TableRow>
           </TableHeader>
@@ -229,27 +240,29 @@ export function TFTable() {
                 );
               }
 
-              const conf = row.confidence || 0;
+              const rawSignal = row.signal || "";
+              const rawDirection = signalDirection(rawSignal);
               const dirFromBackend: Direction = row.direction === "long" ? "long" : row.direction === "short" ? "short" : "neutral";
-              const isActiveSignal = isSignalActive(conf, row.direction || "neutral", row.signal || "", strategy, riskProfile);
+              const confidenceIsValid = Number.isFinite(row.confidence) && row.confidence >= 0 && row.confidence <= 100;
+              const directionIsConsistent = rawDirection === null || rawDirection === dirFromBackend;
+              // Structured direction is authoritative. Conflicting or invalid payloads
+              // are never rendered as an actionable signal.
+              const conf = confidenceIsValid && directionIsConsistent ? row.confidence : 0;
+              const isActiveSignal = confidenceIsValid && directionIsConsistent &&
+                isSignalActive(conf, dirFromBackend, rawSignal, strategy, riskProfile);
               const isDirectional = dirFromBackend === "long" || dirFromBackend === "short";
               const confLevel = getConfidenceLevel(conf, isDirectional);
-
-              // 🔴 تشخیص جهت بر اساس رشته سیگنال برای باکس
-              const rawSignal = row.signal || "";
-              const rawSignalUpper = rawSignal.toUpperCase();
-              let effectiveDirection: Direction = dirFromBackend;
-              if (rawSignalUpper.includes("LONG") || rawSignal.includes("خرید") || rawSignal.includes("صعودی")) {
-                effectiveDirection = "long";
-              } else if (rawSignalUpper.includes("SHORT") || rawSignal.includes("فروش") || rawSignal.includes("نزولی")) {
-                effectiveDirection = "short";
-              }
+              const isFallback = Boolean(row.is_fallback) && row.source_used !== row.source;
+              const fallbackSourceLabel = SOURCE_BY_KEY[row.source_used || ""]?.label || row.source_used || "منبع دیگر";
 
               // 🔴 تعیین نوع نمایش سیگنال
               let displaySignal = "خنثی";
               let statusText = "";
 
-              if (isActiveSignal) {
+              if (!confidenceIsValid || !directionIsConsistent) {
+                displaySignal = "داده نامعتبر";
+                statusText = "خنثی";
+              } else if (isActiveSignal) {
                 displaySignal = translateSignal(rawSignal);
                 statusText = "فعال";
               } else if (rawSignal.includes("در حال تشکیل") || conf >= 25) {
@@ -264,13 +277,13 @@ export function TFTable() {
               }
 
               // 🔴 تعیین استایل سیگنال
-              const sigClass = getSignalStyle(effectiveDirection, confLevel, isActiveSignal, statusText);
+              const sigClass = getSignalStyle(directionIsConsistent ? dirFromBackend : "neutral", confLevel, isActiveSignal, statusText);
               
               // رنگ نوار درصد
               const confStyle = CONF_BAR_COLOR[confLevel];
 
               // 🔴 نمودار همیشه رنگ خودش رو داره
-              const sparkColor = sparkColorFromSignal(rawSignal);
+              const sparkColor = sparkColorFromDirection(dirFromBackend);
 
               const rowClass = isActive
                 ? "cursor-pointer transition-all duration-200 bg-white/[0.02] border-r-2 border-[#d6ad60]"
@@ -287,11 +300,16 @@ export function TFTable() {
                     <span className={`inline-flex w-full max-w-[110px] items-center justify-center rounded border px-1 sm:px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold tracking-wide transition-all duration-300 ${sigClass}`}>
                       {goldenMark}{displaySignal}
                     </span>
+                    {isFallback && (
+                      <span className="mt-0.5 block text-[8px] leading-tight text-amber-400">
+                        داده از {fallbackSourceLabel}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="text-center py-0">
                     <div className="leading-none flex flex-col items-center justify-center gap-1.5">
                       <div className="num text-[11px] sm:text-[12px] font-bold" style={{ color: isActiveSignal ? confStyle.text : "#475569" }}>
-                        {`${conf}%`}
+                        {confidenceIsValid && directionIsConsistent ? `${Math.round(conf)}%` : "—"}
                       </div>
                       <div className="h-1 w-10 sm:w-12 overflow-hidden rounded-full bg-white/5">
                         <div className="h-full rounded-full transition-all duration-500" style={{ width: `${conf}%`, background: isActiveSignal ? confStyle.bar : "#334155", boxShadow: isActiveSignal ? `0 0 8px ${confStyle.bar}` : "none" }} />

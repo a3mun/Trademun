@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Trademun Frontend
 
-## Getting Started
+این پوشه شامل رابط کاربری تریدمون است؛ یک اپلیکیشن فارسی و راست‌به‌چپ مبتنی بر Next.js، React و TypeScript.
 
-First, run the development server:
+## توسعه محلی
+
+از پوشه `frontend`:
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+برای اجرای رابط محلی، API تریدمون نیز باید جداگانه اجرا شود. در صورت نیاز، نشانی API را از طریق متغیر محلی `NEXT_PUBLIC_API_URL` تنظیم کنید. مقادیر محرمانه را در متغیرهای عمومی `NEXT_PUBLIC_*` قرار ندهید.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## بررسی کیفیت و Build
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx eslint .
+npx tsc --noEmit
+npm run build
+```
 
-## Learn More
+## ساختار مرتبط با ربات معامله‌گر
 
-To learn more about Next.js, take a look at the following resources:
+- `src/app/trading-bot/`: صفحه عمومی معرفی ربات.
+- `src/app/dashboard/trading-bot/`: مسیر مرکز ربات در داشبورد.
+- `src/components/trading-bot/`: پنل، تجربه صفحه، دسترسی و تنظیمات ربات.
+- `src/app/faq/`: پرسش‌های متداول، از جمله راهنمای ربات.
+- `src/components/layout/HelpPanel.tsx`: راهنمای درون‌برنامه‌ای.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## قواعد مهم محصول
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- متن‌های کاربر باید ساده، فارسی و سازگار با RTL باشند؛ اصطلاحات داخلی مانند Worker و Paper در متن عمومی به کار نروند، مگر در مستندات توسعه.
+- حساب دمو و حساب اصلی دو حالت مستقل‌اند. حساب اصلی در نسخه فعلی فقط برای مشاهده اطلاعات نوبیتکس و آماده‌سازی تنظیمات است.
+- هیچ صفحه یا کنترل رابط کاربری نباید ادعا کند سفارش واقعی، برداشت یا انتقال وجه انجام می‌دهد.
+- موقعیت‌های دمو متعلق به دفتر داخلی تریدمون هستند و نباید با موقعیت‌های واقعی نوبیتکس مخلوط شوند.
+- هر تغییر در رفتار ربات باید هم‌زمان با FAQ، راهنمای درون‌برنامه‌ای و صفحه معرفی تطبیق داده شود.
 
-## Deploy on Vercel
+## منابع
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [README فارسی پروژه](../README.fa.md)
+- [راهنمای تحویل پروژه](../docs/AI_HANDOFF_CONTEXT_FA.md)
+- [نقشه معماری ربات](../docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md)
+- [نقشه راه ربات](../docs/TRADING_BOT_ROADMAP_FA.md)

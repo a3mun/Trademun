@@ -12,6 +12,8 @@ import { api } from "@/lib/api";
 const OB_SOURCES = new Set(["nobitex", "bitpin", "wallex", "tabdeal"]);
 
 interface OBData {
+  ticker?: string;
+  source?: string;
   imbalance: number;
   spread_pct: number;
   pressure_fa: string;
@@ -20,6 +22,8 @@ interface OBData {
     price: number;
     ratio: number;
   } | null;
+  updated_at?: number;
+  receivedAt?: number;
 }
 
 export function OrderBookPanel() {
@@ -27,23 +31,24 @@ export function OrderBookPanel() {
   const { orderbook: wsData } = useWebSocket();
 
   const [data, setData] = useState<OBData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const supported =
     OB_SOURCES.has(source) && sourceSupportsPair(source, ticker);
+  const requestKey = `${source}:${ticker}`;
+  const loading = supported && settledKey !== requestKey;
 
   // دریافت اطلاعات API هنگام تغییر نماد یا صرافی
   useEffect(() => {
     let cancelled = false;
 
-    setData(null);
-
-    if (!supported) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
+    if (!supported) return;
 
     api
       .get(`/orderbook/${ticker}`, {
@@ -52,21 +57,45 @@ export function OrderBookPanel() {
       .then((res) => {
         if (cancelled) return;
 
-        if (res.data?.ok && res.data?.imbalance != null) {
-          setData(res.data);
+        const imbalance = Number(res.data?.imbalance);
+        const spreadPct = Number(res.data?.spread_pct);
+        if (
+          res.data?.ok &&
+          res.data?.ticker === ticker &&
+          res.data?.source === source &&
+          Number.isFinite(imbalance) &&
+          imbalance >= 0 &&
+          imbalance <= 1 &&
+          Number.isFinite(spreadPct) &&
+          spreadPct >= 0
+        ) {
+          setData((current) => {
+            const currentAgeMs = current
+              ? typeof current.updated_at === "number"
+                ? Date.now() - current.updated_at * 1000
+                : current.receivedAt != null
+                  ? Date.now() - current.receivedAt
+                  : Number.POSITIVE_INFINITY
+              : Number.POSITIVE_INFINITY;
+            const currentIsFresh =
+              currentAgeMs >= -5_000 && currentAgeMs <= 30_000;
+            return currentIsFresh
+              ? current
+              : { ...res.data, imbalance, spread_pct: spreadPct, ticker, source, receivedAt: Date.now() };
+          });
         }
       })
       .catch(() => {
         if (!cancelled) setData(null);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setSettledKey(requestKey);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [ticker, source, supported]);
+  }, [ticker, source, supported, requestKey]);
 
   // دریافت داده WebSocket فقط برای منبع پشتیبانی‌شده
   useEffect(() => {
@@ -75,20 +104,36 @@ export function OrderBookPanel() {
     const nextData = wsData as OBData;
 
     if (
+      nextData.ticker !== ticker ||
+      nextData.source !== source ||
       typeof nextData.imbalance !== "number" ||
       typeof nextData.spread_pct !== "number" ||
       !Number.isFinite(nextData.imbalance) ||
-      !Number.isFinite(nextData.spread_pct)
+      !Number.isFinite(nextData.spread_pct) ||
+      nextData.imbalance < 0 ||
+      nextData.imbalance > 1 ||
+      nextData.spread_pct < 0
     ) {
       return;
     }
 
-    setData(nextData);
-    setLoading(false);
-  }, [wsData, supported]);
+    // Synchronize the validated WebSocket order-book snapshot.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setData({ ...nextData, ticker, source, receivedAt: Date.now() });
+  }, [wsData, supported, ticker, source]);
 
-  // حالت بدون داده
-  if (!supported || !data) {
+  const dataAgeMs = data
+    ? typeof data.updated_at === "number"
+      ? now - data.updated_at * 1000
+      : data.receivedAt != null
+        ? now - data.receivedAt
+        : Number.POSITIVE_INFINITY
+    : Number.POSITIVE_INFINITY;
+  const dataMatchesCurrent = data?.ticker === ticker && data?.source === source;
+  const dataIsFresh = dataMatchesCurrent && dataAgeMs >= -5_000 && dataAgeMs <= 30_000;
+
+  // حالت بدون داده یا داده قدیمی
+  if (!supported || !data || !dataIsFresh) {
     return (
       <Card className="h-[160px] min-h-[160px] flex flex-col overflow-hidden border-white/10 bg-[#051118] shadow-xl">
         <CardHeader className="pb-2">
@@ -104,7 +149,9 @@ export function OrderBookPanel() {
               ? "داده‌ای برای این صرافی موجود نیست"
               : loading
                 ? "در حال دریافت اطلاعات بازار..."
-                : "اطلاعات عمق بازار در دسترس نیست"}
+                : data
+                  ? "اطلاعات عمق بازار به‌روز نیست"
+                  : "اطلاعات عمق بازار در دسترس نیست"}
           </p>
         </CardContent>
       </Card>

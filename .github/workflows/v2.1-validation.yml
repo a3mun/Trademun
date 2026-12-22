@@ -1,5 +1,9 @@
 name: Trademun v2.1 validation
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
