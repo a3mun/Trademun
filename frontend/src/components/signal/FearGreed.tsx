@@ -23,19 +23,15 @@ export function FearGreed() {
   const [dataState, setDataState] = useState<{ key: string; data: FearGreedResponse | null } | null>(null);
   const requestKey = `${source}:${ticker}`;
   const data = dataState?.key === requestKey ? dataState.data : null;
-  const [loading, setLoading] = useState(false);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const loading = Boolean(ticker && coherent && settledKey !== requestKey);
 
   const coherent = sourceSupportsPair(source, ticker);
 
   useEffect(() => {
-    if (!ticker || !coherent) {
-      setLoading(false);
-      return;
-    }
+    if (!ticker || !coherent) return;
 
     let cancelled = false;
-
-    setLoading(true);
 
     api
       .get("/analyze/fear-greed", { params: { ticker, source } })
@@ -46,7 +42,7 @@ export function FearGreed() {
         if (!cancelled) setDataState({ key: requestKey, data: null });
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setSettledKey(requestKey);
       });
 
     return () => {
