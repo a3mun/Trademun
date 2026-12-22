@@ -99,9 +99,12 @@ def main() -> None:
     try:
         from core.nobitex_ws import start_nobitex_ws_background_thread
 
-        start_nobitex_ws_background_thread()
-    except Exception:
-        logger.exception("[NobitexWS] Paper worker feed startup failed")
+        ws_thread = start_nobitex_ws_background_thread()
+        if ws_thread is None or not ws_thread.is_alive():
+            raise RuntimeError("Nobitex WebSocket background thread is not alive")
+    except Exception as exc:
+        logger.exception("[NobitexWS] Paper worker feed startup failed; quote exits will not be scheduled")
+        raise SystemExit(3) from exc
 
     scheduler.add_job(
         run_paper_quote_exit_cycle,
