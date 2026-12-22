@@ -63,11 +63,20 @@ export function OrderBookPanel() {
         if (cancelled) return;
 
         if (res.data?.ok && res.data?.imbalance != null) {
-          setData((current) =>
-            current?.updated_at != null
+          setData((current) => {
+            const currentAgeMs = current
+              ? typeof current.updated_at === "number"
+                ? Date.now() - current.updated_at * 1000
+                : current.receivedAt != null
+                  ? Date.now() - current.receivedAt
+                  : Number.POSITIVE_INFINITY
+              : Number.POSITIVE_INFINITY;
+            const currentIsFresh =
+              currentAgeMs >= -5_000 && currentAgeMs <= 30_000;
+            return currentIsFresh
               ? current
-              : { ...res.data, ticker, source, receivedAt: Date.now() }
-          );
+              : { ...res.data, ticker, source, receivedAt: Date.now() };
+          });
         }
       })
       .catch(() => {
