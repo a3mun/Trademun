@@ -39,13 +39,9 @@ export function NotificationCenter() {
 
   const loadNotifications = useCallback(async (detectNew = true, systemNotify = true) => {
     if (!getToken()) {
-      setLoggedIn(false);
-      setItems([]);
-      setUnread(0);
       lastIdsRef.current = null;
       return;
     }
-    setLoggedIn(true);
     if (!lastIdsRef.current && detectNew) lastIdsRef.current = new Set();
     if (loadingRef.current) return;
     loadingRef.current = true;
@@ -84,16 +80,23 @@ export function NotificationCenter() {
     };
     const onAuthChange = () => {
       lastIdsRef.current = null;
-      setLoggedIn(Boolean(getToken()));
-      void loadNotifications(false, false);
+      const authenticated = Boolean(getToken());
+      setLoggedIn(authenticated);
+      if (authenticated) {
+        void loadNotifications(false, false);
+      } else {
+        setItems([]);
+        setUnread(0);
+      }
     };
     const initializationTimer = window.setTimeout(() => {
-      setLoggedIn(Boolean(getToken()));
+      const authenticated = Boolean(getToken());
+      setLoggedIn(authenticated);
       setPermission("Notification" in window ? Notification.permission : "unsupported");
+      if (authenticated) void loadNotifications(false, false);
     }, 0);
     lastIdsRef.current = null;
-    // بارگذاری اولیه فقط فهرست را همگام می‌کند؛ اعلان‌های قبلی دوباره پاپ‌آپ نمی‌شوند.
-    void loadNotifications(false, false);
+    // بارگذاری اولیه پس از مقداردهی وضعیت مرورگر انجام می‌شود.
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadNotifications(true);
     }, 30000);
