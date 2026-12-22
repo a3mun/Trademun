@@ -828,16 +828,11 @@ export function SignalCard() {
                 </div>
 
                 <p
-                  title={displayPriceIsStale ? "آخرین قیمت معتبر؛ قیمت زنده موقتاً در دسترس نیست" : "قیمت زنده"}
-                  aria-label={displayPriceIsStale ? "آخرین قیمت معتبر، نه قیمت زنده" : "قیمت زنده"}
+                  title="قیمت"
+                  aria-label="قیمت"
                   className={`tm-signal-price num min-w-0 flex-1 text-center text-[clamp(1.1rem,4.8vw,1.65rem)] font-bold leading-tight tracking-tight tabular-nums transition-colors duration-300 sm:text-3xl ${priceFlash === "up" ? "text-green-500" : priceFlash === "down" ? "text-red-500" : "text-foreground"}`}
                 >
                   {displayPrice > 0 ? formatNumber(displayPrice) : "—"}
-                  {displayPriceIsStale && (
-                    <span className="mt-0.5 block text-[8px] font-normal leading-none text-amber-300/70">
-                      آخرین قیمت معتبر
-                    </span>
-                  )}
                 </p>
 
 
