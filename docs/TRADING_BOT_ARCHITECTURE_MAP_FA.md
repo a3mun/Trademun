@@ -111,7 +111,9 @@
 - در تست محلی، workerهای پس‌زمینه، auto-entry و notifications را خاموش نگه دارید مگر تست مشخصاً برای همان worker باشد.
 - در Production، API و Scheduler باید از image hash یکسان اجرا شوند.
 - مدیریت موقعیت Paper فقط در Scheduler مشترک اجرا می‌شود: job پردازش کندلی هر ۱ دقیقه و quote/depth exit manager هر ۲ ثانیه اجرا می‌شوند. هر دو به `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true` وابسته‌اند. در صورت خاموش‌بودن این پرچم، UI ممکن است snapshot قیمت/PnL را نمایش دهد اما مدیریت خودکار SL/TP اجرا نمی‌شود.
-- paper position manager را از مسیر Scheduler عملیاتی کنید؛ api.paper_worker را هم‌زمان با job معادل Scheduler فعال نکنید تا پردازش تکراری ایجاد نشود.
+- در Production، paper position manager را فقط از مسیر Scheduler عملیاتی کنید؛ api.paper_worker را هم‌زمان با job معادل Scheduler فعال نکنید تا پردازش تکراری ایجاد نشود.
+- برای اجرای محلی، `scripts/run_local_paper_stack.py` API و `api.paper_worker` را به‌عنوان دو پردازش مستقل و تحت نظارت با یک `DATABASE_URL` مشترک راه می‌اندازد؛ ابتدا health API را تأیید می‌کند، با خروج غیرمنتظره هر پردازش دیگری را نیز متوقف می‌کند و auto-entry/اسکن عمومی/اعلان‌ها را خاموش می‌گذارد.
+- راه‌انداز محلی فقط SQLite فایل‌محور را می‌پذیرد و اتصال به `data/trademun.db` را رد می‌کند؛ پیش‌فرض آن `data/trading_bot_local_qa.db` است. در آزمون محلی از راه‌انداز به‌جای اجرای جداگانه API و Paper worker استفاده کنید؛ اجرای هم‌زمان آن با `api.scheduler_worker` یا `api.paper_worker` ممنوع است.
 - AutoEntry مستقل از مدیریت موقعیت است؛ job آن هر ۵ دقیقه اجرا می‌شود، اما ورود فقط با opt-in صریح همان حساب و عبور از guardهای ریسک مجاز است.
 - کلاینت Nobitex مسیرهای محدود READ و transportهای نوشتنی allowlist‌شده TRADE را برای توسعه آینده دارد؛ هیچ route اجرایی فعلی از متدهای نوشتنی استفاده نمی‌کند. وجود این متدها یا scope ذخیره‌شده به معنی فعال‌بودن سفارش واقعی نیست. برای اتصال/خواندن حساب، READ لازم است؛ برداشت و انتقال وجه پشتیبانی نمی‌شوند.
 - قبل از هر Deploy، backup دیتابیس، ثبت image ID فعلی، بررسی health، migration review و rollback plan لازم است. دستورهای مخرب docker compose و حذف volume ممنوع است.
