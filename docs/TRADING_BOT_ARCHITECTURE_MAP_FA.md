@@ -6,17 +6,17 @@
 
 - مخزن: `a3mun/Trademun`؛ شاخه پایدار و مرجع ادغام: `main`.
 - آخرین SHA شناخته‌شده Production: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`؛ وضعیت زنده سرور باید پیش از هر عملیات جداگانه و فقط‌خواندنی بررسی شود.
-- شاخه فعال توسعه: `feature/trading-bot-nobitex-v1`؛ HEAD هنگام بازبینی: `2cc5d7bbe4fbe49e26db86086a1fc9a0ee8f90b8`. PR #16 باز و Draft است؛ این شاخه هنوز Merge یا Deploy نشده است.
+- شاخه فعال توسعه: `feature/trading-bot-nobitex-v1`؛ HEAD هنگام بازبینی: `b9df9c1879992928262291de87438a03e1970d14`. کد مبنای بررسی `2cc5d7bbe4fbe49e26db86086a1fc9a0ee8f90b8` است و کامیت‌های بعدی این snapshot فقط مستندات/راهنما را تغییر داده‌اند. PR #16 باز و Draft است؛ این شاخه هنوز Merge یا Deploy نشده است.
 - شاخه feature شامل بهبودهای چرخه عمر Paper، مدیریت Workerها، catch-up کندل، گزارش عملکرد، تنظیمات هم‌تراز دمو/اصلی و کنترل‌های ریسک/پیش‌بررسی است؛ مبنای Production را با این قابلیت‌های توسعه‌ای یکسان فرض نکنید.
-- Credential بررسی‌شده Nobitex فقط scope برابر `READ` دارد. سفارش واقعی، برداشت و انتقال وجه پشتیبانی نمی‌شوند؛ موقعیت واقعی فقط خواندنی است.
+- مسیر اتصال حساب، خواندن اطلاعات را با مجوز `READ` بررسی می‌کند؛ انتخاب/ذخیره scope `TRADE` به‌تنهایی مسیر اجرای سفارش را فعال نمی‌کند و هیچ route فعلی سفارش واقعی ارسال نمی‌کند. برداشت و انتقال وجه خارج از دامنه‌اند؛ موقعیت‌های واقعی فقط‌خواندنی‌اند.
 - Workerهای Paper در Production طبق آخرین بررسی تاریخی فعال بودند؛ مقدار واقعی env باید پیش از هر انتشار دوباره بررسی شود. ورود خودکار هر حساب به opt-in صریح کاربر و تمام guardهای ریسک وابسته است.
-- GitHub Actions برای HEAD ثبت‌شده در این بازبینی موفق بوده‌اند؛ آزمون پذیرش دستی مالک محصول و بررسی عملیاتی سرور همچنان باقی است.
+- هر پنج بررسی اصلی GitHub Actions برای HEAD `b9df9c1` موفق بوده‌اند. آزمون پذیرش دستی مالک محصول و بررسی عملیاتی سرور همچنان باقی است.
 
 ## مسیر خواندن پیشنهادی برای عامل جدید
 
 1. این سند را کامل بخوانید.
 2. docs/TRADING_BOT_ROADMAP_FA.md را برای تصمیم‌ها، فازها و وضعیت اجرا بخوانید.
-3. docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md را برای قراردادهای مالی، سرمایه، ریسک، دفتر Paper و PnL بخوانید.
+3. docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md را برای قراردادهای موتور، سرمایه و ریسک بخوانید؛ `docs/TRADING_BOT_ACCOUNTING_FA.md` مرجع مستقل فرمول‌های PnL، Fill، کارمزد، تطبیق و محدودیت گزارش است.
 4. docs/UI_UX_DESIGN_SYSTEM.md را پیش از هر تغییر UI بخوانید.
 5. docs/PRODUCTION_DEPLOYMENT_FA.md و .env.example را پیش از هر تغییر استقرار بخوانید.
 6. AGENTS.md و دستورهای scope-specific را رعایت کنید. اگر graphify-out/graph.json در checkout موجود است، طبق دستور AGENTS ابتدا graphify query اجرا کنید؛ سپس از جست‌وجوی متنی برای یافتن محل دقیق کد استفاده کنید.
@@ -100,18 +100,20 @@
 
 ## Worker و تنظیمات Production
 
-منبع env: .env.example. پرچم‌های زیر در حالت امن خاموش هستند:
-- TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED
-- TRADING_BOT_PAPER_POSITION_WORKER_ENABLED
-- TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED
+منبع مقدارهای نمونه: `.env.example` و منطق پیش‌فرض `api/scheduler_worker.py`. در شاخه فعلی، دو Paper Worker در سطح پردازش پیش‌فرض `true` دارند؛ اسکن پس‌زمینه فرصت‌ها پیش‌فرض `false` است:
+- `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED=false`
+- `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true`
+- `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=true`
+
+فعال‌بودن Worker ورود خودکار به معنی ورود خودکار همه حساب‌ها نیست؛ opt-in مستقل هر کاربر و guardهای ریسک همچنان الزامی‌اند.
 
 قواعد:
 - در تست محلی، workerهای پس‌زمینه، auto-entry و notifications را خاموش نگه دارید مگر تست مشخصاً برای همان worker باشد.
 - در Production، API و Scheduler باید از image hash یکسان اجرا شوند.
-- برای مدیریت خودکار حد ضرر/اهداف موقعیت‌های Paper، TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true را فقط برای فرایند Scheduler فعال کنید؛ job آن هر ۱ دقیقه اجرا می‌شود. در صورت خاموش‌بودن این پرچم، UI همچنان می‌تواند snapshot قیمت/PnL را نمایش دهد اما worker مدیریت SL/TP اجرا نمی‌شود.
+- مدیریت موقعیت Paper فقط در Scheduler مشترک اجرا می‌شود: job پردازش کندلی هر ۱ دقیقه و quote/depth exit manager هر ۲ ثانیه اجرا می‌شوند. هر دو به `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true` وابسته‌اند. در صورت خاموش‌بودن این پرچم، UI ممکن است snapshot قیمت/PnL را نمایش دهد اما مدیریت خودکار SL/TP اجرا نمی‌شود.
 - paper position manager را از مسیر Scheduler عملیاتی کنید؛ api.paper_worker را هم‌زمان با job معادل Scheduler فعال نکنید تا پردازش تکراری ایجاد نشود.
-- auto-entry مستقل از position management است و تا تأیید صریح، خاموش بماند.
-- کلاینت فعلی فقط READ دارد؛ دسترسی READ به معنی اجازه معامله نیست.
+- AutoEntry مستقل از مدیریت موقعیت است؛ job آن هر ۵ دقیقه اجرا می‌شود، اما ورود فقط با opt-in صریح همان حساب و عبور از guardهای ریسک مجاز است.
+- کلاینت Nobitex مسیرهای محدود READ و transportهای نوشتنی allowlist‌شده TRADE را برای توسعه آینده دارد؛ هیچ route اجرایی فعلی از متدهای نوشتنی استفاده نمی‌کند. وجود این متدها یا scope ذخیره‌شده به معنی فعال‌بودن سفارش واقعی نیست. برای اتصال/خواندن حساب، READ لازم است؛ برداشت و انتقال وجه پشتیبانی نمی‌شوند.
 - قبل از هر Deploy، backup دیتابیس، ثبت image ID فعلی، بررسی health، migration review و rollback plan لازم است. دستورهای مخرب docker compose و حذف volume ممنوع است.
 
 ## تست‌های مرجع
