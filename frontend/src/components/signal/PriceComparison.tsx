@@ -66,7 +66,8 @@ export function PriceComparison() {
 
   const [rows, setRows] = useState<QuoteRow[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [lastUpdatedState, setLastUpdatedState] = useState<{ ticker: string; at: Date } | null>(null);
+  const lastUpdated = lastUpdatedState?.ticker === ticker ? lastUpdatedState.at : null;
 
   const prevRef = useRef<Record<string, number>>({});
 
@@ -74,6 +75,10 @@ export function PriceComparison() {
   const controllerRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const inFlightRef = useRef(false);
+
+  const invalidateRequest = () => {
+    requestIdRef.current += 1;
+  };
 
   const fetchAll = useCallback(async () => {
     if (!ticker || inFlightRef.current || sources.length === 0) {
@@ -155,13 +160,20 @@ export function PriceComparison() {
           }
 
           return result;
-        } catch (err: any) {
+        } catch (err: unknown) {
+          const error = err as {
+            code?: string;
+            name?: string;
+            message?: string;
+            response?: { status?: number };
+            config?: { url?: string };
+          };
           // درخواست لغوشده خطا محسوب نمی‌شود
           if (
             controller.signal.aborted ||
-            err?.code === "ERR_CANCELED" ||
-            err?.name === "CanceledError" ||
-            err?.name === "AbortError"
+            error.code === "ERR_CANCELED" ||
+            error.name === "CanceledError" ||
+            error.name === "AbortError"
           ) {
             return {
               source: s.value,
@@ -171,7 +183,7 @@ export function PriceComparison() {
           }
 
           // 404 یعنی این بازار در صرافی وجود ندارد
-          if (err?.response?.status === 404) {
+          if (error.response?.status === 404) {
             const result: QuoteResult = {
               source: s.value,
               price: null,
@@ -203,8 +215,8 @@ export function PriceComparison() {
           // خطای مستقل هر صرافی؛ سایر درخواست‌ها ادامه می‌یابند
           console.error(
             "[PriceComparison]",
-            err?.config?.url,
-            err?.message
+            error.config?.url,
+            error.message
           );
 
           if (isCurrentRequest()) {
@@ -234,7 +246,7 @@ export function PriceComparison() {
       await Promise.all(requests);
 
       if (isCurrentRequest()) {
-        setLastUpdated(new Date());
+        setLastUpdatedState({ ticker, at: new Date() });
       }
     } finally {
       // فقط درخواست فعال اجازه تغییر وضعیت نهایی را دارد
@@ -256,9 +268,6 @@ export function PriceComparison() {
     requestIdRef.current++;
     inFlightRef.current = false;
     prevRef.current = {};
-
-    setLastUpdated(null);
-    setRefreshing(false);
 
     // آماده‌سازی ردیف‌ها برای نماد جدید
     queueMicrotask(() => {
@@ -291,7 +300,7 @@ export function PriceComparison() {
 
       controllerRef.current?.abort();
 
-      requestIdRef.current++;
+      invalidateRequest();
       inFlightRef.current = false;
       controllerRef.current = null;
     };
