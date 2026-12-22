@@ -61,7 +61,7 @@ def validate_scope(connection: sqlite3.Connection) -> list[dict[str, Any]]:
 
     rows = connection.execute(
         """
-        SELECT id, user_id, session_id, symbol, status
+        SELECT id, user_id, session_id, symbol, side, status
         FROM trading_bot_paper_positions
         WHERE session_id = ? AND status = 'open'
         ORDER BY id
@@ -77,8 +77,9 @@ def validate_scope(connection: sqlite3.Connection) -> list[dict[str, Any]]:
         if (
             int(row["user_id"]) != EXPECTED_USER_ID
             or int(row["session_id"]) != EXPECTED_SESSION_ID
+            or str(row["side"]).lower() != "short"
         ):
-            raise ScopeValidationError("position_owner_or_session_mismatch")
+            raise ScopeValidationError("position_owner_session_or_side_mismatch")
     return [dict(row) for row in rows]
 
 
