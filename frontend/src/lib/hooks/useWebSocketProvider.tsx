@@ -124,7 +124,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         quote.is_stale === true ||
         !Number.isFinite(ageMs) ||
         ageMs < -5_000 ||
-        ageMs > 10_000
+        ageMs > 60_000
       ) {
         setQuote((current) =>
           current?.updated_at === updatedAt ? null : current
@@ -239,13 +239,14 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
           if (msg.data?.source && msg.data.source !== currentSource) return;
           const updatedAt = Number(msg.data?.updated_at);
           const ageMs = Date.now() - updatedAt * 1000;
+          // Ignore stale/invalid deliveries without erasing the last known-good quote.
+          // The freshness gate expires it after 60s; consumers must not treat it as live.
           if (
             msg.data?.is_stale === true ||
             !Number.isFinite(updatedAt) ||
             ageMs < -5_000 ||
             ageMs > 10_000
           ) {
-            setQuote(null);
             return;
           }
           setQuote(msg.data);
@@ -359,14 +360,14 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     const changed = prevTickerSourceRef.current !== currentKey;
     prevTickerSourceRef.current = currentKey;
 
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-
-    // 🔴 فقط اگر ticker یا source عوض شده، quote/orderbook رو پاک کن
+    // Never retain a quote/orderbook from the previous instrument, even while reconnecting.
     if (changed) {
       setQuote(null);
       setOrderbook(null);
     }
+
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
 
     // ارسال subscribe جدید با نسخه به‌روز از sendSubscribe
     sendSubscribeRef.current(ws);
