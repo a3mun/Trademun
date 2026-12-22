@@ -288,8 +288,8 @@ export function SignalCard() {
     };
   }, [analysisRequestKey, canRequestAnalysis, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
 
-  // بازبینی خودکار تحلیل هم‌زمان با چرخه کش بک‌اند؛ فقط هنگام قابل‌مشاهده بودن صفحه.
-  // محاسبه بر پایه کندل‌های بسته انجام می‌شود تا سیگنال درون کندل مرتب تغییر نکند.
+  // تحلیل سایت می‌تواند از کندل در حال تشکیل استفاده کند و تا بسته‌شدن آن تغییر کند.
+  // تصمیم ورود ربات دمو مسیر جداگانه‌ای دارد و بر پایه کندل بسته و داده اجرایی تازه است.
   useEffect(() => {
     if (!data || !ticker || !source) return;
 
@@ -348,7 +348,7 @@ export function SignalCard() {
     let cancelled = false;
     let fetching = false;
     const fetchQuote = async () => {
-      if (cancelled || fetching) return;
+      if (cancelled || fetching || document.visibilityState !== "visible") return;
       fetching = true;
       try {
         const res = await api.get("/analyze/quote", { params: { ticker, source }, timeout: 10000 });
@@ -375,7 +375,15 @@ export function SignalCard() {
     };
     fetchQuote();
     const id = setInterval(fetchQuote, 15000);
-    return () => { cancelled = true; clearInterval(id); };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void fetchQuote();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [ticker, source, quoteKey]);
   
 
@@ -805,6 +813,16 @@ export function SignalCard() {
           <span>{riskProfile === "aggressive" ? "جسورانه" : "محتاطانه"}</span>
           <span className="text-border">|</span>
           <span>{source === "forex" ? "فارکس" : requestedMeta?.label}</span>
+          <Tooltip>
+            <TooltipTrigger>
+              <span className="cursor-help text-[8px] text-muted-foreground underline decoration-dotted">تحلیل زنده</span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-[240px]">
+              <p className="text-[10px] leading-relaxed">
+                تحلیل سایت ممکن است تا بسته‌شدن کندل تغییر کند. ربات برای تصمیم ورود از کندل بسته و داده اجرایی تازه استفاده می‌کند.
+              </p>
+            </TooltipContent>
+          </Tooltip>
           
           {/* 🔴 بج اخطار تله (منتقل شده به اینجا) */}
           {activeTraps.length > 0 && (
