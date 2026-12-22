@@ -21,7 +21,27 @@ const TradingBotPanel = dynamic(
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 type GateState = "loading" | "guest" | "base_required" | "addon_required" | "bot_reserved" | "ready" | "error";
 
-function isActiveSubscription(subscription: any): boolean {
+interface SubscriptionAccessRecord {
+  plan: string;
+  status: string;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+interface TradingBotSubscriptionAccessRecord {
+  active: boolean;
+  status: string;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+interface SubscriptionStatusResponse {
+  is_admin: boolean;
+  subscription: SubscriptionAccessRecord;
+  trading_bot_subscription: TradingBotSubscriptionAccessRecord;
+}
+
+function isActiveSubscription(subscription: SubscriptionAccessRecord | null | undefined): boolean {
   if (!subscription || subscription.status !== "active" || subscription.plan === "free") return false;
   const now = Date.now();
   const start = subscription.start_date ? new Date(subscription.start_date).getTime() : 0;
@@ -64,7 +84,7 @@ export function TradingBotAccessGate({ onReadyChange, returnPath = "/trading-bot
       }
       if (!response.ok) throw new Error("subscription_status_unavailable");
 
-      const payload = await response.json();
+      const payload = (await response.json()) as SubscriptionStatusResponse;
       const isAdmin = payload?.is_admin === true;
       const base = isAdmin || isActiveSubscription(payload?.subscription);
       const bot = payload?.trading_bot_subscription;
