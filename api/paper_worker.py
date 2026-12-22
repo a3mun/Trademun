@@ -98,6 +98,11 @@ def main() -> None:
     except ValueError as exc:
         logger.error("[PaperWorker] %s", exc)
         raise SystemExit(4) from exc
+    if session_ids is not None and auto_entry_enabled:
+        logger.error(
+            "[PaperWorker] automatic entry is incompatible with an explicit session-exit scope"
+        )
+        raise SystemExit(5)
     if not position_enabled:
         logger.error(
             "[PaperWorker] position manager must be enabled with %s=true",
