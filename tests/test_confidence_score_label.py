@@ -1,36 +1,31 @@
-from services.notifier import _build_message, _confidence_label
+from services.notifier import _build_message
 
 
-def test_confidence_label_describes_an_analysis_score_not_certainty():
-    for score in (30, 50, 70, 85, 95):
-        _, label = _confidence_label(score, "swing")
-        assert "امتیاز تحلیلی" in label
-        assert "اطمینان" not in label
-        assert "احتمال" not in label
+def _signal():
+    return {
+        "ticker": "BTC-USD",
+        "name": "Bitcoin",
+        "source": "nobitex",
+        "tf": "۵ دقیقه",
+        "signal": "LONG",
+        "direction": "long",
+        "confidence": 85,
+        "strategy": "swing",
+        "market_type": "spot",
+        "risk_profile": "conservative",
+        "price": 50000,
+        "sl": 49000,
+        "tp": 52000,
+        "rr": 2.0,
+        "tp_levels": {},
+        "traps": {},
+    }
 
 
-def test_shared_signal_caption_does_not_present_score_as_probability():
-    message = _build_message(
-        {
-            "ticker": "BTC-USD",
-            "name": "Bitcoin",
-            "source": "nobitex",
-            "tf": "۵ دقیقه",
-            "signal": "LONG",
-            "direction": "long",
-            "confidence": 85,
-            "strategy": "swing",
-            "market_type": "spot",
-            "risk_profile": "conservative",
-            "price": 50000,
-            "sl": 49000,
-            "tp": 52000,
-            "rr": 2.0,
-            "tp_levels": {},
-            "traps": {},
-        },
-        is_telegram=False,
-    )
-
-    assert "امتیاز تحلیلی بسیار بالا (85/100)" in message
-    assert "(85%)" not in message
+def test_shared_signal_caption_uses_analysis_score_not_probability():
+    for is_telegram in (False, True):
+        message = _build_message(_signal(), is_telegram=is_telegram)
+        assert "امتیاز تحلیل: 85 از 100" in message
+        assert "اطمینان" not in message
+        assert "احتمال" not in message
+        assert "(85%)" not in message
