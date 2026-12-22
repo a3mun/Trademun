@@ -81,7 +81,12 @@ export function PriceComparison() {
   };
 
   const fetchAll = useCallback(async () => {
-    if (!ticker || inFlightRef.current || sources.length === 0) {
+    if (
+      !ticker ||
+      inFlightRef.current ||
+      sources.length === 0 ||
+      document.visibilityState !== "visible"
+    ) {
       return;
     }
 
@@ -297,10 +302,16 @@ export function PriceComparison() {
       }
     }, POLL_MS);
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && !cancelled) fetchAll();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     return () => {
       cancelled = true;
 
       window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
 
       controllerRef.current?.abort();
 
