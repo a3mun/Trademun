@@ -194,7 +194,11 @@ export default function HomeDashboardClient() {
             clearAccessBlock();
             setHasAccess(true);
             setActiveBotUntil(null);
-            localStorage.setItem("trademun_subscription", JSON.stringify(sub));
+            try {
+              localStorage.setItem("trademun_subscription", JSON.stringify(sub));
+            } catch {
+              // Subscription access must not depend on browser storage availability.
+            }
           } else {
             blockAccessFor(5 * 60_000);
             setHasAccess(false);
@@ -209,7 +213,11 @@ export default function HomeDashboardClient() {
                 ? botSubscription.end_date
                 : null
             );
-            localStorage.removeItem("trademun_subscription");
+            try {
+              localStorage.removeItem("trademun_subscription");
+            } catch {
+              // Access state is enforced in memory even when browser storage is unavailable.
+            }
           }
         })
         .catch(() => {
@@ -217,7 +225,11 @@ export default function HomeDashboardClient() {
           blockAccessFor(60_000);
           setHasAccess(false);
           setActiveBotUntil(null);
-          localStorage.removeItem("trademun_subscription");
+          try {
+            localStorage.removeItem("trademun_subscription");
+          } catch {
+            // Ignore browser storage failures while closing access.
+          }
         })
         .finally(() => {
           if (!cancelled && currentRequestId === requestId && getToken() === token) {
