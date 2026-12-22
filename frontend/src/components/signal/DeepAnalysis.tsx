@@ -207,22 +207,22 @@ function ScenarioCard({
 
   const color = scenario.color || "yellow";
 
-  // صفر یک مقدار معتبر است و نباید با مقدار پیش‌فرض جایگزین شود.
-  const rawProbability = Number(scenario.probability);
-  const hasProbability =
+  // این مقدار وزن قاعده‌محور سناریو است، نه احتمال آماری وقوع یا موفقیت.
+  const rawScenarioWeight = Number(scenario.probability);
+  const hasScenarioWeight =
     scenario.probability !== null &&
     scenario.probability !== undefined &&
-    Number.isFinite(rawProbability);
+    Number.isFinite(rawScenarioWeight);
 
-  const probability = hasProbability
+  const scenarioWeight = hasScenarioWeight
     ? Math.max(
         0,
         Math.min(
           100,
           Math.round(
-            rawProbability <= 1
-              ? rawProbability * 100
-              : rawProbability
+            rawScenarioWeight <= 1
+              ? rawScenarioWeight * 100
+              : rawScenarioWeight
           )
         )
       )
@@ -267,17 +267,20 @@ function ScenarioCard({
             ↪ {action}
           </p>
 
-          {probability !== null && (
+          {scenarioWeight !== null && (
             <div className="flex items-center gap-2 pt-1">
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/30">
                 <div
                   className="h-full rounded-full bg-current opacity-80"
-                  style={{ width: `${probability}%` }}
+                  style={{ width: `${scenarioWeight}%` }}
                 />
               </div>
 
-              <span className="num shrink-0 text-[9px] font-bold text-muted-foreground whitespace-nowrap">
-                شانس موفقیت {probability}٪
+              <span
+                className="num shrink-0 text-[9px] font-bold text-muted-foreground whitespace-nowrap"
+                title="وزن قاعده‌محور سناریو است؛ احتمال آماری وقوع یا موفقیت نیست."
+              >
+                وزن سناریو {scenarioWeight}/100
               </span>
             </div>
           )}
