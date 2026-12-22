@@ -391,10 +391,14 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
         async def process_tf(tf: str):
             queued_at = asyncio.get_running_loop().time()
             try:
-                async with shared_semaphore:
-                    shared_acquired_at = asyncio.get_running_loop().time()
-                    async with semaphore:
-                        analysis_started_at = asyncio.get_running_loop().time()
+                # Acquire the per-request slot first. Otherwise one request can
+                # reserve all shared slots while its extra timeframe tasks wait
+                # behind the local limit, starving other users' streams.
+                async with semaphore:
+                    worker_acquired_at = asyncio.get_running_loop().time()
+                    async with shared_semaphore:
+                        shared_acquired_at = asyncio.get_running_loop().time()
+                        analysis_started_at = shared_acquired_at
                         # Only the selected timeframe computes heavy extras.
                         needs_extras = tf == req.timeframe
                         res = await run_in_threadpool(
@@ -412,16 +416,16 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                         completed_at = asyncio.get_running_loop().time()
                         logger.debug(
                             "[StreamTiming] ticker=%s source=%s tf=%s "
-                            "shared_wait_ms=%.1f worker_wait_ms=%.1f analyze_ms=%.1f",
+                            "worker_wait_ms=%.1f shared_wait_ms=%.1f analyze_ms=%.1f",
                             req.ticker, req.source, tf,
-                            (shared_acquired_at - queued_at) * 1000,
-                            (analysis_started_at - shared_acquired_at) * 1000,
+                            (worker_acquired_at - queued_at) * 1000,
+                            (shared_acquired_at - worker_acquired_at) * 1000,
                             (completed_at - analysis_started_at) * 1000,
                         )
                         if res:
                             return (
                                 tf,
-                                f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n",
+                                f"data: {json.dumps({tf: res}, ensure_ascii=False)}\\n\\n",
                             )
             except Exception as e:
                 logger.error(f"[Stream] {tf} failed: {e}")
