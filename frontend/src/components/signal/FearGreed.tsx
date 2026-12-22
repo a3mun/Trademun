@@ -20,14 +20,15 @@ function fearGreedHint(value: number): { text: string } {
 
 export function FearGreed() {
   const { ticker, source } = useAppStore();
-  const [data, setData] = useState<FearGreedResponse | null>(null);
+  const [dataState, setDataState] = useState<{ key: string; data: FearGreedResponse | null } | null>(null);
+  const requestKey = `${source}:${ticker}`;
+  const data = dataState?.key === requestKey ? dataState.data : null;
   const [loading, setLoading] = useState(false);
 
   const coherent = sourceSupportsPair(source, ticker);
 
   useEffect(() => {
     if (!ticker || !coherent) {
-      setData(null);
       setLoading(false);
       return;
     }
@@ -35,15 +36,14 @@ export function FearGreed() {
     let cancelled = false;
 
     setLoading(true);
-    setData(null);
 
     api
       .get("/analyze/fear-greed", { params: { ticker, source } })
       .then((res) => {
-        if (!cancelled) setData(res.data);
+        if (!cancelled) setDataState({ key: requestKey, data: res.data });
       })
       .catch(() => {
-        if (!cancelled) setData(null);
+        if (!cancelled) setDataState({ key: requestKey, data: null });
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -52,7 +52,7 @@ export function FearGreed() {
     return () => {
       cancelled = true;
     };
-  }, [ticker, source, coherent]);
+  }, [ticker, source, coherent, requestKey]);
 
   const rawValue = data ? Number(data.value) : Number.NaN;
   const hasValidData =
