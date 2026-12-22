@@ -14,7 +14,7 @@ const accessMessage = (label: string) =>
 
 export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
   const { ticker, tickerName, source, timeframe, marketType, riskProfile } = useAppStore();
-  const { quote, status } = useWebSocket();
+  const { quote } = useWebSocket();
   const currentQuote = quote && quote.ticker === ticker && quote.source === source ? quote : null;
   const [now, setNow] = useState(() => Date.now());
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
@@ -39,6 +39,11 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
     quoteAgeMs >= -5_000 &&
     quoteAgeMs <= 60_000;
   const displayQuotePrice = quoteCanBeDisplayed ? currentQuote.price : null;
+
+  useEffect(() => {
+    previousPriceRef.current = null;
+    setPriceFlash(null);
+  }, [ticker, source]);
 
   useEffect(() => {
     const nextPrice = quoteIsFresh ? currentQuote?.price : null;
