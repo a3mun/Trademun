@@ -11,9 +11,9 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import {
-  TrendingUp, TrendingDown, Minus, Target, Shield, Percent, Star,
-  AlertTriangle, Share2, Loader2, Crosshair,
+  Target, Shield, Percent, Star, AlertTriangle, Share2, Loader2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,20 +29,12 @@ import { CryptoIcon } from "@/components/ui/crypto-icon";
 import { PriceAlertButton } from "@/components/signal/PriceAlertButton";
 import type { AnalyzeResponse } from "@/lib/types";
 import { CopyableNumber } from "@/components/ui/copyable-number";
-import { getConfidenceLevel, isSignalActive, type ConfidenceLevel } from "@/lib/thresholds";
+import { getConfidenceLevel, isSignalActive } from "@/lib/thresholds";
 import { formatNumber } from "@/lib/display";
 
 // ═══════════════════════════════════════════════════════════
 // ثابت‌های استایل
 // ═══════════════════════════════════════════════════════════
-const LEVEL_STYLES: Record<ConfidenceLevel, { text: string; icon: string }> = {
-  golden: { text: "#facc15", icon: "💎" },
-  strong: { text: "#22c55e", icon: "🟢" },
-  normal: { text: "#3b82f6", icon: "🟡" },
-  weak: { text: "#f97316", icon: "🟠" },
-  neutral: { text: "#94a3b8", icon: "⚪" },
-};
-
 function getSignalPillStyle(direction: string, confLevel: string, isActive: boolean, statusText: string) {
   if (direction === "neutral") {
     return "border-transparent bg-transparent text-muted-foreground/30";
@@ -164,16 +156,45 @@ export function SignalCard() {
     (isWallexSource && !["۱ ساعت", "روزانه"].includes(timeframe));
   const data: AnalyzeResponse | null = isSourceAnalysisUnsupported ? null : getTfData(timeframe);
 
-  const [loading, setLoading] = useState<boolean>(!isSourceAnalysisUnsupported);
   const [retryKey, setRetryKey] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [analysisRequestState, setAnalysisRequestState] = useState<{
+    key: string;
+    status: "success" | "error";
+    error: string | null;
+  } | null>(null);
+  const analysisRequestKey = JSON.stringify([
+    ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, retryKey,
+  ]);
+  const canRequestAnalysis = Boolean(ticker) &&
+    (sourceSupportsPair(source, ticker) || source === "tsetmc") &&
+    !isSourceAnalysisUnsupported;
+  const currentAnalysisRequest = analysisRequestState?.key === analysisRequestKey
+    ? analysisRequestState
+    : null;
+  const loading = canRequestAnalysis && !data && currentAnalysisRequest?.status !== "error";
+  const error = !data && currentAnalysisRequest?.status === "error"
+    ? currentAnalysisRequest.error
+    : null;
   const [sharing, setSharing] = useState(false);
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | null>(null);
   const [bidFlash, setBidFlash] = useState<"up" | "down" | null>(null);
   const [askFlash, setAskFlash] = useState<"up" | "down" | null>(null);
-  const [polledQuote, setPolledQuote] = useState<{ price: number; receivedAt: number; isStale: boolean; priceType: string | null; marketStatus: string | null } | null>(null);
+  const [polledQuoteState, setPolledQuoteState] = useState<{
+    key: string;
+    price: number;
+    receivedAt: number;
+    isStale: boolean;
+    priceType: string | null;
+    marketStatus: string | null;
+  } | null>(null);
+  const quoteKey = JSON.stringify([source, ticker]);
+  const polledQuote = polledQuoteState?.key === quoteKey ? polledQuoteState : null;
   const [brentPrice, setBrentPrice] = useState<number | null>(null);
-  const [sparklineSeries, setSparklineSeries] = useState<number[]>([]);
+  const sparklineKey = JSON.stringify([
+    ticker, source, timeframe, strategy, capability.planned, isSourceAnalysisUnsupported,
+  ]);
+  const [sparklineState, setSparklineState] = useState<{ key: string; series: number[] } | null>(null);
+  const sparklineSeries = sparklineState?.key === sparklineKey ? sparklineState.series : [];
   const [now, setNow] = useState<Date>(() => new Date());
 
   const prevPriceRef = useRef<number | null>(null);
@@ -184,28 +205,34 @@ export function SignalCard() {
 
   // ═══ fetch تحلیل ═══
   useEffect(() => {
-    if (isSourceAnalysisUnsupported) return;
-    if (!ticker) { setLoading(false); setError(null); return; }
-    const supports = sourceSupportsPair(source, ticker);
-    if (!supports && source !== "tsetmc") { setLoading(false); setError(null); return; }
-    const cached = getTfData(timeframe);
-    if (cached) { setLoading(false); setError(null); return; }
-    
+    if (!canRequestAnalysis || getTfData(timeframe)) return;
+
     let cancelled = false;
-    setLoading(true);
-    setError(null);
+    const waitMs = source === "tsetmc" ? 15_000 : 30_000;
+    const timeoutId = window.setTimeout(() => {
+      if (cancelled) return;
+      setAnalysisRequestState({
+        key: analysisRequestKey,
+        status: "error",
+        error: source === "tsetmc"
+          ? "قیمت زنده مستقل از تحلیل دریافت می‌شود؛ آماده‌سازی تحلیل بورس بیشتر از حد معمول زمان برد."
+          : "داده‌ی این نماد در این تایم‌فریم در دسترس نیست",
+      });
+    }, waitMs);
 
     api.post<AnalyzeResponse>("/analyze", {
-        ticker, source, timeframe, market_type: marketType,
-        risk_profile: riskProfile, strategy, ticker_name: tickerName || ticker,
-      })
+      ticker, source, timeframe, market_type: marketType,
+      risk_profile: riskProfile, strategy, ticker_name: tickerName || ticker,
+    })
       .then((res) => {
         if (cancelled) return;
+        window.clearTimeout(timeoutId);
         setTfData(timeframe, res.data);
-        setLoading(false);
+        setAnalysisRequestState({ key: analysisRequestKey, status: "success", error: null });
       })
       .catch((err) => {
         if (cancelled) return;
+        window.clearTimeout(timeoutId);
         const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
         let msg = "تحلیل ناموفق بود";
         if (typeof detail === "string") msg = detail;
@@ -213,14 +240,14 @@ export function SignalCard() {
           const first = detail[0] as { msg?: string } | undefined;
           msg = first?.msg || msg;
         }
-        setError(msg);
-        setLoading(false);
+        setAnalysisRequestState({ key: analysisRequestKey, status: "error", error: msg });
       });
 
-    return () => { cancelled = true; };
-  }, [ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData, retryKey, isSourceAnalysisUnsupported]);
-
-  useEffect(() => { if (data) { setLoading(false); setError(null); } }, [data]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [analysisRequestKey, canRequestAnalysis, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
 
   // بازبینی خودکار تحلیل هم‌زمان با چرخه کش بک‌اند؛ فقط هنگام قابل‌مشاهده بودن صفحه.
   // محاسبه بر پایه کندل‌های بسته انجام می‌شود تا سیگنال درون کندل مرتب تغییر نکند.
@@ -273,26 +300,9 @@ export function SignalCard() {
     };
   }, [data, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, setTfData]);
 
-  useEffect(() => {
-    if (!loading || isSourceAnalysisUnsupported) return;
-    const waitMs = source === "tsetmc" ? 15_000 : 30_000;
-    const timer = setTimeout(() => {
-      const cached = getTfData(timeframe);
-      if (cached) { setLoading(false); setError(null); }
-      else {
-        setLoading(false);
-        setError(source === "tsetmc"
-          ? "قیمت زنده مستقل از تحلیل دریافت می‌شود؛ آماده‌سازی تحلیل بورس بیشتر از حد معمول زمان برد."
-          : "داده‌ی این نماد در این تایم‌فریم در دسترس نیست");
-      }
-    }, waitMs);
-    return () => clearTimeout(timer);
-  }, [loading, timeframe, source, getTfData, isSourceAnalysisUnsupported]);
-
   // ═══ polling قیمت ═══
   useEffect(() => {
-    if (!ticker || !source) return;
-    if (!sourceSupportsPair(source, ticker) && source !== "tsetmc") { setPolledQuote(null); return; }
+    if (!ticker || !source || (!sourceSupportsPair(source, ticker) && source !== "tsetmc")) return;
     let cancelled = false;
     let fetching = false;
     const fetchQuote = async () => {
@@ -301,7 +311,7 @@ export function SignalCard() {
       try {
         const res = await api.get("/analyze/quote", { params: { ticker, source }, timeout: 10000 });
         if (!cancelled && res.data?.price && res.data.price > 0) {
-          setPolledQuote({ price: res.data.price, receivedAt: Date.now(), isStale: res.data.is_stale === true, priceType: res.data.price_type ?? null, marketStatus: res.data.market_status ?? null });
+          setPolledQuoteState({ key: quoteKey, price: res.data.price, receivedAt: Date.now(), isStale: res.data.is_stale === true, priceType: res.data.price_type ?? null, marketStatus: res.data.market_status ?? null });
         }
       } catch {
         // آخرین قیمت معتبر حفظ می‌شود؛ خطای کوتاه‌مدت نباید کارت را متوقف کند.
@@ -312,7 +322,7 @@ export function SignalCard() {
     fetchQuote();
     const id = setInterval(fetchQuote, 15000);
     return () => { cancelled = true; clearInterval(id); };
-  }, [ticker, source]);
+  }, [ticker, source, quoteKey]);
   
 
 
@@ -352,39 +362,30 @@ export function SignalCard() {
 
   // ═══ Sparkline ═══
   useEffect(() => {
-    if (!ticker) { setSparklineSeries([]); return; }
-    // Tabdeal has no independent OHLCV feed; do not fetch/render Nobitex fallback candles.
-    if (isSourceAnalysisUnsupported || capability.planned || !sourceSupportsPair(source, ticker)) {
-      setSparklineSeries([]);
-      return;
-    }
+    if (!ticker || isSourceAnalysisUnsupported || capability.planned || !sourceSupportsPair(source, ticker)) return;
     let cancelled = false;
     api.get<{ ok: boolean; close_series: number[]; price: number }>("/analyze/sparkline", { params: { ticker, source, timeframe } })
       .then((res) => {
         if (cancelled) return;
-        setSparklineSeries(res.data.close_series || []);
+        setSparklineState({ key: sparklineKey, series: res.data.close_series || [] });
         if (res.data.price && res.data.price > 0 && prevPriceRef.current === null) {
           prevPriceRef.current = res.data.price;
         }
       })
-      .catch(() => { if (!cancelled) { setSparklineSeries([]); } });
+      .catch(() => { if (!cancelled) setSparklineState({ key: sparklineKey, series: [] }); });
     return () => { cancelled = true; };
-  }, [ticker, source, timeframe, strategy, capability.planned, isSourceAnalysisUnsupported]);
+  }, [ticker, source, timeframe, strategy, capability.planned, isSourceAnalysisUnsupported, sparklineKey]);
 
   // ═══ reset ═══
   useEffect(() => {
-    setSparklineSeries([]);
     prevPriceRef.current = null;
     lastGoldenKeyRef.current = "";
   }, [strategy, ticker, timeframe, marketType, riskProfile]);
 
   useEffect(() => {
-    setPolledQuote(null);
     prevPriceRef.current = null;
     prevBidRef.current = null;
     prevAskRef.current = null;
-    setBidFlash(null);
-    setAskFlash(null);
   }, [ticker, source]);
 
   useEffect(() => {
@@ -432,8 +433,6 @@ export function SignalCard() {
     if (!isCurrent) {
       prevBidRef.current = null;
       prevAskRef.current = null;
-      setBidFlash(null);
-      setAskFlash(null);
       return;
     }
 
@@ -478,17 +477,17 @@ export function SignalCard() {
     };
     const intervalMs = TF_TO_MS[timeframe] || 60_000;
     const updateSparkline = () => {
-      setSparklineSeries((prev) => {
-        if (!prev || prev.length < 2) return prev;
-        const next = [...prev];
+      setSparklineState((prev) => {
+        if (!prev || prev.key !== sparklineKey || prev.series.length < 2) return prev;
+        const next = [...prev.series];
         next[next.length - 1] = livePrice;
-        return next;
+        return { ...prev, series: next };
       });
     };
     updateSparkline();
     const id = setInterval(updateSparkline, intervalMs);
     return () => clearInterval(id);
-  }, [livePrice, timeframe]);
+  }, [livePrice, timeframe, sparklineKey]);
 
   // ═══ beep ═══
   const isDirForBeep = data?.direction === "long" || data?.direction === "short";
@@ -595,7 +594,7 @@ export function SignalCard() {
                     : error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}
               </p>
               {!isWallexSource && !isTabdealSource && (sourceSupportsPair(source, ticker) || source === "tsetmc") && (
-                <button type="button" onClick={() => { setError(null); setLoading(true); setRetryKey((value) => value + 1); }} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
+                <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
               )}
             </div>
           )}
@@ -629,8 +628,6 @@ export function SignalCard() {
   const confidenceLevel = getConfidenceLevel(isAnalysisUnavailable ? 0 : data.confidence || 0, isDirectional);
   const isActiveSignal = !isAnalysisUnavailable && isSignalActive(data.confidence || 0, data.direction || "neutral", data.signal || "", strategy, riskProfile);
   const hasThreeTargets = isActiveSignal && data.tp_levels?.tp1 != null && data.tp_levels?.tp2 != null && data.tp_levels?.tp3 != null;
-  const levelStyle = LEVEL_STYLES[confidenceLevel];
-  const SignalIcon = data.direction === "long" ? TrendingUp : data.direction === "short" ? TrendingDown : Minus;
   const inWatchlist = watchlist.some((w) => w.ticker === ticker);
 
   const isCFDSymbol = data.ticker === "UKOIL-USD" || data.ticker === "USOIL-USD";
@@ -927,7 +924,7 @@ export function SignalCard() {
         {/* فوتر کارت (mt-auto برای چسبیدن به پایین در صورت وجود فضای خالی) */}
         <div className="flex items-center justify-between border-t border-border/20 px-3 py-0.5 text-[9px] shrink-0 mt-auto">
           <div className="flex items-center gap-1.5 flex-row-reverse">
-            <img src="/icon-192.png" alt="trademun" className="h-3.5 w-3.5 opacity-70 grayscale" />
+            <Image src="/icon-192.png" alt="trademun" width={14} height={14} className="h-3.5 w-3.5 opacity-70 grayscale" />
             <span className="shrink-0 text-muted-foreground/60" style={{ fontFamily: "monospace", letterSpacing: "0.3px" }}>
               trademun.ir
             </span>
