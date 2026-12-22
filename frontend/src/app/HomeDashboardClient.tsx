@@ -181,7 +181,12 @@ export default function HomeDashboardClient() {
         cache: "no-store",
       })
         .then((response) => {
-          if (!response.ok) throw new Error("subscription_status_unavailable");
+          if (!response.ok) {
+            if (response.status === 401 || response.status === 403) {
+              throw new Error("subscription_access_denied");
+            }
+            throw new Error("subscription_status_unavailable");
+          }
           return response.json();
         })
         .then((data) => {
@@ -226,15 +231,22 @@ export default function HomeDashboardClient() {
             }
           }
         })
-        .catch(() => {
+        .catch((error) => {
           if (cancelled || currentRequestId !== requestId || getToken() !== token) return;
-          blockAccessFor(60_000);
-          setHasAccess(false);
-          setActiveBotUntil(null);
-          try {
-            localStorage.removeItem("trademun_subscription");
-          } catch {
-            // Ignore browser storage failures while closing access.
+
+          // A temporary network/server failure must not unmount analysis that
+          // was already authorized. Only an explicit auth/access denial closes it.
+          const accessDenied =
+            error instanceof Error && error.message === "subscription_access_denied";
+          if (accessDenied) {
+            blockAccessFor(60_000);
+            setHasAccess(false);
+            setActiveBotUntil(null);
+            try {
+              localStorage.removeItem("trademun_subscription");
+            } catch {
+              // Ignore browser storage failures while closing access.
+            }
           }
         })
         .finally(() => {
