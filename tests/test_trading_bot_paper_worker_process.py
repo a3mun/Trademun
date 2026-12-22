@@ -38,6 +38,12 @@ def test_standalone_worker_registers_both_opt_in_jobs(monkeypatch):
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
     monkeypatch.setattr(database, "init_db", lambda: None)
+    from core import nobitex_ws
+    ws_started = []
+    monkeypatch.setattr(
+        nobitex_ws, "start_nobitex_ws_background_thread",
+        lambda: ws_started.append(True),
+    )
     captured = {}
 
     class FakeScheduler:
@@ -55,7 +61,9 @@ def test_standalone_worker_registers_both_opt_in_jobs(monkeypatch):
     main()
     assert captured["timezone"] == "UTC"
     assert captured["started"] is True
+    assert ws_started == [True]
     assert captured["jobs"] == [
         "trading_bot_paper_position_manager",
+        "trading_bot_paper_quote_exit_manager",
         "trading_bot_paper_auto_entry",
     ]
