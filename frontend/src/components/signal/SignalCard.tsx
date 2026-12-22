@@ -397,14 +397,14 @@ export function SignalCard() {
   const analysisReferencePrice = data?.signal_entry_price ?? liveFallbackPrice;
   const quoteMatchesCurrent = quote != null && quote.price > 0 && quote.ticker === ticker && quote.source === source;
   const quoteDeliveryAgeMs = typeof quote?.updated_at === "number"
-    ? Date.now() - quote.updated_at * 1000
+    ? now.getTime() - quote.updated_at * 1000
     : Number.POSITIVE_INFINITY;
   const websocketQuoteIsFresh =
     quoteMatchesCurrent &&
     quote?.is_stale !== true &&
     quoteDeliveryAgeMs >= -5_000 &&
     quoteDeliveryAgeMs <= 10_000;
-  const polledQuoteAgeMs = polledQuote ? Date.now() - polledQuote.receivedAt : Number.POSITIVE_INFINITY;
+  const polledQuoteAgeMs = polledQuote ? now.getTime() - polledQuote.receivedAt : Number.POSITIVE_INFINITY;
   const polledQuoteIsFresh =
     polledQuote !== null &&
     !polledQuote.isStale &&
@@ -828,7 +828,7 @@ export function SignalCard() {
                       orderbook?.ticker === ticker &&
                       orderbook?.source === source &&
                       typeof orderbook.updated_at === "number" &&
-                      Date.now() - orderbook.updated_at * 1000 <= 12_000 &&
+                      now.getTime() - orderbook.updated_at * 1000 <= 12_000 &&
                       orderbook.best_bid != null &&
                       orderbook.best_ask != null &&
                       orderbook.best_bid > 0 &&
