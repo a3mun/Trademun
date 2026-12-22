@@ -28,6 +28,7 @@ def make_scope_db(*, session=(7, 1, "nobitex", "active"), positions=None):
             user_id INTEGER NOT NULL,
             session_id INTEGER NOT NULL,
             symbol TEXT NOT NULL,
+            side TEXT NOT NULL,
             status TEXT NOT NULL
         )
     """)
@@ -36,11 +37,11 @@ def make_scope_db(*, session=(7, 1, "nobitex", "active"), positions=None):
     )
     if positions is None:
         positions = [
-            (20, 1, 7, "ETHUSDT", "open"),
-            (21, 1, 7, "XAUTUSDT", "open"),
+            (20, 1, 7, "ETHUSDT", "short", "open"),
+            (21, 1, 7, "XAUTUSDT", "short", "open"),
         ]
     connection.executemany(
-        "INSERT INTO trading_bot_paper_positions VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO trading_bot_paper_positions VALUES (?, ?, ?, ?, ?, ?)",
         positions,
     )
     return connection
@@ -78,12 +79,12 @@ def test_scoped_quote_runner_rejects_wrong_session_identity_or_status(session):
 @pytest.mark.parametrize(
     "positions",
     [
-        [(20, 1, 7, "ETHUSDT", "open")],
-        [(20, 1, 7, "ETHUSDT", "open"), (21, 1, 7, "XAUTUSDT", "open"),
+        [(20, 1, 7, "ETHUSDT", "short", "open")],
+        [(20, 1, 7, "ETHUSDT", "open"), (21, 1, 7, "XAUTUSDT", "short", "open"),
          (22, 1, 7, "BTCUSDT", "open")],
-        [(20, 2, 7, "ETHUSDT", "open"), (21, 1, 7, "XAUTUSDT", "open")],
-        [(20, 1, 5, "ETHUSDT", "open"), (21, 1, 7, "XAUTUSDT", "open")],
-        [(20, 1, 7, "BTCUSDT", "open"), (21, 1, 7, "XAUTUSDT", "open")],
+        [(20, 2, 7, "ETHUSDT", "short", "open"), (21, 1, 7, "XAUTUSDT", "open")],
+        [(20, 1, 5, "ETHUSDT", "short", "open"), (21, 1, 7, "XAUTUSDT", "open")],
+        [(20, 1, 7, "BTCUSDT", "short", "open"), (21, 1, 7, "XAUTUSDT", "open")],
     ],
 )
 def test_scoped_quote_runner_rejects_any_position_scope_drift(positions):
@@ -100,7 +101,7 @@ def test_scoped_quote_runner_ignores_closed_positions_but_requires_exact_open_se
         positions=[
             (20, 1, 7, "ETHUSDT", "open"),
             (21, 1, 7, "XAUTUSDT", "open"),
-            (22, 1, 7, "BTCUSDT", "closed"),
+            (22, 1, 7, "BTCUSDT", "short", "closed"),
         ]
     )
     try:
