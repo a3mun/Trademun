@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Star, X, ChevronDown } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { CryptoIcon } from "@/components/ui/crypto-icon";
+import type { Source } from "@/lib/types";
 
 export function WatchlistCard() {
   const {
@@ -61,7 +62,7 @@ export function WatchlistCard() {
                   title={`${w.name} — ${w.ticker}`}
                 >
                   <button
-                    onClick={() => forceSelectSymbol(w.ticker, w.name, w.source as "nobitex" | "bitpin" | "wallex" | "tabdeal" | "forex" | "tsetmc")}
+                    onClick={() => forceSelectSymbol(w.ticker, w.name, w.source as Source)}
                     className="flex min-w-0 items-center gap-0.5 sm:gap-1"
                   >
                     <span className="shrink-0 scale-[0.82] sm:scale-100"><CryptoIcon ticker={w.ticker} size="sm" /></span>
