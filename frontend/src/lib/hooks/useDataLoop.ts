@@ -2,17 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store/useAppStore";
-import { sourceSupportsPair } from "@/lib/sources";
+import { sourceSupportsAnalysis, sourceSupportsPair } from "@/lib/sources";
 import type { AnalyzeResponse } from "@/lib/types";
 import { getToken } from "@/lib/auth";
 import { handleAuthFailure, isAccessBlocked } from "@/lib/api";
 
-const POLL_BY_TF: Record<string, number> = {
-  "۱ دقیقه": 10_000, "۵ دقیقه": 15_000, "۱۵ دقیقه": 20_000,
-  "۳۰ دقیقه": 30_000, "۱ ساعت": 45_000, "روزانه": 60_000,
-};
+// Prices are streamed independently. Analysis is candle-based, so one
+// grouped refresh per minute is sufficient; backend per-timeframe TTLs prevent
+// unnecessary recomputation for higher timeframes.
+const ANALYSIS_REFRESH_MS = 60_000;
+const VALID_TIMEFRAMES = new Set([
+  "۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه",
+]);
 
-export function useDataLoop() {
+export function useDataLoop(enabled = true) {
   const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData } = useAppStore();
   const fetchingRef = useRef(false);
   const authTokenRef = useRef<string | null>(null);
@@ -40,7 +43,13 @@ export function useDataLoop() {
   }, []);
 
   useEffect(() => {
-    if (!getToken() || !ticker || !sourceSupportsPair(source, ticker)) return;
+    if (
+      !enabled ||
+      !getToken() ||
+      !ticker ||
+      !sourceSupportsAnalysis(source) ||
+      !sourceSupportsPair(source, ticker)
+    ) return;
 
     let cancelled = false;
 
@@ -112,8 +121,25 @@ export function useDataLoop() {
               }
               try {
                 const parsed = JSON.parse(dataStr);
-                for (const [tf, data] of Object.entries(parsed)) {
-                  setTfData(tf, data as AnalyzeResponse);
+                for (const [tf, value] of Object.entries(parsed)) {
+                  if (!VALID_TIMEFRAMES.has(tf) || !value || typeof value !== "object") continue;
+                  const data = value as AnalyzeResponse;
+                  if (
+                    data.ticker !== ticker ||
+                    data.source !== source ||
+                    data.timeframe !== tf ||
+                    data.market_type !== marketType ||
+                    data.risk_profile !== riskProfile ||
+                    data.strategy !== strategy ||
+                    data.analysis_available === false ||
+                    !Number.isFinite(data.price) ||
+                    data.price <= 0 ||
+                    !Number.isFinite(data.confidence) ||
+                    data.confidence < 0 ||
+                    data.confidence > 100 ||
+                    !["long", "short", "neutral"].includes(data.direction)
+                  ) continue;
+                  setTfData(tf, data);
                 }
               } catch {}
             }
@@ -140,8 +166,7 @@ export function useDataLoop() {
     };
 
     fetchStream();
-    const interval = POLL_BY_TF[timeframe] || 20_000;
-    const timerId = setInterval(fetchStream, interval);
+    const timerId = setInterval(fetchStream, ANALYSIS_REFRESH_MS);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible" && !cancelled) fetchStream();
@@ -159,5 +184,5 @@ export function useDataLoop() {
         fetchingRef.current = false;
       }
     };
-  }, [ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
+  }, [enabled, ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
 }
