@@ -24,9 +24,8 @@ export function FearGreed() {
   const requestKey = `${source}:${ticker}`;
   const data = dataState?.key === requestKey ? dataState.data : null;
   const [settledKey, setSettledKey] = useState<string | null>(null);
-  const loading = Boolean(ticker && coherent && settledKey !== requestKey);
-
   const coherent = sourceSupportsPair(source, ticker);
+  const loading = Boolean(ticker && coherent && settledKey !== requestKey);
 
   useEffect(() => {
     if (!ticker || !coherent) return;
