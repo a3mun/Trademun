@@ -55,7 +55,7 @@ export function useDataLoop(enabled = true) {
 
     const fetchStream = async () => {
       // 🔒 بدون ورود، یا وقتی اشتراک تمام شده، درخواست نفرست
-      if (!getToken() || isAccessBlocked()) return;
+      if (!getToken() || isAccessBlocked() || document.visibilityState !== "visible") return;
       // یک چرخه‌ی دریافت باید کامل یا لغو شود؛ درخواست هم‌پوشان
       // باعث رقابت در نوشتن کش و افزایش بی‌دلیل بار تحلیل می‌شود.
       if (cancelled || fetchingRef.current) return;
