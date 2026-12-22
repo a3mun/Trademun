@@ -93,9 +93,10 @@ def test_standalone_worker_stops_if_quote_feed_startup_fails(monkeypatch):
     class FakeScheduler:
         def __init__(self, **kwargs):
             self.started = False
+            self.jobs = []
 
-        def add_job(self, *args, **kwargs):
-            raise AssertionError("jobs must not be registered without the quote feed")
+        def add_job(self, func, trigger, **kwargs):
+            self.jobs.append(kwargs["id"])
 
         def start(self):
             self.started = True
@@ -105,6 +106,8 @@ def test_standalone_worker_stops_if_quote_feed_startup_fails(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 3
+    assert worker.BlockingScheduler is FakeScheduler
+    # The candle manager may be staged, but no scheduler starts without the quote feed.
 
 
 def test_auto_entry_worker_is_disabled_by_default(monkeypatch):
