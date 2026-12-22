@@ -354,8 +354,11 @@ export default function FAQPage() {
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    setIsLoggedIn(!!getToken());
-    setAuthChecked(true);
+    const authCheckTimer = window.setTimeout(() => {
+      setIsLoggedIn(!!getToken());
+      setAuthChecked(true);
+    }, 0);
+    return () => window.clearTimeout(authCheckTimer);
   }, []);
 
   const toggleItem = (id: string) => {
