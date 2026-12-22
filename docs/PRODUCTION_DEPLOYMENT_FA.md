@@ -189,7 +189,7 @@ docker system df
 
 ## ۱۱. راه‌اندازی مدیریت موقعیت‌های Paper
 
-- مقدار پیش‌فرض `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED` و `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED` در کد و نمونه env برابر `false` است. این دو فلگ در Production نیز خاموش می‌مانند مگر آنکه مالک محصول جداگانه و صریحاً فعال‌سازی Paper automation را برای همان محیط تأیید کند؛ تأیید یک قابلیت یا Deploy به‌تنهایی مجوز تغییر این فلگ‌ها نیست.
+- در کد فعلی، پیش‌فرض `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED` و `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED` برابر `true` است؛ این موضوع با مقدار واقعی `.env` هر محیط یکی فرض نشود و پیش از انتشار باید بدون نمایش Secretها بررسی شود. Worker مدیریت موقعیت فقط خروج موقعیت‌های آزمایشی باز را مدیریت می‌کند. Worker ورود خودکار فقط برای نشست‌هایی مجاز است که کاربر صریحاً AutoEntry را فعال کرده و تمام guardهای ریسک را می‌گذرانند. هرگونه تغییر مقدار محیط Production نیازمند تأیید صریح جداگانه مالک محصول است.
 - این Worker باید فقط در سرویس Scheduler فعال شود؛ API و Scheduler از Image یکسان استفاده می‌کنند، اما فقط Scheduler باید job مربوط به مدیریت موقعیت را زمان‌بندی کند. api.paper_worker را هم‌زمان اجرا نکنید تا دو پردازش یک موقعیت را مدیریت نکنند.
 - چرخه مدیریت موقعیت در Scheduler هر ۱ دقیقه اجرا می‌شود. نمایش قیمت/PnL در UI از snapshot مشترک WebSocket و refresh پنج‌ثانیه‌ای استفاده می‌کند؛ این دو نرخ را با هم اشتباه نگیرید.
 - `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED` یک قابلیت مستقل برای اسکن/ثبت فرصت پس‌زمینه است و تا دریافت تأیید جداگانه فعال نشود؛ اسکن درخواستی API و AutoEntry مستقل از این فلگ هستند.
