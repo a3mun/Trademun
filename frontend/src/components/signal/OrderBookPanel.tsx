@@ -20,6 +20,8 @@ interface OBData {
     price: number;
     ratio: number;
   } | null;
+  updated_at?: number;
+  receivedAt?: number;
 }
 
 export function OrderBookPanel() {
@@ -28,6 +30,12 @@ export function OrderBookPanel() {
 
   const [data, setData] = useState<OBData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const supported =
     OB_SOURCES.has(source) && sourceSupportsPair(source, ticker);
@@ -53,7 +61,7 @@ export function OrderBookPanel() {
         if (cancelled) return;
 
         if (res.data?.ok && res.data?.imbalance != null) {
-          setData(res.data);
+          setData({ ...res.data, receivedAt: Date.now() });
         }
       })
       .catch(() => {
@@ -83,12 +91,21 @@ export function OrderBookPanel() {
       return;
     }
 
-    setData(nextData);
+    setData({ ...nextData, receivedAt: Date.now() });
     setLoading(false);
   }, [wsData, supported]);
 
-  // حالت بدون داده
-  if (!supported || !data) {
+  const dataAgeMs = data
+    ? typeof data.updated_at === "number"
+      ? now - data.updated_at * 1000
+      : data.receivedAt != null
+        ? now - data.receivedAt
+        : Number.POSITIVE_INFINITY
+    : Number.POSITIVE_INFINITY;
+  const dataIsFresh = dataAgeMs >= -5_000 && dataAgeMs <= 30_000;
+
+  // حالت بدون داده یا داده قدیمی
+  if (!supported || !data || !dataIsFresh) {
     return (
       <Card className="h-[160px] min-h-[160px] flex flex-col overflow-hidden border-white/10 bg-[#051118] shadow-xl">
         <CardHeader className="pb-2">
@@ -104,7 +121,9 @@ export function OrderBookPanel() {
               ? "داده‌ای برای این صرافی موجود نیست"
               : loading
                 ? "در حال دریافت اطلاعات بازار..."
-                : "اطلاعات عمق بازار در دسترس نیست"}
+                : data
+                  ? "اطلاعات عمق بازار به‌روز نیست"
+                  : "اطلاعات عمق بازار در دسترس نیست"}
           </p>
         </CardContent>
       </Card>
