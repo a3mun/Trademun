@@ -126,6 +126,7 @@ export function Header() {
     const handleStorage = (event: StorageEvent) => {
       if (
         event.key === "trademun_subscription" ||
+        event.key === "trademun_token" ||
         event.key === null
       ) {
         loadAccountData();
