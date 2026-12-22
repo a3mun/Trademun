@@ -373,7 +373,9 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
 
     # فیلتر TFهای مجاز
     strategy_cfg = get_strategy(req.strategy)
-    allowed_tfs = strategy_cfg.get("recommended_tfs", list(TF_NAMES))
+    # Never mutate the shared strategy configuration: concurrent requests
+    # may select different main timeframes.
+    allowed_tfs = list(strategy_cfg.get("recommended_tfs", TF_NAMES))
 
     # اولویت‌بندی: تایم‌فریم انتخابی کاربر اول باشه
     if req.timeframe in allowed_tfs:
