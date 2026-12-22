@@ -106,16 +106,19 @@ export function PriceComparison() {
 
           const rawPrice = res.data.price;
 
+          const isStale = res.data.is_stale === true;
           const price =
+            !isStale &&
             typeof rawPrice === "number" &&
-            Number.isFinite(rawPrice)
+            Number.isFinite(rawPrice) &&
+            rawPrice > 0
               ? rawPrice
               : null;
 
           const result: QuoteResult = {
             source: s.value,
             price,
-            available: res.data.available !== false,
+            available: res.data.available !== false && !isStale,
           };
 
           // هر صرافی بلافاصله بعد از پاسخ خودش نمایش داده شود
@@ -140,9 +143,11 @@ export function PriceComparison() {
                   available: result.available,
                   pending: false,
                   reason: !result.available
-                    ? s.value === "tsetmc"
-                      ? "بورس تهران فقط سهام داخلی دارد"
-                      : "این نماد روی این صرافی لیست نیست"
+                    ? isStale
+                      ? "قیمت زنده در دسترس نیست"
+                      : s.value === "tsetmc"
+                        ? "بورس تهران فقط سهام داخلی دارد"
+                        : "این نماد روی این صرافی لیست نیست"
                     : undefined,
                 };
               })
@@ -350,7 +355,7 @@ export function PriceComparison() {
             )}
 
             <span className="text-[9px] text-muted-foreground">
-              {refreshing ? "به‌روزرسانی..." : "به‌روز"}
+              {refreshing ? "به‌روزرسانی..." : lastUpdated ? "آخرین بررسی انجام شد" : "در انتظار دریافت"}
             </span>
           </div>
         </div>
