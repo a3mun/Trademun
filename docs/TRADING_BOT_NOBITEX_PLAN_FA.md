@@ -1,6 +1,6 @@
 # طرح فنی ربات معامله‌گر نوبیتکس
 
-وضعیت: سند طراحی و سابقه تصمیم‌های فنی. این فایل به‌صورت تاریخی تکامل یافته و مرجع وضعیت جاری نیست. در نسخه فعلی، اتصال نوبیتکس فقط‌خواندنی است و حساب دمو در تریدمون اجرا می‌شود؛ حساب اصلی فقط مشاهده و آماده‌سازی تنظیمات دارد و هیچ سفارش واقعی، برداشت یا انتقال وجهی انجام نمی‌شود. وضعیت زنده را در `docs/TRADING_BOT_ROADMAP_FA.md`، معماری را در `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md` و جزئیات مالی دمو را در `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md` بررسی کنید. شاخه `feature/trading-bot-nobitex-v1` هنوز از `main` جداست و Merge/Deploy نشده است.
+وضعیت: سند طراحی و سابقه تصمیم‌های فنی؛ این فایل مرجع وضعیت جاری نیست. در محصول فعلی، حساب اصلی برای مشاهده و پیش‌بررسی است و هیچ route سفارش واقعی ندارد. کلاینت دارای transport محدود TRADE برای توسعه آینده است، اما این زیرساخت به معنی فعال‌بودن اجرای سفارش نیست. حساب دمو در دفتر داخلی تریدمون اجرا می‌شود و برداشت یا انتقال وجه پشتیبانی نمی‌شود. برای وضعیت جاری به `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md` و `docs/TRADING_BOT_MAIN_EXECUTION_PLAN_FA.md` مراجعه کنید. وضعیت زنده را در `docs/TRADING_BOT_ROADMAP_FA.md`، معماری را در `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md` و جزئیات مالی دمو را در `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md` بررسی کنید. شاخه `feature/trading-bot-nobitex-v1` هنوز از `main` جداست و Merge/Deploy نشده است.
 
 ## هدف محصول
 
