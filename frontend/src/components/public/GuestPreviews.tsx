@@ -35,6 +35,7 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
     quoteAgeMs <= 10_000;
   const quoteCanBeDisplayed =
     currentQuote !== null &&
+    Number.isFinite(currentQuote.price) &&
     currentQuote.price > 0 &&
     quoteAgeMs >= -5_000 &&
     quoteAgeMs <= 60_000;
