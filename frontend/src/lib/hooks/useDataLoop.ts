@@ -20,17 +20,6 @@ export function useDataLoop(enabled = true) {
   const tickerName = useAppStore((state) => state.tickerName);
   const source = useAppStore((state) => state.source);
   const timeframe = useAppStore((state) => state.timeframe);
-  // Selecting a table row must not tear down an in-flight multi-timeframe stream.
-  // A selection change is coalesced into an immediate refresh after the active stream.
-  const timeframeRef = useRef(timeframe);
-  const pendingRefreshRef = useRef(false);
-  const refreshRef = useRef<((force?: boolean) => void) | null>(null);
-  useEffect(() => {
-    timeframeRef.current = timeframe;
-    // Keep the active stream intact, but immediately request a fresh prioritized
-    // analysis for the latest selected timeframe when that stream has completed.
-    refreshRef.current?.(true);
-  }, [timeframe]);
   const marketType = useAppStore((state) => state.marketType);
   const riskProfile = useAppStore((state) => state.riskProfile);
   const strategy = useAppStore((state) => state.strategy);
@@ -71,16 +60,12 @@ export function useDataLoop(enabled = true) {
 
     let cancelled = false;
 
-    const fetchStream = async (force = false) => {
+    const fetchStream = async () => {
       // 🔒 بدون ورود، یا وقتی اشتراک تمام شده، درخواست نفرست
       if (!getToken() || isAccessBlocked() || document.visibilityState !== "visible") return;
-      if (cancelled) return;
-      // Never overlap streams. A timeframe change is not dropped: coalesce
-      // repeated selections into one refresh for the latest timeframe.
-      if (fetchingRef.current) {
-        if (force) pendingRefreshRef.current = true;
-        return;
-      }
+      // یک چرخه‌ی دریافت باید کامل یا لغو شود؛ درخواست هم‌پوشان
+      // باعث رقابت در نوشتن کش و افزایش بی‌دلیل بار تحلیل می‌شود.
+      if (cancelled || fetchingRef.current) return;
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -101,7 +86,7 @@ export function useDataLoop(enabled = true) {
           },
           signal: controller.signal,
           body: JSON.stringify({
-            ticker, source, timeframe: timeframeRef.current,
+            ticker, source, timeframe,
             market_type: marketType, risk_profile: riskProfile,
             strategy, ticker_name: tickerName,
           }),
@@ -184,17 +169,10 @@ export function useDataLoop(enabled = true) {
         if (abortRef.current === controller) {
           abortRef.current = null;
           fetchingRef.current = false;
-          if (pendingRefreshRef.current && !cancelled) {
-            pendingRefreshRef.current = false;
-            window.setTimeout(() => {
-              if (!cancelled) fetchStream();
-            }, 0);
-          }
         }
       }
     };
 
-    refreshRef.current = fetchStream;
     fetchStream();
     const timerId = setInterval(fetchStream, ANALYSIS_REFRESH_MS);
 
@@ -209,12 +187,10 @@ export function useDataLoop(enabled = true) {
       document.removeEventListener("visibilitychange", handleVisibility);
       const activeController = abortRef.current;
       activeController?.abort();
-      pendingRefreshRef.current = false;
-      if (refreshRef.current === fetchStream) refreshRef.current = null;
       if (abortRef.current === activeController) {
         abortRef.current = null;
         fetchingRef.current = false;
       }
     };
-  }, [enabled, ticker, tickerName, source, marketType, riskProfile, strategy, setTfData, authVersion]);
+  }, [enabled, ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
 }

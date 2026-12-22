@@ -431,12 +431,16 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                 logger.error(f"[Stream] {tf} failed: {e}")
             return (tf, None)
 
-        # allowed_tfs is already ordered with the selected timeframe first.
-        # Start all frames immediately so a slow main timeframe cannot block
-        # the 1m/5m rows from being analyzed and streamed.
-        tasks = [asyncio.create_task(process_tf(tf)) for tf in allowed_tfs]
+        # Keep the selected timeframe first, then stream the remaining rows
+        # as soon as each analysis completes.
+        main_tf = allowed_tfs[0]
+        rest_tfs = allowed_tfs[1:]
+        main_result = await process_tf(main_tf)
+        if main_result[1]:
+            yield main_result[1]
+
+        tasks = [asyncio.create_task(process_tf(tf)) for tf in rest_tfs]
         try:
-            # Deliver each timeframe as soon as its analysis completes.
             for future in asyncio.as_completed(tasks):
                 tf, result = await future
                 if result:
