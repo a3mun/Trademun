@@ -311,7 +311,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   // ═══ mount: باز کردن اتصال ═══
   useEffect(() => {
     mountedRef.current = true;
-    connect();
+    const initialConnectTimer = window.setTimeout(() => {
+      connectRef.current();
+    }, 0);
 
     const handleAuthChanged = () => {
       const nextToken = getToken();
@@ -334,6 +336,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("trademun-auth-changed", handleAuthChanged);
       window.removeEventListener("storage", handleStorage);
       mountedRef.current = false;
+      window.clearTimeout(initialConnectTimer);
       if (pingTimerRef.current) clearInterval(pingTimerRef.current);
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       if (wsRef.current) {
