@@ -1128,14 +1128,15 @@ export function TradingBotPanel() {
       if (!response.ok || !payload.settings || typeof payload.settings !== "object") throw new Error(errorText(payload.detail));
       const saved = payload.settings as MainTradingSettings;
       const legacyRiskProfile = Number(saved.max_leverage) >= 6 ? "high_leverage" : Number(saved.max_leverage) >= 4 ? "aggressive" : "conservative";
-      const storedTimeframes = Array.isArray(saved.timeframes) ? saved.timeframes : ["۱۵ دقیقه", "۱ ساعت"];
+      const storedTimeframes = Array.isArray(saved.timeframes) ? saved.timeframes : [];
       const normalizedTimeframes = Array.from(new Set(
         storedTimeframes.filter((value): value is string =>
           typeof value === "string" && MAIN_SUPPORTED_TIMEFRAMES.includes(value as typeof MAIN_SUPPORTED_TIMEFRAMES[number])
         )
       )).slice(0, 3);
       const safeTimeframes = normalizedTimeframes.length ? normalizedTimeframes : ["۱۵ دقیقه", "۱ ساعت"];
-      const legacyTimeframesNeedRepair = JSON.stringify(storedTimeframes) !== JSON.stringify(safeTimeframes);
+      const legacyTimeframesNeedRepair = !Array.isArray(saved.timeframes)
+        || JSON.stringify(storedTimeframes) !== JSON.stringify(safeTimeframes);
       const displaySettings: MainTradingSettings = {
         ...saved,
         allocation_usdt: saved.allocation_usdt ?? "1000",
