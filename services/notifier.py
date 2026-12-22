@@ -365,20 +365,6 @@ def _get_trap_status(signal: dict) -> str:
     return ""
 
 
-def _confidence_label(confidence: int, strategy: str) -> tuple[str, str]:
-    """Display the heuristic analysis score without implying a win probability."""
-    min_conf = _get_min_confidence_telegram(strategy)
-    if confidence >= 85:
-        return ("💎", "امتیاز تحلیلی بسیار بالا")
-    elif confidence >= 70:
-        return ("🔥", "امتیاز تحلیلی بالا")
-    elif confidence >= min_conf + 15:
-        return ("✅", "امتیاز تحلیلی متوسط")
-    elif confidence >= min_conf:
-        return ("⚠️", "امتیاز تحلیلی پایین")
-    return ("⚪", "امتیاز تحلیلی ناکافی")
-
-
 def _build_message(signal: dict, is_telegram: bool = True) -> str:
     """🔴 فاز ۱۶.۵ — فرمت نهایی (قیمت‌ها + خروج پله‌ای توی blockquote)"""
     direction = signal.get("direction", "neutral")
@@ -401,7 +387,6 @@ def _build_message(signal: dict, is_telegram: bool = True) -> str:
     )
 
     # امتیاز ترکیبی تحلیل؛ این مقدار احتمال موفقیت معامله نیست.
-    conf_icon, conf_fa = _confidence_label(confidence, strategy)
 
     # استراتژی
     strategy_icon, strategy_fa = _get_strategy_label(strategy)
