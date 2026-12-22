@@ -388,15 +388,15 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
         # 🔴 محدودیت ۳ پردازش همزمان (برای جلوگیری از فشار به صرافی)
         semaphore = asyncio.Semaphore(3)
 
-        async def process_tf(tf: str, is_priority: bool = False):
-            async with shared_semaphore:
-                async with semaphore:
-                    try:
-                        # 🔴 فاز ۱۶.۹ — بهینه‌سازی سرعت multi-stream
-                        # فقط برای تایم‌فریم اصلی (main_tf) دیتای سنگین (extras) محاسبه شود
-                        # تایم‌فریم‌های فرعی فقط دیتای پایه لازم دارند
+        async def process_tf(tf: str):
+            queued_at = asyncio.get_running_loop().time()
+            try:
+                async with shared_semaphore:
+                    shared_acquired_at = asyncio.get_running_loop().time()
+                    async with semaphore:
+                        analysis_started_at = asyncio.get_running_loop().time()
+                        # Only the selected timeframe computes heavy extras.
                         needs_extras = tf == req.timeframe
-
                         res = await run_in_threadpool(
                             analyze,
                             ticker=req.ticker,
@@ -407,31 +407,32 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                             strategy=req.strategy,
                             ticker_name=req.ticker_name,
                             include_extras=needs_extras,
-                            # Background timeframe refreshes must not create a
-                            # new signal-history row on every cache refresh.
-                            # SignalCard records the selected timeframe itself.
                             skip_record=True,
+                        )
+                        completed_at = asyncio.get_running_loop().time()
+                        logger.debug(
+                            "[StreamTiming] ticker=%s source=%s tf=%s "
+                            "shared_wait_ms=%.1f worker_wait_ms=%.1f analyze_ms=%.1f",
+                            req.ticker, req.source, tf,
+                            (shared_acquired_at - queued_at) * 1000,
+                            (analysis_started_at - shared_acquired_at) * 1000,
+                            (completed_at - analysis_started_at) * 1000,
                         )
                         if res:
                             return (
                                 tf,
                                 f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n",
                             )
-                    except Exception as e:
-                        logger.error(f"[Stream] {tf} failed: {e}")
-                return (tf, None)
+            except Exception as e:
+                logger.error(f"[Stream] {tf} failed: {e}")
+            return (tf, None)
 
-        # 🔴 مرحله ۱: تایم‌فریم اصلی رو فوراً بفرست (بدون معطلی)
-        main_tf = allowed_tfs[0]
-        rest_tfs = allowed_tfs[1:]
-
-        main_result = await process_tf(main_tf, is_priority=True)
-        if main_result[1]:
-            yield main_result[1]
-
-        # 🔴 مرحله ۲: بقیه رو موازی بفرست (هر کدوم زودتر آماده شد، زودتر بره)
-        tasks = [asyncio.create_task(process_tf(tf)) for tf in rest_tfs]
+        # allowed_tfs is already ordered with the selected timeframe first.
+        # Start all frames immediately so a slow main timeframe cannot block
+        # the 1m/5m rows from being analyzed and streamed.
+        tasks = [asyncio.create_task(process_tf(tf)) for tf in allowed_tfs]
         try:
+            # Deliver each timeframe as soon as its analysis completes.
             for future in asyncio.as_completed(tasks):
                 tf, result = await future
                 if result:
