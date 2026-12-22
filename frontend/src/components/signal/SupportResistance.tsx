@@ -18,15 +18,29 @@ export function SupportResistance() {
   const { data: signalData } = useSignalData();
   const { ticker, source, timeframe, marketType, riskProfile } = useAppStore();
   const [publicData, setPublicData] = useState<any>(null);
+  const [publicLoading, setPublicLoading] = useState(false);
   const data = signalData || publicData;
 
   useEffect(() => {
-    if (signalData || !ticker) return;
+    if (signalData || !ticker) {
+      setPublicData(null);
+      setPublicLoading(false);
+      return;
+    }
+
     let cancelled = false;
     setPublicData(null);
+    setPublicLoading(true);
     api.get("/analyze/public-levels", { params: { ticker, source, timeframe, market_type: marketType, risk_profile: riskProfile } })
-      .then((res) => { if (!cancelled) setPublicData(res.data); })
-      .catch(() => { if (!cancelled) setPublicData(null); });
+      .then((res) => {
+        if (!cancelled) setPublicData(res.data && typeof res.data === "object" ? res.data : null);
+      })
+      .catch(() => {
+        if (!cancelled) setPublicData(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPublicLoading(false);
+      });
     return () => { cancelled = true; };
   }, [signalData, ticker, source, timeframe, marketType, riskProfile]);
 
@@ -42,7 +56,7 @@ export function SupportResistance() {
 
         <CardContent className="flex min-h-0 flex-1 items-center justify-center px-3">
           <p className="text-center text-[10px] text-gray-500">
-            در حال دریافت...
+            {publicLoading ? "در حال دریافت..." : "سطوح معتبر حمایت و مقاومت در دسترس نیست"}
           </p>
         </CardContent>
       </Card>
