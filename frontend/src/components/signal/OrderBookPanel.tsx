@@ -62,7 +62,15 @@ export function OrderBookPanel() {
       .then((res) => {
         if (cancelled) return;
 
-        if (res.data?.ok && res.data?.imbalance != null) {
+        const imbalance = Number(res.data?.imbalance);
+        const spreadPct = Number(res.data?.spread_pct);
+        if (
+          res.data?.ok &&
+          Number.isFinite(imbalance) &&
+          imbalance >= 0 &&
+          Number.isFinite(spreadPct) &&
+          spreadPct >= 0
+        ) {
           setData((current) => {
             const currentAgeMs = current
               ? typeof current.updated_at === "number"
@@ -75,7 +83,7 @@ export function OrderBookPanel() {
               currentAgeMs >= -5_000 && currentAgeMs <= 30_000;
             return currentIsFresh
               ? current
-              : { ...res.data, ticker, source, receivedAt: Date.now() };
+              : { ...res.data, imbalance, spread_pct: spreadPct, ticker, source, receivedAt: Date.now() };
           });
         }
       })
@@ -103,7 +111,9 @@ export function OrderBookPanel() {
       typeof nextData.imbalance !== "number" ||
       typeof nextData.spread_pct !== "number" ||
       !Number.isFinite(nextData.imbalance) ||
-      !Number.isFinite(nextData.spread_pct)
+      !Number.isFinite(nextData.spread_pct) ||
+      nextData.imbalance < 0 ||
+      nextData.spread_pct < 0
     ) {
       return;
     }
