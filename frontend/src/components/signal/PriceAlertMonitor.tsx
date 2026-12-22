@@ -89,9 +89,16 @@ export function PriceAlertMonitor() {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(alerts));
     } catch {
-      setNotice("ذخیره هشدارهای قیمت در این مرورگر امکان‌پذیر نیست.");
+      window.dispatchEvent(new Event("trademun-price-alert-storage-error"));
     }
   }, [alerts, loaded, storageKey]);
+
+  useEffect(() => {
+    const handleStorageError = () =>
+      setNotice("ذخیره هشدارهای قیمت در این مرورگر امکان‌پذیر نیست.");
+    window.addEventListener("trademun-price-alert-storage-error", handleStorageError);
+    return () => window.removeEventListener("trademun-price-alert-storage-error", handleStorageError);
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
