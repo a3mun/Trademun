@@ -145,18 +145,19 @@ def test_main_preflight_rejects_exchange_payload_without_ok_status():
         build_main_account_preflight(**values)
 
 
-def test_main_preflight_accepts_half_step_and_matches_exact_delegation_row():
+@pytest.mark.parametrize("leverage", ["2.5", "5.5"])
+def test_main_preflight_accepts_half_step_and_matches_exact_delegation_row(leverage):
     values = inputs(
-        leverage="2.5",
-        market={**inputs()["market"], "max_leverage": "2.5"},
-        settings={**inputs()["settings"], "max_leverage": "2.5"},
+        leverage=leverage,
+        market={**inputs()["market"], "max_leverage": leverage},
+        settings={**inputs()["settings"], "max_leverage": float(leverage)},
         delegation_payload={
             "status": "ok",
-            "limits": {"buy": [{"leverage": "2.5", "limit": "150"}], "sell": []},
+            "limits": {"buy": [{"leverage": leverage, "limit": "150"}], "sell": []},
         },
     )
     result = build_main_account_preflight(**values)
-    assert result["requested_leverage"] == "2.5"
+    assert result["requested_leverage"] == leverage
     assert result["account_preflight_passed"] is True
 
 
