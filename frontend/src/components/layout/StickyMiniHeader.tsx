@@ -50,6 +50,8 @@ export function StickyMiniHeader() {
 
   useEffect(() => {
     if (quoteIsFresh && quote) {
+      // This state update records a validated external WebSocket snapshot.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLastKnownQuote((current) =>
         current?.key === quoteKey && current.price === quote.price
           ? current
