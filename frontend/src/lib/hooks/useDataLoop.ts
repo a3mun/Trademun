@@ -47,11 +47,9 @@ export function useDataLoop() {
     const fetchStream = async () => {
       // 🔒 بدون ورود، یا وقتی اشتراک تمام شده، درخواست نفرست
       if (!getToken() || isAccessBlocked()) return;
-      // اگر fetch قبلی باز است، لغو کن تا درخواست جدید پاس شود
-      if (fetchingRef.current) {
-        abortRef.current?.abort();
-      }
-      if (cancelled) return;
+      // یک چرخه‌ی دریافت باید کامل یا لغو شود؛ درخواست هم‌پوشان
+      // باعث رقابت در نوشتن کش و افزایش بی‌دلیل بار تحلیل می‌شود.
+      if (cancelled || fetchingRef.current) return;
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -132,9 +130,12 @@ export function useDataLoop() {
         }
       } finally {
         clearTimeout(timeoutId);
-        // 🔴 همیشه قفل را آزاد کن
-        fetchingRef.current = false;
-        if (abortRef.current === controller) abortRef.current = null;
+        // فقط همان درخواستی که مالک قفل است می‌تواند آن را آزاد کند.
+        // پاسخ دیررسِ درخواست لغوشده نباید قفل درخواست جدید را باز کند.
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          fetchingRef.current = false;
+        }
       }
     };
 
@@ -151,9 +152,12 @@ export function useDataLoop() {
       cancelled = true;
       clearInterval(timerId);
       document.removeEventListener("visibilitychange", handleVisibility);
-      abortRef.current?.abort();
-      abortRef.current = null;
-      fetchingRef.current = false;
+      const activeController = abortRef.current;
+      activeController?.abort();
+      if (abortRef.current === activeController) {
+        abortRef.current = null;
+        fetchingRef.current = false;
+      }
     };
   }, [ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
 }
