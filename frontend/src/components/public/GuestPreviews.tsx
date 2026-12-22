@@ -48,7 +48,7 @@ export function GuestSignalPreview({ isLoggedIn = false }: { isLoggedIn?: boolea
 
     const previous = previousPriceRef.current;
     previousPriceRef.current = { key: quoteKey, price: nextPrice };
-    if (previous?.key !== quoteKey || previous.price === nextPrice) return;
+    if (!previous || previous.key !== quoteKey || previous.price === nextPrice) return;
 
     setPriceFlash({ key: quoteKey, direction: nextPrice > previous.price ? "up" : "down" });
     const timeout = window.setTimeout(() => setPriceFlash(null), 400);
