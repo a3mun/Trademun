@@ -20,6 +20,12 @@ export function useDataLoop(enabled = true) {
   const tickerName = useAppStore((state) => state.tickerName);
   const source = useAppStore((state) => state.source);
   const timeframe = useAppStore((state) => state.timeframe);
+  // Selecting a table row must not tear down an in-flight multi-timeframe stream.
+  // The latest selection is picked up by the next scheduled refresh instead.
+  const timeframeRef = useRef(timeframe);
+  useEffect(() => {
+    timeframeRef.current = timeframe;
+  }, [timeframe]);
   const marketType = useAppStore((state) => state.marketType);
   const riskProfile = useAppStore((state) => state.riskProfile);
   const strategy = useAppStore((state) => state.strategy);
@@ -86,7 +92,7 @@ export function useDataLoop(enabled = true) {
           },
           signal: controller.signal,
           body: JSON.stringify({
-            ticker, source, timeframe,
+            ticker, source, timeframe: timeframeRef.current,
             market_type: marketType, risk_profile: riskProfile,
             strategy, ticker_name: tickerName,
           }),
@@ -192,5 +198,5 @@ export function useDataLoop(enabled = true) {
         fetchingRef.current = false;
       }
     };
-  }, [enabled, ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
+  }, [enabled, ticker, tickerName, source, marketType, riskProfile, strategy, setTfData, authVersion]);
 }
