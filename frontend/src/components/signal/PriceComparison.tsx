@@ -111,8 +111,12 @@ export function PriceComparison() {
 
           const rawPrice = res.data.price;
 
-          const isStale = res.data.is_stale === true;
+          const responseMatchesRequest =
+            res.data?.ticker === ticker &&
+            res.data?.source === s.value;
+          const isStale = res.data?.is_stale === true || !responseMatchesRequest;
           const price =
+            responseMatchesRequest &&
             !isStale &&
             typeof rawPrice === "number" &&
             Number.isFinite(rawPrice) &&
