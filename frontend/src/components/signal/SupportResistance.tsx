@@ -38,7 +38,13 @@ export function SupportResistance() {
     let cancelled = false;
     api.get("/analyze/public-levels", { params: { ticker, source, timeframe, market_type: marketType, risk_profile: riskProfile } })
       .then((res) => {
-        if (!cancelled) setPublicDataState({ key: requestKey, data: res.data && typeof res.data === "object" ? res.data as PublicLevelsData : null });
+        if (!cancelled) {
+          const matchesRequest = res.data?.ticker === ticker && res.data?.source === source;
+          setPublicDataState({
+            key: requestKey,
+            data: matchesRequest && typeof res.data === "object" ? res.data as PublicLevelsData : null,
+          });
+        }
       })
       .catch(() => {
         if (!cancelled) setPublicDataState({ key: requestKey, data: null });
