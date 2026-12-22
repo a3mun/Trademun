@@ -135,7 +135,7 @@ $env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:SCHEDULER_ENABLED = "false"
 
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
-$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
+$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & ".\.venv\Scripts\python.exe" -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
@@ -152,16 +152,18 @@ cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 $env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
-$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
+$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & ".\.venv\Scripts\python.exe" -m api.paper_worker
 ```
 
-- این Worker فید عمومی WebSocket نوبیتکس را در همان پردازش راه‌اندازی می‌کند و مدیر خروج مبتنی بر دفتر سفارش/عمق را هر ۲ ثانیه اجرا می‌کند؛ بنابراین حد ضرر و حد سود درون‌کندلی نیز بررسی می‌شوند.
+- این Worker یک پردازش مستقل است و باید در ترمینال سوم باز بماند؛ روشن بودن API به‌تنهایی به معنی فعال بودن مدیر حد ضرر نیست. فید عمومی WebSocket نوبیتکس در همین پردازش راه‌اندازی می‌شود و مدیر خروج مبتنی بر دفتر سفارش/عمق هر ۲ ثانیه اجرا می‌شود.
+- اگر راه‌اندازی فید WebSocket شکست بخورد یا Thread فعال نباشد، Worker با کد خروج ۳ متوقف می‌شود و Quote Exit را بدون داده زنده ثبت نمی‌کند.
 - مدیر کندل‌های بسته‌شده هر ۱ دقیقه اجرا می‌شود. ورود خودکار فقط در صورت روشن‌بودن جداگانه `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED`، هر ۵ دقیقه اجرا می‌شود.
 - `api.scheduler_worker` را هم‌زمان اجرا نکنید؛ در این آزمون فقط `api.paper_worker` مسئول Workerهای Paper و فید WebSocket آن است.
-- برای آزمون صرفاً خروج موقعیت‌های موجود، مقدار `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED` را در هر دو ترمینال API و Worker روی `false` بگذارید تا موقعیت جدیدی ساخته نشود؛ در این حالت مدیر موقعیت و Quote Exit فعال می‌مانند.
+- این دستورها برای آزمون صرفاً خروج موقعیت‌های موجود هستند؛ ورود خودکار در هر دو پردازش خاموش است و موقعیت جدیدی ساخته نمی‌شود. مدیر موقعیت و Quote Exit فعال می‌مانند.
+- فقط برای آزمون جداگانه ورود خودکار، پس از تکمیل آزمون خروج و با تأیید صریح، مقدار این متغیر را در هر دو پردازش روی `true` قرار دهید.
 - فقط اگر هدف جداگانه آزمون ورود خودکار است، این متغیر را در هر دو پردازش روی `true` قرار دهید و opt-in حساب را در رابط کاربری فعال کنید.
 - تا زمانی که هر دو flag در API و Worker روشن نباشند، UI اجازه فعال‌سازی ورود خودکار را نمی‌دهد.
 - ابتدا تنظیمات نماد/تایم‌فریم، ریسک و هزینه را ذخیره کنید؛ اتصال نوبیتکس باید فقط مجوز `READ` داشته باشد.
