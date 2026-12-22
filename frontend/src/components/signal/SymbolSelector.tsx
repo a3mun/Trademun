@@ -475,7 +475,11 @@ export function SymbolSelector() {
         <div className="p-1.5 sm:p-2">
           <div className="grid grid-cols-5 gap-1 sm:grid-cols-10 sm:gap-1.5">
             {currentList.map((item) => {
-              const isActive = ticker === item.ticker;
+              const isActive =
+                ticker === item.ticker &&
+                ((activeTab === "crypto" && source !== "forex" && source !== "tsetmc") ||
+                  (activeTab === "forex" && source === "forex") ||
+                  (activeTab === "iran_stocks" && source === "tsetmc"));
 
               return (
                 <button
