@@ -14,35 +14,40 @@ import { useSignalData } from "@/hooks/useSignalData";
 import { formatNumber } from "@/lib/display";
 import { TrendingUp } from "lucide-react";
 
+interface PublicLevelsData {
+  price?: number;
+  support?: number;
+  resistance?: number;
+  pivots?: Record<string, number>;
+  [key: string]: unknown;
+}
+
 export function SupportResistance() {
   const { data: signalData } = useSignalData();
   const { ticker, source, timeframe, marketType, riskProfile } = useAppStore();
-  const [publicData, setPublicData] = useState<any>(null);
+  const [publicDataState, setPublicDataState] = useState<{ key: string; data: PublicLevelsData | null } | null>(null);
   const [publicLoading, setPublicLoading] = useState(false);
+  const requestKey = [ticker, source, timeframe, marketType, riskProfile].join(":");
+  const publicData = publicDataState?.key === requestKey ? publicDataState.data : null;
   const data = signalData || publicData;
 
   useEffect(() => {
-    if (signalData || !ticker) {
-      setPublicData(null);
-      setPublicLoading(false);
-      return;
-    }
+    if (signalData || !ticker) return;
 
     let cancelled = false;
-    setPublicData(null);
     setPublicLoading(true);
     api.get("/analyze/public-levels", { params: { ticker, source, timeframe, market_type: marketType, risk_profile: riskProfile } })
       .then((res) => {
-        if (!cancelled) setPublicData(res.data && typeof res.data === "object" ? res.data : null);
+        if (!cancelled) setPublicDataState({ key: requestKey, data: res.data && typeof res.data === "object" ? res.data as PublicLevelsData : null });
       })
       .catch(() => {
-        if (!cancelled) setPublicData(null);
+        if (!cancelled) setPublicDataState({ key: requestKey, data: null });
       })
       .finally(() => {
         if (!cancelled) setPublicLoading(false);
       });
     return () => { cancelled = true; };
-  }, [signalData, ticker, source, timeframe, marketType, riskProfile]);
+  }, [signalData, ticker, source, timeframe, marketType, riskProfile, requestKey]);
 
   if (!data) {
     return (
