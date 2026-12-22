@@ -167,7 +167,6 @@ export function BacktestStats({ source: initSource = "", profile: initProfile = 
   }, [initSource, initProfile, initTime, initLimit]);
 
   const fetchAll = useCallback(async () => {
-    setLoading(true);
     try {
       setError("");
       const params = new URLSearchParams();
