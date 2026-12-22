@@ -230,9 +230,11 @@ export function Header() {
     now !== null &&
     new Date(subData.end_date).getTime() > now;
 
-  const subscriptionEndDate = hasActiveSubscription
-    ? new Date(subData.end_date)
+  const subscriptionEndDateValue = subData?.end_date;
+  const subscriptionEndDate = hasActiveSubscription && subscriptionEndDateValue
+    ? new Date(subscriptionEndDateValue)
     : null;
+  const botSubscriptionEndDate = botSubData?.end_date;
   const botSubscriptionActive = botSubData?.active === true;
   const botSubscriptionReserved = botSubData?.status === "reserved";
 
@@ -356,10 +358,10 @@ export function Header() {
                             <p className="mt-1 flex items-center gap-1 text-[9px] text-gray-500">
                               <Clock className="h-3 w-3" />
 
-                              اشتراک: {getPlanName(subData.plan)} تا{" "}
+                              اشتراک: {getPlanName(subData?.plan ?? "free")} تا{" "}
 
                               {new Intl.DateTimeFormat("fa-IR").format(
-                                subscriptionEndDate!
+                                subscriptionEndDate as Date
                               )}
                             </p>
                           ) : (
@@ -374,7 +376,7 @@ export function Header() {
                               {botSubData?.status === "unavailable"
                                 ? "وضعیت دسترسی ربات دریافت نشد"
                                 : botSubscriptionActive
-                                  ? `دسترسی نسخه دمو تا ${botSubData?.end_date ? new Intl.DateTimeFormat("fa-IR").format(new Date(botSubData.end_date)) : "نامشخص"} فعال است`
+                                  ? `دسترسی نسخه دمو تا ${botSubscriptionEndDate ? new Intl.DateTimeFormat("fa-IR").format(new Date(botSubscriptionEndDate)) : "نامشخص"} فعال است`
                                   : botSubscriptionReserved
                                     ? "تمدید دسترسی نسخه دمو رزرو شده است"
                                     : "دسترسی نسخه دمو فعال نیست"}
