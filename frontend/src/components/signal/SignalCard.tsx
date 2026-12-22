@@ -203,7 +203,7 @@ export function SignalCard() {
   const prevAskRef = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const lastGoldenKeyRef = useRef<string>("");
-  const lastKnownPriceRef = useRef<{ key: string; price: number } | null>(null);
+  const [lastKnownPriceState, setLastKnownPriceState] = useState<{ key: string; price: number } | null>(null);
 
   // ═══ fetch تحلیل ═══
   useEffect(() => {
@@ -396,10 +396,6 @@ export function SignalCard() {
   }, [ticker, source]);
 
   useEffect(() => {
-    lastKnownPriceRef.current = null;
-  }, [quoteKey]);
-
-  useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 10_000);
     return () => clearInterval(t);
   }, []);
@@ -461,8 +457,8 @@ export function SignalCard() {
   // Keep the last usable display value for this instrument, matching the stable
   // pre-freshness-gating behavior. It is display-only; livePrice remains freshness-gated.
   const lastKnownDisplayPrice =
-    lastKnownPriceRef.current?.key === quoteKey
-      ? lastKnownPriceRef.current.price
+    lastKnownPriceState?.key === quoteKey
+      ? lastKnownPriceState.price
       : 0;
   const displayPrice = livePrice > 0
     ? livePrice
@@ -479,7 +475,11 @@ export function SignalCard() {
 
   useEffect(() => {
     if (displayPrice > 0 && Number.isFinite(displayPrice)) {
-      lastKnownPriceRef.current = { key: quoteKey, price: displayPrice };
+      setLastKnownPriceState((previous) =>
+        previous?.key === quoteKey && previous.price === displayPrice
+          ? previous
+          : { key: quoteKey, price: displayPrice },
+      );
     }
   }, [displayPrice, quoteKey]);
 
