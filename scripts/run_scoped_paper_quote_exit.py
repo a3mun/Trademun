@@ -17,6 +17,11 @@ from urllib.parse import quote
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
+# Direct script execution sets sys.path[0] to scripts/, not the repository root.
+# Add the pinned project root before importing api/models/services modules.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 DATABASE_PATH = (ROOT / "data" / "trademun.db").resolve()
 EXPECTED_USER_ID = 1
 EXPECTED_SESSION_ID = 7
