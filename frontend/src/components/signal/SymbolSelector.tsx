@@ -170,6 +170,7 @@ export function SymbolSelector() {
         : "crypto";
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const allSymbolsRequestRef = useRef(0);
 
   const currentList =
     activeTab === "crypto"
@@ -185,15 +186,18 @@ export function SymbolSelector() {
     setAllOpen(true);
     setAllQuery("");
     if (allLoaded || allLoading) return;
+    const requestId = ++allSymbolsRequestRef.current;
+    const requestedTab = activeTab;
     setAllLoading(true);
     setAllError(false);
     try {
       const response =
-        activeTab === "crypto"
+        requestedTab === "crypto"
           ? await api.get("/symbols", { params: { source: "nobitex" } })
-          : activeTab === "forex"
+          : requestedTab === "forex"
             ? await api.get("/symbols/forex")
             : await api.get("/symbols/iran-stocks");
+      if (requestId !== allSymbolsRequestRef.current) return;
       const items = Array.isArray(response.data?.items) ? response.data.items : [];
       const unique = new Map<string, SymbolItem>();
       for (const item of items as SymbolItem[]) {
@@ -202,9 +206,9 @@ export function SymbolSelector() {
       setAllItems(Array.from(unique.values()));
       setAllLoaded(true);
     } catch {
-      setAllError(true);
+      if (requestId === allSymbolsRequestRef.current) setAllError(true);
     } finally {
-      setAllLoading(false);
+      if (requestId === allSymbolsRequestRef.current) setAllLoading(false);
     }
   };
 
@@ -303,6 +307,8 @@ export function SymbolSelector() {
   };
 
   const handleTabChange = (tab: TabType) => {
+    allSymbolsRequestRef.current += 1;
+    setAllLoading(false);
     setAllLoaded(false);
     setAllItems([]);
     setAllQuery("");
