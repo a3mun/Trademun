@@ -303,6 +303,42 @@ def test_worker_applies_closed_candle_to_open_paper_position(paper_worker_db):
     assert Decimal(exit_fill.fee) == Decimal("110") * Decimal("0.5") * Decimal("0.001")
 
 
+def test_worker_keeps_managing_open_positions_when_auto_entry_is_disabled_and_kill_switch_is_active(paper_worker_db):
+    import json
+
+    paper, position_id = _seed_open_position(paper_worker_db)
+    config = json.loads(paper.config_json)
+    config["paper_auto_entry_enabled"] = False
+    config["paper_kill_switch_active"] = True
+    paper.config_json = json.dumps(config)
+    paper_worker_db.add(paper)
+    paper_worker_db.commit()
+
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: _candle(),
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    state = json.loads(row.state_json)
+    exit_fill = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+            TradingBotPaperFill.reason == "take_profit",
+        )
+    ).one()
+
+    assert stats["processed"] == 1, stats
+    assert row.status == "open"
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.5")
+    assert Decimal(exit_fill.quantity) == Decimal("0.5")
+    assert config["paper_auto_entry_enabled"] is False
+    assert config["paper_kill_switch_active"] is True
+
+
 def test_worker_requires_explicit_execution_cost_profile(paper_worker_db):
     paper, _ = _seed_open_position(paper_worker_db)
     paper.config_json = "{}"
