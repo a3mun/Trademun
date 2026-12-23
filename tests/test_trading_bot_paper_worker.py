@@ -1396,3 +1396,51 @@ def test_quote_worker_triggers_and_retries_short_partial_stop_from_fresh_book_wi
     assert row.status == "closed"
     assert Decimal(state["remaining_quantity"]) == Decimal("0")
     assert not errors
+
+
+
+def test_quote_worker_logs_blocked_stop_without_trade_price(
+    paper_worker_db, monkeypatch,
+):
+    import json
+
+    _, position_id = _seed_open_position(paper_worker_db)
+    now = datetime(2026, 12, 21, 10, 0, 5, tzinfo=timezone.utc)
+    payload = _quote_payload(
+        bids=[{"price": "89", "quantity": "0.00000000001"}],
+        asks=[{"price": "90", "quantity": "2"}],
+        trade_price=None,
+        book_at=now - timedelta(milliseconds=200),
+        trade_at=None,
+    )
+    payload.pop("price", None)
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    state = json.loads(row.state_json)
+    blocked_events = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.position_id == position_id,
+            TradingBotPaperEvent.event_type == "quote_exit_blocked",
+        )
+    ).all()
+    worker_errors = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.position_id == position_id,
+            TradingBotPaperEvent.event_type == "worker_error",
+        )
+    ).all()
+
+    assert stats["stale_trades"] == 1
+    assert stats["blocked_depth"] == 1
+    assert stats["stop_latches"] == 1
+    assert stats["errors"] == 0
+    assert row.status == "open"
+    assert state["stop_triggered"] is True
+    assert len(blocked_events) == 1
+    assert json.loads(blocked_events[0].payload_json)["last_trade_price"] is None
+    assert not worker_errors
