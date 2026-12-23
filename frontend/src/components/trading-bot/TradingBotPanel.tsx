@@ -1085,7 +1085,7 @@ export function TradingBotPanel() {
     { key: "risk", label: "تنظیمات ریسک", ready: paperRiskSettingsPersisted && !!paperRiskSettings && !paperRiskDraftDirty },
     { key: "costs", label: "فرض هزینه‌ها", ready: paperExecutionCostsSaved },
     { key: "kill", label: "کلید توقف", ready: !!paperDailyRisk && paperDailyRisk.paper_kill_switch_active !== true },
-    { key: "workers", label: "سرویس‌های سرور", ready: paperDailyRisk?.paper_position_worker_enabled === true && paperDailyRisk?.paper_auto_entry_worker_enabled === true },
+    { key: "workers", label: "مدیریت معاملات باز", ready: paperDailyRisk?.paper_position_worker_enabled === true },
   ];
 
   const token = getToken();
@@ -1497,7 +1497,7 @@ export function TradingBotPanel() {
           risk: "تنظیمات ریسک را ذخیره کن",
           costs: "فرض کارمزد و لغزش را ذخیره کن",
           kill: paperDailyRisk ? "کلید توقف ورودهای جدید را خاموش کن" : "وضعیت حساب را تازه‌سازی کن",
-          workers: "سرویس‌های ورود خودکار و مدیریت موقعیت باید توسط مدیر سرور فعال باشند",
+          workers: "سرویس مدیریت معاملات باز باید توسط مدیر سرور فعال باشد",
         };
         setError(`ورود خودکار هنوز آماده نیست: ${missing.map((key) => guidance[key]).join("؛ ")}.`);
         return;
@@ -1515,7 +1515,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       await loadPaperDailyRisk();
       setNotice(active
-        ? "تنظیم ورود خودکار دمو ذخیره شد؛ ثبت خودکار فقط در صورت فعال‌بودن هر دو مدیریت معاملات باز و ورود خودکار در سرور انجام می‌شود. در غیر این صورت هیچ موقعیت خودکاری ثبت نخواهد شد؛ سفارش واقعی نیز ارسال نمی‌شود."
+        ? "تنظیم ورود خودکار دمو ذخیره شد؛ ثبت خودکار با فعال‌بودن مدیریت معاملات باز در سرور و رعایت شروط ریسک انجام می‌شود؛ سفارش واقعی نیز ارسال نمی‌شود."
         : "ورود خودکار دمو غیرفعال شد؛ مدیریت موقعیت‌های باز ادامه دارد.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تغییر وضعیت ورود خودکار انجام نشد.");
@@ -2689,7 +2689,7 @@ export function TradingBotPanel() {
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">حساب دمو</p><p className={`mt-1 text-xs font-bold ${paperSession?.status === "active" ? "text-emerald-300" : "text-amber-200"}`}>{!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف"}</p></div>
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
                   <div title="این گزینه نشان می‌دهد مدیریت معاملات باز در تنظیمات سرور روشن است؛ به‌تنهایی سلامت لحظه‌ای سرور را تأیید نمی‌کند." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">مدیریت خودکار معاملات باز</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_position_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
-                  <div title="این گزینه نشان می‌دهد ورود خودکار در تنظیمات سرور روشن است؛ به‌تنهایی سلامت لحظه‌ای سرور را تأیید نمی‌کند." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">ورود خودکار به معاملات</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "در تنظیمات سرور فعال" : "در تنظیمات سرور خاموش") : "نامشخص"}</p></div>
+                  <div title="چرخه ورود خودکار همراه Worker زمان‌بندی شده است؛ این وضعیت سلامت لحظه‌ای سرویس را تأیید نمی‌کند." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">ورود خودکار به معاملات</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_enabled ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? (paperDailyRisk.paper_auto_entry_worker_enabled ? "همراه Worker زمان‌بندی شده" : "زمان‌بندی نشده") : "نامشخص"}</p></div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
                   <div className="min-w-0"><p className="text-xs font-bold text-white">{paperDailyRisk?.paper_kill_switch_active ? "ورودهای جدید متوقف‌اند" : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است" : "ربات در حالت تأیید دستی است"}</p><p className="mt-1 text-[10px] leading-5 text-slate-400">توقف امن فقط ورودهای تازه را مسدود می‌کند؛ مدیریت حد ضرر و خروج موقعیت‌های باز ادامه دارد.</p></div>

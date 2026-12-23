@@ -1,6 +1,21 @@
 import pytest
+from sqlalchemy import create_engine
 
 from api.paper_worker import worker_enabled, main
+
+
+def _patch_worker_runtime(monkeypatch, worker):
+    class FakeEngine:
+        def __init__(self):
+            self.disposed = False
+
+        def dispose(self):
+            self.disposed = True
+
+    engine = FakeEngine()
+    monkeypatch.setattr(worker, "get_worker_engine", lambda: engine)
+    monkeypatch.setattr(worker, "validate_worker_database", lambda *_args, **_kwargs: None)
+    return engine
 
 
 @pytest.mark.parametrize("value", ["1", "true", "YES", "on", " True "])
@@ -17,27 +32,40 @@ def test_paper_worker_is_disabled_by_default(value, monkeypatch):
         assert worker_enabled(value) is False
 
 
-def test_paper_worker_main_exits_before_database_init_when_disabled(monkeypatch):
+def test_paper_worker_main_exits_before_database_preflight_when_disabled(monkeypatch):
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false")
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 2
+
 
 def test_auto_entry_worker_requires_position_manager(monkeypatch):
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false")
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 2
 
 
-def test_standalone_worker_registers_both_opt_in_jobs(monkeypatch):
-    import api.database as database
+def test_standalone_worker_always_registers_auto_entry_cycle(monkeypatch):
     import api.paper_worker as worker
+    from core import nobitex_ws
 
+    engine = _patch_worker_runtime(monkeypatch, worker)
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
-    monkeypatch.setattr(database, "init_db", lambda: None)
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", "true")
+    ws_started = []
+
+    class FakeWsThread:
+        def is_alive(self):
+            return True
+
+    def start_ws():
+        ws_started.append(True)
+        return FakeWsThread()
+
+    monkeypatch.setattr(nobitex_ws, "start_nobitex_ws_background_thread", start_ws)
     captured = {}
 
     class FakeScheduler:
@@ -51,11 +79,164 @@ def test_standalone_worker_registers_both_opt_in_jobs(monkeypatch):
         def start(self):
             captured["started"] = True
 
+        def shutdown(self, wait=False):
+            captured["shutdown"] = True
+
     monkeypatch.setattr(worker, "BlockingScheduler", FakeScheduler)
     main()
     assert captured["timezone"] == "UTC"
     assert captured["started"] is True
+    assert captured["shutdown"] is True
+    assert ws_started == [True]
+    assert captured["jobs"] == [
+        "trading_bot_paper_position_manager",
+        "trading_bot_paper_quote_exit_manager",
+        "trading_bot_paper_auto_entry",
+    ]
+    assert engine.disposed is True
+
+
+def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monkeypatch):
+    import api.paper_worker as worker
+    from core import nobitex_ws
+
+    engine = _patch_worker_runtime(monkeypatch, worker)
+    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", "true")
+    monkeypatch.setattr(
+        nobitex_ws,
+        "start_nobitex_ws_background_thread",
+        lambda: (_ for _ in ()).throw(RuntimeError("feed startup failed")),
+    )
+
+    captured = {}
+
+    class FakeScheduler:
+        def __init__(self, **kwargs):
+            self.jobs = []
+            captured["jobs"] = self.jobs
+            captured["timezone"] = kwargs.get("timezone")
+
+        def add_job(self, func, trigger, **kwargs):
+            self.jobs.append(kwargs["id"])
+
+        def start(self):
+            captured["started"] = True
+
+        def shutdown(self, wait=False):
+            captured["shutdown"] = True
+
+    monkeypatch.setattr(worker, "BlockingScheduler", FakeScheduler)
+    main()
+
+    assert captured["timezone"] == "UTC"
+    assert captured["started"] is True
+    assert captured["shutdown"] is True
     assert captured["jobs"] == [
         "trading_bot_paper_position_manager",
         "trading_bot_paper_auto_entry",
     ]
+    assert engine.disposed is True
+
+
+
+def test_paper_worker_refuses_unrestricted_sessions_by_default(monkeypatch):
+    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.delenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", raising=False)
+    monkeypatch.delenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 7
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("7", {7}),
+        ("7,8", {7, 8}),
+        (" 7 , 8 ", {7, 8}),
+    ],
+)
+def test_configured_paper_worker_session_scope(monkeypatch, raw, expected):
+    from api.paper_worker import configured_session_ids
+
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", raw)
+    assert configured_session_ids() == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["", "7,", ",7", "0", "-7", "7,7", "all", "7.0"],
+)
+def test_configured_paper_worker_rejects_invalid_session_scope(monkeypatch, raw):
+    from api.paper_worker import configured_session_ids
+
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", raw)
+    with pytest.raises(ValueError):
+        configured_session_ids()
+
+
+def test_configured_paper_worker_session_scope_is_unrestricted_only_when_unset(monkeypatch):
+    from api.paper_worker import configured_session_ids
+
+    monkeypatch.delenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", raising=False)
+    assert configured_session_ids() is None
+
+
+def test_paper_worker_allows_auto_entry_with_explicit_session_scope(monkeypatch):
+    import api.paper_worker as worker
+    from core import nobitex_ws
+
+    engine = _patch_worker_runtime(monkeypatch, worker)
+    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", "7")
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", "false")
+
+    class FakeWsThread:
+        def is_alive(self):
+            return True
+
+    monkeypatch.setattr(
+        nobitex_ws, "start_nobitex_ws_background_thread", lambda: FakeWsThread()
+    )
+    captured = {"jobs": []}
+
+    class FakeScheduler:
+        def __init__(self, **kwargs):
+            pass
+
+        def add_job(self, func, trigger, **kwargs):
+            captured["jobs"].append(kwargs["id"])
+
+        def start(self):
+            captured["started"] = True
+
+        def shutdown(self, wait=False):
+            captured["shutdown"] = True
+
+    monkeypatch.setattr(worker, "BlockingScheduler", FakeScheduler)
+    main()
+
+    assert captured["started"] is True
+    assert captured["shutdown"] is True
+    assert captured["jobs"] == [
+        "trading_bot_paper_position_manager",
+        "trading_bot_paper_quote_exit_manager",
+        "trading_bot_paper_auto_entry",
+    ]
+    assert worker.configured_session_ids() == {7}
+    assert engine.disposed is True
+
+
+def test_worker_database_preflight_fails_closed_when_paper_schema_is_missing():
+    from api.paper_worker import WorkerDatabaseError, validate_worker_database
+
+    engine = create_engine("sqlite:///:memory:")
+    try:
+        with pytest.raises(WorkerDatabaseError, match="schema_missing_tables"):
+            validate_worker_database(engine)
+    finally:
+        engine.dispose()

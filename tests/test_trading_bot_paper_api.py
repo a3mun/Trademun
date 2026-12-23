@@ -740,7 +740,7 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     # Explicitly isolate worker gates from developer/CI .env configuration.
     import api.routers.trading_bot as trading_bot
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", False)
-    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", False)
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
 
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
@@ -789,7 +789,6 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     assert worker_blocked.json()["detail"] == "paper_position_worker_not_enabled"
 
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", True)
-    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", True)
     # Paper-only entries use public market data; a private wallet credential is not required.
     row = db.exec(select(TradingBotPaperSession).where(TradingBotPaperSession.id == paper.id)).first()
     config = json.loads(row.config_json)

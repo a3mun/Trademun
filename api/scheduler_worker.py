@@ -565,7 +565,7 @@ def main():
     # Paper workers are available by default; actual entries still require explicit per-user opt-in.
     # No live order API exists in this worker.
     paper_auto_entry_worker_enabled = os.getenv(
-        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true"
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false"
     ).strip().lower() in {"1", "true", "yes", "on"}
     paper_position_worker_requested = os.getenv(
         "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
@@ -600,10 +600,14 @@ def main():
     if paper_worker_enabled:
         # Scheduler is a separate process from FastAPI and has an independent
         # in-memory quote cache. Start its own public Nobitex feed here.
+        quote_feed_started = False
         try:
             from core.nobitex_ws import start_nobitex_ws_background_thread
 
-            start_nobitex_ws_background_thread()
+            ws_thread = start_nobitex_ws_background_thread()
+            if ws_thread is None or not ws_thread.is_alive():
+                raise RuntimeError("Nobitex WebSocket background thread is not alive")
+            quote_feed_started = True
         except Exception as exc:
             logger.error(
                 "[NobitexWS] scheduler feed startup failed: %s",
@@ -618,14 +622,19 @@ def main():
             coalesce=True,
             misfire_grace_time=30,
         )
-        scheduler.add_job(
-            run_paper_quote_exit_management,
-            IntervalTrigger(seconds=2),
-            id="trading_bot_paper_quote_exit_manager",
-            max_instances=1,
-            coalesce=True,
-            misfire_grace_time=5,
-        )
+        if quote_feed_started:
+            scheduler.add_job(
+                run_paper_quote_exit_management,
+                IntervalTrigger(seconds=2),
+                id="trading_bot_paper_quote_exit_manager",
+                max_instances=1,
+                coalesce=True,
+                misfire_grace_time=5,
+            )
+        else:
+            logger.error(
+                "[PaperQuoteWorker] quote exit manager not scheduled because Nobitex feed is unavailable"
+            )
         logger.warning(
             "[PaperWorker] ENABLED: managing existing paper positions only; "
             "new entries and live orders remain disabled"

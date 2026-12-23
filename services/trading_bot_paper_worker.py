@@ -116,13 +116,19 @@ _audit_persistence_error_last_logged_at: dict[int, float] = {}
 _quote_worker_session_cursor = 0
 
 
-def _select_quote_worker_sessions(db: Session, *, max_sessions: int) -> list[TradingBotPaperSession]:
-    """Select a bounded round-robin batch without writing session heartbeats every 2 seconds."""
+def _select_quote_worker_sessions(
+    db: Session, *, max_sessions: int, session_ids: set[int] | None = None
+) -> list[TradingBotPaperSession]:
+    """Select a bounded round-robin batch, optionally restricted to explicit sessions."""
     global _quote_worker_session_cursor
     base_query = select(TradingBotPaperSession).where(
         TradingBotPaperSession.status == "active",
         TradingBotPaperSession.provider == "nobitex",
     )
+    if session_ids is not None:
+        if not session_ids or any(not isinstance(value, int) or value <= 0 for value in session_ids):
+            raise PaperWorkerError("invalid_worker_session_scope")
+        base_query = base_query.where(TradingBotPaperSession.id.in_(sorted(session_ids)))
     cursor = _quote_worker_session_cursor
     selected = db.exec(
         base_query.where(TradingBotPaperSession.id > cursor)
@@ -286,6 +292,7 @@ def process_nobitex_quote_exits(
     max_positions_per_session: int = 10,
     max_book_age_seconds: float = 5.0,
     max_trade_age_seconds: float = 5.0,
+    session_ids: set[int] | None = None,
 ) -> dict[str, int]:
     """Apply only observed Nobitex quote/depth exits to existing paper positions.
 
@@ -318,7 +325,9 @@ def process_nobitex_quote_exits(
     }
     # A 2-second quote cycle must not update session.updated_at on every pass.
     # Use an in-process cursor to rotate through all active sessions without DB write amplification.
-    sessions = _select_quote_worker_sessions(db, max_sessions=max_sessions)
+    sessions = _select_quote_worker_sessions(
+        db, max_sessions=max_sessions, session_ids=session_ids
+    )
 
     # The subscription universe must cover every active open position, not
     # only this cycle's round-robin session batch. Otherwise each 2-second
@@ -333,6 +342,10 @@ def process_nobitex_quote_exits(
             TradingBotPaperSession.status == "active",
             TradingBotPaperSession.provider == "nobitex",
             TradingBotPaperPosition.status == "open",
+            *(
+                [TradingBotPaperSession.id.in_(sorted(session_ids))]
+                if session_ids is not None else []
+            ),
         )
         .distinct()
         .order_by(TradingBotPaperPosition.symbol.asc())
@@ -592,7 +605,7 @@ def process_nobitex_quote_exits(
                         ),
                         payload={
                             "symbol": row.symbol, "side": restored.side,
-                            "last_trade_price": str(raw["price"]),
+                            "last_trade_price": str(raw["price"]) if raw.get("price") is not None else None,
                             "best_bid": str(snapshot.best_bid),
                             "best_ask": str(snapshot.best_ask),
                             "stop_loss": str(restored.stop_loss),
@@ -639,7 +652,7 @@ def process_nobitex_quote_exits(
                                 and 0 <= decision.target_index < len(restored.take_profits)
                                 else None
                             ),
-                            "last_trade_price": str(raw["price"]),
+                            "last_trade_price": str(raw["price"]) if raw.get("price") is not None else None,
                             "best_bid": str(snapshot.best_bid),
                             "best_ask": str(snapshot.best_ask),
                             "requested_quantity": (
@@ -792,6 +805,7 @@ def process_open_paper_positions(
     now: datetime | None = None,
     max_sessions: int = 50,
     max_positions_per_session: int = 100,
+    session_ids: set[int] | None = None,
 ) -> dict[str, int]:
     """Process at most bounded active sessions/positions using closed candles only."""
     current = now or datetime.now(timezone.utc)
@@ -809,12 +823,16 @@ def process_open_paper_positions(
              "skip_no_new_closed_candles": 0,
              "daily_baselines_ready": 0, "daily_baseline_errors": 0, "errors": 0,
              "ambiguous_intrabar": 0}
+    session_query = select(TradingBotPaperSession).where(
+        TradingBotPaperSession.status == "active",
+        TradingBotPaperSession.provider == "nobitex",
+    )
+    if session_ids is not None:
+        if not session_ids or any(not isinstance(value, int) or value <= 0 for value in session_ids):
+            raise PaperWorkerError("invalid_worker_session_scope")
+        session_query = session_query.where(TradingBotPaperSession.id.in_(sorted(session_ids)))
     sessions = db.exec(
-        select(TradingBotPaperSession)
-        .where(TradingBotPaperSession.status == "active",
-               TradingBotPaperSession.provider == "nobitex")
-        .order_by(TradingBotPaperSession.updated_at.asc())
-        .limit(max_sessions)
+        session_query.order_by(TradingBotPaperSession.updated_at.asc()).limit(max_sessions)
     ).all()
 
     for paper_session in sessions:

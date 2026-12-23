@@ -159,6 +159,36 @@ def test_confirmed_paper_entry_rejects_stale_closed_candle(entry_db, monkeypatch
         )
 
 
+def test_confirmed_paper_entry_targets_the_requested_active_session(entry_db, monkeypatch):
+    _mock_dependencies(monkeypatch)
+    first = create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    first.status = "paused"
+    entry_db.add(first)
+    entry_db.commit()
+    target = create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+
+    result = create_confirmed_paper_entry(
+        entry_db,
+        user_id=911,
+        session_id=target.id,
+        market_symbol="BTCUSDT",
+        timeframe="۱۵ دقیقه",
+        leverage=2,
+        idempotency_key="requested-session-entry-001",
+        now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+    )
+
+    assert result["created"] is True
+    positions = entry_db.exec(select(TradingBotPaperPosition)).all()
+    assert len(positions) == 1
+    assert positions[0].session_id == target.id
+    assert positions[0].session_id != first.id
+
+
 def test_confirmed_paper_entry_revalidates_and_persists_position(entry_db, monkeypatch):
     _mock_dependencies(monkeypatch)
     import services.trading_bot_paper_entry as entry

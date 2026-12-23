@@ -303,6 +303,42 @@ def test_worker_applies_closed_candle_to_open_paper_position(paper_worker_db):
     assert Decimal(exit_fill.fee) == Decimal("110") * Decimal("0.5") * Decimal("0.001")
 
 
+def test_worker_keeps_managing_open_positions_when_auto_entry_is_disabled_and_kill_switch_is_active(paper_worker_db):
+    import json
+
+    paper, position_id = _seed_open_position(paper_worker_db)
+    config = json.loads(paper.config_json)
+    config["paper_auto_entry_enabled"] = False
+    config["paper_kill_switch_active"] = True
+    paper.config_json = json.dumps(config)
+    paper_worker_db.add(paper)
+    paper_worker_db.commit()
+
+    stats = process_open_paper_positions(
+        paper_worker_db,
+        candle_loader=lambda *args, **kwargs: _candle(),
+        now=datetime(2026, 12, 11, 10, 11, tzinfo=timezone.utc),
+    )
+
+    row = paper_worker_db.exec(
+        select(TradingBotPaperPosition).where(TradingBotPaperPosition.id == position_id)
+    ).one()
+    state = json.loads(row.state_json)
+    exit_fill = paper_worker_db.exec(
+        select(TradingBotPaperFill).where(
+            TradingBotPaperFill.position_id == position_id,
+            TradingBotPaperFill.reason == "take_profit",
+        )
+    ).one()
+
+    assert stats["processed"] == 1, stats
+    assert row.status == "open"
+    assert Decimal(state["remaining_quantity"]) == Decimal("0.5")
+    assert Decimal(exit_fill.quantity) == Decimal("0.5")
+    assert config["paper_auto_entry_enabled"] is False
+    assert config["paper_kill_switch_active"] is True
+
+
 def test_worker_requires_explicit_execution_cost_profile(paper_worker_db):
     paper, _ = _seed_open_position(paper_worker_db)
     paper.config_json = "{}"
@@ -1396,3 +1432,53 @@ def test_quote_worker_triggers_and_retries_short_partial_stop_from_fresh_book_wi
     assert row.status == "closed"
     assert Decimal(state["remaining_quantity"]) == Decimal("0")
     assert not errors
+
+
+
+def test_quote_worker_logs_blocked_stop_without_trade_price(
+    paper_worker_db, monkeypatch,
+):
+    import json
+
+    _, position_id = _seed_open_position(paper_worker_db)
+    now = datetime(2026, 12, 21, 10, 0, 5, tzinfo=timezone.utc)
+    payload = _quote_payload(
+        bids=[{"price": "89", "quantity": "0.00000000001"}],
+        asks=[{"price": "90", "quantity": "2"}],
+        trade_price=None,
+        book_at=now - timedelta(milliseconds=200),
+        trade_at=None,
+    )
+    payload.pop("price", None)
+    monkeypatch.setattr(
+        "core.nobitex_ws.get_nobitex_execution_snapshot",
+        lambda ticker, **kwargs: payload,
+    )
+
+    stats = process_nobitex_quote_exits(paper_worker_db, now=now)
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    state = json.loads(row.state_json)
+    blocked_events = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.position_id == position_id,
+            TradingBotPaperEvent.event_type == "quote_exit_blocked",
+        )
+    ).all()
+    worker_errors = paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.position_id == position_id,
+            TradingBotPaperEvent.event_type == "worker_error",
+        )
+    ).all()
+
+    assert stats["stale_trades"] == 1
+    assert stats["blocked_depth"] == 1
+    assert stats["stop_latches"] == 1
+    assert stats["errors"] == 0
+    assert row.status == "open"
+    assert state["stop_triggered"] is True
+    assert len(blocked_events) == 1
+    blocked_payload = json.loads(blocked_events[0].payload_json)
+    assert blocked_payload["reason"] == "stop_triggered_but_no_executable_depth"
+    assert "last_trade_price" not in blocked_payload
+    assert not worker_errors

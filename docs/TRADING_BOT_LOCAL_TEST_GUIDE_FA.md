@@ -1,6 +1,6 @@
 # راهنمای آزمون محلی ربات نوبیتکس — حساب دمو
 
-این راهنما برای شاخه توسعه فعلی `feature/trading-bot-nobitex-v1` است. پیش از اجرا، SHA شاخه را از GitHub با نسخه محلی تطبیق دهید. تمام آزمون‌ها باید فقط از دیتابیس مستقل `data/trading_bot_local_qa.db` استفاده کنند؛ دیتابیس اصلی `data/trademun.db` و Production نباید تغییر کنند. این راهنما فقط برای آزمون محلی است و دستورهای آن را روی سرور اجرا نکنید.
+این راهنما بر پایه کامیت امن `6944f0792859ef1c2d023312e72cfe882b7a9d07` و اصلاح مستقل مدیر خروج Quote در شاخه `fix/paper-quote-exit-local-worker` تهیه شده است. تغییرات شاخه‌های دیگر مبنای این راهنما نیستند. تمام آزمون‌ها باید فقط از دیتابیس مستقل `data/trading_bot_local_qa.db` استفاده کنند؛ دیتابیس اصلی `data/trademun.db` و Production نباید تغییر کنند. این راهنما فقط برای آزمون محلی است و دستورهای آن را روی سرور اجرا نکنید.
 
 ## ۱. کنترل شاخه و وضعیت مخزن
 
@@ -9,9 +9,8 @@
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 git status --short --branch
-git fetch origin
-git pull --ff-only origin feature/trading-bot-nobitex-v1
-git rev-parse --short HEAD
+git rev-parse HEAD
+git show -s --oneline HEAD
 ```
 
 اگر تغییر محلی مشاهده شد، پیش از هر اقدامی آن را بررسی و حفظ کنید؛ از `reset --hard` یا پاک‌کردن فایل‌ها استفاده نکنید. این گردش‌کار به Worktree یا پوشه Preview جداگانه نیاز ندارد.
@@ -24,7 +23,7 @@ git rev-parse --short HEAD
 - فایل `.env` پوشه اصلی را کپی، چاپ یا ارسال نکنید. کلید رمزنگاری محلی موجود برای خواندن credential ذخیره‌شده لازم است.
 - متغیر `DATABASE_URL` را در **هر ترمینال API** صریحاً روی دیتابیس آزمون تنظیم کنید؛ متغیر محیطی بر مقدار احتمالی فایل `.env` اولویت دارد.
 - هرگز API Key، Secret، JWT secret یا `TRADING_BOT_ENCRYPTION_KEY` را در Git، چت یا لاگ قابل اشتراک قرار ندهید.
-- اعلان‌ها، Scheduler و هر دو Paper Worker باید خاموش بمانند.
+- اعلان‌ها، Scheduler عمومی و ورود خودکار خاموش می‌مانند. راه‌انداز محلی فقط مدیر موقعیت Paper را در پردازش مستقل خودش اجرا می‌کند.
 - فقط مجوز READ نوبیتکس مجاز است. این آزمون فقط‌خواندنی است و هیچ سفارش یا تغییری در موجودی واقعی انجام نمی‌دهد.
 
 پیش از شروع، وجود دیتابیس آزمون را کنترل کنید:
@@ -38,22 +37,24 @@ Test-Path "$repo\data\trading_bot_local_qa.db"
 Get-Item "$repo\data\trading_bot_local_qa.db" | Select-Object FullName, Length
 ```
 
-## ۳. اجرای API — ترمینال اول
+## ۳. اجرای API و مدیر موقعیت Paper — ترمینال اول
+
+API به‌تنهایی موقعیت‌های دمو را مدیریت نمی‌کند. برای جلوگیری از تکرار همین خطا، API و مدیر Paper را با یک فرمان و در دو پردازش مستقلِ تحت نظارت اجرا کنید:
 
 ```powershell
 cd "C:\Users\asemu\Desktop\TradeYar Asemun"
-
-$python = ".\.venv\Scripts\python.exe"
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
-$env:SCHEDULER_ENABLED = "false"
-$env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
-$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
-$env:DISABLE_NOTIFICATIONS = "true"
-
-& $python -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
+& ".\.venv\Scripts\python.exe" scripts/run_local_paper_stack.py
 ```
 
-این متغیرها فقط برای همین پردازش PowerShell هستند. پنجره API را باز نگه دارید. هیچ Worker جداگانه‌ای اجرا نکنید.
+راه‌انداز:
+- هر دو پردازش را با دقیقاً یک `DATABASE_URL` اجرا می‌کند؛ پیش‌فرض فقط `data/trading_bot_local_qa.db` است.
+- دیتابیس اصلی `data/trademun.db` و هر دیتابیس غیر SQLite را رد می‌کند.
+- ابتدا سلامت API را از مسیر `/health` تأیید می‌کند و بعد مدیر Paper را بالا می‌آورد.
+- مدیر کندل هر یک دقیقه و مدیر Quote/حدضرر هر دو ثانیه را اجرا می‌کند؛ اگر یکی از پردازش‌ها خارج شود، دیگری را نیز متوقف می‌کند.
+- ورود خودکار، اسکن پس‌زمینه، Scheduler عمومی و اعلان‌ها را خاموش نگه می‌دارد.
+- با `Ctrl+C` هر دو پردازش را متوقف می‌کند.
+
+پنجره را باز نگه دارید. از اجرای هم‌زمان `api.paper_worker` یا `api.scheduler_worker` در ترمینال دیگر خودداری کنید؛ این کار چرخه‌های تکراری ایجاد می‌کند.
 
 ## ۴. اجرای Frontend — ترمینال دوم
 
@@ -72,7 +73,7 @@ npm run dev -- --port 3000
 3. ابتدا اسکن فرصت‌ها را اجرا و خروجی تشخیصی نمادها و تایم‌فریم‌ها را بررسی کنید.
 4. پیش از ثبت هر موقعیت Paper، محاسبه حجم، مارجین، کارمزد فرضی، لغزش و محدودیت‌های ریسک را بررسی کنید.
 5. ورود دستی Paper فقط در دفتر آزمایشی ثبت می‌شود. هیچ سفارش واقعی نباید ارسال شود.
-6. ورود خودکار و مدیریت خودکار موقعیت‌ها در این مرحله غیرفعال می‌مانند. فعال‌سازی آن‌ها نیازمند بازبینی مستقل و مجوز صریح است.
+6. مدیر موقعیت موجود توسط راه‌انداز محلی فعال است؛ ورود خودکار عمداً خاموش می‌ماند و این راه‌انداز آن را فعال نمی‌کند.
 7. تنظیمات ریسک ذخیره‌شده حساب را بدون تصمیم آگاهانه تغییر ندهید.
 
 ## ۶. اجرای تست‌ها
@@ -136,7 +137,7 @@ $env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 $env:SCHEDULER_ENABLED = "false"
 
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
-$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
+$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & ".\.venv\Scripts\python.exe" -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8001
@@ -153,14 +154,19 @@ cd "C:\Users\asemu\Desktop\TradeYar Asemun"
 $env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
 
 $env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "true"
-$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "true"
+$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
 $env:DISABLE_NOTIFICATIONS = "true"
 
 & ".\.venv\Scripts\python.exe" -m api.paper_worker
 ```
 
-- این Worker هر ۱ دقیقه موقعیت‌های باز Paper را با کندل‌های بسته‌شده مدیریت می‌کند و هر ۵ دقیقه حداکثر یک فرصت برتر برای هر حساب واجد شرایط را بررسی می‌کند.
-- `api.scheduler_worker` را هم‌زمان اجرا نکنید؛ در این آزمون فقط `api.paper_worker` مسئول Workerهای Paper است.
+- این Worker یک پردازش مستقل است و باید در ترمینال سوم باز بماند؛ روشن بودن API به‌تنهایی به معنی فعال بودن مدیر حد ضرر نیست. فید عمومی WebSocket نوبیتکس در همین پردازش راه‌اندازی می‌شود و مدیر خروج مبتنی بر دفتر سفارش/عمق هر ۲ ثانیه اجرا می‌شود.
+- اگر راه‌اندازی فید WebSocket شکست بخورد یا Thread فعال نباشد، Worker با کد خروج ۳ متوقف می‌شود و Quote Exit را بدون داده زنده ثبت نمی‌کند.
+- مدیر کندل‌های بسته‌شده هر ۱ دقیقه اجرا می‌شود. ورود خودکار فقط در صورت روشن‌بودن جداگانه `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED`، هر ۵ دقیقه اجرا می‌شود.
+- `api.scheduler_worker` را هم‌زمان اجرا نکنید؛ در این آزمون فقط `api.paper_worker` مسئول Workerهای Paper و فید WebSocket آن است.
+- این دستورها برای آزمون صرفاً خروج موقعیت‌های موجود هستند؛ ورود خودکار در هر دو پردازش خاموش است و موقعیت جدیدی ساخته نمی‌شود. مدیر موقعیت و Quote Exit فعال می‌مانند.
+- فقط برای آزمون جداگانه ورود خودکار، پس از تکمیل آزمون خروج و با تأیید صریح، مقدار این متغیر را در هر دو پردازش روی `true` قرار دهید.
+- فقط اگر هدف جداگانه آزمون ورود خودکار است، این متغیر را در هر دو پردازش روی `true` قرار دهید و opt-in حساب را در رابط کاربری فعال کنید.
 - تا زمانی که هر دو flag در API و Worker روشن نباشند، UI اجازه فعال‌سازی ورود خودکار را نمی‌دهد.
 - ابتدا تنظیمات نماد/تایم‌فریم، ریسک و هزینه را ذخیره کنید؛ اتصال نوبیتکس باید فقط مجوز `READ` داشته باشد.
 - کلید توقف ورودهای جدید باید خاموش باشد. سپس دکمه «فعال‌سازی ورود خودکار Paper» را با تأیید صریح فعال کنید.
@@ -205,3 +211,29 @@ $env:TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED = "true"
    - `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false`
 
 اگر Worker پایش خاموش باشد، API فعال‌سازی را با خطای مشخص رد می‌کند؛ رابط نباید وضعیت فعال را به‌صورت کاذب نشان دهد. پس از پایان آزمون، مقدار Worker پایش را نیز به `false` برگردانید.
+
+
+### ۹.۳ رسیدگی یک‌باره و محدود به موقعیت‌های Session مشخص
+
+برای بررسی/رسیدگی به دو موقعیت قدیمی ETHUSDT و XAUTUSDT کاربر ۱، از راه‌انداز مستقل زیر استفاده کنید؛ اجرای عمومی `api.paper_worker` روی دیتابیس اصلی برای این کار مجاز نیست.
+
+ابتدا فقط پیش‌بررسی خواندنی را اجرا کنید:
+
+```powershell
+cd "C:\Users\asemu\Desktop\TradeYar Asemun"
+& ".\.venv\Scripts\python.exe" scripts/run_scoped_paper_quote_exit.py
+```
+
+این پیش‌بررسی فقط وقتی موفق می‌شود که دیتابیس دقیقاً `data/trademun.db` باشد و Session فعال نوبیتکس ۷ متعلق به کاربر ۱، فقط همین دو موقعیت باز را داشته باشد: شناسه ۲۰ با نماد ETHUSDT و شناسه ۲۱ با نماد XAUTUSDT. هیچ WebSocket یا پردازش تغییردهنده‌ای در حالت پیش‌بررسی اجرا نمی‌شود.
+
+پس از دریافت تأیید CI و بررسی خروجی پیش‌بررسی، برای اجرای فقط یک چرخه خروج مبتنی بر دفتر سفارش زنده:
+
+```powershell
+& ".\.venv\Scripts\python.exe" scripts/run_scoped_paper_quote_exit.py --apply --confirm-target USER1-SESSION7-POSITIONS20,21
+```
+
+- این فرمان API، Scheduler، مهاجرت یا `init_db()` را اجرا نمی‌کند؛ فقط WebSocket عمومی بازار را برای ETH و XAUT می‌گیرد و یک چرخه `process_nobitex_quote_exits` را با محدوده Session ۷ و حداکثر دو موقعیت اجرا می‌کند.
+- هیچ API key یا مجوز معاملاتی نوبیتکس استفاده نمی‌شود و هیچ سفارش واقعی یا انتقال وجهی ثبت نمی‌شود؛ تغییرات احتمالی فقط در دفترکل Paper همین دیتابیس محلی است.
+- اگر هویت Session، مالکیت یا مجموعه موقعیت‌های باز حتی یک مورد با محدوده مورد انتظار تفاوت داشته باشد، اجرا متوقف می‌شود. اگر دفتر سفارش تازه و معتبر دریافت نشود نیز چرخه اجرا نخواهد شد.
+- این فرمان فقط یک چرخه اجرا می‌کند و پردازش دائمی پس‌زمینه ایجاد نمی‌کند. اگر قیمت اجرایی فعلی حد ضرر/سود را فعال نکرده باشد، موقعیت را به‌اجبار نمی‌بندد.
+- این ابزار را برای Session ۵ یا موقعیت BTC کاربر ۲ اجرا نکنید. دیتابیس QA و سرور نیز در این مسیر استفاده نمی‌شوند.
