@@ -241,6 +241,50 @@ def test_auto_worker_skips_existing_market_and_tries_next_ranked_candidate(auto_
     }
 
 
+def test_auto_worker_respects_explicit_session_allowlist(auto_db, monkeypatch):
+    import services.trading_bot_paper_auto_worker as worker
+    from api.models import TradingBotPaperEvent
+    from sqlmodel import select
+
+    first = create_paper_session(
+        auto_db, user_id=931, initial_equity="1000", config=_config(True)
+    )
+    second = create_paper_session(
+        auto_db, user_id=932, initial_equity="1000", config=_config(True)
+    )
+    monkeypatch.setattr(
+        worker, "_candidate_cache_for_profiles",
+        lambda profiles, *_args: {profile: [] for profile in profiles},
+    )
+    monkeypatch.setattr(worker, "load_opportunity_signal_report", lambda *args, **kwargs: ({}, "local_database"))
+    monkeypatch.setattr(
+        worker, "rank_opportunity_candidates",
+        lambda candidates, evidence, **kwargs: {"ranked_candidates": candidates},
+    )
+
+    stats = process_paper_auto_entries(
+        auto_db,
+        session_ids={first.id},
+        now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc),
+    )
+
+    assert stats["sessions_seen"] == 1
+    assert stats["enabled"] == 1
+    assert stats["created"] == 0
+    events = auto_db.exec(select(TradingBotPaperEvent)).all()
+    assert any(event.session_id == first.id for event in events)
+    assert not any(event.session_id == second.id for event in events)
+
+
+def test_auto_worker_rejects_empty_session_allowlist(auto_db):
+    with pytest.raises(ValueError, match="invalid_auto_entry_session_scope"):
+        process_paper_auto_entries(
+            auto_db,
+            session_ids=set(),
+            now=datetime(2026, 12, 12, 8, tzinfo=timezone.utc),
+        )
+
+
 def test_auto_worker_ignores_inactive_user(auto_db, monkeypatch):
     import services.trading_bot_paper_auto_worker as worker
     user = auto_db.get(User, 931)
