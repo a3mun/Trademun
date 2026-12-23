@@ -398,6 +398,9 @@ def test_worker_rejects_future_or_wrong_source_candle(paper_worker_db):
     )
     assert stats["skipped"] == 1
     assert stats["processed"] == 0
+    assert paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(TradingBotPaperEvent.event_type == "worker_error")
+    ).all() == []
 
 
 def test_worker_rejects_nonzero_candle_based_renewal_fee(paper_worker_db):
@@ -439,6 +442,9 @@ def test_worker_rejects_inconsistent_candle_timestamps(paper_worker_db, bad_time
     )
     assert stats["skipped"] == 1
     assert stats["processed"] == 0
+    assert paper_worker_db.exec(
+        select(TradingBotPaperEvent).where(TradingBotPaperEvent.event_type == "worker_error")
+    ).all() == []
 
 
 def test_worker_requires_user_confirmed_cost_assumptions(paper_worker_db):
