@@ -1,6 +1,6 @@
 # مالک پروژه — محدودیت‌های غیرقابل مذاکره (2026-12-23)
 
-**قبل از هر کار، `docs/AI_HANDOFF_CURRENT_FA.md` را بخوانید.** این فایل مرجع وضعیت جاری تحویل است و بر snapshotهای قدیمی شاخه‌ای در اسناد دیگر مقدم است.
+**قبل از هر کار، `docs/AI_HANDOFF_MASTER_FA.md` را بخوانید.** این فایل مرجع وضعیت جاری تحویل است و بر snapshotهای قدیمی شاخه‌ای در اسناد دیگر مقدم است.
 
 - ممنوع: ساخت/اجرای هر ابزار آزمایشی محلی، نسخه دوم، دیتابیس دوم، QA DB، فایل/پوشه موقت یا تستی. وجود اسکریپت آزمایشی در مخزن مجوز اجرای آن نیست.
 - تمام بررسی‌ها و تغییرات فقط در GitHub و روی شاخه کاری فعال مورد تأیید مالک انجام شوند. لوکال موجود فقط برای مشاهده تغییرات است؛ هیچ فایل یا پوشه جدیدی در آن ایجاد نکنید.
@@ -15,7 +15,7 @@
 
 ## Mandatory project context and source of truth
 
-Before any repository task, read `docs/AI_HANDOFF_CURRENT_FA.md`, then `AGENTS.md`, `docs/AI_HANDOFF_CONTEXT_FA.md`, and `AI_CONTEXT.md`. For trading-bot work, continue with `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`, `docs/TRADING_BOT_ROADMAP_FA.md`, and `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md`. Verify current GitHub SHA/CI; historical branch names in older notes are not authoritative.
+Before any repository task, read `docs/AI_HANDOFF_MASTER_FA.md` first, then this `AGENTS.md` and `docs/AI_HANDOFF_CURRENT_FA.md`. For bot work, continue with `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`, `docs/TRADING_BOT_ROADMAP_FA.md`, `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md`, and `docs/TRADING_BOT_ACCOUNTING_FA.md`. Verify live GitHub branch/HEAD/PR/Issue/CI before acting. The master handoff is the consolidated navigation and history source; older snapshots are subordinate.
 
 ## Knowledge map and automated repository analysis
 
