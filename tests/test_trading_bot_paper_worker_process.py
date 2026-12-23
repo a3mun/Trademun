@@ -113,6 +113,7 @@ def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monk
     class FakeScheduler:
         def __init__(self, **kwargs):
             self.jobs = []
+            captured["jobs"] = self.jobs
             captured["timezone"] = kwargs.get("timezone")
 
         def add_job(self, func, trigger, **kwargs):
@@ -130,7 +131,7 @@ def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monk
     assert captured["timezone"] == "UTC"
     assert captured["started"] is True
     assert captured["shutdown"] is True
-    assert captured["jobs"] if "jobs" in captured else True
+    assert captured["jobs"] == ["trading_bot_paper_position_manager"]
     assert engine.disposed is True
 
 
