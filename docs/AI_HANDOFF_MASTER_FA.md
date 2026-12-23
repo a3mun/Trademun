@@ -1,0 +1,236 @@
+# پرونده جامع تحویل به عامل هوش مصنوعی — Trademun
+آخرین بازبینی: 2026-12-23 | مخزن: https://github.com/a3mun/Trademun
+
+این سند نقطه شروع عامل بعدی است: هدف، محدودیت‌ها، تاریخچه تصمیم‌ها، مسیر فایل‌ها و چک‌لیست‌های باز را یکجا نگه می‌دارد. وضعیت زنده را همیشه از GitHub بخوانید؛ این سند جایگزین بررسی کد و CI همان SHA نیست.
+
+## 1. وضعیت جاری
+- شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
+- HEAD آخرین بررسی: `7e4287066e5fa66fa0fb18553bbe7e2ba4886174`
+- آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
+- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
+- Issue #17: پیگیری Stop Loss؛ باز و چک‌لیست Runtime ناتمام.
+- CI روی HEAD بالا: [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/51388227229) موفق، هر ۶ Job موفق؛ [Graphify](https://github.com/a3mun/Trademun/actions/runs/51388226012) موفق.
+- CI موفق، اجرای Runtime روی سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
+- آخرین بررسی: Branch protection خاموش؛ ابزار اتصال امکان تغییر تنظیمات مدیریتی را ندارد. مخزن عمومی و فاقد LICENSE در ریشه در snapshot بررسی‌شده است؛ افزودن License نیازمند انتخاب مالک. اسکن جامع تاریخچه Git برای Secret هنوز انجام نشده.
+- مقایسه PR: base و head diverged؛ base SHA قبلی `4d5ca1f59edff60ddc97f8258157d48410bc5461`، head SHA بالا، 108 ahead / 58 behind / 48 فایل تغییرکرده. هیچ rebase/merge/retarget انجام نشود.
+
+## 2. محدودیت‌های قطعی مالک
+1. تمام کار فقط از طریق GitHub و GitHub Actions؛ محیط محلی فقط برای مشاهده.
+2. ساخت/اجرای ابزار آزمایشی محلی، پروژه دوم، دیتابیس دوم/QA، فایل/پوشه موقت یا تستی، runner محلی و Graphify محلی ممنوع.
+3. هیچ API، Worker، Scheduler یا سرویس محلی/سرور اجرا، متوقف یا restart نشود.
+4. فایل‌های محلی و untracked را reset، stash، overwrite، حذف یا جابه‌جا نکنید.
+5. هیچ تغییر در `main`، Production، سرور `/opt/trademun`، DB واقعی، env یا سرویس‌های Production انجام نشود.
+6. merge/deploy، تغییر base یا وضعیت PR، branch create/delete/rename، reset، rebase، force-push یا بازنویسی تاریخچه بدون مجوز جداگانه ممنوع.
+7. هیچ سفارش واقعی Nobitex، برداشت یا انتقال وجه انجام نشود؛ `execution_authorized=false` حفظ شود. موقعیت واقعی فقط خواندنی است؛ مجوز TRADE/WITHDRAW/TRANSFER درخواست یا فعال نشود.
+8. شماره کارت داخل `api/config.py` بنا بر تأیید مالک عمدی است؛ تغییرش ندهید و در مستندات تکرار نکنید.
+9. پیش از تغییر کد، audit فقط‌خواندنی، تعیین فایل/تابع و کوچک‌ترین اصلاح لازم؛ برای موارد خارج از مجوز صریح تأیید بگیرید.
+10. Secret، رمز، env و داده شخصی در Issue/PR یا اسناد عمومی درج نشود.
+
+## 3. هدف محصول و معماری
+Trademun «دستیار هوشمند تحلیل و پایش بازارهای مالی» است. ربات باید از موتور رسمی تحلیل Trademun استفاده کند؛ موتور سیگنال موازی نسازید.
+- Backend: Python / FastAPI / SQLModel / PostgreSQL
+- Frontend: Next.js 16 / React / TypeScript / فارسی RTL
+- Compose services: api, scheduler, frontend, postgres, caddy
+- فاز جاری ربات: حساب آزمایشی با داده واقعی بازار و دفتر حسابداری داخلی؛ بدون سفارش واقعی.
+- حساب/موقعیت واقعی Nobitex فقط خواندنی و از موقعیت آزمایشی داخلی جداست.
+- دامنه محاسبات اجرایی Paper عمدتاً USDT است؛ اجرای IRT/تومان بدون مدل کامل تبدیل، هزینه، مارجین و PnL ممنوع.
+
+## 4. تاریخچه فشرده چت‌های 1 تا 37
+این خلاصه موضوعی از سوابق در دسترس گفتگوها و handoffهای پروژه است، نه transcript کلمه‌به‌کلمه تمام پیام‌ها. برای جزئیات، اسناد تخصصی را بخوانید.
+
+### شکل‌گیری محصول و معماری
+- محصول از تحلیل بازار/سیگنال به دستیار یکپارچه پایش بازار و ربات گسترش یافت.
+- اصل ثابت: استفاده از موتور رسمی Trademun؛ عدم ساخت موتور سیگنال موازی.
+- مرزهای داده بازار عمومی، داده خصوصی کاربر، حساب واقعی و دفتر داخلی Paper باید جدا بمانند.
+- زیرساخت API، Scheduler، Frontend، PostgreSQL و WebSocket باید پایدار و قابل مشاهده باشد؛ خطاها قابل ردیابی و بدون افشای داده حساس باشند.
+- انتشار Production فقط با مجوز مستقل، SHA دقیق، بکاپ معتبر، CI و بررسی سلامت سرویس‌ها مجاز است.
+
+### حساب آزمایشی، ریسک و حسابداری
+- حساب آزمایشی از حساب اصلی جدا، قابل توقف امن و دارای تاریخچه رویداد/Fill است.
+- سرمایه اولیه نشست immutable است؛ برای سرمایه جدید، نشست جدید ساخته شود.
+- ورود باید مالکیت نشست، سقف موقعیت، سقف ورود روزانه، سرمایه/مارجین، ریسک، تازگی بازار و شرایط بازار را کنترل کند.
+- SL برای ورود الزامی است؛ TP/SL فقط در موتور داخلی Paper اجرا می‌شود و سفارش واقعی Nobitex نیست.
+- PnL باید از Fill شبیه‌سازی‌شده، قیمت اجرایی، عمق دفتر سفارش، fee و slippage محاسبه شود؛ سود نمایشی غیرواقعی پذیرفته نیست.
+- نرخ مرجع کارمزد مورد بحث 0.13% برای هر سمت است، مگر snapshot معتبر معامله مقدار دیگری ثبت کند.
+- USDT در UI معمولاً دو رقم اعشار (حداکثر سه)؛ notional و collateral/margin جدا نمایش داده شوند.
+- مشاهده مالک در UI نوبیتکس: حداقل Margin notional حدود 0.5 USDT؛ این مقدار تجربی برای مدل Paper است، نه تضمین رسمی API. حد 11 USDT در options مرجع Spot است و نباید به‌عنوان قانون Margin اعمال شود.
+- اهرم باید با محدودیت نماد/سمت و metadata حساب سازگار باشد؛ فرض نکنید همه بازارها سقف 5x یا 10x دارند. پشتیبانی اهرم نیم‌پله‌ای مانند 1.5x خواسته شده و باید در API، preview، persistence و sizing دوباره بررسی شود.
+- Kill Switch یا خاموشی AutoEntry باید ورود جدید را متوقف کند، نه مدیریت/خروج موقعیت باز را.
+- Funding هنوز مدل زمانی کامل ندارد و باید محدودیت گزارش باقی بماند.
+
+### Nobitex و داده بازار
+- اتصال در این فاز READ-only؛ هیچ سفارش واقعی، برداشت یا انتقال وجه مجاز نیست.
+- WebSocket order book و last trade دو feed مستقل‌اند؛ timestamp سمت صرافی حفظ و جداگانه freshness-check شود.
+- نرمال‌سازی IRT در لایه داده به معنی مجاز بودن اجرای IRT در دفتر ربات نیست.
+- قابلیت بازار و سمت خرید/فروش باید از metadata واقعی بررسی شود؛ metadata نامعلوم باید fail-closed باشد.
+- XAUT فقط با تعطیلی بازارهای مرجع جهانی/خود بازار محدود شود؛ تعطیلات تهران دلیل تعطیلی کریپتو نیست.
+
+### ورود، خروج و Stop Loss
+- ورود Paper با depth-weighted VWAP و precision نماد؛ مقدار رو به پایین گرد و با همان snapshot دوباره محاسبه شود.
+- قیمت مرجع سیگنال، quote نمایشی و Fill سه مفهوم جدا هستند؛ ورود دیرهنگام با drift به واحد R محدود شود.
+- Quote Exit: Bid برای LONG و Ask برای SHORT، همراه عمق قابل اجرا و محدودیت قیمت هدف.
+- TP فقط با عمق کافی برای مقدار کامل برنامه‌ریزی‌شده ثبت شود؛ Stop partial باید باقی‌مانده را حفظ و retry کند.
+- ابهام هم‌زمان Stop/Target نباید fill حدسی بسازد.
+- Quote و Candle watermark مستقل و replay خروج idempotent باشد.
+- مشکل تاریخی Stop Loss هنوز با شواهد Runtime اثباتاً حل نشده؛ Issue #17 مرجع پیگیری است.
+- Worker مستقل باید feed خودش را start کند و Quote Exit را زمان‌بندی کند. AutoEntry فقط با فلگ صریح deployment، opt-in نشست/کاربر و risk guards مجاز است.
+- اصلاح اخیر: AutoEntry در Worker مستقل فقط با `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=true` زمان‌بندی می‌شود؛ نمونه env پیش‌فرض خاموش است.
+- Worker مستقل باید scope نشست‌ها را صریح/محدود کند؛ در نبود scope یا allow-all صریح fail-closed باشد.
+
+### UX و عملیات
+- رابط فارسی RTL، اعداد انگلیسی، متن کوتاه و قابل فهم برای کاربر عادی.
+- سبک جمع‌وجور، مینیمال و نرم/neumorphic؛ بدون گرادیان بنفش، نئون، glow یا کلیشه بصری AI.
+- تنظیمات ربات در یک نمای منسجم؛ انتخاب حساب/روش ورود و اتصال Nobitex در ردیف نخست؛ کارت‌های بعدی فشرده.
+- تب وضعیت کنترل ربات را روشن نشان دهد؛ کیف پول Spot/Margin/Total سه کارت هم‌اندازه؛ در معاملات اصلی فقط موجودی Margin.
+- انتقال داخلی وجه از UI/محصول حذف؛ کاربر در پنل Nobitex دستی جابه‌جا می‌کند.
+- موقعیت‌ها فشرده با تایم‌فریم، وجه تضمین، قیمت خروج و TP خالص؛ ستون‌های جدول هم‌پوشانی نداشته باشند.
+- هشدارها کوتاه و قابل اقدام؛ به‌جای Paper در متن کاربرپسند «حساب آزمایشی».
+- تغییر موتور تحلیل، وزن، فرمول یا خروجی سیگنال به بهانه UI/کش ممنوع مگر درخواست مستقل مالک.
+
+### تمرکز چت‌های 21 تا 37
+- تمرکز اخیر بر پایداری Worker، Quote Exit/SL، رفتار Paper، lifecycle Scheduler، freshness feed، connection pool و هم‌راستایی CI/تحویل بوده است.
+- گزارش‌های قدیمی از تفاوت لوکال/سرور، ورودهای Paper، trade_too_old با book تازه، خطاهای feed، timeout و اشباع Pool فقط سرنخ تاریخی‌اند؛ وضعیت Runtime فعلی را اثبات نمی‌کنند.
+- checkpoint قدیمی `6944f0792859ef1c2d023312e72cfe882b7a9d07` و شاخه recovery در یک مرحله موقت مطرح بود؛ بعداً شاخه کاری مجاز فعلی به `fix/paper-quote-exit-local-worker` تغییر کرد. به checkpoint قدیمی checkout نکنید.
+- تغییرات اخیر PR #18 شامل بهبودهای pool/limiter/single-flight، guard ورود خودکار Worker مستقل، حذف runnerهای محلی/QA و انتقال اعتبارسنجی به GitHub Actions بوده است. جزئیات را از commit history و PR #18 بخوانید.
+
+## 5. نقشه سریع فایل‌ها
+
+### راهبری و handoff
+- `AGENTS.md`: محدودیت‌های مالک، قواعد عامل و انتشار.
+- `AI_CONTEXT.md`: خلاصه سریع و لینک به این سند.
+- `docs/AI_HANDOFF_MASTER_FA.md`: همین پرونده جامع.
+- `docs/AI_HANDOFF_CURRENT_FA.md`: وضعیت جاری کوتاه.
+- `docs/AI_HANDOFF_CONTEXT_FA.md`: handoff تکمیلی/تاریخی؛ تاریخ‌های قدیمی را با وضعیت جاری تطبیق دهید.
+- `docs/trading-bot/ENGINEERING_LOG.md`: تصمیم‌ها و یادداشت‌های مهندسی؛ snapshot تاریخی ممکن است قدیمی باشد.
+
+### نقشه/قرارداد محصول
+- `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`: مسیر UI/API/services/workers/tests.
+- `docs/TRADING_BOT_ROADMAP_FA.md`: فازها و موارد باز.
+- `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md`: قرارداد موتور آزمایشی و ریسک.
+- `docs/TRADING_BOT_ACCOUNTING_FA.md`: Fill، fee، PnL و ارزش‌گذاری.
+- `docs/TRADING_BOT_MAIN_EXECUTION_PLAN_FA.md`: طرح حساب اصلی؛ سند طراحی است نه مجوز اجرای واقعی.
+- `docs/TRADING_BOT_NOBITEX_PLAN_FA.md`, `docs/TRADING_BOT_SPOT_FOUNDATION_FA.md`: اتصال و بازار.
+- `docs/production-readiness-checklist.md`: آمادگی انتشار؛ به معنی مجوز deploy نیست.
+- `docs/PRODUCTION_DEPLOYMENT_FA.md`, `docs/DEPLOYMENT_OPERATIONS_FA.md`: عملیات انتشار؛ فعلاً فقط مطالعه.
+- `docs/UI_UX_DESIGN_SYSTEM.md`: منبع حقیقت طراحی.
+
+### Backend
+- `api/routers/trading_bot.py`: قرارداد API و orchestration.
+- `api/paper_worker.py`: Worker مستقل، preflight DB، scope نشست، feed و job scheduling.
+- `api/scheduler_worker.py`: Scheduler عمومی؛ تغییرات چندفرآیندی را بررسی کنید.
+- `api/database.py`, `api/main.py`: engine/session/lifecycle DB؛ migration/create_all را بدون برنامه تغییر ندهید.
+- `api/deps.py`: auth/session/access.
+- `services/trading_bot_paper_persistence.py`: persistence نشست/موقعیت/رویداد.
+- `services/trading_bot_paper_entry.py`: ورود و Fill اولیه.
+- `services/trading_bot_paper_entry_guard.py`: gateهای ورود.
+- `services/trading_bot_paper_market_data.py`: داده بازار Paper.
+- `services/trading_bot_paper_orderbook.py`: عمق، VWAP و Quote execution.
+- `services/trading_bot_paper_worker.py`: مدیریت موقعیت و Quote exits.
+- `services/trading_bot_paper_engine.py`: قواعد موتور، Fill و تغییر موقعیت.
+- `services/trading_bot_paper_close.py`: close دستی/نهایی.
+- `services/trading_bot_paper_auto_worker.py`: انتخاب/ورود خودکار.
+- `services/trading_bot_paper_risk.py`, `services/trading_bot_paper_daily_risk.py`: ریسک موقعیت/روز.
+- `services/trading_bot_paper_costs.py`, `services/trading_bot_paper_cost_ledger.py`: هزینه‌ها و دفتر هزینه.
+- `services/trading_bot_paper_analytics.py`: گزارش عملکرد.
+- `services/trading_bot_profit_targets.py`: هدف‌های سود.
+- `services/trading_bot_shared_analysis_cache.py`: کش مشترک تحلیل.
+- `services/trading_bot_opportunity_selector.py`: انتخاب فرصت؛ canonical analyzer حفظ شود.
+- `services/trading_bot_market_calendar.py`: تقویم تعطیلی بازار، به‌ویژه XAUT.
+- `services/nobitex_api_key_client.py`, `services/nobitex_market_rules.py`: دسترسی READ و metadata بازار.
+- `core/nobitex_ws.py`: WebSocket، timestampهای exchange و subscriptions پویا.
+- `core/nobitex_fetcher.py`, `core/orderbook.py`: دریافت/نرمال‌سازی بازار.
+
+### Frontend و تست‌ها
+- `frontend/src/components/trading-bot/TradingBotPanel.tsx`: پنل اصلی ربات.
+- `frontend/src/app/trading-bot/page.tsx`: صفحه ربات.
+- `frontend/src/components/admin/TradingBotDiagnosticsPanel.tsx`: diagnostics.
+- تست‌های Paper: `tests/test_trading_bot_paper_*.py`
+- Worker مستقل: `tests/test_trading_bot_paper_worker_process.py`
+- API/auth: `tests/test_trading_bot_api.py`, `tests/access_control_enforcement_test.py`
+- WebSocket freshness: `tests/test_nobitex_ws_quote_freshness.py`
+- CI اصلی: `.github/workflows/trading-bot-validation.yml`
+- Graphify فقط در `.github/workflows/graphify-project-setup.yml` و فقط GitHub Actions.
+
+## 6. چک‌لیست‌های باز
+
+### A) Stop Loss / Quote Exit — اولویت اول، Issue #17
+- [ ] اثبات ثبت و اجرای jobهای position manager و quote exit با تست/شواهد GitHub؛ سرویس زنده را start نکنید.
+- [ ] اثبات subscription همه نمادهای موقعیت باز و recovery پس از reconnect.
+- [ ] بررسی timestamp سمت exchange و freshness مستقل Order Book و Trade.
+- [ ] ردیابی trigger SL تا latch، close، depth، partial fill، retry و وضعیت نهایی.
+- [ ] بررسی idempotency/replay و race بین Candle، Quote و manual close.
+- [ ] بررسی persistence رویدادهای blocked/worker_error و تفکیک خطای قابل انتظار.
+- [ ] تطبیق Fill، fee، spread، slippage، realized/unrealized PnL و گزارش نشست.
+- [ ] تست اینکه Kill Switch/AutoEntry-off ورود جدید را می‌بندد اما مدیریت خروج موقعیت باز را ادامه می‌دهد.
+- [ ] برای هر نتیجه مسیر فایل/تابع، تست و CI همان SHA در Issue ثبت شود.
+- وضعیت: کد Quote exit و تست‌های رگرسیون بررسی شده؛ Order Book اجرایی، timestamp مستقل، stop latch و retry partial stop در کد دیده می‌شود. علت رخداد تاریخی Runtime هنوز اثبات نشده؛ هیچ چک‌لیست Runtime را تیک نزنید.
+
+### B) Worker مستقل
+- [ ] AutoEntry flag خاموش => job ورود خودکار اصلاً schedule نشود.
+- [ ] scope نشست‌ها fail-closed باشد؛ allow-all ناخواسته نباشد.
+- [ ] شکست startup feed، مدیریت کندلی موقعیت‌های باز را ناخواسته متوقف نکند.
+- [ ] scheduler و engine در shutdown cleanup شوند.
+- وضعیت: تست‌های مربوطه در HEAD و CI سبز؛ Runtime جداگانه اثبات نشده.
+
+### C) API و DB pool
+- [ ] عمر Session احراز هویت و آزادسازی connection قبل از پردازش طولانی.
+- [ ] limiter مشترک تحلیل، single-flight قیمت ایران، رفتار اشباع pool.
+- [ ] timeout/retry بدون retry storm و logging کم‌حجم.
+- [ ] schema/migration در این فاز تغییر نکند؛ ابتدا تحلیل read-only و طرح جداگانه.
+
+### D) تحلیل و کش
+- [ ] کارت سیگنال و جدول تایم‌فریم از مسیر داده/کش canonical مشترک.
+- [ ] بررسی فعال بودن hook `useDataLoop` در صفحه اصلی و جلوگیری از داده ناقص.
+- [ ] بررسی درخواست مستقل کارت برای تایم‌فریم و refresh؛ حذف fetch موازی غیرضروری.
+- [ ] TTL/invalidation/single-flight و جداسازی داده خصوصی از shared cache.
+- هیچ تغییری در فرمول، وزن یا خروجی موتور تحلیل بدون درخواست مستقل مالک.
+
+### E) بازار و حسابداری
+- [ ] اهرم نیم‌پله‌ای از API تا UI، preview، persistence و sizing.
+- [ ] market cap و delegation per symbol/side؛ metadata نامعلوم => fail-closed.
+- [ ] جداسازی notional/collateral/fee/spread/slippage در API/UI/report.
+- [ ] حد 0.5 USDT فقط Margin Paper؛ حد 11 USDT Spot به Margin تعمیم داده نشود.
+- [ ] محدودیت Funding شفاف بماند؛ IRT execution اضافه نشود.
+
+### F) UI
+- [ ] فارسی RTL و متن کوتاه؛ حفظ تنظیمات منسجم و هم‌راستایی Demo/Main.
+- [ ] انتقال داخلی وجه در UX و مستندات کاربر حذف.
+- [ ] موقعیت‌ها: تایم‌فریم، وجه تضمین، TP خالص و قیمت خروج.
+- [ ] هشدار XAUT فقط برای تعطیلی بازار مرجع جهانی/خود بازار.
+- [ ] حفظ design system؛ بدون نئون/بنفش/glow و بدون تغییر موتور تحلیل.
+
+### G) مخزن و انتشار
+- [ ] مالک Branch protection را در GitHub Settings فعال کند: PR review، required status checks، جلوگیری از force push و deletion.
+- [ ] انتخاب LICENSE با مالک.
+- [ ] اسکن کامل Secret در تاریخچه Git در ابزار/زمان مجاز.
+- [ ] PR #18 Draft و base فعلی حفظ شود؛ هیچ merge/retarget.
+- [ ] حذف branch/history فقط با اجازه.
+- [ ] هر release نیازمند مجوز جداگانه، SHA دقیق، CI سبز، طرح backup/rollback و بررسی API/Scheduler image ID مشترک است.
+
+## 7. قوانین فنی غیرقابل نقض
+- signal reference، display quote، mark و fill یکی نیستند.
+- LONG exit از Bid و SHORT exit از Ask؛ عمق و VWAP لازم‌اند.
+- timestamp دریافت را جای timestamp صرافی ننشانید؛ داده ناقص/آینده/قدیمی باید fail-closed شود.
+- TP کامل و Stop partial رفتار متفاوت دارند؛ Stop obligation با برگشت قیمت پاک نشود.
+- realized PnL از Fill؛ impact عمق دوبار به‌عنوان slippage کسر نشود.
+- notional و collateral/margin جدا.
+- خاموشی AutoEntry/Kill Switch نباید خروج موقعیت باز را متوقف کند.
+- اطلاعات خصوصی کاربر وارد shared analysis cache نشود.
+- تمام routeها ownership نشست/موقعیت را از هویت احراز‌شده enforce کنند.
+- Python datetime باید timezone-aware UTC باشد.
+- UI فارسی RTL و متن مالی واضح باشد.
+- تست محلی اجرا نشود؛ GitHub Actions تنها مرجع تست است.
+
+## 8. شروع استاندارد هر جلسه
+1. `AGENTS.md` و این سند را بخوانید.
+2. `docs/AI_HANDOFF_CURRENT_FA.md` را بخوانید.
+3. branch، HEAD، PR #18، Issue #17 و CI همان SHA را از GitHub fetch کنید.
+4. فقط روی شاخه مجاز کار کنید؛ وضعیت زنده را از روی SHA ثابت یا سند قدیمی حدس نزنید.
+5. برای موضوع، Architecture Map، Spec، Accounting و Engineering Log را در همان ref بخوانید.
+6. با GitHub search فایل/تابع و call siteها و تست‌ها را پیدا کنید.
+7. ابتدا audit read-only؛ سپس کوچک‌ترین اصلاح در محدوده مجاز؛ CI همان commit را تا نتیجه نهایی دنبال کنید.
+8. handoff، نقشه معماری/roadmap و Issue را با تغییر واقعی همگام کنید.
+9. به مالک تفکیک کنید: چه چیزی با تست اثبات شده، چه چیزی فقط در کد دیده شده، چه چیزی Runtime/تأیید مالک می‌خواهد.
+
+## 9. تعریف آمادگی تحویل
+نقطه شروع و قوانین واضح؛ وضعیت branch/PR/Issue/CI قابل تأیید؛ نقشه فایل و چک‌لیست‌ها حاضر؛ هیچ دستور محلی آزمایشی؛ موارد حل‌نشده صادقانه ثبت‌شده؛ Stop Loss Runtime حل‌شده اعلام نشده؛ PR Draft و Production دست‌نخورده.
