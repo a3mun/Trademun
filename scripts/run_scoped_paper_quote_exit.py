@@ -1,7 +1,7 @@
 """One-shot, explicitly scoped Paper quote-exit runner.
 
 This tool does not start FastAPI, run migrations, open entries, or submit exchange
-orders. It only evaluates existing Paper exits for the pinned local Session 7.
+orders. It only evaluates the remaining approved Paper exit for local Session 7.
 """
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,9 +24,9 @@ if str(ROOT) not in sys.path:
 DATABASE_PATH = (ROOT / "data" / "trademun.db").resolve()
 EXPECTED_USER_ID = 1
 EXPECTED_SESSION_ID = 7
-EXPECTED_POSITIONS = {20: "ETHUSDT", 21: "XAUTUSDT"}
-CONFIRMATION = "USER1-SESSION7-POSITIONS20,21"
-WS_TICKERS = ("ETH-USD", "XAUT-USD")
+EXPECTED_POSITIONS = {21: "XAUTUSDT"}
+CONFIRMATION = "USER1-SESSION7-POSITION21"
+WS_TICKERS = ("XAUT-USD",)
 WS_WAIT_SECONDS = 60.0
 POLL_SECONDS = 0.5
 
@@ -48,7 +47,7 @@ def open_readonly_database(path: Path) -> sqlite3.Connection:
 
 
 def validate_scope(connection: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Fail closed unless exactly the two approved open positions remain in Session 7."""
+    """Fail closed unless only the approved open position remains in Session 7."""
     session = connection.execute(
         """
         SELECT id, user_id, provider, status
@@ -99,10 +98,10 @@ def _wait_for_fresh_books(ws_module, timeout: float = WS_WAIT_SECONDS) -> dict[s
             )
             for ticker in WS_TICKERS
         }
-        if all(isinstance(value, dict) for value in latest.values()):
+        if all(isinstance(value, dict) and value for value in latest.values()):
             return latest
         time.sleep(POLL_SECONDS)
-    missing = [ticker for ticker, value in latest.items() if not isinstance(value, dict)]
+    missing = [ticker for ticker, value in latest.items() if not isinstance(value, dict) or not value]
     raise TimeoutError("fresh_executable_orderbook_unavailable:" + ",".join(missing))
 
 
@@ -167,14 +166,14 @@ def run_once(*, apply: bool, confirmation: str | None) -> int:
             )
 
         # A final read-only identity check closes the race between startup and
-        # processing. The service receives only Session 7 and at most 2 positions.
+        # processing. The service receives only Session 7 and at most 1 position.
         with open_readonly_database(DATABASE_PATH) as connection:
             validate_scope(connection)
         with Session(engine) as db:
             stats = process_nobitex_quote_exits(
                 db,
                 max_sessions=1,
-                max_positions_per_session=2,
+                max_positions_per_session=1,
                 max_book_age_seconds=5.0,
                 max_trade_age_seconds=5.0,
                 session_ids={EXPECTED_SESSION_ID},
