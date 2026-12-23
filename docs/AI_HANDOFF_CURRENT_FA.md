@@ -5,11 +5,11 @@
 ## وضعیت ثبت‌شده در 2026-12-23
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA دارای تغییر کد که CI آن تأیید شده: `7e4287066e5fa66fa0fb18553bbe7e2ba4886174`؛ پس از آن commitهای مستنداتی ثبت شده‌اند. HEAD زنده را پیش از هر اقدام از GitHub بخوانید. برای commitهای صرفاً مستنداتی جدیدتر، Workflowهای کد ممکن است به‌دلیل فیلتر مسیرها اجرا نشوند.
+- آخرین SHA کد دارای CI کامل سبز: `7e4287066e5fa66fa0fb18553bbe7e2ba4886174` (۶/۶ Job). HEAD پیش از اصلاحات این ممیزی `050ceeab4b98842b64d979f3dd174ca12036e7a9` بود و اجرای کامل Workflow روی آن به‌طور کامل سبز نشده است؛ اجرای لغوشده را موفق محسوب نکنید. HEAD نهایی را پس از ثبت اصلاحات از GitHub fetch کنید.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 باز و Draft با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
 - Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- CI روی SHA ثبت‌شده: Trading bot foundation validation (۶/۶ Job موفق) و Graphify موفق.
+- وضعیت CI: آخرین اجرای کامل سبز برای کد SHA بالا ثبت شده است؛ اجرای مستنداتی `51393240037` روی HEAD پیش از اصلاحات لغو شد و Graphify همان commit موفق بود. پس از اصلاحات این ممیزی، نتیجه Workflow جدید را فقط از Actions همان SHA بخوانید.
 - CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
 ## محدودیت‌های مالک
@@ -27,7 +27,7 @@
 3. بازبینی API/DB pool، limiter، single-flight و timeout/retry.
 4. هم‌راستایی منبع داده کارت سیگنال و جدول تایم‌فریم؛ hook `useDataLoop` و کش canonical را بررسی کنید.
 5. اهرم نیم‌پله‌ای، قواعد بازار/سمت، notional در برابر collateral، fee/slippage/PnL و محدودیت Funding.
-6. Branch protection، انتخاب LICENSE و secret scan تاریخچه در وضعیت باز هستند.
+6. Branch protection خاموش است و از اتصال فعلی قابل تغییر نیست؛ انتخاب LICENSE و اسکن جامع Secret در تاریخچه Git نیز باز هستند. سناریوهای Browser/E2E رابط باید در GitHub Actions پوشش داده شوند.
 
 ## مسیر خواندن
 1. `AGENTS.md`

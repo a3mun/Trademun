@@ -134,7 +134,7 @@ Trademun has been independently designed and developed by **Mohammad Mahdi Mazin
 ### Phase 2 — Nobitex trading bot (Paper-only rollout)
 
 - The production product includes a Nobitex account-information view and an internal **demo trading** workflow. Demo positions, simulated fills, fees, risk limits, staged exits, event history, and performance reporting are maintained inside Trademun; they are not exchange orders.
-- The active development branch `feature/trading-bot-nobitex-v1` extends the bot experience with aligned demo/main settings, improved position and account reporting, safer worker lifecycle handling, and additional preflight and risk controls. This branch is still under validation and is not the production release.
+- Additional Nobitex bot improvements are being developed and validated separately. They are not part of the production release until the review and release process is complete.
 - Automatic demo entry is a separate user-controlled option and remains subject to server readiness, subscription eligibility, fresh market data, and risk guards. Finding an opportunity does not guarantee that an entry will be accepted.
 
 **Trading bot boundary:** The current user-facing workflow reads Nobitex account information and manages simulated positions inside Trademun; it does not submit live orders. The main account view is for observing account information and preparing separate settings. No live orders, withdrawals, or internal fund transfers are enabled. Demo results are simulations and do not predict live execution or returns.
@@ -143,7 +143,7 @@ The development approach combines product thinking and human technical ownership
 
 ## Engineering map and AI handoff
 
-For contributors and AI coding agents, start with the repository instructions in [AGENTS.md](AGENTS.md) and the [English AI context map](AI_CONTEXT.md). The detailed Persian handoff is available in [docs/AI_HANDOFF_CONTEXT_FA.md](docs/AI_HANDOFF_CONTEXT_FA.md). For the bot, use the [architecture map](docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md) and [living roadmap](docs/TRADING_BOT_ROADMAP_FA.md).
+For contributors and AI coding agents, start with the repository instructions in [AGENTS.md](AGENTS.md) and the [English AI context map](AI_CONTEXT.md). The canonical Persian handoff is available in [docs/AI_HANDOFF_MASTER_FA.md](docs/AI_HANDOFF_MASTER_FA.md). For the bot, use the [architecture map](docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md) and [living roadmap](docs/TRADING_BOT_ROADMAP_FA.md).
 
 ## Product builder
 

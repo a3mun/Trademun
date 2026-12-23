@@ -10,9 +10,9 @@
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
 - PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
 - Issue #17: پیگیری Stop Loss؛ باز و چک‌لیست Runtime ناتمام.
-- CI روی HEAD بالا: [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/51388227229) موفق، هر ۶ Job موفق؛ [Graphify](https://github.com/a3mun/Trademun/actions/runs/51388226012) موفق.
+- آخرین CI کامل سبز برای کد: [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/51388227229) روی SHA `7e4287066e5fa66fa0fb18553bbe7e2ba4886174` با ۶/۶ Job موفق؛ [Graphify](https://github.com/a3mun/Trademun/actions/runs/51388226012) نیز موفق. این نتیجه را به HEAD مستنداتی جدیدتر تعمیم ندهید.
 - CI موفق، اجرای Runtime روی سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
-- آخرین بررسی: Branch protection خاموش؛ ابزار اتصال امکان تغییر تنظیمات مدیریتی را ندارد. مخزن عمومی و فاقد LICENSE در ریشه در snapshot بررسی‌شده است؛ افزودن License نیازمند انتخاب مالک. اسکن جامع تاریخچه Git برای Secret هنوز انجام نشده.
+- وضعیت در ممیزی مجدد: Branch protection شاخه کاری خاموش است و ابزار اتصال فعلی امکان تغییر تنظیمات مدیریتی را ندارد. مخزن عمومی و فاقد LICENSE در ریشه است؛ افزودن License نیازمند انتخاب مالک. اسکن جامع تاریخچه Git برای Secret هنوز انجام نشده. سناریوهای Browser/E2E رابط نیز باید در GitHub Actions پوشش داده شوند.
 - وضعیت PR در آخرین fetch: `mergeable=false` و شاخه‌ها diverged گزارش شده‌اند؛ base فعلی `feature/trading-bot-nobitex-v1` است. شمار commitها و فایل‌های PR با تغییرات مستنداتی تغییر می‌کند؛ برای اعداد جاری، PR #18 را مستقیم fetch کنید. هیچ merge/rebase/retarget انجام نشود.
 
 ## 2. محدودیت‌های قطعی مالک
@@ -26,6 +26,10 @@
 8. شماره کارت داخل `api/config.py` بنا بر تأیید مالک عمدی است؛ تغییرش ندهید و در مستندات تکرار نکنید.
 9. پیش از تغییر کد، audit فقط‌خواندنی، تعیین فایل/تابع و کوچک‌ترین اصلاح لازم؛ برای موارد خارج از مجوز صریح تأیید بگیرید.
 10. Secret، رمز، env و داده شخصی در Issue/PR یا اسناد عمومی درج نشود.
+
+### پاک‌سازی ابزارهای قدیمی در شاخه مجاز
+- ابزار تشخیصی قدیمی `tools/test_full_system.py` که endpointهای `localhost:8000` را فراخوانی می‌کرد، خروجی تاریخی `tools/test_report.json` و watcher محلی Graphify از شاخه مجاز حذف شدند تا با سیاست GitHub-only تعارض نداشته باشند.
+- فایل trigger مربوط به اجرای Graphify در GitHub Actions حفظ شده است؛ Graphify فقط از Workflow مربوط اجرا می‌شود.
 
 ## 3. هدف محصول و معماری
 Trademun «دستیار هوشمند تحلیل و پایش بازارهای مالی» است. ربات باید از موتور رسمی تحلیل Trademun استفاده کند؛ موتور سیگنال موازی نسازید.

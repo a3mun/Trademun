@@ -1,3 +1,5 @@
+<!-- Trademun owner override: Local npm/Next.js commands, builds, tests, workers, and Graphify are prohibited in the owner's workspace. Use GitHub Actions only; the root AGENTS.md and docs/AI_HANDOFF_MASTER_FA.md take precedence over generated framework guidance. -->
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

@@ -1,25 +1,15 @@
 # Trademun Frontend
 
-این پوشه شامل رابط کاربری تریدمون است؛ یک اپلیکیشن فارسی و راست‌به‌چپ مبتنی بر Next.js، React و TypeScript.
+این پوشه شامل رابط کاربری تریدمون است؛ اپلیکیشنی فارسی و راست‌به‌چپ مبتنی بر Next.js، React و TypeScript.
 
-## توسعه محلی
+## سیاست توسعه و اعتبارسنجی
 
-از پوشه `frontend`:
+طبق محدودیت مالک این مخزن، محیط محلی فقط برای مشاهده تغییرات است. هیچ دستور محلی برای نصب وابستگی، اجرای Next.js، lint، type-check، build یا تست اجرا نکنید و هیچ محیط یا فایل آزمایشی محلی نسازید.
 
-```bash
-npm ci
-npm run dev
-```
+تمام اعتبارسنجی فرانت‌اند فقط از طریق GitHub Actions و روی شاخه کاری مجاز انجام می‌شود. Workflow اصلی:
+- `.github/workflows/trading-bot-validation.yml`
 
-برای اجرای رابط محلی، API تریدمون نیز باید جداگانه اجرا شود. در صورت نیاز، نشانی API را از طریق متغیر محلی `NEXT_PUBLIC_API_URL` تنظیم کنید. مقادیر محرمانه را در متغیرهای عمومی `NEXT_PUBLIC_*` قرار ندهید.
-
-## بررسی کیفیت و Build
-
-```bash
-npx eslint .
-npx tsc --noEmit
-npm run build
-```
+نتیجه CI باید برای همان SHA بررسی شود؛ سبز بودن یک SHA قدیمی، اعتبارسنجی HEAD جدید محسوب نمی‌شود.
 
 ## ساختار مرتبط با ربات معامله‌گر
 
@@ -39,7 +29,7 @@ npm run build
 
 ## منابع
 
-- [README فارسی پروژه](../README.fa.md)
-- [راهنمای تحویل پروژه](../docs/AI_HANDOFF_CONTEXT_FA.md)
+- [دستورالعمل عامل‌ها](../AGENTS.md)
+- [پرونده جامع تحویل پروژه](../docs/AI_HANDOFF_MASTER_FA.md)
 - [نقشه معماری ربات](../docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md)
 - [نقشه راه ربات](../docs/TRADING_BOT_ROADMAP_FA.md)

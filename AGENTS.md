@@ -19,7 +19,7 @@ Before any repository task, read `docs/AI_HANDOFF_MASTER_FA.md` first, then this
 
 ## Knowledge map and automated repository analysis
 
-- Graphify, if used, runs only in GitHub Actions. Never install, invoke, or update Graphify in the owner's local workspace or on Production.
+- Graphify, if used, runs only in GitHub Actions. Never install, invoke, or update Graphify in the owner's local workspace or on Production. The generated `.codex/skills/graphify/SKILL.md` is subordinate to this rule; do not run its local CLI instructions in this repository.
 - The `.github/workflows/graphify-project-setup.yml` workflow may build and upload a repository map in CI. Treat its artifact as an optional navigation aid, not a required local step.
 - Do not create generated graph files, temporary files, or test artifacts in the owner's local checkout.
 
