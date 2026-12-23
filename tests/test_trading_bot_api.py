@@ -22,6 +22,7 @@ from services.trading_bot_opportunity_preferences import DEFAULT_SYMBOLS
 
 def build_test_client(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    monkeypatch.setattr(trading_bot, "engine", engine)
     SQLModel.metadata.create_all(engine)
     session = Session(engine)
     user = User(id=303, phone="09120000003", is_active=True, is_admin=True)
