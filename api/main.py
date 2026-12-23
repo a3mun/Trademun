@@ -27,6 +27,7 @@ from api.routers import analytics
 from api.config import settings
 from api.database import get_pool_metrics, init_db, migrate_db
 from api.process_metrics import read_process_rss_bytes
+from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from api.routers import admin, subscription
 from api.routers import admin_ws
 from api.routers import notifications as notifications_router
@@ -120,7 +121,11 @@ async def lifespan(app: FastAPI):
                         cache_metrics,
                     )
                 pool_metrics = get_pool_metrics()
-                _process_memory_logger.info(
+                pool_level = (
+                    logging.WARNING if pool_metrics["overflow"] > 0 else logging.INFO
+                )
+                _process_memory_logger.log(
+                    pool_level,
                     "[DatabasePool] service=api size=%d checked_in=%d checked_out=%d overflow=%d",
                     pool_metrics["size"], pool_metrics["checked_in"],
                     pool_metrics["checked_out"], pool_metrics["overflow"],
@@ -129,7 +134,7 @@ async def lifespan(app: FastAPI):
                 _process_memory_logger.debug(
                     "[ProcessCache] metrics unavailable: %s", type(cache_error).__name__,
                 )
-            await asyncio.sleep(300)
+            await asyncio.sleep(60)
 
     background_tasks.append(
         asyncio.create_task(_monitor_process_memory(), name="trademun-api-rss-monitor")
@@ -241,6 +246,20 @@ async def request_validation_handler(request: Request, exc: RequestValidationErr
     return JSONResponse(
         status_code=422,
         content={"detail": exc.errors()},
+    )
+
+
+@app.exception_handler(SQLAlchemyTimeoutError)
+async def database_pool_timeout_handler(request: Request, exc: SQLAlchemyTimeoutError):
+    """Fail fast with a retryable response when the API DB pool is saturated."""
+    logger.warning(
+        "[DatabasePool] connection checkout timed out for path=%s",
+        request.url.path,
+    )
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "database_busy_try_again"},
+        headers={"Retry-After": "5"},
     )
 
 

@@ -276,6 +276,14 @@ def user_has_access(user: User, session: Session) -> bool:
     return allowed
 
 
+def get_current_user_detached(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+) -> User:
+    """Authenticate and release the DB session before a long read-only endpoint runs."""
+    with Session(engine) as session:
+        return get_current_user(credentials, session)
+
+
 def _require_access_with_short_session(
     credentials: Optional[HTTPAuthorizationCredentials],
 ) -> Optional[User]:

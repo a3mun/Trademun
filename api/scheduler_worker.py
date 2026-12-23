@@ -385,13 +385,24 @@ def scheduler_heartbeat():
         from api.process_metrics import read_process_rss_bytes
 
         current_monotonic = time.monotonic()
-        if current_monotonic - _scheduler_metrics_last_logged_at >= 300.0:
+        if current_monotonic - _scheduler_metrics_last_logged_at >= 60.0:
             rss_bytes = read_process_rss_bytes()
             if rss_bytes is not None:
                 logger.info(
                     "[ProcessMemory] service=scheduler rss_mb=%.1f",
                     rss_bytes / (1024 * 1024),
                 )
+            from api.database import get_pool_metrics
+            pool_metrics = get_pool_metrics()
+            pool_level = (
+                logging.WARNING if pool_metrics["overflow"] > 0 else logging.INFO
+            )
+            logger.log(
+                pool_level,
+                "[DatabasePool] service=scheduler size=%d checked_in=%d checked_out=%d overflow=%d",
+                pool_metrics["size"], pool_metrics["checked_in"],
+                pool_metrics["checked_out"], pool_metrics["overflow"],
+            )
             _scheduler_metrics_last_logged_at = current_monotonic
 
         from api.cache_metrics import take_shared_cache_metrics_snapshot

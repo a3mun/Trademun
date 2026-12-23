@@ -65,6 +65,16 @@ def test_detached_dependency_rejects_invalid_or_revoked_token(monkeypatch):
     assert tracked.closed
 
 
+def test_authenticated_user_dependency_closes_session_before_returning_user(monkeypatch):
+    tracked = _TrackedSession()
+    user = SimpleNamespace(is_admin=True)
+    monkeypatch.setattr(deps, "Session", lambda _engine: tracked)
+    monkeypatch.setattr(deps, "get_current_user", lambda _credentials, _session: user)
+
+    assert deps.get_current_user_detached(_credentials()) is user
+    assert tracked.closed
+
+
 def test_standard_access_dependency_closes_session_before_returning_user(monkeypatch):
     tracked = _TrackedSession()
     user = SimpleNamespace(is_admin=True)

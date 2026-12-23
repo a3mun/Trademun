@@ -9,7 +9,11 @@ from fastapi import HTTPException
 from api.routers import analyze as analyze_router
 from api.routers import orderbook as orderbook_router
 from api.routers import symbols as symbols_router
-from api.deps import require_access, require_access_detached
+from api.deps import (
+    get_current_user_detached,
+    require_access,
+    require_access_detached,
+)
 from services.ws_manager import Connection, WSManager
 
 
@@ -102,6 +106,15 @@ def test_private_analysis_routes_have_server_side_access_guard():
             assert expected_guard in calls
             found.add(route.path)
     assert found == protected_paths
+
+
+def test_quote_batch_authentication_closes_before_quote_fetches():
+    route = next(
+        route for route in analyze_router.router.routes
+        if getattr(route, "path", None) == "/analyze/quotes"
+    )
+    calls = {dependency.call for dependency in route.dependant.dependencies}
+    assert get_current_user_detached in calls
 
 
 def test_public_market_routes_do_not_inherit_analysis_guard():

@@ -18,10 +18,14 @@ from fastapi import APIRouter, HTTPException, Request, Depends
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from api.auth import get_current_user
 from api.models import User
 
-from api.deps import rate_limit_for, require_access, require_access_detached
+from api.deps import (
+    get_current_user_detached,
+    rate_limit_for,
+    require_access,
+    require_access_detached,
+)
 from api.analysis_limiter import run_analysis
 from core.contracts import is_source_analysis_tf_supported
 from api.schemas import (
@@ -229,7 +233,7 @@ class QuoteBatchRequest(BaseModel):
 async def quote_batch_endpoint(
     payload: QuoteBatchRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
 ):
     """قیمت چند نماد برای پایش هشدارها؛ یک درخواست گروهی با هم‌زمانی کنترل‌شده."""
     if not user.is_admin:
