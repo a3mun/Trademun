@@ -7,14 +7,10 @@ concurrency:
 on:
   push:
     branches:
-      - main
-      - feature/trading-bot-nobitex-v1
-      - fix/paper-quote-exit-local-worker
+      - fix/signal-dedup-open-only
   pull_request:
     branches:
       - main
-      - feature/trading-bot-nobitex-v1
-      - fix/paper-quote-exit-local-worker
 
 jobs:
   backend-tests:
