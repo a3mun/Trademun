@@ -262,3 +262,79 @@ def test_manual_close_blocks_partial_depth_below_margin_minimum(close_db, monkey
             position_id=position_id,
             idempotency_key="manual-close-below-minimum-01",
         )
+
+
+def test_manual_close_releases_database_transaction_before_orderbook_request(close_db, monkeypatch):
+    import services.trading_bot_paper_close as close_service
+
+    payload = {
+        "ok": True,
+        "source": "nobitex",
+        "best_bid": 99,
+        "best_ask": 101,
+        "bids": [{"price": 99, "quantity": 10}],
+        "asks": [{"price": 101, "quantity": 10}],
+    }
+    snapshot = build_paper_orderbook_snapshot(
+        "BTC-USD", payload, observed_at=datetime.now(timezone.utc)
+    )
+    _, position_id = _seed_open_position(close_db)
+
+    def fetch_without_db_transaction(*_args, **_kwargs):
+        assert not close_db.in_transaction()
+        return snapshot
+
+    monkeypatch.setattr(
+        close_service, "fetch_nobitex_paper_orderbook", fetch_without_db_transaction
+    )
+    result = close_paper_position_manually(
+        close_db,
+        user_id=921,
+        position_id=position_id,
+        idempotency_key="manual-close-lock-release-01",
+    )
+
+    assert result["created"] is True
+    assert result["closed"] is True
+
+
+def test_manual_close_rejects_position_changed_during_orderbook_request(close_db, monkeypatch):
+    import services.trading_bot_paper_close as close_service
+    from datetime import timedelta
+    from sqlmodel import select
+    from services.trading_bot_paper_persistence import PaperPersistenceError
+
+    payload = {
+        "ok": True,
+        "source": "nobitex",
+        "best_bid": 99,
+        "best_ask": 101,
+        "bids": [{"price": 99, "quantity": 10}],
+        "asks": [{"price": 101, "quantity": 10}],
+    }
+    snapshot = build_paper_orderbook_snapshot(
+        "BTC-USD", payload, observed_at=datetime.now(timezone.utc)
+    )
+    _, position_id = _seed_open_position(close_db)
+
+    def concurrent_update(*_args, **_kwargs):
+        row = close_db.exec(
+            select(TradingBotPaperPosition).where(
+                TradingBotPaperPosition.id == position_id
+            )
+        ).first()
+        row.updated_at = row.updated_at + timedelta(seconds=1)
+        close_db.add(row)
+        close_db.commit()
+        return snapshot
+
+    monkeypatch.setattr(
+        close_service, "fetch_nobitex_paper_orderbook", concurrent_update
+    )
+    with pytest.raises(PaperPersistenceError, match="paper_position_changed_during_update"):
+        close_paper_position_manually(
+            close_db,
+            user_id=921,
+            position_id=position_id,
+            idempotency_key="manual-close-stale-quote-01",
+        )
