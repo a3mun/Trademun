@@ -36,10 +36,7 @@ def make_scope_db(*, session=(7, 1, "nobitex", "active"), positions=None):
         "INSERT INTO trading_bot_paper_sessions VALUES (?, ?, ?, ?)", session
     )
     if positions is None:
-        positions = [
-            (20, 1, 7, "ETHUSDT", "short", "open"),
-            (21, 1, 7, "XAUTUSDT", "short", "open"),
-        ]
+        positions = [(21, 1, 7, "XAUTUSDT", "short", "open")]
     connection.executemany(
         "INSERT INTO trading_bot_paper_positions VALUES (?, ?, ?, ?, ?, ?)",
         positions,
@@ -47,7 +44,7 @@ def make_scope_db(*, session=(7, 1, "nobitex", "active"), positions=None):
     return connection
 
 
-def test_scoped_quote_runner_accepts_only_the_pinned_active_session_and_positions():
+def test_scoped_quote_runner_accepts_only_the_pinned_active_session_and_position():
     connection = make_scope_db()
     try:
         rows = validate_scope(connection)
@@ -81,29 +78,15 @@ def test_scoped_quote_runner_rejects_wrong_session_identity_or_status(session):
     [
         [(20, 1, 7, "ETHUSDT", "short", "open")],
         [
-            (20, 1, 7, "ETHUSDT", "short", "open"),
             (21, 1, 7, "XAUTUSDT", "short", "open"),
             (22, 1, 7, "BTCUSDT", "short", "open"),
         ],
-        [
-            (20, 2, 7, "ETHUSDT", "short", "open"),
-            (21, 1, 7, "XAUTUSDT", "short", "open"),
-        ],
-        [
-            (20, 1, 5, "ETHUSDT", "short", "open"),
-            (21, 1, 7, "XAUTUSDT", "short", "open"),
-        ],
-        [
-            (20, 1, 7, "BTCUSDT", "short", "open"),
-            (21, 1, 7, "XAUTUSDT", "short", "open"),
-        ],
-        [
-            (20, 1, 7, "ETHUSDT", "long", "open"),
-            (21, 1, 7, "XAUTUSDT", "short", "open"),
-        ],
+        [(21, 2, 7, "XAUTUSDT", "short", "open")],
+        [(21, 1, 7, "BTCUSDT", "short", "open")],
+        [(21, 1, 7, "XAUTUSDT", "long", "open")],
     ],
 )
-def test_scoped_quote_runner_rejects_any_position_scope_drift(positions):
+def test_scoped_quote_runner_rejects_position_scope_drift(positions):
     connection = make_scope_db(positions=positions)
     try:
         with pytest.raises(ScopeValidationError):
@@ -112,16 +95,16 @@ def test_scoped_quote_runner_rejects_any_position_scope_drift(positions):
         connection.close()
 
 
-def test_scoped_quote_runner_ignores_closed_positions_but_requires_exact_open_set():
+def test_scoped_quote_runner_ignores_closed_and_other_session_positions():
     connection = make_scope_db(
         positions=[
-            (20, 1, 7, "ETHUSDT", "short", "open"),
+            (20, 1, 7, "ETHUSDT", "short", "closed"),
             (21, 1, 7, "XAUTUSDT", "short", "open"),
-            (22, 1, 7, "BTCUSDT", "short", "closed"),
+            (22, 2, 5, "BTCUSDT", "short", "open"),
         ]
     )
     try:
         rows = validate_scope(connection)
-        assert {row["id"] for row in rows} == {20, 21}
+        assert {row["id"] for row in rows} == {21}
     finally:
         connection.close()
