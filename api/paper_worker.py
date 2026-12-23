@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 WORKER_ENV = "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED"
 AUTO_ENTRY_WORKER_ENV = "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED"
 SESSION_SCOPE_ENV = "TRADING_BOT_PAPER_WORKER_SESSION_IDS"
+ALLOW_ALL_SESSIONS_ENV = "TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS"
 
 _REQUIRED_COLUMNS = {
     "trading_bot_paper_sessions": {
@@ -63,6 +64,11 @@ def configured_session_ids() -> set[int] | None:
 
 def worker_enabled(value: str | None = None) -> bool:
     raw = os.getenv(WORKER_ENV, "false") if value is None else value
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def allow_all_sessions_enabled() -> bool:
+    raw = os.getenv(ALLOW_ALL_SESSIONS_ENV, "false")
     return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 
@@ -200,6 +206,13 @@ def main() -> None:
     except ValueError as exc:
         logger.error("[PaperWorker] %s", exc)
         raise SystemExit(4) from exc
+    allow_all_sessions = allow_all_sessions_enabled()
+    if session_ids is None and not allow_all_sessions:
+        logger.error(
+            "[PaperWorker] refusing unrestricted session access; configure "
+            "TRADING_BOT_PAPER_WORKER_SESSION_IDS or explicitly allow all sessions"
+        )
+        raise SystemExit(7)
     if session_ids is not None and auto_entry_enabled:
         logger.error(
             "[PaperWorker] automatic entry is incompatible with an explicit session-exit scope"
