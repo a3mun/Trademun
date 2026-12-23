@@ -1,7 +1,9 @@
 # Trading Bot Engineering Log
 
-Last updated: 2026-12-18
-Branch: `feature/trading-bot-nobitex-v1`
+Last updated: historical engineering notes through 2026-12-18
+Branch recorded in this historical snapshot: `feature/trading-bot-nobitex-v1`
+
+> Live branch/HEAD, owner constraints, priorities and checklist status are maintained in `docs/AI_HANDOFF_MASTER_FA.md`. This log is technical history; do not treat its branch or status lines as current.
 
 This file is the durable handoff and decision log for the Nobitex paper-trading work. Update it when a meaningful architecture, safety, exchange-compatibility, or validation decision changes. Git commits remain the source of truth for individual code changes.
 
