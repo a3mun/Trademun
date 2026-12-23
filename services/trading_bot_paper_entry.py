@@ -211,6 +211,7 @@ def create_confirmed_paper_entry(
     timeframe: str,
     leverage: Any,
     idempotency_key: str,
+    session_id: int | None = None,
     auto_entry: bool = False,
     expected_direction: str | None = None,
     analysis_risk_profile: str | None = None,
@@ -259,6 +260,10 @@ def create_confirmed_paper_entry(
         select(TradingBotPaperSession).where(
             TradingBotPaperSession.user_id == user_id,
             TradingBotPaperSession.status == "active",
+            *(
+                [TradingBotPaperSession.id == session_id]
+                if session_id is not None else []
+            ),
         ).limit(1)
     ).first()
     if active_session is None:
