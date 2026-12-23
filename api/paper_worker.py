@@ -20,7 +20,6 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 WORKER_ENV = "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED"
-AUTO_ENTRY_WORKER_ENV = "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED"
 SESSION_SCOPE_ENV = "TRADING_BOT_PAPER_WORKER_SESSION_IDS"
 ALLOW_ALL_SESSIONS_ENV = "TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS"
 
@@ -71,10 +70,6 @@ def allow_all_sessions_enabled() -> bool:
     raw = os.getenv(ALLOW_ALL_SESSIONS_ENV, "false")
     return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
-
-def auto_entry_worker_enabled() -> bool:
-    raw = os.getenv(AUTO_ENTRY_WORKER_ENV, "false")
-    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 
 @lru_cache(maxsize=1)
@@ -202,7 +197,6 @@ def run_paper_auto_entry_cycle() -> dict[str, int]:
 
 def main() -> None:
     position_enabled = worker_enabled()
-    auto_entry_enabled = auto_entry_worker_enabled()
     try:
         session_ids = configured_session_ids()
     except ValueError as exc:
@@ -272,21 +266,21 @@ def main() -> None:
         logger.error(
             "[PaperQuoteWorker] quote exit manager not scheduled because Nobitex feed is unavailable"
         )
-    if auto_entry_enabled:
-        scheduler.add_job(
-            run_paper_auto_entry_cycle,
-            IntervalTrigger(minutes=5),
-            id="trading_bot_paper_auto_entry",
-            next_run_time=datetime.now(timezone.utc),
-            max_instances=1,
-            coalesce=True,
-            misfire_grace_time=60,
-        )
+    # The cycle is always scheduled; each session must explicitly opt in via
+    # paper_auto_entry_enabled before any new entry can be created.
+    scheduler.add_job(
+        run_paper_auto_entry_cycle,
+        IntervalTrigger(minutes=5),
+        id="trading_bot_paper_auto_entry",
+        next_run_time=datetime.now(timezone.utc),
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=60,
+    )
     logger.warning(
         "[PaperWorker] standalone mode enabled: position_manager=true "
-        "auto_entry=%s session_scope=%s; schema migrations disabled; "
+        "auto_entry_cycle=scheduled session_scope=%s; schema migrations disabled; "
         "no live orders or transfers",
-        auto_entry_enabled,
         sorted(session_ids) if session_ids is not None else "all_active_sessions",
     )
     try:
