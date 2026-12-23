@@ -1101,11 +1101,13 @@ def process_open_paper_positions(
                         if _position_candle_watermark(row) < candle_closed_at:
                             raise PaperWorkerError("duplicate_candle_without_watermark_advance")
             except PaperWorkerError as exc:
-                if str(exc) == "invalid_or_stale_closed_candle":
-                    stats["skipped"] += 1
-                else:
-                    stats["errors"] += 1
                 db.rollback()
+                if str(exc) == "invalid_or_stale_closed_candle":
+                    # Invalid/stale market data is safely ignored, not a worker failure.
+                    # Do not show routine data-quality skips as "خطا در بررسی خودکار".
+                    stats["skipped"] += 1
+                    continue
+                stats["errors"] += 1
                 recorded = _record_worker_event(
                     db,
                     user_id=paper_session.user_id,
