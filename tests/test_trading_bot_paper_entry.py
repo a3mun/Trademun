@@ -1029,6 +1029,23 @@ def test_confirmed_entry_releases_lock_for_analysis_and_rejects_changed_equity(e
         entry_db, user_id=911, initial_equity="1000", config=_config()
     )
     original_analyzer = entry.analyze_bot_symbol
+    original_catalog = entry.fetch_public_margin_market_catalog
+    original_orderbook = entry.fetch_nobitex_paper_orderbook
+
+    def catalog_without_db_transaction(*args, **kwargs):
+        assert not entry_db.in_transaction()
+        return original_catalog(*args, **kwargs)
+
+    def orderbook_without_db_transaction(*args, **kwargs):
+        assert not entry_db.in_transaction()
+        return original_orderbook(*args, **kwargs)
+
+    monkeypatch.setattr(
+        entry, "fetch_public_margin_market_catalog", catalog_without_db_transaction
+    )
+    monkeypatch.setattr(
+        entry, "fetch_nobitex_paper_orderbook", orderbook_without_db_transaction
+    )
 
     def mutate_equity_during_analysis(*args, **kwargs):
         assert not entry_db.in_transaction()
