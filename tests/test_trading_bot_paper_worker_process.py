@@ -189,13 +189,50 @@ def test_configured_paper_worker_session_scope_is_unrestricted_only_when_unset(m
     assert configured_session_ids() is None
 
 
-def test_paper_worker_rejects_auto_entry_with_explicit_session_scope(monkeypatch):
+def test_paper_worker_allows_auto_entry_with_explicit_session_scope(monkeypatch):
+    import api.paper_worker as worker
+    from core import nobitex_ws
+
+    engine = _patch_worker_runtime(monkeypatch, worker)
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
     monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", "7")
-    with pytest.raises(SystemExit) as exc:
-        main()
-    assert exc.value.code == 5
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", "false")
+
+    class FakeWsThread:
+        def is_alive(self):
+            return True
+
+    monkeypatch.setattr(
+        nobitex_ws, "start_nobitex_ws_background_thread", lambda: FakeWsThread()
+    )
+    captured = {"jobs": []}
+
+    class FakeScheduler:
+        def __init__(self, **kwargs):
+            pass
+
+        def add_job(self, func, trigger, **kwargs):
+            captured["jobs"].append(kwargs["id"])
+
+        def start(self):
+            captured["started"] = True
+
+        def shutdown(self, wait=False):
+            captured["shutdown"] = True
+
+    monkeypatch.setattr(worker, "BlockingScheduler", FakeScheduler)
+    main()
+
+    assert captured["started"] is True
+    assert captured["shutdown"] is True
+    assert captured["jobs"] == [
+        "trading_bot_paper_position_manager",
+        "trading_bot_paper_quote_exit_manager",
+        "trading_bot_paper_auto_entry",
+    ]
+    assert worker.configured_session_ids() == {7}
+    assert engine.disposed is True
 
 
 def test_worker_database_preflight_fails_closed_when_paper_schema_is_missing():
