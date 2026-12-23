@@ -19,10 +19,9 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlmodel import Session
 
-from api.auth import get_current_user
 from api.config import settings
-from api.database import get_session
-from api.deps import rate_limit, rate_limit_for, require_admin
+from api.database import engine, get_session
+from api.deps import get_current_user_detached, rate_limit, rate_limit_for, require_admin
 from api.models import User, TradingBotMainSettings
 from services.nobitex_api_key_client import NobitexApiKeyError
 from services.trading_bot_credential_crypto import CredentialEncryptionError
@@ -89,19 +88,19 @@ logger = logging.getLogger(__name__)
 
 
 def require_bot_subscription(
-    user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user_detached),
 ) -> User:
-    """Require the independent bot add-on entitlement; base-plan expiry does not revoke it."""
+    """Check the bot add-on in a short-lived session before endpoint work begins."""
     if user.is_admin:
         return user
-    if sync_subscription_status(session, user.id):
-        session.commit()
-    if get_current_bot_subscription(session, user.id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="trading_bot_addon_required",
-        )
+    with Session(engine) as session:
+        if sync_subscription_status(session, user.id):
+            session.commit()
+        if get_current_bot_subscription(session, user.id) is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="trading_bot_addon_required",
+            )
     return user
 
 
@@ -287,7 +286,7 @@ def _raise_credential_error(exc: Exception) -> None:
 
 @router.get("/connection")
 def get_connection_status(
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     row = get_nobitex_credential(session, user_id=user.id)
@@ -295,7 +294,7 @@ def get_connection_status(
 
 
 @router.get("/market-calendar")
-def get_trading_bot_market_calendar(_user: User = Depends(get_current_user)):
+def get_trading_bot_market_calendar(_user: User = Depends(get_current_user_detached)):
     """Return reference-market closures for gold-backed symbols and 24/7 crypto."""
     from services.trading_bot_market_calendar import (
         get_market_calendar_status as build_market_calendar_status,
@@ -309,7 +308,7 @@ def get_trading_bot_market_calendar(_user: User = Depends(get_current_user)):
 
 @router.get("/main/settings")
 def get_main_trading_settings(
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return user-isolated main settings; never reads or mutates demo config."""
@@ -370,7 +369,7 @@ def get_main_trading_settings(
 @router.put("/main/settings")
 def save_main_trading_settings(
     body: MainTradingSettingsRequest,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Persist isolated main-account policy; this endpoint never enables orders."""
@@ -477,7 +476,7 @@ def save_main_trading_settings(
 @router.get("/main/opportunities")
 def get_main_opportunities(
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Run Trademun's swing analyzer for main-account settings, without paper sessions or orders."""
@@ -687,7 +686,7 @@ def get_main_opportunities(
 def preflight_main_account_candidate(
     body: MainAccountPreflightRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Check fresh account, delegation and capacity constraints; never places an order."""
@@ -775,7 +774,7 @@ def preflight_main_account_candidate(
 def preview_main_account_risk(
     body: MainRiskPreviewRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Re-analyze one candidate and calculate a read-only account-backed risk estimate."""
@@ -1040,7 +1039,7 @@ def preview_main_account_risk(
 def connect_nobitex(
     body: NobitexConnectionRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_credential_write_ip", limit=10, window_sec=3600)
@@ -1065,7 +1064,7 @@ def connect_nobitex(
 @router.get("/account/wallets")
 def get_wallet_snapshot(
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     # Two private wallet-list requests per refresh; stay below Nobitex's
@@ -1101,7 +1100,7 @@ def get_wallet_snapshot(
 @router.get("/account/positions")
 def get_active_margin_positions(
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return the authenticated user's active margin positions (read-only)."""
@@ -1159,7 +1158,7 @@ def get_active_margin_positions(
 @router.get("/account/margin-markets")
 def get_margin_market_capabilities(
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return supported USDT margin markets; use account-specific leverage metadata when connected."""
@@ -1220,7 +1219,7 @@ def get_margin_market_capabilities(
 @router.delete("/connection")
 def disconnect_nobitex(
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_credential_revoke_ip", limit=10, window_sec=3600)
@@ -1422,7 +1421,7 @@ def _paper_session_payload(row: TradingBotPaperSession) -> dict[str, Any]:
 
 @router.get("/paper/session")
 def get_paper_session(
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     row = session.exec(
@@ -1455,7 +1454,7 @@ def get_paper_session(
 def update_paper_account_mode(
     body: PaperAccountModeRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Pause new demo scanning/entries in main mode; open demo positions remain managed by exit workers."""
@@ -1517,7 +1516,7 @@ def update_paper_account_mode(
 def start_paper_session(
     body: PaperSessionCreateRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_paper_session_ip", limit=10, window_sec=3600)
@@ -1615,7 +1614,7 @@ def get_paper_positions(
     offset: int = 0,
     sort_by: str = "updated_at",
     sort_direction: str = "desc",
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return one tenant-scoped page plus complete counts for this paper session."""
@@ -2176,7 +2175,7 @@ def get_paper_positions(
 @router.get("/paper/positions/export")
 def export_paper_positions_excel(
     session_id: int,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Export a bounded, tenant-scoped closed-position history as an Excel workbook."""
@@ -2307,7 +2306,7 @@ def get_paper_event_history(
     request: Request,
     limit: int = 50,
     before_id: int | None = None,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return a bounded, tenant-scoped, newest-first audit timeline for a paper session."""
@@ -2370,7 +2369,7 @@ def get_paper_cost_ledger(
     request: Request,
     limit: int = 50,
     before_id: int | None = None,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return tenant-scoped immutable cost evidence; no PnL posting occurs here."""
@@ -2458,7 +2457,7 @@ def get_paper_cost_ledger(
 def stop_user_paper_session(
     session_id: int,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_paper_stop_ip", limit=10, window_sec=3600)
@@ -2489,7 +2488,7 @@ def stop_user_paper_session(
 @router.get("/paper/market-universe")
 def get_paper_market_universe(
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return only active public Nobitex USDT margin markets supported by Trademun OHLCV."""
@@ -2518,7 +2517,7 @@ def get_paper_market_universe(
 @router.get("/paper/opportunity-preferences")
 def get_paper_opportunity_preferences(
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     rate_limit(f"trading_bot_opportunity_preferences_user:{user.id}", limit=20, window_sec=60)
@@ -2584,7 +2583,7 @@ def get_paper_opportunity_preferences(
 def update_paper_opportunity_preferences(
     body: PaperOpportunityPreferencesRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_opportunity_preferences_write_ip", limit=10, window_sec=3600)
@@ -2643,7 +2642,7 @@ def update_paper_opportunity_preferences(
 def set_paper_opportunity_background_scan(
     body: PaperOpportunityScanRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Enable or disable observation-only scheduled scans for the user's active paper session."""
@@ -2738,7 +2737,7 @@ def get_historical_signal_benchmark(
 @router.get("/paper/opportunities")
 def get_paper_opportunities(
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Analyze a bounded Nobitex USDT shortlist for paper-only opportunity review."""
@@ -3100,7 +3099,7 @@ def get_paper_opportunities(
 
 @router.get("/paper/execution-costs")
 def get_paper_execution_costs(
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     row = session.exec(
@@ -3132,7 +3131,7 @@ def get_paper_execution_costs(
 def update_paper_execution_costs(
     body: PaperExecutionCostRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     rate_limit_for(request, "trading_bot_paper_costs_ip", limit=10, window_sec=3600)
@@ -3178,7 +3177,7 @@ def update_paper_execution_costs(
 
 @router.get("/paper/risk-settings")
 def get_paper_risk_settings(
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return the user's persisted paper-only risk limits."""
@@ -3254,7 +3253,7 @@ def get_paper_risk_settings(
 def update_paper_risk_settings(
     body: PaperRiskSettingsRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Persist validated paper risk limits; this does not enable automation."""
@@ -3313,7 +3312,7 @@ def update_paper_risk_settings(
 def get_paper_daily_risk_status(
     session_id: int,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Read the stored Tehran-day baseline used by the paper daily-loss guard."""
@@ -3343,7 +3342,7 @@ def get_paper_daily_risk_status(
 def preview_paper_position_size(
     body: PaperRiskPreviewRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Calculate a risk-capped size preview without reserving funds or opening a position."""
@@ -3534,7 +3533,7 @@ def preview_paper_position_size(
 def preview_paper_position_close_quote(
     position_id: int,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return a read-only estimate from fresh visible order-book depth."""
@@ -3572,7 +3571,7 @@ def close_paper_position(
     position_id: int,
     body: PaperCloseRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Manually close all available paper depth; partial depth remains open explicitly."""
@@ -3635,7 +3634,7 @@ def close_paper_position(
 def update_paper_auto_entry(
     body: PaperAutoEntryRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Enable or disable scheduled paper entries; default is always disabled."""
@@ -3728,7 +3727,7 @@ def update_paper_auto_entry(
 def update_paper_kill_switch(
     body: PaperKillSwitchRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Stop or resume new paper entries; existing paper positions remain managed."""
@@ -3777,7 +3776,7 @@ def update_paper_kill_switch(
 def open_confirmed_paper_position(
     body: PaperEntryRequest,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Open one explicitly confirmed paper position after fresh server-side checks."""
@@ -3900,7 +3899,7 @@ def open_confirmed_paper_position(
 def get_paper_performance_report(
     session_id: int,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user_detached),
     session: Session = Depends(get_session),
 ):
     """Return tenant-scoped simulated performance metrics for one paper session."""
