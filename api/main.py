@@ -19,18 +19,13 @@ from api.routers import extension
 from api.routers import analyze, backtest, orderbook, scan, symbols, share
 from contextlib import asynccontextmanager
 from fastapi import Request
-from sqlmodel import Session
-from api.database import engine
-from api.models import User
-from sqlalchemy import update, or_
-from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from api.routers import economic_calendar
 from api.routers import analytics
 from api.config import settings
-from api.database import init_db, migrate_db
+from api.database import get_pool_metrics, init_db, migrate_db
 from api.process_metrics import read_process_rss_bytes
 from api.routers import admin, subscription
 from api.routers import admin_ws
@@ -51,8 +46,6 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 _startup_logger = logging.getLogger("trademun.startup")
 _startup_logger.setLevel(logging.INFO)
-
-from api.request_metrics import should_persist_last_seen as _should_persist_last_seen
 
 _process_memory_logger = logging.getLogger("trademun.process_memory")
 _process_memory_logger.setLevel(logging.INFO)
@@ -75,6 +68,9 @@ async def lifespan(app: FastAPI):
 
     # 🔴 فاز ۱۶.۳ — pre-warm cache به صورت async (جلوگیری از بلاک شدن startup)
     import asyncio
+
+    # Dockerfile configures one Uvicorn worker; share one admission limit across API analysis routes.
+    app.state.analysis_semaphore = asyncio.Semaphore(3)
 
     async def _safe_prewarm_async():
         try:
@@ -123,6 +119,12 @@ async def lifespan(app: FastAPI):
                         "[SharedCacheMetrics] service=api windows=5m metrics=%s",
                         cache_metrics,
                     )
+                pool_metrics = get_pool_metrics()
+                _process_memory_logger.info(
+                    "[DatabasePool] service=api size=%d checked_in=%d checked_out=%d overflow=%d",
+                    pool_metrics["size"], pool_metrics["checked_in"],
+                    pool_metrics["checked_out"], pool_metrics["overflow"],
+                )
             except Exception as cache_error:
                 _process_memory_logger.debug(
                     "[ProcessCache] metrics unavailable: %s", type(cache_error).__name__,
@@ -218,46 +220,6 @@ app = FastAPI(
     redoc_url="/redoc" if settings.DEBUG else None,
     openapi_url="/openapi.json" if settings.DEBUG else None,
 )
-
-
-@app.middleware("http")
-async def update_last_seen(request: Request, call_next):
-    # 🔴 آپدیت last_seen_at در هر درخواستی که توکن داره
-    auth_header = request.headers.get("Authorization")
-    if auth_header and auth_header.startswith("Bearer "):
-        try:
-            from api.auth import decode_token
-            from api.models import User
-            from sqlalchemy import update, or_
-            from datetime import datetime, timezone, timedelta
-
-            token = auth_header.split(" ")[1]
-            payload = decode_token(token)
-            if payload and "sub" in payload:
-                phone = str(payload["sub"])
-                if _should_persist_last_seen(phone):
-                    now = datetime.now(timezone.utc)
-                    with Session(engine) as session:
-                        result = session.exec(
-                            update(User)
-                            .where(User.phone == phone)
-                            .where(
-                                or_(
-                                    User.last_seen_at.is_(None),
-                                    User.last_seen_at < now - timedelta(seconds=60),
-                                )
-                            )
-                            .values(last_seen_at=now)
-                        )
-                        if result.rowcount:
-                            session.commit()
-        except Exception as e:
-            logger.warning(
-                "[LastSeen] persistence skipped: %s", type(e).__name__, exc_info=True,
-            )
-
-    response = await call_next(request)
-    return response
 
 
 # ⬅️ سرو کردن فایل‌های تیکت

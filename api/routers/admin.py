@@ -848,7 +848,6 @@ async def list_users(
                 "extension_downloaded": has_downloaded,
                 "trading_bot_active": bool(u.is_admin or bot_active),
                 "is_active": u.is_active,
-                "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
             }
         )
 
@@ -945,9 +944,6 @@ async def get_user_details(
             "last_ip": user.last_ip,
             "last_user_agent": user.last_user_agent,
             "is_active": user.is_active,
-            "last_seen_at": (
-                user.last_seen_at.isoformat() if user.last_seen_at else None
-            ),
         },
         "subscriptions": subs_list,
         "payments": pay_list,
@@ -2167,17 +2163,6 @@ async def get_traffic_stats(
     session: Session = Depends(get_session),
 ):
     """Return coarse site traffic totals; no visitor-level records are exposed."""
-    now = datetime.now(timezone.utc)
-    online_cutoff = now - timedelta(minutes=5)
-    online_users = (
-        session.exec(
-            select(func.count(User.id))
-            .where(User.is_active == True)
-            .where(User.last_seen_at >= online_cutoff)
-        ).one()
-        or 0
-    )
-
     tehran_today = datetime.now(ZoneInfo("Asia/Tehran")).date()
     tehran_yesterday = tehran_today - timedelta(days=1)
     today_row = session.get(SiteTrafficDaily, tehran_today)
@@ -2202,11 +2187,9 @@ async def get_traffic_stats(
 
     return {
         "ok": True,
-        "online_users": int(online_users),
         "page_views_today": int(today_row.page_views if today_row else 0),
         "page_views_yesterday": int(yesterday_row.page_views if yesterday_row else 0),
         "date": tehran_today.isoformat(),
-        "online_window_minutes": 5,
         "daily": daily,
         "page_views_last_7_days": sum(day["page_views"] for day in daily),
     }

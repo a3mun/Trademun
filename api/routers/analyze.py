@@ -21,7 +21,8 @@ from pydantic import BaseModel, Field
 from api.auth import get_current_user
 from api.models import User
 
-from api.deps import rate_limit_for, require_access
+from api.deps import rate_limit_for, require_access, require_access_detached
+from api.analysis_limiter import run_analysis
 from core.contracts import is_source_analysis_tf_supported
 from api.schemas import (
     AnalyzeRequest,
@@ -60,8 +61,7 @@ async def public_levels_endpoint(
         raise HTTPException(status_code=400, detail="منبع بازار نامعتبر است")
     if not re.fullmatch(r"[\w.\-]{1,40}", ticker, flags=re.UNICODE):
         raise HTTPException(status_code=400, detail="نماد نامعتبر است")
-    result = await run_in_threadpool(
-        analyze,
+    result = await run_analysis(request, analyze,
         ticker=ticker,
         source=source,
         tf_name=timeframe,
@@ -96,8 +96,7 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل کامل یک نماد (شامل پاراگراف، چک‌لیست، AI export)"""
     rate_limit_for(request, "analyze", limit=60, window_sec=60)
 
-    result = await run_in_threadpool(
-        analyze,
+    result = await run_analysis(request, analyze,
         ticker=req.ticker,
         source=req.source,
         tf_name=req.timeframe,
@@ -124,14 +123,7 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
 async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل نماد در همه تایم‌فریم‌ها (برای جدول TF)."""
     rate_limit_for(request, "analyze_multi", limit=30, window_sec=60)
-    shared_semaphore = getattr(request.app.state, "analyze_multi_request_semaphore", None)
-    if shared_semaphore is None:
-        shared_semaphore = asyncio.Semaphore(2)
-        request.app.state.analyze_multi_request_semaphore = shared_semaphore
-
-    async with shared_semaphore:
-        tfs = await run_in_threadpool(
-            analyze_multi_tf,
+        tfs = await run_analysis(request, analyze_multi_tf,
             ticker=req.ticker,
             source=req.source,
             market_type=req.market_type,
@@ -194,8 +186,7 @@ async def deep_analyze_endpoint(
             detail="تحلیل عمیق برای این منبع و تایم‌فریم ارائه نمی‌شود",
         )
 
-    tfs = await run_in_threadpool(
-        analyze_multi_tf,
+    tfs = await run_analysis(request, analyze_multi_tf,
         ticker=ticker,
         source=source,
         market_type=market_type,
@@ -206,8 +197,7 @@ async def deep_analyze_endpoint(
     if not tfs:
         raise HTTPException(status_code=404, detail="تحلیل ناموفق بود")
 
-    paragraph = await run_in_threadpool(
-        deep_analysis,
+    paragraph = await run_analysis(request, deep_analysis,
         ticker,
         ticker_name or ticker,
         tfs,
@@ -357,16 +347,12 @@ from fastapi.responses import StreamingResponse
 import json
 
 
-@router.post("/multi-stream", dependencies=[Depends(require_access)])
+@router.post("/multi-stream", dependencies=[Depends(require_access_detached)])
 async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     """
     🔴 فاز ۱۶.۹ — استریم موازی و بهینه
     """
     rate_limit_for(request, "analyze_multi_stream", limit=12, window_sec=60)
-    shared_semaphore = getattr(request.app.state, "analyze_multi_stream_semaphore", None)
-    if shared_semaphore is None:
-        shared_semaphore = asyncio.Semaphore(6)
-        request.app.state.analyze_multi_stream_semaphore = shared_semaphore
     from services.analyzer_service import analyze
     from core.contracts import TF_NAMES
     from core.strategies import get_strategy
@@ -382,39 +368,25 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
 
     async def event_generator():
         import asyncio
-        from fastapi.concurrency import run_in_threadpool
-
-        # 🔴 محدودیت ۳ پردازش همزمان (برای جلوگیری از فشار به صرافی)
-        semaphore = asyncio.Semaphore(3)
-
         async def process_tf(tf: str, is_priority: bool = False):
-            async with shared_semaphore:
-                async with semaphore:
-                    try:
-                        # 🔴 فاز ۱۶.۹ — بهینه‌سازی سرعت multi-stream
-                        # فقط برای تایم‌فریم اصلی (main_tf) دیتای سنگین (extras) محاسبه شود
-                        # تایم‌فریم‌های فرعی فقط دیتای پایه لازم دارند
-                        needs_extras = tf == req.timeframe
-
-                        res = await run_in_threadpool(
-                            analyze,
-                            ticker=req.ticker,
-                            source=req.source,
-                            tf_name=tf,
-                            market_type=req.market_type,
-                            risk_profile=req.risk_profile,
-                            strategy=req.strategy,
-                            ticker_name=req.ticker_name,
-                            include_extras=needs_extras,
-                        )
-                        if res:
-                            return (
-                                tf,
-                                f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n",
-                            )
-                    except Exception as e:
-                        logger.error(f"[Stream] {tf} failed: {e}")
-                return (tf, None)
+            try:
+                needs_extras = tf == req.timeframe
+                res = await run_analysis(
+                    request, analyze,
+                    ticker=req.ticker,
+                    source=req.source,
+                    tf_name=tf,
+                    market_type=req.market_type,
+                    risk_profile=req.risk_profile,
+                    strategy=req.strategy,
+                    ticker_name=req.ticker_name,
+                    include_extras=needs_extras,
+                )
+                if res:
+                    return (tf, f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n")
+            except Exception as e:
+                logger.error("[Stream] %s failed: %s", tf, e)
+            return (tf, None)
 
         # 🔴 مرحله ۱: تایم‌فریم اصلی رو فوراً بفرست (بدون معطلی)
         main_tf = allowed_tfs[0]

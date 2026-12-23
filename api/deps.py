@@ -289,6 +289,19 @@ def require_access(
     return user
 
 
+def require_access_detached(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+) -> Optional[User]:
+    """Validate token and subscription with a short-lived session closed before streaming."""
+    if not settings.ENFORCE_AUTH:
+        return None
+    with Session(engine) as session:
+        user = get_current_user(credentials, session)
+        if not user_has_access(user, session):
+            raise HTTPException(status_code=403, detail=SUBSCRIPTION_REQUIRED_DETAIL)
+        return user
+
+
 def ws_access_code(token: str) -> int:
     """برای WebSocket: 0=مجاز · 4401=ورود لازم/توکن نامعتبر · 4403=اشتراک لازم"""
     if not settings.ENFORCE_AUTH:

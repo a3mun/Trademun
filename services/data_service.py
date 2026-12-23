@@ -15,6 +15,7 @@ services/data_service.py
 
 import logging
 import time
+from copy import deepcopy
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -614,17 +615,24 @@ def fetch_quote(ticker, source="nobitex"):
 
 
 def get_iran_prices():
+    """Return cached Iranian prices; collapse concurrent cache misses into one upstream fetch."""
     cache_key = "iran_prices"
     cached = data_cache.get(cache_key)
     if cached is not None:
-        return cached
-    try:
-        result = fetch_iran_prices()
-        data_cache.set(cache_key, result, 60)
-        return result
-    except Exception:
-        logger.exception("[DataService] خطا در iran_prices")
-        return {"prices": {}, "source": "None", "timestamp": ""}
+        return deepcopy(cached)
+    with key_lock(cache_key):
+        cached = data_cache.get(cache_key)
+        if cached is not None:
+            return deepcopy(cached)
+        try:
+            result = fetch_iran_prices()
+            if not isinstance(result, dict):
+                result = {"prices": {}, "source": "None", "timestamp": ""}
+            data_cache.set(cache_key, result, 60)
+            return deepcopy(result)
+        except Exception:
+            logger.exception("[DataService] خطا در iran_prices")
+            return {"prices": {}, "source": "None", "timestamp": ""}
 
 
 def get_default_symbol(source):

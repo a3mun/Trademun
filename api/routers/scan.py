@@ -13,7 +13,7 @@ import time
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Depends
-from fastapi.concurrency import run_in_threadpool
+from api.analysis_limiter import run_analysis
 
 from api.deps import rate_limit_for, require_access
 from api.schemas import ScanItem, ScanRequest, ScanResponse
@@ -24,7 +24,6 @@ from services.cache import data_cache
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/scan", tags=["Scan"], dependencies=[Depends(require_access)])
 
-MAX_CONCURRENT = 6
 SCAN_BUDGET_SEC = 45.0
 MIN_CONFIDENCE = 50
 SCAN_CACHE_TTL = 300  # 🔴 ۵ دقیقه
@@ -168,16 +167,13 @@ async def scan_endpoint(req: ScanRequest, request: Request):
             status_code=404, detail=f"دسته {req.category} نماد معتبری ندارد"
         )
 
-    semaphore = asyncio.Semaphore(MAX_CONCURRENT)
     deadline = time.monotonic() + SCAN_BUDGET_SEC
 
     async def _analyze_one(ticker: str, name: str):
         if time.monotonic() >= deadline:
             return None
-        async with semaphore:
-            if time.monotonic() >= deadline:
-                return None
-            return await run_in_threadpool(
+        return await run_analysis(
+                request,
                 analyze,
                 ticker=ticker,
                 source=source,

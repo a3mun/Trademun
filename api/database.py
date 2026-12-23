@@ -44,6 +44,25 @@ def get_session():
         yield session
 
 
+def get_pool_metrics() -> dict[str, int]:
+    """Return bounded SQLAlchemy pool counters for periodic operational diagnostics."""
+    pool = engine.pool
+
+    def read_counter(name: str) -> int:
+        value = getattr(pool, name, 0)
+        try:
+            return int(value() if callable(value) else value)
+        except (TypeError, ValueError):
+            return 0
+
+    return {
+        "size": read_counter("size"),
+        "checked_in": read_counter("checkedin"),
+        "checked_out": read_counter("checkedout"),
+        "overflow": read_counter("overflow"),
+    }
+
+
 def init_db():
     """ایجاد جداول اگر وجود نداشته باشن."""
     from api.models import SignalLog  # noqa
@@ -132,22 +151,6 @@ def _add_missing_columns_sqlite(inspector, conn):
         ("tp_hit_level", "INTEGER"),
         ("timeout_planned_min", "INTEGER"),
     ]
-
-    # 🔴 فاز ۱۶.۵ — ستون‌های جدول users در SQLite
-    if "users" in inspector.get_table_names():
-        existing_user_cols = {col["name"] for col in inspector.get_columns("users")}
-        user_new_columns = [
-            ("last_seen_at", "TIMESTAMP"),
-        ]
-        for col_name, col_type in user_new_columns:
-            if col_name not in existing_user_cols:
-                try:
-                    conn.execute(
-                        text(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}")
-                    )
-                    logger.info(f"  + ستون users.{col_name} اضافه شد")
-                except Exception as e:
-                    logger.debug(f"  - ستون users.{col_name}: {e}")
 
     # 🔴 فاز ۱۶.۶ — ستون‌های جدول payment_requests در SQLite
     if "payment_requests" in inspector.get_table_names():
@@ -258,7 +261,6 @@ def _add_missing_columns_postgres(inspector, conn):
         for col_name, col_type in [
             ("email", "VARCHAR"),
             ("hashed_password", "VARCHAR"),
-            ("last_seen_at", "TIMESTAMP"),
         ]:
             if col_name not in cols:
                 try:

@@ -223,14 +223,6 @@ const parseUserAgent = (ua: string) => {
   return { device, browser: `${browser} (${os})` };
 };
 
-// 🔴 تابع تشخیص آنلاین بودن (کمتر از ۵ دقیقه)
-const isUserOnline = (lastSeen: string | null) => {
-  if (!lastSeen) return false;
-  const last = new Date(lastSeen).getTime();
-  const now = new Date().getTime();
-  return (now - last) < 5 * 60 * 1000;
-};
-
 const formatBytes = (bytes: number | null | undefined) => {
   if (bytes == null || !Number.isFinite(Number(bytes))) return "نامشخص";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -2038,12 +2030,6 @@ const handleDeleteSub = async (subId: number) => {
                         >
                           <td className="px-3 py-3">
                             <div className="flex items-center gap-2">
-                              <span
-                                className={`h-2 w-2 rounded-full ${
-                                  isUserOnline(u.last_seen_at) ? "bg-green-500" : "bg-gray-500"
-                                }`}
-                                title={isUserOnline(u.last_seen_at) ? "آنلاین" : "آفلاین"}
-                              />
                               <span className="dir-ltr font-mono text-xs font-bold text-white">
                                 {u.phone}
                               </span>
@@ -2494,9 +2480,9 @@ const handleDeleteSub = async (subId: number) => {
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-lg border border-white/5 bg-black/20 p-3">
-                  <p className="text-[10px] text-gray-500">کاربران واردشده فعال</p>
-                  <p className="mt-1 text-2xl font-bold text-emerald-400">{Number(trafficStats?.online_users || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
-                  <p className="mt-1 text-[9px] text-gray-500">فعالیت ثبت‌شده در 5 دقیقه اخیر</p>
+                  <p className="text-[10px] text-gray-500">بازدید صفحات ۷ روز اخیر</p>
+                  <p className="mt-1 text-2xl font-bold text-emerald-400">{Number(trafficStats?.page_views_last_7_days || 0).toLocaleString("fa-IR-u-nu-latn")}</p>
+                  <p className="mt-1 text-[9px] text-gray-500">مجموع بازدیدهای ثبت‌شده</p>
                 </div>
                 <div className="rounded-lg border border-white/5 bg-black/20 p-3">
                   <p className="text-[10px] text-gray-500">بازدید صفحات امروز</p>
@@ -3183,16 +3169,7 @@ const handleDeleteSub = async (subId: number) => {
                 <UserIcon className="h-4 w-4 text-[#d6ad60]" /> مشخصات کاربر
               </h3>
               <div className="space-y-2.5 text-[11px]">
-                <div className="flex justify-between items-center bg-black/20 p-2 rounded-lg">
-                  <span className="text-gray-400">وضعیت:</span>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${isUserOnline(userDetails.user.last_seen_at) ? "bg-green-500/10 text-green-400 border border-green-500/20" : "bg-white/5 text-gray-400 border border-white/10"}`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${isUserOnline(userDetails.user.last_seen_at) ? "bg-green-500 animate-pulse" : "bg-gray-500"}`} />
-                    {isUserOnline(userDetails.user.last_seen_at) ? "آنلاین" : "آفلاین"}
-                    {userDetails.user.last_seen_at && (
-                      <span className="text-gray-500 font-normal mr-1">({formatFaDateTime(userDetails.user.last_seen_at)})</span>
-                    )}
-                  </span>
-                </div>
+
                 <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
                   <span className="text-gray-400">آخرین ورود:</span>
                   <span className="dir-ltr text-gray-300">{formatFaDateTime(userDetails.user.last_login)}</span>
