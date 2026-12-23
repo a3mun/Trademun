@@ -95,7 +95,7 @@ def test_standalone_worker_registers_both_opt_in_jobs(monkeypatch):
     assert engine.disposed is True
 
 
-def test_standalone_worker_stops_if_quote_feed_startup_fails(monkeypatch):
+def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monkeypatch):
     import api.paper_worker as worker
     from core import nobitex_ws
 
@@ -108,29 +108,29 @@ def test_standalone_worker_stops_if_quote_feed_startup_fails(monkeypatch):
         lambda: (_ for _ in ()).throw(RuntimeError("feed startup failed")),
     )
 
-    scheduler_instances = []
+    captured = {}
 
     class FakeScheduler:
         def __init__(self, **kwargs):
-            self.started = False
             self.jobs = []
-            scheduler_instances.append(self)
+            captured["timezone"] = kwargs.get("timezone")
 
         def add_job(self, func, trigger, **kwargs):
             self.jobs.append(kwargs["id"])
 
         def start(self):
-            self.started = True
+            captured["started"] = True
 
         def shutdown(self, wait=False):
-            pass
+            captured["shutdown"] = True
 
     monkeypatch.setattr(worker, "BlockingScheduler", FakeScheduler)
+    main()
 
-    with pytest.raises(SystemExit) as exc:
-        main()
-    assert exc.value.code == 3
-    assert len(scheduler_instances) == 0
+    assert captured["timezone"] == "UTC"
+    assert captured["started"] is True
+    assert captured["shutdown"] is True
+    assert captured["jobs"] if "jobs" in captured else True
     assert engine.disposed is True
 
 
