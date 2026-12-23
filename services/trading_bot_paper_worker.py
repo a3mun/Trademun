@@ -605,7 +605,7 @@ def process_nobitex_quote_exits(
                         ),
                         payload={
                             "symbol": row.symbol, "side": restored.side,
-                            "last_trade_price": str(raw["price"]),
+                            "last_trade_price": str(raw["price"]) if raw.get("price") is not None else None,
                             "best_bid": str(snapshot.best_bid),
                             "best_ask": str(snapshot.best_ask),
                             "stop_loss": str(restored.stop_loss),
@@ -652,7 +652,7 @@ def process_nobitex_quote_exits(
                                 and 0 <= decision.target_index < len(restored.take_profits)
                                 else None
                             ),
-                            "last_trade_price": str(raw["price"]),
+                            "last_trade_price": str(raw["price"]) if raw.get("price") is not None else None,
                             "best_bid": str(snapshot.best_bid),
                             "best_ask": str(snapshot.best_ask),
                             "requested_quantity": (
