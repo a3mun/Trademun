@@ -284,8 +284,8 @@ def create_confirmed_paper_entry(
     if paper_session is None:
         raise PaperEntryError("active_paper_session_required")
 
-    paper_session_id = paper_session_id
-    allocation_equity = allocation_equity
+    paper_session_id = paper_session.id
+    allocation_equity = paper_session.initial_equity
     session_config_json = paper_session.config_json or "{}"
     user_is_admin = bool(active_user.is_admin)
     event_key = f"paper-entry:{paper_session_id}:{key}"
