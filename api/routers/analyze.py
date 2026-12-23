@@ -123,15 +123,17 @@ async def analyze_endpoint(req: AnalyzeRequest, request: Request):
 async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     """تحلیل نماد در همه تایم‌فریم‌ها (برای جدول TF)."""
     rate_limit_for(request, "analyze_multi", limit=30, window_sec=60)
-        tfs = await run_analysis(request, analyze_multi_tf,
-            ticker=req.ticker,
-            source=req.source,
-            market_type=req.market_type,
-            risk_profile=req.risk_profile,
-            strategy=req.strategy,  # 🔴 فاز C
-            ticker_name=req.ticker_name or req.ticker,
-            main_tf=req.timeframe,  # 🔴 جدید
-        )
+    tfs = await run_analysis(
+        request,
+        analyze_multi_tf,
+        ticker=req.ticker,
+        source=req.source,
+        market_type=req.market_type,
+        risk_profile=req.risk_profile,
+        strategy=req.strategy,  # 🔴 فاز C
+        ticker_name=req.ticker_name or req.ticker,
+        main_tf=req.timeframe,  # 🔴 جدید
+    )
 
     if not tfs:
         raise HTTPException(status_code=404, detail="تحلیل چند TF ناموفق بود")
