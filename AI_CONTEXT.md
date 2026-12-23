@@ -4,7 +4,7 @@
 
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز فعلی (باید از GitHub دوباره تأیید شود): `fix/paper-quote-exit-local-worker`
-- آخرین HEAD ثبت‌شده در handoff: `7e4287066e5fa66fa0fb18553bbe7e2ba4886174`؛ SHA زنده را fetch کنید.
+- آخرین SHA دارای تغییر کد با CI سبز: `7e4287066e5fa66fa0fb18553bbe7e2ba4886174`؛ بعد از آن فقط مستندات handoff اصلاح شده‌اند. SHA زنده را fetch کنید؛ commit مستنداتی به‌تنهایی CI کد را اجرا نمی‌کند.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`؛ نام شاخه سرور از آن قابل استنتاج نیست.
 - PR #18 باز و Draft است؛ base فعلی `feature/trading-bot-nobitex-v1`. merge/retarget/close/Ready ممنوع بدون اجازه مستقل.
 - Issue #17 پیگیری Stop Loss؛ Runtime هنوز اثبات نشده.
