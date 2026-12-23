@@ -1,3 +1,18 @@
+# مالک پروژه — محدودیت‌های غیرقابل مذاکره (2026-12-23)
+
+**قبل از هر کار، `docs/AI_HANDOFF_CURRENT_FA.md` را بخوانید.** این فایل مرجع وضعیت جاری تحویل است و بر snapshotهای قدیمی شاخه‌ای در اسناد دیگر مقدم است.
+
+- ممنوع: ساخت/اجرای هر ابزار آزمایشی محلی، نسخه دوم، دیتابیس دوم، QA DB، فایل/پوشه موقت یا تستی. وجود اسکریپت آزمایشی در مخزن مجوز اجرای آن نیست.
+- تمام بررسی‌ها و تغییرات فقط در GitHub و روی شاخه کاری فعال مورد تأیید مالک انجام شوند. لوکال موجود فقط برای مشاهده تغییرات است؛ هیچ فایل یا پوشه جدیدی در آن ایجاد نکنید.
+- هیچ Worker، Scheduler، API، سرویس یا پردازش موجود را اجرا، متوقف یا restart نکنید مگر با دستور صریح مالک.
+- تغییرات محلی و فایل‌های untracked را reset، stash، overwrite، حذف یا جابه‌جا نکنید.
+- قبل از تغییر کد، بررسی read-only انجام دهید، شواهد را به زبان ساده گزارش کنید و تأیید صریح مالک را بگیرید. در هر نوبت فقط یک گام.
+- هیچ checkout به شاخه تاریخی، branch creation/deletion، reset، rebase، force-push، merge، تغییر `main` یا deploy بدون مجوز صریح مجزا انجام نشود.
+- هیچ سفارش واقعی، برداشت یا انتقال وجه نوبیتکس اجرا نشود؛ `execution_authorized=false` حفظ شود. موقعیت واقعی فقط خواندنی است.
+- سرور، Production DB، env و سرویس‌های Production خارج از دامنه‌اند.
+
+---
+
 ## Mandatory project context and source of truth
 
 Before any repository task, read `docs/AI_HANDOFF_CONTEXT_FA.md` (Persian canonical handoff) and `AI_CONTEXT.md` (English quick map). For trading-bot work, continue with `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`, `docs/TRADING_BOT_ROADMAP_FA.md`, and `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md`. Verify current GitHub SHA/CI; historical branch names in older notes are not authoritative.
