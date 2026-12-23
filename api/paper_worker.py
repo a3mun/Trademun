@@ -100,6 +100,12 @@ def get_worker_engine():
     )
 
 
+def _clear_worker_engine_cache() -> None:
+    clear_cache = getattr(get_worker_engine, "cache_clear", None)
+    if callable(clear_cache):
+        clear_cache()
+
+
 def validate_worker_database(engine, session_ids: set[int] | None = None) -> None:
     """Read-only preflight: verify schema and any explicitly allowed sessions."""
     try:
@@ -226,7 +232,7 @@ def main() -> None:
             "[NobitexWS] Paper worker feed startup failed; worker will not start"
         )
         engine.dispose()
-        get_worker_engine.cache_clear()
+        _clear_worker_engine_cache()
         raise SystemExit(3) from exc
 
     scheduler = BlockingScheduler(timezone="UTC")
@@ -269,7 +275,7 @@ def main() -> None:
     finally:
         scheduler.shutdown(wait=False)
         engine.dispose()
-        get_worker_engine.cache_clear()
+        _clear_worker_engine_cache()
 
 
 if __name__ == "__main__":
