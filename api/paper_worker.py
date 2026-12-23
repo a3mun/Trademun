@@ -206,24 +206,23 @@ def main() -> None:
     except ValueError as exc:
         logger.error("[PaperWorker] %s", exc)
         raise SystemExit(4) from exc
-    allow_all_sessions = allow_all_sessions_enabled()
-    if session_ids is None and not allow_all_sessions:
-        logger.error(
-            "[PaperWorker] refusing unrestricted session access; configure "
-            "TRADING_BOT_PAPER_WORKER_SESSION_IDS or explicitly allow all sessions"
-        )
-        raise SystemExit(7)
-    if session_ids is not None and auto_entry_enabled:
-        logger.error(
-            "[PaperWorker] automatic entry is incompatible with an explicit session-exit scope"
-        )
-        raise SystemExit(5)
     if not position_enabled:
         logger.error(
             "[PaperWorker] position manager must be enabled with %s=true",
             WORKER_ENV,
         )
         raise SystemExit(2)
+    if session_ids is not None and auto_entry_enabled:
+        logger.error(
+            "[PaperWorker] automatic entry is incompatible with an explicit session-exit scope"
+        )
+        raise SystemExit(5)
+    if session_ids is None and not allow_all_sessions_enabled():
+        logger.error(
+            "[PaperWorker] refusing unrestricted session access; configure "
+            "TRADING_BOT_PAPER_WORKER_SESSION_IDS or explicitly allow all sessions"
+        )
+        raise SystemExit(7)
 
     try:
         engine = get_worker_engine()
