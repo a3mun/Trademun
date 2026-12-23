@@ -664,7 +664,12 @@ def create_confirmed_paper_entry(
     if (final_session.config_json or "{}") != session_config_json:
         raise PaperEntryError("paper_entry_state_changed_retry")
     final_equity = _decimal(final_session.current_equity, "current_equity", positive=True)
-    if final_equity != current_equity:
+    final_allocation_equity = _decimal(
+        final_session.initial_equity, "initial_equity", positive=True
+    )
+    if final_equity != current_equity or final_allocation_equity != _decimal(
+        allocation_equity, "allocation_equity", positive=True
+    ):
         raise PaperEntryError("paper_entry_state_changed_retry")
     final_open_positions, final_trades_today, final_committed_margin = (
         get_paper_open_position_totals(
