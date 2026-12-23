@@ -144,6 +144,7 @@ def process_paper_auto_entries(
     db: Session,
     *,
     max_sessions: int = 20,
+    session_ids: set[int] | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Attempt at most one top-ranked candidate per explicitly enabled user session."""
@@ -151,6 +152,11 @@ def process_paper_auto_entries(
     if current.tzinfo is None or current.utcoffset() is None:
         return {"sessions_seen": 0, "enabled": 0, "created": 0, "duplicates": 0, "blocked": 0, "errors": 1}
     current = current.astimezone(timezone.utc)
+    if session_ids is not None and (
+        not session_ids
+        or any(not isinstance(value, int) or isinstance(value, bool) or value <= 0 for value in session_ids)
+    ):
+        raise ValueError("invalid_auto_entry_session_scope")
     stats: dict[str, Any] = {
         "sessions_seen": 0, "enabled": 0, "created": 0,
         "duplicates": 0, "blocked": 0, "errors": 0, "deferred": 0,
@@ -163,6 +169,10 @@ def process_paper_auto_entries(
             TradingBotPaperSession.status == "active",
             TradingBotPaperSession.provider == "nobitex",
             User.is_active.is_(True),
+            *(
+                [TradingBotPaperSession.id.in_(sorted(session_ids))]
+                if session_ids is not None else []
+            ),
         )
         .order_by(
             TradingBotPaperSession.updated_at.asc(),
