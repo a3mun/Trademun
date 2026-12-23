@@ -2956,10 +2956,15 @@ def get_paper_opportunities(
             "analysis_diagnostics": diagnostics,
         }
 
+    # All configuration and scan-state reads above are complete. Release
+    # this request's read transaction before it can wait on the cross-process
+    # analysis lock; the cache helper may roll back while polling for that lock.
+    active_session_id = active_session.id
+    session.commit()
     market_analysis, shared_analysis_cached = get_or_compute_shared_analysis(
         session,
         user_id=user.id,
-        session_id=active_session.id,
+        session_id=active_session_id,
         cache_key=cache_key,
         compute=compute_market_analysis,
         ttl_seconds=180,
