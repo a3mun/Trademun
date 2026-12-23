@@ -209,6 +209,7 @@ def _margin_market_catalog_for_user(
     if row is not None and row.status == "active":
         try:
             client = build_exchange_client_for_user(session, user_id=user_id)
+            session.close()
             return fetch_public_margin_market_catalog(
                 api_client=client,
                 cache_key=f"user-market-catalog:{user_id}",
@@ -221,6 +222,7 @@ def _margin_market_catalog_for_user(
         except Exception as exc:
             raise NobitexMarketDataError("nobitex_market_metadata_unavailable") from exc
 
+    session.close()
     try:
         with requests.Session() as public_session:
             return fetch_public_margin_market_catalog(
@@ -239,6 +241,7 @@ def _main_margin_market_catalog_for_user(
     """Read personalized Nobitex market leverage using this account's READ API key."""
     try:
         client = build_exchange_client_for_user(session, user_id=user_id)
+        session.close()
         return fetch_public_margin_market_catalog(
             api_client=client,
             cache_key=f"main-account:{user_id}",
@@ -391,6 +394,7 @@ def save_main_trading_settings(
             raise HTTPException(status_code=422, detail="wallet_percentage_out_of_range")
         try:
             exchange_client = build_exchange_client_for_user(session, user_id=user.id)
+            session.close()
             margin_payload = exchange_client.list_wallets("margin")
             margin_wallets = _wallet_snapshot(margin_payload, "margin")
             _, wallet_valuation = value_wallet_snapshot(margin_wallets)
@@ -558,6 +562,9 @@ def get_main_opportunities(
     if not ticker_to_symbol:
         raise HTTPException(status_code=409, detail="main_market_selection_empty")
 
+    # The market catalog and settings are now in memory; release the DB
+    # connection before running potentially slow multi-symbol analysis.
+    session.close()
     candidates: list[dict[str, Any]] = []
     analysis_errors: list[dict[str, str]] = []
     analysis_diagnostics: list[dict[str, Any]] = []
@@ -735,6 +742,7 @@ def preflight_main_account_candidate(
 
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
+        session.close()
         margin_wallet = client.list_wallets("margin")
         positions = client.list_positions()
         delegation = client.get_delegation_limit(body.market_symbol)
@@ -881,6 +889,7 @@ def preview_main_account_risk(
             raise HTTPException(status_code=409, detail="main_candidate_no_longer_valid")
 
         client = build_exchange_client_for_user(session, user_id=user.id)
+        session.close()
         margin_wallet = client.list_wallets("margin")
         positions = client.list_positions()
         delegation = client.get_delegation_limit(body.market_symbol)
@@ -1073,6 +1082,7 @@ def get_wallet_snapshot(
     rate_limit(f"trading_bot_wallets_user:{user.id}", limit=8, window_sec=120)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
+        session.close()
         spot_payload = client.list_wallets("spot")
         margin_payload = client.list_wallets("margin")
         raw_wallets = _wallet_snapshot(spot_payload, "spot") + _wallet_snapshot(margin_payload, "margin")
@@ -1108,6 +1118,7 @@ def get_active_margin_positions(
     rate_limit(f"trading_bot_positions_user:{user.id}", limit=6, window_sec=60)
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
+        session.close()
         payload = client.list_positions()
         positions = payload.get("positions")
         if not isinstance(positions, list):
@@ -1532,6 +1543,7 @@ def start_paper_session(
             raise HTTPException(status_code=422, detail="wallet_percentage_out_of_range")
         try:
             client = build_exchange_client_for_user(session, user_id=user.id)
+            session.close()
             margin_payload = client.list_wallets("margin")
             raw_wallets = _wallet_snapshot(margin_payload, "margin")
             _, wallet_totals = value_wallet_snapshot(raw_wallets)
@@ -3411,6 +3423,7 @@ def preview_paper_position_size(
             credential = get_nobitex_credential(session, user_id=user.id)
             if credential is not None and credential.status == "active":
                 client = build_exchange_client_for_user(session, user_id=user.id)
+                session.close()
                 delegation_payload = client.get_delegation_limit(body.market_symbol)
                 market = evaluate_user_delegation(market, delegation_payload)
                 personal_limits_checked = True
