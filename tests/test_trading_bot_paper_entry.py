@@ -1018,3 +1018,47 @@ def test_confirmed_paper_entry_blocks_tp_tranche_that_does_not_cover_actual_cost
             TradingBotPaperPosition.status == "open",
         )
     ).all() == []
+
+
+def test_confirmed_entry_releases_lock_for_analysis_and_rejects_changed_equity(entry_db, monkeypatch):
+    import services.trading_bot_paper_entry as entry
+    from api.models import TradingBotPaperSession
+
+    _mock_dependencies(monkeypatch)
+    paper = create_paper_session(
+        entry_db, user_id=911, initial_equity="1000", config=_config()
+    )
+    original_analyzer = entry.analyze_bot_symbol
+
+    def mutate_equity_during_analysis(*args, **kwargs):
+        assert not entry_db.in_transaction()
+        result = original_analyzer(*args, **kwargs)
+        row = entry_db.exec(
+            select(TradingBotPaperSession).where(
+                TradingBotPaperSession.id == paper.id
+            )
+        ).first()
+        row.current_equity = "900"
+        entry_db.add(row)
+        entry_db.commit()
+        return result
+
+    monkeypatch.setattr(entry, "analyze_bot_symbol", mutate_equity_during_analysis)
+    with pytest.raises(PaperEntryError, match="paper_entry_state_changed_retry"):
+        create_confirmed_paper_entry(
+            entry_db,
+            user_id=911,
+            market_symbol="BTCUSDT",
+            timeframe="۱۵ دقیقه",
+            leverage=2,
+            idempotency_key="entry-state-revalidation-001",
+            now=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+
+    assert entry_db.exec(
+        select(TradingBotPaperPosition).where(
+            TradingBotPaperPosition.user_id == 911,
+            TradingBotPaperPosition.session_id == paper.id,
+            TradingBotPaperPosition.status == "open",
+        )
+    ).all() == []
