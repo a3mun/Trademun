@@ -53,9 +53,23 @@ def _shared_lock(session: Session, cache_key: str) -> Iterator[None]:
     bind = session.get_bind()
     if bind.dialect.name == "postgresql":
         lock_id = int.from_bytes(hashlib.sha256(cache_key.encode("ascii")).digest()[:8], "big", signed=True)
-        session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": lock_id})
-        yield
-        return
+        # Do not block inside pg_advisory_xact_lock: every blocked request would
+        # keep a SQLAlchemy connection checked out for the full compute duration.
+        # A failed try is rolled back before polling again, returning that
+        # connection to the pool. The winning transaction retains the lock until
+        # the cache read/write commits or rolls back.
+        while True:
+            acquired = bool(
+                session.execute(
+                    text("SELECT pg_try_advisory_xact_lock(:lock_id)"),
+                    {"lock_id": lock_id},
+                ).scalar_one()
+            )
+            if acquired:
+                yield
+                return
+            session.rollback()
+            time.sleep(0.05)
 
     from services.cache import key_lock
 
