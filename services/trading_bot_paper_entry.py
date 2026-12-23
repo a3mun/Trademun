@@ -284,7 +284,11 @@ def create_confirmed_paper_entry(
     if paper_session is None:
         raise PaperEntryError("active_paper_session_required")
 
-    event_key = f"paper-entry:{paper_session.id}:{key}"
+    paper_session_id = paper_session.id
+    allocation_equity = paper_session.initial_equity
+    session_config_json = paper_session.config_json or "{}"
+    user_is_admin = bool(active_user.is_admin)
+    event_key = f"paper-entry:{paper_session_id}:{key}"
     duplicate = db.exec(
         select(TradingBotPaperEvent).where(
             TradingBotPaperEvent.user_id == user_id,
@@ -296,16 +300,11 @@ def create_confirmed_paper_entry(
             "created": False,
             "duplicate": True,
             "position_id": duplicate.position_id,
-            "session_id": paper_session.id,
+            "session_id": paper_session_id,
             "execution_authorized": False,
         }
 
-    # Charge entry quotas only for a genuinely new idempotency key. A retried
-    # confirmation after a timeout must return the original result without
-    # consuming another manual-entry slot.
-    if before_new_entry is not None:
-        before_new_entry()
-
+    # Entry admission is charged only after the final locked revalidation.
     try:
         config = json.loads(paper_session.config_json or "{}")
         if not isinstance(config, dict) or config.get("mode") != "paper" or config.get("execution_authorized") is not False:
@@ -314,7 +313,7 @@ def create_confirmed_paper_entry(
             raise PaperEntryError("paper_account_mode_inactive")
         if auto_entry and config.get("paper_auto_entry_enabled") is not True:
             raise PaperEntryError("paper_auto_entry_disabled")
-        if auto_entry and not active_user.is_admin and get_current_bot_subscription(db, user_id, current) is None:
+        if auto_entry and not user_is_admin and get_current_bot_subscription(db, user_id, current) is None:
             raise PaperEntryError("paper_bot_subscription_inactive")
         if not auto_entry and config.get("paper_auto_entry_enabled") is True:
             raise PaperEntryError("paper_auto_entry_active_manual_entry_blocked")
@@ -356,11 +355,11 @@ def create_confirmed_paper_entry(
         exit_slippage_rate = _decimal(costs.get("exit_slippage_rate"), "exit_slippage_rate")
         if not 0 <= fee_rate <= Decimal("0.1") or not 0 <= exit_slippage_rate <= Decimal("0.05"):
             raise PaperEntryError("paper_execution_cost_profile_invalid")
-        max_concurrent_positions = 10 if active_user.is_admin else 5
-        max_daily_trades = 20 if active_user.is_admin else 10
+        max_concurrent_positions = 10 if user_is_admin else 5
+        max_daily_trades = 20 if user_is_admin else 10
         policy = validate_paper_risk_settings(
             risk_settings,
-            initial_equity=paper_session.initial_equity,
+            initial_equity=allocation_equity,
             max_allowed_concurrent_positions=max_concurrent_positions,
             max_allowed_daily_trades=max_daily_trades,
         )
@@ -377,8 +376,13 @@ def create_confirmed_paper_entry(
     # Reserve the already committed margin before calculating another entry.
     # The session row is locked, so concurrent entries see the latest totals.
     open_positions, trades_today, committed_margin = get_paper_open_position_totals(
-        db, user_id=user_id, session_id=paper_session.id, now=current
+        db, user_id=user_id, session_id=paper_session_id, now=current
     )
+
+    # Release the session row lock before candle analysis, market metadata,
+    # delegation, and order-book network requests. State is revalidated under
+    # the same row lock immediately before persistence.
+    db.commit()
 
     # Re-run the same analyzer profile used by the scanner; never trust
     # client-provided prices, levels, or direction.
@@ -447,6 +451,9 @@ def create_confirmed_paper_entry(
         except (TradingBotCredentialError, NobitexApiKeyError, TypeError, ValueError) as exc:
             raise PaperEntryError("paper_account_read_constraints_unavailable") from exc
 
+    # Credential lookup/client construction are local DB work; do not retain
+    # their transaction while the following exchange requests are in flight.
+    db.commit()
     try:
         with requests.Session() as public_session:
             catalog = fetch_public_margin_market_catalog(
@@ -524,7 +531,7 @@ def create_confirmed_paper_entry(
         preview = calculate_paper_position_size(
             policy,
             initial_equity=current_equity,
-            allocation_equity=paper_session.initial_equity,
+            allocation_equity=allocation_equity,
             committed_margin=committed_margin,
             entry_price=mid,
             stop_loss=stop_loss,
@@ -623,16 +630,67 @@ def create_confirmed_paper_entry(
         if required_capacity > account_limit:
             raise PaperEntryError("paper_user_delegation_capacity_exceeded")
     actual_margin = actual_notional / Decimal(leverage)
+    # Reacquire the session lock only after all exchange/network work. Reject
+    # stale sizing inputs instead of persisting against changed equity, risk
+    # settings, daily limits, or concurrently opened positions.
+    final_user = db.exec(
+        select(User).where(User.id == user_id, User.is_active.is_(True))
+    ).first()
+    if final_user is None or bool(final_user.is_admin) != user_is_admin:
+        raise PaperEntryError("paper_entry_state_changed_retry")
+    final_session = db.exec(
+        select(TradingBotPaperSession).where(
+            TradingBotPaperSession.id == paper_session_id,
+            TradingBotPaperSession.user_id == user_id,
+            TradingBotPaperSession.status == "active",
+        ).with_for_update()
+    ).first()
+    if final_session is None:
+        raise PaperEntryError("active_paper_session_required")
+    duplicate = db.exec(
+        select(TradingBotPaperEvent).where(
+            TradingBotPaperEvent.user_id == user_id,
+            TradingBotPaperEvent.event_key == event_key,
+        )
+    ).first()
+    if duplicate is not None:
+        return {
+            "created": False,
+            "duplicate": True,
+            "position_id": duplicate.position_id,
+            "session_id": paper_session_id,
+            "execution_authorized": False,
+        }
+    if (final_session.config_json or "{}") != session_config_json:
+        raise PaperEntryError("paper_entry_state_changed_retry")
+    final_equity = _decimal(final_session.current_equity, "current_equity", positive=True)
+    if final_equity != current_equity:
+        raise PaperEntryError("paper_entry_state_changed_retry")
+    final_open_positions, final_trades_today, final_committed_margin = (
+        get_paper_open_position_totals(
+            db, user_id=user_id, session_id=paper_session_id, now=current
+        )
+    )
+    if (
+        final_open_positions != open_positions
+        or final_trades_today != trades_today
+        or final_committed_margin != committed_margin
+    ):
+        raise PaperEntryError("paper_entry_state_changed_retry")
     duplicate_open = db.exec(
         select(TradingBotPaperPosition).where(
             TradingBotPaperPosition.user_id == user_id,
-            TradingBotPaperPosition.session_id == paper_session.id,
+            TradingBotPaperPosition.session_id == paper_session_id,
             TradingBotPaperPosition.symbol == symbol,
             TradingBotPaperPosition.status == "open",
         ).limit(1)
     ).first()
     if duplicate_open is not None:
         raise PaperEntryError("paper_position_already_open")
+    if auto_entry and not user_is_admin and get_current_bot_subscription(db, user_id, current) is None:
+        raise PaperEntryError("paper_bot_subscription_inactive")
+    if before_new_entry is not None:
+        before_new_entry()
 
     guard = evaluate_paper_entry_guard(
         policy,
