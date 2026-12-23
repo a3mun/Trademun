@@ -218,6 +218,11 @@ def main() -> None:
     except WorkerDatabaseError as exc:
         logger.error("[PaperWorker] database preflight failed: %s", exc)
         raise SystemExit(6) from exc
+    except Exception as exc:
+        logger.exception(
+            "[PaperWorker] database initialization failed; worker will not start"
+        )
+        raise SystemExit(6) from exc
 
     # Start the quote feed before registering any jobs. Without a healthy feed,
     # neither quote exits nor the worker scheduler are allowed to start.
