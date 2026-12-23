@@ -40,14 +40,14 @@ def test_paper_worker_main_exits_before_database_preflight_when_disabled(monkeyp
 
 
 def test_auto_entry_worker_requires_position_manager(monkeypatch):
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false")
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 2
 
 
-def test_standalone_worker_registers_both_opt_in_jobs(monkeypatch):
+def test_standalone_worker_always_registers_auto_entry_cycle(monkeypatch):
     import api.paper_worker as worker
     from core import nobitex_ws
 
@@ -133,7 +133,10 @@ def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monk
     assert captured["timezone"] == "UTC"
     assert captured["started"] is True
     assert captured["shutdown"] is True
-    assert captured["jobs"] == ["trading_bot_paper_position_manager"]
+    assert captured["jobs"] == [
+        "trading_bot_paper_position_manager",
+        "trading_bot_paper_auto_entry",
+    ]
     assert engine.disposed is True
 
 
@@ -146,13 +149,6 @@ def test_paper_worker_refuses_unrestricted_sessions_by_default(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 7
-
-
-def test_auto_entry_worker_is_disabled_by_default(monkeypatch):
-    from api.paper_worker import auto_entry_worker_enabled
-
-    monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
-    assert auto_entry_worker_enabled() is False
 
 
 @pytest.mark.parametrize(
@@ -195,7 +191,7 @@ def test_paper_worker_allows_auto_entry_with_explicit_session_scope(monkeypatch)
 
     engine = _patch_worker_runtime(monkeypatch, worker)
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
     monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", "7")
     monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", "false")
 
