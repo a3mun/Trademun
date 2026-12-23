@@ -341,6 +341,31 @@ def close_paper_position_manually(
         position_id=position_id,
         expected_updated_at=expected_updated_at,
     )
+    if not saved["processed"]:
+        current_row = db.exec(
+            select(TradingBotPaperPosition).where(
+                TradingBotPaperPosition.id == position_id,
+                TradingBotPaperPosition.user_id == user_id,
+                TradingBotPaperPosition.session_id == session_id,
+            )
+        ).first()
+        if current_row is None:
+            raise PaperCloseError("paper_position_not_found")
+        try:
+            current_state = json.loads(current_row.state_json or "{}")
+            remaining_quantity = str(current_state.get("remaining_quantity", "0"))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise PaperCloseError("paper_position_state_unavailable") from None
+        return {
+            "created": False,
+            "duplicate": True,
+            "session_id": session_id,
+            "position_id": position_id,
+            "closed": current_row.status != "open",
+            "remaining_quantity": remaining_quantity,
+            "execution_authorized": False,
+            "live_order_submitted": False,
+        }
     return {
         "created": bool(saved["processed"]),
         "duplicate": not bool(saved["processed"]),
