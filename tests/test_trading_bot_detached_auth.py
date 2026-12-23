@@ -2,6 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
+from fastapi.routing import APIRoute
+
+from api.deps import get_current_user_detached
 
 from api.routers import trading_bot
 
@@ -75,3 +78,21 @@ def test_admin_bot_subscription_bypass_does_not_open_session(monkeypatch):
 
     monkeypatch.setattr(trading_bot, "Session", unexpected_session)
     assert trading_bot.require_bot_subscription(user) is user
+
+
+def _dependency_calls(dependant):
+    yield dependant.call
+    for child in dependant.dependencies:
+        yield from _dependency_calls(child)
+
+
+def test_all_trading_bot_routes_use_detached_identity_dependencies():
+    routes = [route for route in trading_bot.router.routes if isinstance(route, APIRoute)]
+    assert routes
+    for route in routes:
+        calls = tuple(_dependency_calls(route.dependant))
+        assert get_current_user_detached in calls, route.path
+        assert all(
+            getattr(call, "__name__", "") != "get_current_user"
+            for call in calls
+        ), route.path
