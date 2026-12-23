@@ -1,48 +1,39 @@
 # تحویل جاری پروژه Trademun
 
-> این سند راهنمای ادامه کار است، نه مرجع ثابت SHA. پیش از هر اقدام، وضعیت زنده GitHub را بخوانید و SHA شاخه را همان لحظه ثبت کنید.
+> برای تحویل کامل، تاریخچه تصمیم‌ها، نقشه فایل‌ها و چک‌لیست‌ها ابتدا `docs/AI_HANDOFF_MASTER_FA.md` را بخوانید. این سند فقط snapshot جاری است و باید از GitHub به‌روز شود.
 
-## مرجع‌ها و نقطه شروع
-
+## وضعیت ثبت‌شده در 2026-12-23
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- PR مرتبط: [#18](https://github.com/a3mun/Trademun/pull/18)، باز و Draft؛ base فعلی آن `feature/trading-bot-nobitex-v1` است. بدون اجازه مالک، base، وضعیت Draft یا ادغام را تغییر ندهید.
-- Issue پیگیری SL: [#17](https://github.com/a3mun/Trademun/issues/17).
-- **آخرین کامیت شناخته‌شده سرور:** `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA مرجع مقایسه کد است؛ نام شاخه سرور را از روی آن حدس نزنید. شاخه کاری جاری در تاریخچه GitHub این commit را دارد؛ اختلاف‌ها را با همین SHA بررسی کنید.
-- HEAD شاخه کاری و CI همیشه باید از GitHub خوانده شوند؛ SHAهای ثبت‌شده در پیام‌ها و اسناد قدیمی ممکن است منقضی شده باشند.
+- HEAD آخرین بررسی: `7e4287066e5fa66fa0fb18553bbe7e2ba4886174`؛ پیش از هر اقدام SHA زنده را از GitHub بخوانید.
+- آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
+- PR #18 باز و Draft با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
+- Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
+- CI روی SHA ثبت‌شده: Trading bot foundation validation (۶/۶ Job موفق) و Graphify موفق.
+- CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
-## محدودیت‌های قطعی مالک
+## محدودیت‌های مالک
+- فقط GitHub و GitHub Actions؛ لوکال صرفاً مشاهده.
+- ممنوعیت ساخت/اجرای ابزار محلی، پروژه دوم، DB دوم/QA، فایل/پوشه موقت یا تستی.
+- هیچ Worker/API/Scheduler یا سرویس محلی/سرور اجرا، متوقف یا restart نشود.
+- هیچ تغییر در main، Production، سرور، دیتابیس واقعی، env یا سرویس‌ها.
+- هیچ merge/deploy، تغییر base/وضعیت PR، reset/rebase/force-push یا branch create/delete بدون مجوز جداگانه.
+- هیچ سفارش واقعی، برداشت یا انتقال Nobitex؛ `execution_authorized=false`.
+- شماره کارت `api/config.py` بنا بر تأیید مالک عمدی است؛ دست نزنید.
 
-- هیچ نسخه دوم پروژه، دیتابیس دوم/QA، ابزار آزمایشی، فایل یا پوشه موقت/تستی در لوکال ایجاد یا اجرا نشود.
-- تمام بررسی، تغییر کد و اعتبارسنجی فقط از طریق GitHub و GitHub Actions انجام شود. لوکال فقط برای مشاهده تغییرات است.
-- هیچ Worker، Scheduler، API، سرویس یا پردازش محلی/سرور اجرا، متوقف یا restart نشود.
-- فایل‌های محلی و untracked هرگز reset، stash، overwrite، حذف یا جابه‌جا نشوند.
-- هیچ تغییری در `main`، هیچ merge، تغییر base PR، force-push، reset، rebase، ساخت/حذف branch یا deploy بدون مجوز جداگانه انجام نشود.
-- هیچ سفارش واقعی، برداشت یا انتقال وجه نوبیتکس اجرا نشود؛ `execution_authorized=false` حفظ شود. موقعیت‌های واقعی فقط خواندنی‌اند.
-- شماره کارت موجود در `api/config.py` بنا بر تأیید مالک عمدی است و نباید در این مجموعه تغییرات دست‌کاری شود.
-- سرور، Production DB، env و سرویس‌های Production خارج از دامنه‌اند.
+## کارهای باز
+1. Issue #17: اثبات مسیر Stop Loss از feed و freshness تا trigger/latch، close، partial fill، retry و persistence؛ Runtime هنوز اثبات نشده.
+2. بررسی Worker مستقل: AutoEntry فقط با فلگ صریح و scope نشست مجاز؛ خروج موقعیت باز مستقل از AutoEntry/Kill Switch ادامه یابد.
+3. بازبینی API/DB pool، limiter، single-flight و timeout/retry.
+4. هم‌راستایی منبع داده کارت سیگنال و جدول تایم‌فریم؛ hook `useDataLoop` و کش canonical را بررسی کنید.
+5. اهرم نیم‌پله‌ای، قواعد بازار/سمت، notional در برابر collateral، fee/slippage/PnL و محدودیت Funding.
+6. Branch protection، انتخاب LICENSE و secret scan تاریخچه در وضعیت باز هستند.
 
-## وضعیت فنی شناخته‌شده
-
-- شاخه کاری شامل تغییرات گسترده نسبت به کامیت سرور است؛ فقط اختلاف‌های موردنیاز را با مرجع دقیق بالا بررسی کنید. وجود کامیت سرور در تاریخچه شاخه به معنی تأیید همه تغییرات شاخه برای Production نیست.
-- علت قطعی بسته‌نشدن Stop Loss هنوز اثبات نشده است. اجرای CI یا وجود job در کد، اثبات اجرای runtime نیست.
-- Worker مستقل Paper، مدیر موقعیت مبتنی بر کندل و مدیر خروج Quote را جداگانه زمان‌بندی می‌کند. فید WebSocket برای Quote Exit لازم است.
-- ورود خودکار Paper باید هم فلگ deployment-level روشن داشته باشد و هم opt-in صریح هر نشست و guardهای ریسک را پاس کند. خاموش بودن فلگ باید مانع زمان‌بندی چرخه AutoEntry شود.
-- هیچ تستی در لوکال اجرا نشود. نتایج معتبر فقط از GitHub Actions همان SHA ثبت شوند؛ این نتایج نیز جایگزین پذیرش runtime توسط مالک نیستند.
-
-## اولویت‌های باز
-
-1. بررسی زنجیره Stop Loss از قیمت/کندل یا Quote تا ثبت close و fill، با شواهد کد و CI؛ علت را تا زمان اثبات قطعی اعلام نکنید.
-2. بازبینی idempotency خروج، جلوگیری از close تکراری، هزینه/کارمزد/اسپرد/لغزش و PnL.
-3. بازبینی حد زیان روزانه، Kill Switch، رویدادها و گزارش عملکرد.
-4. بررسی کش و fan-out درخواست‌های تحلیل بدون تغییر موتور، فرمول، وزن یا خروجی سیگنال.
-5. هماهنگی منبع داده کارت سیگنال و جدول تایم‌فریم و سپس سازگاری انتخاب بازار/صرافی/نماد/تایم‌فریم.
-
-## روال مجاز
-
-1. ابتدا این سند، `AGENTS.md` و اسناد معماری/قرارداد Paper را بخوانید.
-2. branch، HEAD، PR، Issue و CI را از GitHub بررسی کنید.
-3. اختلاف‌ها را با کامیت دقیق سرور مقایسه کنید؛ نه با نام یا HEAD فرضی `main`.
-4. تغییرات را فقط روی شاخه مجاز و در GitHub ثبت کنید. از GitHub Actions برای اعتبارسنجی استفاده کنید.
-5. PR #18 را Draft و ادغام‌نشده نگه دارید؛ هیچ انتشار یا تغییر Production انجام ندهید.
-6. وضعیت SL را تا زمان اثبات از طریق شواهد قابل تکرار، «حل‌شده» اعلام نکنید.
+## مسیر خواندن
+1. `AGENTS.md`
+2. `docs/AI_HANDOFF_MASTER_FA.md`
+3. `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`
+4. `docs/TRADING_BOT_ROADMAP_FA.md`
+5. `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md` و `docs/TRADING_BOT_ACCOUNTING_FA.md`
+6. `docs/trading-bot/ENGINEERING_LOG.md`
+7. برای انتشار فقط مطالعه: `docs/PRODUCTION_DEPLOYMENT_FA.md` و `docs/DEPLOYMENT_OPERATIONS_FA.md`
