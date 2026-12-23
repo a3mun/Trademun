@@ -224,21 +224,21 @@ def main() -> None:
         )
         raise SystemExit(6) from exc
 
-    # Start the quote feed before registering any jobs. Without a healthy feed,
-    # neither quote exits nor the worker scheduler are allowed to start.
+    # Match the production scheduler: candle-based management remains active
+    # if the public quote feed is unavailable; only intrabar quote exits are
+    # withheld until the feed can be started successfully.
+    quote_feed_started = False
     try:
         from core.nobitex_ws import start_nobitex_ws_background_thread
 
         ws_thread = start_nobitex_ws_background_thread()
         if ws_thread is None or not ws_thread.is_alive():
             raise RuntimeError("Nobitex WebSocket background thread is not alive")
+        quote_feed_started = True
     except Exception as exc:
         logger.exception(
-            "[NobitexWS] Paper worker feed startup failed; worker will not start"
+            "[NobitexWS] Paper quote feed unavailable; candle manager remains enabled"
         )
-        engine.dispose()
-        _clear_worker_engine_cache()
-        raise SystemExit(3) from exc
 
     scheduler = BlockingScheduler(timezone="UTC")
     scheduler.add_job(
@@ -250,14 +250,19 @@ def main() -> None:
         coalesce=True,
         misfire_grace_time=30,
     )
-    scheduler.add_job(
-        run_paper_quote_exit_cycle,
-        IntervalTrigger(seconds=2),
-        id="trading_bot_paper_quote_exit_manager",
-        max_instances=1,
-        coalesce=True,
-        misfire_grace_time=5,
-    )
+    if quote_feed_started:
+        scheduler.add_job(
+            run_paper_quote_exit_cycle,
+            IntervalTrigger(seconds=2),
+            id="trading_bot_paper_quote_exit_manager",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=5,
+        )
+    else:
+        logger.error(
+            "[PaperQuoteWorker] quote exit manager not scheduled because Nobitex feed is unavailable"
+        )
     if auto_entry_enabled:
         scheduler.add_job(
             run_paper_auto_entry_cycle,
