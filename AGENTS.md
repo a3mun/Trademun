@@ -55,12 +55,12 @@ Before any repository task, read `docs/AI_HANDOFF_CURRENT_FA.md`, then `AGENTS.m
 
 ## Branch lifecycle and release policy
 
-- `main` is the only stable integration and production source branch.
-- Start new work from the latest `origin/main`; use one focused feature branch and a PR back to `main`.
-- The next Nobitex bot development branch, after legacy branch cleanup, is `feature/trading-bot-nobitex-v1`. Create it from the fresh `main`; never reuse stale branch history.
-- Do not delete a branch until every unique commit/change is either merged into `main` or explicitly approved for discard. Review open PRs and compare file-level changes first; squash-merged history can make naive branch comparisons misleading.
-- Keep production checked out on `main`; never use a development branch as a production deploy target.
-- After merge, verify `main` SHA and CI before any separately approved production release.
+- The currently authorized work branch is `fix/paper-quote-exit-local-worker`; continue on it unless the owner explicitly authorizes a different branch.
+- The last known server code commit is `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. Compare against this exact SHA; do not infer the server branch name or assume repository `main` is deployed.
+- Keep PR #18 Draft, open, and on its existing base. Do not retarget, merge, or close it without separate owner approval.
+- Do not create, delete, rename, reset, rebase, or force-update branches. Preserve unique commits and existing history.
+- Do not change `main`, production checkout, server data, or deployment configuration.
+- Any future release requires a separate explicit approval, exact target SHA, green GitHub Actions, and a reviewed production plan.
 
 ## Trading bot code map
 

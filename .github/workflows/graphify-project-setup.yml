@@ -8,6 +8,8 @@ on:
   push:
     branches:
       - main
+      - feature/trading-bot-nobitex-v1
+      - fix/paper-quote-exit-local-worker
     paths:
       - "api/**"
       - "core/**"
@@ -22,6 +24,8 @@ on:
   pull_request:
     branches:
       - main
+      - feature/trading-bot-nobitex-v1
+      - fix/paper-quote-exit-local-worker
     paths:
       - "api/**"
       - "core/**"

@@ -7,11 +7,14 @@ concurrency:
 on:
   push:
     branches:
-      - fix/mobile-performance-v2.1.1
+      - main
+      - feature/trading-bot-nobitex-v1
+      - fix/paper-quote-exit-local-worker
   pull_request:
     branches:
       - main
-      - feature/trademun-v2.1.0-public-platform
+      - feature/trading-bot-nobitex-v1
+      - fix/paper-quote-exit-local-worker
 
 permissions:
   contents: read
