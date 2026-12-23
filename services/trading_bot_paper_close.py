@@ -116,6 +116,9 @@ def preview_paper_position_close(
     position = load_user_paper_position(
         db, user_id=user_id, session_id=row.session_id, position_id=position_id
     )
+    # All required position state is now detached into the engine model.
+    # Do not hold a checked-out DB connection during the public order-book call.
+    db.close()
     close_side = "sell" if position.side == "long" else "buy"
     snapshot = fetch_nobitex_paper_orderbook(internal_ticker, depth=10)
     observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
