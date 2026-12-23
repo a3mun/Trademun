@@ -5,7 +5,8 @@
 
 ## 1. وضعیت جاری
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- HEAD آخرین بررسی: `7e4287066e5fa66fa0fb18553bbe7e2ba4886174`
+- آخرین SHA دارای تغییر کد که CI آن تأیید شده: `7e4287066e5fa66fa0fb18553bbe7e2ba4886174`.
+- پس از آن چند commit مستنداتی برای تکمیل handoff و حذف تناقض اسناد ثبت شده‌اند؛ HEAD فعلی را در شروع هر نشست از GitHub بخوانید. این commitهای بعدی فقط مستندات را تغییر داده‌اند و Workflowهای کد به‌دلیل فیلتر مسیرها اجرا نشده‌اند.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
 - PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
 - Issue #17: پیگیری Stop Loss؛ باز و چک‌لیست Runtime ناتمام.
