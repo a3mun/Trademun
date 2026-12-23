@@ -248,8 +248,9 @@ def create_confirmed_paper_entry(
     if auto_entry and expected_direction is None:
         raise PaperEntryError("paper_expected_direction_required")
 
-    # Capture the day baseline before taking the long-lived entry lock; the
-    # subsequent locked read serializes concurrent entries against fresh totals.
+    # Capture the day baseline before taking the short entry-state lock.
+    # The lock snapshots risk inputs only; it is released before exchange work
+    # and reacquired for final revalidation and persistence.
     active_user = db.exec(
         select(User).where(User.id == user_id, User.is_active.is_(True))
     ).first()
