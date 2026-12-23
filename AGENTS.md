@@ -25,7 +25,7 @@ Before any repository task, read `docs/AI_HANDOFF_CURRENT_FA.md`, then `AGENTS.m
 
 ## UI/UX design system
 
-- For visual design, accessibility, typography, and responsive work, use the UI/UX Pro Max skill when installed for Codex: `npx ui-ux-pro-max-cli init --ai codex`.
+- For visual design, accessibility, typography, and responsive work, read the existing Trademun design-system documentation. Do not install or initialize local CLI tools in the owner's workspace.
 - Read `docs/UI_UX_DESIGN_SYSTEM.md` before changing UI. That document is the Trademun-specific brand override and source of truth for colors, surfaces, Persian typography, motion limits, RTL, and mobile behavior.
 - Preserve the existing component architecture and business logic. Do not introduce a second design system, new animation dependency, decorative blur/glow, or unapproved brand colors.
 - For signal cards and financial data, prioritize crisp price/signal legibility over decorative effects; honor `prefers-reduced-motion` and keep scroll/pointer work passive and frame-scheduled.

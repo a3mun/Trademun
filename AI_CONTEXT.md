@@ -89,15 +89,9 @@ Deferred for a future clean-branch review: [Issue #14](https://github.com/a3mun/
 
 ## Graphify knowledge map
 
-- The project-installed tool is **Graphify** (`graphifyy`); Grafana k6 is a separate load-testing tool.
-- Skill: `.codex/skills/graphify/SKILL.md`; project instructions: `AGENTS.md`.
-- If `graphify-out/graph.json` exists, query it before raw code search: `graphify query "<question>"`.
-- Relationships: `graphify path "<A>" "<B>"`; focused concept: `graphify explain "<concept>"`.
-- After code changes: `graphify update .`.
-- Windows live watcher: `./scripts/dev/graphify-watch.ps1`.
-- Optional post-commit refresh: `graphify hook install`; inspect with `graphify hook status`.
-- `graphify-out/` is gitignored, so the complete graph is not automatically stored in Git. The updated Actions workflow uploads graph snapshots for 90 days; the successful PR #12 map run is [here](https://github.com/a3mun/Trademun/actions/runs/49659122011) (artifact: about 887 KB, expiry 2027-03-15). Architecture and handoff docs remain versioned in Git. Permanent graph archiving requires a separate storage decision.
-- Do not install/run Graphify on the production server.
+- Graphify is optional and may run only in the GitHub Actions workflow `.github/workflows/graphify-project-setup.yml`.
+- Never install or run Graphify, its watcher, hooks, query/path/explain commands, or update commands in the owner's local workspace or on Production.
+- Review the workflow artifact from GitHub Actions when an architecture map is useful. The artifact is temporary CI output, not a local project requirement.
 
 ## Agent workflow
 
