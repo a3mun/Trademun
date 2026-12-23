@@ -85,8 +85,12 @@ def build_child_environment(
         env["TRADING_BOT_PAPER_WORKER_SESSION_IDS"] = ",".join(
             str(value) for value in sorted(session_ids)
         )
+        env["TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS"] = "false"
     else:
+        # This runner has already rejected the primary DB and accepts only the
+        # isolated local QA database, so all QA sessions may be managed.
         env.pop("TRADING_BOT_PAPER_WORKER_SESSION_IDS", None)
+        env["TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS"] = "true"
     return env
 
 
