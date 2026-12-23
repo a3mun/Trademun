@@ -173,18 +173,20 @@ async def scan_endpoint(req: ScanRequest, request: Request):
         if time.monotonic() >= deadline:
             return None
         return await run_analysis(
-                request,
-                analyze,
-                ticker=ticker,
-                source=source,
-                tf_name=req.timeframe,
-                market_type=req.market_type,
-                risk_profile=req.risk_profile,
-                strategy="swing",
-                ticker_name=name,
-                include_extras=False,
-                skip_record=True,
-            )
+            request,
+            analyze,
+            queue_timeout_seconds=max(0.05, deadline - time.monotonic() + 0.05),
+            start_deadline_monotonic=deadline,
+            ticker=ticker,
+            source=source,
+            tf_name=req.timeframe,
+            market_type=req.market_type,
+            risk_profile=req.risk_profile,
+            strategy="swing",
+            ticker_name=name,
+            include_extras=False,
+            skip_record=True,
+        )
 
     raw_results = await asyncio.gather(
         *(_analyze_one(t, n) for t, n in parsed),
