@@ -1434,11 +1434,13 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
     from datetime import datetime, timezone
     from decimal import Decimal
     from types import SimpleNamespace
-    from services import trading_bot_signal_provider, trading_bot_paper_orderbook
+    from services import trading_bot_signal_provider, trading_bot_paper_orderbook, trading_bot_paper_market_data
 
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    # Keep this contract test independent of live Nobitex candle availability.
+    monkeypatch.setattr(trading_bot_paper_market_data, "get_latest_closed_nobitex_candle", lambda *args, **kwargs: {"close": 100.0})
     monkeypatch.setattr(
         trading_bot,
         "_fresh_main_margin_market_catalog",
@@ -1561,11 +1563,13 @@ def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
     from datetime import datetime, timezone
     from decimal import Decimal
     from types import SimpleNamespace
-    from services import trading_bot_signal_provider, trading_bot_paper_orderbook
+    from services import trading_bot_signal_provider, trading_bot_paper_orderbook, trading_bot_paper_market_data
 
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    # Keep this contract test independent of live Nobitex candle availability.
+    monkeypatch.setattr(trading_bot_paper_market_data, "get_latest_closed_nobitex_candle", lambda *args, **kwargs: {"close": 100.0})
     monkeypatch.setattr(
         trading_bot, "_fresh_main_margin_market_catalog",
         lambda session, user_id: {"markets": [{"symbol": "BTCUSDT"}]},
