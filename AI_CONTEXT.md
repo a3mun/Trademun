@@ -1,3 +1,7 @@
+> **Current handoff override (2026-12-23):** This file contains older historical snapshots and branch references. Before acting, read [`docs/AI_HANDOFF_CURRENT_FA.md`](docs/AI_HANDOFF_CURRENT_FA.md) and `AGENTS.md`. The current authorized work branch at the handoff snapshot is `fix/paper-quote-exit-local-worker`, HEAD `ecdd80398568dc78a00208127373e4c3f9673756`; verify live GitHub state before continuing. Do not create or run any local test harness, second project copy, second database, temporary/test file or folder. All inspection and edits belong in GitHub; local workspace is for viewing changes only. Do not merge, deploy, alter `main`, start/stop local workers, or execute live Nobitex orders.
+
+---
+
 # Trademun — AI Project Context (Quick Start)
 
 > Canonical handoff snapshot: 2026-12-16. For live state, verify GitHub refs, CI, and source files at the current SHA; this document is a navigation map, not a substitute for source review.
