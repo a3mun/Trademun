@@ -9,14 +9,14 @@ from fastapi import HTTPException
 from api.routers import analyze as analyze_router
 from api.routers import orderbook as orderbook_router
 from api.routers import symbols as symbols_router
-from api.deps import require_access
+from api.deps import require_access, require_access_detached
 from services.ws_manager import Connection, WSManager
 
 
 def test_public_levels_returns_only_safe_price_fields(monkeypatch):
     captured = {}
 
-    async def fake_run_in_threadpool(func, **kwargs):
+    async def fake_run_analysis(request, func, **kwargs):
         captured.update(kwargs)
         return {
             "price": 100.0,
@@ -32,7 +32,7 @@ def test_public_levels_returns_only_safe_price_fields(monkeypatch):
         }
 
     monkeypatch.setattr(analyze_router, "rate_limit_for", lambda *args, **kwargs: None)
-    monkeypatch.setattr(analyze_router, "run_in_threadpool", fake_run_in_threadpool)
+    monkeypatch.setattr(analyze_router, "run_analysis", fake_run_analysis)
 
     result = asyncio.run(
         analyze_router.public_levels_endpoint(
@@ -94,7 +94,12 @@ def test_private_analysis_routes_have_server_side_access_guard():
     for route in analyze_router.router.routes:
         if getattr(route, "path", None) in protected_paths:
             calls = {dependency.call for dependency in route.dependant.dependencies}
-            assert require_access in calls
+            expected_guard = (
+                require_access_detached
+                if route.path == "/analyze/multi-stream"
+                else require_access
+            )
+            assert expected_guard in calls
             found.add(route.path)
     assert found == protected_paths
 
