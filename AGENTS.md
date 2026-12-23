@@ -15,21 +15,13 @@
 
 ## Mandatory project context and source of truth
 
-Before any repository task, read `docs/AI_HANDOFF_CONTEXT_FA.md` (Persian canonical handoff) and `AI_CONTEXT.md` (English quick map). For trading-bot work, continue with `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`, `docs/TRADING_BOT_ROADMAP_FA.md`, and `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md`. Verify current GitHub SHA/CI; historical branch names in older notes are not authoritative.
+Before any repository task, read `docs/AI_HANDOFF_CURRENT_FA.md`, then `AGENTS.md`, `docs/AI_HANDOFF_CONTEXT_FA.md`, and `AI_CONTEXT.md`. For trading-bot work, continue with `docs/TRADING_BOT_ARCHITECTURE_MAP_FA.md`, `docs/TRADING_BOT_ROADMAP_FA.md`, and `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md`. Verify current GitHub SHA/CI; historical branch names in older notes are not authoritative.
 
-## graphify
+## Knowledge map and automated repository analysis
 
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
-
-When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
-
-Rules:
-- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
-- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+- Graphify, if used, runs only in GitHub Actions. Never install, invoke, or update Graphify in the owner's local workspace or on Production.
+- The `.github/workflows/graphify-project-setup.yml` workflow may build and upload a repository map in CI. Treat its artifact as an optional navigation aid, not a required local step.
+- Do not create generated graph files, temporary files, or test artifacts in the owner's local checkout.
 
 ## UI/UX design system
 
@@ -59,7 +51,7 @@ Rules:
 - Keep user-facing product UI Persian and RTL, with English digits. Preserve the existing mobile-first responsive behavior and product design system.
 - Do not hardcode private phone numbers, server IPs, passwords, tokens, or login instructions in source code or admin guides. Use approved SSH aliases such as `ssh trademun` and role-based wording.
 - Do not add Claude, DeepSeek, ChatGPT, or another AI provider as a source-code author signature. When an explicit maintainer/product attribution is needed, use the project identity `Asemun`; preserve genuine provider names where they identify a real integration or user-selectable external service.
-- After source-code changes, run the relevant tests/build and update the Graphify project map when the local development environment is available.
+- After source-code changes, use GitHub Actions for relevant tests/build and optional Graphify generation. Never run local tests, builds, workers, or Graphify in the owner's workspace.
 
 ## Branch lifecycle and release policy
 

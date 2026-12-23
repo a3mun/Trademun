@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 WORKER_ENV = "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED"
 SESSION_SCOPE_ENV = "TRADING_BOT_PAPER_WORKER_SESSION_IDS"
 ALLOW_ALL_SESSIONS_ENV = "TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS"
+AUTO_ENTRY_WORKER_ENV = "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED"
 
 _REQUIRED_COLUMNS = {
     "trading_bot_paper_sessions": {
@@ -68,6 +69,12 @@ def worker_enabled(value: str | None = None) -> bool:
 
 def allow_all_sessions_enabled() -> bool:
     raw = os.getenv(ALLOW_ALL_SESSIONS_ENV, "false")
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def auto_entry_worker_enabled() -> bool:
+    """Require an explicit deployment-level opt-in before scheduling new entries."""
+    raw = os.getenv(AUTO_ENTRY_WORKER_ENV, "false")
     return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 
@@ -266,21 +273,28 @@ def main() -> None:
         logger.error(
             "[PaperQuoteWorker] quote exit manager not scheduled because Nobitex feed is unavailable"
         )
-    # The cycle is always scheduled; each session must explicitly opt in via
-    # paper_auto_entry_enabled before any new entry can be created.
-    scheduler.add_job(
-        run_paper_auto_entry_cycle,
-        IntervalTrigger(minutes=5),
-        id="trading_bot_paper_auto_entry",
-        next_run_time=datetime.now(timezone.utc),
-        max_instances=1,
-        coalesce=True,
-        misfire_grace_time=60,
-    )
+    auto_entry_enabled = auto_entry_worker_enabled()
+    if auto_entry_enabled:
+        scheduler.add_job(
+            run_paper_auto_entry_cycle,
+            IntervalTrigger(minutes=5),
+            id="trading_bot_paper_auto_entry",
+            next_run_time=datetime.now(timezone.utc),
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=60,
+        )
+    else:
+        logger.info(
+            "[PaperAutoEntry] disabled; no automatic Paper entries will be scheduled "
+            "(%s=false)",
+            AUTO_ENTRY_WORKER_ENV,
+        )
     logger.warning(
         "[PaperWorker] standalone mode enabled: position_manager=true "
-        "auto_entry_cycle=scheduled session_scope=%s; schema migrations disabled; "
+        "auto_entry_cycle=%s session_scope=%s; schema migrations disabled; "
         "no live orders or transfers",
+        "scheduled" if auto_entry_enabled else "disabled",
         sorted(session_ids) if session_ids is not None else "all_active_sessions",
     )
     try:

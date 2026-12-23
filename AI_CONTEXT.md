@@ -1,6 +1,5 @@
-> **Current handoff override (2026-12-23):** This file contains older historical snapshots and branch references. Before acting, read [`docs/AI_HANDOFF_CURRENT_FA.md`](docs/AI_HANDOFF_CURRENT_FA.md) and `AGENTS.md`. The current authorized work branch at the handoff snapshot is `fix/paper-quote-exit-local-worker`, HEAD `ecdd80398568dc78a00208127373e4c3f9673756`; verify live GitHub state before continuing. Do not create or run any local test harness, second project copy, second database, temporary/test file or folder. All inspection and edits belong in GitHub; local workspace is for viewing changes only. Do not merge, deploy, alter `main`, start/stop local workers, or execute live Nobitex orders.
+> **Current handoff override (2026-12-23):** The authorized working branch is `fix/paper-quote-exit-local-worker`. Always read `AGENTS.md` and `docs/AI_HANDOFF_CURRENT_FA.md`, then verify the live branch HEAD and CI from GitHub. Do not rely on a SHA copied into an old document. The last known server deployment commit is exactly `d6dec8f2e849dd35810f039cff6a2db5fd2de208`; this is a commit reference, not an instruction to use the repository's `main` branch. Compare code against this exact SHA when resolving differences. Do not edit `main`, merge, deploy, run local tools, create a second database/project, or start/stop local services. All work and validation belong in GitHub; local workspace is view-only. No live Nobitex orders, withdrawals, or transfers.
 
----
 
 # Trademun — AI Project Context (Quick Start)
 
@@ -30,14 +29,14 @@
 
 ## Production snapshot (2026-12-15)
 
-- Deployed branch/SHA: `main` / `ff97d66b57cd58441d7644c7b08392cd08b42ff6`.
+- Last known server code commit: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. Do not infer the deployed branch name from this SHA.
 - Backup: `/opt/trademun/backups/20261215-150733`.
 - Log: `/var/log/trademun-deploy-20261215-150730.log`.
 - API and Scheduler were Running/Healthy with the same image ID: `sha256:a0188f4f8c53380c012be1bbb6f2dfa19ca332bbf752dee96772fe739599ff93`.
 - Frontend Running; PostgreSQL/API healthy; Caddy, Scheduler and Frontend active.
 - Public API health, website and local frontend returned HTTP 200; Compose and Caddy validation passed.
 - Final audit: 30 PASS, 0 FAIL, 2 WARN. The maintenance flag was absent on final recheck. The old `.env.backup-20261215-082922` was intentionally preserved; do not remove without validating the newer backup.
-- Last observed flags: `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true`, `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=true`.
+- Last observed server flags: `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true`, `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=true`. These are historical observations; never change server env.
 - Technical deployment was successful; owner-led manual UI/bot acceptance testing remains to be recorded.
 
 ## Trading-bot safety invariants
@@ -105,15 +104,15 @@ Deferred for a future clean-branch review: [Issue #14](https://github.com/a3mun/
 1. Read `AGENTS.md` and this file; query Graphify if its graph exists.
 2. Verify current GitHub branch/SHA and CI; never assume a stale local branch is authoritative.
 3. Inspect the relevant implementation and tests before editing.
-4. Add regression tests for behavioral fixes; run backend/frontend CI and `graphify update .`.
+4. Add regression tests for behavioral fixes; use GitHub Actions for backend/frontend CI and optional Graphify generation. Never run local tests or Graphify.
 5. Update README, architecture map, roadmap and this handoff when status changes.
-6. Open PRs against `main`; merge only after green CI and approval. Production deployment requires separate approval.
+6. Keep work on the explicitly authorized branch and existing Draft PR. Do not retarget, merge, or deploy without separate approval.
 7. Never expose secrets, credentials, personal user data, or `.env` contents.
 
 ## Next session checklist
 
-1. Check PR #12 latest SHA/workflows; finalize only after all checks pass.
+1. Check the current authorized branch and PR #18 latest SHA/workflows; keep it Draft and unmerged.
 2. PR #10 is closed without merge; use Issue #14 as the future review brief, not its old code.
 3. Collect the owner's manual Production bot test results; do not deploy again yet.
-4. Clean up secondary branches after PR #12 is finalized; keep `main`.
-5. Create a fresh `feature/trading-bot-nobitex-v1` from current `main` only when new bot development is approved to begin.
+4. Do not delete or rewrite branches; preserve history until the owner explicitly approves branch cleanup.
+5. Do not create a branch or move the current work unless the owner explicitly authorizes it.

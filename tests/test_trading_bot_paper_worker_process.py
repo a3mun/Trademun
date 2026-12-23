@@ -47,7 +47,7 @@ def test_auto_entry_worker_requires_position_manager(monkeypatch):
     assert exc.value.code == 2
 
 
-def test_standalone_worker_always_registers_auto_entry_cycle(monkeypatch):
+def test_standalone_worker_does_not_schedule_auto_entry_when_flag_is_false(monkeypatch):
     import api.paper_worker as worker
     from core import nobitex_ws
 
@@ -91,7 +91,6 @@ def test_standalone_worker_always_registers_auto_entry_cycle(monkeypatch):
     assert captured["jobs"] == [
         "trading_bot_paper_position_manager",
         "trading_bot_paper_quote_exit_manager",
-        "trading_bot_paper_auto_entry",
     ]
     assert engine.disposed is True
 
@@ -135,7 +134,6 @@ def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monk
     assert captured["shutdown"] is True
     assert captured["jobs"] == [
         "trading_bot_paper_position_manager",
-        "trading_bot_paper_auto_entry",
     ]
     assert engine.disposed is True
 
@@ -191,7 +189,7 @@ def test_paper_worker_allows_auto_entry_with_explicit_session_scope(monkeypatch)
 
     engine = _patch_worker_runtime(monkeypatch, worker)
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
     monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", "7")
     monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", "false")
 

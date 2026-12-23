@@ -7,13 +7,14 @@ concurrency:
 on:
   push:
     branches:
-      - feature/trading-bot-ux-account-modes-20261214
+      - main
       - feature/trading-bot-nobitex-v1
       - fix/paper-quote-exit-local-worker
   pull_request:
     branches:
       - main
-      - feature/trading-bot-ux-account-modes-20261214
+      - feature/trading-bot-nobitex-v1
+      - fix/paper-quote-exit-local-worker
 
 permissions:
   contents: read
