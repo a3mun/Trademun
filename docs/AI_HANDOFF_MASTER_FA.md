@@ -13,7 +13,7 @@
 - CI روی HEAD بالا: [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/51388227229) موفق، هر ۶ Job موفق؛ [Graphify](https://github.com/a3mun/Trademun/actions/runs/51388226012) موفق.
 - CI موفق، اجرای Runtime روی سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 - آخرین بررسی: Branch protection خاموش؛ ابزار اتصال امکان تغییر تنظیمات مدیریتی را ندارد. مخزن عمومی و فاقد LICENSE در ریشه در snapshot بررسی‌شده است؛ افزودن License نیازمند انتخاب مالک. اسکن جامع تاریخچه Git برای Secret هنوز انجام نشده.
-- مقایسه PR: base و head diverged؛ base SHA قبلی `4d5ca1f59edff60ddc97f8258157d48410bc5461`، head SHA بالا، 108 ahead / 58 behind / 48 فایل تغییرکرده. هیچ rebase/merge/retarget انجام نشود.
+- وضعیت PR در آخرین fetch: `mergeable=false` و شاخه‌ها diverged گزارش شده‌اند؛ base فعلی `feature/trading-bot-nobitex-v1` است. شمار commitها و فایل‌های PR با تغییرات مستنداتی تغییر می‌کند؛ برای اعداد جاری، PR #18 را مستقیم fetch کنید. هیچ merge/rebase/retarget انجام نشود.
 
 ## 2. محدودیت‌های قطعی مالک
 1. تمام کار فقط از طریق GitHub و GitHub Actions؛ محیط محلی فقط برای مشاهده.
