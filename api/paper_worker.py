@@ -193,7 +193,9 @@ def run_paper_auto_entry_cycle() -> dict[str, int]:
     from services.trading_bot_paper_auto_worker import process_paper_auto_entries
 
     with Session(get_worker_engine()) as db:
-        stats = process_paper_auto_entries(db, max_sessions=20)
+        stats = process_paper_auto_entries(
+            db, max_sessions=20, session_ids=configured_session_ids()
+        )
     logger.info("[PaperAutoEntry] cycle complete: %s", stats)
     return stats
 
@@ -212,11 +214,6 @@ def main() -> None:
             WORKER_ENV,
         )
         raise SystemExit(2)
-    if session_ids is not None and auto_entry_enabled:
-        logger.error(
-            "[PaperWorker] automatic entry is incompatible with an explicit session-exit scope"
-        )
-        raise SystemExit(5)
     if session_ids is None and not allow_all_sessions_enabled():
         logger.error(
             "[PaperWorker] refusing unrestricted session access; configure "
