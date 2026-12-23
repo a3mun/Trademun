@@ -13,7 +13,7 @@ from functools import lru_cache
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import bindparam, create_engine, inspect, text
 from sqlmodel import Session
 
 load_dotenv()
@@ -127,8 +127,8 @@ def validate_worker_database(engine, session_ids: set[int] | None = None) -> Non
                     text(
                         "SELECT id, provider, status FROM trading_bot_paper_sessions "
                         "WHERE id IN :session_ids"
-                    ).bindparams(),
-                    {"session_ids": tuple(sorted(session_ids))},
+                    ).bindparams(bindparam("session_ids", expanding=True)),
+                    {"session_ids": sorted(session_ids)},
                 ).fetchall()
                 actual = {
                     int(row[0])
