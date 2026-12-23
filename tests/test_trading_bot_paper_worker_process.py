@@ -54,6 +54,7 @@ def test_standalone_worker_registers_both_opt_in_jobs(monkeypatch):
     engine = _patch_worker_runtime(monkeypatch, worker)
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", "true")
     ws_started = []
 
     class FakeWsThread:
@@ -102,6 +103,7 @@ def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monk
     engine = _patch_worker_runtime(monkeypatch, worker)
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.setenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", "true")
     monkeypatch.setattr(
         nobitex_ws,
         "start_nobitex_ws_background_thread",
@@ -133,6 +135,17 @@ def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monk
     assert captured["shutdown"] is True
     assert captured["jobs"] == ["trading_bot_paper_position_manager"]
     assert engine.disposed is True
+
+
+
+def test_paper_worker_refuses_unrestricted_sessions_by_default(monkeypatch):
+    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.delenv("TRADING_BOT_PAPER_WORKER_SESSION_IDS", raising=False)
+    monkeypatch.delenv("TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 7
 
 
 def test_auto_entry_worker_is_disabled_by_default(monkeypatch):
