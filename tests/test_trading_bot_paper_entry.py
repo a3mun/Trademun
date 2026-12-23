@@ -164,6 +164,9 @@ def test_confirmed_paper_entry_targets_the_requested_active_session(entry_db, mo
     first = create_paper_session(
         entry_db, user_id=911, initial_equity="1000", config=_config()
     )
+    first.status = "paused"
+    entry_db.add(first)
+    entry_db.commit()
     target = create_paper_session(
         entry_db, user_id=911, initial_equity="1000", config=_config()
     )
