@@ -1443,9 +1443,7 @@ def get_paper_session(
         session_payload["paper_position_worker_enabled"] = bool(
             settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED
         )
-        session_payload["paper_auto_entry_worker_enabled"] = bool(
-            True
-        )
+        session_payload["paper_auto_entry_worker_enabled"] = True
     return {
         "ok": True,
         "session": session_payload,
