@@ -284,8 +284,8 @@ def create_confirmed_paper_entry(
     if paper_session is None:
         raise PaperEntryError("active_paper_session_required")
 
-    paper_session_id = paper_session.id
-    allocation_equity = paper_session.initial_equity
+    paper_session_id = paper_session_id
+    allocation_equity = allocation_equity
     session_config_json = paper_session.config_json or "{}"
     user_is_admin = bool(active_user.is_admin)
     event_key = f"paper-entry:{paper_session_id}:{key}"
@@ -558,7 +558,7 @@ def create_confirmed_paper_entry(
         final_preview = calculate_paper_position_size(
             policy,
             initial_equity=current_equity,
-            allocation_equity=paper_session.initial_equity,
+            allocation_equity=allocation_equity,
             committed_margin=committed_margin,
             entry_price=depth_fill.average_price,
             stop_loss=stop_loss,
@@ -694,7 +694,7 @@ def create_confirmed_paper_entry(
 
     guard = evaluate_paper_entry_guard(
         policy,
-        initial_equity=paper_session.initial_equity,
+        initial_equity=allocation_equity,
         current_equity=current_equity,
         daily_start_equity=daily_start,
         committed_margin=committed_margin,
@@ -741,7 +741,7 @@ def create_confirmed_paper_entry(
     saved = persist_paper_update(
         db,
         user_id=user_id,
-        session_id=paper_session.id,
+        session_id=paper_session_id,
         symbol=symbol,
         timeframe=normalize_paper_timeframe(timeframe),
         position=position,
@@ -800,7 +800,7 @@ def create_confirmed_paper_entry(
     return {
         "created": bool(saved["processed"]),
         "duplicate": not bool(saved["processed"]),
-        "session_id": paper_session.id,
+        "session_id": paper_session_id,
         "position_id": saved["position_id"],
         "symbol": symbol,
         "timeframe": normalize_paper_timeframe(timeframe),
