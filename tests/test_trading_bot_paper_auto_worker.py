@@ -159,6 +159,7 @@ def test_auto_worker_uses_shared_ranked_candidate_and_stable_idempotency(auto_db
     assert second["created"] == 1
     assert calls[0]["idempotency_key"] == calls[1]["idempotency_key"]
     assert calls[0]["market_symbol"] == "BTCUSDT"
+    assert calls[0]["session_id"] == paper.id
     assert calls[0]["leverage"] == 3
     assert calls[0]["expected_direction"] == "long"
     assert calls[0]["analysis_risk_profile"] == "conservative"
