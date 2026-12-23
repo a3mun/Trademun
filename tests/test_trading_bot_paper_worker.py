@@ -1442,5 +1442,7 @@ def test_quote_worker_logs_blocked_stop_without_trade_price(
     assert row.status == "open"
     assert state["stop_triggered"] is True
     assert len(blocked_events) == 1
-    assert json.loads(blocked_events[0].payload_json)["last_trade_price"] is None
+    blocked_payload = json.loads(blocked_events[0].payload_json)
+    assert blocked_payload["reason"] == "stop_triggered_but_no_executable_depth"
+    assert "last_trade_price" not in blocked_payload
     assert not worker_errors
