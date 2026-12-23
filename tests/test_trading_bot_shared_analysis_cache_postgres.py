@@ -19,7 +19,7 @@ def test_postgres_advisory_lock_coalesces_concurrent_users_across_connections():
     if not database_url:
         pytest.skip("PostgreSQL shared-cache integration URL is not configured")
 
-    engine = create_engine(database_url, pool_size=8, max_overflow=4)
+    engine = create_engine(database_url, pool_size=2, max_overflow=0, pool_timeout=0.5)
     SQLModel.metadata.create_all(engine)
     try:
         with Session(engine) as db:
@@ -57,7 +57,7 @@ def test_postgres_advisory_lock_coalesces_concurrent_users_across_connections():
             nonlocal compute_count
             with compute_guard:
                 compute_count += 1
-            time.sleep(0.15)
+            time.sleep(0.8)
             return {"candidates": [{"market_symbol": "BTCUSDT"}]}
 
         def request(identity):
