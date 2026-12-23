@@ -276,23 +276,10 @@ def user_has_access(user: User, session: Session) -> bool:
     return allowed
 
 
-def require_access(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
-    session: Session = Depends(get_session),
+def _require_access_with_short_session(
+    credentials: Optional[HTTPAuthorizationCredentials],
 ) -> Optional[User]:
-    """dependency مشترک مسیرهای تحلیل/داده. (sync → در threadpool اجرا می‌شود)"""
-    if not settings.ENFORCE_AUTH:
-        return None
-    user = get_current_user(credentials, session)  # 401 اگر وارد نشده
-    if not user_has_access(user, session):
-        raise HTTPException(status_code=403, detail=SUBSCRIPTION_REQUIRED_DETAIL)
-    return user
-
-
-def require_access_detached(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
-) -> Optional[User]:
-    """Validate token and subscription with a short-lived session closed before streaming."""
+    """Validate identity and subscription, then release the DB connection before endpoint work."""
     if not settings.ENFORCE_AUTH:
         return None
     with Session(engine) as session:
@@ -300,6 +287,20 @@ def require_access_detached(
         if not user_has_access(user, session):
             raise HTTPException(status_code=403, detail=SUBSCRIPTION_REQUIRED_DETAIL)
         return user
+
+
+def require_access(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+) -> Optional[User]:
+    """Short-lived access check; never retain an auth DB session during endpoint work."""
+    return _require_access_with_short_session(credentials)
+
+
+def require_access_detached(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+) -> Optional[User]:
+    """Compatibility dependency for streaming routes; session closes before response creation."""
+    return _require_access_with_short_session(credentials)
 
 
 def ws_access_code(token: str) -> int:
