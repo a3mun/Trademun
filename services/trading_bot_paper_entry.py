@@ -634,7 +634,9 @@ def create_confirmed_paper_entry(
     # stale sizing inputs instead of persisting against changed equity, risk
     # settings, daily limits, or concurrently opened positions.
     final_user = db.exec(
-        select(User).where(User.id == user_id, User.is_active.is_(True))
+        select(User).where(
+            User.id == user_id, User.is_active.is_(True)
+        ).with_for_update()
     ).first()
     if final_user is None or bool(final_user.is_admin) != user_is_admin:
         raise PaperEntryError("paper_entry_state_changed_retry")
