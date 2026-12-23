@@ -284,6 +284,14 @@ def close_paper_position_manually(
         db, user_id=user_id, session_id=session_id, position_id=position_id
     )
     side = "sell" if position.side == "long" else "buy"
+    expected_updated_at = locked_row.updated_at
+    normalized_timeframe = normalize_paper_timeframe(locked_row.timeframe)
+
+    # The order-book request is external and may take seconds. Release the
+    # session/position row locks before waiting; persist_paper_update reacquires
+    # them and checks expected_updated_at so a concurrent close/update cannot
+    # be overwritten with this now-stale quote.
+    db.commit()
     snapshot = fetch_nobitex_paper_orderbook(internal_ticker, depth=10)
     observed_age = (datetime.now(timezone.utc) - snapshot.observed_at).total_seconds()
     if observed_age < 0 or observed_age > 8:
@@ -325,13 +333,13 @@ def close_paper_position_manually(
         user_id=user_id,
         session_id=session_id,
         symbol=symbol,
-        timeframe=normalize_paper_timeframe(locked_row.timeframe),
+        timeframe=normalized_timeframe,
         position=position,
         update=update,
         event_key=event_key,
         candle_timestamp=current,
         position_id=position_id,
-        expected_updated_at=locked_row.updated_at,
+        expected_updated_at=expected_updated_at,
     )
     return {
         "created": bool(saved["processed"]),
