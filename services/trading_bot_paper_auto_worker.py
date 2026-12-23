@@ -558,6 +558,7 @@ def process_paper_auto_entries(
                     result = create_confirmed_paper_entry(
                         db,
                         user_id=row.user_id,
+                        session_id=row.id,
                         market_symbol=str(candidate["market_symbol"]),
                         timeframe=str(candidate["timeframe"]),
                         leverage=config["risk_settings"]["max_leverage"],
