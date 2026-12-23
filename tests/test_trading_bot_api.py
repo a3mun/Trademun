@@ -13,7 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, select
 
-from api.auth import get_current_user
+from api.deps import get_current_user_detached
 from api.database import get_session
 from api.models import User, Subscription, TradingBotMainSettings, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession
 from api.routers import trading_bot
@@ -40,7 +40,7 @@ def build_test_client(monkeypatch):
         return JSONResponse(status_code=422, content={"detail": exc.errors()})
 
     app.include_router(trading_bot.router)
-    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_current_user_detached] = lambda: user
     app.dependency_overrides[get_session] = override_session
     return TestClient(app), session, engine, user
 
