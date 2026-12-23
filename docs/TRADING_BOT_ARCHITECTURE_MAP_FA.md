@@ -1,26 +1,26 @@
 # نقشه معماری و راهنمای عامل‌ها — ربات معامله‌گر تریدمون
 
-> نقطه ورود فنی برای هر عامل هوش مصنوعی یا توسعه‌دهنده. این نقشه UI، API، سرویس‌های ریسک و Paper، Workerها، تست‌ها و مرزهای ایمنی را معرفی می‌کند. خلاصه وضعیت جاری در `docs/AI_HANDOFF_CONTEXT_FA.md` و دستورهای عامل در `AGENTS.md` است.
+> این سند نقشه فنی لایه‌ها، APIها، سرویس‌ها، Workerها و تست‌هاست. برای وضعیت جاری، محدودیت‌های مالک، شاخه مجاز، تاریخچه چت‌ها و چک‌لیست‌های باز، ابتدا `docs/AI_HANDOFF_MASTER_FA.md` و سپس `docs/AI_HANDOFF_CURRENT_FA.md` را بخوانید. هر snapshot قدیمی در این سند صرفاً تاریخی است و بر handoff جاری مقدم نیست.
 
-## وضعیت جاری و منبع حقیقت — ۱۴۰۵/۱۰/۰۱ (2026-12-22)
+## وضعیت مرجع در 2026-12-23
 
-- مخزن: `a3mun/Trademun`؛ شاخه پایدار و مرجع ادغام: `main`.
-- آخرین SHA شناخته‌شده Production: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`؛ وضعیت زنده سرور باید پیش از هر عملیات جداگانه و فقط‌خواندنی بررسی شود.
-- شاخه فعال توسعه: `feature/trading-bot-nobitex-v1`؛ HEAD شاخه و SHA دقیق PR را پیش از هر کار از GitHub دریافت کنید؛ کد مبنای بررسی این snapshot `2cc5d7bbe4fbe49e26db86086a1fc9a0ee8f90b8` است و تغییرات مستنداتی بعد از آن باید جداگانه در CI بررسی شوند. PR #16 باز و Draft است؛ این شاخه هنوز Merge یا Deploy نشده است.
-- شاخه feature شامل بهبودهای چرخه عمر Paper، مدیریت Workerها، catch-up کندل، گزارش عملکرد، تنظیمات هم‌تراز دمو/اصلی و کنترل‌های ریسک/پیش‌بررسی است؛ مبنای Production را با این قابلیت‌های توسعه‌ای یکسان فرض نکنید.
-- مسیر اتصال حساب، خواندن اطلاعات را با مجوز `READ` بررسی می‌کند؛ انتخاب/ذخیره scope `TRADE` به‌تنهایی مسیر اجرای سفارش را فعال نمی‌کند و هیچ route فعلی سفارش واقعی ارسال نمی‌کند. برداشت و انتقال وجه خارج از دامنه‌اند؛ موقعیت‌های واقعی فقط‌خواندنی‌اند.
-- Workerهای Paper در Production طبق آخرین بررسی تاریخی فعال بودند؛ مقدار واقعی env باید پیش از هر انتشار دوباره بررسی شود. ورود خودکار هر حساب به opt-in صریح کاربر و تمام guardهای ریسک وابسته است.
-- آخرین CI تأییدشده برای HEAD مستنداتی `b9df9c1` شامل هر پنج بررسی اصلی موفق بوده است؛ هر HEAD جدیدتر باید پیش از Merge با CI همان SHA تأیید شود. آزمون پذیرش دستی مالک محصول و بررسی عملیاتی سرور همچنان باقی است.
+- مخزن: `a3mun/Trademun`
+- شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`؛ HEAD را در لحظه کار از GitHub بخوانید.
+- آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`؛ نام شاخه سرور از SHA قابل استنتاج نیست.
+- PR #18 باز و Draft با base فعلی `feature/trading-bot-nobitex-v1`؛ هیچ merge، retarget یا deploy مجاز نیست.
+- Issue #17 پیگیری Stop Loss است؛ Runtime هنوز اثبات نشده است.
+- فقط GitHub/GitHub Actions مجاز است. هیچ تست، ابزار، Graphify یا دیتابیس محلی اجرا/ساخته نشود.
+- آخرین CI ثبت‌شده برای کد SHA `7e4287066e5fa66fa0fb18553bbe7e2ba4886174` موفق بوده؛ CI سبز اثبات Runtime نیست.
+- این سند برای نقشه فایل و معماری است؛ اولویت کار و وضعیت تکمیل در Master Handoff نگهداری می‌شود.
 
 ## مسیر خواندن پیشنهادی برای عامل جدید
 
-1. این سند را کامل بخوانید.
-2. docs/TRADING_BOT_ROADMAP_FA.md را برای تصمیم‌ها، فازها و وضعیت اجرا بخوانید.
-3. docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md را برای قراردادهای موتور، سرمایه و ریسک بخوانید؛ `docs/TRADING_BOT_ACCOUNTING_FA.md` مرجع مستقل فرمول‌های PnL، Fill، کارمزد، تطبیق و محدودیت گزارش است.
-4. docs/UI_UX_DESIGN_SYSTEM.md را پیش از هر تغییر UI بخوانید.
-5. docs/PRODUCTION_DEPLOYMENT_FA.md و .env.example را پیش از هر تغییر استقرار بخوانید.
-6. AGENTS.md و دستورهای scope-specific را رعایت کنید. اگر graphify-out/graph.json در checkout موجود است، طبق دستور AGENTS ابتدا graphify query اجرا کنید؛ سپس از جست‌وجوی متنی برای یافتن محل دقیق کد استفاده کنید.
-7. پیش از تغییر، شاخه و HEAD واقعی را با Git بررسی کنید؛ روی main مستقیم کار نکنید و commitهای محلی کاربر را overwrite نکنید.
+1. `docs/AI_HANDOFF_MASTER_FA.md` و `AGENTS.md` را بخوانید.
+2. این سند را برای مسیر لایه‌ها و call chainها بخوانید.
+3. `docs/TRADING_BOT_ROADMAP_FA.md` برای فازها و `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md` برای قرارداد Paper.
+4. `docs/TRADING_BOT_ACCOUNTING_FA.md` برای فرمول‌های PnL، Fill، fee و reconciliation.
+5. `docs/UI_UX_DESIGN_SYSTEM.md` پیش از هر تغییر UI.
+6. Graphify فقط در GitHub Actions؛ برای یافتن کد از GitHub Search و فایل‌های همان ref استفاده کنید.
 
 ## نقشه لایه‌ها
 
@@ -112,8 +112,7 @@
 - در Production، API و Scheduler باید از image hash یکسان اجرا شوند.
 - مدیریت موقعیت Paper فقط در Scheduler مشترک اجرا می‌شود: job پردازش کندلی هر ۱ دقیقه و quote/depth exit manager هر ۲ ثانیه اجرا می‌شوند. هر دو به `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true` وابسته‌اند. در صورت خاموش‌بودن این پرچم، UI ممکن است snapshot قیمت/PnL را نمایش دهد اما مدیریت خودکار SL/TP اجرا نمی‌شود.
 - در Production، paper position manager را فقط از مسیر Scheduler عملیاتی کنید؛ api.paper_worker را هم‌زمان با job معادل Scheduler فعال نکنید تا پردازش تکراری ایجاد نشود.
-- برای اجرای محلی، `scripts/run_local_paper_stack.py` API و `api.paper_worker` را به‌عنوان دو پردازش مستقل و تحت نظارت با یک `DATABASE_URL` مشترک راه می‌اندازد؛ ابتدا health API را تأیید می‌کند، با خروج غیرمنتظره هر پردازش دیگری را نیز متوقف می‌کند و auto-entry/اسکن عمومی/اعلان‌ها را خاموش می‌گذارد.
-- راه‌انداز محلی فقط SQLite فایل‌محور را می‌پذیرد و اتصال به `data/trademun.db` را رد می‌کند؛ پیش‌فرض آن `data/trading_bot_local_qa.db` است. در آزمون محلی از راه‌انداز به‌جای اجرای جداگانه API و Paper worker استفاده کنید؛ اجرای هم‌زمان آن با `api.scheduler_worker` یا `api.paper_worker` ممنوع است.
+- اجرای محلی یا راه‌اندازی ابزار تست مجاز نیست. اعتبارسنجی فقط از GitHub Actions انجام می‌شود؛ وجود runner یا راهنمای قدیمی در تاریخچه، مجوز اجرای آن نیست.
 - AutoEntry مستقل از مدیریت موقعیت است؛ job آن هر ۵ دقیقه اجرا می‌شود، اما ورود فقط با opt-in صریح همان حساب و عبور از guardهای ریسک مجاز است.
 - کلاینت Nobitex مسیرهای محدود READ و transportهای نوشتنی allowlist‌شده TRADE را برای توسعه آینده دارد؛ هیچ route اجرایی فعلی از متدهای نوشتنی استفاده نمی‌کند. وجود این متدها یا scope ذخیره‌شده به معنی فعال‌بودن سفارش واقعی نیست. برای اتصال/خواندن حساب، READ لازم است؛ برداشت و انتقال وجه پشتیبانی نمی‌شوند.
 - قبل از هر Deploy، backup دیتابیس، ثبت image ID فعلی، بررسی health، migration review و rollback plan لازم است. دستورهای مخرب docker compose و حذف volume ممنوع است.
@@ -128,21 +127,7 @@
 - tests/test_nobitex_wallet_valuation.py
 - tests/test_trading_bot_api.py
 
-اجرای focused backend از ریشه مخزن:
-```powershell
-$env:DATABASE_URL = "sqlite:///./data/trading_bot_local_qa.db"
-$env:TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED = "false"
-$env:TRADING_BOT_PAPER_POSITION_WORKER_ENABLED = "false"
-$env:TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED = "false"
-$env:DISABLE_NOTIFICATIONS = "true"
-..venv\Scripts\python.exe -m pytest tests/test_trading_bot_paper_api.py tests/test_trading_bot_paper_risk_api.py tests/test_trading_bot_paper_risk.py tests/test_trading_bot_paper_entry_guard.py tests/test_nobitex_wallet_valuation.py tests/test_trading_bot_api.py -q
-```
-
-Frontend build:
-```powershell
-cd frontend
-npm run build
-```
+اعتبارسنجی Backend و Frontend فقط از Workflowهای GitHub Actions انجام می‌شود. هیچ دستور محلی pytest، build، worker یا دیتابیس آزمایشی اجرا نکنید.
 
 تست کامل repo/CI نیز باید اجرا شود؛ این focused suite جایگزین کل تست‌ها نیست. پس از هر تغییر چندلایه، حداقل تست‌های مرتبط، build فرانت‌اند و lint/type-checkهای تعریف‌شده در package scripts را اجرا کنید. نتیجه موفق را فقط پس از دیدن خروجی واقعی ثبت کنید.
 
