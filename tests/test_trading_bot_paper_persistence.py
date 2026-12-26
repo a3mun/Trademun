@@ -758,3 +758,41 @@ def test_triggered_quote_stop_survives_persistence_and_restart(paper_db):
         position_id=created["position_id"],
     )
     assert restored.stop_triggered is True
+
+
+def test_decimal_rejects_non_finite_take_profit_values():
+    from services.trading_bot_paper_persistence import _decimal
+
+    with pytest.raises(PaperPersistenceError):
+        _decimal("NaN", "take_profit_price", positive=True)
+    with pytest.raises(PaperPersistenceError):
+        _decimal("Infinity", "take_profit_ratio")
+
+
+def test_load_user_paper_position_rejects_non_finite_take_profit(paper_db):
+    paper_session = create_paper_session(paper_db, user_id=101, initial_equity="1000")
+    original, entry_fill, update = make_update()
+    created = persist_paper_update(
+        paper_db,
+        user_id=101,
+        session_id=paper_session.id,
+        symbol="BTCUSDT",
+        position=original,
+        entry_fill=entry_fill,
+        update=update,
+        event_key="nan-take-profit-seed",
+    )
+    row = paper_db.get(TradingBotPaperPosition, created["position_id"])
+    state = json.loads(row.state_json)
+    state["take_profits"][0]["price"] = "NaN"
+    row.state_json = json.dumps(state)
+    paper_db.add(row)
+    paper_db.commit()
+
+    with pytest.raises(PaperPersistenceError):
+        load_user_paper_position(
+            paper_db,
+            user_id=101,
+            session_id=paper_session.id,
+            position_id=created["position_id"],
+        )
