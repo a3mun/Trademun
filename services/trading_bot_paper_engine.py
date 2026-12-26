@@ -133,6 +133,8 @@ def _validate_position(position: PaperPosition) -> None:
         raise PaperTradeError("invalid_remaining_quantity")
     if position.margin_usdt < ZERO or not Decimal("1") <= position.leverage <= Decimal("10"):
         raise PaperTradeError("invalid_position_risk_metadata")
+    if position.leverage * Decimal("2") != (position.leverage * Decimal("2")).to_integral_value():
+        raise PaperTradeError("invalid_leverage_step")
     if position.risk_profile not in {"conservative", "aggressive", "high_leverage"}:
         raise PaperTradeError("invalid_position_risk_profile")
     if position.breakeven_activated and (
