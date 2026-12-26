@@ -3458,12 +3458,12 @@ export function TradingBotPanel() {
               </div>
               <div className="rounded-lg border border-white/[0.06] bg-black/10 p-3">
                 <p className="text-[10px] text-slate-400">موجودی کل تعهدی</p>
-                <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.margin_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_usdt),3) + " USDT"}</p>
+                <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.margin_usdt == null ? "—" : displayUsdtAmount(walletTotalsUsdt.margin_usdt) + " USDT"}</p>
                 <p className="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">{walletTotals?.margin == null ? "—" : displayAmount(String(walletTotals.margin),0) + " تومان"}</p>
               </div>
               <div className="rounded-lg border border-white/[0.06] bg-black/10 p-3">
                 <p className="text-[10px] text-slate-400">موجودی مسدود</p>
-                <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.margin_blocked_usdt == null ? "—" : displayAmount(String(walletTotalsUsdt.margin_blocked_usdt),3) + " USDT"}</p>
+                <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white" dir="ltr">{walletTotalsUsdt?.margin_blocked_usdt == null ? "—" : displayUsdtAmount(walletTotalsUsdt.margin_blocked_usdt) + " USDT"}</p>
                 <p className="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">{walletTotals?.margin_blocked == null ? "—" : displayAmount(String(walletTotals.margin_blocked),0) + " تومان"}</p>
               </div>
             </div>
@@ -3798,7 +3798,7 @@ export function TradingBotPanel() {
                     {paperLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ایجاد حساب دمو جدید
                   </Button>
                 </div>
-                {paperEquityMode === "wallet_pct" && <p className="mt-2 text-xs leading-5 text-slate-400">موجودی فعال تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayAmount(walletTotalsUsdt.margin_active_usdt, 4) : "—"} USDT</b> · سرمایه دمو جدید: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayAmount(String(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100), 4) : "—"} USDT</b>. سرور موجودی را پیش از ایجاد نشست دوباره می‌خواند.</p>}
+                {paperEquityMode === "wallet_pct" && <p className="mt-2 text-xs leading-5 text-slate-400">موجودی فعال تعهدی قابل ارزش‌گذاری: <b className="font-mono text-white" dir="ltr">{walletTotalsUsdt?.margin_active_usdt ? displayUsdtAmount(walletTotalsUsdt.margin_active_usdt) : "—"} USDT</b> · سرمایه دمو جدید: <b className="font-mono text-[#e2c17e]" dir="ltr">{walletTotalsUsdt?.margin_active_usdt && Number.isFinite(Number(paperWalletPercentage)) ? displayUsdtAmount(Number(walletTotalsUsdt.margin_active_usdt) * Number(paperWalletPercentage) / 100) : "—"} USDT</b>. سرور موجودی را پیش از ایجاد نشست دوباره می‌خواند.</p>}
               </div>
             )}
             {paperSession.status === "active" && <p className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] p-2 text-xs leading-5 text-amber-100/80">{paperDailyRisk?.paper_auto_entry_enabled ? (!paperDailyRisk.paper_position_worker_enabled || !paperDailyRisk.paper_auto_entry_worker_enabled ? "اجازه ورود خودکار ذخیره شده، اما سرویس‌های پس‌زمینه سرور فعال نیستند؛ در این وضعیت هیچ موقعیت خودکاری ساخته نمی‌شود." : paperDailyRisk.paper_kill_switch_active ? "ورود خودکار روشن است، اما کلید توقف فعال شده و ورودهای جدید متوقف‌اند؛ مدیریت موقعیت‌های باز ادامه دارد." : "ورود خودکار شبیه‌سازی فعال است؛ موقعیت‌های جدید بدون تأیید جداگانه و فقط در دفتر Paper ثبت می‌شوند. برای توقف فوری ورودهای جدید از کلید توقف استفاده کنید. هیچ سفارش واقعی ارسال نمی‌شود.") : "ورود خودکار خاموش است؛ موقعیت‌ها فقط پس از تأیید شما ثبت می‌شوند. هیچ سفارش واقعی ارسال نمی‌شود."}</p>}
