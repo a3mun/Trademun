@@ -1993,10 +1993,10 @@ const handleDeleteSub = async (subId: number) => {
                       </th>
                       <th
                         className="cursor-pointer px-3 py-3 font-medium hover:text-[#d6ad60]"
-                        onClick={() => requestSort("last_login")}
+                        onClick={() => requestSort("last_seen_at")}
                       >
-                        آخرین ورود{" "}
-                        {sortConfig?.key === "last_login" && (
+                        آخرین حضور{" "}
+                        {sortConfig?.key === "last_seen_at" && (
                           <ArrowUpDown className="inline h-3 w-3" />
                         )}
                       </th>
@@ -2070,7 +2070,11 @@ const handleDeleteSub = async (subId: number) => {
                             </div>
                           </td>
                           <td className="px-3 py-3 text-[10px] text-gray-400">
-                            {formatFaDateTime(u.last_login)}
+                            {u.last_seen_at ? (
+                              u.online_today ? (
+                                <span className="font-semibold text-emerald-300">امروز · {formatFaDateTime(u.last_seen_at)}</span>
+                              ) : formatFaDateTime(u.last_seen_at)
+                            ) : "—"}
                           </td>
                           <td className="px-3 py-3 text-[10px] text-gray-400">
                             {formatFaDate(u.created_at)}
@@ -3173,6 +3177,10 @@ const handleDeleteSub = async (subId: number) => {
                 <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
                   <span className="text-gray-400">آخرین ورود:</span>
                   <span className="dir-ltr text-gray-300">{formatFaDateTime(userDetails.user.last_login)}</span>
+                </div>
+                <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
+                  <span className="text-gray-400">آخرین حضور:</span>
+                  <span className={`dir-ltr ${userDetails.user.last_seen_at ? "text-emerald-300" : "text-gray-500"}`}>{formatFaDateTime(userDetails.user.last_seen_at)}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
                   <span className="text-gray-400">آی‌پی:</span>
