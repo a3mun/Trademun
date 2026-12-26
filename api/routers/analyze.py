@@ -228,6 +228,12 @@ class QuoteBatchItem(BaseModel):
 class QuoteBatchRequest(BaseModel):
     items: list[QuoteBatchItem] = Field(min_length=1, max_length=200)
 
+def _get_quotes_semaphore(request: Request) -> asyncio.Semaphore:
+    semaphore = getattr(request.app.state, "quotes_semaphore", None)
+    if semaphore is None:
+        semaphore = asyncio.Semaphore(12)
+        request.app.state.quotes_semaphore = semaphore
+      return semaphore
 
 @router.post("/quotes")
 async def quote_batch_endpoint(
@@ -249,7 +255,7 @@ async def quote_batch_endpoint(
         unique[(item.ticker, item.source)] = None
 
     from services.analyzer_service import quote as get_quote
-    semaphore = asyncio.Semaphore(12)
+    semaphore = _get_quotes_semaphore(request)
 
     async def fetch_one(ticker: str, source: str) -> dict:
         async with semaphore:
