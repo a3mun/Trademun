@@ -475,3 +475,20 @@ def test_report_keeps_period_return_when_open_fill_coverage_is_incomplete():
     assert report["period_start_equity"] == "1000.000"
     assert report["drawdown_available"] is False
     assert report["max_drawdown_pct"] is None
+
+
+def test_report_does_not_fall_back_to_unrealized_pnl_when_open_equity_contribution_is_none():
+    report = build_paper_performance_report(
+        [],
+        [],
+        initial_equity="1000",
+        realized_pnl="0",
+        unrealized_pnl="2.5",
+        current_equity="1002.5",
+        open_equity_contribution=None,
+        open_equity_contribution_complete=True,
+    )
+
+    assert report["unrealized_pnl"] == "2.5"
+    assert report["open_equity_contribution"] is None
+    assert report["net_open_equity_pnl"] is None
