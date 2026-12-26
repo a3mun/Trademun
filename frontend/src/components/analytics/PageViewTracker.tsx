@@ -39,16 +39,16 @@ export function PageViewTracker() {
       }).formatToParts(new Date());
       const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
       const tehranDate = `${part("year")}-${part("month")}-${part("day")}`;
-      const key = `trademun_presence_${identity}_${tehranDate}`;
+      const key = `trademun_presence_${identity}`;
 
       try {
         const marker = localStorage.getItem(key);
-        if (marker === "done") return;
-        if (marker?.startsWith("pending:")) {
-          const startedAt = Number(marker.slice("pending:".length));
+        if (marker === `done:${tehranDate}`) return;
+        if (marker?.startsWith(`pending:${tehranDate}:`)) {
+          const startedAt = Number(marker.split(":")[2]);
           if (Number.isFinite(startedAt) && Date.now() - startedAt < 60_000) return;
         }
-        localStorage.setItem(key, `pending:${Date.now()}`);
+        localStorage.setItem(key, `pending:${tehranDate}:${Date.now()}`);
       } catch {
         return;
       }
@@ -58,7 +58,7 @@ export function PageViewTracker() {
         cache: "no-store",
       }).then((response) => {
         if (!response.ok) throw new Error("presence_check_failed");
-        localStorage.setItem(key, "done");
+        localStorage.setItem(key, `done:${tehranDate}`);
       }).catch(() => {
         try { localStorage.removeItem(key); } catch { /* ignore storage errors */ }
       });
