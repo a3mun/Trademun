@@ -71,7 +71,7 @@ interface AppState {
   setWsSignal: (sig: WsSignal | null) => void;
 
   tfDataCache: Record<string, TfCacheEntry>;
-  setTfData: (tf: string, data: AnalyzeResponse) => void;
+  setTfData: (tf: string, data: AnalyzeResponse, explicitKey?: string) => void;
   getTfData: (tf: string) => AnalyzeResponse | null;
   invalidateTfCache: () => void;
 
@@ -120,9 +120,9 @@ export const useAppStore = create<AppState>()(
       ...DEFAULTS,
 
       // ─── cache ───
-      setTfData: (tf, data) => {
+      setTfData: (tf, data, explicitKey) => {
         const state = get();
-        const key = buildCacheKey(
+        const currentKey = buildCacheKey(
           state.ticker,
           state.source,
           tf,
@@ -130,6 +130,8 @@ export const useAppStore = create<AppState>()(
           state.riskProfile,
           state.strategy
         );
+        if (explicitKey !== undefined && explicitKey !== currentKey) return;
+        const key = explicitKey ?? currentKey;
         set((prev) => ({
           tfDataCache: {
             ...prev.tfDataCache,
