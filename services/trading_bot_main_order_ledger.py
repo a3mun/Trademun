@@ -1,0 +1,258 @@
+"""Durable, user-scoped state transitions for future manual main-account orders.
+
+This module never talks to Nobitex. It only persists a prepared order and
+atomically claims a one-time confirmation when every execution gate is true.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import re
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
+
+from api.models import TradingBotMainOrder, TradingBotMainOrderEvent
+
+
+class MainOrderLedgerError(RuntimeError):
+    """Stable, non-sensitive error code for order-ledger operations."""
+
+
+PENDING = "awaiting_confirmation"
+SUBMITTING = "submitting"
+SUBMISSION_UNKNOWN = "submission_unknown"
+SUBMITTED = "submitted"
+REJECTED = "rejected"
+
+
+def hash_confirmation_token(token: str) -> str:
+    value = str(token or "")
+    if not 32 <= len(value) <= 256:
+        raise MainOrderLedgerError("invalid_confirmation_token")
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _now(value: datetime | None = None) -> datetime:
+    current = value or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        return current.replace(tzinfo=timezone.utc)
+    return current.astimezone(timezone.utc)
+
+
+def _json_object(value: Any, error_code: str) -> str:
+    if not isinstance(value, dict):
+        raise MainOrderLedgerError(error_code)
+    try:
+        return json.dumps(value, ensure_ascii=True, separators=(",", ":"), sort_keys=True, allow_nan=False)
+    except (TypeError, ValueError):
+        raise MainOrderLedgerError(error_code) from None
+
+
+def _append_event(
+    session: Session,
+    *,
+    order: TradingBotMainOrder,
+    event_type: str,
+    payload: dict[str, Any] | None = None,
+    now: datetime,
+) -> None:
+    session.add(TradingBotMainOrderEvent(
+        order_id=order.id,
+        user_id=order.user_id,
+        event_type=event_type,
+        payload_json=_json_object(payload or {}, "invalid_order_event_payload"),
+        created_at=now,
+    ))
+
+
+def create_pending_main_order(
+    session: Session,
+    *,
+    user_id: int,
+    idempotency_key: str,
+    client_reference: str,
+    market_symbol: str,
+    timeframe: str,
+    direction: str,
+    leverage: str,
+    request_payload: dict[str, Any],
+    confirmation_token: str,
+    expires_at: datetime,
+    now: datetime | None = None,
+) -> tuple[TradingBotMainOrder, bool]:
+    """Persist one prepared order; repeated identical idempotency keys are safe."""
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", str(idempotency_key or "")):
+        raise MainOrderLedgerError("invalid_idempotency_key")
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{8,64}", str(client_reference or "")):
+        raise MainOrderLedgerError("invalid_client_reference")
+    symbol = str(market_symbol or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{5,24}", symbol):
+        raise MainOrderLedgerError("invalid_market_symbol")
+    if not isinstance(timeframe, str) or not 1 <= len(timeframe) <= 32:
+        raise MainOrderLedgerError("invalid_timeframe")
+    side = str(direction or "").strip().lower()
+    if side not in {"long", "short"}:
+        raise MainOrderLedgerError("invalid_direction")
+    try:
+        leverage_value = str(leverage)
+        if not re.fullmatch(r"(?:[1-9]|10)(?:\.5)?|1\.5", leverage_value):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise MainOrderLedgerError("invalid_leverage") from None
+    expires = _now(expires_at)
+    current = _now(now)
+    if expires <= current:
+        raise MainOrderLedgerError("confirmation_expiry_invalid")
+    payload_json = _json_object(request_payload, "invalid_order_request")
+    token_hash = hash_confirmation_token(confirmation_token)
+
+    existing = session.exec(
+        select(TradingBotMainOrder)
+        .where(
+            TradingBotMainOrder.user_id == user_id,
+            TradingBotMainOrder.idempotency_key == idempotency_key,
+        )
+        .with_for_update()
+    ).first()
+    if existing is not None:
+        if existing.request_json != payload_json or existing.state != PENDING:
+            raise MainOrderLedgerError("idempotency_conflict")
+        return existing, False
+
+    order = TradingBotMainOrder(
+        user_id=user_id,
+        idempotency_key=idempotency_key,
+        client_reference=client_reference,
+        market_symbol=symbol,
+        timeframe=timeframe,
+        direction=side,
+        leverage=leverage_value,
+        state=PENDING,
+        request_json=payload_json,
+        confirmation_hash=token_hash,
+        confirmation_expires_at=expires,
+        created_at=current,
+        updated_at=current,
+    )
+    try:
+        session.add(order)
+        session.flush()
+    except IntegrityError:
+        session.rollback()
+        raise MainOrderLedgerError("order_reference_conflict") from None
+    _append_event(
+        session,
+        order=order,
+        event_type="confirmation_prepared",
+        payload={"market_symbol": symbol, "timeframe": timeframe, "direction": side},
+        now=current,
+    )
+    session.flush()
+    return order, True
+
+
+def claim_main_order_submission(
+    session: Session,
+    *,
+    order_id: int,
+    user_id: int,
+    confirmation_token: str,
+    manual_approval_required: bool,
+    live_orders_enabled: bool,
+    execution_authorized: bool,
+    now: datetime | None = None,
+) -> TradingBotMainOrder:
+    """Atomically consume a one-time confirmation; never performs an exchange call."""
+    if not (manual_approval_required is True and live_orders_enabled is True and execution_authorized is True):
+        raise MainOrderLedgerError("main_execution_locked")
+    if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+        raise MainOrderLedgerError("invalid_order_id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    order = session.exec(
+        select(TradingBotMainOrder)
+        .where(TradingBotMainOrder.id == order_id, TradingBotMainOrder.user_id == user_id)
+        .with_for_update()
+    ).first()
+    if order is None:
+        raise MainOrderLedgerError("main_order_not_found")
+    if order.state != PENDING:
+        raise MainOrderLedgerError("main_order_not_confirmable")
+    current = _now(now)
+    expiry = _now(order.confirmation_expires_at) if order.confirmation_expires_at else None
+    if expiry is None or expiry <= current:
+        order.state = "expired"
+        order.updated_at = current
+        _append_event(session, order=order, event_type="confirmation_expired", now=current)
+        session.flush()
+        raise MainOrderLedgerError("confirmation_expired")
+    supplied_hash = hash_confirmation_token(confirmation_token)
+    if not order.confirmation_hash or not hmac.compare_digest(order.confirmation_hash, supplied_hash):
+        raise MainOrderLedgerError("confirmation_token_invalid")
+
+    order.state = SUBMITTING
+    order.confirmation_hash = None
+    order.submitted_at = current
+    order.updated_at = current
+    _append_event(session, order=order, event_type="submission_claimed", now=current)
+    session.flush()
+    return order
+
+
+def mark_main_order_submission_unknown(
+    session: Session, *, order_id: int, user_id: int, error_code: str, now: datetime | None = None
+) -> TradingBotMainOrder:
+    return _transition(
+        session, order_id=order_id, user_id=user_id, expected={SUBMITTING},
+        target=SUBMISSION_UNKNOWN, event_type="submission_unknown",
+        error_code=error_code, now=now,
+    )
+
+
+def mark_main_order_submitted(
+    session: Session, *, order_id: int, user_id: int, entry_order_id: int,
+    response_payload: dict[str, Any], now: datetime | None = None,
+) -> TradingBotMainOrder:
+    if isinstance(entry_order_id, bool) or not isinstance(entry_order_id, int) or entry_order_id <= 0:
+        raise MainOrderLedgerError("invalid_exchange_order_id")
+    order = _transition(
+        session, order_id=order_id, user_id=user_id, expected={SUBMITTING},
+        target=SUBMITTED, event_type="entry_order_submitted", now=now,
+    )
+    order.entry_order_id = entry_order_id
+    order.response_json = _json_object(response_payload, "invalid_exchange_response")
+    session.flush()
+    return order
+
+
+def _transition(
+    session: Session, *, order_id: int, user_id: int, expected: set[str],
+    target: str, event_type: str, error_code: str | None = None,
+    now: datetime | None = None,
+) -> TradingBotMainOrder:
+    current = _now(now)
+    order = session.exec(
+        select(TradingBotMainOrder)
+        .where(TradingBotMainOrder.id == order_id, TradingBotMainOrder.user_id == user_id)
+        .with_for_update()
+    ).first()
+    if order is None:
+        raise MainOrderLedgerError("main_order_not_found")
+    if order.state not in expected:
+        raise MainOrderLedgerError("main_order_invalid_transition")
+    order.state = target
+    order.last_error_code = str(error_code or "")[:96] or None
+    order.updated_at = current
+    _append_event(
+        session, order=order, event_type=event_type,
+        payload={"error_code": order.last_error_code} if order.last_error_code else {},
+        now=current,
+    )
+    session.flush()
+    return order
