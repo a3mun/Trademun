@@ -187,10 +187,6 @@ def claim_main_order_submission(
     current = _now(now)
     expiry = _now(order.confirmation_expires_at) if order.confirmation_expires_at else None
     if expiry is None or expiry <= current:
-        order.state = "expired"
-        order.updated_at = current
-        _append_event(session, order=order, event_type="confirmation_expired", now=current)
-        session.flush()
         raise MainOrderLedgerError("confirmation_expired")
     supplied_hash = hash_confirmation_token(confirmation_token)
     if not order.confirmation_hash or not hmac.compare_digest(order.confirmation_hash, supplied_hash):
