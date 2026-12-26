@@ -119,8 +119,15 @@ except Exception as e:
 
 
 def _add_missing_columns_sqlite(inspector, conn):
-    """migration برای SQLite — ستون‌های جدید signallog."""
-    if "signals_log" not in inspector.get_table_names():
+    """migration برای SQLite — ستون‌های کاربران و signallog."""
+    existing_tables = set(inspector.get_table_names())
+    if "users" in existing_tables:
+        user_columns = {col["name"] for col in inspector.get_columns("users")}
+        if "last_seen_at" not in user_columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN last_seen_at DATETIME"))
+            logger.info("  + ستون users.last_seen_at اضافه شد")
+
+    if "signals_log" not in existing_tables:
         return
 
     existing_cols = {col["name"] for col in inspector.get_columns("signals_log")}
@@ -272,6 +279,7 @@ def _add_missing_columns_postgres(inspector, conn):
         for col_name, col_type in [
             ("email", "VARCHAR"),
             ("hashed_password", "VARCHAR"),
+            ("last_seen_at", "TIMESTAMP WITH TIME ZONE"),
         ]:
             if col_name not in cols:
                 try:
