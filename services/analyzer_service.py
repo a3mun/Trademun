@@ -36,7 +36,6 @@ from services.cache import (
 )
 from services.data_service import fetch_ohlcv, fetch_quote
 from core.data_fetcher import get_data_source
-from core.strategies import get_strategy  # 🔴 فاز ۱۴.۷.۳ — TF filter
 
 logger = logging.getLogger(__name__)
 
@@ -840,7 +839,7 @@ def prewarm_cache():
         logger.warning(f"[Prewarm] خطا: {e!r}")
 
 
-_MAX_TF_WORKERS = 4
+_MAX_TF_WORKERS = 2
 
 
 import time as _time
@@ -990,24 +989,8 @@ def _compute_multi_tf(
     if not ticker or not tf_list:
         return {}
 
-    # فیلتر TF بر اساس recommended_tfs استراتژی
-    if not _is_explicit_tf_list:
-        _strategy_cfg = get_strategy(strategy)
-        _recommended = _strategy_cfg.get("recommended_tfs", [])
-        if _recommended:
-            _original_count = len(tf_list)
-            tf_list = [tf for tf in tf_list if tf in _recommended]
-            if len(tf_list) < _original_count:
-                logger.info(
-                    f"[AnalyzeMulti] strategy={strategy} → "
-                    f"filtered {_original_count} → {len(tf_list)} TF: {tf_list}"
-                )
-            if not tf_list:
-                logger.warning(
-                    f"[AnalyzeMulti] strategy={strategy} — هیچ TF مجازی نیست "
-                    f"(recommended={_recommended})"
-                )
-                return {}
+    # Strategy recommendations guide ranking, not timeframe availability.
+    # Every timeframe in the canonical engine list remains eligible for analysis.
 
     if len(tf_list) == 1:
         tf = tf_list[0]
