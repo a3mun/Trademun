@@ -134,6 +134,7 @@ def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monk
     assert captured["shutdown"] is True
     assert captured["jobs"] == [
         "trading_bot_paper_position_manager",
+        "trading_bot_paper_quote_exit_manager",
     ]
     assert engine.disposed is True
 
