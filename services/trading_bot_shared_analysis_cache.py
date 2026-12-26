@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -18,10 +19,13 @@ from sqlmodel import Session, select
 
 from api.models import TradingBotPaperEvent
 
+logger = logging.getLogger(__name__)
+
 _CACHE_EVENT_TYPE = "opportunity_shared_cache"
 _CACHE_EVENT_PREFIX = "shared-opportunity-analysis:"
 _CACHE_VERSION = 2
-_TRANSIENT_ERROR_CACHE_TTL_SECONDS = 60
+_TRANSIENT_ERROR_CACHE_TTL_SECONDS = 5
+_SHARED_LOCK_WAIT_TIMEOUT_SECONDS = 15.0
 
 
 def shared_analysis_cache_key(
@@ -58,6 +62,7 @@ def _shared_lock(session: Session, cache_key: str) -> Iterator[None]:
         # A failed try is rolled back before polling again, returning that
         # connection to the pool. The winning transaction retains the lock until
         # the cache read/write commits or rolls back.
+        deadline = time.monotonic() + _SHARED_LOCK_WAIT_TIMEOUT_SECONDS
         while True:
             acquired = bool(
                 session.execute(
@@ -69,6 +74,8 @@ def _shared_lock(session: Session, cache_key: str) -> Iterator[None]:
                 yield
                 return
             session.rollback()
+            if time.monotonic() >= deadline:
+                raise TimeoutError("shared_analysis_lock_timeout")
             time.sleep(0.05)
 
     from services.cache import key_lock
@@ -112,6 +119,12 @@ def get_or_compute_shared_analysis(
                     if created_at.tzinfo is None:
                         created_at = created_at.replace(tzinfo=timezone.utc)
                     age = (now - created_at).total_seconds()
+                    if age < 0:
+                        logger.debug(
+                            "shared_analysis_cache_negative_age cache_key=%s age=%.3f",
+                            cache_key,
+                            age,
+                        )
                     envelope = json.loads(row.payload_json or "{}")
                     payload = envelope.get("payload") if isinstance(envelope, dict) else None
                     entry_ttl = ttl_seconds
