@@ -34,6 +34,13 @@ else:
         max_overflow=5,
         pool_timeout=10,
         pool_recycle=1800,
+        connect_args={
+            "options": (
+                "-c idle_in_transaction_session_timeout=30000 "
+                "-c statement_timeout=30000 "
+                "-c lock_timeout=10000"
+            )
+        },
         echo=False,
     )
 
