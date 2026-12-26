@@ -161,6 +161,101 @@ def create_pending_main_order(
     return order, True
 
 
+
+def create_review_draft_main_order(
+    session: Session,
+    *,
+    user_id: int,
+    idempotency_key: str,
+    client_reference: str,
+    market_symbol: str,
+    timeframe: str,
+    direction: str,
+    leverage: str,
+    review_payload: dict[str, Any],
+    now: datetime | None = None,
+) -> tuple[TradingBotMainOrder, bool]:
+    """Persist a read-only risk review; it has no confirmation token or execution path."""
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", str(idempotency_key or "")):
+        raise MainOrderLedgerError("invalid_idempotency_key")
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{8,64}", str(client_reference or "")):
+        raise MainOrderLedgerError("invalid_client_reference")
+    symbol = str(market_symbol or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{5,24}", symbol):
+        raise MainOrderLedgerError("invalid_market_symbol")
+    if not isinstance(timeframe, str) or not 1 <= len(timeframe) <= 32:
+        raise MainOrderLedgerError("invalid_timeframe")
+    side = str(direction or "").strip().lower()
+    if side not in {"long", "short"}:
+        raise MainOrderLedgerError("invalid_direction")
+    leverage_value = str(leverage)
+    if not re.fullmatch(r"(?:[1-9](?:\.5)?|10)", leverage_value):
+        raise MainOrderLedgerError("invalid_leverage")
+    payload_json = _json_object(review_payload, "invalid_order_review")
+    current = _now(now)
+
+    existing = session.exec(
+        select(TradingBotMainOrder)
+        .where(
+            TradingBotMainOrder.user_id == user_id,
+            TradingBotMainOrder.idempotency_key == idempotency_key,
+        )
+        .with_for_update()
+    ).first()
+    if existing is not None:
+        if existing.request_json != payload_json or existing.state != "review_required":
+            raise MainOrderLedgerError("idempotency_conflict")
+        return existing, False
+
+    order = TradingBotMainOrder(
+        user_id=user_id,
+        idempotency_key=idempotency_key,
+        client_reference=client_reference,
+        market_symbol=symbol,
+        timeframe=timeframe,
+        direction=side,
+        leverage=leverage_value,
+        state="review_required",
+        request_json=payload_json,
+        confirmation_hash=None,
+        confirmation_expires_at=None,
+        created_at=current,
+        updated_at=current,
+    )
+    try:
+        session.add(order)
+        session.flush()
+    except IntegrityError:
+        session.rollback()
+        raise MainOrderLedgerError("order_reference_conflict") from None
+    _append_event(
+        session,
+        order=order,
+        event_type="risk_review_prepared",
+        payload={"market_symbol": symbol, "timeframe": timeframe, "direction": side},
+        now=current,
+    )
+    session.flush()
+    return order, True
+
+
+def get_user_main_order(
+    session: Session, *, order_id: int, user_id: int
+) -> TradingBotMainOrder | None:
+    """Read one ledger record only when it belongs to the authenticated user."""
+    if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+        raise MainOrderLedgerError("invalid_order_id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    return session.exec(
+        select(TradingBotMainOrder).where(
+            TradingBotMainOrder.id == order_id,
+            TradingBotMainOrder.user_id == user_id,
+        )
+    ).first()
+
 def claim_main_order_submission(
     session: Session,
     *,
