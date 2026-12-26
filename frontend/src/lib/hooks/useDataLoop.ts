@@ -55,7 +55,7 @@ export function useDataLoop(enabled: boolean) {
       const controller = new AbortController();
       abortRef.current = controller;
       fetchingRef.current = true;
-      const reqTicker = ticker, reqSource = source, reqMarketType = marketType, reqRiskProfile = riskProfile, reqStrategy = strategy;
+      const reqTicker = ticker, reqSource = source, reqTimeframe = timeframe, reqMarketType = marketType, reqRiskProfile = riskProfile, reqStrategy = strategy;
       
       // 🔴 timeout سخت — برای tsetmc کمی کوتاه‌تر
       const timeoutMs = source === "tsetmc" ? 15_000 : 25_000;
@@ -121,7 +121,7 @@ export function useDataLoop(enabled: boolean) {
                 const parsed = JSON.parse(dataStr);
                 for (const [tf, data] of Object.entries(parsed)) {
                   if (cancelled) break;
-                  setTfData(tf, data as AnalyzeResponse, `${reqTicker}|${reqSource}|${tf}|${reqMarketType}|${reqRiskProfile}|${reqStrategy}`);
+                  setTfData(tf, data as AnalyzeResponse, `${reqTicker}|${reqSource}|${tf}|${reqMarketType}|${reqRiskProfile}|${reqStrategy}|priority=${reqTimeframe}`);
                 }
               } catch {}
             }
