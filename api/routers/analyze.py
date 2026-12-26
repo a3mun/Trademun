@@ -229,10 +229,14 @@ class QuoteBatchRequest(BaseModel):
     items: list[QuoteBatchItem] = Field(min_length=1, max_length=200)
 
 def _get_quotes_semaphore(request: Request) -> asyncio.Semaphore:
-    semaphore = getattr(request.app.state, "quotes_semaphore", None)
+    app = getattr(request, "app", None)
+    state = getattr(app, "state", None)
+    if state is None:
+        return asyncio.Semaphore(12)
+    semaphore = getattr(state, "quotes_semaphore", None)
     if semaphore is None:
         semaphore = asyncio.Semaphore(12)
-        request.app.state.quotes_semaphore = semaphore
+        state.quotes_semaphore = semaphore
     return semaphore
 
 @router.post("/quotes")
