@@ -30,6 +30,7 @@ export function PageViewTracker() {
 
       const identity = user.id ?? user.phone;
       if (identity === undefined || identity === null) return;
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
       const parts = new Intl.DateTimeFormat("en-US", {
         timeZone: "Asia/Tehran",
