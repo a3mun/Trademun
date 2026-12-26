@@ -312,6 +312,10 @@ def record_main_order_reconciliation(
     """Persist a read-only exchange reconciliation result; never places protection orders."""
     if not isinstance(reconciliation, dict):
         raise MainOrderLedgerError("invalid_reconciliation_result")
+    if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+        raise MainOrderLedgerError("invalid_order_id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
     state = str(reconciliation.get("state") or "")
     allowed_states = {
         "awaiting_fill",
@@ -336,6 +340,8 @@ def record_main_order_reconciliation(
         raise MainOrderLedgerError("main_order_not_found")
     if order.state not in {SUBMITTED, "position_open_unprotected", "position_closed_before_protection", "reconciliation_required"}:
         raise MainOrderLedgerError("main_order_not_reconcilable")
+    if order.entry_order_id is None or order.entry_order_id <= 0:
+        raise MainOrderLedgerError("entry_order_id_unavailable")
 
     position_id = reconciliation.get("position_id")
     if state in {"position_open_unprotected", "position_closed_before_protection", "position_status_unresolved"}:
