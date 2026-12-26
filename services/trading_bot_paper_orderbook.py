@@ -258,7 +258,7 @@ def _can_final_tp_settle_remaining(
     pending = [i for i in range(index) if i not in executed_targets]
     if not pending:
         return True
-    if min_notional is None:
+    if min_notional is None or len(pending) < 2:
         return False
     for prior_index in pending:
         prior_target, prior_fraction = targets[prior_index]
@@ -266,7 +266,7 @@ def _can_final_tp_settle_remaining(
             min(original_quantity * prior_fraction, remaining_quantity),
             quantity_step,
         )
-        if prior_quantity > ZERO and prior_quantity * prior_target >= min_notional:
+        if prior_quantity <= ZERO or prior_quantity * prior_target >= min_notional:
             return False
     return True
 
