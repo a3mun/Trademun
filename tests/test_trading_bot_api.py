@@ -1648,3 +1648,70 @@ def test_main_settings_schema_accepts_half_step_leverage():
     assert trading_bot.MainTradingSettingsRequest(**base).max_leverage == Decimal("2.5")
     with pytest.raises(ValidationError):
         trading_bot.MainTradingSettingsRequest(**{**base, "max_leverage": 2.25})
+
+
+
+def test_main_order_prepare_persists_review_only_snapshot_without_confirmation(monkeypatch):
+    from api.models import TradingBotMainOrder, TradingBotMainOrderEvent
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    preview = {
+        "candidate": {
+            "price": "90000",
+            "stop_loss": "88000",
+            "take_profit_levels": [{"price": "92000"}],
+            "timeframe": "15m",
+            "direction": "long",
+            "strategy": "swing",
+            "risk_profile": "aggressive",
+        },
+        "account_preflight": {"account_preflight_passed": True},
+        "risk_preview": {
+            "quantity": "0.001",
+            "quantity_currency": "BTC",
+            "entry_average_fill_price": "90010",
+            "entry_depth_checked": True,
+            "exit_depth_checked": False,
+            "final_risk_checked": False,
+            "ready_for_manual_review": False,
+            "execution_authorized": False,
+            "live_order_submitted": False,
+            "funds_reserved": False,
+        },
+    }
+    monkeypatch.setattr(
+        trading_bot, "preview_main_account_risk",
+        lambda body, request, user, session: preview,
+    )
+
+    response = client.post(
+        "/trading-bot/main/orders/prepare",
+        headers={"Idempotency-Key": "api-review-key-0001"},
+        json={
+            "market_symbol": "BTCUSDT",
+            "timeframe": "15m",
+            "direction": "long",
+            "leverage": "2.5",
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["state"] == "review_required"
+    assert body["confirmation_available"] is False
+    assert body["execution_authorized"] is False
+    assert body["live_order_submitted"] is False
+    order = session.get(TradingBotMainOrder, body["order_id"])
+    assert order is not None
+    assert order.confirmation_hash is None
+    assert order.confirmation_expires_at is None
+    assert order.state == "review_required"
+    event = session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).one()
+    assert event.event_type == "risk_review_prepared"
+
+    read_response = client.get(f"/trading-bot/main/orders/{order.id}")
+    assert read_response.status_code == 200
+    assert read_response.json()["state"] == "review_required"
+    assert read_response.json()["confirmation_available"] is False
+    assert "confirmation_hash" not in read_response.text
+    session.close()
+    engine.dispose()
