@@ -12,6 +12,12 @@ export type ConfidenceLevel = "golden" | "strong" | "normal" | "weak" | "neutral
 export type Strategy = "scalp" | "swing" | "position";
 export type RiskProfile = "aggressive" | "conservative";
 
+export const STRATEGY_TIMEFRAMES: Record<Strategy, readonly string[]> = {
+  scalp: ["۱ دقیقه", "۵ دقیقه"],
+  swing: ["۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه"],
+  position: ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+};
+
 /**
  * ماتریس min_confidence بر اساس (استراتژی × ریسک)
  * هم‌راستا با core/strategies.py::min_confidence_by_risk
