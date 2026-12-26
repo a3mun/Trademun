@@ -12,7 +12,7 @@ const POLL_BY_TF: Record<string, number> = {
   "۳۰ دقیقه": 30_000, "۱ ساعت": 45_000, "روزانه": 60_000,
 };
 
-export function useDataLoop() {
+export function useDataLoop(enabled: boolean) {
   const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData } = useAppStore();
   const fetchingRef = useRef(false);
   const authTokenRef = useRef<string | null>(null);
@@ -40,7 +40,7 @@ export function useDataLoop() {
   }, []);
 
   useEffect(() => {
-    if (!getToken() || !ticker || !sourceSupportsPair(source, ticker)) return;
+    if (!enabled || !getToken() || !ticker || !sourceSupportsPair(source, ticker)) return;
 
     let cancelled = false;
 
@@ -159,5 +159,5 @@ export function useDataLoop() {
       abortRef.current = null;
       fetchingRef.current = false;
     };
-  }, [ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
+  }, [enabled, ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
 }
