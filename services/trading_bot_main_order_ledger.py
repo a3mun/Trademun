@@ -205,8 +205,16 @@ def create_review_draft_main_order(
         .with_for_update()
     ).first()
     if existing is not None:
-        if existing.request_json != payload_json or existing.state != "review_required":
+        if (
+            existing.state != "review_required"
+            or existing.market_symbol != symbol
+            or existing.timeframe != timeframe
+            or existing.direction != side
+            or existing.leverage != leverage_value
+        ):
             raise MainOrderLedgerError("idempotency_conflict")
+        # The same client request key always resolves to the original snapshot,
+        # even if market data changed while the caller was retrying.
         return existing, False
 
     order = TradingBotMainOrder(
