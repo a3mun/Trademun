@@ -13,6 +13,7 @@ from services.trading_bot_main_order_ledger import (
     claim_main_order_submission,
     create_pending_main_order,
     mark_main_order_submission_unknown,
+    mark_main_order_submitted,
 )
 
 
@@ -148,6 +149,8 @@ def test_invalid_token_and_expired_confirmation_are_rejected(db_session):
             db_session, order_id=order.id, user_id=1,
             confirmation_token="a" * 48, now=now + timedelta(minutes=4), **flags,
         )
+    db_session.refresh(order)
+    assert order.state == PENDING
 
 
 def test_ambiguous_submission_is_terminal_for_submission_attempt(db_session):
@@ -169,3 +172,27 @@ def test_ambiguous_submission_is_terminal_for_submission_attempt(db_session):
         mark_main_order_submission_unknown(
             db_session, order_id=order.id, user_id=1, error_code="retry",
         )
+
+
+
+def test_submitted_order_persists_only_safe_exchange_metadata(db_session):
+    order, _ = prepare(db_session)
+    db_session.commit()
+    claim_main_order_submission(
+        db_session, order_id=order.id, user_id=1,
+        confirmation_token="a" * 48,
+        manual_approval_required=True, live_orders_enabled=True,
+        execution_authorized=True,
+    )
+    submitted = mark_main_order_submitted(
+        db_session, order_id=order.id, user_id=1, entry_order_id=901,
+        response_payload={
+            "status": "ok",
+            "order": {"id": 901, "privateNote": "must-not-persist"},
+            "apiKey": "must-not-persist",
+        },
+    )
+    db_session.commit()
+    assert submitted.entry_order_id == 901
+    assert submitted.response_json == '{"order_id":901,"status":"ok"}'
+    assert "must-not-persist" not in submitted.response_json
