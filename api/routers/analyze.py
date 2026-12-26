@@ -380,7 +380,15 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     # Strategy timeframes are an execution boundary, not just a ranking hint.
     # Keep the selected timeframe first while excluding frames outside the strategy.
     strategy_tfs = get_strategy(req.strategy).get("recommended_tfs", TF_NAMES)
-    eligible_tfs = [tf for tf in TF_NAMES if tf in strategy_tfs]
+    eligible_tfs = [
+        tf for tf in TF_NAMES
+        if tf in strategy_tfs and is_source_analysis_tf_supported(tf, req.source)
+    ]
+    if not eligible_tfs:
+        raise HTTPException(
+            status_code=422,
+            detail="timeframe_not_supported_by_source_and_strategy",
+        )
     allowed_tfs = prioritize_timeframes(req.timeframe, eligible_tfs)
 
     async def event_generator():
