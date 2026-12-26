@@ -46,6 +46,7 @@ from services.trading_bot_main_order_ledger import (
     MainOrderLedgerError,
     create_review_draft_main_order,
     get_user_main_order,
+    record_main_order_reconciliation,
 )
 from services.trading_bot_main_settings import (
     MainTradingSettingsError,
@@ -1227,6 +1228,9 @@ def reconcile_main_order_position(
     market_symbol = order.market_symbol
     direction = order.direction
     submitted_at = order.submitted_at
+    if submitted_at.tzinfo is None:
+        # SQLite drops timezone metadata; ledger timestamps are always written in UTC.
+        submitted_at = submitted_at.replace(tzinfo=timezone.utc)
     base_currency = market_symbol[:-4].lower()
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
