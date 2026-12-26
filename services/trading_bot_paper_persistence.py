@@ -259,10 +259,24 @@ def persist_paper_update(
         state["cost_profile_snapshot"] = previous_snapshot
     elif cost_profile_snapshot is not None:
         state["cost_profile_snapshot"] = cost_profile_snapshot
-    if update_source == "candle":
-        state["last_candle_closed_at"] = candle_timestamp.isoformat()
-    else:
-        state["last_quote_exit_at"] = candle_timestamp.isoformat()
+    watermark_key = "last_candle_closed_at" if update_source == "candle" else "last_quote_exit_at"
+    previous_ts: datetime | None = None
+    existing_watermark = state.get(watermark_key)
+    if isinstance(existing_watermark, str):
+        try:
+            parsed_ts = datetime.fromisoformat(existing_watermark.replace("Z", "+00:00"))
+        except ValueError:
+            parsed_ts = None
+        if parsed_ts is not None:
+            if parsed_ts.tzinfo is None or parsed_ts.utcoffset() is None:
+                parsed_ts = parsed_ts.replace(tzinfo=timezone.utc)
+            previous_ts = parsed_ts.astimezone(timezone.utc)
+    incoming_ts = candle_timestamp
+    if incoming_ts.tzinfo is None or incoming_ts.utcoffset() is None:
+        incoming_ts = incoming_ts.replace(tzinfo=timezone.utc)
+    incoming_ts = incoming_ts.astimezone(timezone.utc)
+    if previous_ts is None or incoming_ts >= previous_ts:
+        state[watermark_key] = candle_timestamp.isoformat()
     position_realized = _decimal(update.net_realized_pnl, "realized_pnl")
     position_unrealized = _decimal(
         update.unrealized_gross_pnl
@@ -454,38 +468,47 @@ def load_user_paper_position(
             raise PaperPersistenceError("paper_position_state_invalid")
         take_profits = tuple((Decimal(item[0]), Decimal(item[1])) for item in payload["take_profits"])
         filled_quantities = _strict_take_profit_filled_quantities(payload, len(take_profits))
+        entry_price = _decimal(payload["entry_price"], "entry_price")
+        quantity = _decimal(payload["quantity"], "quantity")
+        remaining_quantity = _decimal(payload["remaining_quantity"], "remaining_quantity")
+        stop_loss = _decimal(payload["stop_loss"], "stop_loss")
+        entry_fee_remaining = _decimal(payload["entry_fee_remaining"], "entry_fee_remaining")
+        realized_gross_pnl = _decimal(payload["realized_gross_pnl"], "realized_gross_pnl")
+        realized_fees = _decimal(payload["realized_fees"], "realized_fees")
+        renewal_fees = _decimal(payload["renewal_fees"], "renewal_fees")
+        margin_usdt = _decimal(payload.get("margin_usdt", "0"), "margin_usdt")
+        leverage = _decimal(payload.get("leverage", "1"), "leverage")
+        if "initial_margin_usdt" in payload:
+            initial_margin_usdt = _decimal(payload["initial_margin_usdt"], "initial_margin_usdt")
+        elif remaining_quantity > 0:
+            initial_margin_usdt = _decimal(
+                margin_usdt * quantity / remaining_quantity,
+                "initial_margin_usdt",
+            )
+        elif leverage > 0:
+            initial_margin_usdt = _decimal(
+                quantity * entry_price / leverage,
+                "initial_margin_usdt",
+            )
+        else:
+            initial_margin_usdt = Decimal("0")
         return PaperPosition(
             side=str(payload["side"]),
-            entry_price=Decimal(payload["entry_price"]),
-            quantity=Decimal(payload["quantity"]),
-            remaining_quantity=Decimal(payload["remaining_quantity"]),
-            stop_loss=Decimal(payload["stop_loss"]),
+            entry_price=entry_price,
+            quantity=quantity,
+            remaining_quantity=remaining_quantity,
+            stop_loss=stop_loss,
             take_profits=take_profits,
-            entry_fee_remaining=Decimal(payload["entry_fee_remaining"]),
-            realized_gross_pnl=Decimal(payload["realized_gross_pnl"]),
-            realized_fees=Decimal(payload["realized_fees"]),
-            renewal_fees=Decimal(payload["renewal_fees"]),
+            entry_fee_remaining=entry_fee_remaining,
+            realized_gross_pnl=realized_gross_pnl,
+            realized_fees=realized_fees,
+            renewal_fees=renewal_fees,
             closed=_strict_bool(payload, "closed"),
             executed_take_profits=_strict_indices(payload),
             take_profit_filled_quantities=filled_quantities,
-            margin_usdt=Decimal(payload.get("margin_usdt", "0")),
-            initial_margin_usdt=Decimal(
-                payload.get(
-                    "initial_margin_usdt",
-                    str(
-                        Decimal(payload.get("margin_usdt", "0"))
-                        * Decimal(payload.get("quantity", "0"))
-                        / Decimal(payload.get("remaining_quantity", "0"))
-                    ) if Decimal(payload.get("remaining_quantity", "0")) > 0 else (
-                        str(
-                            Decimal(payload.get("quantity", "0"))
-                            * Decimal(payload.get("entry_price", "0"))
-                            / Decimal(payload.get("leverage", "1"))
-                        ) if Decimal(payload.get("leverage", "1")) > 0 else "0"
-                    ),
-                )
-            ),
-            leverage=Decimal(payload.get("leverage", "1")),
+            margin_usdt=margin_usdt,
+            initial_margin_usdt=initial_margin_usdt,
+            leverage=leverage,
             risk_profile=str(payload.get("risk_profile", "conservative")),
             move_stop_to_breakeven_after_tp1=_strict_bool(payload, "move_stop_to_breakeven_after_tp1"),
             breakeven_activated=_strict_bool(payload, "breakeven_activated"),
