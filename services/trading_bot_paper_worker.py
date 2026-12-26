@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 from dataclasses import replace
 from datetime import datetime, timezone, timedelta
@@ -114,6 +115,7 @@ def _record_worker_event(
 
 _audit_persistence_error_last_logged_at: dict[int, float] = {}
 _quote_worker_session_cursor = 0
+_quote_worker_session_cursor_lock = threading.Lock()
 
 
 def _select_quote_worker_sessions(
@@ -129,7 +131,8 @@ def _select_quote_worker_sessions(
         if not session_ids or any(not isinstance(value, int) or value <= 0 for value in session_ids):
             raise PaperWorkerError("invalid_worker_session_scope")
         base_query = base_query.where(TradingBotPaperSession.id.in_(sorted(session_ids)))
-    cursor = _quote_worker_session_cursor
+        with _quote_worker_session_cursor_lock:
+        cursor = _quote_worker_session_cursor
     selected = db.exec(
         base_query.where(TradingBotPaperSession.id > cursor)
         .order_by(TradingBotPaperSession.id.asc())
@@ -143,7 +146,8 @@ def _select_quote_worker_sessions(
             .limit(max_sessions)
         ).all()
     if selected:
-        _quote_worker_session_cursor = int(selected[-1].id)
+        with _quote_worker_session_cursor_lock:
+            _quote_worker_session_cursor = int(selected[-1].id)
     return selected
 
 
@@ -500,7 +504,7 @@ def process_nobitex_quote_exits(
                 if book_at <= opened_at:
                     stats["stale_quotes"] += 1
                     continue
-                if trade_is_fresh and trade_at is not None and trade_at < opened_at:
+                if trade_is_fresh and trade_at is not None and trade_at <= opened_at:
                     trade_is_fresh = False
                     trade_price = None
                 quote_watermark_raw = state.get("last_quote_exit_at")
@@ -696,20 +700,20 @@ def process_nobitex_quote_exits(
                         else:
                             stats["duplicates"] += 1
                         db.refresh(row)
-                        _record_worker_event(
-                            db, user_id=paper_session.user_id, session_id=paper_session.id,
-                            position_id=row.id, event_type="quote_exit_blocked",
-                            event_key=(
-                                f"paper-quote-blocked:{paper_session.id}:{row.id}:"
-                                f"no-executable-depth:{int(book_at.timestamp() // 300)}"
-                            ),
-                            payload={
-                                "symbol": row.symbol, "side": restored.side,
-                                "reason": "stop_triggered_but_no_executable_depth",
-                                "unfilled_quantity": str(depth.unfilled_quantity),
-                            },
-                            occurred_at=book_at,
-                        )
+                    _record_worker_event(
+                    db, user_id=paper_session.user_id, session_id=paper_session.id,
+                    position_id=row.id, event_type="quote_exit_blocked",
+                    event_key=(
+                        f"paper-quote-blocked:{paper_session.id}:{row.id}:"
+                        f"no-executable-depth:{int(book_at.timestamp() // 300)}"
+                    ),
+                    payload={
+                        "symbol": row.symbol, "side": restored.side,
+                        "reason": "stop_triggered_but_no_executable_depth",
+                        "unfilled_quantity": str(depth.unfilled_quantity),
+                    },
+                    occurred_at=book_at,
+                    )
                     continue
 
                 update = apply_quote_exit_fill(
@@ -746,6 +750,19 @@ def process_nobitex_quote_exits(
                 )
                 db.refresh(row)
                 if not saved["processed"]:
+                    refreshed_wm = None
+                    try:
+                        refreshed_state = json.loads(row.state_json or "{}")
+                        if isinstance(refreshed_state, dict):
+                            refreshed_wm_raw = refreshed_state.get("last_quote_exit_at")
+                            if isinstance(refreshed_wm_raw, str):
+                                parsed_wm = datetime.fromisoformat(refreshed_wm_raw.replace("Z", "+00:00"))
+                                if parsed_wm.tzinfo is not None and parsed_wm.utcoffset() is not None:
+                                    refreshed_wm = parsed_wm.astimezone(timezone.utc)
+                    except (ValueError, TypeError):
+                        refreshed_wm = None
+                    if not (refreshed_wm is not None and refreshed_wm >= book_at):
+                        raise PaperWorkerError("duplicate_quote_without_watermark_advance")
                     stats["duplicates"] += 1
                     continue
                 stats["fills"] += len(update.fills)
