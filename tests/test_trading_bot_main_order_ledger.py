@@ -263,7 +263,12 @@ def test_review_draft_is_idempotent_and_cannot_be_promoted_by_duplicate(db_sessi
     }
     first, created = create_review_draft_main_order(db_session, **kwargs)
     duplicate, created_again = create_review_draft_main_order(
-        db_session, **{**kwargs, "client_reference": "review-ref-000003"}
+        db_session,
+        **{
+            **kwargs,
+            "client_reference": "review-ref-000003",
+            "review_payload": {"risk_preview": {"quantity": "0.002", "ready_for_manual_review": False}},
+        },
     )
     db_session.commit()
 
@@ -272,6 +277,7 @@ def test_review_draft_is_idempotent_and_cannot_be_promoted_by_duplicate(db_sessi
     assert duplicate.id == first.id
     assert duplicate.state == "review_required"
     assert duplicate.confirmation_hash is None
+    assert duplicate.request_json == first.request_json
     with pytest.raises(MainOrderLedgerError, match="idempotency_conflict"):
         create_pending_main_order(
             db_session,
