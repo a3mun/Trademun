@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from datetime import datetime, timezone
 from functools import lru_cache
 
@@ -23,6 +24,9 @@ WORKER_ENV = "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED"
 SESSION_SCOPE_ENV = "TRADING_BOT_PAPER_WORKER_SESSION_IDS"
 ALLOW_ALL_SESSIONS_ENV = "TRADING_BOT_PAPER_WORKER_ALLOW_ALL_SESSIONS"
 AUTO_ENTRY_WORKER_ENV = "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED"
+
+_ws_thread = None
+_ws_lock = threading.Lock()
 
 _REQUIRED_COLUMNS = {
     "trading_bot_paper_sessions": {
@@ -46,6 +50,29 @@ _REQUIRED_COLUMNS = {
 
 class WorkerDatabaseError(RuntimeError):
     """The configured database is not ready for the Paper worker."""
+
+
+def _ensure_nobitex_ws_thread() -> bool:
+    """Ensure the Nobitex WebSocket background thread is running."""
+    global _ws_thread
+    with _ws_lock:
+        if _ws_thread is None or not _ws_thread.is_alive():
+            try:
+                from core.nobitex_ws import start_nobitex_ws_background_thread
+
+                ws_thread = start_nobitex_ws_background_thread()
+                if ws_thread is None or not ws_thread.is_alive():
+                    raise RuntimeError(
+                        "Nobitex WebSocket background thread is not alive"
+                    )
+                _ws_thread = ws_thread
+                return True
+            except Exception:
+                logger.exception(
+                    "[NobitexWS] Paper quote feed unavailable; supervision will retry"
+                )
+                return False
+        return True
 
 
 def configured_session_ids() -> set[int] | None:
@@ -179,6 +206,7 @@ def run_paper_quote_exit_cycle() -> dict[str, int]:
     """Run one quote/depth-based Paper exit cycle using the local WS cache."""
     from services.trading_bot_paper_worker import process_nobitex_quote_exits
 
+    _ensure_nobitex_ws_thread()
     with Session(get_worker_engine()) as db:
         stats = process_nobitex_quote_exits(
             db, max_sessions=20, max_positions_per_session=10,
@@ -235,20 +263,9 @@ def main() -> None:
         raise SystemExit(6) from exc
 
     # Match the production scheduler: candle-based management remains active
-    # if the public quote feed is unavailable; only intrabar quote exits are
-    # withheld until the feed can be started successfully.
-    quote_feed_started = False
-    try:
-        from core.nobitex_ws import start_nobitex_ws_background_thread
-
-        ws_thread = start_nobitex_ws_background_thread()
-        if ws_thread is None or not ws_thread.is_alive():
-            raise RuntimeError("Nobitex WebSocket background thread is not alive")
-        quote_feed_started = True
-    except Exception as exc:
-        logger.exception(
-            "[NobitexWS] Paper quote feed unavailable; candle manager remains enabled"
-        )
+    # if the public quote feed is unavailable; quote exit supervision retries
+    # starting the WS background thread on each cycle until it recovers.
+    quote_feed_started = _ensure_nobitex_ws_thread()
 
     scheduler = BlockingScheduler(timezone="UTC")
     scheduler.add_job(
@@ -260,19 +277,19 @@ def main() -> None:
         coalesce=True,
         misfire_grace_time=30,
     )
-    if quote_feed_started:
-        scheduler.add_job(
-            run_paper_quote_exit_cycle,
-            IntervalTrigger(seconds=2),
-            id="trading_bot_paper_quote_exit_manager",
-            max_instances=1,
-            coalesce=True,
-            misfire_grace_time=5,
+    if not quote_feed_started:
+        logger.warning(
+            "[PaperQuoteWorker] Nobitex feed unavailable at startup; "
+            "scheduling quote exit manager anyway so supervision will retry"
         )
-    else:
-        logger.error(
-            "[PaperQuoteWorker] quote exit manager not scheduled because Nobitex feed is unavailable"
-        )
+    scheduler.add_job(
+        run_paper_quote_exit_cycle,
+        IntervalTrigger(seconds=2),
+        id="trading_bot_paper_quote_exit_manager",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=5,
+    )
     auto_entry_enabled = auto_entry_worker_enabled()
     if auto_entry_enabled:
         scheduler.add_job(
