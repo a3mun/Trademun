@@ -56,7 +56,8 @@ export function useDataLoop() {
       const controller = new AbortController();
       abortRef.current = controller;
       fetchingRef.current = true;
-
+      const reqTicker = ticker, reqSource = source, reqMarketType = marketType, reqRiskProfile = riskProfile, reqStrategy = strategy;
+      
       // 🔴 timeout سخت — برای tsetmc کمی کوتاه‌تر
       const timeoutMs = source === "tsetmc" ? 15_000 : 25_000;
       const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -115,7 +116,7 @@ export function useDataLoop() {
               try {
                 const parsed = JSON.parse(dataStr);
                 for (const [tf, data] of Object.entries(parsed)) {
-                  setTfData(tf, data as AnalyzeResponse);
+                  setTfData(tf, data as AnalyzeResponse, `${reqTicker}|${reqSource}|${tf}|${reqMarketType}|${reqRiskProfile}|${reqStrategy}`);
                 }
               } catch {}
             }
@@ -133,8 +134,8 @@ export function useDataLoop() {
       } finally {
         clearTimeout(timeoutId);
         // 🔴 همیشه قفل را آزاد کن
-        fetchingRef.current = false;
-        if (abortRef.current === controller) abortRef.current = null;
+        if (abortRef.current === controller) { fetchingRef.current = false;
+        if (abortRef.current === controller) abortRef.current = null; }
       }
     };
 
