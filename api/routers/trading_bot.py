@@ -1049,6 +1049,146 @@ def preview_main_account_risk(
     }
 
 
+
+@router.post("/main/orders/prepare")
+def prepare_main_order_review(
+    body: MainRiskPreviewRequest,
+    request: Request,
+    user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
+):
+    """Persist a read-only review snapshot; this endpoint cannot authorize or submit."""
+    rate_limit_for(request, "trading_bot_main_order_prepare_ip", limit=3, window_sec=3600)
+    rate_limit(f"trading_bot_main_order_prepare_user:{user.id}", limit=1, window_sec=60)
+    idempotency_key = str(request.headers.get("Idempotency-Key") or "").strip()
+    if not idempotency_key:
+        raise HTTPException(status_code=400, detail="idempotency_key_required")
+
+    preview = preview_main_account_risk(body, request, user, session)
+    candidate = preview.get("candidate") if isinstance(preview, dict) else None
+    risk = preview.get("risk_preview") if isinstance(preview, dict) else None
+    if not isinstance(candidate, dict) or not isinstance(risk, dict):
+        raise HTTPException(status_code=502, detail="main_risk_preview_unavailable")
+
+    candidate_fields = (
+        "price", "stop_loss", "take_profit", "take_profit_levels",
+        "timeframe", "direction", "strategy", "risk_profile",
+    )
+    risk_fields = (
+        "quantity", "quantity_currency", "entry_average_fill_price",
+        "entry_depth_filled_quantity", "entry_depth_levels_consumed",
+        "margin_required_usdt", "estimated_stop_loss_usdt",
+        "estimated_risk_budget_utilization_pct", "take_profit_estimates",
+        "orderbook_best_bid", "orderbook_best_ask", "orderbook_spread_pct",
+        "orderbook_observed_at", "entry_slippage_rate", "exit_slippage_rate",
+        "fee_rate_per_side", "entry_depth_checked", "exit_depth_checked",
+        "final_risk_checked", "ready_for_manual_review",
+        "execution_authorized", "live_order_submitted", "funds_reserved",
+    )
+    review_payload = {
+        "market_symbol": body.market_symbol,
+        "timeframe": body.timeframe,
+        "direction": body.direction,
+        "leverage": str(body.leverage),
+        "candidate": {key: candidate.get(key) for key in candidate_fields if key in candidate},
+        "risk_preview": {key: risk.get(key) for key in risk_fields if key in risk},
+        "account_preflight_passed": bool(
+            isinstance(preview.get("account_preflight"), dict)
+            and preview["account_preflight"].get("account_preflight_passed") is True
+        ),
+        "checks": {
+            "entry_depth_checked": risk.get("entry_depth_checked") is True,
+            "exit_depth_checked": risk.get("exit_depth_checked") is True,
+            "final_risk_checked": risk.get("final_risk_checked") is True,
+            "ready_for_manual_review": False,
+            "execution_authorized": False,
+            "live_order_submitted": False,
+        },
+    }
+    try:
+        order, created = create_review_draft_main_order(
+            session,
+            user_id=user.id,
+            idempotency_key=idempotency_key,
+            client_reference=f"review-{uuid4().hex}",
+            market_symbol=body.market_symbol,
+            timeframe=body.timeframe,
+            direction=body.direction,
+            leverage=str(body.leverage),
+            review_payload=review_payload,
+        )
+        session.commit()
+    except MainOrderLedgerError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except Exception:
+        session.rollback()
+        logger.error("[TradingBot] Main order review persistence failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=500, detail="main_order_review_persistence_failed") from None
+
+    return {
+        "ok": True,
+        "order_id": order.id,
+        "client_reference": order.client_reference,
+        "state": order.state,
+        "created": created,
+        "review": review_payload,
+        "execution_authorized": False,
+        "live_order_submitted": False,
+        "confirmation_available": False,
+    }
+
+
+@router.get("/main/orders/{order_id}")
+def get_main_order_review(
+    order_id: int,
+    request: Request,
+    user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
+):
+    """Return a user's own review snapshot and audit events; never returns token hashes."""
+    rate_limit_for(request, "trading_bot_main_order_read_ip", limit=30, window_sec=3600)
+    rate_limit(f"trading_bot_main_order_read_user:{user.id}", limit=20, window_sec=60)
+    try:
+        order = get_user_main_order(session, order_id=order_id, user_id=user.id)
+    except MainOrderLedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    if order is None:
+        raise HTTPException(status_code=404, detail="main_order_not_found")
+    try:
+        review_payload = json.loads(order.request_json or "{}")
+        if not isinstance(review_payload, dict):
+            raise ValueError("invalid_review_payload")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=500, detail="main_order_review_unavailable") from None
+    events = session.exec(
+        select(TradingBotMainOrderEvent)
+        .where(
+            TradingBotMainOrderEvent.order_id == order.id,
+            TradingBotMainOrderEvent.user_id == user.id,
+        )
+        .order_by(TradingBotMainOrderEvent.id.asc())
+    ).all()
+    return {
+        "ok": True,
+        "order_id": order.id,
+        "client_reference": order.client_reference,
+        "market_symbol": order.market_symbol,
+        "timeframe": order.timeframe,
+        "direction": order.direction,
+        "leverage": order.leverage,
+        "state": order.state,
+        "review": review_payload,
+        "events": [
+            {"type": event.event_type, "created_at": event.created_at.isoformat()}
+            for event in events
+        ],
+        "execution_authorized": False,
+        "live_order_submitted": False,
+        "confirmation_available": False,
+    }
+
+
 @router.put("/connection")
 def connect_nobitex(
     body: NobitexConnectionRequest,
