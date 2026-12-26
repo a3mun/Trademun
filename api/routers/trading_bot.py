@@ -791,8 +791,9 @@ def preview_main_account_risk(
     session: Session = Depends(get_session),
 ):
     """Re-analyze one candidate and calculate a read-only account-backed risk estimate."""
-    rate_limit_for(request, "trading_bot_main_risk_preview_ip", limit=3, window_sec=3600)
-    rate_limit(f"trading_bot_main_risk_preview_user:{user.id}", limit=1, window_sec=60)
+    if not getattr(request.state, "_main_order_prepare_internal", False):
+        rate_limit_for(request, "trading_bot_main_risk_preview_ip", limit=3, window_sec=3600)
+        rate_limit(f"trading_bot_main_risk_preview_user:{user.id}", limit=1, window_sec=60)
 
     from core.contracts import TIMEFRAME_SPECS
     from services.trading_bot_main_preflight import (
@@ -1064,7 +1065,14 @@ def prepare_main_order_review(
     if not idempotency_key:
         raise HTTPException(status_code=400, detail="idempotency_key_required")
 
-    preview = preview_main_account_risk(body, request, user, session)
+    request.state._main_order_prepare_internal = True
+    try:
+        preview = preview_main_account_risk(body, request, user, session)
+    finally:
+        try:
+            del request.state._main_order_prepare_internal
+        except AttributeError:
+            pass
     candidate = preview.get("candidate") if isinstance(preview, dict) else None
     risk = preview.get("risk_preview") if isinstance(preview, dict) else None
     if not isinstance(candidate, dict) or not isinstance(risk, dict):
