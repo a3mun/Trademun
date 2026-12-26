@@ -207,6 +207,10 @@ def _add_missing_columns_sqlite(inspector, conn):
 
 def _add_missing_columns_postgres(inspector, conn):
     """migration برای PostgreSQL"""
+    try:
+        conn.execute(text("SET LOCAL lock_timeout = '5000ms'"))
+    except Exception as exc:
+        logger.warning("postgres_migration_step_failed: %s", exc)
     existing_tables = set(inspector.get_table_names())
 
     if "signals_log" in existing_tables:
@@ -253,8 +257,8 @@ def _add_missing_columns_postgres(inspector, conn):
                             f"ALTER TABLE signals_log ADD COLUMN IF NOT EXISTS {col_name} {col_type}"
                         )
                     )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("postgres_migration_step_failed: %s", exc)
 
     if "users" in existing_tables:
         cols = {col["name"] for col in inspector.get_columns("users")}
@@ -269,8 +273,8 @@ def _add_missing_columns_postgres(inspector, conn):
                             f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col_name} {col_type}"
                         )
                     )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("postgres_migration_step_failed: %s", exc)
 
     if "payment_requests" in existing_tables:
         cols = {col["name"] for col in inspector.get_columns("payment_requests")}
@@ -290,8 +294,8 @@ def _add_missing_columns_postgres(inspector, conn):
                             f"ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS {col_name} {col_type}"
                         )
                     )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("postgres_migration_step_failed: %s", exc)
 
     # 🔴 فاز ۱۶.۷ — ستون is_hidden در جدول site_stats_overrides (PostgreSQL)
     if "site_stats_overrides" in existing_tables:
