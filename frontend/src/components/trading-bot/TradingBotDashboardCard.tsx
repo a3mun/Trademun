@@ -142,7 +142,7 @@ export function TradingBotDashboardCard({
   return (
     <button
       type="button"
-      onClick={onOpen}
+      dir="rtl" onClick={onOpen}
       aria-label="رفتن به تب ربات معامله‌گر"
       className="group flex min-h-[84px] w-full flex-col justify-between rounded-xl border border-[#d6ad60]/20 bg-[#08151f] p-3 text-right transition-colors hover:border-[#d6ad60]/40 hover:bg-[#0b1b27] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60]"
     >
