@@ -286,3 +286,40 @@ def test_review_draft_is_idempotent_and_cannot_be_promoted_by_duplicate(db_sessi
             expires_at=datetime(2026, 12, 27, 0, 3, tzinfo=timezone.utc),
             now=datetime(2026, 12, 27, tzinfo=timezone.utc),
         )
+
+
+
+def test_invalid_exchange_response_does_not_advance_submission_state(db_session):
+    order, _ = prepare(db_session)
+    db_session.commit()
+    claim_main_order_submission(
+        db_session, order_id=order.id, user_id=1,
+        confirmation_token="a" * 48,
+        manual_approval_required=True, live_orders_enabled=True,
+        execution_authorized=True,
+    )
+    with pytest.raises(MainOrderLedgerError, match="invalid_exchange_response"):
+        mark_main_order_submitted(
+            db_session, order_id=order.id, user_id=1,
+            entry_order_id=902, response_payload=["unexpected"],
+        )
+    db_session.refresh(order)
+    assert order.state == SUBMITTING
+    assert order.entry_order_id is None
+
+
+def test_unknown_exchange_status_is_sanitized(db_session):
+    order, _ = prepare(db_session)
+    db_session.commit()
+    claim_main_order_submission(
+        db_session, order_id=order.id, user_id=1,
+        confirmation_token="a" * 48,
+        manual_approval_required=True, live_orders_enabled=True,
+        execution_authorized=True,
+    )
+    submitted = mark_main_order_submitted(
+        db_session, order_id=order.id, user_id=1,
+        entry_order_id=903, response_payload={"status": "sensitive-detail"},
+    )
+    db_session.commit()
+    assert submitted.response_json == '{"order_id":903,"status":"unknown"}'
