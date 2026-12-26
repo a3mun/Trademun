@@ -211,7 +211,6 @@ export const useAppStore = create<AppState>()(
         } else {
           set({ ticker, tickerName: finalName, wsSignal: null });
         }
-        get().invalidateTfCache();
       },
 
       selectSymbol: (ticker, tickerName, source) => {
@@ -256,7 +255,6 @@ export const useAppStore = create<AppState>()(
               : {}),
           });
         }
-        get().invalidateTfCache();
       },
 
       // 🔴 جدید: انتخاب اجباری — همیشه source صریح رو ست می‌کنه
@@ -265,7 +263,6 @@ export const useAppStore = create<AppState>()(
       // برای کلیک روی آیتم‌های لیست و تغییر تب استفاده می‌شه
       forceSelectSymbol: (ticker, tickerName, source) => {
         const currentSource = get().source as string;
-        const wasForex = currentSource === "forex";
         const wasTsetmc = currentSource === "tsetmc";
         const willBeForex = isForexTicker(ticker) || source === "forex";
         const willBeTsetmc = isTsetmcTicker(ticker) || source === "tsetmc";
@@ -287,6 +284,12 @@ export const useAppStore = create<AppState>()(
             tickerName: tickerName || ticker,
             source: "forex" as Source,
             marketType: "futures" as MarketType,
+            ...(wasTsetmc
+              ? {
+                  timeframe: "۱ ساعت" as Timeframe,
+                  strategy: "swing" as Strategy,
+                }
+              : {}),
             wsSignal: null,
           });
         } else {
