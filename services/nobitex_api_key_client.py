@@ -27,6 +27,7 @@ _READ_ALLOWLIST = {
     ("GET", "/positions/list"),
     ("GET", "/market/orders/open-count"),
     ("GET", "/market/orders/list"),
+    ("POST", "/market/orders/status"),
 }
 _CURRENCY_RE = re.compile(r"^[a-z0-9]{2,16}$")
 _TRADE_ALLOWLIST = {
@@ -301,6 +302,12 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("invalid_position_id")
         return self.read("GET", f"/positions/{position_id}/status")
 
+    def get_order_status(self, order_id: int) -> dict[str, Any]:
+        """Read one authenticated user's order by its exchange-assigned ID."""
+        if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+            raise NobitexApiKeyError("invalid_order_id")
+        return self.read("POST", "/market/orders/status", body={"id": order_id})
+
     def list_orders(self, *, status: str = "open", trade_type: str = "margin",
                     src_currency: str | None = None, dst_currency: str | None = None,
                     page: int = 1, page_size: int = 100) -> dict[str, Any]:
@@ -405,16 +412,33 @@ class NobitexApiKeyClient:
             "GET", "/margin/v2/delegation-limit", params={"market": normalized}
         )
 
-    def list_positions(self) -> dict[str, Any]:
-        """Read all active margin positions across a bounded set of API pages."""
+    def list_positions(
+        self,
+        *,
+        status: str = "active",
+        src_currency: str | None = None,
+        dst_currency: str | None = None,
+    ) -> dict[str, Any]:
+        """Read active or past margin positions across a bounded set of API pages."""
+        normalized_status = str(status or "").strip().lower()
+        if normalized_status not in {"active", "past"}:
+            raise NobitexApiKeyError("invalid_position_status")
+        params: dict[str, Any] = {
+            "status": normalized_status, "page": 1, "pageSize": 100,
+        }
+        if src_currency is not None:
+            params["srcCurrency"] = str(src_currency).strip().lower()
+        if dst_currency is not None:
+            params["dstCurrency"] = str(dst_currency).strip().lower()
         all_positions: list[dict[str, Any]] = []
         last_payload: dict[str, Any] = {}
         has_next = False
         for page in range(1, 6):
+            params["page"] = page
             payload = self.read(
                 "GET",
                 "/positions/list",
-                params={"status": "active", "page": page, "pageSize": 100},
+                params=params,
             )
             rows = payload.get("positions")
             if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
