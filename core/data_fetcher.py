@@ -149,7 +149,7 @@ def fetch_iran_prices():
         "timestamp": datetime.now().strftime("%H:%M:%S"),
     }
 
-    alanchand_prices = extract_alanchand(fetch_html(ALANCHAND_URL))
+    alanchand_prices = extract_alanchand(fetch_html(ALANCHAND_URL, timeout=(3, 4), retries=1))
     valid_alanchand = {
         key: value
         for key, value in alanchand_prices.items()
@@ -182,7 +182,7 @@ def fetch_iran_prices():
         return result
 
     # اگر داده‌های اصلی AlanChand ناقص باشند، TGJU با fallback عادی تکمیل می‌کند.
-    tgju_prices = extract_tgju(fetch_html(TGJU_URL))
+    tgju_prices = extract_tgju(fetch_html(TGJU_URL, timeout=(3, 4), retries=1))
     valid_tgju = {
         key: value
         for key, value in tgju_prices.items()
