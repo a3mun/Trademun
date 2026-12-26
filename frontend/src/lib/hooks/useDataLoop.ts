@@ -87,6 +87,7 @@ export function useDataLoop() {
             } catch {
               /* پاسخ JSON نبود */
             }
+            if (cancelled) return;
             handleAuthFailure(response.status, detail);
           }
           throw new Error(`HTTP ${response.status}`);
@@ -99,7 +100,10 @@ export function useDataLoop() {
 
         while (true) {
           const { done, value } = await reader.read();
-          if (done || cancelled) break;
+          if (done || cancelled) {
+            if (cancelled) await reader.cancel().catch(() => {});
+            break;
+          }
 
           buffer += decoder.decode(value, { stream: true });
           // 🔴 پشتیبانی از \n\n و \r\n\r\n
@@ -111,11 +115,13 @@ export function useDataLoop() {
             if (trimmed.startsWith("data: ")) {
               const dataStr = trimmed.slice(6).trim();
               if (dataStr === "[DONE]") {
+                await reader.cancel().catch(() => {});
                 return; // خروج از کل تابع تا finally اجرا شود
               }
               try {
                 const parsed = JSON.parse(dataStr);
                 for (const [tf, data] of Object.entries(parsed)) {
+                  if (cancelled) break;
                   setTfData(tf, data as AnalyzeResponse, `${reqTicker}|${reqSource}|${tf}|${reqMarketType}|${reqRiskProfile}|${reqStrategy}`);
                 }
               } catch {}
@@ -134,8 +140,7 @@ export function useDataLoop() {
       } finally {
         clearTimeout(timeoutId);
         // 🔴 همیشه قفل را آزاد کن
-        if (abortRef.current === controller) { fetchingRef.current = false;
-        if (abortRef.current === controller) abortRef.current = null; }
+        if (abortRef.current === controller) { abortRef.current = null; fetchingRef.current = false; }
       }
     };
 
