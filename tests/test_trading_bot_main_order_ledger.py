@@ -12,6 +12,8 @@ from services.trading_bot_main_order_ledger import (
     SUBMITTING,
     claim_main_order_submission,
     create_pending_main_order,
+    create_review_draft_main_order,
+    get_user_main_order,
     mark_main_order_submission_unknown,
     mark_main_order_submitted,
 )
@@ -206,6 +208,81 @@ def test_prepare_rejects_leverage_above_supported_ceiling(db_session):
             client_reference="main-ref-00000002", market_symbol="BTCUSDT",
             timeframe="15m", direction="long", leverage="10.5",
             request_payload={"amount": "0.001"}, confirmation_token="d" * 48,
+            expires_at=datetime(2026, 12, 27, 0, 3, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 27, tzinfo=timezone.utc),
+        )
+
+
+
+def test_review_draft_is_read_only_and_has_no_confirmation_material(db_session):
+    payload = {
+        "risk_preview": {
+            "quantity": "0.001",
+            "entry_average_fill_price": "90000",
+            "exit_depth_checked": False,
+            "final_risk_checked": False,
+            "ready_for_manual_review": False,
+            "execution_authorized": False,
+        }
+    }
+    order, created = create_review_draft_main_order(
+        db_session,
+        user_id=1,
+        idempotency_key="review-key-000001",
+        client_reference="review-ref-000001",
+        market_symbol="BTCUSDT",
+        timeframe="15m",
+        direction="long",
+        leverage="2.5",
+        review_payload=payload,
+    )
+    db_session.commit()
+
+    assert created is True
+    assert order.state == "review_required"
+    assert order.confirmation_hash is None
+    assert order.confirmation_expires_at is None
+    assert get_user_main_order(db_session, order_id=order.id, user_id=1).id == order.id
+    assert get_user_main_order(db_session, order_id=order.id, user_id=2) is None
+    event = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).one()
+    assert event.event_type == "risk_review_prepared"
+
+
+def test_review_draft_is_idempotent_and_cannot_be_promoted_by_duplicate(db_session):
+    payload = {"risk_preview": {"quantity": "0.001", "ready_for_manual_review": False}}
+    kwargs = {
+        "user_id": 1,
+        "idempotency_key": "review-key-000002",
+        "client_reference": "review-ref-000002",
+        "market_symbol": "BTCUSDT",
+        "timeframe": "15m",
+        "direction": "long",
+        "leverage": "2.5",
+        "review_payload": payload,
+    }
+    first, created = create_review_draft_main_order(db_session, **kwargs)
+    duplicate, created_again = create_review_draft_main_order(
+        db_session, **{**kwargs, "client_reference": "review-ref-000003"}
+    )
+    db_session.commit()
+
+    assert created is True
+    assert created_again is False
+    assert duplicate.id == first.id
+    assert duplicate.state == "review_required"
+    assert duplicate.confirmation_hash is None
+    with pytest.raises(MainOrderLedgerError, match="idempotency_conflict"):
+        create_pending_main_order(
+            db_session,
+            user_id=1,
+            idempotency_key=kwargs["idempotency_key"],
+            client_reference="review-ref-000004",
+            market_symbol="BTCUSDT",
+            timeframe="15m",
+            direction="long",
+            leverage="2.5",
+            request_payload=payload,
+            confirmation_token="e" * 48,
             expires_at=datetime(2026, 12, 27, 0, 3, tzinfo=timezone.utc),
             now=datetime(2026, 12, 27, tzinfo=timezone.utc),
         )
