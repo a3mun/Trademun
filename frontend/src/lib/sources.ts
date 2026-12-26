@@ -73,7 +73,7 @@ export const SOURCE_META: SourceMeta[] = [
     hasOhlcv: true,
     hasUsdt: true,
     hasIrt: true,
-    note: "در بازه‌های بدون کندل والکس، دریافت تحلیل از منبع جایگزین بررسی می‌شود",
+    note: "فقط تایم‌فریم‌های ۱ ساعت و روزانه؛ بدون دریافت کندل جایگزین",
   },
   {
     value: "tabdeal",
