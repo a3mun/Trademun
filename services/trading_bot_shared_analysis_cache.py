@@ -132,6 +132,8 @@ def get_or_compute_shared_analysis(
             compute_ms = (time.perf_counter() - compute_started) * 1000
             if not isinstance(payload, dict):
                 raise ValueError("shared_analysis_payload_invalid")
+            # Cache TTL starts after analysis finishes, not before a slow compute.
+            now = datetime.now(timezone.utc)
             envelope = json.dumps(
                 {"cache_version": _CACHE_VERSION, "cache_key": cache_key, "payload": payload},
                 separators=(",", ":"),

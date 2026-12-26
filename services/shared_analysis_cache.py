@@ -125,17 +125,18 @@ def get_or_compute_analysis_result(
                 metrics_recorded = True
                 return payload, False
 
+            stored_at = datetime.now(timezone.utc)
             if row is None:
                 row = SharedAnalysisCacheEntry(
                     cache_key=key,
                     payload_json=serialized,
-                    expires_at=now + timedelta(seconds=ttl_seconds),
-                    updated_at=now,
+                    expires_at=stored_at + timedelta(seconds=ttl_seconds),
+                    updated_at=stored_at,
                 )
             else:
                 row.payload_json = serialized
-                row.expires_at = now + timedelta(seconds=ttl_seconds)
-                row.updated_at = now
+                row.expires_at = stored_at + timedelta(seconds=ttl_seconds)
+                row.updated_at = stored_at
             session.add(row)
             write_started = time.perf_counter()
             session.commit()
