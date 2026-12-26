@@ -131,8 +131,8 @@ def _select_quote_worker_sessions(
         if not session_ids or any(not isinstance(value, int) or value <= 0 for value in session_ids):
             raise PaperWorkerError("invalid_worker_session_scope")
         base_query = base_query.where(TradingBotPaperSession.id.in_(sorted(session_ids)))
-        with _quote_worker_session_cursor_lock:
-            cursor = _quote_worker_session_cursor
+    with _quote_worker_session_cursor_lock:
+        cursor = _quote_worker_session_cursor
     selected = db.exec(
         base_query.where(TradingBotPaperSession.id > cursor)
         .order_by(TradingBotPaperSession.id.asc())
