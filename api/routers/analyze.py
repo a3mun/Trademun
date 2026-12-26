@@ -374,11 +374,14 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     rate_limit_for(request, "analyze_multi_stream", limit=12, window_sec=60)
     from services.analyzer_service import analyze
     from core.contracts import TF_NAMES
+    from core.strategies import get_strategy
     from api.analysis_timeframes import prioritize_timeframes
 
-    # Every globally supported timeframe is analyzed. Strategy recommendations
-    # affect scoring, not whether a timeframe is silently omitted from the stream.
-    allowed_tfs = prioritize_timeframes(req.timeframe, TF_NAMES)
+    # Strategy timeframes are an execution boundary, not just a ranking hint.
+    # Keep the selected timeframe first while excluding frames outside the strategy.
+    strategy_tfs = get_strategy(req.strategy).get("recommended_tfs", TF_NAMES)
+    eligible_tfs = [tf for tf in TF_NAMES if tf in strategy_tfs]
+    allowed_tfs = prioritize_timeframes(req.timeframe, eligible_tfs)
 
     async def event_generator():
         import asyncio
