@@ -41,13 +41,13 @@ HEADERS = {
     "Accept-Language": "fa-IR,fa;q=0.9,en;q=0.8",
 }
 
-TIMEOUT = 5  # 🔴 فاز ۱۴.۹.۵ — از 20 به 5 (سریع‌تر fallback)
+TIMEOUT = (3, 4)  # 🔴 فاز ۱۴.۹.۵ — از 20 به 5 (سریع‌تر fallback)
 
 
 # ═══════════════════════════════════════════════════════════
 # قیمت‌های ایران (AlanChand + TGJU)
 # ═══════════════════════════════════════════════════════════
-def fetch_html(url, timeout=TIMEOUT, retries=2):
+def fetch_html(url: str, timeout=TIMEOUT, retries: int = 1):
     for attempt in range(retries + 1):
         try:
             r = requests.get(url, headers=HEADERS, timeout=timeout)
@@ -149,7 +149,7 @@ def fetch_iran_prices():
         "timestamp": datetime.now().strftime("%H:%M:%S"),
     }
 
-    alanchand_prices = extract_alanchand(fetch_html(ALANCHAND_URL, timeout=(3, 4), retries=1))
+    alanchand_prices = extract_alanchand(fetch_html(ALANCHAND_URL))
     valid_alanchand = {
         key: value
         for key, value in alanchand_prices.items()
@@ -182,7 +182,7 @@ def fetch_iran_prices():
         return result
 
     # اگر داده‌های اصلی AlanChand ناقص باشند، TGJU با fallback عادی تکمیل می‌کند.
-    tgju_prices = extract_tgju(fetch_html(TGJU_URL, timeout=(3, 4), retries=1))
+    tgju_prices = extract_tgju(fetch_html(TGJU_URL))
     valid_tgju = {
         key: value
         for key, value in tgju_prices.items()
