@@ -16,6 +16,7 @@ from services.trading_bot_main_order_ledger import (
     get_user_main_order,
     mark_main_order_submission_unknown,
     mark_main_order_submitted,
+    record_main_order_reconciliation,
 )
 
 
@@ -323,3 +324,74 @@ def test_unknown_exchange_status_is_sanitized(db_session):
     )
     db_session.commit()
     assert submitted.response_json == '{"order_id":903,"status":"unknown"}'
+
+
+
+def submit_for_reconciliation(session):
+    order, _ = prepare(session)
+    session.commit()
+    claim_main_order_submission(
+        session, order_id=order.id, user_id=1,
+        confirmation_token="a" * 48,
+        manual_approval_required=True, live_orders_enabled=True,
+        execution_authorized=True,
+    )
+    mark_main_order_submitted(
+        session, order_id=order.id, user_id=1,
+        entry_order_id=901, response_payload={"status": "ok"},
+    )
+    session.commit()
+    return order
+
+
+def test_reconciliation_persists_unique_position_association(db_session):
+    order = submit_for_reconciliation(db_session)
+    result = record_main_order_reconciliation(
+        db_session, order_id=order.id, user_id=1,
+        reconciliation={
+            "state": "position_open_unprotected",
+            "position_id": 9901,
+            "matched_amount": "0.001",
+            "order_status": "done",
+            "position_status": "open",
+        },
+    )
+    db_session.commit()
+    assert result.state == "position_open_unprotected"
+    assert result.position_id == 9901
+    assert result.last_reconciled_at is not None
+
+
+def test_ambiguous_position_match_blocks_progress_until_reconciled(db_session):
+    order = submit_for_reconciliation(db_session)
+    result = record_main_order_reconciliation(
+        db_session, order_id=order.id, user_id=1,
+        reconciliation={
+            "state": "position_match_ambiguous",
+            "position_id": None,
+            "matched_amount": "0.001",
+            "candidate_count": 2,
+        },
+    )
+    db_session.commit()
+    assert result.state == "reconciliation_required"
+    assert result.position_id is None
+    assert result.last_error_code == "position_match_ambiguous"
+
+
+def test_position_id_conflict_is_audited_and_does_not_overwrite_association(db_session):
+    order = submit_for_reconciliation(db_session)
+    record_main_order_reconciliation(
+        db_session, order_id=order.id, user_id=1,
+        reconciliation={"state": "position_open_unprotected", "position_id": 9901},
+    )
+    conflict = record_main_order_reconciliation(
+        db_session, order_id=order.id, user_id=1,
+        reconciliation={"state": "position_open_unprotected", "position_id": 9902},
+    )
+    db_session.commit()
+
+    assert conflict.state == "reconciliation_required"
+    assert conflict.position_id == 9901
+    events = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).all()
+    assert events[-1].event_type == "position_reconciliation_conflict"
