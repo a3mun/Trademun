@@ -581,7 +581,7 @@ export function SignalCard() {
               <p className="text-xs leading-6 text-gray-400">
                 {isTabdealSource
                   ? "تبدیل در تریدمون فقط قیمت زنده و عمق بازار را ارائه می‌کند؛ هیچ تحلیل یا سیگنالی از صرافی دیگر جایگزین نمی‌شود."
-                  : "در والکس فقط تایم‌فریم‌های یک ساعت و روزانه تحلیل می‌شوند؛ بازه‌های کوتاه‌تر پشتیبانی نمی‌شوند."}
+                  : "منبع انتخابی در حال حاضر داده کندلی قابل استفاده برای تحلیل ارائه نمی‌کند."}
               </p>
             </div>
           ) : loading ? (
@@ -595,13 +595,11 @@ export function SignalCard() {
             <div className="space-y-3 rounded-lg border border-white/10 bg-black/10 p-4">
               <p className="text-sm font-semibold text-gray-200">تحلیل در حال حاضر آماده نیست.</p>
               <p className="text-xs leading-6 text-gray-400">
-                {isWallexSource
-                  ? "والکس در حال حاضر برای این نماد تحلیل و سیگنال ارائه نمی‌کند؛ قیمت زنده در صورت پشتیبانی مستقل نمایش داده می‌شود."
-                  : !sourceSupportsPair(source, ticker) && source !== "tsetmc"
-                    ? "منبع داده انتخاب‌شده این نماد را پشتیبانی نمی‌کند؛ منبع مناسب را انتخاب کنید."
-                    : error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}
+                {!sourceSupportsPair(source, ticker) && source !== "tsetmc"
+                  ? "منبع داده انتخاب‌شده این نماد را پشتیبانی نمی‌کند؛ منبع مناسب را انتخاب کنید."
+                  : error || "داده تحلیلی این نماد هنوز دریافت نشده است؛ قیمت زنده مستقل از تحلیل نمایش داده می‌شود."}
               </p>
-              {!isWallexSource && !isTabdealSource && (sourceSupportsPair(source, ticker) || source === "tsetmc") && (
+              {!isTabdealSource && (sourceSupportsPair(source, ticker) || source === "tsetmc") && (
                 <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="rounded-lg border border-[#d6ad60]/30 px-3 py-2 text-xs font-bold text-[#d6ad60] transition-colors hover:bg-[#d6ad60]/10">تلاش دوباره برای دریافت تحلیل</button>
               )}
             </div>

@@ -378,7 +378,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   
 
   // 🔴 فاز ۱۶.۵ — شروع حلقه مرکزی دیتا
-  useDataLoop();
+  useDataLoop(pathname === "/");
 
   return (
     <WSContext.Provider value={{ quote, orderbook, status }}>

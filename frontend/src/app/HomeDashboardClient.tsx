@@ -30,7 +30,6 @@ import { WatchlistCard } from "@/components/signal/WatchlistCard";
 import { SupportResistance } from "@/components/signal/SupportResistance";
 
 import { useSignalData } from "@/hooks/useSignalData";
-import { useDataLoop } from "@/lib/hooks/useDataLoop";
 import { useAppStore } from "@/store/useAppStore";
 import { sourceSupportsPair } from "@/lib/sources";
 import { StickyMiniHeader } from "@/components/layout/StickyMiniHeader";
@@ -141,8 +140,6 @@ export default function HomeDashboardClient() {
 
   const { ticker, source } = useAppStore();
 
-  // Start one shared analysis stream only after subscription access is confirmed.
-  useDataLoop(isLoggedIn && hasAccess && !isChecking);
 
   useEffect(() => {
     let cancelled = false;
