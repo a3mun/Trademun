@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import asyncio
 import logging
+import threading
 
 from services import data_service
 
@@ -752,3 +753,68 @@ def test_static_trade_channel_reports_first_publication_when_symbol_is_active(ca
     with caplog.at_level(logging.INFO):
         asyncio.run(handler.on_publication(publication))
     assert "first trade publication processed: public:trades-ETHUSDT" in caplog.text
+def test_stale_invalid_orderbook_does_not_wipe_valid_exchange_book():
+    from core import nobitex_ws
+    now = datetime.now(timezone.utc)
+    newer_ms = int((now - timedelta(seconds=1)).timestamp() * 1000)
+    older_ms = int((now - timedelta(seconds=10)).timestamp() * 1000)
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"lastUpdate": newer_ms, "bids": [["100", "1"]], "asks": [["101", "1"]]})
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"lastUpdate": older_ms, "bids": [["105", "1"]], "asks": [["104", "1"]]})
+    snap = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert snap is not None and snap["best_bid"] == 100.0 and snap["best_ask"] == 101.0
+    assert nobitex_ws._nobitex_book_timestamp_sources["BTC-USD"] == "exchange_last_update"
+    assert int(datetime.fromisoformat(snap["book_observed_at"]).timestamp() * 1000) == newer_ms
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"bids": [["106", "1"]], "asks": [["103", "1"]]})
+    retained = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert retained is not None and retained["best_bid"] == 100.0 and retained["best_ask"] == 101.0
+    assert nobitex_ws._nobitex_book_timestamp_sources["BTC-USD"] == "exchange_last_update"
+    assert int(datetime.fromisoformat(retained["book_observed_at"]).timestamp() * 1000) == newer_ms
+def test_orderbook_clock_skew_domain_separation():
+    from core import nobitex_ws
+    now = datetime.now(timezone.utc)
+    now_ms = int(now.timestamp() * 1000)
+    nobitex_ws._nobitex_book_observed_at["BTC-USD"] = now + timedelta(hours=1)
+    nobitex_ws._nobitex_book_timestamp_sources["BTC-USD"] = "received_at"
+    nobitex_ws._nobitex_best_quotes["BTC-USD"] = {"best_bid": 80.0, "best_ask": 81.0, "mid": 80.5, "spread_pct": 1.24, "bids": [], "asks": []}
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"lastUpdate": now_ms, "bids": [["100", "1"]], "asks": [["101", "1"]]})
+    snap = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert snap is not None and snap["best_bid"] == 100.0 and snap["best_ask"] == 101.0
+    assert nobitex_ws._nobitex_book_timestamp_sources["BTC-USD"] == "exchange_last_update"
+    assert int(datetime.fromisoformat(snap["book_observed_at"]).timestamp() * 1000) == now_ms
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"bids": [["90", "1"]], "asks": [["91", "1"]]})
+    retained = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert retained is not None and retained["best_bid"] == 100.0 and retained["best_ask"] == 101.0
+    assert nobitex_ws._nobitex_book_timestamp_sources["BTC-USD"] == "exchange_last_update"
+    assert int(datetime.fromisoformat(retained["book_observed_at"]).timestamp() * 1000) == now_ms
+def test_concurrent_orderbook_writes_and_snapshot_reads_are_atomic():
+    import threading
+    from core import nobitex_ws
+    base_ms = int((datetime.now(timezone.utc) - timedelta(seconds=2)).timestamp() * 1000)
+    errors = []
+    reads = [0]
+    done = threading.Event()
+    def writer():
+        try:
+            for i in range(1, 201):
+                bid = 1000 + i
+                nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"lastUpdate": base_ms + i, "bids": [[str(bid), "1"]], "asks": [[str(bid + 1), "1"]]})
+        finally:
+            done.set()
+    def reader():
+        while not done.is_set() or reads[0] < 10:
+            snap = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+            if snap is not None:
+                reads[0] += 1
+                bid, ask = snap["best_bid"], snap["best_ask"]
+                observed_ms = int(datetime.fromisoformat(snap["book_observed_at"]).timestamp() * 1000)
+                expected_ms = base_ms + int(bid - 1000)
+                if ask != bid + 1.0 or observed_ms != expected_ms:
+                    errors.append((bid, ask, observed_ms, expected_ms))
+    t_writer = threading.Thread(target=writer)
+    t_reader = threading.Thread(target=reader)
+    t_writer.start()
+    t_reader.start()
+    t_writer.join(timeout=5)
+    t_reader.join(timeout=5)
+    assert not t_writer.is_alive() and not t_reader.is_alive()
+    assert not errors and reads[0] > 0
