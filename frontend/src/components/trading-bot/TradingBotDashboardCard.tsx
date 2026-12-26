@@ -154,11 +154,11 @@ export function TradingBotDashboardCard({
           <span className="block truncate text-xs font-bold text-white">ربات معامله‌گر</span>
           <span className="mt-1 block truncate text-[10px] leading-4 text-slate-400">{executionLabel}</span>
         </span>
-        <ArrowLeft className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:-translate-x-1" />
+        <ArrowLeft className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:-translate-x-1" />
       </span>
-      <span className="mt-2 flex w-full items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
+      <span className="mt-2 flex w-full flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
         <span className="flex min-w-0 items-center gap-1.5 text-[10px] text-slate-400">
-          <Layers3 className="h-3 w-3 shrink-0 text-[#d6ad60]" />
+          <Layers3 className={`h-3 w-3 shrink-0 ${selectedMain ? "text-amber-300" : "text-sky-300"}`} />
           <span className="truncate">{selectedMain ? "موقعیت‌های باز اصلی" : "موقعیت‌های باز دمو"}</span>
           <b className="font-mono tabular-nums text-white" dir="ltr">{loading || guest || error ? "—" : selectedMain ? mainOpenPositions ?? "—" : paperSession?.open_positions_count ?? 0}</b>
         </span>
