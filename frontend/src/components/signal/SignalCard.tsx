@@ -152,8 +152,7 @@ export function SignalCard() {
   void tfDataCache; 
 
   const isSourceAnalysisUnsupported =
-    !sourceSupportsAnalysis(source) || isTabdealSource ||
-    (isWallexSource && !["۱ ساعت", "روزانه"].includes(timeframe));
+    !sourceSupportsAnalysis(source) || isTabdealSource;
   const data: AnalyzeResponse | null = isSourceAnalysisUnsupported ? null : getTfData(timeframe);
 
   const [retryKey, setRetryKey] = useState(0);
@@ -210,7 +209,9 @@ export function SignalCard() {
     if (!canRequestAnalysis || getTfData(timeframe)) return;
 
     let cancelled = false;
-    const waitMs = source === "tsetmc" ? 15_000 : 30_000;
+    // The shared multi-stream loop gets the first attempt; this is a delayed
+    // single-timeframe fallback only if the shared stream produced no result.
+    const waitMs = source === "tsetmc" ? 20_000 : 35_000;
     const timeoutId = window.setTimeout(() => {
       if (cancelled) return;
       setAnalysisRequestState({
@@ -229,7 +230,11 @@ export function SignalCard() {
       .then((res) => {
         if (cancelled) return;
         window.clearTimeout(timeoutId);
-        setTfData(timeframe, res.data);
+        setTfData(
+          timeframe,
+          res.data,
+          `${ticker}|${source}|${timeframe}|${marketType}|${riskProfile}|${strategy}`,
+        );
         setAnalysisRequestState({ key: analysisRequestKey, status: "success", error: null });
       })
       .catch((err) => {
@@ -251,56 +256,8 @@ export function SignalCard() {
     };
   }, [analysisRequestKey, canRequestAnalysis, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
 
-  // بازبینی خودکار تحلیل هم‌زمان با چرخه کش بک‌اند؛ فقط هنگام قابل‌مشاهده بودن صفحه.
-  // محاسبه بر پایه کندل‌های بسته انجام می‌شود تا سیگنال درون کندل مرتب تغییر نکند.
-  useEffect(() => {
-    if (!data || !ticker || !source) return;
-
-    const refreshIntervals: Record<string, number> = {
-      "۱ دقیقه": 60_000,
-      "۵ دقیقه": 120_000,
-      "۱۵ دقیقه": 300_000,
-      "۳۰ دقیقه": 600_000,
-      "۱ ساعت": 900_000,
-      "روزانه": 1_800_000,
-    };
-    const intervalMs = refreshIntervals[timeframe] || 120_000;
-    let cancelled = false;
-    let refreshing = false;
-
-    const refreshAnalysis = async () => {
-      if (cancelled || refreshing || document.visibilityState !== "visible") return;
-      refreshing = true;
-      try {
-        const response = await api.post<AnalyzeResponse>("/analyze", {
-          ticker,
-          source,
-          timeframe,
-          market_type: marketType,
-          risk_profile: riskProfile,
-          strategy,
-          ticker_name: tickerName || ticker,
-        });
-        if (!cancelled && response.data) setTfData(timeframe, response.data);
-      } catch {
-        // در خطای موقت، آخرین تحلیل معتبر روی کارت باقی می‌ماند.
-      } finally {
-        refreshing = false;
-      }
-    };
-
-    const intervalId = window.setInterval(refreshAnalysis, intervalMs);
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") void refreshAnalysis();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [data, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, setTfData]);
+  // Analysis refresh is owned by the shared useDataLoop stream.
+  // SignalCard only performs a delayed one-time fallback if that stream has no data.
 
   // ═══ polling قیمت ═══
   useEffect(() => {
