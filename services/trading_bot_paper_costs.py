@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
+MAX_PAPER_FEE_RATE = Decimal("0.1")
+MAX_PAPER_SLIPPAGE_RATE = Decimal("0.05")
 
 
 class PaperExecutionCostError(ValueError):
@@ -25,9 +27,9 @@ def validate_paper_execution_costs(
     *, fee_rate: Any, exit_slippage_rate: Any
 ) -> dict[str, str | bool]:
     """Normalize user-entered assumptions; renewal costs remain unsupported."""
-    fee = _rate(fee_rate, "fee_rate", maximum=Decimal("0.1"))
+    fee = _rate(fee_rate, "fee_rate", maximum=MAX_PAPER_FEE_RATE)
     slippage = _rate(
-        exit_slippage_rate, "exit_slippage_rate", maximum=Decimal("0.05")
+        exit_slippage_rate, "exit_slippage_rate", maximum=MAX_PAPER_SLIPPAGE_RATE
     )
     return {
         "fee_rate": format(fee, "f"),
