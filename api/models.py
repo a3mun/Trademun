@@ -103,6 +103,7 @@ class User(SQLModel, table=True):
     is_admin: bool = Field(default=False)
     created_at: datetime = Field(default_factory=_utcnow)
     last_login: Optional[datetime] = None
+    last_seen_at: Optional[datetime] = None
     last_ip: Optional[str] = None
     last_user_agent: Optional[str] = None
 
