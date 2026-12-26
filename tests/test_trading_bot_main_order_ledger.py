@@ -196,3 +196,16 @@ def test_submitted_order_persists_only_safe_exchange_metadata(db_session):
     assert submitted.entry_order_id == 901
     assert submitted.response_json == '{"order_id":901,"status":"ok"}'
     assert "must-not-persist" not in submitted.response_json
+
+
+
+def test_prepare_rejects_leverage_above_supported_ceiling(db_session):
+    with pytest.raises(MainOrderLedgerError, match="invalid_leverage"):
+        create_pending_main_order(
+            db_session, user_id=1, idempotency_key="idem-key-00000002",
+            client_reference="main-ref-00000002", market_symbol="BTCUSDT",
+            timeframe="15m", direction="long", leverage="10.5",
+            request_payload={"amount": "0.001"}, confirmation_token="d" * 48,
+            expires_at=datetime(2026, 12, 27, 0, 3, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 27, tzinfo=timezone.utc),
+        )
