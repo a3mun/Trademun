@@ -980,15 +980,18 @@ def _compute_multi_tf(
     """
     محاسبه‌ی واقعی analyze_multi_tf — فقط از طریق analyze_multi_tf صدا زده می‌شه.
     """
-    # Use every canonical engine timeframe unless the caller explicitly supplies a subset.
+    # Default analysis is scoped to the strategy's declared timeframe universe.
+    # Explicit tf_list values remain caller-controlled but are still validated
+    # against the canonical engine timeframe names.
     if tf_list is None:
-        tf_list = list(TF_NAMES)
+        from core.strategies import get_strategy
+        recommended = get_strategy(strategy).get("recommended_tfs", TF_NAMES)
+        tf_list = [tf for tf in TF_NAMES if tf in recommended]
+    else:
+        tf_list = [tf for tf in tf_list if tf in TF_NAMES]
 
     if not ticker or not tf_list:
         return {}
-
-    # Strategy recommendations guide ranking, not timeframe availability.
-    # Every timeframe in the canonical engine list remains eligible for analysis.
 
     if len(tf_list) == 1:
         tf = tf_list[0]
