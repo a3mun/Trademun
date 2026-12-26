@@ -950,7 +950,7 @@ function displayPnl(value: string | null | undefined, maxFractionDigits = 3): st
 export function TradingBotPanel() {
   const [activeBotView, setActiveBotView] = useState<"dashboard" | "settings" | "trading" | "reports" | "guide" | "main">("dashboard");
   const [reportsSubtab, setReportsSubtab] = useState<"demo" | "main">("demo");
-  const [paperPositionDisplayMode, setPaperPositionDisplayMode] = useState<"table" | "cards">("cards");
+  const [paperPositionDisplayMode, setPaperPositionDisplayMode] = useState<"table" | "cards">("table");
   const [guideSubtab, setGuideSubtab] = useState<"general" | "demo" | "main">("general");
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
 
@@ -2651,7 +2651,7 @@ export function TradingBotPanel() {
         </div>
       )}
 
-      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="sticky top-[4.25rem] z-40 -mx-1 grid grid-cols-3 gap-1.5 rounded-xl border border-white/[0.08] bg-[#0b1822] p-1.5 shadow-[0_8px_22px_rgba(0,0,0,.24)] sm:mx-0 sm:grid-cols-5 sm:gap-2">
+      <div role="tablist" aria-label="بخش‌های ربات معامله‌گر" className="sticky top-[4.25rem] z-40 -mx-1 flex overflow-x-auto gap-1.5 [scrollbar-width:none] rounded-xl border border-white/[0.08] bg-[#0b1822] p-1.5 shadow-[0_8px_22px_rgba(0,0,0,.24)] sm:mx-0 sm:grid sm:grid-cols-5 sm:gap-2">
         {([
           { id: "dashboard", label: "وضعیت ربات", icon: Wallet },
           { id: "settings", label: "تنظیمات ربات", icon: Settings2 },
@@ -2661,7 +2661,7 @@ export function TradingBotPanel() {
         ] as const).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => { if (tab.id === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(tab.id); }} className={`flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => { if (tab.id === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(tab.id); }} className={`flex min-h-11 min-w-0 shrink-0 items-center justify-center gap-1 rounded-lg px-3 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-1 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
               <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
@@ -2877,7 +2877,7 @@ export function TradingBotPanel() {
           {activeAccountMode === "main" ? (
             <section data-bot-section="dashboard-performance" className="rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
               <h3 className="text-sm font-bold text-white">عملکرد معاملات منتسب به ربات</h3>
-              <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs leading-5 text-slate-400">تا زمانی که اجرای سفارش واقعی و تاریخچه معاملات منتسب به ربات فعال و ممیزی نشده‌اند، سود، زیان، نرخ برد و نمودار عملکرد اصلی نمایش داده نمی‌شود.</p>
+              <p className="mt-2 rounded-lg border border-dashed border-white/10 p-3 text-xs leading-5 text-slate-400">گزارش عملکرد اصلی پس از فعال‌سازی اجرای واقعی نمایش داده می‌شود (جزئیات در تب راهنما).</p>
             </section>
           ) : null}
         </div>
@@ -3851,7 +3851,7 @@ export function TradingBotPanel() {
                       </div>
                       <input aria-label="اهرم مجاز" type="range" min={paperRiskDraft.risk_profile === "conservative" ? 1 : paperRiskDraft.risk_profile === "aggressive" ? 3 : 6} max={paperRiskDraft.risk_profile === "conservative" ? 3 : paperRiskDraft.risk_profile === "aggressive" ? 5.5 : 10} step="0.5" value={paperRiskDraft.max_leverage} onChange={(e) => setPaperRiskDraft((v) => ({ ...v, max_leverage: Number(e.target.value) }))} className="mt-4 h-2 w-full cursor-pointer accent-[#d6ad60]" />
                       <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500" dir="ltr"><span>{paperRiskDraft.risk_profile === "conservative" ? "1x" : paperRiskDraft.risk_profile === "aggressive" ? "3x" : "6x"}</span><span>{paperRiskDraft.risk_profile === "conservative" ? "3x" : paperRiskDraft.risk_profile === "aggressive" ? "5.5x" : "10x"}</span></div>
-                      <p className="mt-3 rounded-lg bg-white/[0.035] px-3 py-2 text-[10px] leading-5 text-slate-400">در هر ورود همین اهرم درخواست می‌شود؛ اگر محدودیت بازار یا وکالت کمتر باشد، ورود ثبت نمی‌شود و اهرم به‌صورت خودکار تغییر نمی‌کند.</p>
+                      <p className="mt-3 rounded-lg bg-white/[0.035] px-3 py-2 text-[10px] leading-5 text-slate-400">اهرم ثابت است و در صورت مغایرت با محدودیت بازار تغییر نمی‌کند (جزئیات در تب راهنما).</p>
                       <div className="mt-2"><LockedFloatingLeverageOption /></div>
                     </div>
                     <div className="rounded-xl border border-white/[0.08] bg-[#0d1b27] p-3">
@@ -4292,7 +4292,7 @@ export function TradingBotPanel() {
                 {paperCostEventsLoading && paperCostEvents.length === 0
                   ? <div className="flex items-center gap-2 py-3 text-xs text-slate-400"><Loader2 className="h-3.5 w-3.5 animate-spin" /> دریافت دفتر مالی...</div>
                   : paperCostEvents.length === 0
-                    ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs leading-6 text-slate-400">فعلاً رویداد هزینه جانبی قابل استنادی برای این نشست نداریم. این دفتر برای ثبت و بررسی هزینه‌های جداگانه مثل هزینه تمدید است؛ سود و زیان معاملات را از بخش «گزارش عملکرد» ببینید.</p>
+                    ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs leading-6 text-slate-400">رویداد هزینه جانبی ثبت نشده است (جزئیات در تب راهنما).</p>
                     : paperCostEvents.map((event) => (
                       <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
                         <div className="min-w-0 flex-1">
