@@ -14,10 +14,6 @@ import {
 } from "@/lib/thresholds";
 import { Lock } from "lucide-react";
 
-const TIMEFRAMES: Timeframe[] = [
-  "۱ دقیقه", "۵ دقیقه", "۱۵ دقیقه", "۳۰ دقیقه", "۱ ساعت", "روزانه",
-];
-
 function translateSignal(signal: string) {
   return signal.replace(/LONG/g, "خرید").replace(/SHORT/g, "فروش");
 }
