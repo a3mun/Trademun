@@ -5,19 +5,19 @@
 ## وضعیت ثبت‌شده در 2026-12-26
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `1cb2790`
+- آخرین SHA کد دارای CI کامل سبز: `22f8c28`
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 باز (OPEN) و پیش‌نویس (DRAFT) با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
 - Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- نتایج دقیق GitHub Actions روی `1cb2790`:
-  - `Trading bot foundation validation #5925` (Run ID `52009170917`): **Success**
+- نتایج دقیق GitHub Actions روی `22f8c28`:
+  - `Trading bot foundation validation #5930` (Run ID `52012276226`): **Success**
     - `signal-analytics-tests`: 685 passed + 8 paper cost ledger passed
     - `full-backend-tests (ubuntu-latest)`: 1311 passed, 2 skipped
     - `full-backend-tests (windows-latest)`: 1311 passed, 2 skipped
-    - `shared-cache-postgres-integration`: 2 passed in 2.03s
-    - `frontend-build`: Success
-    - `deployment-audit-script`: Success
-  - `Graphify project knowledge map #2248` (Run ID `52009170928`): **Success**
+    - `shared-cache-postgres-integration`: 2 passed
+    - `frontend-build`: Success `38s`
+    - `deployment-audit-script`: Success `4s`
+  - `Graphify project knowledge map #2253` (Run ID `52012276275`): **Success**
   - وضعیت چک‌های PR #18: `7/7` passed
 - CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
@@ -81,6 +81,17 @@
 - [x] `1643e60` — `fix(analyze): fix indentation of return semaphore in _get_quotes_semaphore`
 - [x] `13d188d` — `fix(data-fetcher): apply (3, 4) timeout and retries=1 as defaults to preserve fetch_html call contract`
 - [x] `1cb2790` — `fix(analyze): handle request stubs without .app in _get_quotes_semaphore`
+
+## کامیت‌های بهبود UI/UX موبایل و آرامش بصری (`9f26db6` تا `22f8c28` — 4 کامیت)
+- [x] `9f26db6` — `style(ui): polish TradingBotOverview mobile grid, mode badges, and tap target`
+- [x] `ef5b4a8` — `style(ui): improve TradingBotDashboardCard mobile wrapping, contrast, and mode parity`
+- [x] `fb79e3c` — `style(ui): improve mobile tap targets and calm feedback banners in NobitexOpportunityPreferences`
+- [x] `22f8c28` — `style(ui): improve mobile tap targets on mode switch, tabs, and error dismiss in TradingBotPanel`
+
+### ایده‌های UI ذخیره‌شده برای آینده
+- تفکیک state سراسری `error` به ازای هر بخش در `TradingBotPanel.tsx`.
+- نمایش یکپارچه badge کهنگی داده (`fetchedAt`) روی همه کارت‌ها و جدول‌های تحلیلی.
+- در صورت نیاز، افزودن چیدمان `col-span-2 sm:col-span-1` یا اسکرول فشرده برای 5 تب در صفحه‌های موبایل باریک.
 
 ### وضعیت فازهای 2A/2B/2C/2D
 - `services/trading_bot_credentials.py`: `revoke_nobitex_credential` فقط ردیف کلید را `revoked` می‌کند و هیچ اثری روی موقعیت‌های باز یا مدیریت خروج ندارد.
