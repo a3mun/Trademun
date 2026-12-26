@@ -5,19 +5,19 @@
 ## وضعیت ثبت‌شده در 2026-12-26
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `0262dba`
+- آخرین SHA کد دارای CI کامل سبز: `c709de0`
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 باز (OPEN) و پیش‌نویس (DRAFT) با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
 - Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- نتایج دقیق GitHub Actions روی `0262dba`:
-  - `Trading bot foundation validation #5905` (Run ID `51983552661`): **Success**
-    - `signal-analytics-tests`: 683 passed + 8 paper cost ledger passed
-    - `full-backend-tests (ubuntu-latest)`: 1308 passed, 2 skipped
-    - `full-backend-tests (windows-latest)`: 1308 passed, 2 skipped
+- نتایج دقیق GitHub Actions روی `c709de0`:
+  - `Trading bot foundation validation #5909` (Run ID `51989466491`): **Success**
+    - `signal-analytics-tests`: Success
     - `shared-cache-postgres-integration`: Success
     - `frontend-build`: Success
     - `deployment-audit-script`: Success
-  - `Graphify project knowledge map #2228` (Run ID `51983552514`): **Success**
+    - `full-backend-tests (ubuntu-latest)`: 1308 passed / 2 skipped
+    - `full-backend-tests (windows-latest)`: 1308 passed / 2 skipped
+  - `Graphify project knowledge map #2232` (Run ID `51989466475`): **Success**
   - وضعیت چک‌های PR #18: `7/7` passed
 - CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
@@ -51,7 +51,7 @@
 - [x] `39c41c4` — `fix(paper-orderbook): restore _can_final_tp_settle_remaining contract for pending TP test`
 - [x] `98a58bd` — `test(paper-worker): expect quote exit manager scheduled for WS supervision retry`
 
-## کامیت‌های جدید این دور (`5d99928` تا `0262dba` — 6 کامیت)
+## کامیت‌های دور قبلی (`5d99928` تا `0262dba` — 6 کامیت)
 - [x] `5d99928` — `fix(paper-analytics): stop falling back to unrealized_pnl and expose breakeven_trades`
 - [x] `ce36dd3` — `test(paper-analytics): verify no silent fallback for open_equity_contribution`
 - [x] `1efc416` — `fix(paper-costs): export shared MAX_PAPER_FEE_RATE and MAX_PAPER_SLIPPAGE_RATE constants`
@@ -59,17 +59,27 @@
 - [x] `e1acf6c` — `fix(paper-risk): align fee/slippage caps and expose slippage breakdown`
 - [x] `0262dba` — `test(paper-risk): verify shared fee and slippage cap rejections`
 
+## کامیت‌های جدید UI در این دور (`eb1f943` تا `c709de0` — 3 کامیت)
+- [x] `eb1f943` — `fix(ui): use maxSelectableSymbols in counter and add explicit dir=rtl in NobitexOpportunityPreferences`
+- [x] `4b7df67` — `fix(ui): add explicit dir=rtl on TradingBotDashboardCard root`
+- [x] `c709de0` — `fix(ui): add explicit dir=rtl on TradingBotPageExperience section`
+
+## یافته‌های ممیزی تکمیلی UI و workflowها
+- **زیرکامپوننت‌های ربات معامله‌گر (5 فایل):** `NobitexOpportunityPreferences.tsx`، `TradingBotAccessGate.tsx`، `TradingBotDashboardCard.tsx`، `TradingBotOverview.tsx` و `TradingBotPageExperience.tsx` بررسی شدند؛ هیچ HTML ناامن/XSS و هیچ UI انتقال داخلی مشاهده نشد و تفکیک/توازن Demo/Live تأیید شد.
+- **`TradingBotPanel.tsx`:** تگ `<section id="bot-center-panel">` از قبل `dir="rtl"` صریح دارد. مقادیر `value` با ارقام فارسی در `TIMEFRAMES` (`۵ دقیقه`...) عمداً حفظ شدند چون قرارداد API بک‌اند هستند، در حالی که برچسب‌های نمایشی (`5m`, `15m`, `30m`, `1h`) از قبل ارقام انگلیسی دارند. عبارت `وقفه روزانه` (خط 2586) مربوط به `daily_maintenance` نماد `XAUTUSDT` است و نه cooldown ضرر روزانه؛ `PaperDailyRiskStatus` فیلد `cooldown_until` ندارد، بنابراین تایمر شمارش معکوس نیازمند افزودن فیلد به اسکیمای بک‌اند در آینده است.
+- **Workflowها:** هشدارهای منسوخ‌شدن Node.js 20 ناشی از اکشن‌های `actions/checkout@v4`، `actions/setup-python@v5`، `actions/setup-node@v4`، `actions/upload-artifact@v4` و `astral-sh/setup-uv@v6` است؛ برای حفظ ثبات CI سبز بدون تغییر رها شدند.
+
 ## مرور چهارگانه تخصصی
-- **مهندسی و امنیت:** قفل‌های همزمانی، بازیابی WS، تایم‌اوت advisory lock و مهاجرت Postgres، نبود `dangerouslySetInnerHTML`/`innerHTML`/`eval` در `TradingBotPanel.tsx`. پیشنهاد بعدی: بررسی هشدار Node.js 20 در workflow Graphify و تست بار واقعی 504 روی سرور ضعیف.
+- **مهندسی و امنیت:** قفل‌های همزمانی، بازیابی WS، تایم‌اوت advisory lock و مهاجرت Postgres، نبود `dangerouslySetInnerHTML`/`innerHTML`/`eval` در `TradingBotPanel.tsx` و 5 زیرکامپوننت ربات معامله‌گر. پیشنهاد بعدی: ارتقای هماهنگ اکشن‌های Node.js 20 در workflowها در دور مجزا و تست بار واقعی 504 روی سرور ضعیف.
 - **اقتصاد کریپتو و ریسک کمی:** حذف fallback خاموش `open_equity_contribution` به `unrealized_pnl`، نمایش `breakeven_trades`، یکپارچه‌سازی سقف `fee_rate` (`0.1`) و `slippage_rate` (`0.05`) بین `costs`/`engine`/`risk` و افزودن تفکیک `estimated_entry_slippage_usdt`/`estimated_exit_slippage_usdt`. نکته باقی‌مانده: `quantity`/`min_notional` هنوز بر پایه `entry` سیگنال (پیش از slippage) محاسبه می‌شود و روی اهرم هر معامله `min_lev` اجباری نشده تا کاربر نتواند اهرم محافظه‌کارانه‌تر از کف پروفایل انتخاب کند.
-- **روان‌شناسی معامله‌گری:** جداسازی شفاف kill-switch و auto-entry با مودال تأیید و مسدود کردن ورود دستی حین فعال بودن auto-entry (در حالی که مدیریت خروج باز فعال می‌ماند). پیشنهاد بعدی: افزودن شمارش معکوس دقیق زمان باقی‌مانده cooldown (`وقفه روزانه`) در UI.
-- **UI/UX:** تفکیک Demo/Live، نبود UI انتقال داخلی (ارجاع به پنل نوبیتکس)، نمایش واضح مارجین/قیمت خروج/تایم‌فریم/TP خالص، نبود کلیشه‌های بصری بنفش/نئون/درخشش و استفاده از `fa-IR-u-nu-latn` برای اعداد انگلیسی در تاریخ‌ها. پیشنهاد بعدی: یکدست‌سازی چند برچسب ثابت تایم‌فریم (`۵ دقیقه`...) با ارقام انگلیسی در صورت نیاز و تأیید صریح `dir="rtl"` روی کانتینر اصلی.
+- **روان‌شناسی معامله‌گری:** جداسازی شفاف kill-switch و auto-entry با مودال تأیید و مسدود کردن ورود دستی حین فعال بودن auto-entry (در حالی که مدیریت خروج باز فعال می‌ماند). پیشنهاد بعدی: افزودن `cooldown_until` به `PaperDailyRiskStatus` در بک‌اند برای نمایش شمارش معکوس دقیق cooldown ضرر روزانه در UI.
+- **UI/UX:** تفکیک Demo/Live، نبود UI انتقال داخلی (ارجاع به پنل نوبیتکس)، نمایش واضح مارجین/قیمت خروج/تایم‌فریم/TP خالص، نبود کلیشه‌های بصری بنفش/نئون/درخشش، استفاده از `fa-IR-u-nu-latn` برای اعداد انگلیسی در تاریخ‌ها و اعمال `dir="rtl"` صریح روی `TradingBotPanel.tsx` و زیرکامپوننت‌های اصلی (`NobitexOpportunityPreferences`، `TradingBotDashboardCard`، `TradingBotPageExperience`).
 
 ## کارهای باز و راستی‌آزمایی‌های باقی‌مانده سرور/Runtime
 1. Issue #17: اثبات زنده end-to-end مسیر Stop Loss در Runtime از feed و freshness تا trigger/latch، close، partial fill، retry و persistence؛ Runtime هنوز اثبات نشده.
-2. مشاهده زنده بازیابی ترد WS در Runtime (supervision و recovery).
+2. مشاهده زنده بازیابی ترد WS در Runtime پس از قطع طولانی (supervision و recovery).
 3. بررسی scoping در AutoEntry و Worker مستقل: AutoEntry فقط با فلگ صریح و scope نشست مجاز؛ خروج موقعیت باز مستقل از AutoEntry/Kill Switch ادامه یابد.
-4. بررسی رفتار timeout مایگریشن Postgres و خطای 504 در سرور ضعیف در محیط Production.
+4. پایش رفتار `lock_timeout` مایگریشن Postgres و خطای 504 در سرور ضعیف در محیط Production.
 5. حل تعارض‌های ادغام (merge conflicts) PR #18 با شاخه `feature/trading-bot-nobitex-v1` فقط در صورت دریافت مجوز جداگانه.
 6. Branch protection خاموش است و از اتصال فعلی قابل تغییر نیست؛ انتخاب LICENSE و اسکن جامع Secret در تاریخچه Git نیز باز هستند. سناریوهای Browser/E2E رابط باید در GitHub Actions پوشش داده شوند.
 
