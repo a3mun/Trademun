@@ -377,11 +377,6 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     # affect scoring, not whether a timeframe is silently omitted from the stream.
     allowed_tfs = prioritize_timeframes(req.timeframe, TF_NAMES)
 
-    # اولویت‌بندی: تایم‌فریم انتخابی کاربر اول باشه
-    if req.timeframe in allowed_tfs:
-        allowed_tfs.remove(req.timeframe)
-        allowed_tfs.insert(0, req.timeframe)
-
     async def event_generator():
         import asyncio
         timeframe_semaphore = asyncio.Semaphore(2)
@@ -404,7 +399,7 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
                         include_extras=needs_extras,
                     )
                     if res:
-                        return (tf, f"data: {json.dumps({tf: res}, ensure_ascii=False)}\\n\\n")
+                        return (tf, f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n")
                 except Exception as e:
                     logger.error("[Stream] %s failed: %s", tf, e)
                 return (tf, None)
