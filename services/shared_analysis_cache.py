@@ -1,8 +1,9 @@
 """Short-lived PostgreSQL-backed cache for public market analysis results.
 
 The cache contains no user settings, account data, positions or execution state.
-It is shared by API and Scheduler processes and uses an advisory transaction
-lock so only one process computes a cold key at a time.
+It is shared by API and Scheduler processes and uses a short-lived
+PostgreSQL lease so only one process computes a cold key at a time without
+holding a database transaction during the computation.
 """
 from __future__ import annotations
 
