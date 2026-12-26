@@ -145,7 +145,8 @@ async def analyze_multi_endpoint(req: AnalyzeRequest, request: Request):
     cl = (
         {}
         if req.source == "tabdeal"
-        else await run_in_threadpool(
+        else await run_analysis(
+            request,
             checklist,
             tfs,
             req.timeframe,
@@ -294,7 +295,9 @@ async def quote_endpoint(
 
     rate_limit_for(request, "quote", limit=180, window_sec=60)
 
-    result = await run_in_threadpool(get_quote, ticker=ticker, source=source)
+    semaphore = _get_quotes_semaphore(request)
+    async with semaphore:
+        result = await run_in_threadpool(get_quote, ticker=ticker, source=source)
     if result is None:
         raise HTTPException(status_code=404, detail=f"قیمت {ticker} در دسترس نیست")
 
@@ -313,7 +316,7 @@ async def fear_greed_endpoint(
     """شاخص ترس و طمع برای یه نماد (0-100)"""
     rate_limit_for(request, "fear_greed", limit=60, window_sec=60)
 
-    result = await run_in_threadpool(fear_greed, ticker, source)
+    result = await run_analysis(request, fear_greed, ticker, source)
 
     if result is None:
         raise HTTPException(
@@ -347,8 +350,8 @@ async def sparkline_endpoint(
         )
         raise HTTPException(status_code=404, detail=detail)
 
-    result = await run_in_threadpool(
-        sparkline, ticker=ticker, source=source, tf_name=timeframe
+    result = await run_analysis(
+        request, sparkline, ticker=ticker, source=source, tf_name=timeframe
     )
     if result is None:
         raise HTTPException(
