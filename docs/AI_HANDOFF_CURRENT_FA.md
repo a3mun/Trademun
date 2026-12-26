@@ -5,19 +5,19 @@
 ## وضعیت ثبت‌شده در 2026-12-26
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `2f181b2`
+- آخرین SHA کد دارای CI کامل سبز: `1cb2790`
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 باز (OPEN) و پیش‌نویس (DRAFT) با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
 - Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- نتایج دقیق GitHub Actions روی `2f181b2`:
-  - `Trading bot foundation validation #5916` (Run ID `51995558918`): **Success**
+- نتایج دقیق GitHub Actions روی `1cb2790`:
+  - `Trading bot foundation validation #5925` (Run ID `52009170917`): **Success**
     - `signal-analytics-tests`: 685 passed + 8 paper cost ledger passed
     - `full-backend-tests (ubuntu-latest)`: 1311 passed, 2 skipped
     - `full-backend-tests (windows-latest)`: 1311 passed, 2 skipped
-    - `shared-cache-postgres-integration`: Success
+    - `shared-cache-postgres-integration`: 2 passed in 2.03s
     - `frontend-build`: Success
     - `deployment-audit-script`: Success
-  - `Graphify project knowledge map #2239` (Run ID `51995558860`): **Success**
+  - `Graphify project knowledge map #2248` (Run ID `52009170928`): **Success**
   - وضعیت چک‌های PR #18: `7/7` passed
 - CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
@@ -64,13 +64,29 @@
 - [x] `4b7df67` — `fix(ui): add explicit dir=rtl on TradingBotDashboardCard root`
 - [x] `c709de0` — `fix(ui): add explicit dir=rtl on TradingBotPageExperience section`
 
-## کامیت‌های جدید این دور (`fe08aae` تا `2f181b2` — 6 کامیت)
+## کامیت‌های دور قبلی (`fe08aae` تا `2f181b2` — 6 کامیت)
 - [x] `fe08aae` — `fix(paper-persistence): validate restored take_profits via _decimal for finite bounds`
 - [x] `8d80cf1` — `fix(useDataLoop): guard cancelled SSE dispatch, cancel reader on exit, simplify finally`
 - [x] `ec9666c` — `test(paper-persistence): guard finite _decimal checks for restored take_profits`
 - [x] `53f74b1` — `test(shared-cache): verify advisory lock timeout bound and 5s transient error TTL`
 - [x] `030846e` — `test(paper-persistence): pass candle_timestamp to persist_paper_update in NaN TP test`
 - [x] `2f181b2` — `test(paper-persistence): mutate take_profits[0][0] list element in NaN test`
+
+## بخش 6: رفع ریشه‌ای `idle in transaction`، اشباع `QueuePool` و توقف 92s مسیر `/symbols/iran-prices`
+- [x] `4d25263` — `fix(database): set Postgres idle_in_transaction, statement, and lock timeouts` (`30s`, `30s`, `10s` در `connect_args` فقط برای PostgreSQL)
+- [x] `f23b629` — `fix(iran-prices): bound upstream connect/read timeout and retries to prevent 92s hangs`
+- [x] `acafd36` — `fix(data-service): briefly cache failed iran_prices lookup (10s) to prevent outage stampede`
+- [x] `e032d21` — `fix(analyze): share /quotes concurrency semaphore on app.state`
+- [x] `cf2d8dd` — `fix(useDataLoop): debounce initial SSE fetch by 180ms on rapid switches`
+- [x] `1643e60` — `fix(analyze): fix indentation of return semaphore in _get_quotes_semaphore`
+- [x] `13d188d` — `fix(data-fetcher): apply (3, 4) timeout and retries=1 as defaults to preserve fetch_html call contract`
+- [x] `1cb2790` — `fix(analyze): handle request stubs without .app in _get_quotes_semaphore`
+
+### وضعیت فازهای 2A/2B/2C/2D
+- `services/trading_bot_credentials.py`: `revoke_nobitex_credential` فقط ردیف کلید را `revoked` می‌کند و هیچ اثری روی موقعیت‌های باز یا مدیریت خروج ندارد.
+- `api/deps.py`: `require_access` / `require_access_detached` / `get_current_user_detached` از session کوتاه‌عمر استفاده می‌کنند (اما `require_active_subscription` هنوز `Depends(get_session)` دارد و در فاز بعدی در صورت نیاز بازبینی شود).
+- `execution_authorized=False`، `mode="semi_auto"`، `manual_approval_required=True` و `withdrawals_enabled=False` سخت‌کد باقی مانده‌اند.
+- موارد نیازمند سرور زنده یا تأیید جداگانه: `Issue #17` (اثبات runtime Stop Loss)، بررسی واقعی `pg_stat_activity` پس از استقرار، جداسازی خطای بخشی در `TradingBotPanel.tsx`، بررسی داخلی `core/*_fetcher.py`، طراحی جدول تأیید ادمین Main، و حل تعارض ادغام PR #18 با `feature/trading-bot-nobitex-v1`.
 
 ## یافته‌های ممیزی پایداری Nobitex REST/API و SSE
 - `core/nobitex_fetcher.py`: timeout صریح `NOBITEX_TIMEOUT = 3s` دارد و بدون حلقه retry نامحدود fail-fast عمل می‌کند.
