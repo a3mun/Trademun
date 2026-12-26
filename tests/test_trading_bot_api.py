@@ -1794,9 +1794,9 @@ def test_main_order_reconcile_route_reads_exchange_and_persists_unique_position(
         ("order", 77),
         ("active", "btc", "usdt"),
     ]
-    session.refresh(order)
-    assert order.position_id == 501
-    assert order.state == "position_open_unprotected"
+    persisted = session.exec(select(TradingBotMainOrder).where(TradingBotMainOrder.id == order.id)).one()
+    assert persisted.position_id == 501
+    assert persisted.state == "position_open_unprotected"
     session.close()
     engine.dispose()
 
@@ -1853,7 +1853,7 @@ def test_main_order_reconcile_route_records_ambiguous_position_without_guessing(
     assert payload["state"] == "reconciliation_required"
     assert payload["position_id"] is None
     assert payload["last_error_code"] == "position_match_ambiguous"
-    session.refresh(order)
-    assert order.position_id is None
+    persisted = session.exec(select(TradingBotMainOrder).where(TradingBotMainOrder.id == order.id)).one()
+    assert persisted.position_id is None
     session.close()
     engine.dispose()
