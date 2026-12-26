@@ -132,6 +132,7 @@ export function SettingsPanel() {
 
   const handleSourceChange = (newSource: Source) => {
     const currentSource = source;
+    if (newSource === currentSource) return;
 
     if (newSource === "tsetmc") {
       forceSelectSymbol("فولاد", "فولاد", "tsetmc");
