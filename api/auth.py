@@ -6,6 +6,7 @@ api/auth.py
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import Optional
 from passlib.context import CryptContext
 
@@ -47,6 +48,26 @@ def decode_token(token: str) -> dict:
         raise HTTPException(
             status_code=401, detail="توکن نامعتبر یا منقضی شده است"
         ) from exc
+
+
+
+def should_refresh_daily_presence(
+    last_seen_at: Optional[datetime],
+    now: Optional[datetime] = None,
+) -> bool:
+    """Return true only when the user's Tehran calendar day has changed."""
+    tehran = ZoneInfo("Asia/Tehran")
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    if last_seen_at is None:
+        return True
+    previous = (
+        last_seen_at.replace(tzinfo=timezone.utc)
+        if last_seen_at.tzinfo is None
+        else last_seen_at
+    )
+    return previous.astimezone(tehran).date() != current.astimezone(tehran).date()
 
 
 def normalize_phone(phone: str) -> str:
