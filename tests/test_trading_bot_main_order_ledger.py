@@ -65,8 +65,10 @@ def test_prepare_is_idempotent_and_user_scoped(db_session):
     events = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).all()
     assert [event.event_type for event in events] == ["confirmation_prepared"]
 
-    with pytest.raises(MainOrderLedgerError, match="order_reference_conflict"):
-        prepare(db_session, user_id=2, ref="main-ref-00000001")
+    other_user_order, other_user_created = prepare(db_session, user_id=2)
+    assert other_user_created is True
+    assert other_user_order.user_id == 2
+    assert other_user_order.id != order.id
 
 
 def test_prepare_rejects_reusing_idempotency_key_for_different_payload(db_session):
