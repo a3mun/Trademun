@@ -5,19 +5,19 @@
 ## وضعیت ثبت‌شده در 2026-12-26
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `c709de0`
+- آخرین SHA کد دارای CI کامل سبز: `2f181b2`
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 باز (OPEN) و پیش‌نویس (DRAFT) با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
 - Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- نتایج دقیق GitHub Actions روی `c709de0`:
-  - `Trading bot foundation validation #5909` (Run ID `51989466491`): **Success**
-    - `signal-analytics-tests`: Success
+- نتایج دقیق GitHub Actions روی `2f181b2`:
+  - `Trading bot foundation validation #5916` (Run ID `51995558918`): **Success**
+    - `signal-analytics-tests`: 685 passed + 8 paper cost ledger passed
+    - `full-backend-tests (ubuntu-latest)`: 1311 passed, 2 skipped
+    - `full-backend-tests (windows-latest)`: 1311 passed, 2 skipped
     - `shared-cache-postgres-integration`: Success
     - `frontend-build`: Success
     - `deployment-audit-script`: Success
-    - `full-backend-tests (ubuntu-latest)`: 1308 passed / 2 skipped
-    - `full-backend-tests (windows-latest)`: 1308 passed / 2 skipped
-  - `Graphify project knowledge map #2232` (Run ID `51989466475`): **Success**
+  - `Graphify project knowledge map #2239` (Run ID `51995558860`): **Success**
   - وضعیت چک‌های PR #18: `7/7` passed
 - CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
@@ -59,10 +59,25 @@
 - [x] `e1acf6c` — `fix(paper-risk): align fee/slippage caps and expose slippage breakdown`
 - [x] `0262dba` — `test(paper-risk): verify shared fee and slippage cap rejections`
 
-## کامیت‌های جدید UI در این دور (`eb1f943` تا `c709de0` — 3 کامیت)
+## کامیت‌های UI (`eb1f943` تا `c709de0` — 3 کامیت)
 - [x] `eb1f943` — `fix(ui): use maxSelectableSymbols in counter and add explicit dir=rtl in NobitexOpportunityPreferences`
 - [x] `4b7df67` — `fix(ui): add explicit dir=rtl on TradingBotDashboardCard root`
 - [x] `c709de0` — `fix(ui): add explicit dir=rtl on TradingBotPageExperience section`
+
+## کامیت‌های جدید این دور (`fe08aae` تا `2f181b2` — 6 کامیت)
+- [x] `fe08aae` — `fix(paper-persistence): validate restored take_profits via _decimal for finite bounds`
+- [x] `8d80cf1` — `fix(useDataLoop): guard cancelled SSE dispatch, cancel reader on exit, simplify finally`
+- [x] `ec9666c` — `test(paper-persistence): guard finite _decimal checks for restored take_profits`
+- [x] `53f74b1` — `test(shared-cache): verify advisory lock timeout bound and 5s transient error TTL`
+- [x] `030846e` — `test(paper-persistence): pass candle_timestamp to persist_paper_update in NaN TP test`
+- [x] `2f181b2` — `test(paper-persistence): mutate take_profits[0][0] list element in NaN test`
+
+## یافته‌های ممیزی پایداری Nobitex REST/API و SSE
+- `core/nobitex_fetcher.py`: timeout صریح `NOBITEX_TIMEOUT = 3s` دارد و بدون حلقه retry نامحدود fail-fast عمل می‌کند.
+- `core/nobitex_auth.py`: timeout صریح `TIMEOUT = 15s` دارد و بدون حلقه retry نامحدود است.
+- `frontend/src/lib/hooks/useDataLoop.ts`: تایمرها و listenerها پاکسازی می‌شوند؛ باگ‌های `cancelled` داخل حلقه SSE و `reader.cancel()` و شرط تو در توی `finally` در `8d80cf1` رفع شدند.
+- پیشنهاد بعدی: افزودن debounce کوتاه روی تغییر سریع نماد/تایم‌فریم و بررسی جداگانه `services/nobitex_api_key_client.py` در صورت نیاز.
+- موارد همچنان نیازمند سرور زنده یا تأیید جداگانه: **Issue #17** (اثبات runtime پایان-به-پایان Stop Loss)، مشاهده بازیابی واقعی WS در قطع طولانی، پایش واقعی `504` و `lock_timeout` Postgres، و حل تعارض ادغام PR #18 با `feature/trading-bot-nobitex-v1`.
 
 ## یافته‌های ممیزی تکمیلی UI و workflowها
 - **زیرکامپوننت‌های ربات معامله‌گر (5 فایل):** `NobitexOpportunityPreferences.tsx`، `TradingBotAccessGate.tsx`، `TradingBotDashboardCard.tsx`، `TradingBotOverview.tsx` و `TradingBotPageExperience.tsx` بررسی شدند؛ هیچ HTML ناامن/XSS و هیچ UI انتقال داخلی مشاهده نشد و تفکیک/توازن Demo/Live تأیید شد.
