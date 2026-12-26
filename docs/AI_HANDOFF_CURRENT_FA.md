@@ -5,19 +5,19 @@
 ## وضعیت ثبت‌شده در 2026-12-26
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `22f8c28`
+- آخرین SHA کد دارای CI کامل سبز: `7e8e165`
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 باز (OPEN) و پیش‌نویس (DRAFT) با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
 - Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- نتایج دقیق GitHub Actions روی `22f8c28`:
-  - `Trading bot foundation validation #5930` (Run ID `52012276226`): **Success**
-    - `signal-analytics-tests`: 685 passed + 8 paper cost ledger passed
+- نتایج دقیق GitHub Actions روی `7e8e165`:
+  - `Trading bot foundation validation #5934` (Run ID `52015507617`): **Success**
+    - `signal-analytics-tests`: Success
     - `full-backend-tests (ubuntu-latest)`: 1311 passed, 2 skipped
     - `full-backend-tests (windows-latest)`: 1311 passed, 2 skipped
-    - `shared-cache-postgres-integration`: 2 passed
-    - `frontend-build`: Success `38s`
-    - `deployment-audit-script`: Success `4s`
-  - `Graphify project knowledge map #2253` (Run ID `52012276275`): **Success**
+    - `shared-cache-postgres-integration`: Success
+    - `frontend-build`: Success
+    - `deployment-audit-script`: Success
+  - `Graphify project knowledge map #2257` (Run ID `52015507613`): **Success**
   - وضعیت چک‌های PR #18: `7/7` passed
 - CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
@@ -81,6 +81,11 @@
 - [x] `1643e60` — `fix(analyze): fix indentation of return semaphore in _get_quotes_semaphore`
 - [x] `13d188d` — `fix(data-fetcher): apply (3, 4) timeout and retries=1 as defaults to preserve fetch_html call contract`
 - [x] `1cb2790` — `fix(analyze): handle request stubs without .app in _get_quotes_semaphore`
+
+## کامیت‌های این دور (`b0b78af` تا `7e8e165` — 3 کامیت)
+- [x] `b0b78af` — `feat(scheduler): enable Demo Paper AutoEntry worker by default (user opt-in still required)` (`api/scheduler_worker.py` پیش‌فرض `"true"`؛ نگهبان‌های `paper_auto_entry_enabled` به ازای هر کاربر + `paper_kill_switch_active` + `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED` دست‌نخورده؛ `api/paper_worker.py` مستقل همچنان opt-in صریح `"false"`؛ Main روی `execution_authorized=false` و فقط دستی باقی می‌ماند)
+- [x] `5f533c4` — `feat(ui): default trades/reports to table view, fix mobile 5-tab strip, declutter notes` (پیش‌فرض `paperPositionDisplayMode` برابر `"table"`، نوار تب 5تایی موبایل تک‌ردیفه و قابل اسکرول، کوتاه‌سازی 3 یادداشت طولانی با ارجاع به `راهنما`)
+- [x] `7e8e165` — `docs(spec): align scheduler_worker AutoEntry default (true) with per-user opt-in`
 
 ## کامیت‌های بهبود UI/UX موبایل و آرامش بصری (`9f26db6` تا `22f8c28` — 4 کامیت)
 - [x] `9f26db6` — `style(ui): polish TradingBotOverview mobile grid, mode badges, and tap target`
