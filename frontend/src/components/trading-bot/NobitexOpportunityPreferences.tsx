@@ -233,7 +233,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
                 const disabled = (checked && preferences.timeframes.length <= 1) || (!checked && timeframeLimitReached);
                 return (
                   <button key={tf.value} type="button" onClick={() => toggleTimeframe(tf.value)} disabled={disabled}
-                    className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
+                    className={`min-h-11 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
                     aria-pressed={checked}>{tf.label}</button>
                 );
               })}
@@ -254,7 +254,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
                 return (
                   <button key={symbol} type="button" onClick={() => toggleSymbol(symbol)} disabled={(!available && !checked) || toggleDisabled(symbol)}
                     aria-pressed={checked}
-                    className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 font-mono text-xs transition disabled:cursor-not-allowed disabled:opacity-35 ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] text-slate-400"}`} dir="ltr">
+                    className={`flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 font-mono text-xs transition disabled:cursor-not-allowed disabled:opacity-35 ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] text-slate-400"}`} dir="ltr">
                     <span>{symbol}</span>
                     {checked ? <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" /> : <span className="text-[9px] text-slate-500">{available ? "افزودن" : "غیرفعال"}</span>}
                   </button>
@@ -271,7 +271,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
                 <p className="text-[11px] font-bold text-slate-200">افزودن نماد دیگر از بازارهای نوبیتکس</p>
                 <span className="font-mono text-[10px] text-slate-400" dir="ltr">{preferences.symbols.length} / {maxSelectableSymbols}</span>
               </div>
-              <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل XAUTUSDT یا ADAUSDT" aria-label="جست‌وجوی نمادهای قابل افزودن" dir="ltr" className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
+              <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل XAUTUSDT یا ADAUSDT" aria-label="جست‌وجوی نمادهای قابل افزودن" dir="ltr" className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
               {!marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">برای کوتاه ماندن این بخش، نمادهای دیگر پس از جست‌وجو نمایش داده می‌شوند.</p>}
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {markets
@@ -287,7 +287,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
                     const disabled = (checked && preferences.symbols.length <= 1) || (!checked && preferences.symbols.length >= maxSelectableSymbols);
                     return (
                       <button key={market.symbol} type="button" onClick={() => toggleSymbol(market.symbol)} disabled={disabled}
-                        className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition disabled:cursor-not-allowed ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"} ${disabled ? "opacity-40" : ""}`}
+                        className={`flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border px-2 py-2 text-left font-mono text-xs transition disabled:cursor-not-allowed ${checked ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-white" : "border-white/[0.07] bg-white/[0.02] text-slate-400"} ${disabled ? "opacity-40" : ""}`}
                         aria-pressed={checked} dir="ltr">
                         <span>{market.symbol}</span>
                         {checked && <Check className="h-3.5 w-3.5 shrink-0 text-[#e2c17e]" />}
@@ -306,7 +306,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
             <div className="grid grid-cols-3 gap-2">
               {([{ value: "both", label: "خرید و فروش" }, { value: "long", label: "فقط خرید" }, { value: "short", label: "فقط فروش" }] as const).map((item) => (
                 <button key={item.value} type="button" onClick={() => setPreferences((current) => current ? { ...current, direction: item.value } : current)}
-                  className={`rounded-lg border px-2 py-2 text-xs ${preferences.direction === item.value ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
+                  className={`min-h-11 rounded-lg border px-2 py-2 text-xs ${preferences.direction === item.value ? "border-[#d6ad60]/35 bg-[#d6ad60]/[0.08] text-[#e2c17e]" : "border-white/[0.07] text-slate-400"}`}
                   aria-pressed={preferences.direction === item.value}>{item.label}</button>
               ))}
             </div>
@@ -321,8 +321,8 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
           </div>
         </>
       ) : null}
-      {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
-      {notice && <p role="status" aria-live="polite" className="mt-2 flex items-center gap-1 text-xs text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />{notice}</p>}
+      {error && <p role="alert" className="mt-2 rounded-lg border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{error}</p>}
+      {notice && <p role="status" aria-live="polite" className="mt-2 flex items-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200"><ShieldCheck className="h-3.5 w-3.5 shrink-0" />{notice}</p>}
     </div>
   );
 }
