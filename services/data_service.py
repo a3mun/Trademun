@@ -628,10 +628,12 @@ def get_iran_prices():
             result = fetch_iran_prices()
             if not isinstance(result, dict):
                 result = {"prices": {}, "source": "None", "timestamp": ""}
-            data_cache.set(cache_key, result, 60)
+            data_cache.set(cache_key, result, 60 if result.get("prices") else 10)
             return deepcopy(result)
         except Exception:
             logger.exception("[DataService] خطا در iran_prices")
+            fallback = {"prices": {}, "source": "None", "timestamp": ""}
+            data_cache.set(cache_key, fallback, 10)
             return {"prices": {}, "source": "None", "timestamp": ""}
 
 
