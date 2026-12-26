@@ -2632,7 +2632,7 @@ export function TradingBotPanel() {
       {error && (
         <div role="alert" aria-live="assertive" className="sticky top-2 z-50 flex items-start justify-between gap-3 rounded-xl border border-rose-400/25 bg-[#351d25] p-3 text-xs leading-6 text-rose-100 shadow-[0_12px_32px_rgba(0,0,0,0.35)]">
           <span className="flex min-w-0 items-start gap-2"><AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-rose-300" />{error}</span>
-          <button type="button" onClick={() => setError("")} aria-label="بستن پیام خطا" className="shrink-0 rounded-md px-2 py-1 text-rose-100 hover:bg-white/10">بستن</button>
+          <button type="button" onClick={() => setError("")} aria-label="بستن پیام خطا" className="min-h-9 shrink-0 rounded-md px-3 py-1.5 text-rose-100 hover:bg-white/10">بستن</button>
         </div>
       )}
       {notice && (
@@ -2661,7 +2661,7 @@ export function TradingBotPanel() {
         ] as const).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => { if (tab.id === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(tab.id); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
+            <button key={tab.id} type="button" role="tab" id={`bot-tab-${tab.id}`} aria-controls="bot-view-content" aria-selected={activeBotView === tab.id} onClick={() => { if (tab.id === "reports") setReportsSubtab(activeAccountMode === "paper" ? "demo" : "main"); setActiveBotView(tab.id); }} className={`flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d6ad60] sm:min-h-11 sm:gap-2 sm:px-2 sm:text-xs ${activeBotView === tab.id ? "bg-[#c6a15b] text-[#111720]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"} disabled:cursor-not-allowed disabled:opacity-35`}>
               <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
@@ -2677,8 +2677,8 @@ export function TradingBotPanel() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#0b1822] p-1" role="group" aria-label="انتخاب حالت حساب">
-                  <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-8 rounded-md px-3 text-[10px] font-bold transition-colors ${activeAccountMode === "paper" ? "bg-sky-400/15 text-sky-200" : "text-slate-400 hover:text-white"}`}>دمو</button>
-                  <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-8 rounded-md px-3 text-[10px] font-bold transition-colors ${activeAccountMode === "main" ? "bg-amber-400/15 text-amber-200" : "text-slate-400 hover:text-white"}`}>اصلی</button>
+                  <button type="button" aria-pressed={activeAccountMode === "paper"} onClick={() => void selectAccountMode("paper")} className={`min-h-10 rounded-md px-3.5 text-[11px] font-bold transition-colors ${activeAccountMode === "paper" ? "bg-sky-400/15 text-sky-200" : "text-slate-400 hover:text-white"}`}>دمو</button>
+                  <button type="button" aria-pressed={activeAccountMode === "main"} onClick={() => void selectAccountMode("main")} className={`min-h-10 rounded-md px-3.5 text-[11px] font-bold transition-colors ${activeAccountMode === "main" ? "bg-amber-400/15 text-amber-200" : "text-slate-400 hover:text-white"}`}>اصلی</button>
                 </div>
                 <button type="button" onClick={() => setActiveBotView("settings")} className="min-h-9 rounded-lg border border-[#d6ad60]/20 px-3 text-xs font-semibold text-[#e2c17e]">تنظیمات</button>
               </div>
