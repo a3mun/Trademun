@@ -37,6 +37,7 @@ interface TfCacheEntry {
 // TTL=۱۲۰s باعث می‌شد بین دو آپدیت، getTfData=null بشه و کارت پرش کنه.
 // ⚠️ فقط روی data (تحلیل) اثر داره، نه روی livePrice.
 const TF_CACHE_TTL_MS = 300_000;
+const MAX_TF_CACHE_ENTRIES = 48;
 
 // BTC-USD بین بازار کریپتو و جهانی مشترک است؛ منبع انتخاب‌شده باید تعیین‌کننده باشد.
 // نمادهای اختصاصی جهانی در این مجموعه هستند تا BTC در حالت نوبیتکس اشتباه route نشود.
@@ -72,7 +73,7 @@ interface AppState {
 
   tfDataCache: Record<string, TfCacheEntry>;
   setTfData: (tf: string, data: AnalyzeResponse, explicitKey?: string) => void;
-  getTfData: (tf: string) => AnalyzeResponse | null;
+  getTfData: (tf: string, maxAgeMs?: number) => AnalyzeResponse | null;
   invalidateTfCache: () => void;
 
   mobileSheet: "settings" | "help" | "account" | null;
@@ -132,17 +133,21 @@ export const useAppStore = create<AppState>()(
         );
         if (explicitKey !== undefined && explicitKey !== currentKey) return;
         const key = explicitKey ?? currentKey;
-        set((prev) => ({
-          tfDataCache: {
+        const fetchedAt = Date.now();
+        set((prev) => {
+          const entries = {
             ...prev.tfDataCache,
-            [tf]: { data, fetchedAt: Date.now(), key },
-          },
-        }));
+            [key]: { data, fetchedAt, key },
+          };
+          const retained = Object.entries(entries)
+            .filter(([, entry]) => fetchedAt - entry.fetchedAt <= TF_CACHE_TTL_MS)
+            .sort(([, left], [, right]) => right.fetchedAt - left.fetchedAt)
+            .slice(0, MAX_TF_CACHE_ENTRIES);
+          return { tfDataCache: Object.fromEntries(retained) };
+        });
       },
-      getTfData: (tf) => {
+      getTfData: (tf, maxAgeMs = TF_CACHE_TTL_MS) => {
         const state = get();
-        const entry = state.tfDataCache[tf];
-        if (!entry) return null;
         const expectedKey = buildCacheKey(
           state.ticker,
           state.source,
@@ -151,48 +156,33 @@ export const useAppStore = create<AppState>()(
           state.riskProfile,
           state.strategy
         );
-        if (entry.key !== expectedKey) return null;
-        if (Date.now() - entry.fetchedAt > TF_CACHE_TTL_MS) return null;
+        const entry = state.tfDataCache[expectedKey];
+        if (!entry || entry.key !== expectedKey) return null;
+        if (Date.now() - entry.fetchedAt > Math.min(maxAgeMs, TF_CACHE_TTL_MS)) return null;
         return entry.data;
       },
       invalidateTfCache: () => set({ tfDataCache: {} }),
 
       // ─── Source ───
       setSource: (source) => {
-        const currentSource = get().source as string;
+        const state = get();
+        const currentSource = state.source as string;
         const newSource = source as string;
+        if (currentSource === newSource) return;
 
-        // انتخاب BTC/USDT به‌عنوان نماد پیش‌فرض هنگام ورود به بازار فارکس
-        if (newSource === "forex") {
+        // Crypto ↔ Global changes the data source, not the user's analysis settings.
+        if (newSource === "forex" || currentSource === "forex") {
           set({
             source,
             ticker: "BTC-USD",
             tickerName: "بیت‌کوین (USDT)",
             marketType: "futures" as MarketType,
-            timeframe: "۱ ساعت" as Timeframe,
-            strategy: "swing" as Strategy,
-            riskProfile: "aggressive" as RiskProfile,
             wsSignal: null,
           });
-          get().invalidateTfCache();
           return;
         }
 
-        // اگر از forex به صرافی دیگه رفتیم، نماد بره روی بیت‌کوین
-        if (currentSource === "forex" && newSource !== "forex") {
-          set({
-            source,
-            ticker: "BTC-USD",
-            tickerName: "بیت‌کوین (USDT)",
-            timeframe: "۱۵ دقیقه" as Timeframe,
-            wsSignal: null,
-          });
-          get().invalidateTfCache();
-          return;
-        }
-
-        set({ source });
-        get().invalidateTfCache();
+        set({ source, wsSignal: null });
       },
 
       // ─── انتخاب نماد با منطق هوشمند (keepCurrentSource) ───
@@ -216,8 +206,6 @@ export const useAppStore = create<AppState>()(
             tickerName: finalName,
             source: "forex" as Source,
             marketType: "futures" as MarketType,
-            timeframe: "۱ ساعت" as Timeframe,
-            strategy: "swing" as Strategy,
             wsSignal: null,
           });
         } else {
@@ -243,8 +231,6 @@ export const useAppStore = create<AppState>()(
             tickerName: tickerName || ticker,
             source: "forex" as Source,
             marketType: "futures" as MarketType,
-            timeframe: "۱ ساعت" as Timeframe,
-            strategy: "swing" as Strategy,
             wsSignal: null,
           });
         } else {
@@ -295,55 +281,32 @@ export const useAppStore = create<AppState>()(
             wsSignal: null,
           });
         } else if (willBeForex) {
-          // 🔴 فاز ۱۶.۵ — اگه کاربر از قبل توی فارکس بود، TF/استراتژی رو نگه دار
-          if (wasForex) {
-            set({
-              ticker,
-              tickerName: tickerName || ticker,
-              source: "forex" as Source,
-              marketType: "futures" as MarketType,
-              // ⚠️ timeframe و strategy رو عوض نکن
-              wsSignal: null,
-            });
-          } else {
-            // کاربر تازه وارد فارکس شده — TF/استراتژی پیش‌فرض
-            set({
-              ticker,
-              tickerName: tickerName || ticker,
-              source: "forex" as Source,
-              marketType: "futures" as MarketType,
-              timeframe: "۱ ساعت" as Timeframe,
-              strategy: "swing" as Strategy,
-              wsSignal: null,
-            });
-          }
+          // Crypto ↔ Global keeps strategy, timeframe and risk profile unchanged.
+          set({
+            ticker,
+            tickerName: tickerName || ticker,
+            source: "forex" as Source,
+            marketType: "futures" as MarketType,
+            wsSignal: null,
+          });
         } else {
-          // کریپتو (nobitex/bitpin/wallex/tabdeal)
-          // 🔴 فاز ۱۶.۵ — اگه کاربر از قبل توی کریپتو بود، TF/استراتژی رو نگه دار
-          const wasCrypto = !wasForex && !wasTsetmc;
-          if (wasCrypto) {
-            set({
-              ticker,
-              tickerName,
-              source,
-              marketType: "futures" as MarketType,
-              // ⚠️ timeframe و strategy رو عوض نکن
-              wsSignal: null,
-            });
-          } else {
-            // کاربر تازه وارد کریپتو شده
-            set({
-              ticker,
-              tickerName,
-              source,
-              marketType: "futures" as MarketType,
-              timeframe: "۱۵ دقیقه" as Timeframe,
-              strategy: "swing" as Strategy,
-              wsSignal: null,
-            });
-          }
+          // Leaving Tehran market starts with its compatible defaults; Crypto ↔ Global
+          // otherwise keeps the user's analysis settings.
+          const leavingTsetmc = wasTsetmc;
+          set({
+            ticker,
+            tickerName,
+            source,
+            marketType: "futures" as MarketType,
+            ...(leavingTsetmc
+              ? {
+                  timeframe: "۱۵ دقیقه" as Timeframe,
+                  strategy: "swing" as Strategy,
+                }
+              : {}),
+            wsSignal: null,
+          });
         }
-        get().invalidateTfCache();
       },
       
       // ─── تنظیمات ───
@@ -363,8 +326,6 @@ export const useAppStore = create<AppState>()(
           updates.strategy = "swing";
 
         set(updates);
-        if (updates.strategy && updates.strategy !== currentStrategy)
-          get().invalidateTfCache();
       },
 
       setMarketType: (marketType) => {
@@ -373,7 +334,6 @@ export const useAppStore = create<AppState>()(
         if (marketType === "spot" && currentStrategy === "scalp")
           updates.strategy = "swing";
         set(updates);
-        get().invalidateTfCache();
       },
 
       setRiskProfile: (riskProfile) => {
@@ -382,7 +342,6 @@ export const useAppStore = create<AppState>()(
         if (riskProfile === "conservative" && currentStrategy === "scalp")
           updates.strategy = "swing";
         set(updates);
-        get().invalidateTfCache();
       },
 
       setStrategy: (strategy) => {
@@ -399,7 +358,6 @@ export const useAppStore = create<AppState>()(
             updates.timeframe = "روزانه";
         }
         set(updates);
-        get().invalidateTfCache();
       },
 
       setWsSignal: (wsSignal) => set({ wsSignal }),
