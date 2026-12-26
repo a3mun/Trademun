@@ -23,11 +23,19 @@ def test_prioritize_timeframes_preserves_order_when_selection_is_unknown():
     assert prioritize_timeframes("۴ ساعت", supported) == supported
 
 
-def test_product_analysis_does_not_disable_exchange_specific_timeframes():
+def test_wallex_exposes_only_its_two_verified_native_timeframes():
     from core.contracts import is_ohlcv_supported, is_source_analysis_tf_supported
 
-    assert is_source_analysis_tf_supported("۵ دقیقه", "wallex") is True
+    assert is_source_analysis_tf_supported("۱ ساعت", "wallex") is True
+    assert is_source_analysis_tf_supported("روزانه", "wallex") is True
+    assert is_source_analysis_tf_supported("۵ دقیقه", "wallex") is False
+    assert is_source_analysis_tf_supported("۳۰ دقیقه", "wallex") is False
     assert is_ohlcv_supported("۵ دقیقه", "wallex") is False
+
+
+def test_other_sources_keep_their_existing_product_level_fallback_policy():
+    from core.contracts import is_ohlcv_supported, is_source_analysis_tf_supported
+
     assert is_source_analysis_tf_supported("۳۰ دقیقه", "tsetmc") is True
     assert is_ohlcv_supported("۳۰ دقیقه", "tsetmc") is False
     assert is_source_analysis_tf_supported("۵ دقیقه", "tabdeal") is False
