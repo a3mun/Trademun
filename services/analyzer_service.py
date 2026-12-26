@@ -980,9 +980,7 @@ def _compute_multi_tf(
     """
     محاسبه‌ی واقعی analyze_multi_tf — فقط از طریق analyze_multi_tf صدا زده می‌شه.
     """
-    # 🔴 فاز ۱۴.۷.۳ — تشخیص: tf_list صریح یا پیش‌فرض؟
-    _is_explicit_tf_list = tf_list is not None
-
+    # Use every canonical engine timeframe unless the caller explicitly supplies a subset.
     if tf_list is None:
         tf_list = list(TF_NAMES)
 
