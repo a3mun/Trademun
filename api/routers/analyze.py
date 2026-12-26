@@ -233,7 +233,7 @@ def _get_quotes_semaphore(request: Request) -> asyncio.Semaphore:
     if semaphore is None:
         semaphore = asyncio.Semaphore(12)
         request.app.state.quotes_semaphore = semaphore
-      return semaphore
+    return semaphore
 
 @router.post("/quotes")
 async def quote_batch_endpoint(
