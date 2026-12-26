@@ -38,6 +38,10 @@ from services.nobitex_market_rules import (
 )
 from services.nobitex_wallet_valuation import value_wallet_snapshot
 from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
+from services.trading_bot_main_reconciliation import (
+    MainOrderReconciliationError,
+    reconcile_margin_entry_position,
+)
 from services.trading_bot_main_order_ledger import (
     MainOrderLedgerError,
     create_review_draft_main_order,
@@ -1194,6 +1198,117 @@ def get_main_order_review(
         "execution_authorized": False,
         "live_order_submitted": False,
         "confirmation_available": False,
+    }
+
+
+
+@router.post("/main/orders/{order_id}/reconcile")
+def reconcile_main_order_position(
+    order_id: int,
+    request: Request,
+    user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
+):
+    """Read Nobitex order/position state and persist a fail-closed association only."""
+    rate_limit_for(request, "trading_bot_main_order_reconcile_ip", limit=6, window_sec=3600)
+    rate_limit(f"trading_bot_main_order_reconcile_user:{user.id}", limit=1, window_sec=60)
+    try:
+        order = get_user_main_order(session, order_id=order_id, user_id=user.id)
+    except MainOrderLedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    if order is None:
+        raise HTTPException(status_code=404, detail="main_order_not_found")
+    if order.state not in {"submitted", "position_open_unprotected", "position_closed_before_protection", "reconciliation_required"}:
+        raise HTTPException(status_code=409, detail="main_order_not_reconcilable")
+    if order.entry_order_id is None or order.submitted_at is None:
+        raise HTTPException(status_code=409, detail="entry_order_id_unavailable")
+
+    entry_order_id = order.entry_order_id
+    market_symbol = order.market_symbol
+    direction = order.direction
+    submitted_at = order.submitted_at
+    base_currency = market_symbol[:-4].lower()
+    try:
+        client = build_exchange_client_for_user(session, user_id=user.id)
+        session.close()
+        order_payload = client.get_order_status(entry_order_id)
+        order_record = order_payload.get("order") if isinstance(order_payload, dict) else None
+        if not isinstance(order_record, dict):
+            raise MainOrderReconciliationError("exchange_order_status_unavailable")
+        active_payload = client.list_positions(
+            status="active", src_currency=base_currency, dst_currency="usdt"
+        )
+        active_positions = active_payload.get("positions") if isinstance(active_payload, dict) else None
+        if not isinstance(active_positions, list):
+            raise MainOrderReconciliationError("active_position_snapshot_unavailable")
+
+        reconciliation = reconcile_margin_entry_position(
+            exchange_order_id=entry_order_id,
+            order=order_record,
+            positions=active_positions,
+            market_symbol=market_symbol,
+            direction=direction,
+            submitted_at=submitted_at,
+        )
+        if reconciliation.get("state") in {"position_not_found", "position_not_yet_visible"}:
+            past_payload = client.list_positions(
+                status="past", src_currency=base_currency, dst_currency="usdt"
+            )
+            past_positions = past_payload.get("positions") if isinstance(past_payload, dict) else None
+            if not isinstance(past_positions, list):
+                raise MainOrderReconciliationError("past_position_snapshot_unavailable")
+            known_ids = {
+                str(row.get("id"))
+                for row in active_positions
+                if isinstance(row, dict) and row.get("id") is not None
+            }
+            combined_positions = active_positions + [
+                row for row in past_positions
+                if isinstance(row, dict) and str(row.get("id")) not in known_ids
+            ]
+            reconciliation = reconcile_margin_entry_position(
+                exchange_order_id=entry_order_id,
+                order=order_record,
+                positions=combined_positions,
+                market_symbol=market_symbol,
+                direction=direction,
+                submitted_at=submitted_at,
+            )
+
+        order = record_main_order_reconciliation(
+            session,
+            order_id=order_id,
+            user_id=user.id,
+            reconciliation=reconciliation,
+        )
+        session.commit()
+    except MainOrderReconciliationError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except MainOrderLedgerError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        _raise_credential_error(exc)
+    except Exception:
+        session.rollback()
+        logger.error(
+            "[TradingBot] Main order reconciliation failed (user_id=%s, order_id=%s)",
+            user.id, order_id,
+        )
+        raise HTTPException(status_code=502, detail="main_order_reconciliation_unavailable") from None
+
+    return {
+        "ok": True,
+        "order_id": order.id,
+        "state": order.state,
+        "entry_order_id": order.entry_order_id,
+        "position_id": order.position_id,
+        "last_reconciled_at": order.last_reconciled_at.isoformat() if order.last_reconciled_at else None,
+        "last_error_code": order.last_error_code,
+        "execution_authorized": False,
+        "live_order_submitted": False,
+        "exit_protection_installed": False,
     }
 
 
