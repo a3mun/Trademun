@@ -15,6 +15,8 @@ import gzip
 import shutil
 import subprocess
 import time
+import tempfile
+import threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -327,43 +329,60 @@ def run_nightly_cache_maintenance():
             exc_info=True,
         )
 
+_status_file_lock = threading.Lock()
 
 def write_scheduler_status(scheduler, event=None):
     """Persist a small, secret-free scheduler heartbeat for admin monitoring."""
     from api.config import BASE_DIR
 
     status_path = BASE_DIR / "data" / "scheduler_status.json"
-    status_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        current = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
-    except (OSError, ValueError):
-        current = {}
+    with _status_file_lock:
+        status_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            current = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
+        except (OSError, ValueError):
+            current = {}
 
-    now = datetime.now(timezone.utc).isoformat()
-    current["heartbeat_at"] = now
-    if (
-        event is not None
-        and getattr(event, "job_id", None)
-        and event.job_id != "scheduler_heartbeat"
-    ):
-        current["last_job_id"] = event.job_id
-        current["last_job_at"] = now
-        current["last_job_status"] = (
-            "error" if getattr(event, "exception", None) is not None else "success"
-        )
-        exception = getattr(event, "exception", None)
-        current["last_job_error"] = type(exception).__name__ if exception else None
-    current["jobs"] = [
-        {
-            "id": job.id,
-            "next_run_time": job.next_run_time.isoformat() if job.next_run_time else None,
-        }
-        for job in scheduler.get_jobs()
-    ]
-
-    temp_path = status_path.with_suffix(".tmp")
-    temp_path.write_text(json.dumps(current, ensure_ascii=False), encoding="utf-8")
-    temp_path.replace(status_path)
+        now = datetime.now(timezone.utc).isoformat()
+        current["heartbeat_at"] = now
+        if (
+            event is not None
+            and getattr(event, "job_id", None)
+            and event.job_id != "scheduler_heartbeat"
+        ):
+            current["last_job_id"] = event.job_id
+            current["last_job_at"] = now
+            current["last_job_status"] = (
+                "error" if getattr(event, "exception", None) is not None else "success"
+            )
+            exception = getattr(event, "exception", None)
+            current["last_job_error"] = type(exception).__name__ if exception else None
+        current["jobs"] = [
+            {
+                "id": job.id,
+                "next_run_time": job.next_run_time.isoformat() if job.next_run_time else None,
+            }
+            for job in scheduler.get_jobs()
+        ]
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=status_path.parent,
+                suffix=".tmp",
+                delete=False,
+            ) as tmp_file:
+                tmp_path = tmp_file.name
+                tmp_file.write(json.dumps(current, ensure_ascii=False))
+            os.replace(tmp_path, status_path)
+            tmp_path = None
+        finally:
+            if tmp_path:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
 
 
 def scheduler_status_listener(event):
@@ -444,7 +463,30 @@ def run_paper_position_management():
         ):
             logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
 
+_ws_thread = None
 
+
+def _ensure_nobitex_ws_thread() -> bool:
+    """Restart the Nobitex WebSocket background thread if startup failed or it exited."""
+    global _ws_thread
+    if _ws_thread is not None and _ws_thread.is_alive():
+        return True
+    try:
+        from core.nobitex_ws import start_nobitex_ws_background_thread
+
+        thread = start_nobitex_ws_background_thread()
+        if thread is None or not thread.is_alive():
+            raise RuntimeError("Nobitex WebSocket background thread is not alive")
+        _ws_thread = thread
+        logger.info("[NobitexWS] scheduler feed thread is active")
+        return True
+    except Exception as exc:
+        logger.warning(
+            "[NobitexWS] scheduler feed restart failed: %s",
+            type(exc).__name__,
+            exc_info=True,
+        )
+        return False
 
 
 
@@ -456,6 +498,7 @@ def run_paper_quote_exit_management():
 
     started_at = time.monotonic()
     try:
+        _ensure_nobitex_ws_thread()
         with Session(engine) as db:
             stats = process_nobitex_quote_exits(db, max_sessions=20, max_positions_per_session=10)
         elapsed_ms = (time.monotonic() - started_at) * 1000
@@ -612,6 +655,7 @@ def main():
         # Scheduler is a separate process from FastAPI and has an independent
         # in-memory quote cache. Start its own public Nobitex feed here.
         quote_feed_started = False
+        global _ws_thread
         try:
             from core.nobitex_ws import start_nobitex_ws_background_thread
 
@@ -619,6 +663,7 @@ def main():
             if ws_thread is None or not ws_thread.is_alive():
                 raise RuntimeError("Nobitex WebSocket background thread is not alive")
             quote_feed_started = True
+            _ws_thread = ws_thread
         except Exception as exc:
             logger.error(
                 "[NobitexWS] scheduler feed startup failed: %s",
@@ -633,19 +678,18 @@ def main():
             coalesce=True,
             misfire_grace_time=30,
         )
-        if quote_feed_started:
-            scheduler.add_job(
-                run_paper_quote_exit_management,
-                IntervalTrigger(seconds=2),
-                id="trading_bot_paper_quote_exit_manager",
-                max_instances=1,
-                coalesce=True,
-                misfire_grace_time=5,
+        if not quote_feed_started:
+            logger.warning(
+                "[PaperQuoteWorker] initial Nobitex WS startup failed; scheduling quote exit manager for supervised retry"
             )
-        else:
-            logger.error(
-                "[PaperQuoteWorker] quote exit manager not scheduled because Nobitex feed is unavailable"
-            )
+        scheduler.add_job(
+            run_paper_quote_exit_management,
+            IntervalTrigger(seconds=2),
+            id="trading_bot_paper_quote_exit_manager",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=5,
+        )
         logger.warning(
             "[PaperWorker] ENABLED: managing existing paper positions only; "
             "new entries and live orders remain disabled"
@@ -687,7 +731,7 @@ def main():
 
     # توی بخش jobs:
     scheduler.add_job(
-        cleanup_stale_zibal_payments, "interval", minutes=5, id="cleanup_zibal_payments"
+        cleanup_stale_zibal_payments, "interval", minutes=5, id="cleanup_zibal_payments", max_instances=1, coalesce=True
     )
 
     logger.info("✅ Registered jobs: %s", [j.id for j in scheduler.get_jobs()])
