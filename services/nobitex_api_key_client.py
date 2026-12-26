@@ -27,7 +27,6 @@ _READ_ALLOWLIST = {
     ("GET", "/positions/list"),
     ("GET", "/market/orders/open-count"),
     ("GET", "/market/orders/list"),
-    ("POST", "/market/orders/status"),
 }
 _CURRENCY_RE = re.compile(r"^[a-z0-9]{2,16}$")
 _TRADE_ALLOWLIST = {
@@ -302,15 +301,10 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("invalid_position_id")
         return self.read("GET", f"/positions/{position_id}/status")
 
-    def get_order_status(self, order_id: int) -> dict[str, Any]:
-        """Read one authenticated user's order by its exchange-assigned ID."""
-        if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
-            raise NobitexApiKeyError("invalid_order_id")
-        return self.read("POST", "/market/orders/status", body={"id": order_id})
-
     def list_orders(self, *, status: str = "open", trade_type: str = "margin",
                     src_currency: str | None = None, dst_currency: str | None = None,
-                    page: int = 1, page_size: int = 100) -> dict[str, Any]:
+                    page: int = 1, page_size: int = 100,
+                    from_id: int | None = None, order_by: str | None = None) -> dict[str, Any]:
         if status not in {"open", "done", "close", "all"}:
             raise NobitexApiKeyError("invalid_order_status")
         if trade_type not in {"margin", "spot"}:
@@ -319,15 +313,59 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("invalid_page")
         if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 100:
             raise NobitexApiKeyError("invalid_page_size")
+        if from_id is not None and (
+            isinstance(from_id, bool) or not isinstance(from_id, int) or from_id < 0
+        ):
+            raise NobitexApiKeyError("invalid_from_id")
+        if order_by is not None and order_by not in {"id", "-id", "created_at", "-created_at", "price", "-price"}:
+            raise NobitexApiKeyError("invalid_order_sort")
         params: dict[str, Any] = {
             "details": 2, "status": status, "tradeType": trade_type,
             "page": page, "pageSize": page_size,
         }
+        if from_id is not None:
+            params["fromId"] = from_id
+        if order_by is not None:
+            params["order"] = order_by
         if src_currency is not None:
             params["srcCurrency"] = str(src_currency).strip().lower()
         if dst_currency is not None:
             params["dstCurrency"] = str(dst_currency).strip().lower()
         return self.read("GET", "/market/orders/list", params=params)
+
+    def get_order_by_id(
+        self,
+        order_id: int,
+        *,
+        src_currency: str,
+        dst_currency: str,
+    ) -> dict[str, Any]:
+        """Locate one margin order using the documented read-only order-list filter."""
+        if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+            raise NobitexApiKeyError("invalid_order_id")
+        payload = self.list_orders(
+            status="all",
+            trade_type="margin",
+            src_currency=src_currency,
+            dst_currency=dst_currency,
+            page=1,
+            page_size=100,
+            from_id=order_id - 1,
+            order_by="id",
+        )
+        rows = payload.get("orders")
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise NobitexApiKeyError("invalid_order_list")
+        for row in rows:
+            try:
+                row_id = int(row.get("id"))
+            except (TypeError, ValueError):
+                continue
+            if row_id == order_id:
+                if str(row.get("tradeType") or "").strip().lower() != "margin":
+                    raise NobitexApiKeyError("order_is_not_margin")
+                return row
+        raise NobitexApiKeyError("nobitex_order_not_found")
 
     def get_profile(self) -> dict[str, Any]:
         return self.read("GET", "/users/profile")
