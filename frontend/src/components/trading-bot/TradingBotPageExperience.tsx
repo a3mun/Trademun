@@ -18,7 +18,7 @@ export function TradingBotPageExperience({ children }: { children: ReactNode }) 
           {children}
         </div>
       )}
-      <section id="bot-access" aria-labelledby="bot-access-title" data-access-resolved={accessResolved} className="scroll-mt-24 space-y-3">
+      <section id="bot-access" dir="rtl" aria-labelledby="bot-access-title" data-access-resolved={accessResolved} className="scroll-mt-24 space-y-3">
         {!accessReady && (
           <div className="text-center">
             <p className="text-[10px] font-bold text-[#d6ad60]">ورود و دسترسی</p>
