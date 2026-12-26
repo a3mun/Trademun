@@ -6,6 +6,7 @@ import { sourceSupportsPair } from "@/lib/sources";
 import type { AnalyzeResponse } from "@/lib/types";
 import { getToken } from "@/lib/auth";
 import { handleAuthFailure, isAccessBlocked } from "@/lib/api";
+import { STRATEGY_TIMEFRAMES } from "@/lib/thresholds";
 
 const POLL_BY_TF: Record<string, number> = {
   "۱ دقیقه": 10_000, "۵ دقیقه": 15_000, "۱۵ دقیقه": 20_000,
@@ -13,7 +14,7 @@ const POLL_BY_TF: Record<string, number> = {
 };
 
 export function useDataLoop(enabled: boolean) {
-  const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData } = useAppStore();
+  const { ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, getTfData } = useAppStore();
   const fetchingRef = useRef(false);
   const authTokenRef = useRef<string | null>(null);
   const [authVersion, setAuthVersion] = useState(0);
@@ -142,8 +143,12 @@ export function useDataLoop(enabled: boolean) {
       }
     };
 
-    const debounceTimer = setTimeout(fetchStream, 180);
     const interval = POLL_BY_TF[timeframe] || 20_000;
+    const strategyTimeframes = STRATEGY_TIMEFRAMES[strategy as keyof typeof STRATEGY_TIMEFRAMES] ?? STRATEGY_TIMEFRAMES.swing;
+    const hasFreshStrategyCache = strategyTimeframes.every((tf) => getTfData(tf, 9_000) !== null);
+    // Returning to a recently viewed market should reuse its complete cache instead
+    // of immediately repeating the same multi-timeframe request.
+    const debounceTimer = hasFreshStrategyCache ? null : setTimeout(fetchStream, 180);
     const timerId = setInterval(fetchStream, interval);
 
     const handleVisibility = () => {
@@ -153,11 +158,12 @@ export function useDataLoop(enabled: boolean) {
 
     return () => {
       cancelled = true;
-      clearInterval(timerId); clearTimeout(debounceTimer);
+      clearInterval(timerId);
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
       document.removeEventListener("visibilitychange", handleVisibility);
       abortRef.current?.abort();
       abortRef.current = null;
       fetchingRef.current = false;
     };
-  }, [enabled, ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, authVersion]);
+  }, [enabled, ticker, tickerName, source, timeframe, marketType, riskProfile, strategy, setTfData, getTfData, authVersion]);
 }
