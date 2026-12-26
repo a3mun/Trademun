@@ -86,7 +86,7 @@ def build_paper_performance_report(
     fills: Iterable[Any],
     *,
     initial_equity: Any,
-    realized_pnl: Any,
+    realized_pnl: Any,  # Kept only for backward compatibility with callers; report output "realized_pnl" is reconstructed from fills.
     unrealized_pnl: Any,
     current_equity: Any,
     open_equity_contribution: Any | None = None,
@@ -329,6 +329,7 @@ def build_paper_performance_report(
 
     wins = [value for value in pnls if value > 0]
     losses = [value for value in pnls if value < 0]
+    breakevens = [value for value in pnls if value == 0]
     net_closed = sum(pnls, Decimal("0"))
     gross_wins = sum(wins, Decimal("0"))
     gross_losses = abs(sum(losses, Decimal("0")))
@@ -340,12 +341,8 @@ def build_paper_performance_report(
     current_equity_value = _strict_decimal(current_equity)
     unrealized_equity_value = _strict_decimal(unrealized_pnl)
     open_equity_value = (
-        _strict_decimal(
-            open_equity_contribution
-            if open_equity_contribution is not None
-            else unrealized_pnl
-        )
-        if open_equity_contribution_complete
+        _strict_decimal(open_equity_contribution)
+        if open_equity_contribution_complete and open_equity_contribution is not None
         else None
     )
     period_equity_scope_complete = period_boundary_complete and open_equity_contribution_complete
@@ -419,6 +416,7 @@ def build_paper_performance_report(
         "open_fill_data_complete": open_fill_data_complete,
         "wins": len(wins),
         "losses": len(losses),
+        "breakeven_trades": len(breakevens),
         "win_rate_pct": str((Decimal(len(wins)) / Decimal(trade_count) * 100).quantize(Decimal("0.01"))) if trade_count else None,
         "gross_profit_usdt": _format_decimal(gross_wins),
         "gross_loss_usdt": _format_decimal(gross_losses),
