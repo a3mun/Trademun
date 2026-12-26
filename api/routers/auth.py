@@ -5,7 +5,6 @@ api/routers/auth.py
 
 import logging
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Request, Body
 from sqlmodel import Session, select
 from passlib.context import CryptContext
@@ -21,6 +20,7 @@ from api.auth import (
     verify_otp,
     verify_password,
     get_password_hash,
+    should_refresh_daily_presence,
 )
 from api.config import settings
 from api.database import get_session
@@ -181,11 +181,7 @@ async def me(
     # ثبت حضور فقط در اولین درخواست موفق هر روز تقویمی تهران.
     # درخواست‌های بعدی همان روز فقط مقدار را می‌خوانند و هیچ UPDATE ندارند.
     now_utc = datetime.now(timezone.utc)
-    tehran_today = now_utc.astimezone(ZoneInfo("Asia/Tehran")).date()
-    last_seen = user.last_seen_at
-    if last_seen is not None and last_seen.tzinfo is None:
-        last_seen = last_seen.replace(tzinfo=timezone.utc)
-    if last_seen is None or last_seen.astimezone(ZoneInfo("Asia/Tehran")).date() != tehran_today:
+    if should_refresh_daily_presence(user.last_seen_at, now_utc):
         user.last_seen_at = now_utc
         session.add(user)
         session.commit()
