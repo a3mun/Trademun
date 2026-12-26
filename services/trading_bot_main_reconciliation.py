@@ -17,6 +17,7 @@ _CURRENCY_ALIASES = {
     "XRP": {"xrp", "ripple"},
     "BNB": {"bnb", "binancecoin"},
     "DOGE": {"doge", "dogecoin"},
+    "XAUT": {"xaut", "tether gold"},
     "USDT": {"usdt", "tether"},
 }
 
@@ -113,6 +114,12 @@ def reconcile_margin_entry_position(
         }
 
     order_created_at = _timestamp(order.get("created_at"), "order_created_at_unavailable")
+    if (
+        not isinstance(submitted_at, datetime)
+        or submitted_at.tzinfo is None
+        or submitted_at.utcoffset() is None
+    ):
+        raise MainOrderReconciliationError("submitted_at_unavailable")
     expected_created_at = submitted_at.astimezone(timezone.utc)
     if abs((order_created_at - expected_created_at).total_seconds()) > 60:
         return {"state": "order_timestamp_mismatch", "position_id": None, "matched_amount": format(matched_amount, "f")}
