@@ -466,7 +466,7 @@ def load_user_paper_position(
         payload = json.loads(row.state_json)
         if not isinstance(payload, dict):
             raise PaperPersistenceError("paper_position_state_invalid")
-        take_profits = tuple((Decimal(item[0]), Decimal(item[1])) for item in payload["take_profits"])
+        take_profits = tuple((_decimal(item[0], "take_profit_price", positive=True), _decimal(item[1], "take_profit_ratio")) for item in payload["take_profits"])
         filled_quantities = _strict_take_profit_filled_quantities(payload, len(take_profits))
         entry_price = _decimal(payload["entry_price"], "entry_price")
         quantity = _decimal(payload["quantity"], "quantity")
