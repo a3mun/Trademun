@@ -1,0 +1,169 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine
+
+from api.models import User, TradingBotMainOrder, TradingBotMainOrderEvent
+from services.trading_bot_main_order_ledger import (
+    MainOrderLedgerError,
+    PENDING,
+    SUBMISSION_UNKNOWN,
+    SUBMITTING,
+    claim_main_order_submission,
+    create_pending_main_order,
+    mark_main_order_submission_unknown,
+)
+
+
+@pytest.fixture
+def db_session():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    SQLModel.metadata.create_all(
+        engine,
+        tables=[User.__table__, TradingBotMainOrder.__table__, TradingBotMainOrderEvent.__table__],
+    )
+    with Session(engine) as session:
+        session.add(User(id=1, phone="10000000001"))
+        session.add(User(id=2, phone="10000000002"))
+        session.commit()
+        yield session
+    engine.dispose()
+
+
+def prepare(session, *, user_id=1, key="idem-key-00000001", ref="main-ref-00000001", now=None):
+    current = now or datetime(2026, 12, 27, tzinfo=timezone.utc)
+    return create_pending_main_order(
+        session,
+        user_id=user_id,
+        idempotency_key=key,
+        client_reference=ref,
+        market_symbol="BTCUSDT",
+        timeframe="15m",
+        direction="long",
+        leverage="2.5",
+        request_payload={"amount": "0.001", "price": "90000", "side": "buy"},
+        confirmation_token="a" * 48,
+        expires_at=current + timedelta(minutes=3),
+        now=current,
+    )
+
+
+def test_prepare_is_idempotent_and_user_scoped(db_session):
+    order, created = prepare(db_session)
+    duplicate, created_again = prepare(db_session)
+    db_session.commit()
+
+    assert created is True
+    assert created_again is False
+    assert duplicate.id == order.id
+    assert duplicate.state == PENDING
+    events = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).all()
+    assert [event.event_type for event in events] == ["confirmation_prepared"]
+
+    with pytest.raises(MainOrderLedgerError, match="order_reference_conflict"):
+        prepare(db_session, user_id=2, ref="main-ref-00000001")
+
+
+def test_prepare_rejects_reusing_idempotency_key_for_different_payload(db_session):
+    prepare(db_session)
+    db_session.commit()
+    with pytest.raises(MainOrderLedgerError, match="idempotency_conflict"):
+        create_pending_main_order(
+            db_session, user_id=1, idempotency_key="idem-key-00000001",
+            client_reference="main-ref-00000002", market_symbol="BTCUSDT",
+            timeframe="15m", direction="long", leverage="2.5",
+            request_payload={"amount": "0.002"}, confirmation_token="b" * 48,
+            expires_at=datetime(2026, 12, 27, 0, 3, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 27, tzinfo=timezone.utc),
+        )
+
+
+def test_confirmation_is_locked_by_default_and_does_not_mutate_order(db_session):
+    order, _ = prepare(db_session)
+    db_session.commit()
+    with pytest.raises(MainOrderLedgerError, match="main_execution_locked"):
+        claim_main_order_submission(
+            db_session, order_id=order.id, user_id=1,
+            confirmation_token="a" * 48,
+            manual_approval_required=True, live_orders_enabled=False,
+            execution_authorized=False,
+        )
+    db_session.refresh(order)
+    assert order.state == PENDING
+    assert order.confirmation_hash is not None
+
+
+def test_confirmation_is_one_time_and_wrong_user_cannot_claim(db_session):
+    order, _ = prepare(db_session)
+    db_session.commit()
+    flags = {
+        "manual_approval_required": True,
+        "live_orders_enabled": True,
+        "execution_authorized": True,
+    }
+    with pytest.raises(MainOrderLedgerError, match="main_order_not_found"):
+        claim_main_order_submission(
+            db_session, order_id=order.id, user_id=2,
+            confirmation_token="a" * 48, **flags,
+        )
+
+    claimed = claim_main_order_submission(
+        db_session, order_id=order.id, user_id=1,
+        confirmation_token="a" * 48, **flags,
+    )
+    db_session.commit()
+    assert claimed.state == SUBMITTING
+    assert claimed.confirmation_hash is None
+
+    with pytest.raises(MainOrderLedgerError, match="main_order_not_confirmable"):
+        claim_main_order_submission(
+            db_session, order_id=order.id, user_id=1,
+            confirmation_token="a" * 48, **flags,
+        )
+
+
+def test_invalid_token_and_expired_confirmation_are_rejected(db_session):
+    now = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    order, _ = prepare(db_session, now=now)
+    db_session.commit()
+    flags = {
+        "manual_approval_required": True,
+        "live_orders_enabled": True,
+        "execution_authorized": True,
+    }
+    with pytest.raises(MainOrderLedgerError, match="confirmation_token_invalid"):
+        claim_main_order_submission(
+            db_session, order_id=order.id, user_id=1,
+            confirmation_token="c" * 48, now=now, **flags,
+        )
+    with pytest.raises(MainOrderLedgerError, match="confirmation_expired"):
+        claim_main_order_submission(
+            db_session, order_id=order.id, user_id=1,
+            confirmation_token="a" * 48, now=now + timedelta(minutes=4), **flags,
+        )
+
+
+def test_ambiguous_submission_is_terminal_for_submission_attempt(db_session):
+    order, _ = prepare(db_session)
+    db_session.commit()
+    claim_main_order_submission(
+        db_session, order_id=order.id, user_id=1,
+        confirmation_token="a" * 48,
+        manual_approval_required=True, live_orders_enabled=True,
+        execution_authorized=True,
+    )
+    unknown = mark_main_order_submission_unknown(
+        db_session, order_id=order.id, user_id=1, error_code="nobitex_request_timeout",
+    )
+    db_session.commit()
+
+    assert unknown.state == SUBMISSION_UNKNOWN
+    with pytest.raises(MainOrderLedgerError, match="main_order_invalid_transition"):
+        mark_main_order_submission_unknown(
+            db_session, order_id=order.id, user_id=1, error_code="retry",
+        )
