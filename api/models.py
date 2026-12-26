@@ -142,6 +142,51 @@ class TradingBotMainSettings(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=_utcnow)
 
 
+class TradingBotMainOrder(SQLModel, table=True):
+    """Durable, user-scoped lifecycle for one explicitly confirmed main order."""
+
+    __tablename__ = "trading_bot_main_orders"
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_bot_main_order_user_idempotency"),
+        UniqueConstraint("user_id", "client_reference", name="uq_bot_main_order_user_reference"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    idempotency_key: str = Field(max_length=128)
+    client_reference: str = Field(max_length=64)
+    market_symbol: str = Field(max_length=24, index=True)
+    timeframe: str = Field(max_length=32)
+    direction: str = Field(max_length=8)
+    leverage: str = Field(max_length=16)
+    state: str = Field(default="awaiting_confirmation", max_length=32, index=True)
+    request_json: str = Field(default="{}")
+    response_json: Optional[str] = None
+    confirmation_hash: Optional[str] = Field(default=None, max_length=128)
+    confirmation_expires_at: Optional[datetime] = None
+    entry_order_id: Optional[int] = Field(default=None, index=True)
+    position_id: Optional[int] = Field(default=None, index=True)
+    exit_orders_json: str = Field(default="[]")
+    last_error_code: Optional[str] = Field(default=None, max_length=96)
+    submitted_at: Optional[datetime] = None
+    last_reconciled_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class TradingBotMainOrderEvent(SQLModel, table=True):
+    """Append-only audit events for main-account order and protection lifecycle."""
+
+    __tablename__ = "trading_bot_main_order_events"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    order_id: int = Field(foreign_key="trading_bot_main_orders.id", index=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    event_type: str = Field(max_length=64, index=True)
+    payload_json: str = Field(default="{}")
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+
+
 class TradingBotEquitySnapshot(SQLModel, table=True):
     """Periodic read-only wallet equity snapshots for daily account-value tracking."""
     __tablename__ = "trading_bot_equity_snapshots"
