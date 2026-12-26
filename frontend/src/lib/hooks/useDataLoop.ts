@@ -144,7 +144,7 @@ export function useDataLoop() {
       }
     };
 
-    fetchStream();
+    const debounceTimer = setTimeout(fetchStream, 180);
     const interval = POLL_BY_TF[timeframe] || 20_000;
     const timerId = setInterval(fetchStream, interval);
 
@@ -155,7 +155,7 @@ export function useDataLoop() {
 
     return () => {
       cancelled = true;
-      clearInterval(timerId);
+      clearInterval(timerId); clearTimeout(debounceTimer);
       document.removeEventListener("visibilitychange", handleVisibility);
       abortRef.current?.abort();
       abortRef.current = null;
