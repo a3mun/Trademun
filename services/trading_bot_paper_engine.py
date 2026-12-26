@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from typing import Any, Iterable
+from services.trading_bot_paper_costs import MAX_PAPER_FEE_RATE, MAX_PAPER_SLIPPAGE_RATE
 
 ZERO = Decimal("0")
 ONE = Decimal("1")
@@ -195,7 +196,7 @@ def open_paper_position(
     margin = dec(margin_usdt, "margin_usdt")
     leverage_d = dec(leverage, "leverage")
     profile = str(risk_profile).strip().lower()
-    if entry <= ZERO or qty <= ZERO or fee_rate_d < ZERO or fee_rate_d >= ONE or slip_rate < ZERO or slip_rate >= ONE:
+    if entry <= ZERO or qty <= ZERO or fee_rate_d < ZERO or fee_rate_d > MAX_PAPER_FEE_RATE or slip_rate < ZERO or slip_rate > MAX_PAPER_SLIPPAGE_RATE:
         raise PaperTradeError("invalid_open_parameters")
     # Adverse entry slippage: pay more for a long, receive less for a short.
     fill_price = entry * (ONE + slip_rate if side == "long" else ONE - slip_rate)
@@ -298,8 +299,8 @@ def update_paper_position(
     if (
         low <= ZERO or high < low or not low <= mark <= high
         or (opening is not None and (opening <= ZERO or not low <= opening <= high))
-        or fee_rate_d < ZERO or fee_rate_d >= ONE
-        or slip_rate < ZERO or slip_rate >= ONE or renewal < ZERO
+        or fee_rate_d < ZERO or fee_rate_d > MAX_PAPER_FEE_RATE
+        or slip_rate < ZERO or slip_rate > MAX_PAPER_SLIPPAGE_RATE or renewal < ZERO
     ):
         raise PaperTradeError("invalid_market_update")
     if force_close_reason not in {"manual_close", "expired"}:
@@ -543,8 +544,8 @@ def apply_quote_exit_fill(
         position.closed or position.remaining_quantity <= ZERO
         or price <= ZERO or mark <= ZERO or mid <= ZERO
         or quantity <= ZERO or quantity > position.remaining_quantity
-        or fee_rate_d < ZERO or fee_rate_d >= ONE
-        or slip_rate < ZERO or slip_rate >= ONE
+        or fee_rate_d < ZERO or fee_rate_d > MAX_PAPER_FEE_RATE
+        or slip_rate < ZERO or slip_rate > MAX_PAPER_SLIPPAGE_RATE
         or reason not in {"stop_loss", "take_profit"}
     ):
         raise PaperTradeError("invalid_quote_exit_fill")
