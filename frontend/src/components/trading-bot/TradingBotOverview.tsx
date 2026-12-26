@@ -177,9 +177,9 @@ export function TradingBotOverview({
       <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px]">
         <span className="text-slate-400">اتصال نوبیتکس</span>
         <b className={connectionTone}>{guest ? "ورود لازم است" : connectionLabel}</b>
-        <span className="mx-1 h-3 w-px bg-white/10" />
+        <span className="mx-1 hidden h-3 w-px bg-white/10 sm:block" />
         <span className="text-slate-400">حساب انتخاب‌شده</span>
-        <b className="text-white">{summary.accountMode === "main" ? "اصلی" : "دمو"}</b>
+        <b className={`rounded-full border px-2 py-0.5 ${summary.accountMode === "main" ? "border-amber-400/25 bg-amber-400/15 text-amber-200" : "border-sky-400/25 bg-sky-400/15 text-sky-200"}`}>{summary.accountMode === "main" ? "اصلی" : "دمو"}</b>
         <span className="mr-auto flex items-center gap-1 text-slate-400"><CalendarClock className="h-3 w-3" />{isAdmin ? "نامحدود" : days === null ? subscriptionReserved ? "رزروشده" : subscriptionActive ? "فعال" : "—" : days > 0 ? `${days} روز باقی‌مانده` : "پایان‌یافته"}</span>
       </div>
 
@@ -195,7 +195,7 @@ export function TradingBotOverview({
               <p className={metricLabel}>موقعیت تعهدی باز</p>
               <p className={metricValue} dir="ltr">{loading || summary.mainOpenPositions === null ? "—" : summary.mainOpenPositions}</p>
             </div>
-            <div className={metricCard}>
+            <div className={`${metricCard} col-span-2 sm:col-span-1`}>
               <p className={metricLabel}>وضعیت اجرا</p>
               <p className="mt-1 truncate text-xs font-bold text-amber-200">فقط‌خواندنی</p>
             </div>
@@ -213,7 +213,7 @@ export function TradingBotOverview({
               <p className={metricLabel}>سود تحقق‌یافته</p>
               <p className={`mt-1 truncate font-mono text-sm font-bold tabular-nums ${summary.paperRealizedPnl === null ? "text-slate-400" : Number(summary.paperRealizedPnl) > 0 ? "text-emerald-300" : Number(summary.paperRealizedPnl) < 0 ? "text-red-300" : "text-white"}`} dir="ltr">{loading ? "—" : formatUsdt(summary.paperRealizedPnl)} <span className="text-[9px] text-[#e2c17e]">USDT</span></p>
             </div>
-            <div className={metricCard}>
+            <div className={`${metricCard} col-span-2 sm:col-span-1`}>
               <p className={metricLabel}>موقعیت باز</p>
               <p className={metricValue} dir="ltr">{loading || summary.paperOpenPositions === null ? "—" : summary.paperOpenPositions}</p>
             </div>
@@ -225,7 +225,7 @@ export function TradingBotOverview({
 
       <div className="mt-3 flex flex-col justify-between gap-2 border-t border-white/[0.07] pt-3 sm:flex-row sm:items-center">
         <p className="flex items-center gap-1.5 text-[10px] leading-5 text-slate-400"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" /> معاملات اصلی هنوز فقط‌خواندنی‌اند؛ سفارش واقعی ارسال نمی‌شود.</p>
-        <Link href="/trading-bot" className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#c6a15b] px-4 text-[11px] font-black text-[#101827] transition-colors hover:bg-[#d6ad60]">
+        <Link href="/trading-bot" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#c6a15b] px-4 text-[11px] font-black text-[#101827] transition-colors hover:bg-[#d6ad60]">
           ورود به صفحه ربات <ArrowLeft className="h-3.5 w-3.5" />
         </Link>
       </div>
