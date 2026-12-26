@@ -384,13 +384,16 @@ def source_lacks_ohlcv(source: str) -> bool:
 
 def is_source_analysis_tf_supported(tf_name: str, source: str) -> bool:
     """
-    Product-level availability: request every engine timeframe from active
-    OHLCV sources and let fetch_ohlcv resolve exchange-specific gaps through
-    the configured fallback chain. Raw exchange capabilities remain enforced
-    separately by is_ohlcv_supported.
+    Product-level availability for the selected source.
+
+    Wallex is intentionally restricted to its two verified product intervals;
+    do not request other intervals and do not silently substitute candles from
+    another exchange. Tabdeal remains quote/order-book only.
     """
     if source == "tabdeal":
         return False
+    if source == "wallex":
+        return is_ohlcv_supported(tf_name, source)
     return bool(tf_name and source in TIMEFRAME_SOURCES)
 
 
