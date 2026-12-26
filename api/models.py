@@ -433,8 +433,8 @@ class TradingBotSharedAnalysisLock(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     cache_key: str = Field(max_length=64, index=True)
     lock_token: str = Field(max_length=64)
-    expires_at: datetime = Field(index=True)
-    updated_at: datetime = Field(default_factory=_utcnow)
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True), index=True)
+    updated_at: datetime = Field(default_factory=_utcnow, sa_type=DateTime(timezone=True))
 
 
 class TradingBotPaperCostEvent(SQLModel, table=True):
