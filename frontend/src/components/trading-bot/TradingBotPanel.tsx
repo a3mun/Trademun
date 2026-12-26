@@ -3179,7 +3179,7 @@ export function TradingBotPanel() {
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
                   <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
                 </div>
-                <p>برای مشاهده حساب، <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. برای سفارش‌های اصلی پس از تکمیل و فعال‌سازی مسیر تأیید دستی، <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> نیاز خواهد بود. <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> برای ربات لازم نیست و برداشت وجه پشتیبانی نمی‌شود.</p>
+                <p>برای مشاهده حساب، <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. برای سفارش‌های اصلی پس از تکمیل و فعال‌سازی مسیر تأیید هر سفارش توسط خودتان، <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> نیاز خواهد بود. <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> برای ربات لازم نیست و برداشت وجه پشتیبانی نمی‌شود.</p>
                 <p className="mt-1">برای استفاده از معاملات تعهدی، موجودی موردنیاز را خودتان در پنل نوبیتکس به کیف‌پول تعهدی منتقل کنید. این جابه‌جایی خارج از تریدمون انجام می‌شود و ربات به مجوز انتقال یا برداشت نیاز ندارد.</p>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
               </div>
@@ -3199,7 +3199,10 @@ export function TradingBotPanel() {
       {activeBotView === "settings" && activeAccountMode === "main" && mainSettingsDraft && (
         <section data-bot-section="main-settings" className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101d2a] p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3></div>
+            <div>
+              <h3 className="text-sm font-bold text-white">تنظیمات معاملات اصلی</h3>
+              <p className="mt-1 text-[10px] leading-5 text-slate-400">در حالت نیمه‌خودکار، هر سفارش پس از نمایش جزئیات فقط با تأیید مستقیم شما ارسال می‌شود؛ تأیید مدیر برای هر سفارش لازم نیست. در نسخه فعلی مسیر ارسال سفارش واقعی هنوز پیاده‌سازی و فعال نشده است.</p>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.06] px-2 py-1 text-[10px] font-bold text-sky-200">Swing · نیمه‌خودکار</span>
               <span className={mainSettingsConfigured ? "rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-200" : "rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1 text-[11px] text-amber-200"}>{mainSettingsConfigured ? "تنظیمات ذخیره‌شده" : "نیازمند تنظیم اولیه"}</span>
