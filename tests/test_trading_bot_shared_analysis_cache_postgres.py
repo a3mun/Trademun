@@ -117,10 +117,14 @@ def test_postgres_shared_multi_timeframe_analysis_cache_coalesces_across_connect
 
     def request(_):
         with Session(engine) as db:
+            def compute_without_transaction():
+                assert not db.in_transaction()
+                return compute()
+
             return get_or_compute_analysis_result(
                 db,
                 cache_key=cache_key,
-                compute=compute,
+                compute=compute_without_transaction,
                 ttl_seconds=10,
             )
 

@@ -14,10 +14,11 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Callable, Iterator
 
-from sqlalchemy import delete, text
+from sqlalchemy import delete
 from sqlmodel import Session
 
 from api.models import SharedAnalysisCacheEntry
+from services.shared_analysis_lock import shared_analysis_lock
 
 _CACHE_VERSION = 1
 _MAX_TTL_SECONDS = 60
@@ -40,20 +41,7 @@ def _canonical_key(value: str) -> str:
 
 @contextmanager
 def _analysis_lock(session: Session, cache_key: str) -> Iterator[None]:
-    bind = session.get_bind()
-    if bind.dialect.name == "postgresql":
-        lock_id = int.from_bytes(
-            hashlib.sha256(cache_key.encode("ascii")).digest()[:8],
-            "big",
-            signed=True,
-        )
-        session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": lock_id})
-        yield
-        return
-
-    from services.cache import key_lock
-
-    with key_lock("shared-analysis-result:" + cache_key):
+    with shared_analysis_lock(session, "market-analysis:" + cache_key):
         yield
 
 
@@ -78,6 +66,7 @@ def get_or_compute_analysis_result(
             lookup_started = time.perf_counter()
             row = session.get(SharedAnalysisCacheEntry, key)
             lookup_ms = (time.perf_counter() - lookup_started) * 1000
+            payload_bytes = len(row.payload_json.encode("utf-8")) if row is not None else 0
             now = datetime.now(timezone.utc)
             if row is not None:
                 expires_at = row.expires_at
@@ -97,13 +86,16 @@ def get_or_compute_analysis_result(
                             record_shared_cache_access(
                                 "multi_timeframe", outcome="hit",
                                 lock_wait_ms=lock_wait_ms, lookup_ms=lookup_ms,
-                                payload_bytes=len(row.payload_json.encode("utf-8")),
+                                payload_bytes=payload_bytes,
                             )
                             metrics_recorded = True
                             return payload, True
                     except (TypeError, ValueError, json.JSONDecodeError):
                         pass
 
+            # End the cache lookup transaction before exchange I/O or analysis.
+            # The durable lease continues to serialize this key across processes.
+            session.commit()
             compute_started = time.perf_counter()
             payload = compute()
             compute_ms = (time.perf_counter() - compute_started) * 1000

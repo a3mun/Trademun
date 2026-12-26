@@ -309,7 +309,7 @@ def test_shared_analysis_compute_runs_without_an_open_db_transaction():
 
 
 def test_postgres_shared_lock_lease_retries_and_releases(monkeypatch):
-    from services import trading_bot_shared_analysis_cache as cache_mod
+    from services import shared_analysis_lock as lock_mod
 
     class _Dialect:
         name = "postgresql"
@@ -329,21 +329,21 @@ def test_postgres_shared_lock_lease_retries_and_releases(monkeypatch):
     def release(_session, cache_key, token):
         released.append((cache_key, token))
 
-    monkeypatch.setattr(cache_mod, "_try_acquire_postgres_lease", acquire)
-    monkeypatch.setattr(cache_mod, "_release_postgres_lease", release)
-    monkeypatch.setattr(cache_mod.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(lock_mod, "_try_acquire_postgres_lease", acquire)
+    monkeypatch.setattr(lock_mod, "_release_postgres_lease", release)
+    monkeypatch.setattr(lock_mod.time, "sleep", lambda _seconds: None)
 
-    with cache_mod._shared_lock(_FakeSession(), "cache-key"):
+    with lock_mod.shared_analysis_lock(_FakeSession(), "cache-key"):
         assert len(attempts) == 2
 
     assert len(released) == 1
     assert released[0] == attempts[-1]
-    assert cache_mod._SHARED_LOCK_LEASE_SECONDS == 600
+    assert lock_mod._SHARED_LOCK_LEASE_SECONDS == 600
 
 
 def test_postgres_shared_lock_lease_timeout(monkeypatch):
     import pytest
-    from services import trading_bot_shared_analysis_cache as cache_mod
+    from services import shared_analysis_lock as lock_mod
 
     class _Dialect:
         name = "postgresql"
@@ -355,13 +355,13 @@ def test_postgres_shared_lock_lease_timeout(monkeypatch):
         def get_bind(self):
             return _Bind()
 
-    monkeypatch.setattr(cache_mod, "_try_acquire_postgres_lease", lambda *_args: False)
-    monkeypatch.setattr(cache_mod.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(lock_mod, "_try_acquire_postgres_lease", lambda *_args: False)
+    monkeypatch.setattr(lock_mod.time, "sleep", lambda _seconds: None)
     ticks = iter([0.0, 16.0])
-    monkeypatch.setattr(cache_mod.time, "monotonic", lambda: next(ticks))
+    monkeypatch.setattr(lock_mod.time, "monotonic", lambda: next(ticks))
 
     with pytest.raises(TimeoutError, match="shared_analysis_lock_timeout"):
-        with cache_mod._shared_lock(_FakeSession(), "cache-key"):
+        with lock_mod.shared_analysis_lock(_FakeSession(), "cache-key"):
             pass
 
 

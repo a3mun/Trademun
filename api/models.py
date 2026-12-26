@@ -423,15 +423,15 @@ class TradingBotPaperEvent(SQLModel, table=True):
 
 
 
-class TradingBotSharedAnalysisLock(SQLModel, table=True):
-    """Short-lived lease for cross-process shared analysis; never holds a DB transaction during compute."""
-    __tablename__ = "trading_bot_shared_analysis_locks"
+class SharedAnalysisLeaseLock(SQLModel, table=True):
+    """Cross-process single-flight lease; computation never runs in a DB transaction."""
+    __tablename__ = "shared_analysis_lease_locks"
     __table_args__ = (
-        UniqueConstraint("cache_key", name="uq_bot_shared_analysis_lock_key"),
+        UniqueConstraint("cache_key", name="uq_shared_analysis_lease_key"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    cache_key: str = Field(max_length=64, index=True)
+    cache_key: str = Field(max_length=64)
     lock_token: str = Field(max_length=64)
     expires_at: datetime = Field(sa_type=DateTime(timezone=True), index=True)
     updated_at: datetime = Field(default_factory=_utcnow, sa_type=DateTime(timezone=True))
