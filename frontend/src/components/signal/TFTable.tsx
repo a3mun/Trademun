@@ -78,7 +78,10 @@ export function TFTable() {
     setTimeframe, getTfData, tfDataCache,
   } = useAppStore();
 
-  const visibleTimeframes = STRATEGY_TIMEFRAMES[strategy as keyof typeof STRATEGY_TIMEFRAMES] ?? STRATEGY_TIMEFRAMES.swing;
+  const strategyTimeframes = STRATEGY_TIMEFRAMES[strategy as keyof typeof STRATEGY_TIMEFRAMES] ?? STRATEGY_TIMEFRAMES.swing;
+  const visibleTimeframes = source === "wallex"
+    ? strategyTimeframes.filter((tf) => tf === "۱ ساعت" || tf === "روزانه")
+    : strategyTimeframes;
 
   const data = useMemo(() => {
     const cachedData: Record<string, AnalyzeResponse> = {};
@@ -133,7 +136,13 @@ export function TFTable() {
           </TableHeader>
 
           <TableBody>
-            {visibleTimeframes.map((tf) => {
+            {visibleTimeframes.length === 0 ? (
+              <TableRow className={ROW_HEIGHT}>
+                <TableCell colSpan={4} className="py-4 text-center text-[10px] text-amber-200">
+                  تایم‌فریم‌های والکس با استراتژی اسکالپ هم‌پوشانی ندارند؛ برای تحلیل معتبر، استراتژی پوزیشن یا سوئینگ را انتخاب کنید.
+                </TableCell>
+              </TableRow>
+            ) : visibleTimeframes.map((tf) => {
               const row = data[tf];
               const isActive = tf === timeframe;
               if (isTabdealSource) {
