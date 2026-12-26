@@ -14,7 +14,7 @@ from services.trading_bot_shared_analysis_cache import (
 )
 
 
-def test_postgres_advisory_lock_coalesces_concurrent_users_across_connections():
+def test_postgres_lease_lock_coalesces_users_without_holding_compute_transactions():
     database_url = os.getenv("TRADING_BOT_SHARED_CACHE_TEST_DATABASE_URL")
     if not database_url:
         pytest.skip("PostgreSQL shared-cache integration URL is not configured")
@@ -62,12 +62,16 @@ def test_postgres_advisory_lock_coalesces_concurrent_users_across_connections():
 
         def request(identity):
             with Session(engine) as db:
+                def compute_without_transaction():
+                    assert not db.in_transaction()
+                    return compute()
+
                 return get_or_compute_shared_analysis(
                     db,
                     user_id=identity[0],
                     session_id=identity[1],
                     cache_key=key,
-                    compute=compute,
+                    compute=compute_without_transaction,
                     ttl_seconds=60,
                 )
 
