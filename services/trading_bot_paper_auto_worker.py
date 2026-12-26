@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from sqlmodel import Session, select
+from sqlalchemy.exc import IntegrityError
 
 from api.config import settings
 from api.models import TradingBotPaperEvent, TradingBotPaperPosition, TradingBotPaperSession, User
@@ -214,7 +215,10 @@ def process_paper_auto_entries(
                     }, separators=(",", ":"), sort_keys=True),
                     created_at=current,
                 ))
-                db.commit()
+                try:
+                    db.commit()
+                except IntegrityError:
+                    db.rollback()
                 stats["blocked"] += 1
                 row.updated_at = current
                 db.add(row)
@@ -599,7 +603,7 @@ def process_paper_auto_entries(
 
             # Refresh first: entry processing may have committed a daily
             # baseline. Preserve it while updating the round-robin watermark.
-            db.refresh(row)
+            row = db.exec(select(TradingBotPaperSession).where(TradingBotPaperSession.id == row.id).with_for_update()).first() or row
             latest_config = json.loads(row.config_json or "{}")
             if isinstance(latest_config, dict):
                 latest_config["paper_auto_entry_last_scan_at"] = current.isoformat()
@@ -644,8 +648,15 @@ def process_paper_auto_entries(
                     }, separators=(",", ":"), sort_keys=True),
                     created_at=current,
                 ))
-            db.commit()
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
         except Exception as exc:
+            try:
+                db.rollback()
+            except Exception:
+                pass
             stats["errors"] += 1
             logger.error(
                 "[PaperAutoEntry] failed session=%s error=%s",
