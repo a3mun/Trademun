@@ -269,52 +269,104 @@ def test_simultaneous_users_share_one_inflight_analysis(tmp_path):
     engine.dispose()
 
 
-def test_shared_lock_timeout_and_transient_error_ttl(monkeypatch):
+
+def test_shared_analysis_compute_runs_without_an_open_db_transaction():
+    engine = make_db()
+    with Session(engine) as db:
+        user = User(phone="09120000991")
+        db.add(user)
+        db.commit()
+        paper = TradingBotPaperSession(
+            user_id=user.id, initial_equity="100", current_equity="100"
+        )
+        db.add(paper)
+        db.commit()
+        key = shared_analysis_cache_key(
+            provider="nobitex",
+            market_type="futures",
+            symbols=["BTCUSDT"],
+            timeframes=["۱ ساعت"],
+            risk_profile="aggressive",
+            strategy="swing",
+        )
+
+        def compute():
+            assert not db.in_transaction()
+            return {"candidates": []}
+
+        payload, cached = get_or_compute_shared_analysis(
+            db,
+            user_id=user.id,
+            session_id=paper.id,
+            cache_key=key,
+            compute=compute,
+        )
+
+        assert cached is False
+        assert payload == {"candidates": []}
+        assert not db.in_transaction()
+    engine.dispose()
+
+
+def test_postgres_shared_lock_lease_retries_and_releases(monkeypatch):
+    from services import trading_bot_shared_analysis_cache as cache_mod
+
+    class _Dialect:
+        name = "postgresql"
+
+    class _Bind:
+        dialect = _Dialect()
+
+    class _FakeSession:
+        def get_bind(self):
+            return _Bind()
+
+    attempts = []
+    released = []
+    def acquire(_session, cache_key, token, now):
+        attempts.append((cache_key, token))
+        return len(attempts) == 2
+    def release(_session, cache_key, token):
+        released.append((cache_key, token))
+
+    monkeypatch.setattr(cache_mod, "_try_acquire_postgres_lease", acquire)
+    monkeypatch.setattr(cache_mod, "_release_postgres_lease", release)
+    monkeypatch.setattr(cache_mod.time, "sleep", lambda _seconds: None)
+
+    with cache_mod._shared_lock(_FakeSession(), "cache-key"):
+        assert len(attempts) == 2
+
+    assert len(released) == 1
+    assert released[0] == attempts[-1]
+    assert cache_mod._SHARED_LOCK_LEASE_SECONDS == 600
+
+
+def test_postgres_shared_lock_lease_timeout(monkeypatch):
     import pytest
+    from services import trading_bot_shared_analysis_cache as cache_mod
+
+    class _Dialect:
+        name = "postgresql"
+
+    class _Bind:
+        dialect = _Dialect()
+
+    class _FakeSession:
+        def get_bind(self):
+            return _Bind()
+
+    monkeypatch.setattr(cache_mod, "_try_acquire_postgres_lease", lambda *_args: False)
+    monkeypatch.setattr(cache_mod.time, "sleep", lambda _seconds: None)
+    ticks = iter([0.0, 16.0])
+    monkeypatch.setattr(cache_mod.time, "monotonic", lambda: next(ticks))
+
+    with pytest.raises(TimeoutError, match="shared_analysis_lock_timeout"):
+        with cache_mod._shared_lock(_FakeSession(), "cache-key"):
+            pass
+
+
+def test_transient_error_cache_ttl_remains_bounded():
     from services import trading_bot_shared_analysis_cache as cache_mod
 
     assert cache_mod._TRANSIENT_ERROR_CACHE_TTL_SECONDS == 5
     assert cache_mod._SHARED_LOCK_WAIT_TIMEOUT_SECONDS == 15.0
-
-    class _FakeDialect:
-        name = "postgresql"
-
-    class _FakeBind:
-        dialect = _FakeDialect()
-
-    class _FakeResult:
-        def scalar(self):
-            return False
-
-        def scalar_one(self):
-            return False
-
-        def fetchone(self):
-            return (False,)
-
-    class _FakePgSession:
-        def __init__(self):
-            self.rollback_calls = 0
-
-        def get_bind(self):
-            return _FakeBind()
-
-        def exec(self, *_args, **_kwargs):
-            return _FakeResult()
-
-        def execute(self, *_args, **_kwargs):
-            return _FakeResult()
-
-        def rollback(self):
-            self.rollback_calls += 1
-
-    ticks = iter([0.0, 1.0, 16.0])
-    monkeypatch.setattr(cache_mod.time, "monotonic", lambda: next(ticks))
-    monkeypatch.setattr(cache_mod.time, "sleep", lambda _s: None)
-
-    fake_db = _FakePgSession()
-    with pytest.raises(TimeoutError, match="shared_analysis_lock_timeout"):
-        with cache_mod._shared_lock(fake_db, "cache-key"):
-            pass
-
-    assert fake_db.rollback_calls >= 1

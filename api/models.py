@@ -423,6 +423,20 @@ class TradingBotPaperEvent(SQLModel, table=True):
 
 
 
+class TradingBotSharedAnalysisLock(SQLModel, table=True):
+    """Short-lived lease for cross-process shared analysis; never holds a DB transaction during compute."""
+    __tablename__ = "trading_bot_shared_analysis_locks"
+    __table_args__ = (
+        UniqueConstraint("cache_key", name="uq_bot_shared_analysis_lock_key"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    cache_key: str = Field(max_length=64, index=True)
+    lock_token: str = Field(max_length=64)
+    expires_at: datetime = Field(index=True)
+    updated_at: datetime = Field(default_factory=_utcnow)
+
+
 class TradingBotPaperCostEvent(SQLModel, table=True):
     """Append-only evidence/verified-charge ledger; never mutates paper PnL by itself."""
     __tablename__ = "trading_bot_paper_cost_events"

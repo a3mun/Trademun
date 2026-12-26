@@ -9,15 +9,17 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import secrets
 import time
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterator
 
-from sqlalchemy import text
+from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlmodel import Session, select
 
-from api.models import TradingBotPaperEvent
+from api.models import TradingBotPaperEvent, TradingBotSharedAnalysisLock
 
 logger = logging.getLogger(__name__)
 
@@ -51,38 +53,87 @@ def shared_analysis_cache_key(
     return hashlib.sha256(encoded).hexdigest()
 
 
+_SHARED_LOCK_LEASE_SECONDS = 600
+
+
+def _try_acquire_postgres_lease(
+    session: Session, cache_key: str, token: str, now: datetime
+) -> bool:
+    """Atomically acquire/renew an expired lease, then return the DB connection."""
+    expires_at = now + timedelta(seconds=_SHARED_LOCK_LEASE_SECONDS)
+    statement = (
+        pg_insert(TradingBotSharedAnalysisLock)
+        .values(
+            cache_key=cache_key,
+            lock_token=token,
+            expires_at=expires_at,
+            updated_at=now,
+        )
+        .on_conflict_do_update(
+            index_elements=[TradingBotSharedAnalysisLock.cache_key],
+            set_={
+                "lock_token": token,
+                "expires_at": expires_at,
+                "updated_at": now,
+            },
+            where=TradingBotSharedAnalysisLock.expires_at <= now,
+        )
+        .returning(TradingBotSharedAnalysisLock.id)
+    )
+    try:
+        acquired = session.execute(statement).scalar_one_or_none() is not None
+        # The lease is durable; the transaction/connection is not needed while
+        # market-data requests and CPU analysis are running.
+        session.commit()
+        return acquired
+    except BaseException:
+        session.rollback()
+        raise
+
+
+def _release_postgres_lease(session: Session, cache_key: str, token: str) -> None:
+    """Release only the lease owned by this caller."""
+    now = datetime.now(timezone.utc)
+    try:
+        session.execute(
+            update(TradingBotSharedAnalysisLock)
+            .where(
+                TradingBotSharedAnalysisLock.cache_key == cache_key,
+                TradingBotSharedAnalysisLock.lock_token == token,
+            )
+            .values(lock_token="", expires_at=now, updated_at=now)
+        )
+        session.commit()
+    except Exception:
+        session.rollback()
+        logger.warning("shared_analysis_lock_release_failed cache_key=%s", cache_key)
+
+
 @contextmanager
 def _shared_lock(session: Session, cache_key: str) -> Iterator[None]:
-    """PostgreSQL advisory transaction lock; thread lock is SQLite test fallback."""
+    """Cross-process lease on PostgreSQL; thread lock fallback for SQLite tests."""
     bind = session.get_bind()
     if bind.dialect.name == "postgresql":
-        lock_id = int.from_bytes(hashlib.sha256(cache_key.encode("ascii")).digest()[:8], "big", signed=True)
-        # Do not block inside pg_advisory_xact_lock: every blocked request would
-        # keep a SQLAlchemy connection checked out for the full compute duration.
-        # A failed try is rolled back before polling again, returning that
-        # connection to the pool. The winning transaction retains the lock until
-        # the cache read/write commits or rolls back.
+        token = secrets.token_hex(16)
         deadline = time.monotonic() + _SHARED_LOCK_WAIT_TIMEOUT_SECONDS
         while True:
-            acquired = bool(
-                session.execute(
-                    text("SELECT pg_try_advisory_xact_lock(:lock_id)"),
-                    {"lock_id": lock_id},
-                ).scalar_one()
-            )
-            if acquired:
-                yield
-                return
-            session.rollback()
+            if _try_acquire_postgres_lease(
+                session, cache_key, token, datetime.now(timezone.utc)
+            ):
+                break
             if time.monotonic() >= deadline:
                 raise TimeoutError("shared_analysis_lock_timeout")
             time.sleep(0.05)
+        try:
+            yield
+        finally:
+            _release_postgres_lease(session, cache_key, token)
+        return
 
     from services.cache import key_lock
 
     with key_lock("shared-analysis:" + cache_key):
         yield
-
 
 def get_or_compute_shared_analysis(
     session: Session,
@@ -112,6 +163,7 @@ def get_or_compute_shared_analysis(
                 ).order_by(TradingBotPaperEvent.id.desc()).limit(1)
             ).first()
             lookup_ms = (time.perf_counter() - lookup_started) * 1000
+            payload_bytes = len((row.payload_json or "").encode("utf-8")) if row is not None else 0
             now = datetime.now(timezone.utc)
             if row is not None:
                 try:
@@ -141,13 +193,16 @@ def get_or_compute_shared_analysis(
                         record_shared_cache_access(
                             "bot_opportunity", outcome="hit",
                             lock_wait_ms=lock_wait_ms, lookup_ms=lookup_ms,
-                            payload_bytes=len((row.payload_json or "").encode("utf-8")),
+                            payload_bytes=payload_bytes,
                         )
                         metrics_recorded = True
                         return payload, True
                 except (TypeError, ValueError, json.JSONDecodeError):
                     pass
 
+            # End the cache lookup transaction before invoking market-data or
+            # CPU-heavy analysis. The lease row keeps single-flight ownership.
+            session.commit()
             compute_started = time.perf_counter()
             payload = compute()
             compute_ms = (time.perf_counter() - compute_started) * 1000
