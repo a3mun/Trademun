@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from services.trading_bot_paper_costs import MAX_PAPER_FEE_RATE, MAX_PAPER_SLIPPAGE_RATE
 
 ZERO = Decimal("0")
 ONE = Decimal("1")
@@ -190,7 +191,7 @@ def calculate_paper_position_size(
     fee = _decimal(fee_rate, "fee_rate")
     entry_slippage = _decimal(entry_slippage_rate, "entry_slippage_rate")
     exit_slippage = _decimal(exit_slippage_rate, "exit_slippage_rate")
-    if fee < ZERO or fee >= ONE or entry_slippage < ZERO or entry_slippage >= ONE or exit_slippage < ZERO or exit_slippage >= ONE:
+    if fee < ZERO or fee > MAX_PAPER_FEE_RATE or entry_slippage < ZERO or entry_slippage > MAX_PAPER_SLIPPAGE_RATE or exit_slippage < ZERO or exit_slippage > MAX_PAPER_SLIPPAGE_RATE:
         raise PaperRiskError("invalid_execution_cost_assumptions")
 
     # Model adverse fills on both sides. The quantity is based on the signal
@@ -237,7 +238,7 @@ def calculate_paper_position_size(
         "estimated_price_loss_usdt": format(estimated_price_loss, "f"),
         "estimated_entry_fee_usdt": format(estimated_entry_fee, "f"),
         "estimated_exit_fee_usdt": format(estimated_exit_fee, "f"),
-        "estimated_total_cost_usdt": format(estimated_total_cost, "f"),
+        "estimated_total_cost_usdt": format(estimated_total_cost, "f"), "estimated_entry_slippage_usdt": format(quantity * abs(entry_fill - entry), "f"), "estimated_exit_slippage_usdt": format(quantity * abs(stop - stop_fill), "f"),
         "estimated_stop_loss_margin_pct": format(
             estimated_stop_loss / margin_required * Decimal("100") if margin_required > ZERO else ZERO, "f"
         ),
