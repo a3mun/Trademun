@@ -306,6 +306,7 @@ export function SymbolSelector() {
   };
 
   const handleTabChange = (tab: TabType) => {
+    if (tab === activeTab) return;
     allSymbolsRequestRef.current += 1;
     setAllLoading(false);
     setAllLoaded(false);
