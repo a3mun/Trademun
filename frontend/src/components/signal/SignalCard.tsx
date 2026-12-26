@@ -145,7 +145,6 @@ export function SignalCard() {
   const capability = useAnalysisCapability(source);
   const sourceLabel = SOURCE_BY_KEY[source]?.label;
   const isTabdealSource = source === "tabdeal" || sourceLabel === "تبدیل";
-  const isWallexSource = source === "wallex" || sourceLabel === "والکس";
   const { quote, orderbook, status: wsStatus } = useWebSocket();
 
   const tfDataCache = useAppStore((s) => s.tfDataCache);
