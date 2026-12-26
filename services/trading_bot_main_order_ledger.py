@@ -121,7 +121,11 @@ def create_pending_main_order(
         .with_for_update()
     ).first()
     if existing is not None:
-        if existing.request_json != payload_json or existing.state != PENDING:
+        if (
+            existing.request_json != payload_json
+            or existing.client_reference != client_reference
+            or existing.state != PENDING
+        ):
             raise MainOrderLedgerError("idempotency_conflict")
         return existing, False
 
@@ -222,7 +226,13 @@ def mark_main_order_submitted(
         target=SUBMITTED, event_type="entry_order_submitted", now=now,
     )
     order.entry_order_id = entry_order_id
-    order.response_json = _json_object(response_payload, "invalid_exchange_response")
+    if not isinstance(response_payload, dict):
+        raise MainOrderLedgerError("invalid_exchange_response")
+    response_status = str(response_payload.get("status") or "ok")[:24]
+    order.response_json = _json_object(
+        {"status": response_status, "order_id": entry_order_id},
+        "invalid_exchange_response",
+    )
     session.flush()
     return order
 
@@ -243,7 +253,8 @@ def _transition(
     if order.state not in expected:
         raise MainOrderLedgerError("main_order_invalid_transition")
     order.state = target
-    order.last_error_code = str(error_code or "")[:96] or None
+    safe_error_code = str(error_code or "")
+    order.last_error_code = safe_error_code[:96] if re.fullmatch(r"[A-Za-z0-9_.-]{1,96}", safe_error_code) else "exchange_error"
     order.updated_at = current
     _append_event(
         session, order=order, event_type=event_type,
