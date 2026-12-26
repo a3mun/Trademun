@@ -37,7 +37,7 @@ interface TfCacheEntry {
 // TTL=۱۲۰s باعث می‌شد بین دو آپدیت، getTfData=null بشه و کارت پرش کنه.
 // ⚠️ فقط روی data (تحلیل) اثر داره، نه روی livePrice.
 const TF_CACHE_TTL_MS = 300_000;
-const MAX_TF_CACHE_ENTRIES = 48;
+const MAX_TF_CACHE_ENTRIES = 96;
 
 // BTC-USD بین بازار کریپتو و جهانی مشترک است؛ منبع انتخاب‌شده باید تعیین‌کننده باشد.
 // نمادهای اختصاصی جهانی در این مجموعه هستند تا BTC در حالت نوبیتکس اشتباه route نشود.
@@ -53,9 +53,10 @@ function buildCacheKey(
   tf: string,
   marketType: string,
   riskProfile: string,
-  strategy: string
+  strategy: string,
+  priorityTimeframe: string
 ): string {
-  return `${ticker}|${source}|${tf}|${marketType}|${riskProfile}|${strategy}`;
+  return `${ticker}|${source}|${tf}|${marketType}|${riskProfile}|${strategy}|priority=${priorityTimeframe}`;
 }
 
 interface AppState {
@@ -129,7 +130,8 @@ export const useAppStore = create<AppState>()(
           tf,
           state.marketType,
           state.riskProfile,
-          state.strategy
+          state.strategy,
+          state.timeframe
         );
         if (explicitKey !== undefined && explicitKey !== currentKey) return;
         const key = explicitKey ?? currentKey;
@@ -154,7 +156,8 @@ export const useAppStore = create<AppState>()(
           tf,
           state.marketType,
           state.riskProfile,
-          state.strategy
+          state.strategy,
+          state.timeframe
         );
         const entry = state.tfDataCache[expectedKey];
         if (!entry || entry.key !== expectedKey) return null;
