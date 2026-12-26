@@ -781,6 +781,7 @@ def test_load_user_paper_position_rejects_non_finite_take_profit(paper_db):
         entry_fill=entry_fill,
         update=update,
         event_key="nan-take-profit-seed",
+        candle_timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
     )
     row = paper_db.get(TradingBotPaperPosition, created["position_id"])
     state = json.loads(row.state_json)
