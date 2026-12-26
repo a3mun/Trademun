@@ -807,7 +807,15 @@ async def list_users(
 
     result = []
     now = datetime.now(timezone.utc)
+    tehran_today = now.astimezone(ZoneInfo("Asia/Tehran")).date()
     for u in users:
+        last_seen = u.last_seen_at
+        if last_seen is not None and last_seen.tzinfo is None:
+            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        online_today = (
+            last_seen is not None
+            and last_seen.astimezone(ZoneInfo("Asia/Tehran")).date() == tehran_today
+        )
         user_subscriptions = subscriptions_by_user.get(u.id, [])
         bot_active = any(
             row.plan == BOT_ADDON_PLAN_ID
@@ -831,6 +839,8 @@ async def list_users(
                 "is_admin": u.is_admin,
                 "created_at": u.created_at.isoformat() if u.created_at else None,
                 "last_login": u.last_login.isoformat() if u.last_login else None,
+                "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
+                "online_today": online_today,
                 "last_ip": u.last_ip or "نامشخص",
                 "last_user_agent": u.last_user_agent or "نامشخص",
                 "plan": (
@@ -941,6 +951,7 @@ async def get_user_details(
             "full_name": user.full_name,
             "created_at": user.created_at.isoformat(),
             "last_login": user.last_login.isoformat() if user.last_login else None,
+            "last_seen_at": user.last_seen_at.isoformat() if user.last_seen_at else None,
             "last_ip": user.last_ip,
             "last_user_agent": user.last_user_agent,
             "is_active": user.is_active,
