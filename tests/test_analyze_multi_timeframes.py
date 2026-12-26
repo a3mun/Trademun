@@ -5,7 +5,7 @@ from core.contracts import TF_NAMES
 import services.analyzer_service as analyzer_service
 
 
-def test_multi_timeframe_analysis_keeps_all_engine_timeframes_for_every_strategy(monkeypatch):
+def test_multi_timeframe_analysis_uses_strategy_timeframes_and_bounded_workers(monkeypatch):
     active = 0
     max_active = 0
     guard = threading.Lock()
@@ -24,14 +24,20 @@ def test_multi_timeframe_analysis_keeps_all_engine_timeframes_for_every_strategy
 
     monkeypatch.setattr(analyzer_service, "analyze", fake_analyze)
 
-    result = analyzer_service._compute_multi_tf(
-        ticker="BTCUSDT",
-        source="nobitex",
-        tf_list=None,
-        market_type="futures",
-        risk_profile="aggressive",
-        strategy="scalp",
-    )
+    expected_by_strategy = {
+        "scalp": ["۱ دقیقه", "۵ دقیقه"],
+        "swing": list(TF_NAMES),
+        "position": ["۳۰ دقیقه", "۱ ساعت", "روزانه"],
+    }
+    for strategy, expected in expected_by_strategy.items():
+        result = analyzer_service._compute_multi_tf(
+            ticker="BTCUSDT",
+            source="nobitex",
+            tf_list=None,
+            market_type="futures",
+            risk_profile="aggressive",
+            strategy=strategy,
+        )
+        assert list(result) == expected
 
-    assert list(result) == list(TF_NAMES)
     assert max_active <= 2
