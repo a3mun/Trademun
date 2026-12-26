@@ -3549,16 +3549,16 @@ export function TradingBotPanel() {
                           <td className="whitespace-nowrap px-3 py-3 text-slate-400">نوبیتکس · خارجی</td><td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.id}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono font-bold" dir="ltr">{item.srcCurrency}/{item.dstCurrency}</td>
                           <td className="whitespace-nowrap px-3 py-3">{["short", "sell"].includes(String(item.side).toLowerCase()) ? "فروش" : "خرید"}</td>
-                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.collateral ?? "—"} {String(item.dstCurrency || "").toUpperCase()}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{displayCurrencyAmount(item.collateral, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.leverage ?? "—"}x</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.liquidationPrice ?? "—"}</td>
                                                     <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.entryPrice ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.markPrice ?? "—"}</td>
-                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "—" : `${formatExternalPnlAmount(externalPositionPnlAmount(item)!)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "—" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</td>
+                          <td className={`whitespace-nowrap px-3 py-3 font-mono font-bold ${externalPositionPnlPercent(item) === null ? "text-slate-400" : externalPositionPnlPercent(item)! >= 0 ? "text-emerald-300" : "text-rose-300"}`} dir="ltr">{externalPositionPnlAmount(item) === null ? "—" : `${formatExternalPnlAmount(externalPositionPnlAmount(item)!, item.dstCurrency)} ${String(item.dstCurrency || "").toUpperCase()}`} · {externalPositionPnlPercent(item) === null ? "—" : `${externalPositionPnlPercent(item)! >= 0 ? "+" : ""}${externalPositionPnlPercent(item)!.toFixed(2)}%`}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.marginRatio ?? "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.openedAt ? new Date(item.openedAt).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
                           <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.expirationDate ? new Date(item.expirationDate).toLocaleString("fa-IR-u-nu-latn") : "—"}</td>
-                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{item.extensionFee ?? "—"} {String(item.dstCurrency || "").toUpperCase()}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono" dir="ltr">{displayCurrencyAmount(item.extensionFee, item.dstCurrency)} {String(item.dstCurrency || "").toUpperCase()}</td>
                         </tr>
                       ))}
                     </tbody>
