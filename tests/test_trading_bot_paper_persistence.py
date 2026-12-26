@@ -785,7 +785,7 @@ def test_load_user_paper_position_rejects_non_finite_take_profit(paper_db):
     )
     row = paper_db.get(TradingBotPaperPosition, created["position_id"])
     state = json.loads(row.state_json)
-    state["take_profits"][0]["price"] = "NaN"
+    state["take_profits"][0][0] = "NaN"
     row.state_json = json.dumps(state)
     paper_db.add(row)
     paper_db.commit()
