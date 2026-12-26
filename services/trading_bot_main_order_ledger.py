@@ -316,18 +316,20 @@ def mark_main_order_submitted(
 ) -> TradingBotMainOrder:
     if isinstance(entry_order_id, bool) or not isinstance(entry_order_id, int) or entry_order_id <= 0:
         raise MainOrderLedgerError("invalid_exchange_order_id")
+    if not isinstance(response_payload, dict):
+        raise MainOrderLedgerError("invalid_exchange_response")
+    raw_status = str(response_payload.get("status") or "ok").strip().lower()
+    response_status = raw_status if raw_status in {"ok", "success", "failed"} else "unknown"
+    safe_response = _json_object(
+        {"status": response_status, "order_id": entry_order_id},
+        "invalid_exchange_response",
+    )
     order = _transition(
         session, order_id=order_id, user_id=user_id, expected={SUBMITTING},
         target=SUBMITTED, event_type="entry_order_submitted", now=now,
     )
     order.entry_order_id = entry_order_id
-    if not isinstance(response_payload, dict):
-        raise MainOrderLedgerError("invalid_exchange_response")
-    response_status = str(response_payload.get("status") or "ok")[:24]
-    order.response_json = _json_object(
-        {"status": response_status, "order_id": entry_order_id},
-        "invalid_exchange_response",
-    )
+    order.response_json = safe_response
     session.flush()
     return order
 
