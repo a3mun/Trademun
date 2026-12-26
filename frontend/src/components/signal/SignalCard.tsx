@@ -205,7 +205,7 @@ export function SignalCard() {
 
   // ═══ fetch تحلیل ═══
   useEffect(() => {
-    if (!canRequestAnalysis || getTfData(timeframe)) return;
+    if (!canRequestAnalysis || data || getTfData(timeframe)) return;
 
     let cancelled = false;
     // The shared multi-stream loop gets the first attempt; this is a delayed
@@ -253,7 +253,7 @@ export function SignalCard() {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [analysisRequestKey, canRequestAnalysis, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
+  }, [analysisRequestKey, canRequestAnalysis, data, ticker, source, timeframe, marketType, riskProfile, strategy, tickerName, getTfData, setTfData]);
 
   // Analysis refresh is owned by the shared useDataLoop stream.
   // SignalCard only performs a delayed one-time fallback if that stream has no data.
