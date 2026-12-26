@@ -134,7 +134,7 @@ class MainTradingSettingsRequest(BaseModel):
     direction: Literal["long", "short", "both"] = "both"
     analysis_risk_profile: Literal["conservative", "aggressive"] = "aggressive"
     move_stop_to_breakeven_after_tp1: bool = Field(default=True, strict=True)
-    manual_approval_required: Literal[True] = True
+    manual_approval_required: Literal[True] = True  # هر سفارش فقط با تأیید خود کاربر؛ نه مدیر
 
 
 class MainAccountPreflightRequest(BaseModel):
