@@ -384,16 +384,13 @@ def source_lacks_ohlcv(source: str) -> bool:
 
 def is_source_analysis_tf_supported(tf_name: str, source: str) -> bool:
     """
-    Product-level analysis availability for the timeframes exposed by Trademun.
-    Wallex candles are considered reliable for analysis only on 1h and 1d.
-    This is intentionally stricter than the exchange API's raw resolution list.
+    Product-level availability: request every engine timeframe from active
+    OHLCV sources and let fetch_ohlcv resolve exchange-specific gaps through
+    the configured fallback chain. Raw exchange capabilities remain enforced
+    separately by is_ohlcv_supported.
     """
     if source == "tabdeal":
         return False
-    if source == "wallex":
-        return tf_name in {"۱ ساعت", "روزانه"}
-    if source == "tsetmc":
-        return tf_name == "روزانه"
     return bool(tf_name and source in TIMEFRAME_SOURCES)
 
 
