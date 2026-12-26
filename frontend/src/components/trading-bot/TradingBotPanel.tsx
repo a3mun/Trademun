@@ -464,6 +464,16 @@ type MainRiskPreviewResult = {
   funds_reserved: false;
 };
 
+type MainOrderReviewResponse = {
+  order_id: number;
+  client_reference: string;
+  state: "review_required";
+  created: boolean;
+  confirmation_available: false;
+  execution_authorized: false;
+  live_order_submitted: false;
+};
+
 type MarketCalendarStatus = {
   observed_at: string;
   markets: Array<{ symbol: string; reference_market: string; is_closed: boolean; closure_reason: string | null }>;
@@ -997,6 +1007,10 @@ export function TradingBotPanel() {
   const [mainOpportunityLoading, setMainOpportunityLoading] = useState(false);
   const [mainPreflightResults, setMainPreflightResults] = useState<Record<string, MainRiskPreviewResult>>({});
   const [mainPreflightLoadingKey, setMainPreflightLoadingKey] = useState<string | null>(null);
+  const [mainOrderReviewDrafts, setMainOrderReviewDrafts] = useState<Record<string, MainOrderReviewResponse>>({});
+  const [mainOrderReviewSavingKey, setMainOrderReviewSavingKey] = useState<string | null>(null);
+  const mainOrderReviewRequests = useRef(new Set<string>());
+  const mainOrderReviewIdempotencyKeys = useRef(new Map<string, string>());
 
   const [paperPositions, setPaperPositions] = useState<PaperPositionRow[]>([]);
   const [paperExportLoading, setPaperExportLoading] = useState(false);
@@ -1261,6 +1275,53 @@ export function TradingBotPanel() {
       setError(networkAwareError(err, "محاسبه حجم و سود و زیان انجام نشد."));
     } finally {
       setMainPreflightLoadingKey(null);
+    }
+  };
+
+
+  const prepareMainOrderReview = async (item: MainOpportunityCandidate) => {
+    if (!token || !mainSettingsConfigured || !mainSettings) return;
+    const key = item.market_symbol + "-" + item.timeframe + "-" + item.direction;
+    const preview = mainPreflightResults[key];
+    if (!preview?.account_preflight?.account_preflight_passed || !preview.risk_preview?.entry_depth_checked) {
+      setError("ابتدا باید پیش‌بررسی حساب و عمق ورود با موفقیت انجام شود.");
+      return;
+    }
+    if (mainOrderReviewRequests.current.has(key)) return;
+    mainOrderReviewRequests.current.add(key);
+    setMainOrderReviewSavingKey(key);
+    setError("");
+    let idempotencyKey = mainOrderReviewIdempotencyKeys.current.get(key);
+    if (!idempotencyKey) {
+      idempotencyKey = window.crypto.randomUUID();
+      mainOrderReviewIdempotencyKeys.current.set(key, idempotencyKey);
+    }
+    try {
+      const response = await fetch(API_URL + "/trading-bot/main/orders/prepare", {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({
+          market_symbol: item.market_symbol,
+          timeframe: item.timeframe,
+          direction: item.direction,
+          leverage: Number(mainSettings.max_leverage),
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(payload.detail));
+      const saved = payload as MainOrderReviewResponse;
+      if (!Number.isInteger(saved.order_id) || saved.state !== "review_required" || saved.confirmation_available !== false || saved.execution_authorized !== false || saved.live_order_submitted !== false) {
+        throw new Error("پاسخ ثبت برگه بررسی معتبر نیست.");
+      }
+      setMainOrderReviewDrafts((current) => ({ ...current, [key]: saved }));
+      mainOrderReviewIdempotencyKeys.current.delete(key);
+      setNotice("برگه بررسی " + item.market_symbol + " با شناسه #" + saved.order_id + " ذخیره شد؛ هنوز هیچ سفارش یا تأییدی ثبت نشده است.");
+    } catch (err) {
+      setError(networkAwareError(err, "ذخیره برگه بررسی سفارش انجام نشد."));
+    } finally {
+      mainOrderReviewRequests.current.delete(key);
+      setMainOrderReviewSavingKey(null);
     }
   };
 
@@ -3646,7 +3707,23 @@ export function TradingBotPanel() {
                       </div>
                       {result.risk_preview.depth_limited && <p className="mt-2 text-[9px] text-amber-200">حجم معامله به مقدار قابل‌مشاهده در دفتر سفارش محدود شده است.</p>}
                       {result.risk_preview.entry_slippage_exceeds_setting && <p className="mt-1 text-[9px] text-amber-200">لغزش مشاهده‌شده از فرض تنظیمات بیشتر بود؛ حجم بر اساس لغزش واقعی‌تر دوباره محدود شده است.</p>}
-                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate == null ? "نامشخص" : `${(Number(result.market_daily_position_fee_rate) * 100).toFixed(4)}% در روز`}؛ این هزینه و funding از سود خالص اهداف کسر نشده‌اند، چون مدت نگهداری مشخص نیست. دفتر سفارش خروج در حدضرر، دقت حجم صرافی و زیان تحقق‌یافته روزانه نیز هنوز کنترل نشده‌اند؛ این برآورد مجوز سفارش نیست.</p>
+                      <p className="mt-2 text-[9px] text-slate-500">زمان محاسبه: {result.preview_at ? new Date(result.preview_at).toLocaleTimeString("fa-IR-u-nu-latn") : "—"} · کارمزد تمدید روزانه بازار: {result.market_daily_position_fee_rate == null ? "نامشخص" : \`\${(Number(result.market_daily_position_fee_rate) * 100).toFixed(4)}% در روز\`}؛ این هزینه و funding از سود خالص اهداف کسر نشده‌اند، چون مدت نگهداری مشخص نیست. دفتر سفارش خروج در حدضرر، دقت حجم صرافی و زیان تحقق‌یافته روزانه نیز هنوز کنترل نشده‌اند؛ این برآورد مجوز سفارش نیست.</p>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[9px] text-slate-500">ذخیره فقط یک برگه بررسی غیرقابل‌اجراست؛ تأیید سفارش و ارسال واقعی در دسترس نیست.</p>
+                        <Button
+                          type="button"
+                          onClick={() => void prepareMainOrderReview(item)}
+                          disabled={!result.account_preflight.account_preflight_passed || !result.risk_preview.entry_depth_checked || mainOrderReviewSavingKey !== null}
+                          className="h-8 bg-[#d6ad60] px-3 text-[10px] font-bold text-[#101827] hover:bg-[#e2c17e] disabled:opacity-40"
+                        >
+                          {mainOrderReviewSavingKey === (item.market_symbol + "-" + item.timeframe + "-" + item.direction) ? "در حال ذخیره…" : "ذخیره برگه بررسی"}
+                        </Button>
+                      </div>
+                      {mainOrderReviewDrafts[item.market_symbol + "-" + item.timeframe + "-" + item.direction] && (
+                        <p className="mt-2 text-[9px] text-emerald-200">
+                          برگه بررسی #{mainOrderReviewDrafts[item.market_symbol + "-" + item.timeframe + "-" + item.direction].order_id} ذخیره شده است؛ وضعیت: فقط بررسی، بدون تأیید و بدون سفارش.
+                        </p>
+                      )}
                     </div>;
                   })() : null}
                 </div>)}
