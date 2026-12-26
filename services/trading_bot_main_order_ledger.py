@@ -300,6 +300,84 @@ def claim_main_order_submission(
     return order
 
 
+
+def record_main_order_reconciliation(
+    session: Session,
+    *,
+    order_id: int,
+    user_id: int,
+    reconciliation: dict[str, Any],
+    now: datetime | None = None,
+) -> TradingBotMainOrder:
+    """Persist a read-only exchange reconciliation result; never places protection orders."""
+    if not isinstance(reconciliation, dict):
+        raise MainOrderLedgerError("invalid_reconciliation_result")
+    state = str(reconciliation.get("state") or "")
+    allowed_states = {
+        "awaiting_fill",
+        "order_status_unresolved",
+        "order_timestamp_mismatch",
+        "position_not_found",
+        "position_not_yet_visible",
+        "position_match_ambiguous",
+        "position_open_unprotected",
+        "position_closed_before_protection",
+        "position_status_unresolved",
+    }
+    if state not in allowed_states:
+        raise MainOrderLedgerError("invalid_reconciliation_state")
+    current = _now(now)
+    order = session.exec(
+        select(TradingBotMainOrder)
+        .where(TradingBotMainOrder.id == order_id, TradingBotMainOrder.user_id == user_id)
+        .with_for_update()
+    ).first()
+    if order is None:
+        raise MainOrderLedgerError("main_order_not_found")
+    if order.state not in {SUBMITTED, "position_open_unprotected", "position_closed_before_protection", "reconciliation_required"}:
+        raise MainOrderLedgerError("main_order_not_reconcilable")
+
+    position_id = reconciliation.get("position_id")
+    if state in {"position_open_unprotected", "position_closed_before_protection", "position_status_unresolved"}:
+        if isinstance(position_id, bool) or not isinstance(position_id, int) or position_id <= 0:
+            raise MainOrderLedgerError("invalid_exchange_position_id")
+        if order.position_id is not None and order.position_id != position_id:
+            order.state = "reconciliation_required"
+            order.last_error_code = "position_id_conflict"
+            order.updated_at = current
+            order.last_reconciled_at = current
+            _append_event(
+                session, order=order, event_type="position_reconciliation_conflict",
+                payload={"existing_position_id": order.position_id, "observed_position_id": position_id},
+                now=current,
+            )
+            session.flush()
+            raise MainOrderLedgerError("position_id_conflict")
+        order.position_id = position_id
+
+    if state in {"position_open_unprotected", "position_closed_before_protection"}:
+        order.state = state
+        order.last_error_code = None
+    elif state in {"position_match_ambiguous", "position_status_unresolved", "order_timestamp_mismatch"}:
+        order.state = "reconciliation_required"
+        order.last_error_code = state
+    else:
+        order.state = SUBMITTED
+        order.last_error_code = None
+    order.last_reconciled_at = current
+    order.updated_at = current
+    safe_payload = {
+        key: reconciliation.get(key)
+        for key in ("state", "position_id", "matched_amount", "order_status", "position_status", "candidate_count")
+        if reconciliation.get(key) is not None
+    }
+    _append_event(
+        session, order=order, event_type="position_reconciliation",
+        payload=safe_payload, now=current,
+    )
+    session.flush()
+    return order
+
 def mark_main_order_submission_unknown(
     session: Session, *, order_id: int, user_id: int, error_code: str, now: datetime | None = None
 ) -> TradingBotMainOrder:
