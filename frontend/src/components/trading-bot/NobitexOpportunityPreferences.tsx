@@ -193,7 +193,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
     || (!preferences.symbols.includes(symbol) && preferences.symbols.length >= maxSelectableSymbols);
 
   return (
-    <div className="mt-3 rounded-xl border border-white/[0.08] bg-[#0a141e] p-3">
+    <div dir="rtl" className="mt-3 rounded-xl border border-white/[0.08] bg-[#0a141e] p-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-bold text-white">تنظیمات موتور تحلیل تریدمون</p>
@@ -269,7 +269,7 @@ export function NobitexOpportunityPreferences({ sessionId, onRegisterSave }: Pro
             <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-bold text-slate-200">افزودن نماد دیگر از بازارهای نوبیتکس</p>
-                <span className="font-mono text-[10px] text-slate-400" dir="ltr">{preferences.symbols.length} / 10</span>
+                <span className="font-mono text-[10px] text-slate-400" dir="ltr">{preferences.symbols.length} / {maxSelectableSymbols}</span>
               </div>
               <Input value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} placeholder="جست‌وجوی نماد؛ مثل XAUTUSDT یا ADAUSDT" aria-label="جست‌وجوی نمادهای قابل افزودن" dir="ltr" className="h-9 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white placeholder:text-slate-600" />
               {!marketSearch.trim() && <p className="mt-2 text-[10px] text-slate-500">برای کوتاه ماندن این بخش، نمادهای دیگر پس از جست‌وجو نمایش داده می‌شوند.</p>}
