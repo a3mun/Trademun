@@ -138,3 +138,36 @@
 - `docs/TRADING_BOT_PAPER_TRADING_SPEC_FA.md` و `docs/TRADING_BOT_ACCOUNTING_FA.md`
 - `docs/trading-bot/ENGINEERING_LOG.md`
 - برای انتشار فقط مطالعه: `docs/PRODUCTION_DEPLOYMENT_FA.md` و `docs/DEPLOYMENT_OPERATIONS_FA.md`
+
+
+## اصلاحات و اعتبارسنجی 2026-12-27 — ادامه کار روی شاخه کاری
+
+**SHA کد اعتبارسنجی‌شده:** `22c054d5bc2f66464390e3095f6928e56e800af9`
+
+### تحلیل و مصرف منابع
+- `api/routers/analyze.py`: مسیر `/analyze/multi-stream` اکنون تمام `TF_NAMES` موتور را مستقل از توصیه تایم‌فریم استراتژی درخواست می‌کند؛ تایم‌فریم انتخابی کاربر در اولویت باقی می‌ماند.
+- برای هر SSE stream حداکثر 2 تحلیل فرعی هم‌زمان اجرا می‌شود؛ محدودیت کلی `analysis_limiter` همچنان حداکثر 3 پردازش هم‌زمان را در API اعمال می‌کند.
+- `services/analyzer_service.py`: فیلتر `recommended_tfs` از `_compute_multi_tf` حذف شد و تعداد Workerهای داخلی هر تحلیل چندتایم‌فریمی از 4 به 2 کاهش یافت.
+- Endpointهای checklist، fear/greed و sparkline نیز از admission control مشترک تحلیل استفاده می‌کنند؛ دریافت quote با Semaphore مشترک و ظرفیت محدود انجام می‌شود.
+- `frontend/src/lib/hooks/useDataLoop.ts` فقط یک بار از `WebSocketProvider` و فقط در مسیر اصلی `/` فعال می‌شود؛ Poll جدید هنگام اجرای درخواست قبلی آن را Abort نمی‌کند.
+- `SignalCard.tsx` دیگر تحلیل را به‌صورت دوره‌ای و مستقل از stream درخواست نمی‌کند؛ fallback تک‌تایم‌فریمی فقط در نبود داده از stream و پس از تأخیر اجرا می‌شود و با رسیدن داده مشترک لغو می‌شود.
+- `TFTable.tsx` همه تایم‌فریم‌های موتور را برای همه استراتژی‌ها قابل انتخاب می‌کند. محدودیت خام هر منبع در `is_ohlcv_supported` حفظ شده و مسیر دریافت داده می‌تواند از fallback استفاده کند؛ در نتیجه «منبع جایگزین» نباید به‌عنوان داده بومی صرافی اشتباه نمایش داده شود.
+- Tabdeal همچنان فقط قیمت و عمق بازار دارد و به دلیل نداشتن OHLCV، تحلیل تکنیکال مستقل برای آن ساخته نمی‌شود.
+
+### رفع ریشه‌ای تراکنش‌های باز هنگام تحلیل
+- هر دو کش مشترک `services/shared_analysis_cache.py` و `services/trading_bot_shared_analysis_cache.py` از قفل تراکنشی advisory به lease مشترک PostgreSQL منتقل شدند.
+- جدول `shared_analysis_lease_locks` قفل را با تراکنش کوتاه acquire/release نگه می‌دارد؛ قبل از اجرای محاسبه بازار، تراکنش cache commit می‌شود تا Session هنگام I/O و محاسبه، اتصال دیتابیس را در وضعیت `idle in transaction` نگه ندارد.
+- Lease پس از 600 ثانیه منقضی می‌شود؛ انتظار برای قفل حداکثر 15 ثانیه است. خطای release نیز باعث باقی‌ماندن دائمی قفل نمی‌شود و lease در نهایت منقضی خواهد شد.
+- TTL کش مشترک از زمان پایان محاسبه شروع می‌شود، نه از ابتدای محاسبه؛ این کار مانع منقضی‌شدن فوری نتیجه تحلیل‌های کند می‌شود.
+- تست PostgreSQL چنداتصالی، اجرای compute بدون تراکنش فعال را برای هر دو کش بررسی می‌کند.
+
+### GitHub Actions
+- برای SHA `22c054d5bc2f66464390e3095f6928e56e800af9`، Workflow اعتبارسنجی `52019846709` با موفقیت کامل شد: 6/6 Job، شامل Backend Ubuntu، Backend Windows، PostgreSQL shared-cache integration، signal analytics، Frontend lint/build و deployment audit.
+- Graphify run `52019846775` نیز موفق شد.
+- این نتایج فقط تست CI هستند؛ مشاهده `pg_stat_activity`، عدم بازگشت 504 و رفتار واقعی سرور پس از استقرار هنوز اثبات نشده‌اند.
+
+### محدودیت Main / نیمه‌خودکار
+- مسیرهای فعلی Main فقط settings، opportunities، preflight و risk preview هستند؛ endpoint ارسال سفارش Main در این شاخه وجود ندارد.
+- مقادیر ایمنی همچنان `mode="semi_auto"`، `manual_approval_required=True`، `live_orders_enabled=False` و `execution_authorized=False` هستند.
+- گردش‌کار مستقل تأیید مدیر برای دسترسی Main هنوز پیاده‌سازی نشده است. قبل از ساخت آن باید مشخص شود تأیید مدیر فقط اجازه ورود به بخش بررسی/پیش‌نمایش است یا مجوز ارسال سفارش واقعی پس از تأیید تک‌تک معاملات. هیچ سفارش واقعی مجاز نیست.
+- PR #18 همچنان Open و Draft با base فعلی `feature/trading-bot-nobitex-v1` باقی می‌ماند؛ Merge، retarget، deploy یا تغییر سرور انجام نشده است.
