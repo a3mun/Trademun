@@ -95,6 +95,9 @@ def _release_postgres_lease(session: Session, cache_key: str, token: str) -> Non
     """Release only the lease owned by this caller."""
     now = datetime.now(timezone.utc)
     try:
+        # A failed cache write may have left the ORM session in a failed
+        # transaction; clear it before attempting the independent lease release.
+        session.rollback()
         session.execute(
             update(TradingBotSharedAnalysisLock)
             .where(
