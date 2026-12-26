@@ -10,7 +10,7 @@ import { SOURCE_BY_KEY } from "@/lib/sources";
 import { MiniSparkline } from "@/components/ui/sparkline";
 import type { AnalyzeResponse, Timeframe } from "@/lib/types";
 import {
-  getConfidenceLevel, isSignalActive, CONF_BAR_COLOR, type ConfidenceLevel,
+  getConfidenceLevel, isSignalActive, CONF_BAR_COLOR, STRATEGY_TIMEFRAMES, type ConfidenceLevel,
 } from "@/lib/thresholds";
 import { Lock } from "lucide-react";
 
@@ -82,16 +82,16 @@ export function TFTable() {
     setTimeframe, getTfData, tfDataCache,
   } = useAppStore();
 
-  // All engine timeframes remain selectable; source/strategy affect data and ranking, not availability.
-  
+  const visibleTimeframes = STRATEGY_TIMEFRAMES[strategy as keyof typeof STRATEGY_TIMEFRAMES] ?? STRATEGY_TIMEFRAMES.swing;
+
   const data = useMemo(() => {
     const cachedData: Record<string, AnalyzeResponse> = {};
-    for (const tf of TIMEFRAMES) {
+    for (const tf of visibleTimeframes) {
       const c = getTfData(tf);
       if (c) cachedData[tf] = c;
     }
     return cachedData;
-  }, [tfDataCache, ticker, source, timeframe, riskProfile, strategy, getTfData]);
+  }, [tfDataCache, ticker, source, timeframe, riskProfile, strategy, visibleTimeframes, getTfData]);
   
   const handleRowClick = (tf: string) => {
     setTimeframe(tf as Timeframe);
@@ -137,7 +137,7 @@ export function TFTable() {
           </TableHeader>
 
           <TableBody>
-            {TIMEFRAMES.map((tf) => {
+            {visibleTimeframes.map((tf) => {
               const row = data[tf];
               const isActive = tf === timeframe;
               if (isTabdealSource) {
