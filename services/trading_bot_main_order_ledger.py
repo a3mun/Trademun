@@ -101,7 +101,7 @@ def create_pending_main_order(
         raise MainOrderLedgerError("invalid_direction")
     try:
         leverage_value = str(leverage)
-        if not re.fullmatch(r"(?:[1-9]|10)(?:\.5)?|1\.5", leverage_value):
+        if not re.fullmatch(r"(?:[1-9](?:\.5)?|10)", leverage_value):
             raise ValueError
     except (TypeError, ValueError):
         raise MainOrderLedgerError("invalid_leverage") from None
