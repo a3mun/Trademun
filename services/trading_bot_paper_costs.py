@@ -11,13 +11,13 @@ class PaperExecutionCostError(ValueError):
     """Invalid or missing paper execution-cost assumptions."""
 
 
-def _rate(value: Any, field: str, *, maximum: Decimal) -> Decimal:
+def _rate(value: Any, field: str, *, maximum: Decimal, error_cls: type[ValueError] = PaperExecutionCostError) -> Decimal:
     try:
         rate = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError) as exc:
-        raise PaperExecutionCostError(f"invalid_{field}") from exc
+        raise error_cls(f"invalid_{field}") from exc
     if not rate.is_finite() or rate < 0 or rate > maximum:
-        raise PaperExecutionCostError(f"invalid_{field}")
+        raise error_cls(f"invalid_{field}")
     return rate
 
 
@@ -117,7 +117,7 @@ def build_nobitex_renewal_fee_evidence(
         _rate(
             market.get("daily_position_fee_rate"),
             "daily_position_fee_rate",
-            maximum=Decimal("1"),
+            maximum=Decimal("1"), error_cls=NobitexRenewalEvidenceError,
         )
         if market.get("daily_position_fee_rate") is not None
         else None
@@ -147,7 +147,7 @@ def build_nobitex_renewal_fee_evidence(
         position_status = "Open"
         raw_fee = position.get("extensionFee")
         if raw_fee is not None:
-            reported_fee = _rate(raw_fee, "extension_fee", maximum=Decimal("1e30"))
+            reported_fee = _rate(raw_fee, "extension_fee", maximum=Decimal("1e30"), error_cls=NobitexRenewalEvidenceError)
             fee_currency = str(position.get("dstCurrency") or "").strip().upper()
             if fee_currency != quote_currency:
                 raise NobitexRenewalEvidenceError("extension_fee_currency_mismatch")
