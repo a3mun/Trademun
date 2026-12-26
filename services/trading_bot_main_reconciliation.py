@@ -97,7 +97,7 @@ def reconcile_margin_entry_position(
         raise MainOrderReconciliationError("exchange_order_is_not_entry")
 
     order_status = str(order.get("status") or "").strip().lower()
-    if order_status not in {"active", "done", "canceled"}:
+    if order_status not in {"new", "active", "done", "canceled"}:
         return {"state": "order_status_unresolved", "position_id": None, "matched_amount": None}
     matched_amount = _positive_decimal(
         order.get("matchedAmount"), "invalid_matched_amount", allow_zero=True
