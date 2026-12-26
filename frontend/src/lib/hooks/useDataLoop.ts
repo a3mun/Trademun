@@ -47,11 +47,9 @@ export function useDataLoop() {
     const fetchStream = async () => {
       // 🔒 بدون ورود، یا وقتی اشتراک تمام شده، درخواست نفرست
       if (!getToken() || isAccessBlocked()) return;
-      // اگر fetch قبلی باز است، لغو کن تا درخواست جدید پاس شود
-      if (fetchingRef.current) {
-        abortRef.current?.abort();
-      }
-      if (cancelled) return;
+      // Do not abort healthy analysis streams on polling/visibility ticks.
+      // Dependency changes still abort through the effect cleanup below.
+      if (fetchingRef.current || cancelled) return;
 
       const controller = new AbortController();
       abortRef.current = controller;

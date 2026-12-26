@@ -371,11 +371,11 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
     rate_limit_for(request, "analyze_multi_stream", limit=12, window_sec=60)
     from services.analyzer_service import analyze
     from core.contracts import TF_NAMES
-    from core.strategies import get_strategy
+    from api.analysis_timeframes import prioritize_timeframes
 
-    # فیلتر TFهای مجاز
-    strategy_cfg = get_strategy(req.strategy)
-    allowed_tfs = strategy_cfg.get("recommended_tfs", list(TF_NAMES))
+    # Every globally supported timeframe is analyzed. Strategy recommendations
+    # affect scoring, not whether a timeframe is silently omitted from the stream.
+    allowed_tfs = prioritize_timeframes(req.timeframe, TF_NAMES)
 
     # اولویت‌بندی: تایم‌فریم انتخابی کاربر اول باشه
     if req.timeframe in allowed_tfs:
@@ -384,25 +384,30 @@ async def analyze_multi_stream_endpoint(req: AnalyzeRequest, request: Request):
 
     async def event_generator():
         import asyncio
+        timeframe_semaphore = asyncio.Semaphore(2)
+
         async def process_tf(tf: str, is_priority: bool = False):
-            try:
-                needs_extras = tf == req.timeframe
-                res = await run_analysis(
-                    request, analyze,
-                    ticker=req.ticker,
-                    source=req.source,
-                    tf_name=tf,
-                    market_type=req.market_type,
-                    risk_profile=req.risk_profile,
-                    strategy=req.strategy,
-                    ticker_name=req.ticker_name,
-                    include_extras=needs_extras,
-                )
-                if res:
-                    return (tf, f"data: {json.dumps({tf: res}, ensure_ascii=False)}\n\n")
-            except Exception as e:
-                logger.error("[Stream] %s failed: %s", tf, e)
-            return (tf, None)
+            # Bound work spawned by one stream; the app-wide analysis limiter
+            # still enforces the global API-container capacity.
+            async with timeframe_semaphore:
+                try:
+                    needs_extras = tf == req.timeframe
+                    res = await run_analysis(
+                        request, analyze,
+                        ticker=req.ticker,
+                        source=req.source,
+                        tf_name=tf,
+                        market_type=req.market_type,
+                        risk_profile=req.risk_profile,
+                        strategy=req.strategy,
+                        ticker_name=req.ticker_name,
+                        include_extras=needs_extras,
+                    )
+                    if res:
+                        return (tf, f"data: {json.dumps({tf: res}, ensure_ascii=False)}\\n\\n")
+                except Exception as e:
+                    logger.error("[Stream] %s failed: %s", tf, e)
+                return (tf, None)
 
         # 🔴 مرحله ۱: تایم‌فریم اصلی رو فوراً بفرست (بدون معطلی)
         main_tf = allowed_tfs[0]
