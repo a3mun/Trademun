@@ -46,6 +46,7 @@ _nobitex_book_observed_at: dict[str, datetime] = {}
 _nobitex_book_timestamp_sources: dict[str, str] = {}
 _nobitex_market_stats: dict[str, dict] = {}
 _nobitex_best_quotes: dict[str, dict] = {}
+_nobitex_cache_lock = threading.Lock()
 
 
 # 🔴 کانال‌های اردربوک — سریع‌تر از market-stats (برای قیمت)
@@ -104,13 +105,14 @@ def _clear_nobitex_symbol_cache(exchange_symbol: str) -> None:
     ticker = _nobitex_to_standard(exchange_symbol)
     if not ticker:
         return
-    _nobitex_prices.pop(ticker, None)
-    _nobitex_price_observed_at.pop(ticker, None)
-    _nobitex_price_timestamp_sources.pop(ticker, None)
-    _nobitex_book_observed_at.pop(ticker, None)
-    _nobitex_book_timestamp_sources.pop(ticker, None)
-    _nobitex_market_stats.pop(ticker, None)
-    _nobitex_best_quotes.pop(ticker, None)
+    with _nobitex_cache_lock:
+        _nobitex_prices.pop(ticker, None)
+        _nobitex_price_observed_at.pop(ticker, None)
+        _nobitex_price_timestamp_sources.pop(ticker, None)
+        _nobitex_book_observed_at.pop(ticker, None)
+        _nobitex_book_timestamp_sources.pop(ticker, None)
+        _nobitex_market_stats.pop(ticker, None)
+        _nobitex_best_quotes.pop(ticker, None)
 
 
 def _process_publication(channel: str, data: dict) -> None:
@@ -141,14 +143,15 @@ def _process_publication(channel: str, data: dict) -> None:
 
             if ticker_std.endswith("-IRT"):
                 price /= 10.0
-            previous_trade_at = _nobitex_price_observed_at.get(ticker_std)
-            # Centrifugo publications can be delayed or replayed. Never let an
-            # older exchange trade roll the process-local quote cache backwards.
-            if previous_trade_at is not None and observed_at < previous_trade_at:
-                return
-            _nobitex_prices[ticker_std] = price
-            _nobitex_price_observed_at[ticker_std] = observed_at
-            _nobitex_price_timestamp_sources[ticker_std] = "exchange_trade_time"
+            with _nobitex_cache_lock:
+                previous_trade_at = _nobitex_price_observed_at.get(ticker_std)
+                # Centrifugo publications can be delayed or replayed. Never let an
+                # older exchange trade roll the process-local quote cache backwards.
+                if previous_trade_at is not None and observed_at < previous_trade_at:
+                    return
+                _nobitex_prices[ticker_std] = price
+                _nobitex_price_observed_at[ticker_std] = observed_at
+                _nobitex_price_timestamp_sources[ticker_std] = "exchange_trade_time"
             if logger.isEnabledFor(logging.DEBUG):
                 logger.debug(
                     "[NobitexWS] %s trade=%s at=%s",
@@ -162,6 +165,20 @@ def _process_publication(channel: str, data: dict) -> None:
             ticker_std = _nobitex_to_standard(symbol)
             if not ticker_std:
                 return
+
+            received_at = datetime.now(timezone.utc)
+            observed_at = received_at
+            timestamp_source = "received_at"
+            raw_last_update = data.get("lastUpdate")
+            try:
+                last_update_ms = float(raw_last_update)
+                if last_update_ms > 0 and last_update_ms < float("inf"):
+                    observed_at = datetime.fromtimestamp(
+                        last_update_ms / 1000.0, tz=timezone.utc
+                    )
+                    timestamp_source = "exchange_last_update"
+            except (OverflowError, OSError, TypeError, ValueError):
+                pass
 
             best_bid = best_ask = mid = spread_pct = None
             normalized_bids = normalized_asks = None
@@ -191,39 +208,45 @@ def _process_publication(channel: str, data: dict) -> None:
             except (ArithmeticError, KeyError, TypeError, ValueError):
                 pass
 
-            if best_bid is None or best_ask is None:
-                _nobitex_book_observed_at.pop(ticker_std, None)
-                _nobitex_book_timestamp_sources.pop(ticker_std, None)
-            else:
-                received_at = datetime.now(timezone.utc)
-                observed_at = received_at
-                timestamp_source = "received_at"
-                raw_last_update = data.get("lastUpdate")
-                try:
-                    last_update_ms = float(raw_last_update)
-                    if last_update_ms > 0 and last_update_ms < float("inf"):
-                        observed_at = datetime.fromtimestamp(
-                            last_update_ms / 1000.0, tz=timezone.utc
-                        )
-                        timestamp_source = "exchange_last_update"
-                except (OverflowError, OSError, TypeError, ValueError):
-                    pass
+            with _nobitex_cache_lock:
                 previous_book_at = _nobitex_book_observed_at.get(ticker_std)
-                # Ignore out-of-order exchange snapshots instead of replacing a
-                # newer executable book with an older one.
-                if previous_book_at is not None and observed_at < previous_book_at:
-                    return
-                _nobitex_book_observed_at[ticker_std] = observed_at
-                _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
+                previous_book_source = _nobitex_book_timestamp_sources.get(ticker_std)
+                if best_bid is None or best_ask is None:
+                    if previous_book_source == "exchange_last_update" and (
+                        timestamp_source != "exchange_last_update"
+                        or (previous_book_at is not None and observed_at < previous_book_at)
+                    ):
+                        return
+                    _nobitex_book_observed_at.pop(ticker_std, None)
+                    _nobitex_book_timestamp_sources.pop(ticker_std, None)
+                else:
+                    # Separate clock domains: never let local receipt_at overwrite
+                    # an exchange-timestamped snapshot, and only compare timestamps
+                    # within the same clock domain.
+                    if (
+                        timestamp_source == "received_at"
+                        and previous_book_source == "exchange_last_update"
+                    ):
+                        return
+                    # Ignore out-of-order exchange snapshots instead of replacing a
+                    # newer executable book with an older one.
+                    if (
+                        previous_book_at is not None
+                        and previous_book_source == timestamp_source
+                        and observed_at < previous_book_at
+                    ):
+                        return
+                    _nobitex_book_observed_at[ticker_std] = observed_at
+                    _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
 
-            _nobitex_best_quotes[ticker_std] = {
-                "best_bid": best_bid,
-                "best_ask": best_ask,
-                "mid": mid,
-                "spread_pct": spread_pct,
-                "bids": normalized_bids,
-                "asks": normalized_asks,
-            }
+                _nobitex_best_quotes[ticker_std] = {
+                    "best_bid": best_bid,
+                    "best_ask": best_ask,
+                    "mid": mid,
+                    "spread_pct": spread_pct,
+                    "bids": normalized_bids,
+                    "asks": normalized_asks,
+                }
             if logger.isEnabledFor(logging.DEBUG):
                 logger.debug(
                     "[NobitexWS] %s bid=%s ask=%s (orderbook)",
@@ -239,7 +262,8 @@ def _process_publication(channel: str, data: dict) -> None:
                 return
 
             # فقط stats رو ذخیره کن — قیمت همچنان از orderbook میاد
-            _nobitex_market_stats[ticker_std] = data
+            with _nobitex_cache_lock:
+                _nobitex_market_stats[ticker_std] = data
             if logger.isEnabledFor(logging.DEBUG):
                 logger.debug("[NobitexWS] %s stats updated", ticker_std)
             return
@@ -316,12 +340,14 @@ class _StatsHandler(SubscriptionEventHandler):
             with _nobitex_dynamic_symbols_lock:
                 symbol_is_active = exchange_symbol in _nobitex_dynamic_symbols
             is_active_trade = is_trade_channel and (self.dynamic or symbol_is_active)
-            previous_trade_at = (
-                _nobitex_price_observed_at.get(ticker_std) if is_active_trade and ticker_std else None
-            )
+            with _nobitex_cache_lock:
+                previous_trade_at = (
+                    _nobitex_price_observed_at.get(ticker_std) if is_active_trade and ticker_std else None
+                )
             _process_publication(self.channel, data)
             if is_active_trade and not self._first_trade_publication_logged:
-                observed_at = _nobitex_price_observed_at.get(ticker_std)
+                with _nobitex_cache_lock:
+                    observed_at = _nobitex_price_observed_at.get(ticker_std)
                 if observed_at is not None and observed_at != previous_trade_at:
                     age_seconds = (datetime.now(timezone.utc) - observed_at).total_seconds()
                     if -5 <= age_seconds <= 60:
@@ -419,7 +445,18 @@ async def _listen_nobitex():
                 for channel in sorted(desired_channels - subscribed_channels):
                     handler = _StatsHandler(channel, dynamic=True)
                     sub = client.new_subscription(channel, handler)
-                    await sub.subscribe()
+                    try:
+                        await sub.subscribe()
+                    except Exception as exc:
+                        logger.warning(
+                            "[NobitexWS] dynamic subscribe failed for %s: %s",
+                            channel, type(exc).__name__,
+                        )
+                        try:
+                            client.remove_subscription(sub)
+                        except Exception:
+                            pass
+                        continue
                     dynamic_subscriptions[channel] = sub
                     subscribed_channels.add(channel)
                     if not channel.startswith("public:trades-"):
@@ -547,37 +584,48 @@ def start_nobitex_ws_background_thread():
 
 
 def get_nobitex_price(ticker: str) -> Optional[float]:
-    return _nobitex_prices.get(ticker.upper())
+    with _nobitex_cache_lock:
+        return _nobitex_prices.get(ticker.upper())
 
 
 def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
     """Return last trade plus normalized executable best bid/ask and UTC time."""
     key = ticker.upper()
-    price = _nobitex_prices.get(key)
-    price_observed_at = _nobitex_price_observed_at.get(key)
-    book_observed_at = _nobitex_book_observed_at.get(key)
-    observed_at = book_observed_at or price_observed_at
-    if observed_at is None:
-        return None
-    quote = _nobitex_best_quotes.get(key, {})
-    return {
-        "price": price,
-        "observed_at": observed_at.isoformat(),
-        "timestamp_source": (
+    with _nobitex_cache_lock:
+        price = _nobitex_prices.get(key)
+        price_observed_at = _nobitex_price_observed_at.get(key)
+        book_observed_at = _nobitex_book_observed_at.get(key)
+        observed_at = book_observed_at or price_observed_at
+        if observed_at is None:
+            return None
+        quote = _nobitex_best_quotes.get(key, {})
+        timestamp_source = (
             _nobitex_book_timestamp_sources.get(key)
             if book_observed_at is not None
             else _nobitex_price_timestamp_sources.get(key, "received_at")
-        ),
+        )
+        price_timestamp_source = _nobitex_price_timestamp_sources.get(key)
+        book_timestamp_source = _nobitex_book_timestamp_sources.get(key)
+        bids = [dict(level) for level in quote.get("bids", [])] if quote.get("bids") else None
+        asks = [dict(level) for level in quote.get("asks", [])] if quote.get("asks") else None
+        best_bid = quote.get("best_bid")
+        best_ask = quote.get("best_ask")
+        mid = quote.get("mid")
+        spread_pct = quote.get("spread_pct")
+    return {
+        "price": price,
+        "observed_at": observed_at.isoformat(),
+        "timestamp_source": timestamp_source,
         "price_observed_at": price_observed_at.isoformat() if price_observed_at is not None else None,
-        "price_timestamp_source": _nobitex_price_timestamp_sources.get(key),
+        "price_timestamp_source": price_timestamp_source,
         "book_observed_at": book_observed_at.isoformat() if book_observed_at is not None else None,
-        "book_timestamp_source": _nobitex_book_timestamp_sources.get(key),
-        "best_bid": quote.get("best_bid"),
-        "best_ask": quote.get("best_ask"),
-        "mid": quote.get("mid"),
-        "spread_pct": quote.get("spread_pct"),
-        "bids": [dict(level) for level in quote.get("bids", [])] if quote.get("bids") else None,
-        "asks": [dict(level) for level in quote.get("asks", [])] if quote.get("asks") else None,
+        "book_timestamp_source": book_timestamp_source,
+        "best_bid": best_bid,
+        "best_ask": best_ask,
+        "mid": mid,
+        "spread_pct": spread_pct,
+        "bids": bids,
+        "asks": asks,
     }
 
 
@@ -670,4 +718,6 @@ def get_nobitex_execution_snapshot(
 
 
 def get_nobitex_stats(ticker: str) -> Optional[dict]:
-    return _nobitex_market_stats.get(ticker.upper())
+    with _nobitex_cache_lock:
+        stats = _nobitex_market_stats.get(ticker.upper())
+        return dict(stats) if isinstance(stats, dict) else stats
