@@ -351,3 +351,64 @@ def test_trade_client_only_cancels_specific_orders(key_material):
         client.trade("POST", "/market/orders/update-status", body={"order": 12, "status": "active"})
     with pytest.raises(NobitexApiKeyError, match="invalid_margin_order_payload"):
         client.trade("POST", "/margin/orders/add", body={"withdraw": "1"})
+
+
+
+def test_get_order_status_is_read_only_signed_and_scoped_to_exchange_order_id(key_material):
+    session = FakeSession(Response({
+        "status": "ok",
+        "order": {"id": 73, "status": "Done", "matchedAmount": "0.01"},
+    }))
+    client = make_client(key_material, session)
+    payload = client.get_order_status(73)
+
+    args, kwargs = session.calls[0]
+    method, url = args
+    raw_body = kwargs["data"]
+    timestamp = kwargs["headers"]["Nobitex-Timestamp"]
+    signature = base64.urlsafe_b64decode(kwargs["headers"]["Nobitex-Signature"])
+    key_material[1].verify(signature, f"{timestamp}{method}{urlparse(url).path}{raw_body}".encode())
+    assert method == "POST"
+    assert urlparse(url).path == "/market/orders/status"
+    assert json.loads(raw_body) == {"id": 73}
+    assert payload["order"]["matchedAmount"] == "0.01"
+
+
+def test_get_order_status_rejects_invalid_ids_without_network_call(key_material):
+    session = FakeSession()
+    client = make_client(key_material, session)
+    with pytest.raises(NobitexApiKeyError, match="invalid_order_id"):
+        client.get_order_status(True)
+    with pytest.raises(NobitexApiKeyError, match="invalid_order_id"):
+        client.get_order_status(0)
+    assert session.calls == []
+
+
+def test_list_past_positions_uses_documented_past_filter_and_currency_scope(key_material):
+    from urllib.parse import parse_qs
+
+    session = FakeSession(Response({
+        "status": "ok",
+        "positions": [{"id": 92, "status": "Closed"}],
+        "hasNext": False,
+    }))
+    client = make_client(key_material, session)
+    payload = client.list_positions(status="past", src_currency="BTC", dst_currency="USDT")
+
+    args, _ = session.calls[0]
+    assert parse_qs(urlparse(args[1]).query) == {
+        "dstCurrency": ["usdt"],
+        "page": ["1"],
+        "pageSize": ["100"],
+        "srcCurrency": ["btc"],
+        "status": ["past"],
+    }
+    assert payload["positions"][0]["status"] == "Closed"
+
+
+def test_list_positions_rejects_unsupported_status_without_network_call(key_material):
+    session = FakeSession()
+    client = make_client(key_material, session)
+    with pytest.raises(NobitexApiKeyError, match="invalid_position_status"):
+        client.list_positions(status="closed")
+    assert session.calls == []
