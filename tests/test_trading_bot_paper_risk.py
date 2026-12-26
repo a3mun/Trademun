@@ -417,7 +417,7 @@ def test_cost_aware_sizing_applies_directional_adverse_fills_for_short():
         ("fee_rate", "NaN"),
         ("fee_rate", "-0.1"),
         ("entry_slippage_rate", "Infinity"),
-        ("exit_slippage_rate", "-0.01"),
+        ("exit_slippage_rate", "-0.01"), ("fee_rate", "0.11"), ("entry_slippage_rate", "0.06"), ("exit_slippage_rate", "0.06"),
     ],
 )
 def test_cost_aware_sizing_rejects_invalid_cost_assumptions(field, value):
