@@ -352,7 +352,7 @@ def record_main_order_reconciliation(
                 now=current,
             )
             session.flush()
-            raise MainOrderLedgerError("position_id_conflict")
+            return order
         order.position_id = position_id
 
     if state in {"position_open_unprotected", "position_closed_before_protection"}:
