@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import pytest
 
 from services.trading_bot_main_preflight import (
@@ -8,6 +10,7 @@ from services.trading_bot_main_preflight import (
 
 def inputs(**overrides):
     values = {
+        "now": datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc),
         "market": {
             "symbol": "BTCUSDT",
             "market_active": True,
