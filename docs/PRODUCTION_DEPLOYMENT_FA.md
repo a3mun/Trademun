@@ -189,14 +189,14 @@ docker system df
 
 ## ۱۱. راه‌اندازی مدیریت موقعیت‌های Paper
 
-- در کد فعلی، پیش‌فرض `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED` و `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED` برابر `true` است؛ این موضوع با مقدار واقعی `.env` هر محیط یکی فرض نشود و پیش از انتشار باید بدون نمایش Secretها بررسی شود. Worker مدیریت موقعیت فقط خروج موقعیت‌های آزمایشی باز را مدیریت می‌کند. Worker ورود خودکار فقط برای نشست‌هایی مجاز است که کاربر صریحاً AutoEntry را فعال کرده و تمام guardهای ریسک را می‌گذرانند. هرگونه تغییر مقدار محیط Production نیازمند تأیید صریح جداگانه مالک محصول است.
-- این Worker باید فقط در سرویس Scheduler فعال شود؛ API و Scheduler از Image یکسان استفاده می‌کنند، اما فقط Scheduler باید job مربوط به مدیریت موقعیت را زمان‌بندی کند. api.paper_worker را هم‌زمان اجرا نکنید تا دو پردازش یک موقعیت را مدیریت نکنند.
-- چرخه مدیریت موقعیت در Scheduler هر ۱ دقیقه اجرا می‌شود. نمایش قیمت/PnL در UI از snapshot مشترک WebSocket و refresh پنج‌ثانیه‌ای استفاده می‌کند؛ این دو نرخ را با هم اشتباه نگیرید.
-- `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED` یک قابلیت مستقل برای اسکن/ثبت فرصت پس‌زمینه است و تا دریافت تأیید جداگانه فعال نشود؛ اسکن درخواستی API و AutoEntry مستقل از این فلگ هستند.
-- فعال‌بودن Worker به‌تنهایی برای بازکردن موقعیت کافی نیست: کاربر باید جداگانه `paper_auto_entry_enabled=true` را در حساب دمو انتخاب کرده باشد و اشتراک ربات معتبر داشته باشد. تنظیم پیش‌فرض هر کاربر خاموش است.
-مجوزهای `TRADE` و `WITHDRAW` نیز در این فاز فعال نمی‌شوند؛ دسترسی صرافی فقط READ است. هیچ سفارش واقعی یا برداشت وجه در این rollout مجاز نیست.
-- پس از Deploy تأییدشده، فقط Scheduler را طبق runbook بازسازی/راه‌اندازی کنید و در لاگ، وضعیت واقعی هر Worker را با فلگ‌های محیط تطبیق دهید. اگر فلگ‌ها خاموش‌اند، باید disabled گزارش شوند؛ آزمون خودکار SL/TP یا AutoEntry فقط در محیطی انجام شود که فعال‌سازی Paper automation صریحاً تأیید شده باشد.
-- تا پایان CI، Merge به main، backup، تطبیق Image ID و smoke test، هیچ تغییری روی Production انجام ندهید.
+- پیش‌فرض‌های شاخه فعلی در `.env.example`: `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true` برای مدیریت خروج موقعیت‌های باز، `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false` برای جلوگیری از زمان‌بندی ورود خودکار، و `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED=false` برای اسکن پس‌زمینه است. این مقادیر با `.env` واقعی هیچ محیطی یکی فرض نشوند؛ پیش از هر انتشار، مقدار واقعی فقط توسط مالک محیط و بدون نمایش Secretها بررسی شود.
+- Position Manager فقط موقعیت‌های Paper باز را مدیریت می‌کند و به‌تنهایی مجوز ورود جدید ندارد. AutoEntry علاوه بر فلگ Worker، نیازمند opt-in صریح کاربر در نشست Paper، entitlement معتبر، scope نشست مجاز، Kill Switch خاموش و عبور از تمام guardهای ریسک است. پیش‌فرض تنظیم هر کاربر نیز خاموش است.
+- در استقرار عادی فقط سرویس Scheduler باید jobهای Position Manager و Quote Exit را زمان‌بندی کند. `api.paper_worker` یک گزینه مستقل برای اجرای Worker است؛ هرگز آن را هم‌زمان با Scheduler فعال نکنید تا دو پردازش یک موقعیت را مدیریت نکنند.
+- Scheduler و Worker مستقل هنگام خروج graceful jobهای در حال اجرا را drain می‌کنند، thread اختصاصی WebSocket را cancel/join می‌کنند و Engine دیتابیس را dispose می‌کنند. SIGTERM کانتینر نیز به مسیر cleanup هدایت می‌شود. این رفتار با تست‌های GitHub Actions پوشش دارد، اما اجرای واقعی Runtime در Production را اثبات نمی‌کند.
+- چرخه Candle-based مدیریت موقعیت در Scheduler هر ۱ دقیقه و چرخه Quote Exit هر ۲ ثانیه زمان‌بندی می‌شود. نمایش قیمت/PnL در UI از snapshot مشترک WebSocket و refresh رابط استفاده می‌کند؛ این نرخ‌ها را با هم اشتباه نگیرید.
+- `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED` قابلیت مستقل اسکن/ثبت فرصت پس‌زمینه است و تا دریافت تأیید جداگانه مالک محیط فعال نشود؛ این فلگ، ورود خودکار یا مدیریت خروج موقعیت را کنترل نمی‌کند.
+- مجوزهای `TRADE` و `WITHDRAW` برای Worker Paper استفاده نمی‌شوند؛ فید عمومی بازار فقط‌خواندنی است. هیچ سفارش واقعی، برداشت یا انتقال وجه در این rollout مجاز نیست.
+- تا پایان CI، Merge مجاز، backup معتبر، تطبیق Image ID، بررسی preflight و smoke test، هیچ تغییری روی Production انجام ندهید. CI سبز به‌تنهایی مجوز انتشار نیست.
 
 
 ## اشتراک افزونه‌ای ربات و قیمت صفر
