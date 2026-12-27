@@ -173,7 +173,7 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - [ ] تطبیق Fill، fee، spread، slippage، realized/unrealized PnL و گزارش نشست.
 - [ ] تست اینکه Kill Switch/AutoEntry-off ورود جدید را می‌بندد اما مدیریت خروج موقعیت باز را ادامه می‌دهد.
 - [ ] برای هر نتیجه مسیر فایل/تابع، تست و CI همان SHA در Issue ثبت شود.
-- وضعیت: کد Quote exit و تست‌های رگرسیون بررسی شده؛ Order Book اجرایی، timestamp مستقل، stop latch و retry partial stop در کد دیده می‌شود. تست race بین manual close و Quote/Candle و fairness نمادهای بیش از ۲۰۰ کامل نیست؛ علت رخداد تاریخی Runtime هنوز اثبات نشده؛ هیچ چک‌لیست Runtime را تیک نزنید.
+- وضعیت: کد Quote exit و تست‌های رگرسیون بررسی شده؛ Order Book اجرایی، timestamp مستقل، stop latch و retry partial stop در کد دیده می‌شود. گزارش مدیر اکنون آمار چرخه Quote Exit را نیز با whitelist ذخیره و نمایش می‌دهد (موقعیت، Fill/خروج، partial stop/TP، freshness، depth، latch و subscription). تست race بین manual close و Quote/Candle و fairness نمادهای بیش از ۲۰۰ کامل نیست؛ علت رخداد تاریخی Runtime هنوز اثبات نشده؛ هیچ چک‌لیست Runtime را تیک نزنید.
 
 ### B) Worker مستقل
 - [ ] AutoEntry flag خاموش => job ورود خودکار اصلاً schedule نشود.
@@ -287,3 +287,11 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - Scheduler آخرین تکمیل و نتیجه چرخه‌های Paper را در status file مشترک ثبت می‌کند؛ گزارش مدیر از روی heartbeat و completion timestamp، سلامت چرخه را محاسبه می‌کند.
 - تست‌های API idempotency، نوشتن heartbeat و محاسبه وضعیت Worker در CI اضافه/گسترش یافتند. هیچ Worker محلی یا Production اجرا نشده است.
 - تست CI فقط رفتار کد را اثبات می‌کند؛ Stop Loss زنده و بازیابی WebSocket در Runtime همچنان در Issue #17 باز می‌ماند.
+
+
+## 2026-12-27 — تکمیل telemetry چرخه Quote Exit
+- `api/scheduler_worker.py`: چرخه Quote Exit شمارنده‌های غیرحساس را با `write_worker_cycle_stats` در status file مشترک ثبت می‌کند؛ در خطای پیش از تولید آمار نیز وضعیت خطا ثبت می‌شود.
+- `api/routers/admin.py`: فهرست مجاز شمارنده‌های Quote Exit به گزارش مدیر اضافه شد و مقادیر به بازه ۰ تا ۱٬۰۰۰٬۰۰۰ محدود می‌شوند.
+- `frontend/src/components/admin/TradingBotDiagnosticsPanel.tsx`: کارت مستقل Quote Exit نتایج پایش لحظه‌ای و وضعیت پوشش نمادها را نمایش می‌دهد.
+- تست‌های `tests/test_scheduler_worker_logging.py` و `tests/test_admin_trading_bot_diagnostics.py` برای ذخیره امن و ارائه آمار افزوده شدند.
+- این تغییر مشاهده‌پذیری را کامل می‌کند، نه اثبات عملکرد Runtime. چک‌لیست‌های subscription/reconnect، fairness بیش از ۲۰۰ نماد، race و Stop Loss زنده همچنان باز هستند.
