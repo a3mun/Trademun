@@ -37,6 +37,7 @@
 - برنامه‌ریز OCO قیمت‌ها را با tick بازار، جهت موقعیت، شرط‌های قیمت نوبیتکس، حداقل ارزش سفارش، تعهد و دارایی رزروشده و دقت حداکثر ۱۰ رقم liability بررسی می‌کند. TP3 دقیقاً باقیمانده تعهد را می‌گیرد و فقط تسویه نهایی می‌تواند از کف سفارش کوچک مستثنا باشد.
 - این برنامه‌ریز فقط پارامترها را محاسبه می‌کند؛ هنوز هیچ endpoint یا worker آن را به close_position متصل نکرده و هیچ جفت OCO واقعی ارسال نمی‌شود.
 - تابع `validate_next_position_oco_leg` برای هر جفت بعدی، snapshot تازه موقعیت را دوباره بررسی می‌کند؛ مقدار آزاد `liability - liabilityInOrder` و دارایی آزاد `totalAsset - assetInOrder` باید قبل از هر ارسال مجدداً اعتبارسنجی شوند. این تابع نیز صرفاً محاسباتی است و سفارش ارسال نمی‌کند.
+- دفتر سفارش اکنون می‌تواند snapshot سه جفت OCO را فقط پس از تطبیق Position ID و تطابق دقیق مجموع مقادیر با تعهد موقعیت، به‌صورت immutable در `exit_orders_json` ذخیره کند؛ هر جفت در حالت `planned` و بدون شناسه سفارش صرافی ثبت می‌شود. این مرحله هیچ claim اجرایی یا درخواست TRADE ندارد و وضعیت را فقط به `protection_planned` تغییر می‌دهد.
 - مرجع رسمی محدودیت‌های OCO و Position: [مستندات نوبیتکس](https://github.com/nobitex/docs-api/blob/master/source/includes/_position.md#L810-L844).
 - مستندات رسمی نوبیتکس: [فهرست سفارش‌ها و فیلدهای matchedAmount/fromId](https://github.com/nobitex/docs-api/blob/master/source/includes/_market_trade.md) و [فهرست موقعیت‌های active/past و فیلدهای Position](https://github.com/nobitex/docs-api/blob/master/source/includes/_position.md).
 - اعتبارسنجی کامل GitHub Actions برای آخرین commitهای دفتر سفارش هنوز باید با SHA نهایی تأیید شود.
