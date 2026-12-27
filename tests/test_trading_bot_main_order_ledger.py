@@ -795,3 +795,47 @@ def test_oco_pair_read_reconciliation_does_not_clear_another_unresolved_pair(db_
     assert outcome == "active"
     assert result.state == "reconciliation_required"
     assert result.last_error_code == "oco_other_pair_requires_reconciliation"
+
+
+def test_oco_pair_read_reconciliation_does_not_accept_two_inactive_orders_as_protected(db_session):
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(6701, 6702),
+    )
+    snapshots = [
+        {
+            "id": 6701, "pairId": 6702, "type": "sell", "execution": "Limit",
+            "status": "Inactive", "amount": "0.5", "price": "102",
+        },
+        {
+            "id": 6702, "pairId": 6701, "type": "sell", "execution": "StopLimit",
+            "status": "Inactive", "amount": "0.5", "price": "97", "param1": "98",
+        },
+    ]
+
+    result, outcome = reconcile_main_order_oco_pair_snapshot(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        exchange_orders=snapshots,
+    )
+    db_session.commit()
+
+    assert outcome == "reconciliation_required"
+    assert result.state == "reconciliation_required"
+    assert result.last_error_code == "oco_pair_status_unresolved"
+
+
+def test_oco_pair_read_reconciliation_rejects_corrupt_persisted_decimal_values(db_session):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    pairs = json.loads(order.exit_orders_json)
+    pairs[0]["amount"] = "NaN"
+    order.exit_orders_json = json.dumps(pairs)
+    db_session.commit()
+
+    with pytest.raises(MainOrderLedgerError, match="invalid_persisted_oco_plan"):
+        reconcile_main_order_oco_pair_snapshot(
+            db_session, order_id=order.id, user_id=1, target="TP1",
+            exchange_orders=[],
+        )
