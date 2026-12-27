@@ -86,7 +86,7 @@ def test_partial_fill_with_open_entry_remainder_is_not_associated_or_protected()
     assert result["state"] == "entry_order_remainder_open"
     assert result["position_id"] is None
     assert result["matched_amount"] == "0.004"
-    assert result["remaining_amount"] == "0.006"
+    assert result["remaining_amount"] == "0.00600000"
 
 
 def test_duplicate_matching_positions_are_ambiguous_and_never_guessed():
