@@ -287,3 +287,12 @@
 - تست `test_paper_auto_entry_worker_requires_explicit_environment_opt_in` حالت متغیر unset، false و true را پوشش می‌دهد.
 - مسیر persistence پیش از نوشتن، `expected_updated_at` را زیر قفل ردیف کنترل می‌کند. تست `test_quote_exit_cannot_overwrite_position_changed_by_concurrent_close` اثبات می‌کند Quote stale پس از تغییر موقعیت توسط close نمی‌تواند state جدیدتر را overwrite کند.
 - تست `test_dynamic_paper_symbols_are_resubscribed_after_terminal_ws_reconnect` بازسازی subscription نماد فعال پس از reconnect نهایی را در یک سناریوی کنترل‌شده بررسی می‌کند؛ این تست جایگزین مشاهده Runtime واقعی نیست.
+
+
+## اعتبارسنجی نهایی GitHub Actions — 2026-12-27
+- آخرین SHA کد: `44973ec0b40c490f737ca829e9f8382d19d6d276`.
+- Trading bot foundation validation: [Run 52120446161](https://github.com/a3mun/Trademun/actions/runs/52120446161) موفق، ۶/۶ Job سبز.
+- Backend در Ubuntu و Windows: هرکدام ۱۴۷۰ passed، ۲ skipped و ۱۴ warning. دو تست PostgreSQL در مجموعه کامل Backend به‌علت نبودن URL اختصاصی skip شدند؛ Job مستقل Shared-cache PostgreSQL Integration موفق شد.
+- Frontend build، Signal Analytics، Deployment Audit و Shared-cache PostgreSQL Integration موفق شدند.
+- Graphify: [Run 52120446244](https://github.com/a3mun/Trademun/actions/runs/52120446244) موفق.
+- PR #18 همچنان Open و Draft با base `feature/trading-bot-nobitex-v1` و head برابر همین SHA کد است؛ هیچ merge/deploy انجام نشده است.
