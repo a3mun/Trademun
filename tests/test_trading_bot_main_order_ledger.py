@@ -18,6 +18,7 @@ from services.trading_bot_main_order_ledger import (
     mark_main_order_submitted,
     persist_main_order_oco_plan,
     record_main_order_reconciliation,
+    record_main_order_oco_pair_result,
 )
 
 
@@ -505,3 +506,136 @@ def test_position_id_conflict_is_audited_and_does_not_overwrite_association(db_s
     assert conflict.position_id == 9901
     events = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).all()
     assert events[-1].event_type == "position_reconciliation_conflict"
+
+
+
+def prepare_persisted_oco_plan(session):
+    order = submit_for_reconciliation(session)
+    record_main_order_reconciliation(
+        session, order_id=order.id, user_id=1,
+        reconciliation={"state": "position_open_unprotected", "position_id": 9901},
+    )
+    plan = {
+        "position_id": 9901,
+        "total_liability": "1",
+        "sum_of_leg_amounts": "1",
+        "execution_authorized": False,
+        "orders_submitted": False,
+        "legs": [
+            {"target": "TP1", "amount": "0.5", "price": "102", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+            {"target": "TP2", "amount": "0.3", "price": "104", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+            {"target": "TP3", "amount": "0.2", "price": "106", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+        ],
+    }
+    persist_main_order_oco_plan(session, order_id=order.id, user_id=1, plan=plan)
+    session.commit()
+    return order
+
+
+def oco_pair_response(first_id, second_id, *, amount="0.5", price="102", stop_price="98", stop_limit_price="97"):
+    return {
+        "status": "ok",
+        "orders": [
+            {
+                "id": first_id, "pairId": second_id, "type": "sell",
+                "execution": "Limit", "price": price, "amount": amount, "status": "Active",
+            },
+            {
+                "id": second_id, "pairId": first_id, "type": "sell",
+                "execution": "StopLimit", "price": stop_limit_price,
+                "param1": stop_price, "amount": amount, "status": "Inactive",
+            },
+        ],
+    }
+
+
+def test_oco_pair_result_validates_reciprocal_ids_and_activates_three_targets(db_session):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    for target, first_id, second_id, amount, price in (
+        ("TP1", 1101, 1102, "0.5", "102"),
+        ("TP2", 1201, 1202, "0.3", "104"),
+        ("TP3", 1301, 1302, "0.2", "106"),
+    ):
+        result, recorded = record_main_order_oco_pair_result(
+            db_session, order_id=order.id, user_id=1, target=target,
+            response=oco_pair_response(first_id, second_id, amount=amount, price=price),
+        )
+        assert recorded is True
+        if target != "TP3":
+            assert result.state == "protection_installing"
+    db_session.commit()
+
+    assert order.state == "protection_active"
+    pairs = json.loads(order.exit_orders_json)
+    assert [pair["state"] for pair in pairs] == ["active", "active", "active"]
+    assert pairs[0]["exchange_order_ids"] == [1101, 1102]
+    assert pairs[0]["exchange_orders"][0]["role"] == "take_profit"
+    assert pairs[0]["exchange_orders"][1]["role"] == "stop_loss"
+
+    duplicate, recorded_again = record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP3",
+        response=oco_pair_response(1301, 1302, amount="0.2", price="106"),
+    )
+    assert recorded_again is False
+    assert duplicate.state == "protection_active"
+
+
+def test_oco_pair_result_mismatch_fails_closed_and_preserves_observed_ids(db_session):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    response = oco_pair_response(2101, 2102)
+    response["orders"][0]["pairId"] = 9999
+
+    result, recorded = record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1", response=response,
+    )
+    db_session.commit()
+
+    assert recorded is True
+    assert result.state == "reconciliation_required"
+    assert result.last_error_code == "oco_response_unresolved"
+    pair = json.loads(result.exit_orders_json)[0]
+    assert pair["state"] == "reconciliation_required"
+    assert pair["exchange_order_ids"] == [2101, 2102]
+    events = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).all()
+    assert events[-1].event_type == "oco_pair_reconciliation_required"
+
+
+def test_oco_pair_result_conflict_never_overwrites_recorded_exchange_ids(db_session):
+    import json
+
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(3101, 3102),
+    )
+    conflict, recorded = record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(4101, 4102),
+    )
+    db_session.commit()
+
+    assert recorded is False
+    assert conflict.state == "reconciliation_required"
+    assert conflict.last_error_code == "oco_pair_result_conflict"
+    pair = json.loads(conflict.exit_orders_json)[0]
+    assert pair["exchange_order_ids"] == [3101, 3102]
+    events = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).all()
+    assert events[-1].event_type == "oco_pair_result_conflict"
+
+
+def test_oco_pair_result_is_user_scoped_and_rejects_unknown_target(db_session):
+    order = prepare_persisted_oco_plan(db_session)
+    with pytest.raises(MainOrderLedgerError, match="main_order_not_found"):
+        record_main_order_oco_pair_result(
+            db_session, order_id=order.id, user_id=2, target="TP1",
+            response=oco_pair_response(5101, 5102),
+        )
+    with pytest.raises(MainOrderLedgerError, match="invalid_oco_target"):
+        record_main_order_oco_pair_result(
+            db_session, order_id=order.id, user_id=1, target="TP4",
+            response=oco_pair_response(5101, 5102),
+        )
