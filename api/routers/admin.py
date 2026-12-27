@@ -2669,6 +2669,10 @@ def _paper_worker_runtime_status(now: datetime) -> dict:
                 "skip_no_new_closed_candles", "duplicates", "expired_positions",
                 "positions_closed", "take_profit_fills", "blocked_cost_profile",
                 "daily_baseline_errors", "errors", "ambiguous_intrabar",
+                "fills", "closed_positions", "partial_stops", "partial_take_profits",
+                "stale_quotes", "stale_trades", "ambiguous", "blocked_depth",
+                "stop_latches", "active_symbols", "subscribed_symbols",
+                "symbol_universe_overflow",
             ):
                 try:
                     cycle_stats[key] = max(0, min(1_000_000, int(raw_cycle_stats.get(key) or 0)))
