@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from services.trading_bot_market_calendar import is_traditional_market_closed
+from services.trading_bot_main_daily_loss import MainDailyLossError, calculate_daily_realized_loss
 
 
 class MainAccountPreflightError(ValueError):
@@ -32,6 +33,7 @@ def build_main_account_preflight(
     settings: dict[str, Any],
     margin_wallet_payload: dict[str, Any],
     positions_payload: dict[str, Any],
+    past_positions_payload: dict[str, Any],
     delegation_payload: dict[str, Any],
     open_margin_orders: Any,
 ) -> dict[str, Any]:
@@ -93,10 +95,23 @@ def build_main_account_preflight(
     for position in positions:
         if not isinstance(position, dict):
             raise MainAccountPreflightError("main_position_data_invalid")
+        if str(position.get("status") or "").strip().lower() != "open":
+            raise MainAccountPreflightError("main_position_settlement_pending")
         collateral = _decimal(position.get("collateral"), "main_position_collateral_unknown")
         if collateral < 0:
             raise MainAccountPreflightError("main_position_collateral_invalid")
         committed_margin += collateral
+
+    try:
+        daily_loss = calculate_daily_realized_loss(
+            past_positions_payload=past_positions_payload,
+            allocation_usdt=settings.get("allocation_usdt"),
+            max_daily_loss_pct=settings.get("max_daily_loss_pct"),
+        )
+    except MainDailyLossError as exc:
+        raise MainAccountPreflightError(str(exc)) from None
+    if daily_loss["daily_loss_limit_reached"]:
+        raise MainAccountPreflightError("main_daily_loss_limit_reached")
 
     try:
         open_orders = int(open_margin_orders)
@@ -144,6 +159,7 @@ def build_main_account_preflight(
         "position_capacity_available": len(positions) < max_positions,
         "no_open_margin_orders": open_orders == 0,
         "delegation_capacity_available": delegation_limit > 0,
+        "daily_loss_capacity_available": not daily_loss["daily_loss_limit_reached"],
     }
     ready = all(checks.values())
     base_currency = symbol.removesuffix("USDT")
@@ -162,6 +178,7 @@ def build_main_account_preflight(
         "open_margin_orders": open_orders,
         "delegation_limit": format(delegation_limit, "f"),
         "delegation_limit_unit": "USDT" if side == "buy" else base_currency,
+        **daily_loss,
         "checks": checks,
         "account_preflight_passed": ready,
         "ready_for_manual_review": False,
