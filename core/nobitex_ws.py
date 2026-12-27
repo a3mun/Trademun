@@ -503,6 +503,7 @@ _background_ws_lock = threading.Lock()
 _nobitex_dynamic_symbols: set[str] = set()
 _nobitex_dynamic_symbols_lock = threading.Lock()
 _MAX_DYNAMIC_WS_SYMBOLS = 200
+_dynamic_ws_symbol_cursor = 0
 
 
 def _nobitex_exchange_symbol(ticker: str) -> Optional[str]:
@@ -517,13 +518,26 @@ def _nobitex_exchange_symbol(ticker: str) -> Optional[str]:
 
 
 def set_nobitex_ws_symbols(tickers) -> int:
-    """Set the bounded dynamic subscription universe for active paper positions."""
-    normalized = {
+    """Set one fair, bounded page of the active paper-position symbol universe.
+
+    When the universe exceeds the channel budget, consecutive refreshes walk
+    through sorted pages instead of permanently favoring the first symbols.
+    A short final page is kept short; the next refresh wraps to the beginning.
+    """
+    global _dynamic_ws_symbol_cursor
+    normalized = sorted({
         symbol for ticker in (tickers or [])
         if (symbol := _nobitex_exchange_symbol(ticker)) is not None
-    }
-    selected = set(sorted(normalized)[:_MAX_DYNAMIC_WS_SYMBOLS])
+    })
     with _nobitex_dynamic_symbols_lock:
+        if len(normalized) <= _MAX_DYNAMIC_WS_SYMBOLS:
+            selected = set(normalized)
+            _dynamic_ws_symbol_cursor = 0
+        else:
+            start = _dynamic_ws_symbol_cursor % len(normalized)
+            page = normalized[start:start + _MAX_DYNAMIC_WS_SYMBOLS]
+            selected = set(page)
+            _dynamic_ws_symbol_cursor = (start + len(page)) % len(normalized)
         _nobitex_dynamic_symbols.clear()
         _nobitex_dynamic_symbols.update(selected)
     return len(selected)
