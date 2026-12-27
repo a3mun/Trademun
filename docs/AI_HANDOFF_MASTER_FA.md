@@ -280,3 +280,10 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - Ledger تابع جداگانه برای claim سفارش تأییدشده دارد که به هر سه شرط manual approval، live orders و execution authorization نیاز دارد؛ مسیر API ارسال سفارش و حفاظت خودکار OCO هنوز متصل نشده‌اند.
 - CI روی SHA کد \`99526df393e5350c661aa1f86b1f55d84025fdd4\` سبز است: 6/6 Job؛ Backend Ubuntu و Windows هر دو 1444 passed، 2 skipped و 11 warnings؛ Frontend، Signal Analytics، PostgreSQL Integration، Deployment Audit و Graphify موفق.
 - وضعیت نهایی: مرحله precision/final-risk/manual-confirm در کد و تست تکمیل؛ ارسال سفارش، نصب خودکار OCO، supervisor/worker حساب اصلی و اثبات Runtime واقعی باز هستند. هیچ سفارش واقعی، merge یا deploy انجام نشده است.
+
+## آخرین تغییرات شاخه کاری — 2026-12-27
+- انتخاب حالت ورود دمو در رابط به‌صورت idempotent و با قفل درخواست پیاده‌سازی شد؛ API نیز وضعیت تکراری را بدون تغییر timestamp و audit event تازه می‌پذیرد.
+- سطح و هندسه کارت‌های تنظیمات دمو و اصلی با توکن‌های مشترک هماهنگ شد؛ محدودیت حساب اصلی و تفاوت فیلدهای ریسک/سرمایه حفظ شد.
+- Scheduler آخرین تکمیل و نتیجه چرخه‌های Paper را در status file مشترک ثبت می‌کند؛ گزارش مدیر از روی heartbeat و completion timestamp، سلامت چرخه را محاسبه می‌کند.
+- تست‌های API idempotency، نوشتن heartbeat و محاسبه وضعیت Worker در CI اضافه/گسترش یافتند. هیچ Worker محلی یا Production اجرا نشده است.
+- تست CI فقط رفتار کد را اثبات می‌کند؛ Stop Loss زنده و بازیابی WebSocket در Runtime همچنان در Issue #17 باز می‌ماند.

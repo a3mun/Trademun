@@ -4429,6 +4429,10 @@ def update_paper_auto_entry(
         config = json.loads(row.config_json or "{}")
         if not isinstance(config, dict):
             raise ValueError("invalid_config")
+        current_active = config.get("paper_auto_entry_enabled") is True
+        if current_active is (body.active is True) and config.get("mode") == "paper" and config.get("execution_authorized") is False:
+            session.rollback()
+            return {"ok": True, "session_id": row.id, "paper_auto_entry_enabled": current_active, "changed": False, "scheduler_worker_must_be_enabled": True, "position_worker_must_be_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED, "execution_authorized": False, "live_order_submitted": False}
         if body.active is True:
             if config.get("selected_account_mode", "paper") != "paper":
                 raise HTTPException(status_code=409, detail="paper_account_mode_inactive")
@@ -4493,6 +4497,7 @@ def update_paper_auto_entry(
         "ok": True,
         "session_id": row.id,
         "paper_auto_entry_enabled": config["paper_auto_entry_enabled"],
+        "changed": True,
         "scheduler_worker_must_be_enabled": True,
         "position_worker_must_be_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED,
         "execution_authorized": False,

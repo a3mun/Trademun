@@ -577,3 +577,11 @@
 - [ ] Worker/supervisor حساب اصلی، بازیابی پس از restart و اثبات Runtime واقعی Stop Loss باز است. تست‌های خودکار Worker Paper در CI موفق‌اند، اما جایگزین Runtime Production نیستند.
 - CI روی \`99526df393e5350c661aa1f86b1f55d84025fdd4\`: 6/6 موفق؛ Ubuntu/Windows هر دو 1444 passed، 2 skipped، 11 warnings.
 - قفل اجرا حفظ شود: \`execution_authorized=false\` و \`live_orders_enabled=false\`. هیچ سفارش واقعی یا deploy انجام نشده است.
+
+## اولویت بعدی — چهار مرحله پایداری و پایش (2026-12-27)
+- [x] جلوگیری از کلیک/درخواست تکراری انتخاب ورود خودکار و idempotency در API.
+- [x] هم‌راستاسازی توکن‌های بصری کارت‌های تنظیمات دمو و اصلی، بدون یکسان‌سازی منطق اختصاصی حساب‌ها.
+- [x] افزودن ثبت آخرین چرخه و نتیجه Workerهای مدیریت موقعیت، Quote Exit، AutoEntry و Opportunity Scanner در heartbeat مشترک Scheduler.
+- [x] نمایش سلامت واقعی چرخه‌ها در گزارش مدیر و پوشش تست CI برای وضعیت healthy/stale/disabled/error.
+- [ ] اثبات Runtime انتها‌به‌انتها Stop Loss، partial fill، retry و persistence روی سرویس مجاز؛ Issue #17 همچنان باز است.
+- [ ] مشاهده بازیابی WebSocket پس از قطع طولانی و بررسی عملی latency/timeout/DB pool روی محیط Production با مجوز مستقل.

@@ -269,3 +269,9 @@ GitHub Actions روی commit کد e1b05dc موفق شد: 765 تست Backend در
 - پس از بررسی account preflight، زیان روزانه، بودجه زیان، وجه تضمین، عمق هر دو سمت، freshness، precision و depth utilization، خروجی نهایی \`final_risk_checked=true\` و \`ready_for_manual_review=true\` می‌شود.
 - آماده‌سازی سفارش در Ledger با state \`awaiting_confirmation\`، hash توکن تصادفی و expiry سه‌دقیقه‌ای ثبت می‌شود. مسیر confirm با snapshot تازه و مقایسه مقادیر مالی، تأیید کاربر را یک‌بارمصرف ثبت می‌کند؛ هیچ درخواست TRADE از مسیر confirm ارسال نمی‌شود.
 - \`execution_authorized\` و \`live_order_submitted\` در تمام این مسیرها false هستند. مسیر API ارسال ورود و نصب خودکار OCO/worker حساب اصلی هنوز وجود ندارد.
+
+## پایش Runtime و انتخاب ورود — 2026-12-27
+- API ورود خودکار برای درخواست تکراری با وضعیت ذخیره‌شده یکسان idempotent است و رویداد audit یا تغییر timestamp تکراری ایجاد نمی‌کند.
+- فایل `data/scheduler_status.json` علاوه بر heartbeat و فهرست jobها، آخرین تکمیل و نتیجه چرخه‌های Paper را ثبت می‌کند: مدیریت کندلی، Quote Exit، AutoEntry و Opportunity Scanner.
+- endpoint مدیر `/admin/trading-bot/diagnostics` وضعیت هر چرخه را از زمان تکمیل واقعی محاسبه می‌کند؛ enabled/configured به‌تنهایی به‌عنوان سلامت گزارش نمی‌شود.
+- CI مسیرهای موجود تحلیل/ورود خودکار و خروج SL/TP را اجرا می‌کند؛ Runtime واقعی Production همچنان جداگانه اثبات نشده است.

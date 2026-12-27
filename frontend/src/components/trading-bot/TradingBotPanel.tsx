@@ -1064,6 +1064,7 @@ export function TradingBotPanel() {
   const [paperDailyRisk, setPaperDailyRisk] = useState<PaperDailyRiskStatus | null>(null);
   const [paperKillSwitchSaving, setPaperKillSwitchSaving] = useState(false);
   const [paperAutoEntrySaving, setPaperAutoEntrySaving] = useState(false);
+  const paperAutoEntryRequestInFlight = useRef(false);
   const [paperCloseLoading, setPaperCloseLoading] = useState<number | null>(null);
   const paperCloseRequests = useRef(new Set<number>());
   const paperCloseIdempotencyKeys = useRef(new Map<number, string>());
@@ -1581,7 +1582,8 @@ export function TradingBotPanel() {
   }, [token, authHeaders, paperSessionId]);
 
   const setPaperAutoEntry = async (active: boolean, confirmed = false) => {
-    if (!token || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving) return;
+    if (!token || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperAutoEntryRequestInFlight.current) return;
+    if (paperDailyRisk && paperDailyRisk.paper_auto_entry_enabled === active) return;
     if (!confirmed) {
       setConfirmation({ title: active ? "فعال‌سازی ورود خودکار دمو" : "غیرفعال‌سازی ورود خودکار", description: active ? "در صورت فعال بودن تنظیمات لازم در سرور، ربات می‌تواند فرصت‌های معتبر را بدون تأیید جداگانه هر موقعیت در حساب دمو ثبت کند. این گزینه هیچ سفارش واقعی ارسال نمی‌کند و همچنان محدودیت‌های ریسک اعمال می‌شوند." : "ورودهای خودکار جدید غیرفعال می‌شوند؛ مدیریت معاملات دمو باز ادامه دارد.", confirmLabel: active ? "فعال‌سازی ورود خودکار" : "غیرفعال‌سازی", onConfirm: async () => { setConfirmation(null); await setPaperAutoEntry(active, true); } });
       return;
@@ -1599,6 +1601,7 @@ export function TradingBotPanel() {
         return;
       }
     }
+    paperAutoEntryRequestInFlight.current = true;
     setPaperAutoEntrySaving(true);
     try {
       const response = await fetch(`${API_URL}/trading-bot/paper/auto-entry`, {
@@ -1616,6 +1619,7 @@ export function TradingBotPanel() {
     } catch (err) {
       setError(networkAwareError(err, "تغییر وضعیت ورود خودکار انجام نشد."));
     } finally {
+      paperAutoEntryRequestInFlight.current = false;
       setPaperAutoEntrySaving(false);
     }
   };
@@ -3091,6 +3095,9 @@ export function TradingBotPanel() {
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="advanced-settings"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="session-setup"],
         [data-trading-bot="true"][data-bot-view="settings"][data-bot-account-mode="paper"] [data-bot-section="paper-session-controls"] { display: block !important; }
+        /* Demo and main settings share the same outer card geometry and surface tokens. */
+        [data-bot-section="main-settings"], [data-bot-section="paper-engine"], [data-bot-section="advanced-settings"], [data-bot-section="preferences"] { border-radius:1rem!important; border-color:rgba(255,255,255,.08)!important; background-color:#101d2a!important; min-width:0; }
+        [data-bot-section="main-settings"] .rounded-xl.border, [data-bot-section="paper-engine"] .rounded-xl.border, [data-bot-section="advanced-settings"] .rounded-xl.border, [data-bot-section="preferences"] .rounded-xl.border, [data-bot-section="costs"].rounded-xl.border { min-width:0; border-radius:.75rem; }
       `}</style>
 
       {activeBotView === "guide" && (
@@ -3150,8 +3157,8 @@ export function TradingBotPanel() {
           <div className="mt-2 rounded-lg border border-white/[0.07] bg-[#101d2a] p-2.5 shadow-[inset_2px_2px_6px_rgba(0,0,0,.16),inset_-1px_-1px_5px_rgba(255,255,255,.02)]">
             <p className="text-xs font-bold text-slate-200">شیوه ورود به موقعیت</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(false)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold transition-colors ${!paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shadow-[0_2px_10px_rgba(16,185,129,0.08)]" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
-              <button type="button" disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving} onClick={() => void setPaperAutoEntry(true)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>خودکار · بدون تأیید هر ورود</button>
+              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === false} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === false} onClick={() => void setPaperAutoEntry(false)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled === false ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shadow-[0_2px_10px_rgba(16,185,129,0.08)]" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>نیمه‌خودکار · با تأیید من</button>
+              <button type="button" aria-pressed={paperDailyRisk?.paper_auto_entry_enabled === true} disabled={activeAccountMode !== "paper" || !paperSession || paperSession.status !== "active" || paperAutoEntrySaving || paperDailyRisk?.paper_auto_entry_enabled === true} onClick={() => void setPaperAutoEntry(true)} className={`min-h-10 rounded-lg border px-3 text-xs font-bold transition-colors ${paperDailyRisk?.paper_auto_entry_enabled === true ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-[#182a3b] text-slate-300 hover:bg-white/[0.05]"} disabled:opacity-40`}>خودکار · بدون تأیید هر ورود</button>
             </div>
             <p className="mt-2 text-[11px] leading-5 text-slate-400">{activeAccountMode === "main" ? "اجرای معاملات اصلی هنوز فعال نشده است." : paperDailyRisk?.paper_auto_entry_enabled ? "ورود خودکار دمو فعال است و به فعال‌بودن سرویس‌های پس‌زمینه سرور وابسته است." : "در حالت نیمه‌خودکار، محاسبه حجم و ریسک خودکار است؛ ثبت هر موقعیت با تأیید شما انجام می‌شود."}</p>
 

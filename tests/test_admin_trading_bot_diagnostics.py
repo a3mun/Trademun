@@ -12,10 +12,16 @@ from api.models import (
     TradingBotPaperEvent,
     TradingBotPaperFill,
 )
+import api.routers.admin as admin_router
 from api.routers.admin import get_trading_bot_diagnostics
 
 
-def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
+def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted(monkeypatch, tmp_path):
+    monkeypatch.setattr(admin_router, "BASE_DIR", tmp_path)
+    status_dir = tmp_path / "data"
+    status_dir.mkdir()
+    status_now = datetime.now(timezone.utc)
+    (status_dir / "scheduler_status.json").write_text(json.dumps({"heartbeat_at": status_now.isoformat(), "jobs": [{"id": "trading_bot_paper_position_manager", "next_run_time": None}, {"id": "trading_bot_paper_quote_exit_manager", "next_run_time": None}], "worker_jobs": {"trading_bot_paper_position_manager": {"enabled": True, "interval_seconds": 60, "last_completed_at": status_now.isoformat(), "last_status": "success"}, "trading_bot_paper_quote_exit_manager": {"enabled": True, "interval_seconds": 2, "last_completed_at": (status_now - timedelta(seconds=60)).isoformat(), "last_status": "success"}}}), encoding="utf-8")
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -138,6 +144,10 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted():
 
     assert report["ok"] is True
     assert report["diagnostic_schema_version"] == 1
+    assert report["worker_status"]["scheduler"]["status"] == "healthy"
+    assert report["worker_status"]["workers"]["trading_bot_paper_position_manager"]["status"] == "healthy"
+    assert report["worker_status"]["workers"]["trading_bot_paper_quote_exit_manager"]["status"] == "stale"
+    assert report["worker_status"]["workers"]["trading_bot_paper_auto_entry"]["status"] == "disabled"
     assert report["summary"]["active_sessions"] == 1
     assert report["summary"]["open_positions"] == 1
     assert report["summary"]["closed_positions_in_window"] == 1

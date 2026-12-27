@@ -85,3 +85,35 @@ def test_position_worker_error_logs_are_rate_limited():
         "paper_position", error, meaningful_keys=(), error_keys=("errors",),
         now_monotonic=160,
     )
+
+def test_scheduler_status_records_per_worker_completion_and_error(tmp_path, monkeypatch):
+    import json
+    from datetime import datetime
+    from types import SimpleNamespace
+    from api import config
+
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+
+    class FakeScheduler:
+        def get_jobs(self):
+            return [
+                SimpleNamespace(id="trading_bot_paper_position_manager", next_run_time=None),
+                SimpleNamespace(id="trading_bot_paper_quote_exit_manager", next_run_time=None),
+            ]
+
+    scheduler = FakeScheduler()
+    scheduler_worker.write_scheduler_status(scheduler, SimpleNamespace(job_id="trading_bot_paper_quote_exit_manager", exception=None))
+    status_path = tmp_path / "data" / "scheduler_status.json"
+    payload = json.loads(status_path.read_text(encoding="utf-8"))
+    quote = payload["worker_jobs"]["trading_bot_paper_quote_exit_manager"]
+    assert quote["enabled"] is True
+    assert quote["last_status"] == "success"
+    assert datetime.fromisoformat(quote["last_completed_at"]).tzinfo is not None
+    assert payload["worker_jobs"]["trading_bot_paper_auto_entry"]["enabled"] is False
+
+    scheduler_worker.write_scheduler_status(scheduler, SimpleNamespace(job_id="trading_bot_paper_quote_exit_manager", exception=RuntimeError("private details")))
+    payload = json.loads(status_path.read_text(encoding="utf-8"))
+    quote = payload["worker_jobs"]["trading_bot_paper_quote_exit_manager"]
+    assert quote["last_status"] == "error"
+    assert quote["last_error"] == "RuntimeError"
+    assert "private details" not in status_path.read_text(encoding="utf-8")

@@ -330,6 +330,8 @@ def run_nightly_cache_maintenance():
         )
 
 _status_file_lock = threading.Lock()
+_PAPER_WORKER_JOB_INTERVALS = {"trading_bot_paper_position_manager": 60, "trading_bot_paper_quote_exit_manager": 2, "trading_bot_paper_auto_entry": 300, "trading_bot_opportunity_scanner": 600}
+
 
 def write_scheduler_status(scheduler, event=None):
     """Persist a small, secret-free scheduler heartbeat for admin monitoring."""
@@ -357,13 +359,19 @@ def write_scheduler_status(scheduler, event=None):
             )
             exception = getattr(event, "exception", None)
             current["last_job_error"] = type(exception).__name__ if exception else None
-        current["jobs"] = [
-            {
-                "id": job.id,
-                "next_run_time": job.next_run_time.isoformat() if job.next_run_time else None,
-            }
-            for job in scheduler.get_jobs()
-        ]
+        scheduled_jobs = {job.id: job for job in scheduler.get_jobs()}
+        current["jobs"] = [{"id": job.id, "next_run_time": job.next_run_time.isoformat() if job.next_run_time else None} for job in scheduled_jobs.values()]
+        worker_jobs = current.setdefault("worker_jobs", {})
+        for job_id, interval_seconds in _PAPER_WORKER_JOB_INTERVALS.items():
+            state = worker_jobs.setdefault(job_id, {})
+            state["enabled"] = job_id in scheduled_jobs
+            state["interval_seconds"] = interval_seconds
+            state["next_run_at"] = scheduled_jobs[job_id].next_run_time.isoformat() if job_id in scheduled_jobs and scheduled_jobs[job_id].next_run_time else None
+            if event is not None and getattr(event, "job_id", None) == job_id:
+                exception = getattr(event, "exception", None)
+                state["last_completed_at"] = now
+                state["last_status"] = "error" if exception is not None else "success"
+                state["last_error"] = type(exception).__name__ if exception is not None else None
         tmp_path = None
         try:
             with tempfile.NamedTemporaryFile(

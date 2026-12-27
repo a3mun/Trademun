@@ -807,8 +807,19 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     enabled = client.put("/trading-bot/paper/auto-entry", json={"active": True})
     assert enabled.status_code == 200
     assert enabled.json()["paper_auto_entry_enabled"] is True
+    assert enabled.json()["changed"] is True
     assert enabled.json()["scheduler_worker_must_be_enabled"] is True
     assert enabled.json()["position_worker_must_be_enabled"] is True
+
+    db.refresh(row)
+    enabled_updated_at = row.updated_at
+    enabled_events = db.exec(select(TradingBotPaperEvent).where(TradingBotPaperEvent.user_id == user.id, TradingBotPaperEvent.session_id == paper.id, TradingBotPaperEvent.event_type == "paper_auto_entry_toggled")).all()
+    repeated_enabled = client.put("/trading-bot/paper/auto-entry", json={"active": True})
+    assert repeated_enabled.status_code == 200
+    assert repeated_enabled.json()["changed"] is False
+    db.refresh(row)
+    assert row.updated_at == enabled_updated_at
+    assert db.exec(select(TradingBotPaperEvent).where(TradingBotPaperEvent.user_id == user.id, TradingBotPaperEvent.session_id == paper.id, TradingBotPaperEvent.event_type == "paper_auto_entry_toggled")).all() == enabled_events
 
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
     status = client.get(
@@ -827,6 +838,16 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     disabled = client.put("/trading-bot/paper/auto-entry", json={"active": False})
     assert disabled.status_code == 200
     assert disabled.json()["paper_auto_entry_enabled"] is False
+    assert disabled.json()["changed"] is True
+    db.refresh(row)
+    disabled_updated_at = row.updated_at
+    disabled_events = db.exec(select(TradingBotPaperEvent).where(TradingBotPaperEvent.user_id == user.id, TradingBotPaperEvent.session_id == paper.id, TradingBotPaperEvent.event_type == "paper_auto_entry_toggled")).all()
+    repeated_disabled = client.put("/trading-bot/paper/auto-entry", json={"active": False})
+    assert repeated_disabled.status_code == 200
+    assert repeated_disabled.json()["changed"] is False
+    db.refresh(row)
+    assert row.updated_at == disabled_updated_at
+    assert db.exec(select(TradingBotPaperEvent).where(TradingBotPaperEvent.user_id == user.id, TradingBotPaperEvent.session_id == paper.id, TradingBotPaperEvent.event_type == "paper_auto_entry_toggled")).all() == disabled_events
     db.close()
     engine.dispose()
 

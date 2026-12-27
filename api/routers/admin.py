@@ -2605,6 +2605,62 @@ def _diagnostic_decimal(value) -> Decimal:
     return number if number.is_finite() else Decimal("0")
 
 
+_PAPER_WORKER_DIAGNOSTIC_JOBS = {
+    "trading_bot_paper_position_manager": ("مدیریت موقعیت‌های باز", 180),
+    "trading_bot_paper_quote_exit_manager": ("پایش لحظه‌ای حد سود و ضرر", 30),
+    "trading_bot_paper_auto_entry": ("ورود خودکار دمو", 900),
+    "trading_bot_opportunity_scanner": ("بررسی فرصت‌ها", 1800),
+}
+
+
+def _paper_worker_runtime_status(now: datetime) -> dict:
+    """Read the shared Scheduler heartbeat and per-job completion timestamps."""
+    status_path = BASE_DIR / "data" / "scheduler_status.json"
+    try:
+        payload = json.loads(status_path.read_text(encoding="utf-8"))
+        heartbeat = datetime.fromisoformat(payload["heartbeat_at"])
+        if heartbeat.tzinfo is None:
+            heartbeat = heartbeat.replace(tzinfo=timezone.utc)
+        heartbeat_age = max(0, int((now - heartbeat.astimezone(timezone.utc)).total_seconds()))
+        scheduler_status = {"status": "healthy" if heartbeat_age <= 180 else "stale", "heartbeat_at": heartbeat.isoformat(), "age_seconds": heartbeat_age}
+        scheduled_ids = {str(item.get("id")) for item in payload.get("jobs", []) if isinstance(item, dict) and item.get("id")}
+        recorded_workers = payload.get("worker_jobs")
+        if not isinstance(recorded_workers, dict):
+            recorded_workers = {}
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        scheduler_status = {"status": "unknown", "heartbeat_at": None, "age_seconds": None}
+        scheduled_ids = set()
+        recorded_workers = {}
+
+    workers = {}
+    for job_id, (label, stale_after_seconds) in _PAPER_WORKER_DIAGNOSTIC_JOBS.items():
+        recorded = recorded_workers.get(job_id)
+        if not isinstance(recorded, dict):
+            recorded = {}
+        enabled = job_id in scheduled_ids and recorded.get("enabled") is not False
+        last_completed_at = recorded.get("last_completed_at")
+        last_age_seconds = None
+        if isinstance(last_completed_at, str):
+            try:
+                completed = datetime.fromisoformat(last_completed_at)
+                if completed.tzinfo is None:
+                    completed = completed.replace(tzinfo=timezone.utc)
+                last_age_seconds = max(0, int((now - completed.astimezone(timezone.utc)).total_seconds()))
+            except ValueError:
+                last_age_seconds = None
+        if not enabled:
+            status = "disabled"
+        elif last_age_seconds is None:
+            status = "waiting"
+        elif recorded.get("last_status") == "error":
+            status = "error"
+        elif last_age_seconds > stale_after_seconds:
+            status = "stale"
+        else:
+            status = "healthy"
+        workers[job_id] = {"label": label, "enabled": enabled, "status": status, "last_completed_at": last_completed_at, "age_seconds": last_age_seconds, "interval_seconds": recorded.get("interval_seconds"), "last_error": recorded.get("last_error")}
+    return {"scheduler": scheduler_status, "workers": workers}
+
 @router.get("/trading-bot/diagnostics")
 def get_trading_bot_diagnostics(
     hours: int = 24,
@@ -2888,6 +2944,7 @@ def get_trading_bot_diagnostics(
         "diagnostic_schema_version": 1,
         "generated_at": now.isoformat(),
         "window_hours": hours,
+        "worker_status": _paper_worker_runtime_status(now),
         "truncated": any(len(rows) >= limit for rows in (events, sessions, positions, closed_positions, fills)),
         "summary": {
             "active_sessions": int(active_session_count or 0),
