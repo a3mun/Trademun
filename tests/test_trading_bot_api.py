@@ -1549,7 +1549,9 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
     assert risk["risk_budget_usdt"] == "2.5"
     assert risk["quantity_currency"] == "BTC"
     assert [row["label"] for row in risk["take_profit_estimates"]] == ["TP1", "TP2", "TP3"]
-    assert risk["daily_loss_guard_checked"] is False
+    assert risk["daily_loss_guard_checked"] is True
+    assert risk["daily_realized_loss_usdt"] == "0"
+    assert risk["daily_loss_limit_usdt"] == "30.0"
     assert risk["order_book_checked"] is True
     assert risk["entry_depth_checked"] is True
     assert risk["exit_depth_checked"] is False
