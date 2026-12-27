@@ -221,7 +221,8 @@ def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(mon
             return []
 
         def start(self):
-            raise KeyboardInterrupt
+            import signal
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
 
         def shutdown(self, *, wait):
             assert wait is True
@@ -257,9 +258,12 @@ def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(mon
     scheduler_worker.scheduler_instance = None
     scheduler_worker._ws_thread = None
 
-    with pytest.raises(KeyboardInterrupt):
+    previous_sigterm_handler = __import__("signal").getsignal(__import__("signal").SIGTERM)
+    with pytest.raises(SystemExit) as exc:
         scheduler_worker.main()
 
+    assert exc.value.code == 128 + __import__("signal").SIGTERM
+    assert __import__("signal").getsignal(__import__("signal").SIGTERM) is previous_sigterm_handler
     assert captured["scheduler_shutdown"] is True
     assert "trading_bot_paper_position_manager" in captured["jobs"]
     assert "trading_bot_paper_quote_exit_manager" in captured["jobs"]
