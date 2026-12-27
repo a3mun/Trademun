@@ -276,3 +276,62 @@ def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(mon
     assert engine.disposed is True
     assert scheduler_worker.scheduler_instance is None
     assert scheduler_worker._ws_thread is None
+
+
+
+def test_auto_entry_worker_cycle_stats_are_persisted(tmp_path, monkeypatch):
+    import json
+    from api import config
+
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+    scheduler_worker.write_worker_cycle_stats(
+        "trading_bot_paper_auto_entry",
+        {
+            "sessions_seen": 8,
+            "enabled": 2,
+            "created": 1,
+            "duplicates": 0,
+            "blocked": 1,
+            "deferred": 3,
+            "errors": 0,
+            "api_key": "must-not-be-saved",
+        },
+    )
+    payload = json.loads((tmp_path / "data" / "scheduler_status.json").read_text(encoding="utf-8"))
+    worker = payload["worker_jobs"]["trading_bot_paper_auto_entry"]
+    assert worker["last_cycle_status"] == "success"
+    assert worker["last_cycle_stats"]["sessions_seen"] == 8
+    assert worker["last_cycle_stats"]["enabled"] == 2
+    assert worker["last_cycle_stats"]["created"] == 1
+    assert worker["last_cycle_stats"]["deferred"] == 3
+    assert "api_key" not in json.dumps(payload)
+
+
+def test_scheduler_status_records_missed_worker_run_without_claiming_completion(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from api import config
+    from apscheduler.events import EVENT_JOB_MISSED
+
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+
+    class FakeScheduler:
+        def get_jobs(self):
+            return [
+                SimpleNamespace(id="trading_bot_paper_auto_entry", next_run_time=None),
+            ]
+
+    scheduler_worker.write_scheduler_status(
+        FakeScheduler(),
+        SimpleNamespace(
+            job_id="trading_bot_paper_auto_entry",
+            exception=None,
+            code=EVENT_JOB_MISSED,
+        ),
+    )
+    payload = json.loads((tmp_path / "data" / "scheduler_status.json").read_text(encoding="utf-8"))
+    worker = payload["worker_jobs"]["trading_bot_paper_auto_entry"]
+    assert payload["last_job_status"] == "skipped"
+    assert payload["last_job_skip_reason"] == "misfire"
+    assert worker["last_skipped_reason"] == "misfire"
+    assert "last_completed_at" not in worker
