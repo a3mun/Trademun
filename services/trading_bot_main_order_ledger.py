@@ -797,6 +797,17 @@ def reconcile_main_order_oco_pair_snapshot(
             return parsed if parsed > 0 else None
         return None
 
+    expected_side = "sell" if order.direction == "long" else "buy"
+    try:
+        expected_amount = Decimal(str(pair.get("amount")))
+        expected_tp = Decimal(str(pair.get("take_profit_price")))
+        expected_stop = Decimal(str(pair.get("stop_price")))
+        expected_stop_limit = Decimal(str(pair.get("stop_limit_price")))
+    except (InvalidOperation, TypeError, ValueError):
+        raise MainOrderLedgerError("invalid_persisted_oco_plan") from None
+    if any(not value.is_finite() or value <= 0 for value in (expected_amount, expected_tp, expected_stop, expected_stop_limit)):
+        raise MainOrderLedgerError("invalid_persisted_oco_plan")
+
     expected_ids: set[int] = set()
     saved_ids = pair.get("exchange_order_ids")
     if isinstance(saved_ids, list):
@@ -821,17 +832,6 @@ def reconcile_main_order_oco_pair_snapshot(
         indexed[exchange_id] = raw
     if set(indexed) != expected_ids:
         raise MainOrderLedgerError("oco_order_snapshot_ids_mismatch")
-
-    expected_side = "sell" if order.direction == "long" else "buy"
-    try:
-        expected_amount = Decimal(str(pair.get("amount")))
-        expected_tp = Decimal(str(pair.get("take_profit_price")))
-        expected_stop = Decimal(str(pair.get("stop_price")))
-        expected_stop_limit = Decimal(str(pair.get("stop_limit_price")))
-    except (InvalidOperation, TypeError, ValueError):
-        raise MainOrderLedgerError("invalid_persisted_oco_plan") from None
-    if any(not value.is_finite() or value <= 0 for value in (expected_amount, expected_tp, expected_stop, expected_stop_limit)):
-        raise MainOrderLedgerError("invalid_persisted_oco_plan")
     normalized: dict[str, dict[str, Any]] = {}
     malformed = False
     for exchange_id, raw in indexed.items():
