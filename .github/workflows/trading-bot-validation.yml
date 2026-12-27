@@ -96,6 +96,7 @@ jobs:
       JWT_SECRET: ci-test-secret-that-is-long-enough-for-settings-validation
       DISABLE_NOTIFICATIONS: "true"
       TRADING_BOT_SHARED_CACHE_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/trademun_test
+      TRADING_BOT_PAPER_WORKER_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/trademun_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
