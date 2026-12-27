@@ -2520,7 +2520,7 @@ export function TradingBotPanel() {
         body: JSON.stringify({
           public_key: publicKey.trim(),
           private_key: privateKey,
-          permissions: ["READ"],
+          permissions: ["READ", "TRADE"],
         }),
         cache: "no-store",
       });
@@ -3247,7 +3247,8 @@ export function TradingBotPanel() {
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
                   <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
                 </div>
-                <p>در نسخه فعلی فقط دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. دسترسی‌های <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> و <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> را فعال نکنید؛ مسیر سفارش واقعی هنوز پیاده‌سازی نشده است.</p>
+                <p>برای اتصال حساب اصلی، دسترسی‌های <bdi dir="ltr" className="font-mono text-white">READ</bdi> و <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> را فعال کنید؛ READ برای دریافت اطلاعات حساب و TRADE برای مسیر ثبت و مدیریت سفارش‌ها استفاده می‌شود. دسترسی <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> لازم نیست و نباید فعال شود.</p>
+                <p className="mt-2">IP سرور تریدمون برای مجازسازی در نوبیتکس: <bdi dir="ltr" className="rounded bg-black/30 px-2 py-1 font-mono text-white">185.128.139.24</bdi></p>
                 <p className="mt-1">برای استفاده از معاملات تعهدی، موجودی موردنیاز را خودتان در پنل نوبیتکس به کیف‌پول تعهدی منتقل کنید. این جابه‌جایی خارج از تریدمون انجام می‌شود و ربات به مجوز انتقال یا برداشت نیاز ندارد.</p>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
               </div>
@@ -3450,7 +3451,7 @@ export function TradingBotPanel() {
           <div className="grid gap-3 sm:grid-cols-2">
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">1. اتصال امن نوبیتکس</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">برای خواندن موجودی و اطلاعات حساب فقط مجوز <bdi className="font-mono text-sky-200">READ</bdi> را فعال کنید؛ دسترسی معامله و برداشت در نسخه فعلی لازم نیست. کلید خصوصی در مرورگر ذخیره نمی‌شود.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">برای اتصال حساب اصلی، مجوزهای <bdi className="font-mono text-sky-200">READ</bdi> و <bdi className="font-mono text-sky-200">TRADE</bdi> را فعال کنید. مجوز برداشت لازم نیست. کلید خصوصی در مرورگر ذخیره نمی‌شود.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">2. ساخت حساب دمو</h4>
