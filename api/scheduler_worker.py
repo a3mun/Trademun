@@ -627,6 +627,13 @@ def run_paper_opportunity_scan_cycle():
         raise
 
 
+def _paper_auto_entry_worker_enabled() -> bool:
+    """Require explicit opt-in before scheduling any automatic paper entries."""
+    return os.getenv(
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+
+
 def run_paper_auto_entry_cycle():
     """Create paper positions only for sessions that explicitly enabled auto-entry."""
     from sqlmodel import Session
@@ -716,9 +723,7 @@ def main():
 
     # Paper workers are available by default; actual entries still require explicit per-user opt-in.
     # No live order API exists in this worker.
-    paper_auto_entry_worker_enabled = os.getenv(
-        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true"
-    ).strip().lower() in {"1", "true", "yes", "on"}
+    paper_auto_entry_worker_enabled = _paper_auto_entry_worker_enabled()
     paper_position_worker_requested = os.getenv(
         "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
