@@ -2648,7 +2648,9 @@ def _paper_worker_runtime_status(now: datetime) -> dict:
                 last_age_seconds = max(0, int((now - completed.astimezone(timezone.utc)).total_seconds()))
             except ValueError:
                 last_age_seconds = None
-        if not enabled:
+        if scheduler_status["status"] == "unknown":
+            status = "unknown"
+        elif not enabled:
             status = "disabled"
         elif last_age_seconds is None:
             status = "waiting"
