@@ -48,7 +48,7 @@ from services.trading_bot_main_reconciliation import (
 )
 from services.trading_bot_main_order_ledger import (
     MainOrderLedgerError,
-    confirm_main_order_review,
+    confirm_main_order_review as record_main_order_confirmation,
     create_pending_main_order,
     get_user_main_order,
     record_main_order_reconciliation,
@@ -1518,7 +1518,7 @@ def confirm_main_order_review(
         raise HTTPException(status_code=409, detail="main_review_risk_changed")
 
     try:
-        confirmed = confirm_main_order_review(
+        confirmed = record_main_order_confirmation(
             session,
             order_id=order.id,
             user_id=user.id,
