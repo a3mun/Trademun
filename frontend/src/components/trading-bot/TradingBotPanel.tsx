@@ -3214,7 +3214,7 @@ export function TradingBotPanel() {
             <form onSubmit={handleConnect} className="space-y-3">
               <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
                 <p className="text-sm font-bold text-[#e2c17e]">راهنمای سریع اتصال</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-300">در نوبیتکس API Key بسازید و فقط دسترسی READ را فعال کنید. در نسخه فعلی ثبت سفارش واقعی وجود ندارد؛ دسترسی TRADE، برداشت یا انتقال وجه لازم نیست.</p>
+                <p className="mt-1 text-[11px] leading-5 text-slate-300">برای اتصال حساب اصلی و استفاده از مسیر معاملات نیمه‌خودکار، مجوزهای READ و TRADE را فعال کنید. مجوز WITHDRAW لازم نیست؛ IP سرور تریدمون را نیز در فهرست IPهای مجاز نوبیتکس ثبت کنید.</p>
               </div>
               <div>
                 <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
