@@ -496,6 +496,10 @@ async def _listen_nobitex():
 
 
 _background_ws_thread: threading.Thread | None = None
+_background_ws_loop: asyncio.AbstractEventLoop | None = None
+_background_ws_task: asyncio.Task | None = None
+_background_ws_ready = threading.Event()
+_background_ws_stop_requested = threading.Event()
 _background_ws_lock = threading.Lock()
 
 # Symbols held by active paper positions. The scheduler refreshes this set;
@@ -572,19 +576,38 @@ def start_nobitex_ws_background_thread():
     with _background_ws_lock:
         if _background_ws_thread is not None and _background_ws_thread.is_alive():
             return _background_ws_thread
+        _background_ws_ready.clear()
+        _background_ws_stop_requested.clear()
 
         def _run():
+            global _background_ws_loop, _background_ws_task, _background_ws_thread
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
+            task = loop.create_task(_listen_nobitex(), name="nobitex-ws-listener")
+            with _background_ws_lock:
+                _background_ws_loop = loop
+                _background_ws_task = task
+                _background_ws_ready.set()
+            if _background_ws_stop_requested.is_set():
+                task.cancel()
             try:
-                loop.run_until_complete(_listen_nobitex())
+                loop.run_until_complete(task)
             finally:
                 pending = asyncio.all_tasks(loop)
-                for task in pending:
-                    task.cancel()
+                for pending_task in pending:
+                    pending_task.cancel()
                 if pending:
-                    loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+                    loop.run_until_complete(
+                        asyncio.gather(*pending, return_exceptions=True)
+                    )
                 loop.close()
+                with _background_ws_lock:
+                    if _background_ws_loop is loop:
+                        _background_ws_loop = None
+                        _background_ws_task = None
+                    if _background_ws_thread is threading.current_thread():
+                        _background_ws_thread = None
+                    _background_ws_ready.clear()
 
         thread = threading.Thread(
             target=_run,
@@ -595,6 +618,33 @@ def start_nobitex_ws_background_thread():
         thread.start()
         logger.info("[NobitexWS] started dedicated scheduler thread")
         return thread
+
+
+def stop_nobitex_ws_background_thread(*, timeout: float = 5.0) -> bool:
+    """Cancel and join the standalone Nobitex WS loop during worker shutdown."""
+    if not isinstance(timeout, (int, float)) or not 0 < timeout <= 30:
+        raise ValueError("invalid_nobitex_ws_shutdown_timeout")
+    _background_ws_stop_requested.set()
+    with _background_ws_lock:
+        thread = _background_ws_thread
+    if thread is None:
+        return True
+    if thread is threading.current_thread():
+        return False
+    _background_ws_ready.wait(timeout=timeout)
+    with _background_ws_lock:
+        loop = _background_ws_loop
+        task = _background_ws_task
+    if loop is not None and loop.is_running() and task is not None and not task.done():
+        try:
+            loop.call_soon_threadsafe(task.cancel)
+        except RuntimeError:
+            pass
+    thread.join(timeout=timeout)
+    if thread.is_alive():
+        logger.warning("[NobitexWS] background thread did not stop before timeout")
+        return False
+    return True
 
 
 def get_nobitex_price(ticker: str) -> Optional[float]:
