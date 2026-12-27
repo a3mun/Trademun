@@ -9,7 +9,12 @@ from sqlmodel import Session, SQLModel, select
 from api.models import TradingBotPaperEvent, TradingBotPaperFill, TradingBotPaperPosition, TradingBotPaperSession, User
 from services.trading_bot_paper_engine import open_paper_position, update_paper_position
 from services.trading_bot_paper_market_data import ClosedMarketCandle
-from services.trading_bot_paper_persistence import create_paper_session, persist_paper_update
+from services.trading_bot_paper_persistence import (
+    PaperPersistenceError,
+    create_paper_session,
+    load_user_paper_position,
+    persist_paper_update,
+)
 from services.trading_bot_paper_worker import (
     process_open_paper_positions,
     process_nobitex_quote_exits,
@@ -1488,3 +1493,48 @@ def test_quote_worker_logs_blocked_stop_without_trade_price(
     assert blocked_payload["reason"] == "stop_triggered_but_no_executable_depth"
     assert "last_trade_price" not in blocked_payload
     assert not worker_errors
+
+
+def test_quote_exit_cannot_overwrite_position_changed_by_concurrent_close(paper_worker_db):
+    paper, position_id = _seed_open_position(paper_worker_db)
+    row = paper_worker_db.get(TradingBotPaperPosition, position_id)
+    stale_updated_at = row.updated_at
+    position = load_user_paper_position(
+        paper_worker_db,
+        user_id=paper.user_id,
+        session_id=paper.id,
+        position_id=position_id,
+    )
+    stale_quote_update = update_paper_position(
+        position,
+        candle_high="101",
+        candle_low="99",
+        mark_price="100",
+        fee_rate="0.001",
+    )
+
+    # Simulate a manual-close transaction winning while the quote worker is
+    # waiting on market data. Its newer timestamp must invalidate the quote.
+    row.updated_at = stale_updated_at + timedelta(seconds=1)
+    paper_worker_db.add(row)
+    paper_worker_db.commit()
+
+    with pytest.raises(PaperPersistenceError, match="paper_position_changed_during_update"):
+        persist_paper_update(
+            paper_worker_db,
+            user_id=paper.user_id,
+            session_id=paper.id,
+            symbol=row.symbol,
+            timeframe=row.timeframe,
+            position=position,
+            update=stale_quote_update,
+            event_key=f"quote-exit-race:{paper.id}:{position_id}",
+            candle_timestamp=datetime.now(timezone.utc),
+            position_id=position_id,
+            expected_updated_at=stale_updated_at,
+            update_source="quote",
+        )
+
+    paper_worker_db.refresh(row)
+    assert row.updated_at == stale_updated_at + timedelta(seconds=1)
+    assert row.status == "open"
