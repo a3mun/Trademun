@@ -2,7 +2,7 @@
 
 > این سند نقشه فنی لایه‌ها، APIها، سرویس‌ها، Workerها و تست‌هاست. برای وضعیت جاری، محدودیت‌های مالک، شاخه مجاز، تاریخچه چت‌ها و چک‌لیست‌های باز، ابتدا `docs/AI_HANDOFF_MASTER_FA.md` و سپس `docs/AI_HANDOFF_CURRENT_FA.md` را بخوانید. هر snapshot قدیمی در این سند صرفاً تاریخی است و بر handoff جاری مقدم نیست.
 
-## وضعیت مرجع در 2026-12-23
+## وضعیت مرجع در 2026-12-27
 
 - مخزن: `a3mun/Trademun`
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`؛ HEAD را در لحظه کار از GitHub بخوانید.
@@ -10,8 +10,16 @@
 - PR #18 باز و Draft با base فعلی `feature/trading-bot-nobitex-v1`؛ هیچ merge، retarget یا deploy مجاز نیست.
 - Issue #17 پیگیری Stop Loss است؛ Runtime هنوز اثبات نشده است.
 - فقط GitHub/GitHub Actions مجاز است. هیچ تست، ابزار، Graphify یا دیتابیس محلی اجرا/ساخته نشود.
-- آخرین CI ثبت‌شده برای کد SHA `7e4287066e5fa66fa0fb18553bbe7e2ba4886174` موفق بوده؛ CI سبز اثبات Runtime نیست.
+- آخرین CI کامل سبز برای کد SHA `61ed6ac00f9725716918d908cefd74130fffc8f6` است: Run `52129955497` با ۶/۶ Job و Graphify Run `52129955478` موفق. CI سبز اثبات Runtime نیست.
 - این سند برای نقشه فایل و معماری است؛ اولویت کار و وضعیت تکمیل در Master Handoff نگهداری می‌شود.
+
+
+## تغییرات معماری ثبت‌شده در 2026-12-27
+
+- `core/nobitex_ws.py` اکنون برای thread مستقل WebSocket مسیر start/stop کنترل‌شده دارد؛ task حلقه asyncio قابل cancel است و thread در shutdown join می‌شود.
+- `api/scheduler_worker.py` و `api/paper_worker.py` هنگام خروج jobهای Scheduler را drain می‌کنند، thread اختصاصی Nobitex WS را متوقف و Engine را dispose می‌کنند؛ SIGTERM نیز به مسیر cleanup می‌رود.
+- `services/trading_bot_paper_persistence.py` و `services/trading_bot_paper_close.py` ردیف‌های قفل‌شده را با `populate_existing=True` refresh می‌کنند تا identity map قدیمی، stale-write check را دور نزند.
+- تست PostgreSQL در `tests/test_trading_bot_paper_worker_postgres.py` interleaving بین Candle close و Quote قدیمی را با دو Session مستقل و replay از Session تازه پوشش می‌دهد.
 
 ## مسیر خواندن پیشنهادی برای عامل جدید
 
