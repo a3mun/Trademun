@@ -5,20 +5,20 @@
 ## وضعیت ثبت‌شده در 2026-12-27
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `d23b15c28e4aca97c46afcbc8c80cceecec32088`.
-- HEAD مستنداتی PR پس از همگام‌سازی handoff: `d29b8b6d6aeece27f2914c0f14fac5b112039409`؛ تغییرات پس از SHA کد سبز فقط اسناد handoff هستند.
+- آخرین SHA کد دارای CI کامل سبز: `12ac2803c832d85a24cf2d402dc42cc2625afaed`.
+- تغییرات مستنداتی بعد از این SHA، کد اجرایی را تغییر نداده‌اند؛ برای HEAD مستنداتی فعلی، شاخه را مستقیماً از GitHub بخوانید.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 باز (OPEN) و پیش‌نویس (DRAFT) با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
 - Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- نتایج دقیق GitHub Actions روی `d23b15c28e4aca97c46afcbc8c80cceecec32088`:
-  - [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52037333573): **۶/۶ Job موفق**
-    - `full-backend-tests (ubuntu-latest)`: 1426 passed, 2 skipped
-    - `full-backend-tests (windows-latest)`: 1426 passed, 2 skipped
+- نتایج دقیق GitHub Actions روی `12ac2803c832d85a24cf2d402dc42cc2625afaed`:
+  - [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52099820639): **۶/۶ Job موفق**
+    - `full-backend-tests (ubuntu-latest)`: 1434 passed, 2 skipped, 9 warnings
+    - `full-backend-tests (windows-latest)`: 1434 passed, 2 skipped, 9 warnings
     - `signal-analytics-tests`: Success
     - `shared-cache-postgres-integration`: Success
     - `frontend-build`: Success
     - `deployment-audit-script`: Success
-  - [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52037333525): **Success**
+  - [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52099820630): **Success**
 - CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
 ## محدودیت‌های مالک
@@ -206,11 +206,10 @@
 ## اصلاح وضعیت و ادامه کار — 2026-12-27
 
 ### وضعیت جاری GitHub
-- HEAD شاخه هنگام ثبت این اصلاحات: `cf31a8fe1a21f5b9328af8038692a447019a2283`؛ تغییرات مستنداتی بعدی باید SHA را دوباره از GitHub بخوانند.
+- HEAD شاخه هنگام آخرین بررسی پیش از این به‌روزرسانی مستندات: `573d252cae8e1ff1e72d40700bb563e00731d0df`؛ برای HEAD زنده، GitHub را دوباره fetch کنید.
 - PR #18 همچنان Open و Draft با base برابر `feature/trading-bot-nobitex-v1` است؛ mergeable=false. هیچ merge، retarget یا deploy انجام نشده است.
-- آخرین CI کامل سبزِ قابل اتکا همچنان SHA قدیمی‌تر `d23b15c28e4aca97c46afcbc8c80cceecec32088` است؛ روی HEADهای جدید هنوز CI کامل سبز نداریم.
-- Run `52098627476` روی SHA `552f0a6` سه شکست داشت: هر دو اجرای Backend و Signal Analytics روی یک assertion قدیمی در `tests/test_trading_bot_paper_api.py` متوقف شدند؛ تست env را صریحاً `false` می‌کرد ولی مقدار worker را `true` انتظار داشت.
-- در commit `872b04a` انتظار تست با env صریحاً خاموش هماهنگ شد. Run `52099162308` پس از pushهای بعدی لغو شد؛ Job مربوط به Signal Analytics موفق شد، اما Backend Ubuntu/Windows و Frontend/PostgreSQL لغو شدند. بنابراین نتیجه نهایی سبز نیست و باید پس از پایان اصلاحات، یک CI کامل روی آخرین SHA اجرا/پیگیری شود.
+- آخرین CI کامل سبز روی SHA کد `12ac2803c832d85a24cf2d402dc42cc2625afaed` است: Run `52099820639` با ۶/۶ Job موفق، شامل 1434 تست Backend در هر دو سیستم‌عامل، 2 skipped و 9 warning.
+- سابقه CI: Run `52098627476` روی SHA `552f0a6` به‌علت assertion ناسازگار با env صریحاً خاموش شکست خورد؛ در commit `872b04a` انتظار تست اصلاح شد و در `12ac280` هر دو حالت env برابر true/false به‌صورت مستقل پوشش داده شدند. Run کامل بعدی `52099820639` سبز شد.
 - تغییر UI بعدی در `2f4a0a6`، scopeهای `READ` و `TRADE` را برای اتصال حساب اصلی ارسال می‌کند، مجوز برداشت را درخواست نمی‌کند و IP عمومی سرور `185.128.139.24` را برای allowlist نوبیتکس نشان می‌دهد.
 
 ### حساب اصلی و اتصال نوبیتکس
