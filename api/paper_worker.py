@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import os
+import signal
 import threading
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -230,6 +231,11 @@ def run_paper_auto_entry_cycle() -> dict[str, int]:
     return stats
 
 
+def _handle_paper_worker_sigterm(signum, _frame):
+    """Route container SIGTERM through the worker's cleanup path."""
+    raise SystemExit(128 + int(signum))
+
+
 def main() -> None:
     position_enabled = worker_enabled()
     try:
@@ -314,6 +320,8 @@ def main() -> None:
         "scheduled" if auto_entry_enabled else "disabled",
         sorted(session_ids) if session_ids is not None else "all_active_sessions",
     )
+    previous_sigterm_handler = signal.getsignal(signal.SIGTERM)
+    signal.signal(signal.SIGTERM, _handle_paper_worker_sigterm)
     try:
         scheduler.start()
     finally:
@@ -339,6 +347,7 @@ def main() -> None:
             )
         engine.dispose()
         _clear_worker_engine_cache()
+        signal.signal(signal.SIGTERM, previous_sigterm_handler)
 
 
 if __name__ == "__main__":
