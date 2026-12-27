@@ -93,7 +93,7 @@ def test_position_not_yet_visible_remains_unassociated():
 
 def test_closed_position_is_reported_as_closed_before_protection():
     result = reconcile(positions=[position(status="Closed")])
-    assert result["state"] == "position_closed_before_protection"
+    assert result["state"] == "position_closed_pre_protection"
     assert result["position_id"] == 9901
 
 
