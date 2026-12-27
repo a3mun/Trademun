@@ -226,3 +226,46 @@ def test_admin_worker_diagnostics_include_last_position_scan_counters(monkeypatc
     assert worker["last_cycle_stats"]["positions_seen"] == 5
     assert worker["last_cycle_stats"]["processed"] == 3
     assert worker["last_cycle_stats"]["positions_closed"] == 1
+
+
+def test_admin_quote_worker_diagnostics_expose_bounded_cycle_counters(monkeypatch, tmp_path):
+    status_dir = tmp_path / "data"
+    status_dir.mkdir()
+    now = datetime.now(timezone.utc)
+    (status_dir / "scheduler_status.json").write_text(json.dumps({
+        "heartbeat_at": now.isoformat(),
+        "jobs": [{"id": "trading_bot_paper_quote_exit_manager", "next_run_time": None}],
+        "worker_jobs": {
+            "trading_bot_paper_quote_exit_manager": {
+                "enabled": True,
+                "interval_seconds": 2,
+                "last_completed_at": now.isoformat(),
+                "last_status": "success",
+                "last_cycle_at": now.isoformat(),
+                "last_cycle_status": "success",
+                "last_cycle_stats": {
+                    "sessions_seen": 2,
+                    "positions_seen": 9,
+                    "fills": 1,
+                    "partial_stops": 2,
+                    "stale_quotes": 3,
+                    "blocked_depth": 4,
+                    "subscribed_symbols": 12,
+                    "symbol_universe_overflow": 0,
+                    "private_key": "must-not-appear",
+                },
+            }
+        },
+    }), encoding="utf-8")
+    monkeypatch.setattr(admin_router, "BASE_DIR", tmp_path)
+
+    result = admin_router._paper_worker_runtime_status(now)
+    worker = result["workers"]["trading_bot_paper_quote_exit_manager"]
+    assert worker["last_cycle_status"] == "success"
+    assert worker["last_cycle_stats"]["positions_seen"] == 9
+    assert worker["last_cycle_stats"]["fills"] == 1
+    assert worker["last_cycle_stats"]["partial_stops"] == 2
+    assert worker["last_cycle_stats"]["stale_quotes"] == 3
+    assert worker["last_cycle_stats"]["blocked_depth"] == 4
+    assert worker["last_cycle_stats"]["subscribed_symbols"] == 12
+    assert "private_key" not in json.dumps(worker)
