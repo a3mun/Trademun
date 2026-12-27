@@ -5,8 +5,8 @@
 
 ## 1. وضعیت جاری
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `61ed6ac00f9725716918d908cefd74130fffc8f6`. [Run 52129955497](https://github.com/a3mun/Trademun/actions/runs/52129955497) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هر دو ۱۴۷۱ passed، ۳ skipped و ۱۴ warnings داشتند. Frontend build، Signal Analytics، Shared-cache/PostgreSQL worker integration و Deployment Audit موفق شدند. [Graphify Run 52129955478](https://github.com/a3mun/Trademun/actions/runs/52129955478) موفق شد.
-- مرجع آخرین CI سبز، Run `52129955497` روی SHA بالا است؛ Graphify متناظر `52129955478` است. تست PostgreSQL اختصاصی stale-quote/candle race و replay نیز در Job مستقل Integration موفق شده است.
+- آخرین SHA کد/اسکریپت دارای CI کامل سبز: `692083c9145d9b79d4b2b6a99ff9f69244e3e70f`. [Run 52131199184](https://github.com/a3mun/Trademun/actions/runs/52131199184) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هر دو ۱۴۷۱ passed، ۳ skipped و ۱۴ warnings داشتند. Frontend build، Signal Analytics، PostgreSQL integration و Deployment Audit شامل Bash syntax، ShellCheck و تست‌های ایزوله guarded deploy موفق شدند. آخرین Graphify روی مستندات و کد bot در SHA `69552c03dbc3a62e0130cecfcfde43a8a32ce48a` با [Run 52131111172](https://github.com/a3mun/Trademun/actions/runs/52131111172) موفق شد؛ commit بعدی فقط `scripts/deploy_audit.sh` را تغییر داده است.
+- مرجع آخرین CI سبز، Run `52131199184` روی SHA بالا است؛ Graphify آخرین نقشه مرتبط Run `52131111172` است. تست PostgreSQL اختصاصی stale-quote/candle race و replay و تست‌های ShellCheck/guarded deploy نیز موفق‌اند.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
 - SHA زنده شاخه و آخرین HEAD مستندات را پیش از هر اقدام از GitHub fetch کنید؛ آخرین SHA کد دارای CI سبز در خط بالا ثبت شده است.
 - PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. head را از GitHub بخوانید؛ هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
@@ -220,6 +220,9 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - [ ] اسکن کامل Secret در تاریخچه Git در ابزار/زمان مجاز.
 - [ ] PR #18 Draft و base فعلی حفظ شود؛ هیچ merge/retarget.
 - [ ] حذف branch/history فقط با اجازه.
+- [x] اسکریپت Guarded Deploy نسخه‌بندی‌شده `scripts/safe_production_deploy.sh` دارای SHA کامل، `--check` فقط‌خواندنی، `--apply` با CI marker دقیق، `flock`، allowlist، image consistency، Compose/schema gate، backup/checksum، rollout هماهنگ و audit پس از انتشار است؛ تست‌های ایزوله و ShellCheck در CI اجرا می‌شوند.
+- [x] runbook detached `nohup` و توقف/rollback دستی با شرط سازگاری Schema در `docs/PRODUCTION_DEPLOYMENT_FA.md` ثبت شده؛ rollback خودکار عمداً وجود ندارد.
+- [ ] اجرای اولین `--check` روی سرور و هرگونه `--apply`/Deploy نیازمند مجوز مستقل مالک است و در این مرحله انجام نشده است.
 - [ ] هر release نیازمند مجوز جداگانه، SHA دقیق، CI سبز، طرح backup/rollback و بررسی API/Scheduler image ID مشترک است.
 
 ## 7. قوانین فنی غیرقابل نقض
