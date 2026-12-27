@@ -303,15 +303,19 @@ class NobitexApiKeyClient:
 
     def list_orders(self, *, status: str = "open", trade_type: str = "margin",
                     src_currency: str | None = None, dst_currency: str | None = None,
-                    page: int = 1, page_size: int = 100,
+                    page: int | None = None, page_size: int = 100,
                     from_id: int | None = None, order_by: str | None = None) -> dict[str, Any]:
         if status not in {"open", "done", "close", "all"}:
             raise NobitexApiKeyError("invalid_order_status")
         if trade_type not in {"margin", "spot"}:
             raise NobitexApiKeyError("invalid_trade_type")
-        if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+        if page is not None and (
+            isinstance(page, bool) or not isinstance(page, int) or page < 1
+        ):
             raise NobitexApiKeyError("invalid_page")
-        if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 100:
+        if page is not None and from_id is not None:
+            raise NobitexApiKeyError("page_and_from_id_mutually_exclusive")
+        if page_size < 1 or page_size > 100 or isinstance(page_size, bool) or not isinstance(page_size, int):
             raise NobitexApiKeyError("invalid_page_size")
         if from_id is not None and (
             isinstance(from_id, bool) or not isinstance(from_id, int) or from_id < 0
@@ -321,10 +325,12 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("invalid_order_sort")
         params: dict[str, Any] = {
             "details": 2, "status": status, "tradeType": trade_type,
-            "page": page, "pageSize": page_size,
+            "pageSize": page_size,
         }
         if from_id is not None:
             params["fromId"] = from_id
+        else:
+            params["page"] = page or 1
         if order_by is not None:
             params["order"] = order_by
         if src_currency is not None:
@@ -348,7 +354,6 @@ class NobitexApiKeyClient:
             trade_type="margin",
             src_currency=src_currency,
             dst_currency=dst_currency,
-            page=1,
             page_size=100,
             from_id=order_id - 1,
             order_by="id",
