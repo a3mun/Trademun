@@ -5,6 +5,7 @@ import pytest
 from services.trading_bot_main_oco import (
     MainOcoPlanningError,
     plan_three_target_position_oco,
+    validate_next_position_oco_leg,
 )
 
 
@@ -171,3 +172,80 @@ def test_oco_planner_requires_explicit_allocations_summing_to_one():
         plan(take_profit_allocations=["0.50", "0.30", "0.10"])
     with pytest.raises(MainOcoPlanningError, match="three_take_profit_allocations_required"):
         plan(take_profit_allocations=["0.5", "0.5"])
+
+
+
+def test_next_oco_leg_revalidates_remaining_liability_and_asset_reservations():
+    result = validate_next_position_oco_leg(
+        position=short_position(liabilityInOrder="0.5", assetInOrder="51.5"),
+        amount="0.3",
+        current_price="100",
+        take_profit_price="96",
+        stop_price="102",
+        stop_limit_price="103",
+        price_tick_size="1",
+        minimum_order_value_usdt="10",
+    )
+    assert result["close_side"] == "buy"
+    assert result["remaining_liability_before"] == "0.5"
+    assert result["remaining_liability_after"] == "0.2"
+    assert result["maximum_close_buy_value_usdt"] == "30.9"
+    assert result["final_settlement"] is False
+    assert result["orders_submitted"] is False
+
+
+def test_next_oco_leg_marks_exact_remaining_liability_as_final_settlement():
+    result = validate_next_position_oco_leg(
+        position=short_position(liabilityInOrder="0.8", assetInOrder="82.4"),
+        amount="0.2",
+        current_price="100",
+        take_profit_price="94",
+        stop_price="102",
+        stop_limit_price="103",
+        price_tick_size="1",
+        minimum_order_value_usdt="10",
+    )
+    assert result["final_settlement"] is True
+    assert result["remaining_liability_after"] == "0.0"
+
+
+def test_next_oco_leg_rejects_amount_above_remaining_liability():
+    with pytest.raises(MainOcoPlanningError, match="oco_leg_exceeds_remaining_liability"):
+        validate_next_position_oco_leg(
+            position=short_position(liabilityInOrder="0.5"),
+            amount="0.6",
+            current_price="100",
+            take_profit_price="96",
+            stop_price="102",
+            stop_limit_price="103",
+            price_tick_size="1",
+            minimum_order_value_usdt="10",
+        )
+
+
+def test_next_oco_leg_rejects_small_partial_order_but_allows_final_settlement():
+    with pytest.raises(MainOcoPlanningError, match="partial_oco_leg_below_market_minimum"):
+        validate_next_position_oco_leg(
+            position=long_position(),
+            amount="0.05",
+            current_price="100",
+            take_profit_price="102",
+            stop_price="98",
+            stop_limit_price="97",
+            price_tick_size="1",
+            minimum_order_value_usdt="10",
+        )
+
+
+def test_next_short_oco_leg_respects_remaining_total_asset_after_existing_reservations():
+    with pytest.raises(MainOcoPlanningError, match="oco_close_buy_exceeds_position_asset"):
+        validate_next_position_oco_leg(
+            position=short_position(totalAsset="30", assetInOrder="10"),
+            amount="0.3",
+            current_price="100",
+            take_profit_price="96",
+            stop_price="102",
+            stop_limit_price="103",
+            price_tick_size="1",
+            minimum_order_value_usdt="10",
+        )
