@@ -545,7 +545,7 @@ def record_main_order_oco_pair_result(
         raise MainOrderLedgerError("invalid_order_id")
     if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
         raise MainOrderLedgerError("invalid_user")
-    if target not in {"TP1", "TP2", "TP3"}:
+    if not isinstance(target, str) or target not in {"TP1", "TP2", "TP3"}:
         raise MainOrderLedgerError("invalid_oco_target")
 
     order = session.exec(
@@ -639,6 +639,7 @@ def record_main_order_oco_pair_result(
     valid = (
         isinstance(response, dict)
         and response.get("status") == "ok"
+        and len(raw_orders) == 2
         and len(parsed_orders) == 2
         and len(observed_ids) == 2
         and len(limit_orders) == 1
@@ -744,6 +745,189 @@ def record_main_order_oco_pair_result(
     )
     session.flush()
     return order, True
+
+
+
+def reconcile_main_order_oco_pair_snapshot(
+    session: Session,
+    *,
+    order_id: int,
+    user_id: int,
+    target: str,
+    exchange_orders: list[dict[str, Any]],
+    now: datetime | None = None,
+) -> tuple[TradingBotMainOrder, str]:
+    """Reconcile one persisted OCO pair from read-only order snapshots."""
+    if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+        raise MainOrderLedgerError("invalid_order_id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    if not isinstance(target, str) or target not in {"TP1", "TP2", "TP3"}:
+        raise MainOrderLedgerError("invalid_oco_target")
+    if not isinstance(exchange_orders, list) or any(not isinstance(item, dict) for item in exchange_orders):
+        raise MainOrderLedgerError("invalid_oco_order_snapshot")
+
+    order = session.exec(
+        select(TradingBotMainOrder)
+        .where(TradingBotMainOrder.id == order_id, TradingBotMainOrder.user_id == user_id)
+        .with_for_update()
+    ).first()
+    if order is None:
+        raise MainOrderLedgerError("main_order_not_found")
+    if order.state not in {"protection_planned", "protection_installing", "protection_active", "reconciliation_required"}:
+        raise MainOrderLedgerError("main_order_not_ready_for_oco_reconciliation")
+    try:
+        pairs = json.loads(order.exit_orders_json or "[]")
+    except (TypeError, ValueError):
+        raise MainOrderLedgerError("invalid_persisted_oco_plan") from None
+    if not isinstance(pairs, list) or len(pairs) != 3:
+        raise MainOrderLedgerError("invalid_persisted_oco_plan")
+    pair = next((item for item in pairs if isinstance(item, dict) and item.get("target") == target), None)
+    if pair is None:
+        raise MainOrderLedgerError("oco_target_not_found")
+
+    def positive_id(value: Any) -> int | None:
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return value if value > 0 else None
+        if isinstance(value, str) and re.fullmatch(r"[0-9]{1,18}", value):
+            parsed = int(value)
+            return parsed if parsed > 0 else None
+        return None
+
+    expected_ids: set[int] = set()
+    saved_ids = pair.get("exchange_order_ids")
+    if isinstance(saved_ids, list):
+        expected_ids.update(value for raw in saved_ids if (value := positive_id(raw)) is not None)
+    saved_rows = pair.get("exchange_orders")
+    if isinstance(saved_rows, list):
+        for saved in saved_rows:
+            if not isinstance(saved, dict):
+                continue
+            for field in ("id", "pair_id"):
+                value = positive_id(saved.get(field))
+                if value is not None:
+                    expected_ids.add(value)
+    if len(expected_ids) != 2:
+        raise MainOrderLedgerError("oco_pair_ids_unavailable")
+
+    indexed: dict[int, dict[str, Any]] = {}
+    for raw in exchange_orders:
+        exchange_id = positive_id(raw.get("id"))
+        if exchange_id is None or exchange_id in indexed:
+            raise MainOrderLedgerError("invalid_oco_order_snapshot")
+        indexed[exchange_id] = raw
+    if set(indexed) != expected_ids:
+        raise MainOrderLedgerError("oco_order_snapshot_ids_mismatch")
+
+    expected_side = "sell" if order.direction == "long" else "buy"
+    expected_amount = Decimal(str(pair.get("amount")))
+    expected_tp = Decimal(str(pair.get("take_profit_price")))
+    expected_stop = Decimal(str(pair.get("stop_price")))
+    expected_stop_limit = Decimal(str(pair.get("stop_limit_price")))
+    normalized: dict[str, dict[str, Any]] = {}
+    malformed = False
+    for exchange_id, raw in indexed.items():
+        pair_id = positive_id(raw.get("pairId"))
+        execution = str(raw.get("execution") or "").strip().lower()
+        side = str(raw.get("type") or "").strip().lower()
+        status_value = str(raw.get("status") or "").strip().lower()
+        try:
+            amount = Decimal(str(raw.get("amount")))
+            price = Decimal(str(raw.get("price")))
+            param1 = Decimal(str(raw.get("param1"))) if raw.get("param1") is not None else None
+        except (InvalidOperation, TypeError, ValueError):
+            malformed = True
+            continue
+        if not amount.is_finite() or not price.is_finite() or (param1 is not None and not param1.is_finite()):
+            malformed = True
+            continue
+        normalized[exchange_id] = {
+            "id": exchange_id, "pair_id": pair_id, "execution": execution,
+            "side": side, "status": status_value, "amount": amount,
+            "price": price, "param1": param1,
+        }
+
+    limit_rows = [item for item in normalized.values() if item["execution"] == "limit"]
+    stop_rows = [item for item in normalized.values() if item["execution"] == "stoplimit"]
+    valid = (
+        not malformed
+        and len(normalized) == 2
+        and len(limit_rows) == 1
+        and len(stop_rows) == 1
+    )
+    if valid:
+        tp, sl = limit_rows[0], stop_rows[0]
+        valid = (
+            tp["pair_id"] == sl["id"]
+            and sl["pair_id"] == tp["id"]
+            and tp["side"] == expected_side
+            and sl["side"] == expected_side
+            and tp["amount"] == expected_amount
+            and sl["amount"] == expected_amount
+            and tp["price"] == expected_tp
+            and sl["price"] == expected_stop_limit
+            and sl["param1"] == expected_stop
+        )
+    else:
+        tp = sl = None
+
+    if not valid:
+        outcome = "reconciliation_required"
+        parent_state = "reconciliation_required"
+        error_code = "oco_snapshot_disagrees"
+    else:
+        statuses = {tp["status"], sl["status"]}
+        open_statuses = {"active", "inactive", "new"}
+        if statuses.issubset(open_statuses):
+            outcome = "active"
+            error_code = None
+            parent_state = "protection_active" if all(
+                isinstance(item, dict) and item.get("state") == "active"
+                for item in pairs
+            ) else "protection_installing"
+        elif (
+            tp["status"] == "done" and sl["status"] == "canceled"
+        ) or (
+            sl["status"] == "done" and tp["status"] == "canceled"
+        ):
+            outcome = "executed_unverified"
+            parent_state = "reconciliation_required"
+            error_code = "oco_pair_execution_requires_position_check"
+        elif statuses == {"canceled"}:
+            outcome = "cancelled_unverified"
+            parent_state = "reconciliation_required"
+            error_code = "oco_pair_cancelled_requires_position_check"
+        else:
+            outcome = "reconciliation_required"
+            parent_state = "reconciliation_required"
+            error_code = "oco_pair_status_unresolved"
+
+    current = _now(now)
+    pair["state"] = outcome
+    pair["exchange_orders"] = [
+        {
+            "role": "take_profit" if item["execution"] == "limit" else "stop_loss",
+            "id": item["id"],
+            "pair_id": item["pair_id"],
+            "execution": item["execution"],
+            "status": item["status"],
+        }
+        for item in normalized.values()
+    ]
+    order.state = parent_state
+    order.last_error_code = error_code
+    order.last_reconciled_at = current
+    order.updated_at = current
+    order.exit_orders_json = json.dumps(pairs, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
+    _append_event(
+        session, order=order, event_type="oco_pair_reconciled",
+        payload={"target": target, "outcome": outcome, "order_ids": sorted(expected_ids)},
+        now=current,
+    )
+    session.flush()
+    return order, outcome
 
 
 def mark_main_order_submission_unknown(
