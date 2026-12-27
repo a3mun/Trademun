@@ -5,7 +5,6 @@ import logging
 import json
 import os
 import hashlib
-import secrets
 from io import BytesIO
 
 import requests
@@ -49,7 +48,7 @@ from services.trading_bot_main_reconciliation import (
 from services.trading_bot_main_order_ledger import (
     MainOrderLedgerError,
     confirm_main_order_review as record_main_order_confirmation,
-    create_pending_main_order,
+    create_review_draft_main_order,
     get_user_main_order,
     record_main_order_reconciliation,
     reconcile_main_order_oco_pair_snapshot,
@@ -1348,12 +1347,10 @@ def prepare_main_order_review(
         },
     }
     try:
-        confirmation_token = secrets.token_urlsafe(48)
-        confirmation_expires_at = datetime.now(timezone.utc) + timedelta(minutes=3)
         stable_reference = "tm-" + hashlib.sha256(
             f"{user.id}:{idempotency_key}".encode("utf-8")
         ).hexdigest()[:32]
-        order, created = create_pending_main_order(
+        order, created = create_review_draft_main_order(
             session,
             user_id=user.id,
             idempotency_key=idempotency_key,
@@ -1362,9 +1359,7 @@ def prepare_main_order_review(
             timeframe=body.timeframe,
             direction=body.direction,
             leverage=str(body.leverage),
-            request_payload=review_payload,
-            confirmation_token=confirmation_token,
-            expires_at=confirmation_expires_at,
+            review_payload=review_payload,
         )
         session.commit()
     except MainOrderLedgerError as exc:
@@ -1382,11 +1377,9 @@ def prepare_main_order_review(
         "state": order.state,
         "created": created,
         "review": review_payload,
-        "confirmation_token": confirmation_token if created else None,
-        "confirmation_expires_at": order.confirmation_expires_at.isoformat() if order.confirmation_expires_at else None,
         "execution_authorized": False,
         "live_order_submitted": False,
-        "confirmation_available": created,
+        "confirmation_available": False,
     }
 
 
