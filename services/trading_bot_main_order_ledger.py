@@ -797,22 +797,6 @@ def reconcile_main_order_oco_pair_snapshot(
             return parsed if parsed > 0 else None
         return None
 
-    expected_ids: set[int] = set()
-    saved_ids = pair.get("exchange_order_ids")
-    if isinstance(saved_ids, list):
-        expected_ids.update(value for raw in saved_ids if (value := positive_id(raw)) is not None)
-    saved_rows = pair.get("exchange_orders")
-    if isinstance(saved_rows, list):
-        for saved in saved_rows:
-            if not isinstance(saved, dict):
-                continue
-            for field in ("id", "pair_id"):
-                value = positive_id(saved.get(field))
-                if value is not None:
-                    expected_ids.add(value)
-    if len(expected_ids) != 2:
-        raise MainOrderLedgerError("oco_pair_ids_unavailable")
-
     indexed: dict[int, dict[str, Any]] = {}
     for raw in exchange_orders:
         exchange_id = positive_id(raw.get("id"))
@@ -832,7 +816,22 @@ def reconcile_main_order_oco_pair_snapshot(
         raise MainOrderLedgerError("invalid_persisted_oco_plan") from None
     if any(not value.is_finite() or value <= 0 for value in (expected_amount, expected_tp, expected_stop, expected_stop_limit)):
         raise MainOrderLedgerError("invalid_persisted_oco_plan")
-    normalized: dict[str, dict[str, Any]] = {}
+
+    expected_ids: set[int] = set()
+    saved_ids = pair.get("exchange_order_ids")
+    if isinstance(saved_ids, list):
+        expected_ids.update(value for raw in saved_ids if (value := positive_id(raw)) is not None)
+    saved_rows = pair.get("exchange_orders")
+    if isinstance(saved_rows, list):
+        for saved in saved_rows:
+            if not isinstance(saved, dict):
+                continue
+            for field in ("id", "pair_id"):
+                value = positive_id(saved.get(field))
+                if value is not None:
+                    expected_ids.add(value)
+    if len(expected_ids) != 2:
+        raise MainOrderLedgerError("oco_pair_ids_unavailable")    normalized: dict[str, dict[str, Any]] = {}
     malformed = False
     for exchange_id, raw in indexed.items():
         pair_id = positive_id(raw.get("pairId"))
