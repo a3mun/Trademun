@@ -5,8 +5,8 @@
 
 ## 1. وضعیت جاری
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `15c47a94c94b18739dafde86cef0e350afe0a688`. [Run 52103223373](https://github.com/a3mun/Trademun/actions/runs/52103223373) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هر دو ۱۴۳۷ passed و ۲ skipped داشتند (۹ warning). Frontend build، Signal Analytics، Shared-cache PostgreSQL Integration و Deployment Audit نیز موفق شدند. [Graphify Run 52103223601](https://github.com/a3mun/Trademun/actions/runs/52103223601) موفق شد.
-- مرجع آخرین CI سبز، Run `52103223373` روی SHA بالا است؛ اجرای قبلی `52099820639` صرفاً سابقه است.
+- آخرین SHA کد دارای CI کامل سبز: `44973ec0b40c490f737ca829e9f8382d19d6d276`. [Run 52120446161](https://github.com/a3mun/Trademun/actions/runs/52120446161) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هر دو ۱۴۷۰ passed و ۲ skipped داشتند (۱۴ warning). Frontend build، Signal Analytics، Shared-cache PostgreSQL Integration و Deployment Audit نیز موفق شدند. [Graphify Run 52120446244](https://github.com/a3mun/Trademun/actions/runs/52120446244) موفق شد.
+- مرجع آخرین CI سبز، Run `52120446161` روی SHA بالا است؛ Graphify متناظر `52120446244` است.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
 - HEAD مستنداتی در آخرین fetch پیش از این commit: `6e4baed44691818373b26ac6769c2d828bd52786`؛ SHA زنده را پیش از هر اقدام دوباره fetch کنید.
 - PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. head را از GitHub بخوانید؛ هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
@@ -164,22 +164,22 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 
 ### A) Stop Loss / Quote Exit — اولویت اول، Issue #17
 - [ ] اثبات ثبت و اجرای jobهای position manager و quote exit با تست/شواهد GitHub؛ سرویس زنده را start نکنید.
-- [ ] اثبات subscription همه نمادهای موقعیت باز و recovery پس از reconnect.
+- [x] subscription چرخشی همه نمادهای موقعیت باز در صفحات حداکثر ۲۰۰تایی و بازاشتراک صفحه فعال پس از reconnect نهایی؛ تست‌های `test_dynamic_ws_symbol_universe_rotates_fairly_across_bounded_pages`، `test_dynamic_ws_symbol_rotation_resets_when_universe_fits_capacity` و `test_dynamic_paper_symbols_are_resubscribed_after_terminal_ws_reconnect` پوشش دارند. این اثبات Runtime یا subscription هم‌زمان همه نمادها نیست.
 - [x] fairness/rotation برای universe بزرگ‌تر از سقف ۲۰۰ نماد؛ `core/nobitex_ws.py::set_nobitex_ws_symbols` با cursor چرخشی صفحات حداکثر ۲۰۰ نمادی را انتخاب می‌کند؛ تست‌های `test_dynamic_ws_symbol_universe_rotates_fairly_across_bounded_pages` و `test_dynamic_ws_symbol_rotation_resets_when_universe_fits_capacity` پوشش دارند. این فقط پوشش کد/تست است، نه subscription هم‌زمان همه نمادها یا Runtime.
-- [ ] بررسی timestamp سمت exchange و freshness مستقل Order Book و Trade.
-- [ ] ردیابی trigger SL تا latch، close، depth، partial fill، retry و وضعیت نهایی.
+- [x] timestamp سمت exchange و freshness مستقل Order Book و Trade؛ تست‌های `test_execution_snapshot_requires_fresh_independent_book_and_trade_times`، `test_fresh_orderbook_does_not_make_old_last_trade_look_fresh` و تست‌های timestamp در `tests/test_nobitex_ws_quote_freshness.py`.
+- [x] مسیر trigger SL/TP تا latch، عمق، partial fill، retry و وضعیت نهایی در Paper با تست‌های `test_quote_worker_latches_stop_when_initial_orderbook_has_no_valid_fill`، `test_quote_worker_retries_partial_stop_after_rebound_and_persists_latch`، `test_quote_worker_persists_partial_tp_depth_and_retries_only_the_residual` و سناریوهای Long/Short پوشش دارد؛ Runtime همچنان باز است.
 - [x] کنترل stale-write در مسیر persistence: قفل ردیف موقعیت، `expected_updated_at` و ردکردن quote قدیمی؛ تست `test_quote_exit_cannot_overwrite_position_changed_by_concurrent_close` سناریوی برنده‌شدن close و رد quote stale را پوشش می‌دهد.
 - [ ] تست integration واقعی رقابت هم‌زمان Candle با Quote و چند تراکنش مستقل DB، به‌علاوه replay پس از restart.
-- [ ] بررسی persistence رویدادهای blocked/worker_error و تفکیک خطای قابل انتظار.
-- [ ] تطبیق Fill، fee، spread، slippage، realized/unrealized PnL و گزارش نشست.
-- [ ] تست اینکه Kill Switch/AutoEntry-off ورود جدید را می‌بندد اما مدیریت خروج موقعیت باز را ادامه می‌دهد.
+- [x] persistence رویدادهای blocked/worker_error و جلوگیری از تکرار بی‌رویه با تست‌های `test_worker_persists_safe_error_event_when_market_data_loader_fails`، `test_worker_persists_cost_profile_block_event` و `test_worker_error_audit_event_returns_false_when_repeated_within_five_minutes`.
+- [x] بازسازی Fill، fee/slippage و PnL دمو با تست‌های `tests/test_trading_bot_paper_analytics.py`، `tests/test_trading_bot_paper_cost_ledger.py` و `tests/test_trading_bot_paper_close.py`. تطبیق با Fill واقعی صرافی و هزینه Funding/renewal کامل نیست و جداگانه باز می‌ماند.
+- [x] استقلال مدیریت موقعیت باز از Kill Switch/AutoEntry-off با تست `test_worker_keeps_managing_open_positions_when_auto_entry_is_disabled_and_kill_switch_is_active`.
 - [ ] برای هر نتیجه مسیر فایل/تابع، تست و CI همان SHA در Issue ثبت شود.
-- وضعیت: کد Quote exit و تست‌های رگرسیون بررسی شده؛ Order Book اجرایی، timestamp مستقل، stop latch و retry partial stop در کد دیده می‌شود. گزارش مدیر اکنون آمار چرخه Quote Exit را نیز با whitelist ذخیره و نمایش می‌دهد (موقعیت، Fill/خروج، partial stop/TP، freshness، depth، latch و subscription). تست race بین manual close و Quote/Candle و fairness نمادهای بیش از ۲۰۰ کامل نیست؛ علت رخداد تاریخی Runtime هنوز اثبات نشده؛ هیچ چک‌لیست Runtime را تیک نزنید.
+- وضعیت: پوشش کد/تست برای freshness مستقل، subscription چرخشی و reconnect، latch/partial fill/retry، رویدادهای blocked/error، حسابداری Paper و استقلال خروج از Kill Switch تکمیل است؛ گزارش مدیر نیز چرخه Quote Exit را نمایش می‌دهد. تست integration رقابت چندتراکنشی Candle/Quote و علت رخداد تاریخی Runtime هنوز اثبات نشده‌اند؛ هیچ مورد Runtime را تیک نزنید.
 
 ### B) Worker مستقل
 - [x] AutoEntry بدون opt-in صریح deployment خاموش بماند: default در `api/scheduler_worker.py` و `.env.example` برابر false است؛ تست `test_paper_auto_entry_worker_requires_explicit_environment_opt_in` حالت unset/false/true را پوشش می‌دهد.
-- [ ] scope نشست‌ها fail-closed باشد؛ allow-all ناخواسته نباشد.
-- [ ] شکست startup feed، مدیریت کندلی موقعیت‌های باز را ناخواسته متوقف نکند.
+- [x] scope نشست‌های Worker مستقل fail-closed باشد؛ تست‌های `test_paper_worker_refuses_unrestricted_sessions_by_default`، `test_configured_paper_worker_session_scope` و `test_configured_paper_worker_rejects_invalid_session_scope` پوشش دارند.
+- [x] شکست startup فید در Worker مستقل، مدیریت کندلی موقعیت‌های باز را متوقف نمی‌کند؛ تست `test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails`.
 - [ ] scheduler و engine در shutdown cleanup شوند.
 - وضعیت: تست‌های مربوطه در HEAD و CI سبز؛ Runtime جداگانه اثبات نشده.
 
