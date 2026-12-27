@@ -187,3 +187,7 @@ def test_paper_auto_entry_worker_requires_explicit_environment_opt_in(monkeypatc
 
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
     assert scheduler_worker._paper_auto_entry_worker_enabled() is True
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "ON")
+    assert scheduler_worker._paper_auto_entry_worker_enabled() is True
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "unexpected")
+    assert scheduler_worker._paper_auto_entry_worker_enabled() is False
