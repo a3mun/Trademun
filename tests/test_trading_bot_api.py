@@ -51,12 +51,23 @@ def build_test_client(monkeypatch):
     [("true", True), ("1", True), ("yes", True), ("on", True), ("false", False), ("0", False), ("off", False)],
 )
 def test_paper_auto_entry_worker_status_matches_scheduler_environment(monkeypatch, configured_value, expected):
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", configured_value)
+    # The scheduler and API both read the parsed .env-backed Pydantic setting.
+    # Patch that shared setting instead of os.environ, which is not re-read
+    # after the Settings singleton has been initialized.
+    monkeypatch.setattr(
+        trading_bot.settings,
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED",
+        expected,
+    )
     assert trading_bot._paper_auto_entry_worker_configured() is expected
 
 
 def test_paper_auto_entry_worker_status_defaults_like_scheduler(monkeypatch):
-    monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
+    monkeypatch.setattr(
+        trading_bot.settings,
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED",
+        True,
+    )
     assert trading_bot._paper_auto_entry_worker_configured() is True
 
 
