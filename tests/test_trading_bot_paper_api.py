@@ -810,12 +810,19 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     assert enabled.json()["scheduler_worker_must_be_enabled"] is True
     assert enabled.json()["position_worker_must_be_enabled"] is True
 
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
     status = client.get(
         "/trading-bot/paper/risk-status", params={"session_id": paper.id}
     )
     assert status.json()["daily_risk"]["paper_auto_entry_enabled"] is True
     assert status.json()["daily_risk"]["paper_position_worker_enabled"] is True
     assert status.json()["daily_risk"]["paper_auto_entry_worker_enabled"] is False
+
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    enabled_worker_status = client.get(
+        "/trading-bot/paper/risk-status", params={"session_id": paper.id}
+    )
+    assert enabled_worker_status.json()["daily_risk"]["paper_auto_entry_worker_enabled"] is True
 
     disabled = client.put("/trading-bot/paper/auto-entry", json={"active": False})
     assert disabled.status_code == 200
