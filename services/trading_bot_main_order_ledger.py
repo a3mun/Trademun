@@ -353,6 +353,31 @@ def record_main_order_reconciliation(
         raise MainOrderLedgerError("entry_order_id_unavailable")
 
     position_id = reconciliation.get("position_id")
+    stale_snapshot_states = {
+        "awaiting_fill",
+        "entry_order_remainder_open",
+        "order_status_unresolved",
+        "position_not_found",
+        "position_not_yet_visible",
+    }
+    if order.position_id is not None and state in stale_snapshot_states:
+        # Once an exchange position has been associated, an incomplete or
+        # contradictory later snapshot must never erase that association or
+        # make the order look like an ordinary submitted entry again.
+        order.state = "reconciliation_required"
+        order.last_error_code = "position_snapshot_disagrees"
+        order.updated_at = current
+        order.last_reconciled_at = current
+        _append_event(
+            session,
+            order=order,
+            event_type="position_snapshot_disagreement",
+            payload={"observed_state": state, "retained_position_id": order.position_id},
+            now=current,
+        )
+        session.flush()
+        return order
+
     if state in {"position_open_unprotected", "position_closed_pre_protection", "position_status_unresolved"}:
         if isinstance(position_id, bool) or not isinstance(position_id, int) or position_id <= 0:
             raise MainOrderLedgerError("invalid_exchange_position_id")
