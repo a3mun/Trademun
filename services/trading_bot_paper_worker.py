@@ -434,6 +434,7 @@ def process_nobitex_quote_exits(
                             "stage": "quote_exit", "symbol": row.symbol,
                             "issue": "executable_orderbook_unavailable", "reason": reason,
                             "book_age_seconds": diagnostic.get("book_age_seconds"),
+                            "book_received_age_seconds": diagnostic.get("book_received_age_seconds"),
                             "book_transport_source": diag_snapshot.get("book_transport_source") if isinstance(diag_snapshot, dict) else None,
                             "max_book_age_seconds": max_book_age_seconds,
                         },
@@ -442,10 +443,11 @@ def process_nobitex_quote_exits(
                     if diagnostic_event_recorded is True:
                         logger.warning(
                             "[PaperQuoteWorker] executable orderbook unavailable: "
-                            "symbol=%s reason=%s book_age_seconds=%s transport=%s max_age_seconds=%.1f",
+                            "symbol=%s reason=%s exchange_book_age_seconds=%s received_age_seconds=%s transport=%s max_age_seconds=%.1f",
                             row.symbol,
                             reason,
                             diagnostic.get("book_age_seconds"),
+                            diagnostic.get("book_received_age_seconds"),
                             diag_snapshot.get("book_transport_source") if isinstance(diag_snapshot, dict) else None,
                             max_book_age_seconds,
                         )
