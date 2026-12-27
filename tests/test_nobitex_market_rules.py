@@ -6,6 +6,7 @@ from services.nobitex_market_rules import (
     NobitexMarketRulesError,
     parse_nobitex_market_rules,
     round_quantity_down,
+    round_price_to_step,
 )
 
 
@@ -66,6 +67,23 @@ def test_margin_market_rules_do_not_require_generic_options_minimum():
 def test_quantity_rounds_down_to_exchange_step_without_rounding_up_risk():
     assert round_quantity_down("0.12345678", "0.00001") == Decimal("0.12345")
     assert round_quantity_down("1.234", "0.05") == Decimal("1.20")
+
+
+@pytest.mark.parametrize(
+    ("price", "direction", "expected"),
+    [
+        ("100.001", "up", Decimal("100.01")),
+        ("100.019", "down", Decimal("100.01")),
+        ("100.010", "up", Decimal("100.01")),
+    ],
+)
+def test_price_rounding_uses_exchange_tick_without_rounding_favorably(price, direction, expected):
+    assert round_price_to_step(price, "0.01", direction=direction) == expected
+
+
+def test_price_rounding_rejects_unknown_direction():
+    with pytest.raises(NobitexMarketRulesError, match="invalid_price_rounding_direction"):
+        round_price_to_step("100", "0.01", direction="nearest")
 
 
 def test_quantity_below_precision_is_rejected():
