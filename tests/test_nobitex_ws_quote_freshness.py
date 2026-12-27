@@ -31,6 +31,7 @@ def isolate_quote_cache():
         nobitex_ws._nobitex_price_observed_at.clear()
         nobitex_ws._nobitex_price_timestamp_sources.clear()
         nobitex_ws._nobitex_book_observed_at.clear()
+        nobitex_ws._nobitex_book_received_at.clear()
         nobitex_ws._nobitex_book_timestamp_sources.clear()
         nobitex_ws._nobitex_book_transport_sources.clear()
         nobitex_ws._nobitex_acknowledged_channels.clear()
@@ -105,6 +106,7 @@ def test_unsubscribed_dynamic_symbol_cache_is_evicted():
     assert "AVAX-USD" not in nobitex_ws._nobitex_price_observed_at
     assert "AVAX-USD" not in nobitex_ws._nobitex_price_timestamp_sources
     assert "AVAX-USD" not in nobitex_ws._nobitex_book_observed_at
+    assert "AVAX-USD" not in nobitex_ws._nobitex_book_received_at
     assert "AVAX-USD" not in nobitex_ws._nobitex_book_timestamp_sources
     assert "AVAX-USD" not in nobitex_ws._nobitex_market_stats
     assert "AVAX-USD" not in nobitex_ws._nobitex_best_quotes
@@ -961,6 +963,31 @@ def test_rest_bulk_orderbook_bootstraps_active_symbol(monkeypatch):
     snap = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD")
     assert snap is not None and snap["book_transport_source"] == "rest_snapshot"
 
+
+
+
+def test_rest_refresh_does_not_count_receipt_only_as_orderbook_update(monkeypatch):
+    from core import nobitex_ws
+
+    old_update_ms = int((datetime.now(timezone.utc) - timedelta(seconds=10)).timestamp() * 1000)
+    response = SimpleNamespace(
+        raise_for_status=lambda: None,
+        json=lambda: {"status": "ok", "BTCUSDT": {
+            "lastUpdate": old_update_ms,
+            "bids": [["100", "2"], ["99", "3"]],
+            "asks": [["101", "2"], ["102", "3"]],
+        }},
+    )
+    monkeypatch.setattr("core.nobitex_ws.requests.get", lambda *args, **kwargs: response)
+
+    first = nobitex_ws.refresh_nobitex_orderbooks_rest(["BTCUSDT"], force=True)
+    first_received_at = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")["book_received_at"]
+    second = nobitex_ws.refresh_nobitex_orderbooks_rest(["BTCUSDT"], force=True)
+    second_received_at = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")["book_received_at"]
+
+    assert first == {"status": "ok", "requested": 1, "updated": 1}
+    assert second == {"status": "ok", "requested": 1, "updated": 0}
+    assert second_received_at >= first_received_at
 
 def test_websocket_book_wins_over_equal_timestamp_rest_snapshot():
     from core import nobitex_ws
