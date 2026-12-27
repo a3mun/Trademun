@@ -9,7 +9,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation, ROUND_DOWN
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_DOWN
 from typing import Any
 
 import requests
@@ -103,6 +103,20 @@ def round_quantity_down(quantity: Any, amount_step: Any) -> Decimal:
     rounded = units * step
     if rounded <= 0:
         raise NobitexMarketRulesError("quantity_below_market_precision")
+    return rounded
+
+
+def round_price_to_step(price: Any, price_step: Any, *, direction: str) -> Decimal:
+    """Round a price to the exchange tick without improving execution economics."""
+    value = _positive_decimal(price, "price")
+    step = _positive_decimal(price_step, "price_step")
+    normalized = str(direction or "").strip().lower()
+    if normalized not in {"up", "down"}:
+        raise NobitexMarketRulesError("invalid_price_rounding_direction")
+    rounding = ROUND_CEILING if normalized == "up" else ROUND_DOWN
+    rounded = (value / step).to_integral_value(rounding=rounding) * step
+    if rounded <= 0:
+        raise NobitexMarketRulesError("price_below_market_precision")
     return rounded
 
 
