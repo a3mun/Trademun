@@ -4,6 +4,12 @@
 
 آخرین بازبینی محتوای تاریخی: 2026-12-22
 
+## وضعیت فنی افزوده‌شده — 2026-12-27
+- روی شاخه مجاز، گزارش چرخه Quote Exit، چرخش subscription نمادها، stale-write guard و shutdown graceful برای Scheduler/Worker توسعه و تست شده‌اند.
+- CI کامل سبز برای SHA کد `61ed6ac00f9725716918d908cefd74130fffc8f6` ثبت شده است؛ جزئیات دقیق در `docs/AI_HANDOFF_MASTER_FA.md`.
+- PostgreSQL integration تست stale Quote پس از Candle close و replay بدون duplicate را پوشش می‌دهد. رقابت چند process هم‌زمان، crash/restart واقعی، runtime و reconciliation هزینه واقعی هنوز بازند.
+- این به‌روزرسانی هیچ مجوزی برای اجرای Worker، Production، سفارش واقعی، merge یا deploy ایجاد نمی‌کند.
+
 ## اصول ثابت پروژه
 
 - مسیر حساب اصلی در حال آماده‌سازی برای معامله نیمه‌خودکار است. برای اتصال حساب اصلی، کلید API باید مجوزهای READ و TRADE داشته باشد؛ READ برای اطلاعات حساب و TRADE برای عملیات سفارش است. تا تکمیل چرخه اجرایی و تأیید صریح هر سفارش، وجود این مجوزها به‌تنهایی به معنی فعال بودن ارسال سفارش نیست.
