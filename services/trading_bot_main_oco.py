@@ -242,3 +242,76 @@ def validate_next_position_oco_leg(
         "ready_for_exchange_revalidation": True,
         "orders_submitted": False,
     }
+
+
+def verify_main_oco_position_snapshot(
+    *,
+    position: dict[str, Any],
+    expected_position_id: int,
+    market_symbol: str,
+    direction: str,
+    oco_pairs: list[dict[str, Any]],
+) -> dict[str, str]:
+    """Verify that Nobitex still reports the full planned liability as reserved by OCO exits."""
+    if not isinstance(position, dict):
+        raise MainOcoPlanningError("oco_position_snapshot_unavailable")
+    if isinstance(expected_position_id, bool) or not isinstance(expected_position_id, int) or expected_position_id <= 0:
+        raise MainOcoPlanningError("invalid_position_id")
+    if isinstance(position.get("id"), bool) or position.get("id") != expected_position_id:
+        raise MainOcoPlanningError("oco_position_id_mismatch")
+    if not isinstance(market_symbol, str) or not market_symbol.endswith("USDT") or len(market_symbol) <= 4:
+        raise MainOcoPlanningError("unsupported_oco_market")
+    normalized_direction = str(direction or "").strip().lower()
+    expected_side = {"long": "buy", "short": "sell"}.get(normalized_direction)
+    if expected_side is None:
+        raise MainOcoPlanningError("invalid_position_side")
+    if str(position.get("status") or "").strip().lower() != "open":
+        raise MainOcoPlanningError("oco_position_not_open")
+    if str(position.get("side") or "").strip().lower() != expected_side:
+        raise MainOcoPlanningError("oco_position_side_mismatch")
+    if str(position.get("srcCurrency") or "").strip().lower() != market_symbol[:-4].lower():
+        raise MainOcoPlanningError("oco_position_market_mismatch")
+    if str(position.get("dstCurrency") or "").strip().lower() != "usdt":
+        raise MainOcoPlanningError("oco_position_market_mismatch")
+    if not isinstance(oco_pairs, list) or len(oco_pairs) != 3:
+        raise MainOcoPlanningError("invalid_persisted_oco_plan")
+
+    expected_targets = ("TP1", "TP2", "TP3")
+    expected_amount = Decimal("0")
+    for target, pair in zip(expected_targets, oco_pairs):
+        if not isinstance(pair, dict) or pair.get("target") != target:
+            raise MainOcoPlanningError("invalid_persisted_oco_plan")
+        expected_amount += _decimal(pair.get("amount"), "invalid_persisted_oco_plan")
+
+    liability = _decimal(position.get("liability"), "oco_position_liability_unavailable")
+    liability_in_order = _decimal(
+        position.get("liabilityInOrder"),
+        "oco_position_liability_reservation_unavailable",
+        allow_zero=True,
+    )
+    asset_in_order = _decimal(
+        position.get("assetInOrder", "0"),
+        "oco_position_asset_reservation_unavailable",
+        allow_zero=True,
+    )
+    total_asset = _decimal(
+        position.get("totalAsset"),
+        "oco_position_total_asset_unavailable",
+    )
+    if liability != expected_amount:
+        raise MainOcoPlanningError("oco_position_liability_mismatch")
+    if liability_in_order != expected_amount:
+        raise MainOcoPlanningError("oco_position_liability_reservation_mismatch")
+    if asset_in_order > total_asset:
+        raise MainOcoPlanningError("oco_position_asset_reservation_mismatch")
+    if normalized_direction == "short" and asset_in_order <= 0:
+        raise MainOcoPlanningError("oco_position_asset_reservation_unavailable")
+
+    return {
+        "position_id": str(expected_position_id),
+        "liability": format(liability, "f"),
+        "liability_in_order": format(liability_in_order, "f"),
+        "remaining_liability": format(liability - liability_in_order, "f"),
+        "asset_in_order": format(asset_in_order, "f"),
+        "position_status": "open",
+    }
