@@ -1628,8 +1628,10 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
             )
         )
         assert risk["execution_authorized"] is False
-        assert risk["final_risk_checked"] is False
-        assert risk["ready_for_manual_review"] is False
+        assert risk["final_risk_checked"] is True
+        assert risk["ready_for_manual_review"] is True
+        assert all(risk["final_risk_checks"].values())
+        assert Decimal(risk["actual_max_depth_utilization_pct"]) <= Decimal("20")
         assert payload["market_daily_position_fee_rate"] == "0.0002"
         assert payload["live_order_submitted"] is False
         assert payload["funds_reserved"] is False
@@ -1751,9 +1753,9 @@ def test_main_order_prepare_persists_review_only_snapshot_without_confirmation(m
             "quantity_currency": "BTC",
             "entry_average_fill_price": "90010",
             "entry_depth_checked": True,
-            "exit_depth_checked": False,
-            "final_risk_checked": False,
-            "ready_for_manual_review": False,
+            "exit_depth_checked": True,
+            "final_risk_checked": True,
+            "ready_for_manual_review": True,
             "execution_authorized": False,
             "live_order_submitted": False,
             "funds_reserved": False,
