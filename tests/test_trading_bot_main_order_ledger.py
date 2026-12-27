@@ -568,7 +568,8 @@ def test_oco_pair_result_validates_reciprocal_ids_and_activates_three_targets(db
             assert result.state == "protection_installing"
     db_session.commit()
 
-    assert order.state == "protection_active"
+    assert order.state == "protection_installing"
+    assert order.last_error_code == "oco_position_snapshot_required"
     pairs = json.loads(order.exit_orders_json)
     assert [pair["state"] for pair in pairs] == ["active", "active", "active"]
     assert pairs[0]["exchange_order_ids"] == [1101, 1102]
@@ -580,7 +581,8 @@ def test_oco_pair_result_validates_reciprocal_ids_and_activates_three_targets(db
         response=oco_pair_response(1301, 1302, amount="0.2", price="106"),
     )
     assert recorded_again is False
-    assert duplicate.state == "protection_active"
+    assert duplicate.state == "protection_installing"
+    assert duplicate.last_error_code == "oco_position_snapshot_required"
 
 
 def test_oco_pair_result_mismatch_fails_closed_and_preserves_observed_ids(db_session):
