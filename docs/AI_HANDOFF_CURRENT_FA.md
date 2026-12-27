@@ -6,13 +6,13 @@
 
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `61ed6ac00f9725716918d908cefd74130fffc8f6`.
-- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52129955497): **۶/۶ Job موفق**.
+- آخرین SHA کد/اسکریپت دارای CI کامل سبز: `692083c9145d9b79d4b2b6a99ff9f69244e3e70f`.
+- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52131199184): **۶/۶ Job موفق**.
   - Backend Ubuntu: ۱۴۷۱ passed، ۳ skipped، ۱۴ warnings.
   - Backend Windows: ۱۴۷۱ passed، ۳ skipped، ۱۴ warnings.
-  - Signal Analytics، Frontend Build، Shared-cache/PostgreSQL worker integration و Deployment Audit: موفق.
+  - Signal Analytics، Frontend Build، PostgreSQL worker integration و Deployment Audit (Bash syntax، ShellCheck و تست‌های guarded deploy): موفق.
   - سه تست PostgreSQL در full backend suite به‌دلیل نبود URL اختصاصی skip شدند؛ Job مستقل PostgreSQL با سه تست integration موفق شد.
-- [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52129955478): موفق.
+- آخرین [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52131111172) روی SHA `69552c03dbc3a62e0130cecfcfde43a8a32ce48a` موفق است؛ commit بعدی فقط اسکریپت audit را تغییر داده است.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 همچنان Open و Draft با base برابر `feature/trading-bot-nobitex-v1` است؛ mergeable=false گزارش شده و هیچ rebase/merge/retarget انجام نشده است.
 - Issue #17 باز می‌ماند: تست stale Quote پس از Candle close در دو Session مستقل PostgreSQL و replay بدون تکرار موفق است؛ تست رقابت چند process، crash/restart واقعی و اثبات Runtime هنوز بازند.
@@ -23,6 +23,7 @@
   - shutdown graceful برای Scheduler و Paper Worker: drain jobها، توقف WebSocket thread، dispose Engine و مسیر cleanup برای SIGTERM.
   - AutoEntry به‌صورت پیش‌فرض خاموش است و فقط با opt-in صریح زمان‌بندی می‌شود.
 - CI سبز، اجرای Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند. هیچ Worker/API/Scheduler واقعی اجرا یا restart نشده و هیچ سفارش واقعی ارسال نشده است.
+- Guarded Deploy: syntax، ShellCheck و تست‌های ایزوله preflight/approval marker/lock/root/schema/image/PostgreSQL سبز هستند؛ اولین `--check` روی سرور و `--apply` اجرا نشده‌اند و نیازمند مجوز مستقل‌اند.
 
 ## محدودیت‌های مالک
 - فقط GitHub و GitHub Actions؛ لوکال صرفاً مشاهده.
