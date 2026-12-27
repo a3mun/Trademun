@@ -354,34 +354,52 @@ def test_trade_client_only_cancels_specific_orders(key_material):
 
 
 
-def test_get_order_status_is_read_only_signed_and_scoped_to_exchange_order_id(key_material):
+def test_get_order_by_id_uses_signed_read_only_order_list_filter(key_material):
+    from urllib.parse import parse_qs
+
     session = FakeSession(Response({
         "status": "ok",
-        "order": {"id": 73, "status": "Done", "matchedAmount": "0.01"},
+        "orders": [{
+            "id": 73, "tradeType": "Margin", "status": "Done",
+            "matchedAmount": "0.01", "type": "buy",
+        }],
     }))
     client = make_client(key_material, session)
-    payload = client.get_order_status(73)
+    payload = client.get_order_by_id(73, src_currency="BTC", dst_currency="USDT")
 
     args, kwargs = session.calls[0]
     method, url = args
-    raw_body = kwargs["data"]
+    parsed = urlparse(url)
+    query = parse_qs(parsed.query)
+    full_path = parsed.path + "?" + parsed.query
     timestamp = kwargs["headers"]["Nobitex-Timestamp"]
     signature = base64.urlsafe_b64decode(kwargs["headers"]["Nobitex-Signature"])
-    key_material[1].verify(signature, f"{timestamp}{method}{urlparse(url).path}{raw_body}".encode())
-    assert method == "POST"
-    assert urlparse(url).path == "/market/orders/status"
-    assert json.loads(raw_body) == {"id": 73}
-    assert payload["order"]["matchedAmount"] == "0.01"
+    key_material[1].verify(signature, f"{timestamp}{method}{full_path}".encode())
+    assert method == "GET"
+    assert parsed.path == "/market/orders/list"
+    assert query == {
+        "details": ["2"], "fromId": ["72"], "order": ["id"],
+        "page": ["1"], "pageSize": ["100"], "srcCurrency": ["btc"],
+        "dstCurrency": ["usdt"], "status": ["all"], "tradeType": ["margin"],
+    }
+    assert payload["id"] == 73
 
 
-def test_get_order_status_rejects_invalid_ids_without_network_call(key_material):
+def test_get_order_by_id_rejects_invalid_ids_without_network_call(key_material):
     session = FakeSession()
     client = make_client(key_material, session)
     with pytest.raises(NobitexApiKeyError, match="invalid_order_id"):
-        client.get_order_status(True)
+        client.get_order_by_id(True, src_currency="btc", dst_currency="usdt")
     with pytest.raises(NobitexApiKeyError, match="invalid_order_id"):
-        client.get_order_status(0)
+        client.get_order_by_id(0, src_currency="btc", dst_currency="usdt")
     assert session.calls == []
+
+
+def test_get_order_by_id_fails_closed_when_exchange_list_omits_target(key_material):
+    session = FakeSession(Response({"status": "ok", "orders": [{"id": 74, "tradeType": "Margin"}]}))
+    client = make_client(key_material, session)
+    with pytest.raises(NobitexApiKeyError, match="nobitex_order_not_found"):
+        client.get_order_by_id(73, src_currency="btc", dst_currency="usdt")
 
 
 def test_list_past_positions_uses_documented_past_filter_and_currency_scope(key_material):
