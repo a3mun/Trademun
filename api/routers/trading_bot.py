@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import json
+import os
 from io import BytesIO
 
 import requests
@@ -124,6 +125,12 @@ router = APIRouter(
     tags=["Trading Bot"],
     dependencies=[Depends(require_bot_subscription)],
 )
+
+
+def _paper_auto_entry_worker_configured() -> bool:
+    """Mirror the Scheduler's deployment flag; this does not assert runtime health."""
+    raw = os.getenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 
 class MainTradingSettingsRequest(BaseModel):
@@ -1890,7 +1897,7 @@ def get_paper_session(
         session_payload["paper_position_worker_enabled"] = bool(
             settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED
         )
-        session_payload["paper_auto_entry_worker_enabled"] = True
+        session_payload["paper_auto_entry_worker_enabled"] = _paper_auto_entry_worker_configured()
     return {
         "ok": True,
         "session": session_payload,
@@ -3786,7 +3793,7 @@ def get_paper_daily_risk_status(
         "daily_risk": {
             **risk_status,
             "paper_position_worker_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED,
-            "paper_auto_entry_worker_enabled": True,
+            "paper_auto_entry_worker_enabled": _paper_auto_entry_worker_configured(),
         },
         "execution_authorized": False,
     }
