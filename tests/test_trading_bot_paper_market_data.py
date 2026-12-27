@@ -345,3 +345,33 @@ def test_paper_catchup_returns_bounded_oldest_first_batch(monkeypatch):
     )
     assert [c.opened_at.minute for c in candles] == [0, 5]
 
+
+
+
+def test_ohlcv_validation_logs_duplicate_ohlc_and_volume_filters_separately(caplog):
+    index = pd.to_datetime(
+        [
+            "2026-12-12T00:00:00Z",
+            "2026-12-12T00:00:00Z",
+            "2026-12-12T00:15:00Z",
+            "2026-12-12T00:30:00Z",
+            "2026-12-12T00:45:00Z",
+        ]
+    )
+    frame = pd.DataFrame(
+        {
+            "open": [100, 100, 100, 100, 100],
+            "high": [101, 101, 98, 101, 101],
+            "low": [99, 99, 99, 99, 99],
+            "close": [100, 100, 100, 100, 100],
+            "volume": [1, 2, 5, 0, float("nan")],
+        },
+        index=index,
+    )
+
+    result = _validate_ohlcv(frame, "۱۵ دقیقه", "nobitex")
+
+    assert result is not None
+    assert len(result) == 1
+    assert "candle filters duplicate=1 invalid_ohlc=1" in caplog.text
+    assert "nonpositive_or_missing_volume=2 remaining=1" in caplog.text
