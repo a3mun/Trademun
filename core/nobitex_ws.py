@@ -299,6 +299,9 @@ class _StatsHandler(SubscriptionEventHandler):
         self.dynamic = dynamic
         self._first_trade_publication_logged = False
         self._first_trade_publication_warning_logged = False
+        self._last_orderbook_diag_at = 0.0
+        self._last_orderbook_diag_received_at = None
+        self._last_orderbook_diag_fingerprint = None
 
     def _is_active_trade_channel(self) -> bool:
         if not self.channel.startswith("public:trades-"):
@@ -350,6 +353,37 @@ class _StatsHandler(SubscriptionEventHandler):
                     _nobitex_price_observed_at.get(ticker_std) if is_active_trade and ticker_std else None
                 )
             _process_publication(self.channel, data)
+            if is_orderbook_channel and symbol_is_active:
+                received_mono = time.monotonic()
+                fingerprint = (
+                    data.get("lastUpdate"),
+                    repr(data.get("bids")),
+                    repr(data.get("asks")),
+                )
+                previous_received_mono = self._last_orderbook_diag_received_at
+                receipt_interval = (
+                    received_mono - previous_received_mono
+                    if previous_received_mono is not None else None
+                )
+                content_changed = fingerprint != self._last_orderbook_diag_fingerprint
+                if received_mono - self._last_orderbook_diag_at >= 10.0:
+                    raw_last_update = data.get("lastUpdate")
+                    exchange_age = None
+                    try:
+                        exchange_age = time.time() - float(raw_last_update) / 1000.0
+                    except (TypeError, ValueError, OverflowError):
+                        pass
+                    logger.info(
+                        "[NobitexWS] orderbook publication diagnostic: channel=%s exchange_age_seconds=%s receipt_interval_seconds=%s content_changed=%s last_update=%s",
+                        self.channel,
+                        round(exchange_age, 3) if exchange_age is not None else "unknown",
+                        round(receipt_interval, 3) if receipt_interval is not None else "first",
+                        content_changed,
+                        raw_last_update,
+                    )
+                    self._last_orderbook_diag_at = received_mono
+                self._last_orderbook_diag_received_at = received_mono
+                self._last_orderbook_diag_fingerprint = fingerprint
             if is_orderbook_channel and symbol_is_active and not self._first_trade_publication_logged:
                 with _nobitex_cache_lock:
                     observed_book_at = _nobitex_book_observed_at.get(ticker_std)
