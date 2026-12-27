@@ -555,7 +555,7 @@ def record_main_order_oco_pair_result(
     ).first()
     if order is None:
         raise MainOrderLedgerError("main_order_not_found")
-    if order.state not in {"protection_planned", "protection_installing"}:
+    if order.state not in {"protection_planned", "protection_installing", "protection_active"}:
         raise MainOrderLedgerError("main_order_not_ready_for_oco_result")
     if order.position_id is None:
         raise MainOrderLedgerError("oco_position_id_unavailable")
