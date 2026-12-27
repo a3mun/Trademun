@@ -567,10 +567,28 @@ function LockedFloatingLeverageOption() {
 }
 
 function networkAwareError(error: unknown, fallback: string): string {
-  if (error instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(error.message)) {
+  if (error instanceof TypeError && /failed to fetch|networkerror|load failed|network error/i.test(error.message)) {
     return "ارتباط با سرور تریدمون برقرار نشد؛ وضعیت اتصال نوبیتکس و حساب دمو تغییر نکرده است. چند لحظه بعد دوباره تلاش کنید.";
   }
-  return error instanceof Error ? error.message : fallback;
+  if (error instanceof Error) {
+    const message = error.message.trim();
+    if (!message) return fallback;
+    if (/[\u0600-\u06FF]/.test(message)) return message;
+    const translated = errorText(message);
+    return translated.startsWith("عملیات کامل نشد؛") ? fallback : translated;
+  }
+  if (typeof error === "string" && error.trim()) {
+    const translated = errorText(error.trim());
+    return translated.startsWith("عملیات کامل نشد؛") ? fallback : translated;
+  }
+  if (typeof error === "object" && error !== null) {
+    const detail = (error as { response?: { data?: { detail?: unknown } } }).response?.data?.detail;
+    if (typeof detail === "string" && detail.trim()) {
+      const translated = errorText(detail.trim());
+      return translated.startsWith("عملیات کامل نشد؛") ? fallback : translated;
+    }
+  }
+  return fallback;
 }
 
 function errorText(detail: unknown): string {
@@ -672,8 +690,8 @@ function errorText(detail: unknown): string {
     invalid_max_daily_loss_pct: "درصد حد زیان روزانه معتبر نیست.",
     invalid_max_leverage: "اهرم انتخاب‌شده معتبر نیست.",
     invalid_breakeven_stop_setting: "تنظیم انتقال حد ضرر معتبر نیست.",
-    concurrent_position_limit_out_of_range: "حداکثر 5 موقعیت می‌تواند هم‌زمان باز باشد.",
-    daily_trade_limit_out_of_range: "تعداد ورودهای جدید روزانه باید بین 1 تا 10 باشد.",
+    concurrent_position_limit_out_of_range: "تعداد موقعیت‌های هم‌زمان از محدوده مجاز حساب خارج است؛ سقف مجاز را در تنظیمات حساب بررسی کنید.",
+    daily_trade_limit_out_of_range: "تعداد ورودهای روزانه از محدوده مجاز حساب خارج است؛ سقف مجاز را در تنظیمات حساب بررسی کنید.",
     trading_bot_subscription_required: "برای استفاده از مرکز ربات، اشتراک اختصاصی ربات لازم است.",
     trading_bot_addon_required: "اشتراک یک‌ماهه ربات برای حساب شما فعال نیست.",
     invalid_wallet_percentage: "درصد واردشده معتبر نیست؛ عددی بین 0.1 تا 100 وارد کنید.",
@@ -752,7 +770,7 @@ function errorText(detail: unknown): string {
     paper_analysis_profile_invalid: "پروفایل تحلیل ذخیره‌شده معتبر نیست؛ تنظیمات فرصت‌ها را دوباره ذخیره کنید.",
     paper_direction_preference_invalid: "تنظیم جهت‌های مجاز معامله معتبر نیست.",
     paper_direction_not_selected: "این جهت معامله در تنظیمات حساب مجاز نیست.",
-    paper_position_size_too_small: "حجم محاسبه‌شده صفر یا نامعتبر است؛ قیمت، حد ضرر، مارجین و درصد تخصیص را بازبینی کنید. برای موقعیت دمو حداقل مبلغ ثابت ۱ USDT وجود ندارد.",
+    paper_position_size_too_small: "حجم محاسبه‌شده صفر یا نامعتبر است؛ قیمت، حد ضرر، ریسک و وجه تضمین را بازبینی کنید.",
     paper_allocation_exhausted: "کل بودجه تخصیص‌یافته در موقعیت‌های باز قبلی مصرف شده است؛ پس از آزادشدن مارجین می‌توانید موقعیت جدید ثبت کنید.",
     paper_take_profit_ladder_unavailable: "اهداف سود معتبر برای این سیگنال در دسترس نیستند.",
     paper_depth_fill_reconciliation_failed: "قیمت و عمق سفارش در لحظه ثبت با هم سازگار نبودند؛ بازار را دوباره بررسی کنید.",
@@ -788,7 +806,7 @@ function errorText(detail: unknown): string {
       paper_equity_insufficient: "موجودی جاری برای مارجین موقعیت جدید کافی نیست.",
       available_equity: "موجودی جاری برای مارجین موقعیت جدید کافی نیست.",
       per_trade_margin_exceeded: "مارجین پیشنهادی از سقف هر معامله بیشتر است.",
-      concurrent_position_limit_reached: "سقف موقعیت‌های هم‌زمان حساب تکمیل شده است؛ سقف را در تنظیمات افزایش دهید یا یکی از موقعیت‌های باز را ببندید.",
+      concurrent_position_limit_reached: "سقف موقعیت‌های هم‌زمان حساب تکمیل شده است؛ یکی از موقعیت‌های باز را ببندید یا سقف مجاز حساب را در تنظیمات بررسی کنید.",
       daily_trade_limit_reached: "سقف تعداد ورود روزانه تکمیل شده است.",
       daily_loss_limit_reached: "حداکثر زیان روزانه حساب فعال شده است.",
       requested_leverage_exceeds_user_limit: "اهرم درخواستی از سقف مجاز حساب بیشتر است.",
