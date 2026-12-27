@@ -2661,8 +2661,9 @@ def _paper_worker_runtime_status(now: datetime) -> dict:
         else:
             status = "healthy"
         raw_cycle_stats = recorded.get("last_cycle_stats")
-        cycle_stats = {}
+        cycle_stats = None
         if isinstance(raw_cycle_stats, dict):
+            cycle_stats = {}
             for key in (
                 "sessions_seen", "positions_seen", "processed", "skipped",
                 "skip_no_new_closed_candles", "duplicates", "expired_positions",
