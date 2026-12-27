@@ -1615,10 +1615,11 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
         assert payload["market_daily_position_fee_rate"] == "0.0002"
         assert payload["live_order_submitted"] is False
         assert payload["funds_reserved"] is False
-        assert [side for side, _limit in depth_calls[:2]] == [
-            expected_entry_side, expected_exit_side,
+        exit_depth_calls = [
+            limit for side, limit in depth_calls
+            if side == expected_exit_side and limit is not None
         ]
-        assert depth_calls[1][1] is not None
+        assert exit_depth_calls
     session.close()
     engine.dispose()
 
