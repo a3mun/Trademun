@@ -730,8 +730,10 @@ def record_main_order_oco_pair_result(
     all_pairs_active = all(
         isinstance(item, dict) and item.get("state") == "active" for item in pairs
     )
-    order.state = "protection_active" if all_pairs_active else "protection_installing"
-    order.last_error_code = None
+    # Exchange order responses alone are not enough to confirm reserved position liability.
+    # A later read-only Position API snapshot is required before protection is marked active.
+    order.state = "protection_installing"
+    order.last_error_code = "oco_position_snapshot_required" if all_pairs_active else None
     order.updated_at = current
     order.exit_orders_json = json.dumps(pairs, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
     _append_event(
@@ -756,9 +758,11 @@ def reconcile_main_order_oco_pair_snapshot(
     user_id: int,
     target: str,
     exchange_orders: list[dict[str, Any]],
+    position_snapshot_verified: bool = False,
+    position_snapshot_error_code: str | None = None,
     now: datetime | None = None,
 ) -> tuple[TradingBotMainOrder, str]:
-    """Reconcile one persisted OCO pair from read-only order snapshots."""
+    """Reconcile one persisted OCO pair; protection activation also requires a verified Position snapshot."""
     if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
         raise MainOrderLedgerError("invalid_order_id")
     if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
@@ -767,6 +771,13 @@ def reconcile_main_order_oco_pair_snapshot(
         raise MainOrderLedgerError("invalid_oco_target")
     if not isinstance(exchange_orders, list) or any(not isinstance(item, dict) for item in exchange_orders):
         raise MainOrderLedgerError("invalid_oco_order_snapshot")
+    if not isinstance(position_snapshot_verified, bool):
+        raise MainOrderLedgerError("invalid_position_snapshot_verification")
+    if position_snapshot_error_code is not None and (
+        not isinstance(position_snapshot_error_code, str)
+        or not re.fullmatch(r"[a-z0-9_]{1,96}", position_snapshot_error_code)
+    ):
+        raise MainOrderLedgerError("invalid_position_snapshot_error")
 
     order = session.exec(
         select(TradingBotMainOrder)
@@ -879,47 +890,27 @@ def reconcile_main_order_oco_pair_snapshot(
     else:
         tp = sl = None
 
+    statuses = {tp["status"], sl["status"]} if valid else set()
+    open_statuses = {"active", "inactive", "new"}
     if not valid:
         outcome = "reconciliation_required"
-        parent_state = "reconciliation_required"
         error_code = "oco_snapshot_disagrees"
+    elif statuses.issubset(open_statuses) and ({"active", "new"} & statuses):
+        outcome = "active"
+        error_code = None
+    elif (
+        tp["status"] == "done" and sl["status"] == "canceled"
+    ) or (
+        sl["status"] == "done" and tp["status"] == "canceled"
+    ):
+        outcome = "executed_unverified"
+        error_code = "oco_pair_execution_requires_position_check"
+    elif statuses == {"canceled"}:
+        outcome = "cancelled_unverified"
+        error_code = "oco_pair_cancelled_requires_position_check"
     else:
-        statuses = {tp["status"], sl["status"]}
-        open_statuses = {"active", "inactive", "new"}
-        if statuses.issubset(open_statuses) and ({"active", "new"} & statuses):
-            outcome = "active"
-            all_pairs_active = all(
-                isinstance(item, dict) and item.get("state") == "active"
-                for item in pairs
-            )
-            other_pair_unresolved = any(
-                isinstance(item, dict)
-                and item.get("target") != target
-                and item.get("state") in {"reconciliation_required", "executed_unverified", "cancelled_unverified"}
-                for item in pairs
-            )
-            if other_pair_unresolved:
-                parent_state = "reconciliation_required"
-                error_code = "oco_other_pair_requires_reconciliation"
-            else:
-                parent_state = "protection_active" if all_pairs_active else "protection_installing"
-                error_code = None
-        elif (
-            tp["status"] == "done" and sl["status"] == "canceled"
-        ) or (
-            sl["status"] == "done" and tp["status"] == "canceled"
-        ):
-            outcome = "executed_unverified"
-            parent_state = "reconciliation_required"
-            error_code = "oco_pair_execution_requires_position_check"
-        elif statuses == {"canceled"}:
-            outcome = "cancelled_unverified"
-            parent_state = "reconciliation_required"
-            error_code = "oco_pair_cancelled_requires_position_check"
-        else:
-            outcome = "reconciliation_required"
-            parent_state = "reconciliation_required"
-            error_code = "oco_pair_status_unresolved"
+        outcome = "reconciliation_required"
+        error_code = "oco_pair_status_unresolved"
 
     current = _now(now)
     pair["state"] = outcome
@@ -933,6 +924,32 @@ def reconcile_main_order_oco_pair_snapshot(
         }
         for item in normalized.values()
     ]
+
+    if outcome == "active":
+        all_pairs_active = all(
+            isinstance(item, dict) and item.get("state") == "active"
+            for item in pairs
+        )
+        other_pair_unresolved = any(
+            isinstance(item, dict)
+            and item.get("target") != target
+            and item.get("state") in {"reconciliation_required", "executed_unverified", "cancelled_unverified"}
+            for item in pairs
+        )
+        if other_pair_unresolved:
+            parent_state = "reconciliation_required"
+            error_code = "oco_other_pair_requires_reconciliation"
+        elif all_pairs_active and position_snapshot_verified:
+            parent_state = "protection_active"
+            error_code = None
+        elif all_pairs_active:
+            parent_state = "reconciliation_required"
+            error_code = position_snapshot_error_code or "oco_position_snapshot_required"
+        else:
+            parent_state = "protection_installing"
+    else:
+        parent_state = "reconciliation_required"
+
     order.state = parent_state
     order.last_error_code = error_code
     order.last_reconciled_at = current
