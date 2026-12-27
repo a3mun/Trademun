@@ -97,7 +97,7 @@ def test_standalone_worker_does_not_schedule_auto_entry_when_flag_is_false(monke
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 128 + signal.SIGTERM
-    assert __import__("signal").getsignal(__import__("signal").SIGTERM) is previous_sigterm_handler
+    assert signal.getsignal(signal.SIGTERM) is previous_sigterm_handler
     assert captured["timezone"] == "UTC"
     assert captured["started"] is True
     assert captured["shutdown"] is True
