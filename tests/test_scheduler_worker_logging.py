@@ -241,7 +241,7 @@ def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(mon
         False,
     )
     monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
 
     class FakeWsThread:
         def is_alive(self):
@@ -269,6 +269,7 @@ def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(mon
     assert captured["scheduler_shutdown"] is True
     assert "trading_bot_paper_position_manager" in captured["jobs"]
     assert "trading_bot_paper_quote_exit_manager" in captured["jobs"]
+    assert "trading_bot_paper_auto_entry" in captured["jobs"]
     assert captured["ws_stopped"] is True
     assert captured["timeout"] == 5.0
     assert engine.disposed is True
