@@ -326,6 +326,12 @@ def test_position_status_and_order_list_are_read_only(key_material):
     assert client.list_orders(src_currency="btc", dst_currency="usdt")["orders"] == []
     assert urlparse(session.calls[0][0][1]).path == "/positions/123/status"
     assert urlparse(session.calls[1][0][1]).path == "/market/orders/list"
+    from urllib.parse import parse_qs
+    assert parse_qs(urlparse(session.calls[1][0][1]).query) == {
+        "details": ["2"], "status": ["open"], "tradeType": ["margin"],
+        "page": ["1"], "pageSize": ["100"], "srcCurrency": ["btc"],
+        "dstCurrency": ["usdt"],
+    }
 
 
 def test_trade_writes_are_not_retried_after_ambiguous_response(key_material):
