@@ -167,6 +167,7 @@ def _paper_worker_runtime_status(now: datetime) -> dict:
     workers = {}
     for job_id, stale_after in (
         ("trading_bot_paper_position_manager", 180),
+        ("trading_bot_paper_quote_exit_manager", 15),
         ("trading_bot_paper_auto_entry", 900),
     ):
         recorded = recorded_workers.get(job_id)
@@ -202,6 +203,48 @@ def _paper_worker_runtime_status(now: datetime) -> dict:
             "last_completed_at": completed_at if isinstance(completed_at, str) else None,
             "age_seconds": age_seconds,
         }
+
+    # "Open-position management" is healthy only when both candle-based
+    # management and the fast executable-book exit loop are healthy.
+    position_status = workers["trading_bot_paper_position_manager"]["status"]
+    quote_status = workers["trading_bot_paper_quote_exit_manager"]["status"]
+    if "error" in {position_status, quote_status}:
+        management_status = "error"
+    elif "unknown" in {position_status, quote_status}:
+        management_status = "unknown"
+    elif "disabled" in {position_status, quote_status}:
+        management_status = "disabled"
+    elif "stale" in {position_status, quote_status}:
+        management_status = "stale"
+    elif "waiting" in {position_status, quote_status}:
+        management_status = "waiting"
+    else:
+        management_status = "healthy"
+    workers["trading_bot_paper_position_management"] = {
+        "status": management_status,
+        "last_completed_at": min(
+            (
+                item["last_completed_at"]
+                for item in (
+                    workers["trading_bot_paper_position_manager"],
+                    workers["trading_bot_paper_quote_exit_manager"],
+                )
+                if item["last_completed_at"]
+            ),
+            default=None,
+        ),
+        "age_seconds": max(
+            (
+                item["age_seconds"]
+                for item in (
+                    workers["trading_bot_paper_position_manager"],
+                    workers["trading_bot_paper_quote_exit_manager"],
+                )
+                if item["age_seconds"] is not None
+            ),
+            default=None,
+        ),
+    }
     return {"scheduler": scheduler, "workers": workers}
 
 
@@ -4180,7 +4223,8 @@ def get_paper_daily_risk_status(
             "paper_position_worker_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED,
             "paper_auto_entry_worker_enabled": _paper_auto_entry_worker_configured(),
             "paper_scheduler_runtime_status": worker_runtime["scheduler"]["status"],
-            "paper_position_worker_runtime_status": worker_runtime["workers"]["trading_bot_paper_position_manager"]["status"],
+            "paper_position_worker_runtime_status": worker_runtime["workers"]["trading_bot_paper_position_management"]["status"],
+            "paper_quote_exit_worker_runtime_status": worker_runtime["workers"]["trading_bot_paper_quote_exit_manager"]["status"],
             "paper_auto_entry_worker_runtime_status": worker_runtime["workers"]["trading_bot_paper_auto_entry"]["status"],
             "paper_auto_entry_worker_last_completed_at": worker_runtime["workers"]["trading_bot_paper_auto_entry"]["last_completed_at"],
         },
