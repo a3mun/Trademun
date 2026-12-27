@@ -66,7 +66,7 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - Funding هنوز مدل زمانی کامل ندارد و باید محدودیت گزارش باقی بماند.
 
 ### Nobitex و داده بازار
-- اتصال در این فاز READ-only؛ هیچ سفارش واقعی، برداشت یا انتقال وجه مجاز نیست.
+- اتصال حساب اصلی با مجوزهای `READ` و `TRADE` آماده‌سازی می‌شود؛ `WITHDRAW` و انتقال وجه درخواست نمی‌شوند. وجود مجوز TRADE به‌تنهایی به معنی فعال بودن route ارسال سفارش نیست.
 - WebSocket order book و last trade دو feed مستقل‌اند؛ timestamp سمت صرافی حفظ و جداگانه freshness-check شود.
 - نرمال‌سازی IRT در لایه داده به معنی مجاز بودن اجرای IRT در دفتر ربات نیست.
 - قابلیت بازار و سمت خرید/فروش باید از metadata واقعی بررسی شود؛ metadata نامعلوم باید fail-closed باشد.
@@ -143,7 +143,7 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - `services/trading_bot_shared_analysis_cache.py`: کش مشترک تحلیل.
 - `services/trading_bot_opportunity_selector.py`: انتخاب فرصت؛ canonical analyzer حفظ شود.
 - `services/trading_bot_market_calendar.py`: تقویم تعطیلی بازار، به‌ویژه XAUT.
-- `services/nobitex_api_key_client.py`, `services/nobitex_market_rules.py`: دسترسی READ و metadata بازار.
+- `services/nobitex_api_key_client.py`, `services/trading_bot_credentials.py`, `services/nobitex_market_rules.py`: credentialهای READ+TRADE با allowlist محدود و metadata بازار.
 - `core/nobitex_ws.py`: WebSocket، timestampهای exchange و subscriptions پویا.
 - `core/nobitex_fetcher.py`, `core/orderbook.py`: دریافت/نرمال‌سازی بازار.
 
@@ -186,25 +186,29 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - [ ] schema/migration در این فاز تغییر نکند؛ ابتدا تحلیل read-only و طرح جداگانه.
 
 ### D) تحلیل و کش
-- [ ] کارت سیگنال و جدول تایم‌فریم از مسیر داده/کش canonical مشترک.
-- [ ] بررسی فعال بودن hook `useDataLoop` در صفحه اصلی و جلوگیری از داده ناقص.
-- [ ] بررسی درخواست مستقل کارت برای تایم‌فریم و refresh؛ حذف fetch موازی غیرضروری.
-- [ ] TTL/invalidation/single-flight و جداسازی داده خصوصی از shared cache.
+- [x] کارت سیگنال و جدول تایم‌فریم از مسیر داده/کش canonical مشترک استفاده می‌کنند.
+- [x] hook `useDataLoop` در صفحه اصلی فعال است و مسیر داده ناقص/درخواست هم‌زمان کنترل شده است.
+- [x] درخواست مستقل دوره‌ای کارت برای تایم‌فریم حذف و fallback محدود به نبود داده stream شده است.
+- [x] TTL، invalidation، single-flight و جداسازی cache keyها برای منبع/نماد/تایم‌فریم/استراتژی بررسی و پیاده‌سازی شده‌اند.
 - هیچ تغییری در فرمول، وزن یا خروجی موتور تحلیل بدون درخواست مستقل مالک.
+- وضعیت: تکمیل در کد و تست‌های CI؛ رفتار Production پس از deploy جداگانه نیازمند مشاهده است.
 
 ### E) بازار و حسابداری
-- [ ] اهرم نیم‌پله‌ای از API تا UI، preview، persistence و sizing.
-- [ ] market cap و delegation per symbol/side؛ metadata نامعلوم => fail-closed.
-- [ ] جداسازی notional/collateral/fee/spread/slippage در API/UI/report.
-- [ ] حد 0.5 USDT فقط Margin Paper؛ حد 11 USDT Spot به Margin تعمیم داده نشود.
-- [ ] محدودیت Funding شفاف بماند؛ IRT execution اضافه نشود.
+- [x] اهرم نیم‌پله‌ای از API تا UI، preview، persistence و sizing.
+- [x] سقف بازار و delegation برای نماد/جهت بررسی می‌شود؛ metadata نامعلوم fail-closed است.
+- [x] notional، collateral، fee، spread و slippage در مسیر محاسبه/نمایش از هم تفکیک شده‌اند.
+- [x] حد تعهدی `0.5 USDT` از مرجع Spot یعنی `11 USDT` جداست؛ این مقدار در preview و gate نهایی اعمال می‌شود.
+- [x] اجرای IRT/تومان در دفتر ربات اضافه نشده است.
+- [ ] مدل زمان‌محور Funding/renewal fee و reconciliation هزینه واقعی هنوز کامل نیست؛ مقادیر نامعلوم نباید صفر فرض شوند.
 
 ### F) UI
-- [ ] فارسی RTL و متن کوتاه؛ حفظ تنظیمات منسجم و هم‌راستایی Demo/Main.
-- [ ] انتقال داخلی وجه در UX و مستندات کاربر حذف.
-- [ ] موقعیت‌ها: تایم‌فریم، وجه تضمین، TP خالص و قیمت خروج.
-- [ ] هشدار XAUT فقط برای تعطیلی بازار مرجع جهانی/خود بازار.
-- [ ] حفظ design system؛ بدون نئون/بنفش/glow و بدون تغییر موتور تحلیل.
+- [x] رابط فارسی RTL و اعداد انگلیسی؛ انتخاب استراتژی/تایم‌فریم هنگام جابه‌جایی Crypto/Global حفظ می‌شود.
+- [x] انتقال داخلی وجه از UI حذف شده؛ کاربر انتقال را فقط در پنل Nobitex انجام می‌دهد.
+- [x] موقعیت‌ها شامل تایم‌فریم، وجه تضمین، TP خالص و قیمت خروج هستند.
+- [x] هشدار XAUT به تعطیلی بازار مرجع/خود بازار محدود شده است.
+- [x] design system حفظ شده؛ از نئون/بنفش/glow و تغییر موتور تحلیل پرهیز شده است.
+- [x] فرم اتصال حساب اصلی مجوزهای READ+TRADE را ارسال می‌کند و IP مجازسازی سرور را به کاربر نشان می‌دهد؛ WITHDRAW درخواست نمی‌شود.
+- [ ] بازبینی بصری واقعی موبایل/دسکتاپ و Browser E2E هنوز انجام نشده؛ Gemini redesign نیز مرحله بعدی مستقل است.
 
 ### G) مخزن و انتشار
 - [ ] مالک Branch protection را در GitHub Settings فعال کند: PR review، required status checks، جلوگیری از force push و deletion.
