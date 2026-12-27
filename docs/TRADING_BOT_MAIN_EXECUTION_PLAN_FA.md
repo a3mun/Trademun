@@ -28,6 +28,10 @@
 - کلاینت READ اکنون می‌تواند سفارش را از طریق فهرست رسمی سفارش‌ها با پارامترهای fromId و ترتیب صعودی شناسه پیدا کند؛ همچنین فهرست موقعیت‌های active و past را با فیلتر بازار بخواند. مسیر POST /trading-bot/main/orders/{order_id}/reconcile فقط همین داده‌های READ را می‌خواند.
 - تطبیق موقعیت تنها با شناسه دقیق سفارش، نوع Margin، سمت ورود، زوج ارز، اهرم و نزدیکی زمانی created_at سفارش به createdAt موقعیت انجام می‌شود. اگر تطبیق یکتا نباشد، وضعیت reconciliation_required ثبت می‌شود و هیچ شناسه موقعیتی حدس زده نمی‌شود.
 - موقعیت یکتای باز فقط به حالت position_open_unprotected می‌رود؛ این مسیر هیچ OCO یا سفارش خروجی ثبت نمی‌کند. موقعیت بسته/لیکویید/منقضی قبل از حفاظت نیز جداگانه ثبت می‌شود.
+- سرویس خالص services/trading_bot_main_oco.py برنامه سه جفت مستقل OCO برای TP1/TP2/TP3 می‌سازد. وزن هر هدف باید صریحاً از تنظیمات/استراتژی ارسال شود؛ هیچ تقسیم درصدی پیش‌فرضی به کاربر تحمیل نشده است.
+- برنامه‌ریز OCO قیمت‌ها را با tick بازار، جهت موقعیت، شرط‌های قیمت نوبیتکس، حداقل ارزش سفارش، تعهد و دارایی رزروشده و دقت حداکثر ۱۰ رقم liability بررسی می‌کند. TP3 دقیقاً باقیمانده تعهد را می‌گیرد و فقط تسویه نهایی می‌تواند از کف سفارش کوچک مستثنا باشد.
+- این برنامه‌ریز فقط پارامترها را محاسبه می‌کند؛ هنوز هیچ endpoint یا worker آن را به close_position متصل نکرده و هیچ جفت OCO واقعی ارسال نمی‌شود.
+- مرجع رسمی محدودیت‌های OCO و Position: [مستندات نوبیتکس](https://github.com/nobitex/docs-api/blob/master/source/includes/_position.md#L810-L844).
 - مستندات رسمی نوبیتکس: [فهرست سفارش‌ها و فیلدهای matchedAmount/fromId](https://github.com/nobitex/docs-api/blob/master/source/includes/_market_trade.md) و [فهرست موقعیت‌های active/past و فیلدهای Position](https://github.com/nobitex/docs-api/blob/master/source/includes/_position.md).
 - اعتبارسنجی کامل GitHub Actions برای آخرین commitهای دفتر سفارش هنوز باید با SHA نهایی تأیید شود.
 
