@@ -1733,7 +1733,7 @@ def test_main_settings_schema_accepts_half_step_leverage():
 
 
 
-def test_main_order_prepare_persists_review_only_snapshot_without_confirmation(monkeypatch):
+def test_main_order_prepare_and_one_time_confirmation_never_submit(monkeypatch):
     from api.models import TradingBotMainOrder, TradingBotMainOrderEvent
 
     client, session, engine, user = build_test_client(monkeypatch)
@@ -1778,23 +1778,41 @@ def test_main_order_prepare_persists_review_only_snapshot_without_confirmation(m
     )
     assert response.status_code == 200
     body = response.json()
-    assert body["state"] == "review_required"
-    assert body["confirmation_available"] is False
+    assert body["state"] == "pending"
+    assert body["confirmation_available"] is True
+    assert isinstance(body["confirmation_token"], str) and len(body["confirmation_token"]) >= 32
     assert body["execution_authorized"] is False
     assert body["live_order_submitted"] is False
     order = session.get(TradingBotMainOrder, body["order_id"])
     assert order is not None
-    assert order.confirmation_hash is None
-    assert order.confirmation_expires_at is None
-    assert order.state == "review_required"
+    assert order.confirmation_hash is not None
+    assert order.confirmation_expires_at is not None
+    assert order.state == "pending"
     event = session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).one()
-    assert event.event_type == "risk_review_prepared"
+    assert event.event_type == "confirmation_prepared"
 
     read_response = client.get(f"/trading-bot/main/orders/{order.id}")
     assert read_response.status_code == 200
-    assert read_response.json()["state"] == "review_required"
-    assert read_response.json()["confirmation_available"] is False
+    assert read_response.json()["state"] == "pending"
+    assert read_response.json()["confirmation_available"] is True
     assert "confirmation_hash" not in read_response.text
+
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    confirm_response = client.post(
+        f"/trading-bot/main/orders/{order.id}/confirm",
+        json={"confirmation_token": body["confirmation_token"]},
+    )
+    assert confirm_response.status_code == 200, confirm_response.text
+    assert confirm_response.json()["state"] == "confirmed"
+    assert confirm_response.json()["execution_authorized"] is False
+    assert confirm_response.json()["live_order_submitted"] is False
+    session.refresh(order)
+    assert order.state == "confirmed"
+    assert order.confirmation_hash is None
+    assert session.query(TradingBotMainOrderEvent).filter_by(
+        order_id=order.id, event_type="user_confirmation_received",
+    ).count() == 1
     session.close()
     engine.dispose()
 
