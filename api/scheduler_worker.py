@@ -653,7 +653,7 @@ def run_paper_auto_entry_cycle():
 
 def main():
     logger.info("🚀 Scheduler worker starting | PID=%s", os.getpid())
-    global scheduler_instance
+    global scheduler_instance, _ws_thread
     scheduler = BlockingScheduler(timezone="UTC")
     scheduler_instance = scheduler
 
@@ -758,7 +758,6 @@ def main():
         # Scheduler is a separate process from FastAPI and has an independent
         # in-memory quote cache. Start its own public Nobitex feed here.
         quote_feed_started = False
-        global _ws_thread
         try:
             from core.nobitex_ws import start_nobitex_ws_background_thread
 
@@ -878,7 +877,6 @@ def main():
                 type(exc).__name__,
                 exc_info=True,
             )
-        global _ws_thread
         _ws_thread = None
         scheduler_instance = None
 
