@@ -1332,8 +1332,10 @@ def test_main_account_preflight_accepts_10x_when_market_and_delegation_allow_it(
             assert wallet_type == "margin"
             return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]}
 
-        def list_positions(self):
-            return {"status": "ok", "positions": [{"collateral": "50"}], "hasNext": False}
+        def list_positions(self, *, status="active", src_currency=None, dst_currency=None):
+            if status == "past":
+                return {"status": "ok", "positions": [], "hasNext": False}
+            return {"status": "ok", "positions": [{"collateral": "50", "status": "Open"}], "hasNext": False}
 
         def get_delegation_limit(self, market):
             assert market == "BTCUSDT"
@@ -1408,7 +1410,7 @@ def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(
         def list_wallets(self, wallet_type):
             return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]}
 
-        def list_positions(self):
+        def list_positions(self, *, status="active", src_currency=None, dst_currency=None):
             return {"status": "ok", "positions": [], "hasNext": False}
 
         def get_delegation_limit(self, market):
