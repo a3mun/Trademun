@@ -1501,6 +1501,13 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
     ))
     session.commit()
 
+    monkeypatch.setattr(
+        trading_bot,
+        "fetch_public_market_rules",
+        lambda **kwargs: SimpleNamespace(
+            amount_step=Decimal("0.001"), price_step=Decimal("0.1")
+        ),
+    )
     fake_book = SimpleNamespace(
         mid=Decimal("100"), best_bid=Decimal("99.9"), best_ask=Decimal("100.1"),
         bids=((Decimal("99.9"), Decimal("10")),),
@@ -1591,6 +1598,12 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
         risk = payload["risk_preview"]
         assert risk["risk_budget_usdt"] == "2.5"
         assert risk["quantity_currency"] == "BTC"
+        assert Decimal(risk["quantity"]) % Decimal("0.001") == 0
+        assert risk["exchange_quantity_precision_checked"] is True
+        assert risk["exchange_price_precision_checked"] is True
+        assert risk["exchange_amount_step"] == "0.001"
+        assert risk["exchange_price_step"] == "0.1"
+        assert risk["order_minimum_passed"] is True
         assert [row["label"] for row in risk["take_profit_estimates"]] == ["TP1", "TP2", "TP3"]
         assert risk["daily_loss_guard_checked"] is True
         assert risk["daily_realized_loss_usdt"] == "0"
