@@ -400,6 +400,60 @@ def scheduler_status_listener(event):
         logger.warning("[SchedulerStatus] Could not update heartbeat: %s", type(exc).__name__)
 
 
+def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success") -> None:
+    """Persist bounded, non-sensitive cycle counters for admin diagnostics."""
+    from api.config import BASE_DIR
+
+    allowed_keys = (
+        "sessions_seen", "positions_seen", "processed", "skipped",
+        "skip_no_new_closed_candles", "duplicates", "expired_positions",
+        "positions_closed", "take_profit_fills", "blocked_cost_profile",
+        "daily_baseline_errors", "errors", "ambiguous_intrabar",
+    )
+    safe_stats = {}
+    for key in allowed_keys:
+        try:
+            safe_stats[key] = max(0, int(stats.get(key) or 0))
+        except (TypeError, ValueError, OverflowError):
+            safe_stats[key] = 0
+
+    status_path = BASE_DIR / "data" / "scheduler_status.json"
+    with _status_file_lock:
+        try:
+            payload = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
+        except (OSError, ValueError, TypeError):
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        worker_jobs = payload.setdefault("worker_jobs", {})
+        if not isinstance(worker_jobs, dict):
+            worker_jobs = {}
+            payload["worker_jobs"] = worker_jobs
+        state = worker_jobs.setdefault(job_id, {})
+        if not isinstance(state, dict):
+            state = {}
+            worker_jobs[job_id] = state
+        state["last_cycle_at"] = datetime.now(timezone.utc).isoformat()
+        state["last_cycle_status"] = status if status in ("success", "error") else "unknown"
+        state["last_cycle_stats"] = safe_stats
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=status_path.parent,
+                suffix=".tmp", delete=False,
+            ) as tmp_file:
+                tmp_path = tmp_file.name
+                tmp_file.write(json.dumps(payload, ensure_ascii=False))
+            os.replace(tmp_path, status_path)
+            tmp_path = None
+        finally:
+            if tmp_path:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+
+
 scheduler_instance = None
 
 
@@ -453,6 +507,8 @@ def run_paper_position_management():
     try:
         with Session(engine) as db:
             stats = process_open_paper_positions(db, max_sessions=50, max_positions_per_session=100)
+        cycle_status = "error" if int(stats.get("errors") or 0) > 0 or int(stats.get("daily_baseline_errors") or 0) > 0 else "success"
+        write_worker_cycle_stats("trading_bot_paper_position_manager", stats, status=cycle_status)
         if _should_log_periodic_worker_cycle(
             "paper_position",
             stats,
