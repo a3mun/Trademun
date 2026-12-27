@@ -1722,6 +1722,8 @@ def test_main_order_reconcile_route_reads_exchange_and_persists_unique_position(
     from api.models import TradingBotMainOrder
 
     client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     submitted_at = datetime.now(timezone.utc)
     session.add(TradingBotMainOrder(
         user_id=user.id,
@@ -1804,6 +1806,8 @@ def test_main_order_reconcile_route_records_ambiguous_position_without_guessing(
     from api.models import TradingBotMainOrder
 
     client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
     submitted_at = datetime.now(timezone.utc)
     session.add(TradingBotMainOrder(
         user_id=user.id,
