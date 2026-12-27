@@ -191,3 +191,66 @@ def test_paper_auto_entry_worker_requires_explicit_environment_opt_in(monkeypatc
     assert scheduler_worker._paper_auto_entry_worker_enabled() is True
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "unexpected")
     assert scheduler_worker._paper_auto_entry_worker_enabled() is False
+
+
+def test_scheduler_main_cleans_up_scheduler_websocket_and_database_on_exit(monkeypatch):
+    from api import database, scheduler_worker
+    from core import nobitex_ws
+
+    class FakeEngine:
+        def __init__(self):
+            self.disposed = False
+
+        def dispose(self):
+            self.disposed = True
+
+    class FakeScheduler:
+        def __init__(self, **_kwargs):
+            self.running = True
+            self.jobs = []
+
+        def add_job(self, _func, _trigger, **kwargs):
+            self.jobs.append(kwargs.get("id"))
+
+        def add_listener(self, *_args, **_kwargs):
+            return None
+
+        def get_jobs(self):
+            return []
+
+        def start(self):
+            raise KeyboardInterrupt
+
+        def shutdown(self, *, wait):
+            assert wait is True
+            self.running = False
+            captured["scheduler_shutdown"] = True
+
+    captured = {}
+    engine = FakeEngine()
+    monkeypatch.setattr(database, "engine", engine)
+    monkeypatch.setattr(scheduler_worker, "BlockingScheduler", FakeScheduler)
+    monkeypatch.setattr(
+        scheduler_worker.settings,
+        "TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED",
+        False,
+    )
+    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false")
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.setattr(
+        nobitex_ws,
+        "stop_nobitex_ws_background_thread",
+        lambda *, timeout: captured.update({"ws_stopped": True, "timeout": timeout}) or True,
+    )
+    scheduler_worker.scheduler_instance = None
+    scheduler_worker._ws_thread = None
+
+    with pytest.raises(KeyboardInterrupt):
+        scheduler_worker.main()
+
+    assert captured["scheduler_shutdown"] is True
+    assert captured["ws_stopped"] is True
+    assert captured["timeout"] == 5.0
+    assert engine.disposed is True
+    assert scheduler_worker.scheduler_instance is None
+    assert scheduler_worker._ws_thread is None
