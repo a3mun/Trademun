@@ -845,6 +845,42 @@ def main():
     except (KeyboardInterrupt, SystemExit):
         logger.info("👋 Scheduler worker stopping")
         raise
+    finally:
+        # Drain scheduled jobs before releasing shared process resources.
+        try:
+            if getattr(scheduler, "running", False):
+                scheduler.shutdown(wait=True)
+        except Exception as exc:
+            logger.warning(
+                "[Scheduler] shutdown failed: %s", type(exc).__name__, exc_info=True,
+            )
+
+        # The standalone scheduler owns a dedicated WS event-loop thread and
+        # its own SQLAlchemy pool; both must be released on every exit path.
+        try:
+            from core.nobitex_ws import stop_nobitex_ws_background_thread
+
+            if not stop_nobitex_ws_background_thread(timeout=5.0):
+                logger.warning("[NobitexWS] scheduler feed did not stop cleanly")
+        except Exception as exc:
+            logger.warning(
+                "[NobitexWS] scheduler feed cleanup failed: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
+        try:
+            from api.database import engine
+
+            engine.dispose()
+        except Exception as exc:
+            logger.warning(
+                "[Database] scheduler engine disposal failed: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
+        global _ws_thread
+        _ws_thread = None
+        scheduler_instance = None
 
 
 if __name__ == "__main__":
