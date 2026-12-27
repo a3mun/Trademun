@@ -77,7 +77,7 @@ def test_short_position_uses_buy_oco_and_checks_total_asset_reservation():
         stop_limit_price="103",
     )
     assert result["close_side"] == "buy"
-    assert result["maximum_close_buy_value_usdt"] == "103"
+    assert result["maximum_close_buy_value_usdt"] == "103.0000000000"
     assert all(leg["close_side"] == "buy" for leg in result["legs"])
 
 
