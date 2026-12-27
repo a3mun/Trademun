@@ -195,7 +195,7 @@ def test_paper_auto_entry_worker_requires_explicit_environment_opt_in(monkeypatc
     assert scheduler_worker._paper_auto_entry_worker_enabled() is False
 
 
-def test_scheduler_main_cleans_up_scheduler_websocket_and_database_on_exit(monkeypatch):
+def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(monkeypatch):
     from api import database, scheduler_worker
     from core import nobitex_ws
 
@@ -209,7 +209,7 @@ def test_scheduler_main_cleans_up_scheduler_websocket_and_database_on_exit(monke
     class FakeScheduler:
         def __init__(self, **_kwargs):
             self.running = True
-            self.jobs = []
+            self.jobs = captured["jobs"]
 
         def add_job(self, _func, _trigger, **kwargs):
             self.jobs.append(kwargs.get("id"))
@@ -228,7 +228,7 @@ def test_scheduler_main_cleans_up_scheduler_websocket_and_database_on_exit(monke
             self.running = False
             captured["scheduler_shutdown"] = True
 
-    captured = {}
+    captured = {"jobs": []}
     engine = FakeEngine()
     monkeypatch.setattr(database, "engine", engine)
     monkeypatch.setattr(scheduler_worker, "BlockingScheduler", FakeScheduler)
@@ -237,8 +237,18 @@ def test_scheduler_main_cleans_up_scheduler_websocket_and_database_on_exit(monke
         "TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED",
         False,
     )
-    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "false")
+    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+
+    class FakeWsThread:
+        def is_alive(self):
+            return True
+
+    monkeypatch.setattr(
+        nobitex_ws,
+        "start_nobitex_ws_background_thread",
+        lambda: FakeWsThread(),
+    )
     monkeypatch.setattr(
         nobitex_ws,
         "stop_nobitex_ws_background_thread",
@@ -251,6 +261,8 @@ def test_scheduler_main_cleans_up_scheduler_websocket_and_database_on_exit(monke
         scheduler_worker.main()
 
     assert captured["scheduler_shutdown"] is True
+    assert "trading_bot_paper_position_manager" in captured["jobs"]
+    assert "trading_bot_paper_quote_exit_manager" in captured["jobs"]
     assert captured["ws_stopped"] is True
     assert captured["timeout"] == 5.0
     assert engine.disposed is True
