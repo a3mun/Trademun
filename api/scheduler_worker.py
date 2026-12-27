@@ -464,12 +464,15 @@ def run_paper_position_management():
                 for key in ("errors", "daily_baseline_errors", "blocked_cost_profile")
             ) else logging.INFO
             logger.log(level, "[PaperWorker] cycle summary: %s", stats)
+        if int(stats.get("errors") or 0) > 0 or int(stats.get("daily_baseline_errors") or 0) > 0:
+            raise RuntimeError("paper_position_cycle_reported_errors")
     except Exception as exc:
         if _should_log_periodic_worker_cycle(
             "paper_position", {"errors": 1},
             meaningful_keys=(), error_keys=("errors",),
         ):
             logger.error("[PaperWorker] cycle failed: %s", type(exc).__name__, exc_info=True)
+        raise
 
 _ws_thread = None
 
@@ -517,6 +520,8 @@ def run_paper_quote_exit_management():
                 "[PaperQuoteWorker] cycle complete: %s duration_ms=%.1f",
                 stats, elapsed_ms,
             )
+        if int(stats.get("errors") or 0) > 0:
+            raise RuntimeError("paper_quote_exit_cycle_reported_errors")
     except Exception as exc:
         if _should_log_paper_quote_worker_cycle({"errors": 1}):
             logger.error(
@@ -524,6 +529,7 @@ def run_paper_quote_exit_management():
                 type(exc).__name__,
                 exc_info=True,
             )
+        raise
 
 
 def run_paper_opportunity_scan_cycle():
@@ -536,8 +542,11 @@ def run_paper_opportunity_scan_cycle():
         with Session(engine) as db:
             stats = process_background_opportunity_scans(db, max_sessions=5)
         logger.info("[OpportunityScanner] cycle complete: %s", stats)
+        if int(stats.get("errors") or 0) > 0:
+            raise RuntimeError("paper_opportunity_scan_cycle_reported_errors")
     except Exception as exc:
         logger.error("[OpportunityScanner] cycle failed: %s", type(exc).__name__, exc_info=True)
+        raise
 
 
 def run_paper_auto_entry_cycle():
@@ -550,8 +559,11 @@ def run_paper_auto_entry_cycle():
         with Session(engine) as db:
             stats = process_paper_auto_entries(db, max_sessions=20)
         logger.info("[PaperAutoEntry] cycle complete: %s", stats)
+        if int(stats.get("errors") or 0) > 0:
+            raise RuntimeError("paper_auto_entry_cycle_reported_errors")
     except Exception as exc:
         logger.error("[PaperAutoEntry] cycle failed: %s", type(exc).__name__, exc_info=True)
+        raise
 
 
 def main():
