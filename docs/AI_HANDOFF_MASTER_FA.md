@@ -5,14 +5,15 @@
 
 ## 1. وضعیت جاری
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA دارای تغییر کد که CI آن تأیید شده: `d23b15c28e4aca97c46afcbc8c80cceecec32088`.
+- آخرین SHA دارای CI کامل سبز: `d23b15c28e4aca97c46afcbc8c80cceecec32088`. HEAD کد بعدی در `552f0a6` یک assertion ناسازگار با env صریحاً خاموش داشت؛ اصلاح آن در `872b04a` ثبت شد، اما Run بعدی با pushهای بعدی لغو شد. هنوز CI کامل سبز برای آخرین تغییرات نداریم.
 - Workflow اعتبارسنجی روی همین SHA: [Run 52037333573](https://github.com/a3mun/Trademun/actions/runs/52037333573) با ۶/۶ Job موفق؛ تست کامل Backend روی Ubuntu و Windows در هر دو محیط ۱۴۲۶ موفق و ۲ مورد skipped داشت. [Graphify Run 52037333525](https://github.com/a3mun/Trademun/actions/runs/52037333525) نیز موفق شد.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
-- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1` و head برابر `d23b15c28e4aca97c46afcbc8c80cceecec32088`. هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
+- HEAD مستنداتی جاری در زمان این اصلاح: `7bd6d8616da7da36c6d87634b65e58746d4ec6f0` (SHA زنده را پیش از هر اقدام دوباره fetch کنید).
+- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. head را از GitHub بخوانید؛ هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
 - Issue #17: پیگیری Stop Loss؛ باز و چک‌لیست Runtime ناتمام.
 - در این مرحله مسیر `POST /trading-bot/main/orders/{order_id}/reconcile-oco` فقط‌خواندنی اضافه شده است: شش سفارش OCO با شناسه‌های ذخیره‌شده از `GET /market/orders/list` و Position با `GET /positions/{id}/status` خوانده می‌شوند. وضعیت `protection_active` فقط پس از تطبیق هر سه جفت و تأیید دقیق `liability` و `liabilityInOrder` از Position ثبت می‌شود.
 - کلاینت سفارش برای جست‌وجوی شناسه از `fromId=order_id-1` و `order=id` استفاده می‌کند؛ مطابق قرارداد رسمی `page` هم‌زمان با `fromId` ارسال نمی‌شود. تست این قرارداد افزوده شده است.
-- هیچ route ارسال سفارش، لغو سفارش، برداشت یا انتقال وجه اضافه نشده؛ `execution_authorized=false` و `live_orders_enabled=false` حفظ شده‌اند.
+- هیچ route ارسال سفارش اصلی به کلاینت TRADE متصل نشده؛ routeهای موجود فقط آماده‌سازی/مرور و تطبیق READ-only هستند. `execution_authorized=false` و `live_orders_enabled=false` حفظ شده‌اند.
 - CI موفق، اجرای Runtime روی سرور یا تأیید عملکرد واقعی Nobitex را اثبات نمی‌کند؛ هیچ درخواست واقعی در حساب کاربر برای این مرحله اجرا نشده است.
 - وضعیت در ممیزی مجدد: Branch protection شاخه کاری خاموش است و ابزار اتصال فعلی امکان تغییر تنظیمات مدیریتی را ندارد. مخزن عمومی و فاقد LICENSE در ریشه است؛ افزودن License نیازمند انتخاب مالک. اسکن جامع تاریخچه Git برای Secret هنوز انجام نشده. سناریوهای Browser/E2E رابط نیز باید در GitHub Actions پوشش داده شوند.
 - وضعیت PR در آخرین fetch: `mergeable=false` و شاخه‌ها diverged گزارش شده‌اند؛ base فعلی `feature/trading-bot-nobitex-v1` است. شمار commitها و فایل‌های PR با تغییرات مستنداتی تغییر می‌کند؛ برای اعداد جاری، PR #18 را مستقیم fetch کنید. هیچ merge/rebase/retarget انجام نشود.
@@ -24,7 +25,7 @@
 4. فایل‌های محلی و untracked را reset، stash، overwrite، حذف یا جابه‌جا نکنید.
 5. هیچ تغییر در `main`، Production، سرور `/opt/trademun`، DB واقعی، env یا سرویس‌های Production انجام نشود.
 6. merge/deploy، تغییر base یا وضعیت PR، branch create/delete/rename، reset، rebase، force-push یا بازنویسی تاریخچه بدون مجوز جداگانه ممنوع.
-7. هیچ سفارش واقعی Nobitex، برداشت یا انتقال وجه انجام نشود؛ `execution_authorized=false` حفظ شود. موقعیت واقعی فقط خواندنی است؛ مجوز TRADE/WITHDRAW/TRANSFER درخواست یا فعال نشود.
+7. اتصال حساب اصلی با scopeهای `READ` و `TRADE` در دامنه توسعه است؛ `WITHDRAW` و انتقال وجه درخواست یا فعال نشوند. تا تکمیل و آزمون چرخه سفارش و حفاظت OCO، هیچ سفارش واقعی ارسال نشود و `execution_authorized=false` / `live_orders_enabled=false` حفظ شوند.
 8. شماره کارت داخل `api/config.py` بنا بر تأیید مالک عمدی است؛ تغییرش ندهید و در مستندات تکرار نکنید.
 9. پیش از تغییر کد، audit فقط‌خواندنی، تعیین فایل/تابع و کوچک‌ترین اصلاح لازم؛ برای موارد خارج از مجوز صریح تأیید بگیرید.
 10. Secret، رمز، env و داده شخصی در Issue/PR یا اسناد عمومی درج نشود.
@@ -38,8 +39,9 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - Backend: Python / FastAPI / SQLModel / PostgreSQL
 - Frontend: Next.js 16 / React / TypeScript / فارسی RTL
 - Compose services: api, scheduler, frontend, postgres, caddy
-- فاز جاری ربات: حساب آزمایشی با داده واقعی بازار و دفتر حسابداری داخلی؛ بدون سفارش واقعی.
-- حساب/موقعیت واقعی Nobitex فقط خواندنی و از موقعیت آزمایشی داخلی جداست.
+- حساب آزمایشی با داده واقعی بازار و دفتر حسابداری داخلی مستقل است.
+- مسیر حساب اصلی نیمه‌خودکار در حال آماده‌سازی است؛ credential با READ+TRADE و بدون WITHDRAW متصل می‌شود، اما ارسال سفارش هنوز به route اجرایی کامل نیاز دارد.
+- حساب/موقعیت واقعی از موقعیت آزمایشی داخلی جداست؛ وضعیت اجرای سفارش از روی اتصال حساب نتیجه‌گیری نشود.
 - دامنه محاسبات اجرایی Paper عمدتاً USDT است؛ اجرای IRT/تومان بدون مدل کامل تبدیل، هزینه، مارجین و PnL ممنوع.
 
 ## 4. تاریخچه فشرده چت‌های 1 تا 37
@@ -245,3 +247,16 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 
 ## 9. تعریف آمادگی تحویل
 نقطه شروع و قوانین واضح؛ وضعیت branch/PR/Issue/CI قابل تأیید؛ نقشه فایل و چک‌لیست‌ها حاضر؛ هیچ دستور محلی آزمایشی؛ موارد حل‌نشده صادقانه ثبت‌شده؛ Stop Loss Runtime حل‌شده اعلام نشده؛ PR Draft و Production دست‌نخورده.
+
+
+### H) حساب اصلی نیمه‌خودکار — فعال‌سازی توسعه، نه ارسال زنده فعلی
+- [x] credential service و کلاینت Nobitex از scopeهای READ و TRADE پشتیبانی می‌کنند؛ allowlist متدهای نوشتنی محدود است.
+- [x] فرم اتصال حساب اصلی scopeهای READ+TRADE را می‌فرستد و IP مجازسازی را به کاربر نشان می‌دهد؛ WITHDRAW درخواست نمی‌شود.
+- [x] تنظیمات، پیش‌بررسی حساب، risk preview، دفتر review/idempotency و reconciliation خواندنی سفارش/موقعیت در شاخه موجودند.
+- [ ] تبدیل review-only به pending قابل‌تأیید با توکن یک‌بارمصرف و انقضای کوتاه.
+- [ ] route تأیید نهایی: تکرار preflight و market/depth/risk checks، claim اتمیک، ارسال بدون retry کورکورانه و ثبت پاسخ مبهم.
+- [ ] تطبیق سفارش ورود با partial fill و Position ID؛ سفارش باقیمانده و وضعیت نامعلوم باید fail-closed مدیریت شوند.
+- [ ] نصب سه جفت OCO واقعی، ثبت شناسه‌ها، تطبیق مجدد Position و مسیر جبرانی امن در صورت شکست جزئی.
+- [ ] مدیریت fill/cancel و TP1، جابه‌جایی Stop و بازیابی پس از restart.
+- [ ] Mock/Contract tests برای تمام پاسخ‌های خطا/timeout و اجرای کامل CI روی آخرین SHA.
+- وضعیت: دسترسی API Key و آماده‌سازی حساب اصلی اصلاح شده؛ مسیر ارسال سفارش واقعی هنوز پیاده‌سازی نشده است. هیچ سفارش واقعی اجرا نشده است.
