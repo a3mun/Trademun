@@ -35,6 +35,7 @@ def isolate_quote_cache():
         nobitex_ws._nobitex_best_quotes.clear()
         nobitex_ws._nobitex_market_stats.clear()
         nobitex_ws._nobitex_dynamic_symbols.clear()
+        nobitex_ws._dynamic_ws_symbol_cursor = 0
 
     clear()
     yield
@@ -818,3 +819,42 @@ def test_concurrent_orderbook_writes_and_snapshot_reads_are_atomic():
     t_reader.join(timeout=5)
     assert not t_writer.is_alive() and not t_reader.is_alive()
     assert not errors and reads[0] > 0
+
+def test_dynamic_ws_symbol_universe_rotates_fairly_across_bounded_pages():
+    from core import nobitex_ws
+
+    symbols = [f"COIN{i:03d}USDT" for i in range(450)]
+
+    assert nobitex_ws.set_nobitex_ws_symbols(symbols) == 200
+    first = set(nobitex_ws._nobitex_dynamic_symbols)
+    assert first == set(symbols[:200])
+
+    assert nobitex_ws.set_nobitex_ws_symbols(symbols) == 200
+    second = set(nobitex_ws._nobitex_dynamic_symbols)
+    assert second == set(symbols[200:400])
+    assert first.isdisjoint(second)
+
+    assert nobitex_ws.set_nobitex_ws_symbols(symbols) == 50
+    third = set(nobitex_ws._nobitex_dynamic_symbols)
+    assert third == set(symbols[400:])
+    assert second.isdisjoint(third)
+
+    # Every active symbol is covered before the cursor wraps.
+    assert first | second | third == set(symbols)
+
+    assert nobitex_ws.set_nobitex_ws_symbols(symbols) == 200
+    assert set(nobitex_ws._nobitex_dynamic_symbols) == first
+
+
+def test_dynamic_ws_symbol_rotation_resets_when_universe_fits_capacity():
+    from core import nobitex_ws
+
+    oversized = [f"COIN{i:03d}USDT" for i in range(450)]
+    nobitex_ws.set_nobitex_ws_symbols(oversized)
+    nobitex_ws.set_nobitex_ws_symbols(oversized)
+
+    small = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+    assert nobitex_ws.set_nobitex_ws_symbols(small) == len(small)
+    assert nobitex_ws._nobitex_dynamic_symbols == set(small)
+    assert nobitex_ws._dynamic_ws_symbol_cursor == 0
+
