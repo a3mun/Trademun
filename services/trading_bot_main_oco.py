@@ -152,3 +152,93 @@ def plan_three_target_position_oco(
         "execution_authorized": False,
         "orders_submitted": False,
     }
+
+
+
+def validate_next_position_oco_leg(
+    *,
+    position: dict[str, Any],
+    amount: Any,
+    current_price: Any,
+    take_profit_price: Any,
+    stop_price: Any,
+    stop_limit_price: Any,
+    price_tick_size: Any,
+    minimum_order_value_usdt: Any,
+) -> dict[str, Any]:
+    """Revalidate one OCO pair against fresh liability/asset reservations before placement."""
+    if not isinstance(position, dict):
+        raise MainOcoPlanningError("invalid_position")
+    position_id = position.get("id")
+    if isinstance(position_id, bool) or not isinstance(position_id, int) or position_id <= 0:
+        raise MainOcoPlanningError("invalid_position_id")
+    if str(position.get("status") or "").strip().lower() != "open":
+        raise MainOcoPlanningError("position_not_open")
+    side = str(position.get("side") or "").strip().lower()
+    if side not in {"buy", "sell"}:
+        raise MainOcoPlanningError("invalid_position_side")
+
+    liability = _decimal(position.get("liability"), "invalid_position_liability")
+    liability_in_order = _decimal(
+        position.get("liabilityInOrder", "0"), "invalid_position_liability_in_order", allow_zero=True
+    )
+    asset_in_order = _decimal(
+        position.get("assetInOrder", "0"), "invalid_position_asset_in_order", allow_zero=True
+    )
+    if liability.quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN) != liability:
+        raise MainOcoPlanningError("position_liability_precision_exceeded")
+    remaining_liability = liability - liability_in_order
+    if remaining_liability <= 0:
+        raise MainOcoPlanningError("no_unreserved_position_liability")
+
+    leg_amount = _decimal(amount, "invalid_oco_leg_amount")
+    if leg_amount.quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN) != leg_amount:
+        raise MainOcoPlanningError("oco_leg_amount_precision_exceeded")
+    if leg_amount > remaining_liability:
+        raise MainOcoPlanningError("oco_leg_exceeds_remaining_liability")
+    final_settlement = leg_amount == remaining_liability
+
+    market = _decimal(current_price, "invalid_current_price")
+    target = _decimal(take_profit_price, "invalid_take_profit_price")
+    stop = _decimal(stop_price, "invalid_stop_price")
+    stop_limit = _decimal(stop_limit_price, "invalid_stop_limit_price")
+    tick = _decimal(price_tick_size, "invalid_price_tick")
+    min_value = _decimal(minimum_order_value_usdt, "invalid_minimum_order_value")
+    if any(not _tick_aligned(value, tick) for value in (target, stop, stop_limit)):
+        raise MainOcoPlanningError("price_not_tick_aligned")
+
+    if side == "buy":
+        if not (target > market and stop < market and stop_limit < market and stop_limit <= stop):
+            raise MainOcoPlanningError("long_oco_price_condition_invalid")
+        close_side = "sell"
+    else:
+        if not (target < market and stop > market and stop_limit > market and stop_limit >= stop):
+            raise MainOcoPlanningError("short_oco_price_condition_invalid")
+        close_side = "buy"
+
+    notional = leg_amount * target
+    if not final_settlement and notional < min_value:
+        raise MainOcoPlanningError("partial_oco_leg_below_market_minimum")
+
+    max_buy_value = Decimal("0")
+    if side == "sell":
+        total_asset = _decimal(position.get("totalAsset"), "position_total_asset_unavailable")
+        available_asset = total_asset - asset_in_order
+        if available_asset < 0:
+            raise MainOcoPlanningError("invalid_position_asset_reservation")
+        max_buy_value = leg_amount * max(target, stop_limit)
+        if max_buy_value > available_asset:
+            raise MainOcoPlanningError("oco_close_buy_exceeds_position_asset")
+
+    return {
+        "position_id": position_id,
+        "close_side": close_side,
+        "amount": format(leg_amount, "f"),
+        "remaining_liability_before": format(remaining_liability, "f"),
+        "remaining_liability_after": format(remaining_liability - leg_amount, "f"),
+        "estimated_notional_usdt": format(notional, "f"),
+        "maximum_close_buy_value_usdt": format(max_buy_value, "f"),
+        "final_settlement": final_settlement,
+        "ready_for_exchange_revalidation": True,
+        "orders_submitted": False,
+    }
