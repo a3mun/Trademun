@@ -754,7 +754,8 @@ def preflight_main_account_candidate(
         client = build_exchange_client_for_user(session, user_id=user.id)
         session.close()
         margin_wallet = client.list_wallets("margin")
-        positions = client.list_positions()
+        positions = client.list_positions(status="active")
+        past_positions = client.list_positions(status="past", dst_currency="usdt")
         delegation = client.get_delegation_limit(body.market_symbol)
         open_orders = client.get_open_order_count("margin")
         result = build_main_account_preflight(
@@ -764,6 +765,7 @@ def preflight_main_account_candidate(
             settings=main_config,
             margin_wallet_payload=margin_wallet,
             positions_payload=positions,
+            past_positions_payload=past_positions,
             delegation_payload=delegation,
             open_margin_orders=open_orders,
         )
@@ -902,7 +904,8 @@ def preview_main_account_risk(
         client = build_exchange_client_for_user(session, user_id=user.id)
         session.close()
         margin_wallet = client.list_wallets("margin")
-        positions = client.list_positions()
+        positions = client.list_positions(status="active")
+        past_positions = client.list_positions(status="past", dst_currency="usdt")
         delegation = client.get_delegation_limit(body.market_symbol)
         open_orders = client.get_open_order_count("margin")
         account_check = build_main_account_preflight(
