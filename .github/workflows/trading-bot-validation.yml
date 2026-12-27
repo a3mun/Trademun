@@ -111,7 +111,7 @@ jobs:
       - name: Verify PostgreSQL cross-process single-flight
         run: |
           python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
-          pytest tests/test_trading_bot_shared_analysis_cache_postgres.py -q
+          pytest tests/test_trading_bot_shared_analysis_cache_postgres.py tests/test_trading_bot_paper_worker_postgres.py -q
 
   frontend-build:
     runs-on: ubuntu-latest
