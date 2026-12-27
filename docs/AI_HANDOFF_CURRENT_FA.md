@@ -274,3 +274,9 @@
 - چرخه `trading_bot_paper_quote_exit_manager` پس از پردازش، آمار محدود و غیرحساس را با همان writer اتمیک status file ذخیره می‌کند؛ خطای پیش از دریافت آمار نیز با شمارنده خطای چرخه ثبت می‌شود.
 - پنل مدیر اکنون نتیجه آخرین پایش لحظه‌ای حد سود و ضرر را جدا از مدیریت کندلی نشان می‌دهد: نشست/موقعیت، نماد فعال و متصل، overflow، Fill و خروج، partial stop/TP، quote/trade قدیمی، عمق ناکافی، stop latch، ابهام، تکراری و خطا.
 - تست‌های persistence و API exposure برای Quote Worker اضافه شده‌اند. آمار تا اجرای واقعی چرخه در Runtime خالی می‌ماند؛ هیچ ادعای تأیید Stop Loss زنده یا recovery واقعی WebSocket مطرح نیست.
+
+
+## شواهد fairness اشتراک WebSocket — 2026-12-27
+- بررسی HEAD نشان داد `core/nobitex_ws.py::set_nobitex_ws_symbols` از cursor چرخشی برای انتخاب صفحات حداکثر ۲۰۰ نمادی استفاده می‌کند؛ صفحه کوتاه انتهایی حفظ و cursor پس از رسیدن به انتها wrap می‌شود.
+- تست‌های `test_dynamic_ws_symbol_universe_rotates_fairly_across_bounded_pages` و `test_dynamic_ws_symbol_rotation_resets_when_universe_fits_capacity` در `tests/test_nobitex_ws_quote_freshness.py` این رفتار را پوشش می‌دهند.
+- این نتیجه فقط fairness انتخاب subscription در کد را اثبات می‌کند؛ همه نمادها هم‌زمان subscribe نمی‌شوند و recovery واقعی پس از reconnect هنوز نیازمند اثبات Runtime است.
