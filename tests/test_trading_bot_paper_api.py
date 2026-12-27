@@ -740,7 +740,7 @@ def test_auto_entry_requires_risk_and_costs_and_reports_worker_runtime(monkeypat
     # Explicitly isolate worker gates from developer/CI .env configuration.
     import api.routers.trading_bot as trading_bot
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", False)
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", False)
 
     client, db, engine, user = build_test_client(monkeypatch)
     allow_requests(monkeypatch)
@@ -821,7 +821,7 @@ def test_auto_entry_requires_risk_and_costs_and_reports_worker_runtime(monkeypat
     assert row.updated_at == enabled_updated_at
     assert db.exec(select(TradingBotPaperEvent).where(TradingBotPaperEvent.user_id == user.id, TradingBotPaperEvent.session_id == paper.id, TradingBotPaperEvent.event_type == "paper_auto_entry_toggled")).all() == enabled_events
 
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", False)
     status = client.get(
         "/trading-bot/paper/risk-status", params={"session_id": paper.id}
     )
@@ -829,7 +829,7 @@ def test_auto_entry_requires_risk_and_costs_and_reports_worker_runtime(monkeypat
     assert status.json()["daily_risk"]["paper_position_worker_enabled"] is True
     assert status.json()["daily_risk"]["paper_auto_entry_worker_enabled"] is False
 
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", True)
     from datetime import datetime, timezone
     status_dir = tmp_path / "data"
     status_dir.mkdir()
@@ -838,10 +838,14 @@ def test_auto_entry_requires_risk_and_costs_and_reports_worker_runtime(monkeypat
         "heartbeat_at": now.isoformat(),
         "jobs": [
             {"id": "trading_bot_paper_position_manager"},
+            {"id": "trading_bot_paper_quote_exit_manager"},
             {"id": "trading_bot_paper_auto_entry"},
         ],
         "worker_jobs": {
             "trading_bot_paper_position_manager": {
+                "enabled": True, "last_completed_at": now.isoformat(), "last_status": "success",
+            },
+            "trading_bot_paper_quote_exit_manager": {
                 "enabled": True, "last_completed_at": now.isoformat(), "last_status": "success",
             },
             "trading_bot_paper_auto_entry": {
@@ -857,6 +861,7 @@ def test_auto_entry_requires_risk_and_costs_and_reports_worker_runtime(monkeypat
     assert enabled_daily_risk["paper_auto_entry_worker_enabled"] is True
     assert enabled_daily_risk["paper_scheduler_runtime_status"] == "healthy"
     assert enabled_daily_risk["paper_position_worker_runtime_status"] == "healthy"
+    assert enabled_daily_risk["paper_quote_exit_worker_runtime_status"] == "healthy"
     assert enabled_daily_risk["paper_auto_entry_worker_runtime_status"] == "healthy"
     assert enabled_daily_risk["paper_auto_entry_worker_last_completed_at"] == now.isoformat()
 
