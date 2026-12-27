@@ -98,6 +98,7 @@ def test_main_account_preflight_blocks_xaut_on_closed_reference_session(monkeypa
             settings={"symbols": ["XAUTUSDT"], "direction": "both"},
             margin_wallet_payload={},
             positions_payload={},
+            past_positions_payload={},
             delegation_payload={},
             open_margin_orders=0,
         )
