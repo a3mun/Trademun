@@ -1448,18 +1448,19 @@ def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(
 
 
 @pytest.mark.parametrize(
-    "direction,stop_loss,targets,expected_entry_side,expected_exit_side,exit_depth_complete",
+    "direction,stop_loss,targets,expected_entry_side,expected_exit_side,exit_depth_complete,book_age_seconds",
     [
-        ("long", 98.0, [103.0, 106.0, 110.0], "buy", "sell", True),
-        ("short", 102.0, [97.0, 95.0, 90.0], "sell", "buy", True),
-        ("long", 98.0, [103.0, 106.0, 110.0], "buy", "sell", False),
+        ("long", 98.0, [103.0, 106.0, 110.0], "buy", "sell", True, 0),
+        ("short", 102.0, [97.0, 95.0, 90.0], "sell", "buy", True, 0),
+        ("long", 98.0, [103.0, 106.0, 110.0], "buy", "sell", False, 0),
+        ("long", 98.0, [103.0, 106.0, 110.0], "buy", "sell", True, 9),
     ],
 )
 def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
     monkeypatch, direction, stop_loss, targets,
-    expected_entry_side, expected_exit_side, exit_depth_complete,
+    expected_entry_side, expected_exit_side, exit_depth_complete, book_age_seconds,
 ):
-    from datetime import datetime, timezone
+    from datetime import datetime, timedelta, timezone
     from decimal import Decimal
     from types import SimpleNamespace
     from services import trading_bot_signal_provider, trading_bot_paper_orderbook, trading_bot_paper_market_data
@@ -1504,7 +1505,7 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
         mid=Decimal("100"), best_bid=Decimal("99.9"), best_ask=Decimal("100.1"),
         bids=((Decimal("99.9"), Decimal("10")),),
         asks=((Decimal("100.1"), Decimal("10")),),
-        spread_pct=Decimal("0.2"), observed_at=datetime.now(timezone.utc),
+        spread_pct=Decimal("0.2"), observed_at=datetime.now(timezone.utc) - timedelta(seconds=book_age_seconds),
     )
     monkeypatch.setattr(
         trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook",
@@ -1578,7 +1579,10 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
         },
     )
 
-    if not exit_depth_complete:
+    if book_age_seconds > 8:
+        assert response.status_code == 409
+        assert response.json()["detail"] == "main_orderbook_stale"
+    elif not exit_depth_complete:
         assert response.status_code == 409
         assert response.json()["detail"] == "main_exit_orderbook_depth_insufficient"
     else:
@@ -1603,6 +1607,7 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
         assert risk["entry_slippage_rate"] == "0.001"
         assert risk["entry_slippage_exceeds_setting"] is True
         assert risk["observed_exit_slippage_rate"] == "0"
+        assert risk["orderbook_age_ms"] <= 8000
         assert risk["exit_slippage_rate"] == "0.0005"
         assert Decimal(risk["exit_depth_limit_price"]) == (
             Decimal(str(stop_loss)) * (
@@ -1622,7 +1627,6 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
         assert exit_depth_calls
     session.close()
     engine.dispose()
-
 def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
     from datetime import datetime, timezone
     from decimal import Decimal
