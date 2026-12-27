@@ -1180,6 +1180,56 @@ def preview_main_account_risk(
                 "همچنان غیرفعال است."
             ),
         })
+
+        # Finalize the risk gate only after the rounded exchange amount, both
+        # depth walks, daily-loss headroom and fee-inclusive stop budget agree.
+        quantity = Decimal(risk_preview["quantity"])
+        entry_depth_quantity = Decimal(risk_preview["entry_depth_filled_quantity"])
+        exit_depth_quantity = Decimal(risk_preview["exit_depth_filled_quantity"])
+        risk_budget = Decimal(risk_preview["risk_budget_usdt"])
+        stop_risk = Decimal(risk_preview["estimated_stop_loss_usdt"])
+        daily_remaining = Decimal(account_check["daily_loss_remaining_usdt"])
+        margin_required = Decimal(risk_preview["margin_required_usdt"])
+        margin_cap = Decimal(risk_preview["margin_cap_for_trade_usdt"])
+        notional = Decimal(risk_preview["notional_usdt"])
+        actual_depth_utilization = max(
+            quantity / visible_entry_depth_quantity * Decimal("100"),
+            quantity / visible_exit_depth_quantity * Decimal("100"),
+        )
+        final_checks = {
+            "account_preflight_passed": account_check["account_preflight_passed"] is True,
+            "daily_loss_guard_checked": risk_preview["daily_loss_guard_checked"] is True,
+            "daily_loss_headroom_passed": stop_risk <= daily_remaining,
+            "entry_depth_complete": entry_depth_fill.complete and entry_depth_quantity == quantity,
+            "exit_depth_complete": exit_depth_fill.complete and exit_depth_quantity == quantity,
+            "amount_precision_passed": quantity > 0 and quantity % amount_step == 0,
+            "price_precision_passed": (
+                reference_entry % price_step == 0
+                and stop_reference % price_step == 0
+                and all(
+                    Decimal(str(item.get("price") if isinstance(item, dict) else item)) % price_step == 0
+                    for item in rounded_targets
+                )
+            ),
+            "minimum_notional_passed": notional >= USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
+            "margin_cap_passed": margin_required <= margin_cap,
+            "stop_risk_within_budget": stop_risk <= risk_budget,
+            "depth_utilization_within_cap": actual_depth_utilization <= Decimal("20"),
+            "orderbook_fresh": 0 <= orderbook_age_seconds <= 8,
+        }
+        if not all(final_checks.values()):
+            raise MainTradingRiskError("main_final_risk_checks_failed")
+        risk_preview.update({
+            "actual_max_depth_utilization_pct": format(actual_depth_utilization, "f"),
+            "final_risk_checks": final_checks,
+            "final_risk_checked": True,
+            "ready_for_manual_review": True,
+            "disclaimer": (
+                "پیش‌بررسی حساب، دقت قیمت و مقدار، حداقل سفارش، عمق ورود و خروج و بودجه زیان تا حد داده‌های فعلی بررسی شده‌اند. "
+                "هزینه تمدید/فاندینگ در این برآورد وارد نشده و قیمت/موجودی هنگام تأیید باید دوباره بررسی شود. "
+                "این نتیجه فقط برای بازبینی دستی است و مجوز ارسال سفارش نیست."
+            ),
+        })
         mark_nobitex_verified(session, user_id=user.id)
     except HTTPException:
         raise
@@ -1234,6 +1284,8 @@ def prepare_main_order_review(
     risk = preview.get("risk_preview") if isinstance(preview, dict) else None
     if not isinstance(candidate, dict) or not isinstance(risk, dict):
         raise HTTPException(status_code=502, detail="main_risk_preview_unavailable")
+    if risk.get("final_risk_checked") is not True or risk.get("ready_for_manual_review") is not True:
+        raise HTTPException(status_code=409, detail="main_final_risk_review_not_ready")
 
     candidate_fields = (
         "price", "stop_loss", "take_profit", "take_profit_levels",
@@ -1261,7 +1313,8 @@ def prepare_main_order_review(
         "entry_depth_checked", "exit_depth_checked",
         "daily_loss_guard_checked", "daily_realized_loss_usdt",
         "daily_loss_limit_usdt", "daily_loss_remaining_usdt",
-        "final_risk_checked", "ready_for_manual_review",
+        "final_risk_checked", "final_risk_checks", "actual_max_depth_utilization_pct",
+        "ready_for_manual_review",
         "execution_authorized", "live_order_submitted", "funds_reserved",
     )
     review_payload = {
@@ -1279,7 +1332,7 @@ def prepare_main_order_review(
             "entry_depth_checked": risk.get("entry_depth_checked") is True,
             "exit_depth_checked": risk.get("exit_depth_checked") is True,
             "final_risk_checked": risk.get("final_risk_checked") is True,
-            "ready_for_manual_review": False,
+            "ready_for_manual_review": risk.get("ready_for_manual_review") is True,
             "execution_authorized": False,
             "live_order_submitted": False,
         },
