@@ -1219,7 +1219,7 @@ def reconcile_main_order_position(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     if order is None:
         raise HTTPException(status_code=404, detail="main_order_not_found")
-    if order.state not in {"submitted", "position_open_unprotected", "position_closed_before_protection", "reconciliation_required"}:
+    if order.state not in {"submitted", "position_open_unprotected", "position_closed_pre_protection", "reconciliation_required"}:
         raise HTTPException(status_code=409, detail="main_order_not_reconcilable")
     if order.entry_order_id is None or order.submitted_at is None:
         raise HTTPException(status_code=409, detail="entry_order_id_unavailable")
