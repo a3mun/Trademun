@@ -1747,9 +1747,9 @@ def test_main_order_reconcile_route_reads_exchange_and_persists_unique_position(
         def __init__(self):
             self.calls = []
 
-        def get_order_status(self, order_id):
+        def get_order_by_id(self, order_id, *, src_currency, dst_currency):
             self.calls.append(("order", order_id))
-            return {"status": "ok", "order": {
+            return {
                 "id": order_id,
                 "tradeType": "Margin",
                 "type": "buy",
@@ -1759,8 +1759,7 @@ def test_main_order_reconcile_route_reads_exchange_and_persists_unique_position(
                 "matchedAmount": "0.01",
                 "leverage": "2.5",
                 "created_at": created_at,
-            }}
-
+            }
         def list_positions(self, *, status, src_currency, dst_currency):
             self.calls.append((status, src_currency, dst_currency))
             if status == "active":
@@ -1827,13 +1826,12 @@ def test_main_order_reconcile_route_records_ambiguous_position_without_guessing(
     created_at = submitted_at.isoformat()
 
     class FakeReadClient:
-        def get_order_status(self, order_id):
-            return {"status": "ok", "order": {
+        def get_order_by_id(self, order_id, *, src_currency, dst_currency):
+            return {
                 "id": order_id, "tradeType": "Margin", "type": "buy", "side": "open",
                 "status": "Done", "amount": "0.01", "matchedAmount": "0.01",
                 "leverage": "2.5", "created_at": created_at,
-            }}
-
+            }
         def list_positions(self, *, status, src_currency, dst_currency):
             rows = [
                 {"id": 601, "srcCurrency": "btc", "dstCurrency": "usdt", "side": "buy",
