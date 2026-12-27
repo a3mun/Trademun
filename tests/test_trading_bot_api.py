@@ -1603,6 +1603,12 @@ def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
         assert risk["entry_slippage_rate"] == "0.001"
         assert risk["entry_slippage_exceeds_setting"] is True
         assert risk["observed_exit_slippage_rate"] == "0"
+        assert risk["exit_slippage_rate"] == "0.0005"
+        assert Decimal(risk["exit_depth_limit_price"]) == (
+            Decimal(str(stop_loss)) * (
+                Decimal("0.9995") if direction == "long" else Decimal("1.0005")
+            )
+        )
         assert risk["execution_authorized"] is False
         assert risk["final_risk_checked"] is False
         assert risk["ready_for_manual_review"] is False
