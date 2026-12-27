@@ -165,7 +165,7 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 ### A) Stop Loss / Quote Exit — اولویت اول، Issue #17
 - [ ] اثبات ثبت و اجرای jobهای position manager و quote exit با تست/شواهد GitHub؛ سرویس زنده را start نکنید.
 - [ ] اثبات subscription همه نمادهای موقعیت باز و recovery پس از reconnect.
-- [ ] حل fairness/rotation برای universe بزرگ‌تر از سقف ۲۰۰ نماد؛ انتخاب فعلی `sorted(... )[:200]` می‌تواند نمادهای بعدی را بدون quote subscription نگه دارد.
+- [x] fairness/rotation برای universe بزرگ‌تر از سقف ۲۰۰ نماد؛ `core/nobitex_ws.py::set_nobitex_ws_symbols` با cursor چرخشی صفحات حداکثر ۲۰۰ نمادی را انتخاب می‌کند؛ تست‌های `test_dynamic_ws_symbol_universe_rotates_fairly_across_bounded_pages` و `test_dynamic_ws_symbol_rotation_resets_when_universe_fits_capacity` پوشش دارند. این فقط پوشش کد/تست است، نه subscription هم‌زمان همه نمادها یا Runtime.
 - [ ] بررسی timestamp سمت exchange و freshness مستقل Order Book و Trade.
 - [ ] ردیابی trigger SL تا latch، close، depth، partial fill، retry و وضعیت نهایی.
 - [ ] بررسی idempotency/replay و race بین Candle، Quote و manual close.
