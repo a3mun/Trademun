@@ -129,6 +129,15 @@ def test_main_risk_uses_separate_entry_slippage_and_depth_quantity_cap():
     assert result["exit_slippage_rate"] == "0.0005"
 
 
+def test_main_risk_rounds_quantity_down_to_exchange_step():
+    result = calculate_main_position_risk(**inputs(quantity_step="0.001"))
+    quantity = Decimal(result["quantity"])
+    assert quantity % Decimal("0.001") == 0
+    assert result["quantity_step"] == "0.001"
+    assert result["exchange_quantity_precision_checked"] is True
+    assert Decimal(result["estimated_stop_loss_usdt"]) <= Decimal(result["risk_budget_usdt"])
+
+
 def test_main_risk_preserves_half_step_leverage():
     settings = {**inputs()["settings"], "max_leverage": "2.5"}
     result = calculate_main_position_risk(**inputs(settings=settings, leverage="2.5"))
