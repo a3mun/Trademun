@@ -66,6 +66,12 @@ def test_standalone_worker_does_not_schedule_auto_entry_when_flag_is_false(monke
         return FakeWsThread()
 
     monkeypatch.setattr(nobitex_ws, "start_nobitex_ws_background_thread", start_ws)
+    cleanup = {}
+    monkeypatch.setattr(
+        nobitex_ws,
+        "stop_nobitex_ws_background_thread",
+        lambda *, timeout: cleanup.update({"stopped": True, "timeout": timeout}) or True,
+    )
     captured = {}
 
     class FakeScheduler:
@@ -93,6 +99,7 @@ def test_standalone_worker_does_not_schedule_auto_entry_when_flag_is_false(monke
         "trading_bot_paper_quote_exit_manager",
     ]
     assert engine.disposed is True
+    assert cleanup == {"stopped": True, "timeout": 5.0}
 
 
 def test_standalone_worker_keeps_candle_manager_if_quote_feed_startup_fails(monkeypatch):
