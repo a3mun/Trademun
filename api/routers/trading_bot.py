@@ -915,6 +915,7 @@ def preview_main_account_risk(
             settings=main_config,
             margin_wallet_payload=margin_wallet,
             positions_payload=positions,
+            past_positions_payload=past_positions,
             delegation_payload=delegation,
             open_margin_orders=open_orders,
         )
