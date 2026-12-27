@@ -46,6 +46,20 @@ def build_test_client(monkeypatch):
     return TestClient(app), session, engine, user
 
 
+@pytest.mark.parametrize(
+    ("configured_value", "expected"),
+    [("true", True), ("1", True), ("yes", True), ("on", True), ("false", False), ("0", False), ("off", False)],
+)
+def test_paper_auto_entry_worker_status_matches_scheduler_environment(monkeypatch, configured_value, expected):
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", configured_value)
+    assert trading_bot._paper_auto_entry_worker_configured() is expected
+
+
+def test_paper_auto_entry_worker_status_defaults_like_scheduler(monkeypatch):
+    monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
+    assert trading_bot._paper_auto_entry_worker_configured() is True
+
+
 def mock_required_margin_markets(monkeypatch):
     monkeypatch.setattr(
         trading_bot,
