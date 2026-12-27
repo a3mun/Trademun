@@ -21,7 +21,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlmodel import Session, select
 
-from api.config import settings
+from api.config import BASE_DIR, settings
 from api.database import engine, get_session
 from api.deps import get_current_user_detached, rate_limit, rate_limit_for, require_admin
 from api.models import User, TradingBotMainSettings, TradingBotMainOrder, TradingBotMainOrderEvent
@@ -134,6 +134,76 @@ def _paper_auto_entry_worker_configured() -> bool:
     """Mirror the Scheduler's deployment flag; this does not assert runtime health."""
     raw = os.getenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
     return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _paper_worker_runtime_status(now: datetime) -> dict:
+    """Read only the shared Scheduler heartbeat and bounded paper-worker timestamps."""
+    status_path = BASE_DIR / "data" / "scheduler_status.json"
+    try:
+        payload = json.loads(status_path.read_text(encoding="utf-8"))
+        heartbeat = datetime.fromisoformat(payload["heartbeat_at"])
+        if heartbeat.tzinfo is None:
+            heartbeat = heartbeat.replace(tzinfo=timezone.utc)
+        heartbeat_age = max(
+            0, int((now - heartbeat.astimezone(timezone.utc)).total_seconds())
+        )
+        scheduler = {
+            "status": "healthy" if heartbeat_age <= 180 else "stale",
+            "heartbeat_at": heartbeat.isoformat(),
+            "age_seconds": heartbeat_age,
+        }
+        scheduled_ids = {
+            str(item.get("id"))
+            for item in payload.get("jobs", [])
+            if isinstance(item, dict) and item.get("id")
+        }
+        recorded_workers = payload.get("worker_jobs")
+        if not isinstance(recorded_workers, dict):
+            recorded_workers = {}
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        scheduler = {"status": "unknown", "heartbeat_at": None, "age_seconds": None}
+        scheduled_ids = set()
+        recorded_workers = {}
+
+    workers = {}
+    for job_id, stale_after in (
+        ("trading_bot_paper_position_manager", 180),
+        ("trading_bot_paper_auto_entry", 900),
+    ):
+        recorded = recorded_workers.get(job_id)
+        if not isinstance(recorded, dict):
+            recorded = {}
+        enabled = job_id in scheduled_ids and recorded.get("enabled") is not False
+        completed_at = recorded.get("last_completed_at")
+        age_seconds = None
+        if isinstance(completed_at, str):
+            try:
+                completed = datetime.fromisoformat(completed_at)
+                if completed.tzinfo is None:
+                    completed = completed.replace(tzinfo=timezone.utc)
+                age_seconds = max(
+                    0, int((now - completed.astimezone(timezone.utc)).total_seconds())
+                )
+            except ValueError:
+                age_seconds = None
+        if scheduler["status"] == "unknown":
+            worker_status = "unknown"
+        elif not enabled:
+            worker_status = "disabled"
+        elif age_seconds is None:
+            worker_status = "waiting"
+        elif recorded.get("last_status") == "error":
+            worker_status = "error"
+        elif age_seconds > stale_after:
+            worker_status = "stale"
+        else:
+            worker_status = "healthy"
+        workers[job_id] = {
+            "status": worker_status,
+            "last_completed_at": completed_at if isinstance(completed_at, str) else None,
+            "age_seconds": age_seconds,
+        }
+    return {"scheduler": scheduler, "workers": workers}
 
 
 class MainTradingSettingsRequest(BaseModel):
@@ -4102,6 +4172,7 @@ def get_paper_daily_risk_status(
         if code == "paper_session_not_found":
             raise HTTPException(status_code=404, detail=code) from None
         raise HTTPException(status_code=409, detail=code) from None
+    worker_runtime = _paper_worker_runtime_status(datetime.now(timezone.utc))
     return {
         "ok": True,
         "session_id": session_id,
@@ -4109,6 +4180,10 @@ def get_paper_daily_risk_status(
             **risk_status,
             "paper_position_worker_enabled": settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED,
             "paper_auto_entry_worker_enabled": _paper_auto_entry_worker_configured(),
+            "paper_scheduler_runtime_status": worker_runtime["scheduler"]["status"],
+            "paper_position_worker_runtime_status": worker_runtime["workers"]["trading_bot_paper_position_manager"]["status"],
+            "paper_auto_entry_worker_runtime_status": worker_runtime["workers"]["trading_bot_paper_auto_entry"]["status"],
+            "paper_auto_entry_worker_last_completed_at": worker_runtime["workers"]["trading_bot_paper_auto_entry"]["last_completed_at"],
         },
         "execution_authorized": False,
     }
