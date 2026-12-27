@@ -815,7 +815,7 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     )
     assert status.json()["daily_risk"]["paper_auto_entry_enabled"] is True
     assert status.json()["daily_risk"]["paper_position_worker_enabled"] is True
-    assert status.json()["daily_risk"]["paper_auto_entry_worker_enabled"] is True
+    assert status.json()["daily_risk"]["paper_auto_entry_worker_enabled"] is False
 
     disabled = client.put("/trading-bot/paper/auto-entry", json={"active": False})
     assert disabled.status_code == 200
