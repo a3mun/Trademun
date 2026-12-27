@@ -80,8 +80,10 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
 
     # ─── ۱. حذف کندل‌های تکراری ───
     df = df[~df.index.duplicated(keep="last")]
+    duplicate_count = original_len - len(df)
 
     # ─── ۲. حذف OHLC اشتباه (فقط اگه ستون‌ها موجود باشن) ───
+    invalid_ohlc_count = 0
     required_cols = {"high", "low", "open", "close"}
     if required_cols.issubset(df.columns):
         invalid_mask = (
@@ -91,10 +93,10 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
             | (df["low"] > df["open"])
             | (df["low"] > df["close"])
         )
-        invalid_count = int(invalid_mask.sum())
-        if invalid_count > 0:
+        invalid_ohlc_count = int(invalid_mask.sum())
+        if invalid_ohlc_count > 0:
             logger.warning(
-                f"[DataService] {source} {tf_name}: {invalid_count} کندل OHLC نامعتبر — حذف شد"
+                f"[DataService] {source} {tf_name}: {invalid_ohlc_count} کندل OHLC نامعتبر — حذف شد"
             )
             df = df[~invalid_mask]
     else:
@@ -110,12 +112,19 @@ def _validate_ohlcv(df: pd.DataFrame, tf_name: str, source: str) -> pd.DataFrame
         df = df.sort_index()
 
     # ─── ۴. قرارداد سازگار با main: فقط کندل‌های دارای حجم مثبت وارد تحلیل شوند ───
+    volume_filtered_count = 0
     if "volume" in df.columns:
-        df = df[df["volume"] > 0]
+        positive_volume_mask = df["volume"] > 0
+        volume_filtered_count = len(df) - int(positive_volume_mask.sum())
+        df = df[positive_volume_mask]
 
-    if len(df) < original_len:
+    removed_count = duplicate_count + invalid_ohlc_count + volume_filtered_count
+    if removed_count > 0:
         logger.info(
-            f"[DataService] {source} {tf_name}: {original_len - len(df)} کندل نامعتبر حذف شد (باقیمانده: {len(df)})"
+            "[DataService] %s %s: candle filters duplicate=%d invalid_ohlc=%d "
+            "nonpositive_or_missing_volume=%d remaining=%d",
+            source, tf_name, duplicate_count, invalid_ohlc_count,
+            volume_filtered_count, len(df),
         )
 
     # 🔴 فاز ۱۰.۸ — اگه دیتا خیلی کم بود، به تحلیل‌گر واگذار کن (نه اینکه None برگردونی)
