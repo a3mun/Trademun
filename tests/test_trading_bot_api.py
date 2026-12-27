@@ -1928,3 +1928,161 @@ def test_main_order_reconcile_route_records_ambiguous_position_without_guessing(
     assert persisted.position_id is None
     session.close()
     engine.dispose()
+
+def _create_main_oco_reconciliation_order(session, user_id):
+    from api.models import TradingBotMainOrder
+
+    pairs = [
+        {
+            "target": "TP1", "amount": "0.5", "take_profit_price": "102",
+            "stop_price": "98", "stop_limit_price": "97", "close_side": "sell",
+            "state": "active", "exchange_order_ids": [9101, 9102],
+        },
+        {
+            "target": "TP2", "amount": "0.3", "take_profit_price": "104",
+            "stop_price": "98", "stop_limit_price": "97", "close_side": "sell",
+            "state": "active", "exchange_order_ids": [9201, 9202],
+        },
+        {
+            "target": "TP3", "amount": "0.2", "take_profit_price": "106",
+            "stop_price": "98", "stop_limit_price": "97", "close_side": "sell",
+            "state": "active", "exchange_order_ids": [9301, 9302],
+        },
+    ]
+    order = TradingBotMainOrder(
+        user_id=user_id,
+        idempotency_key="api-oco-recon-key-0001",
+        client_reference="api-oco-recon-ref-0001",
+        market_symbol="BTCUSDT",
+        timeframe="15m",
+        direction="long",
+        leverage="2.5",
+        state="protection_installing",
+        request_json="{}",
+        position_id=501,
+        exit_orders_json=json.dumps(pairs),
+    )
+    session.add(order)
+    session.commit()
+    session.refresh(order)
+    return order
+
+
+def _main_oco_order_snapshots():
+    return {
+        9101: {"id": 9101, "pairId": 9102, "type": "sell", "execution": "Limit", "status": "Active", "amount": "0.5", "price": "102"},
+        9102: {"id": 9102, "pairId": 9101, "type": "sell", "execution": "StopLimit", "status": "Inactive", "amount": "0.5", "price": "97", "param1": "98"},
+        9201: {"id": 9201, "pairId": 9202, "type": "sell", "execution": "Limit", "status": "Active", "amount": "0.3", "price": "104"},
+        9202: {"id": 9202, "pairId": 9201, "type": "sell", "execution": "StopLimit", "status": "Inactive", "amount": "0.3", "price": "97", "param1": "98"},
+        9301: {"id": 9301, "pairId": 9302, "type": "sell", "execution": "Limit", "status": "Active", "amount": "0.2", "price": "106"},
+        9302: {"id": 9302, "pairId": 9301, "type": "sell", "execution": "StopLimit", "status": "Inactive", "amount": "0.2", "price": "97", "param1": "98"},
+    }
+
+
+def test_main_oco_reconcile_route_reads_all_six_orders_and_verifies_position(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    order = _create_main_oco_reconciliation_order(session, user.id)
+
+    class FakeReadClient:
+        def __init__(self):
+            self.calls = []
+            self.snapshots = _main_oco_order_snapshots()
+
+        def get_order_by_id(self, order_id, *, src_currency, dst_currency):
+            self.calls.append(("order", order_id, src_currency, dst_currency))
+            assert src_currency == "btc" and dst_currency == "usdt"
+            return self.snapshots[order_id]
+
+        def get_position_status(self, position_id):
+            self.calls.append(("position", position_id))
+            return {
+                "status": "ok",
+                "position": {
+                    "id": position_id,
+                    "srcCurrency": "btc",
+                    "dstCurrency": "usdt",
+                    "side": "buy",
+                    "status": "Open",
+                    "liability": "1",
+                    "liabilityInOrder": "1",
+                    "assetInOrder": "0",
+                    "totalAsset": "150",
+                },
+            }
+
+    fake = FakeReadClient()
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda db, user_id: fake,
+    )
+
+    response = client.post(f"/trading-bot/main/orders/{order.id}/reconcile-oco")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["state"] == "protection_active"
+    assert payload["pair_outcomes"] == {"TP1": "active", "TP2": "active", "TP3": "active"}
+    assert payload["position_verification"]["verified"] is True
+    assert payload["position_verification"]["details"]["remaining_liability"] == "0"
+    assert payload["execution_authorized"] is False
+    assert payload["live_order_submitted"] is False
+    assert payload["orders_submitted"] is False
+    assert len([call for call in fake.calls if call[0] == "order"]) == 6
+    assert fake.calls[-1] == ("position", 501)
+
+    persisted = session.exec(select(TradingBotMainOrder).where(
+        TradingBotMainOrder.id == order.id,
+    )).one()
+    assert persisted.state == "protection_active"
+    session.close()
+    engine.dispose()
+
+
+def test_main_oco_reconcile_route_keeps_parent_unresolved_when_position_reservation_disagrees(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    order = _create_main_oco_reconciliation_order(session, user.id)
+
+    class FakeReadClient:
+        def get_order_by_id(self, order_id, *, src_currency, dst_currency):
+            return _main_oco_order_snapshots()[order_id]
+
+        def get_position_status(self, position_id):
+            return {
+                "status": "ok",
+                "position": {
+                    "id": position_id,
+                    "srcCurrency": "btc",
+                    "dstCurrency": "usdt",
+                    "side": "buy",
+                    "status": "Open",
+                    "liability": "1",
+                    "liabilityInOrder": "0.9",
+                    "assetInOrder": "0",
+                    "totalAsset": "150",
+                },
+            }
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda db, user_id: FakeReadClient(),
+    )
+
+    response = client.post(f"/trading-bot/main/orders/{order.id}/reconcile-oco")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["state"] == "reconciliation_required"
+    assert payload["position_verification"]["verified"] is False
+    assert payload["position_verification"]["error_code"] == "oco_position_liability_reservation_mismatch"
+    assert payload["execution_authorized"] is False
+
+    persisted = session.exec(select(TradingBotMainOrder).where(
+        TradingBotMainOrder.id == order.id,
+    )).one()
+    assert persisted.state == "reconciliation_required"
+    assert persisted.last_error_code == "oco_position_liability_reservation_mismatch"
+    session.close()
+    engine.dispose()
+
