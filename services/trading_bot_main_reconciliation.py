@@ -65,7 +65,7 @@ def reconcile_margin_entry_position(
     market_symbol: str,
     direction: str,
     submitted_at: datetime,
-    max_created_at_delta_seconds: int = 5,
+    max_created_at_delta_seconds: int = 2,
 ) -> dict[str, Any]:
     """Associate only one uniquely matching position; never guess from amount alone."""
     if isinstance(exchange_order_id, bool) or not isinstance(exchange_order_id, int) or exchange_order_id <= 0:
@@ -93,7 +93,7 @@ def reconcile_margin_entry_position(
     if str(order.get("type") or "").strip().lower() != side:
         raise MainOrderReconciliationError("exchange_order_side_mismatch")
     order_side = str(order.get("side") or "").strip().lower()
-    if order_side and order_side != "open":
+    if order_side != "open":
         raise MainOrderReconciliationError("exchange_order_is_not_entry")
 
     order_status = str(order.get("status") or "").strip().lower()
