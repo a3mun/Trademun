@@ -13,12 +13,6 @@ class MainOcoPlanningError(ValueError):
 
 
 _AMOUNT_QUANTUM = Decimal("0.0000000001")
-_ALLOCATIONS = (
-    ("TP1", Decimal("0.50")),
-    ("TP2", Decimal("0.30")),
-)
-
-
 def _decimal(value: Any, code: str, *, allow_zero: bool = False) -> Decimal:
     if isinstance(value, bool) or value is None:
         raise MainOcoPlanningError(code)
@@ -44,6 +38,7 @@ def plan_three_target_position_oco(
     stop_limit_price: Any,
     price_tick_size: Any,
     minimum_order_value_usdt: Any,
+    take_profit_allocations: list[Any],
 ) -> dict[str, Any]:
     """Build TP1=50%, TP2=30%, TP3=exact remainder with fail-closed checks."""
     if not isinstance(position, dict):
@@ -78,6 +73,11 @@ def plan_three_target_position_oco(
     min_value = _decimal(minimum_order_value_usdt, "invalid_minimum_order_value")
     if not isinstance(take_profit_prices, list) or len(take_profit_prices) != 3:
         raise MainOcoPlanningError("three_take_profit_prices_required")
+    if not isinstance(take_profit_allocations, list) or len(take_profit_allocations) != 3:
+        raise MainOcoPlanningError("three_take_profit_allocations_required")
+    allocations = [_decimal(value, "invalid_take_profit_allocation") for value in take_profit_allocations]
+    if sum(allocations, Decimal("0")) != Decimal("1"):
+        raise MainOcoPlanningError("take_profit_allocations_must_sum_to_one")
     targets = [_decimal(value, "invalid_take_profit_price") for value in take_profit_prices]
     if any(not _tick_aligned(value, tick) for value in [*targets, stop, stop_limit]):
         raise MainOcoPlanningError("price_not_tick_aligned")
@@ -99,8 +99,8 @@ def plan_three_target_position_oco(
         if not (stop > market and stop_limit > market and stop_limit >= stop):
             raise MainOcoPlanningError("short_stop_price_condition_invalid")
 
-    first_amount = (liability * _ALLOCATIONS[0][1]).quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN)
-    second_amount = (liability * _ALLOCATIONS[1][1]).quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN)
+    first_amount = (liability * allocations[0]).quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN)
+    second_amount = (liability * allocations[1]).quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN)
     third_amount = liability - first_amount - second_amount
     amounts = [first_amount, second_amount, third_amount]
     if any(amount <= 0 for amount in amounts) or sum(amounts, Decimal("0")) != liability:
@@ -116,6 +116,7 @@ def plan_three_target_position_oco(
             raise MainOcoPlanningError("partial_oco_leg_below_market_minimum")
         legs.append({
             "target": target_name,
+            "allocation": format(allocations[index], "f"),
             "amount": format(amount, "f"),
             "price": format(price, "f"),
             "stopPrice": format(stop, "f"),
