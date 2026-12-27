@@ -182,9 +182,9 @@ def test_quote_exit_worker_cycle_stats_are_persisted_without_sensitive_data(tmp_
     assert "api_key" not in json.dumps(payload)
 
 
-def test_paper_auto_entry_worker_requires_explicit_environment_opt_in(monkeypatch):
+def test_paper_auto_entry_worker_defaults_on_but_honors_explicit_environment_override(monkeypatch):
     monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
-    assert scheduler_worker._paper_auto_entry_worker_enabled() is False
+    assert scheduler_worker._paper_auto_entry_worker_enabled() is True
 
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
     assert scheduler_worker._paper_auto_entry_worker_enabled() is False
