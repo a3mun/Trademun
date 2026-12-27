@@ -194,6 +194,7 @@ type PaperDailyRiskStatus = {
   paper_auto_entry_worker_enabled: boolean;
   paper_scheduler_runtime_status?: "healthy" | "stale" | "unknown";
   paper_position_worker_runtime_status?: "healthy" | "stale" | "waiting" | "disabled" | "error" | "unknown";
+  paper_quote_exit_worker_runtime_status?: "healthy" | "stale" | "waiting" | "disabled" | "error" | "unknown";
   paper_auto_entry_worker_runtime_status?: "healthy" | "stale" | "waiting" | "disabled" | "error" | "unknown";
   paper_auto_entry_worker_last_completed_at?: string | null;
 };
@@ -2792,10 +2793,11 @@ export function TradingBotPanel() {
             </div>
             {activeAccountMode === "paper" ? (
               <>
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">حساب دمو</p><p className={`mt-1 text-xs font-bold ${paperSession?.status === "active" ? "text-emerald-300" : "text-amber-200"}`}>{!paperSession ? "ایجاد نشده" : paperSession.status === "active" ? "فعال" : "متوقف"}</p></div>
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">روش ورود</p><p className="mt-1 text-xs font-bold text-white">{paperDailyRisk?.paper_auto_entry_enabled ? "خودکار دمو" : "با تأیید شما"}</p></div>
-                  <div title="وضعیت از heartbeat و آخرین چرخه واقعی Scheduler خوانده می‌شود." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">مدیریت خودکار معاملات باز</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_runtime_status === "healthy" ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? ({ healthy: "در حال اجرا", waiting: "در انتظار اولین چرخه", stale: "بدون چرخه تازه", disabled: "زمان‌بندی خاموش", error: "خطای چرخه", unknown: "نامشخص" }[paperDailyRisk.paper_position_worker_runtime_status || "unknown"]) : "نامشخص"}</p></div>
+                  <div title="سلامت چرخه مدیریت کندلی و چرخه خروج مبتنی بر دفتر سفارش با هم بررسی می‌شود." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">مدیریت معاملات باز</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_position_worker_runtime_status === "healthy" ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? ({ healthy: "در حال اجرا", waiting: "در انتظار اولین چرخه", stale: "بدون چرخه تازه", disabled: "زمان‌بندی خاموش", error: "خطای چرخه", unknown: "نامشخص" }[paperDailyRisk.paper_position_worker_runtime_status || "unknown"]) : "نامشخص"}</p></div>
+                  <div title="چرخه قیمت و دفتر سفارش نوبیتکس باید مرتب تازه شود." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">خروج لحظه‌ای</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_quote_exit_worker_runtime_status === "healthy" ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? ({ healthy: "در حال اجرا", waiting: "در انتظار اولین چرخه", stale: "بدون چرخه تازه", disabled: "زمان‌بندی خاموش", error: "خطای چرخه", unknown: "نامشخص" }[paperDailyRisk.paper_quote_exit_worker_runtime_status || "unknown"]) : "نامشخص"}</p></div>
                   <div title="سلامت واقعی Scheduler و آخرین چرخه ورود خودکار از فایل وضعیت مشترک خوانده می‌شود." className="rounded-lg border border-white/[0.06] bg-[#0b1822] p-2.5"><p className="text-[10px] text-slate-400">ورود خودکار سرور</p><p className={`mt-1 text-xs font-bold ${paperDailyRisk?.paper_auto_entry_worker_runtime_status === "healthy" ? "text-emerald-300" : "text-amber-200"}`}>{paperDailyRisk ? ({ healthy: "در حال اجرا", waiting: "در انتظار اولین چرخه", stale: "بدون چرخه تازه", disabled: "زمان‌بندی خاموش", error: "خطای چرخه", unknown: "نامشخص" }[paperDailyRisk.paper_auto_entry_worker_runtime_status || "unknown"]) : "نامشخص"}</p></div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
