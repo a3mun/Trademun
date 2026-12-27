@@ -168,7 +168,8 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - [x] fairness/rotation برای universe بزرگ‌تر از سقف ۲۰۰ نماد؛ `core/nobitex_ws.py::set_nobitex_ws_symbols` با cursor چرخشی صفحات حداکثر ۲۰۰ نمادی را انتخاب می‌کند؛ تست‌های `test_dynamic_ws_symbol_universe_rotates_fairly_across_bounded_pages` و `test_dynamic_ws_symbol_rotation_resets_when_universe_fits_capacity` پوشش دارند. این فقط پوشش کد/تست است، نه subscription هم‌زمان همه نمادها یا Runtime.
 - [ ] بررسی timestamp سمت exchange و freshness مستقل Order Book و Trade.
 - [ ] ردیابی trigger SL تا latch، close، depth، partial fill، retry و وضعیت نهایی.
-- [ ] بررسی idempotency/replay و race بین Candle، Quote و manual close.
+- [x] کنترل stale-write در مسیر persistence: قفل ردیف موقعیت، `expected_updated_at` و ردکردن quote قدیمی؛ تست `test_quote_exit_cannot_overwrite_position_changed_by_concurrent_close` سناریوی برنده‌شدن close و رد quote stale را پوشش می‌دهد.
+- [ ] تست integration واقعی رقابت هم‌زمان Candle با Quote و چند تراکنش مستقل DB، به‌علاوه replay پس از restart.
 - [ ] بررسی persistence رویدادهای blocked/worker_error و تفکیک خطای قابل انتظار.
 - [ ] تطبیق Fill، fee، spread، slippage، realized/unrealized PnL و گزارش نشست.
 - [ ] تست اینکه Kill Switch/AutoEntry-off ورود جدید را می‌بندد اما مدیریت خروج موقعیت باز را ادامه می‌دهد.
@@ -176,7 +177,7 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - وضعیت: کد Quote exit و تست‌های رگرسیون بررسی شده؛ Order Book اجرایی، timestamp مستقل، stop latch و retry partial stop در کد دیده می‌شود. گزارش مدیر اکنون آمار چرخه Quote Exit را نیز با whitelist ذخیره و نمایش می‌دهد (موقعیت، Fill/خروج، partial stop/TP، freshness، depth، latch و subscription). تست race بین manual close و Quote/Candle و fairness نمادهای بیش از ۲۰۰ کامل نیست؛ علت رخداد تاریخی Runtime هنوز اثبات نشده؛ هیچ چک‌لیست Runtime را تیک نزنید.
 
 ### B) Worker مستقل
-- [ ] AutoEntry flag خاموش => job ورود خودکار اصلاً schedule نشود.
+- [x] AutoEntry بدون opt-in صریح deployment خاموش بماند: default در `api/scheduler_worker.py` و `.env.example` برابر false است؛ تست `test_paper_auto_entry_worker_requires_explicit_environment_opt_in` حالت unset/false/true را پوشش می‌دهد.
 - [ ] scope نشست‌ها fail-closed باشد؛ allow-all ناخواسته نباشد.
 - [ ] شکست startup feed، مدیریت کندلی موقعیت‌های باز را ناخواسته متوقف نکند.
 - [ ] scheduler و engine در shutdown cleanup شوند.
