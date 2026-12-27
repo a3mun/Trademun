@@ -201,3 +201,43 @@
 - تست‌های جدید شامل موفقیت مسیر شش سفارش، اختلاف رزرو تعهد، شناسه‌های ناقص، اعتبارسنجی Position و انحصار page/fromId هستند.
 - PR #18 همچنان Open و Draft با base برابر `feature/trading-bot-nobitex-v1` است. هیچ Merge، Deploy، تغییر main/سرور یا درخواست واقعی Nobitex انجام نشده است.
 - وضعیت اجرای واقعی هنوز تأیید نشده؛ route جدید فقط با Mock/Contract در GitHub Actions آزموده شده است.
+
+
+## اصلاح وضعیت و ادامه کار — 2026-12-27
+
+### وضعیت جاری GitHub
+- HEAD شاخه هنگام ثبت این اصلاحات: `cf31a8fe1a21f5b9328af8038692a447019a2283`؛ تغییرات مستنداتی بعدی باید SHA را دوباره از GitHub بخوانند.
+- PR #18 همچنان Open و Draft با base برابر `feature/trading-bot-nobitex-v1` است؛ mergeable=false. هیچ merge، retarget یا deploy انجام نشده است.
+- آخرین CI کامل سبزِ قابل اتکا همچنان SHA قدیمی‌تر `d23b15c28e4aca97c46afcbc8c80cceecec32088` است؛ روی HEADهای جدید هنوز CI کامل سبز نداریم.
+- Run `52098627476` روی SHA `552f0a6` سه شکست داشت: هر دو اجرای Backend و Signal Analytics روی یک assertion قدیمی در `tests/test_trading_bot_paper_api.py` متوقف شدند؛ تست env را صریحاً `false` می‌کرد ولی مقدار worker را `true` انتظار داشت.
+- در commit `872b04a` انتظار تست با env صریحاً خاموش هماهنگ شد. Run `52099162308` پس از pushهای بعدی لغو شد؛ Job مربوط به Signal Analytics موفق شد، اما Backend Ubuntu/Windows و Frontend/PostgreSQL لغو شدند. بنابراین نتیجه نهایی سبز نیست و باید پس از پایان اصلاحات، یک CI کامل روی آخرین SHA اجرا/پیگیری شود.
+- تغییر UI بعدی در `2f4a0a6`، scopeهای `READ` و `TRADE` را برای اتصال حساب اصلی ارسال می‌کند، مجوز برداشت را درخواست نمی‌کند و IP عمومی سرور `185.128.139.24` را برای allowlist نوبیتکس نشان می‌دهد.
+
+### حساب اصلی و اتصال نوبیتکس
+- تصمیم مالک: حساب اصلی برای مسیر نیمه‌خودکار آماده می‌شود؛ کلید API باید `READ` و `TRADE` داشته باشد. `WITHDRAW` و انتقال داخلی وجه لازم نیستند و نباید فعال شوند.
+- IP مجازسازی کاربر: `185.128.139.24`؛ این مقدار فقط در راهنمای اتصال کاربر نمایش داده شود.
+- وضعیت فنی واقعی HEAD: routeهای تنظیمات، preflight، risk preview، prepare/review و reconcile وجود دارند؛ اما route ارسال سفارش هنوز به کلاینت TRADE متصل نیست. `execution_authorized=false` و `live_orders_enabled=false` را تا تکمیل چرخه سفارش حفظ کنید. اتصال کلید یا وجود مجوز TRADE به معنی اجرای سفارش نیست.
+- مسیر لازم برای بازکردن سفارش واقعی: تأیید صریح هر سفارش توسط خود کاربر، preflight نهایی، ثبت idempotent، تشخیص پاسخ مبهم، تطبیق Fill/Position، نصب و بازیابی OCO، مدیریت partial fill و تست قرارداد/امنیت. تا تکمیل آن، UI نباید وضعیت ارسال سفارش را موفق/فعال نشان دهد.
+
+### اصلاحات مستنداتی انجام‌شده
+- `TRADING_BOT_PAPER_TRADING_SPEC_FA.md`: حداقل notional تعهدی `0.5 USDT`؛ `11 USDT` فقط مرجع Spot و غیرقابل تعمیم به Margin.
+- `TRADING_BOT_ROADMAP_FA.md` و `TRADING_BOT_MAIN_EXECUTION_PLAN_FA.md`: راهنمای حساب اصلی با READ+TRADE و مرز واقعی route ارسال سفارش همسو شدند.
+- `AGENTS.md`: مجوز توسعه اتصال اصلی READ+TRADE و استثنای نمایش IP در راهنمای کاربر ثبت شد؛ WITHDRAW/انتقال وجه ممنوع باقی ماند.
+- `AI_HANDOFF_MASTER_FA.md`: چک‌لیست‌های تحلیل/کش، بازار/حسابداری و UI با شواهد کد به‌روز شدند؛ موارد Runtime و Browser E2E باز ماندند.
+
+### چک‌لیست‌های باقی‌مانده
+- [ ] Issue #17: اثبات end-to-end Quote Exit/Stop Loss در Runtime؛ Issue باز بماند.
+- [ ] WebSocket: fairness/rotation برای بیش از سقف ۲۰۰ نماد dynamic subscription؛ همه موقعیت‌ها هنوز تضمین subscription ندارند.
+- [ ] Race هم‌زمان خروج دستی با Quote/Candle و persistence نهایی به تست صریح نیاز دارد.
+- [ ] مدل زمان‌محور funding/renewal fee و reconciliation هزینه واقعی کامل نیست.
+- [ ] اشباع API/DB pool، retry/429 و 504 در Runtime Production هنوز اثبات نشده‌اند.
+- [ ] Browser E2E و screenshot واقعی در viewportهای موبایل/دسکتاپ موجود نیست؛ build فرانت‌اند جایگزین این تست‌ها نیست.
+- [ ] Main order execution هنوز پیاده‌سازی نشده و مسیر OCO فعلی فقط snapshot/reconciliation است.
+- [ ] Branch protection خاموش است؛ انتخاب LICENSE و اسکن کامل Secret در تاریخچه Git باز هستند.
+- [ ] بازبینی بصری واقعی UI، اندازه فونت‌ها، حداقل ارتفاع کنترل‌ها و عرض 360px پیش از واگذاری redesign به Gemini انجام شود.
+
+### مواردی که کد/تست دارند اما Runtime ندارند
+- تحلیل و کش مشترک `useDataLoop`، SignalCard، TFTable و shared cache: تکمیل در کد و تست.
+- محاسبات Decimal، اهرم نیم‌پله‌ای، جداسازی notional/margin، fee/slippage و gate حداقل 0.5 USDT: پوشش کد/تست.
+- Worker config و guardهای Paper: کد و تست دارند؛ اجرای واقعی Scheduler/Worker در Production اثبات نشده است.
+- هیچ merge، deploy، restart سرور، تغییر env/DB یا سفارش واقعی انجام نشده است.
