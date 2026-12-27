@@ -946,6 +946,11 @@ def preview_main_account_risk(
         delegation_limit = matching[0].get("limit")
 
         orderbook = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
+        orderbook_age_seconds = (
+            datetime.now(timezone.utc) - orderbook.observed_at
+        ).total_seconds()
+        if orderbook_age_seconds < 0 or orderbook_age_seconds > 8:
+            raise PaperOrderBookError("main_orderbook_stale")
         entry_order_side = "buy" if body.direction == "long" else "sell"
         exit_order_side = "sell" if body.direction == "long" else "buy"
         reference_entry = Decimal(str(candidate["price"]))
@@ -1108,6 +1113,7 @@ def preview_main_account_risk(
             "orderbook_best_ask": format(orderbook.best_ask, "f"),
             "orderbook_spread_pct": format(orderbook.spread_pct, "f"),
             "orderbook_observed_at": orderbook.observed_at.isoformat(),
+            "orderbook_age_ms": int(orderbook_age_seconds * 1000),
             "depth_limited": Decimal(risk_preview["quantity"]) >= depth_quantity_cap,
             "visible_entry_depth_quantity": format(visible_entry_depth_quantity, "f"),
             "visible_exit_depth_quantity": format(visible_exit_depth_quantity, "f"),
@@ -1189,7 +1195,8 @@ def prepare_main_order_review(
         "margin_required_usdt", "estimated_stop_loss_usdt",
         "estimated_risk_budget_utilization_pct", "take_profit_estimates",
         "orderbook_best_bid", "orderbook_best_ask", "orderbook_spread_pct",
-        "orderbook_observed_at", "entry_slippage_rate", "exit_slippage_rate",
+        "orderbook_observed_at", "orderbook_age_ms",
+        "entry_slippage_rate", "exit_slippage_rate",
         "entry_average_fill_price", "entry_depth_filled_quantity",
         "entry_depth_levels_consumed", "entry_depth_slippage_pct_vs_mid",
         "observed_entry_slippage_rate", "exit_average_fill_price",
