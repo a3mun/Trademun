@@ -13,6 +13,8 @@ class MainOcoPlanningError(ValueError):
 
 
 _AMOUNT_QUANTUM = Decimal("0.0000000001")
+
+
 def _decimal(value: Any, code: str, *, allow_zero: bool = False) -> Decimal:
     if isinstance(value, bool) or value is None:
         raise MainOcoPlanningError(code)
@@ -40,7 +42,7 @@ def plan_three_target_position_oco(
     minimum_order_value_usdt: Any,
     take_profit_allocations: list[Any],
 ) -> dict[str, Any]:
-    """Build TP1=50%, TP2=30%, TP3=exact remainder with fail-closed checks."""
+    """Build three OCO legs from explicit allocations; TP3 receives the exact remainder."""
     if not isinstance(position, dict):
         raise MainOcoPlanningError("invalid_position")
     position_id = position.get("id")
