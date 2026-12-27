@@ -1440,7 +1440,7 @@ def get_main_order_review(
         "execution_authorized": False,
         "live_order_submitted": False,
         "confirmation_available": bool(
-            order.state == "pending"
+            order.state == "awaiting_confirmation"
             and order.confirmation_hash
             and confirmation_expiry
             and confirmation_expiry > datetime.now(timezone.utc)
@@ -1466,7 +1466,7 @@ def confirm_main_order_review(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     if order is None:
         raise HTTPException(status_code=404, detail="main_order_not_found")
-    if order.state != "pending":
+    if order.state != "awaiting_confirmation":
         raise HTTPException(status_code=409, detail="main_order_not_confirmable")
     try:
         saved_review = json.loads(order.request_json or "{}")
