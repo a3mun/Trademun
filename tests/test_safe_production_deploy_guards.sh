@@ -179,7 +179,7 @@ pass "apply CI approval marker gate"
 prepare_fixture lock-contention
 cat > "$BIN/id" <<'ID'
 #!/usr/bin/env bash
-printf '0\\n'
+printf '0\n'
 ID
 cat > "$BIN/flock" <<'FLOCK'
 #!/usr/bin/env bash
@@ -197,7 +197,7 @@ pass "apply deployment lock gate"
 prepare_fixture non-root-apply
 cat > "$BIN/id" <<'ID'
 #!/usr/bin/env bash
-printf '1001\\n'
+printf '1001\n'
 ID
 cat > "$BIN/flock" <<'FLOCK'
 #!/usr/bin/env bash
@@ -212,4 +212,4 @@ set -e
   fail "apply must refuse a non-root caller"
 pass "apply root permission gate"
 
-printf 'All safe deployment guard tests passed.\\n'
+printf 'All safe deployment guard tests passed.\n'
