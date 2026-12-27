@@ -899,3 +899,103 @@ def test_oco_pair_read_reconciliation_rejects_corrupt_persisted_decimal_values(d
             db_session, order_id=order.id, user_id=1, target="TP1",
             exchange_orders=[],
         )
+
+
+
+@pytest.mark.parametrize(
+    ("snapshot_index", "field", "value"),
+    [
+        (0, "pairId", 9999),
+        (1, "pairId", 9998),
+        (0, "type", "buy"),
+        (1, "type", "buy"),
+        (0, "amount", "0.4"),
+        (1, "amount", "0.4"),
+        (0, "price", "103"),
+        (1, "price", "96"),
+        (1, "param1", "99"),
+    ],
+)
+def test_oco_read_reconciliation_rejects_asymmetric_pair_side_amount_and_price_mismatches(
+    db_session, snapshot_index, field, value
+):
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(7101, 7102),
+    )
+    snapshots = oco_pair_response(7101, 7102)["orders"]
+    snapshots[snapshot_index][field] = value
+
+    result, outcome = reconcile_main_order_oco_pair_snapshot(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        exchange_orders=snapshots,
+    )
+    db_session.commit()
+
+    assert outcome == "reconciliation_required"
+    assert result.state == "reconciliation_required"
+    assert result.last_error_code == "oco_snapshot_disagrees"
+
+
+@pytest.mark.parametrize(
+    ("tp_status", "sl_status", "expected_outcome", "expected_error"),
+    [
+        ("Pending", "Inactive", "reconciliation_required", "oco_pair_status_unresolved"),
+        ("Canceled", "Canceled", "cancelled_unverified", "oco_pair_cancelled_requires_position_check"),
+        ("Active", "Canceled", "reconciliation_required", "oco_pair_status_unresolved"),
+        ("Done", "Active", "reconciliation_required", "oco_pair_status_unresolved"),
+    ],
+)
+def test_oco_read_reconciliation_fails_closed_on_unknown_cancelled_or_partial_statuses(
+    db_session, tp_status, sl_status, expected_outcome, expected_error
+):
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(7201, 7202),
+    )
+    snapshots = oco_pair_response(7201, 7202)["orders"]
+    snapshots[0]["status"] = tp_status
+    snapshots[1]["status"] = sl_status
+
+    result, outcome = reconcile_main_order_oco_pair_snapshot(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        exchange_orders=snapshots,
+    )
+    db_session.commit()
+
+    assert outcome == expected_outcome
+    assert result.state == "reconciliation_required"
+    assert result.last_error_code == expected_error
+
+
+def test_repeated_oco_read_reconciliation_preserves_pair_ids_and_records_one_audit_event_per_attempt(db_session):
+    import json
+    from api.models import TradingBotMainOrderEvent
+
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(7301, 7302),
+    )
+    snapshots = oco_pair_response(7301, 7302)["orders"]
+    before_count = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).count()
+
+    for _ in range(2):
+        result, outcome = reconcile_main_order_oco_pair_snapshot(
+            db_session, order_id=order.id, user_id=1, target="TP1",
+            exchange_orders=snapshots,
+        )
+        db_session.commit()
+        assert outcome == "active"
+        assert result.state == "protection_installing"
+
+    pairs = json.loads(order.exit_orders_json)
+    assert pairs[0]["exchange_order_ids"] == [7301, 7302]
+    assert len(pairs[0]["exchange_orders"]) == 2
+    assert db_session.query(TradingBotMainOrderEvent).filter_by(
+        order_id=order.id, event_type="oco_pair_reconciled"
+    ).count() == 2
+    after_count = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).count()
+    assert after_count == before_count + 2
