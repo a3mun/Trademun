@@ -736,7 +736,7 @@ def test_manual_paper_close_endpoint_is_authenticated_and_paper_only(monkeypatch
     engine.dispose()
 
 
-def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
+def test_auto_entry_requires_risk_and_costs_and_reports_worker_runtime(monkeypatch, tmp_path):
     # Explicitly isolate worker gates from developer/CI .env configuration.
     import api.routers.trading_bot as trading_bot
     monkeypatch.setattr(trading_bot.settings, "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", False)
@@ -830,10 +830,35 @@ def test_auto_entry_requires_risk_and_costs_and_defaults_off(monkeypatch):
     assert status.json()["daily_risk"]["paper_auto_entry_worker_enabled"] is False
 
     monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    from datetime import datetime, timezone
+    status_dir = tmp_path / "data"
+    status_dir.mkdir()
+    now = datetime.now(timezone.utc)
+    (status_dir / "scheduler_status.json").write_text(json.dumps({
+        "heartbeat_at": now.isoformat(),
+        "jobs": [
+            {"id": "trading_bot_paper_position_manager"},
+            {"id": "trading_bot_paper_auto_entry"},
+        ],
+        "worker_jobs": {
+            "trading_bot_paper_position_manager": {
+                "enabled": True, "last_completed_at": now.isoformat(), "last_status": "success",
+            },
+            "trading_bot_paper_auto_entry": {
+                "enabled": True, "last_completed_at": now.isoformat(), "last_status": "success",
+            },
+        },
+    }), encoding="utf-8")
+    monkeypatch.setattr(trading_bot, "BASE_DIR", tmp_path)
     enabled_worker_status = client.get(
         "/trading-bot/paper/risk-status", params={"session_id": paper.id}
     )
-    assert enabled_worker_status.json()["daily_risk"]["paper_auto_entry_worker_enabled"] is True
+    enabled_daily_risk = enabled_worker_status.json()["daily_risk"]
+    assert enabled_daily_risk["paper_auto_entry_worker_enabled"] is True
+    assert enabled_daily_risk["paper_scheduler_runtime_status"] == "healthy"
+    assert enabled_daily_risk["paper_position_worker_runtime_status"] == "healthy"
+    assert enabled_daily_risk["paper_auto_entry_worker_runtime_status"] == "healthy"
+    assert enabled_daily_risk["paper_auto_entry_worker_last_completed_at"] == now.isoformat()
 
     disabled = client.put("/trading-bot/paper/auto-entry", json={"active": False})
     assert disabled.status_code == 200
