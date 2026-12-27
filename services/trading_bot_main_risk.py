@@ -4,7 +4,7 @@ This module is calculation-only. It never submits orders or reserves funds.
 """
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from typing import Any
 
 
@@ -65,6 +65,7 @@ def calculate_main_position_risk(
     entry_slippage_rate: Any | None = None,
     exit_slippage_rate: Any | None = None,
     max_quantity: Any | None = None,
+    quantity_step: Any | None = None,
 ) -> dict[str, Any]:
     """Calculate a risk-capped estimate using fresh account constraints."""
     side = {"long": "buy", "short": "sell"}.get(str(direction).lower())
@@ -172,12 +173,25 @@ def calculate_main_position_risk(
     )
     if notional <= ZERO:
         raise MainTradingRiskError("main_delegation_limit_exhausted")
-    quantity = notional / entry
-    # Decimal division can round a mathematically exact risk-capped quantity
-    # slightly upward. Step down by one Decimal quantum if necessary so the
-    # final fee-inclusive stop loss can never exceed the configured budget.
+    step = (
+        _d(quantity_step, "invalid_exchange_amount_step", positive=True)
+        if quantity_step is not None else None
+    )
+
+    def floor_quantity(value: Decimal) -> Decimal:
+        if step is None:
+            return value
+        return (value / step).to_integral_value(rounding=ROUND_DOWN) * step
+
+    quantity = floor_quantity(notional / entry)
+    # Never round a risk-capped amount upward; when exchange precision is
+    # known, reduce by whole exchange increments rather than Decimal quanta.
     if quantity * loss_per_unit > risk_budget:
-        quantity = (risk_budget / loss_per_unit).next_minus()
+        quantity = (
+            floor_quantity(risk_budget / loss_per_unit)
+            if step is not None
+            else (risk_budget / loss_per_unit).next_minus()
+        )
     if quantity <= ZERO:
         raise MainTradingRiskError("main_risk_budget_exceeded")
     notional = quantity * entry
@@ -189,7 +203,11 @@ def calculate_main_position_risk(
     stop_exit_fee = quantity * stop_exit_fee_per_unit
     stop_loss_total = estimated_price_loss + entry_fee + stop_exit_fee
     if stop_loss_total > risk_budget:
-        quantity = quantity.next_minus()
+        quantity = (
+            floor_quantity(risk_budget / loss_per_unit)
+            if step is not None
+            else quantity.next_minus()
+        )
         if quantity <= ZERO:
             raise MainTradingRiskError("main_risk_budget_exceeded")
         notional = quantity * entry
@@ -247,6 +265,8 @@ def calculate_main_position_risk(
         "margin_required_usdt": format(margin_required, "f"),
         "quantity": format(quantity, "f"),
         "quantity_currency": base_currency,
+        "quantity_step": format(step, "f") if step is not None else None,
+        "exchange_quantity_precision_checked": step is not None,
         "free_margin_usdt": format(free_margin, "f"),
         "committed_margin_usdt": format(committed, "f"),
         "remaining_allocation_usdt": format(remaining_allocation, "f"),
