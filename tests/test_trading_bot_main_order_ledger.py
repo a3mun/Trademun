@@ -763,3 +763,35 @@ def test_oco_pair_result_rejects_unhashable_target_and_extra_response_order(db_s
     )
     assert recorded is True
     assert result.state == "reconciliation_required"
+
+
+def test_oco_pair_read_reconciliation_does_not_clear_another_unresolved_pair(db_session):
+    order = prepare_persisted_oco_plan(db_session)
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        response=oco_pair_response(6601, 6602),
+    )
+    record_main_order_oco_pair_result(
+        db_session, order_id=order.id, user_id=1, target="TP2",
+        response={"status": "ok", "orders": []},
+    )
+    snapshots = [
+        {
+            "id": 6601, "pairId": 6602, "type": "sell", "execution": "Limit",
+            "status": "Active", "amount": "0.5", "price": "102",
+        },
+        {
+            "id": 6602, "pairId": 6601, "type": "sell", "execution": "StopLimit",
+            "status": "Inactive", "amount": "0.5", "price": "97", "param1": "98",
+        },
+    ]
+
+    result, outcome = reconcile_main_order_oco_pair_snapshot(
+        db_session, order_id=order.id, user_id=1, target="TP1",
+        exchange_orders=snapshots,
+    )
+    db_session.commit()
+
+    assert outcome == "active"
+    assert result.state == "reconciliation_required"
+    assert result.last_error_code == "oco_other_pair_requires_reconciliation"
