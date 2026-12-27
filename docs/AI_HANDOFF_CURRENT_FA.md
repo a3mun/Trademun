@@ -2,23 +2,23 @@
 
 > برای تحویل کامل، تاریخچه تصمیم‌ها، نقشه فایل‌ها و چک‌لیست‌ها ابتدا `docs/AI_HANDOFF_MASTER_FA.md` را بخوانید. این سند فقط snapshot جاری است و باید از GitHub به‌روز شود.
 
-## وضعیت ثبت‌شده در 2026-12-26
+## وضعیت ثبت‌شده در 2026-12-27
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `7e8e165`
+- آخرین SHA کد دارای CI کامل سبز: `d23b15c28e4aca97c46afcbc8c80cceecec32088`.
+- HEAD مستنداتی PR پس از همگام‌سازی handoff: `d29b8b6d6aeece27f2914c0f14fac5b112039409`؛ تغییرات پس از SHA کد سبز فقط اسناد handoff هستند.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 باز (OPEN) و پیش‌نویس (DRAFT) با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
 - Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- نتایج دقیق GitHub Actions روی `7e8e165`:
-  - `Trading bot foundation validation #5934` (Run ID `52015507617`): **Success**
+- نتایج دقیق GitHub Actions روی `d23b15c28e4aca97c46afcbc8c80cceecec32088`:
+  - [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52037333573): **۶/۶ Job موفق**
+    - `full-backend-tests (ubuntu-latest)`: 1426 passed, 2 skipped
+    - `full-backend-tests (windows-latest)`: 1426 passed, 2 skipped
     - `signal-analytics-tests`: Success
-    - `full-backend-tests (ubuntu-latest)`: 1311 passed, 2 skipped
-    - `full-backend-tests (windows-latest)`: 1311 passed, 2 skipped
     - `shared-cache-postgres-integration`: Success
     - `frontend-build`: Success
     - `deployment-audit-script`: Success
-  - `Graphify project knowledge map #2257` (Run ID `52015507613`): **Success**
-  - وضعیت چک‌های PR #18: `7/7` passed
+  - [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52037333525): **Success**
 - CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
 ## محدودیت‌های مالک
@@ -191,3 +191,13 @@
 - تغییر تب، کش منبع قبلی را پاک نمی‌کند. در بازگشت به بازاری که تمام تایم‌فریم‌های استراتژی آن در ۹ ثانیه اخیر کش شده‌اند، درخواست فوری تکراری ارسال نمی‌شود؛ polling عادی بعدی طبق فاصله فعلی ادامه دارد.
 - WebSocket با تغییر تنظیمات اتصال مجدد نمی‌سازد؛ فقط پیام subscribe جدید روی اتصال فعلی می‌فرستد. حلقه تحلیل نیز همچنان فقط در داشبورد اصلی فعال است و درخواست‌های هم‌زمان را رد می‌کند.
 - هیچ تغییر بک‌اند، main، سرور یا Production انجام نشده است. اعتبارسنجی نهایی GitHub Actions برای HEAD جدید لازم است.
+
+## اتصال فقط‌خواندنی تطبیق OCO — 2026-12-27
+- مسیر جدید `POST /trading-bot/main/orders/{order_id}/reconcile-oco` در `api/routers/trading_bot.py` اضافه شد.
+- این مسیر فقط شش شناسه OCO ذخیره‌شده را با متد READ `get_order_by_id` و Position متناظر را با `get_position_status` می‌خواند؛ هیچ متد TRADE یا لغو سفارش فراخوانی نمی‌شود.
+- `get_order_by_id` اکنون `fromId=order_id-1` و `order=id` را بدون `page` هم‌زمان می‌فرستد؛ مستندات Nobitex استفاده هم‌زمان page/fromId را ممنوع کرده‌اند.
+- `verify_main_oco_position_snapshot` تطبیق Position ID، بازار، سمت، وضعیت Open، مجموع `liability` و `liabilityInOrder` را کنترل می‌کند. اختلاف یا داده ناقص، والد را در `reconciliation_required` نگه می‌دارد.
+- ثبت پاسخ اولیه هر سه جفت OCO به‌تنهایی دیگر `protection_active` نمی‌سازد؛ ابتدا snapshot خواندنی Position لازم است.
+- تست‌های جدید شامل موفقیت مسیر شش سفارش، اختلاف رزرو تعهد، شناسه‌های ناقص، اعتبارسنجی Position و انحصار page/fromId هستند.
+- PR #18 همچنان Open و Draft با base برابر `feature/trading-bot-nobitex-v1` است. هیچ Merge، Deploy، تغییر main/سرور یا درخواست واقعی Nobitex انجام نشده است.
+- وضعیت اجرای واقعی هنوز تأیید نشده؛ route جدید فقط با Mock/Contract در GitHub Actions آزموده شده است.
