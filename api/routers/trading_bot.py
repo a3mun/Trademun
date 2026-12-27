@@ -131,9 +131,8 @@ router = APIRouter(
 
 
 def _paper_auto_entry_worker_configured() -> bool:
-    """Mirror the Scheduler's deployment flag; this does not assert runtime health."""
-    raw = os.getenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
-    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+    """Mirror the Scheduler's .env-backed deployment flag, not runtime health."""
+    return bool(settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED)
 
 
 def _paper_worker_runtime_status(now: datetime) -> dict:
