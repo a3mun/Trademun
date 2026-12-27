@@ -385,6 +385,28 @@ def test_ambiguous_position_match_blocks_progress_until_reconciled(db_session):
     assert result.last_error_code == "position_match_ambiguous"
 
 
+def test_incomplete_snapshot_cannot_regress_associated_position(db_session):
+    order = submit_for_reconciliation(db_session)
+    associated = record_main_order_reconciliation(
+        db_session, order_id=order.id, user_id=1,
+        reconciliation={"state": "position_open_unprotected", "position_id": 9901},
+    )
+    assert associated.position_id == 9901
+
+    regressed = record_main_order_reconciliation(
+        db_session, order_id=order.id, user_id=1,
+        reconciliation={"state": "awaiting_fill"},
+    )
+    db_session.commit()
+
+    assert regressed.state == "reconciliation_required"
+    assert regressed.position_id == 9901
+    assert regressed.last_error_code == "position_snapshot_disagrees"
+    events = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).all()
+    assert events[-1].event_type == "position_snapshot_disagreement"
+    assert '"retained_position_id":9901' in events[-1].payload_json
+
+
 def test_position_id_conflict_is_audited_and_does_not_overwrite_association(db_session):
     order = submit_for_reconciliation(db_session)
     record_main_order_reconciliation(
