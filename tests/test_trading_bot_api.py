@@ -1800,10 +1800,69 @@ def test_main_order_reconcile_route_reads_exchange_and_persists_unique_position(
     assert fake.calls == [
         ("order", 77),
         ("active", "btc", "usdt"),
+        ("past", "btc", "usdt"),
     ]
     persisted = session.exec(select(TradingBotMainOrder).where(TradingBotMainOrder.id == order.id)).one()
     assert persisted.position_id == 501
     assert persisted.state == "position_open_unprotected"
+    session.close()
+    engine.dispose()
+
+
+def test_main_order_reconcile_route_keeps_open_partial_entry_unassociated(monkeypatch):
+    from api.models import TradingBotMainOrder
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    submitted_at = datetime.now(timezone.utc)
+    session.add(TradingBotMainOrder(
+        user_id=user.id,
+        idempotency_key="api-recon-key-0003",
+        client_reference="api-recon-ref-0003",
+        market_symbol="BTCUSDT",
+        timeframe="15m",
+        direction="long",
+        leverage="2.5",
+        state="submitted",
+        request_json="{}",
+        entry_order_id=79,
+        submitted_at=submitted_at,
+    ))
+    session.commit()
+    order = session.exec(select(TradingBotMainOrder).where(
+        TradingBotMainOrder.user_id == user.id,
+        TradingBotMainOrder.entry_order_id == 79,
+    )).one()
+    created_at = submitted_at.isoformat()
+
+    class FakeReadClient:
+        def get_order_by_id(self, order_id, *, src_currency, dst_currency):
+            return {
+                "id": order_id, "tradeType": "Margin", "type": "buy", "side": "open",
+                "status": "Active", "amount": "0.01", "matchedAmount": "0.004",
+                "leverage": "2.5", "created_at": created_at,
+            }
+        def list_positions(self, *, status, src_currency, dst_currency):
+            rows = [{
+                "id": 701, "srcCurrency": "btc", "dstCurrency": "usdt", "side": "buy",
+                "status": "Open", "leverage": "2.5", "createdAt": created_at,
+            }] if status == "active" else []
+            return {"status": "ok", "positions": rows, "hasNext": False}
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda session, user_id: FakeReadClient(),
+    )
+    response = client.post(f"/trading-bot/main/orders/{order.id}/reconcile")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["state"] == "entry_order_remainder_open"
+    assert payload["position_id"] is None
+    assert payload["last_error_code"] == "entry_order_remainder_open"
+    persisted = session.exec(select(TradingBotMainOrder).where(TradingBotMainOrder.id == order.id)).one()
+    assert persisted.position_id is None
+    assert persisted.state == "entry_order_remainder_open"
     session.close()
     engine.dispose()
 
@@ -1843,12 +1902,16 @@ def test_main_order_reconcile_route_records_ambiguous_position_without_guessing(
                 "leverage": "2.5", "created_at": created_at,
             }
         def list_positions(self, *, status, src_currency, dst_currency):
-            rows = [
-                {"id": 601, "srcCurrency": "btc", "dstCurrency": "usdt", "side": "buy",
-                 "status": "Open", "leverage": "2.5", "createdAt": created_at},
-                {"id": 602, "srcCurrency": "btc", "dstCurrency": "usdt", "side": "buy",
-                 "status": "Open", "leverage": "2.5", "createdAt": created_at},
-            ] if status == "active" else []
+            if status == "active":
+                rows = [{
+                    "id": 601, "srcCurrency": "btc", "dstCurrency": "usdt", "side": "buy",
+                    "status": "Open", "leverage": "2.5", "createdAt": created_at,
+                }]
+            else:
+                rows = [{
+                    "id": 602, "srcCurrency": "btc", "dstCurrency": "usdt", "side": "buy",
+                    "status": "Closed", "leverage": "2.5", "createdAt": created_at,
+                }]
             return {"status": "ok", "positions": rows, "hasNext": False}
 
     monkeypatch.setattr(

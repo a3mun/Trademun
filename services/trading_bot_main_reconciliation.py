@@ -112,6 +112,17 @@ def reconcile_margin_entry_position(
             "matched_amount": "0",
             "order_status": order_status,
         }
+    remaining_amount = order_amount - matched_amount
+    if order_status in {"new", "active"} and remaining_amount > 0:
+        # Do not associate/protect a partial position while the entry order can
+        # still add exposure. Reconcile again after the exchange order is terminal.
+        return {
+            "state": "entry_order_remainder_open",
+            "position_id": None,
+            "matched_amount": format(matched_amount, "f"),
+            "remaining_amount": format(remaining_amount, "f"),
+            "order_status": order_status,
+        }
 
     order_created_at = _timestamp(order.get("created_at"), "order_created_at_unavailable")
     if (

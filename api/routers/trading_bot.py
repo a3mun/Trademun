@@ -1229,7 +1229,7 @@ def reconcile_main_order_position(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     if order is None:
         raise HTTPException(status_code=404, detail="main_order_not_found")
-    if order.state not in {"submitted", "position_open_unprotected", "position_closed_pre_protection", "reconciliation_required"}:
+    if order.state not in {"submitted", "entry_order_remainder_open", "position_open_unprotected", "position_closed_pre_protection", "reconciliation_required"}:
         raise HTTPException(status_code=409, detail="main_order_not_reconcilable")
     if order.entry_order_id is None or order.submitted_at is None:
         raise HTTPException(status_code=409, detail="entry_order_id_unavailable")
@@ -1256,39 +1256,34 @@ def reconcile_main_order_position(
         active_positions = active_payload.get("positions") if isinstance(active_payload, dict) else None
         if not isinstance(active_positions, list):
             raise MainOrderReconciliationError("active_position_snapshot_unavailable")
+        past_payload = client.list_positions(
+            status="past", src_currency=base_currency, dst_currency="usdt"
+        )
+        past_positions = past_payload.get("positions") if isinstance(past_payload, dict) else None
+        if not isinstance(past_positions, list):
+            raise MainOrderReconciliationError("past_position_snapshot_unavailable")
+        known_ids = {
+            str(row.get("id"))
+            for row in active_positions
+            if isinstance(row, dict) and row.get("id") is not None
+        }
+        combined_positions = active_positions + [
+            row for row in past_positions
+            if isinstance(row, dict)
+            and (row.get("id") is None or str(row.get("id")) not in known_ids)
+        ]
 
+        # Uniqueness must be evaluated across active and past positions together;
+        # otherwise a matching closed position can be missed when one active
+        # candidate is found first.
         reconciliation = reconcile_margin_entry_position(
             exchange_order_id=entry_order_id,
             order=order_record,
-            positions=active_positions,
+            positions=combined_positions,
             market_symbol=market_symbol,
             direction=direction,
             submitted_at=submitted_at,
         )
-        if reconciliation.get("state") in {"position_not_found", "position_not_yet_visible"}:
-            past_payload = client.list_positions(
-                status="past", src_currency=base_currency, dst_currency="usdt"
-            )
-            past_positions = past_payload.get("positions") if isinstance(past_payload, dict) else None
-            if not isinstance(past_positions, list):
-                raise MainOrderReconciliationError("past_position_snapshot_unavailable")
-            known_ids = {
-                str(row.get("id"))
-                for row in active_positions
-                if isinstance(row, dict) and row.get("id") is not None
-            }
-            combined_positions = active_positions + [
-                row for row in past_positions
-                if isinstance(row, dict) and str(row.get("id")) not in known_ids
-            ]
-            reconciliation = reconcile_margin_entry_position(
-                exchange_order_id=entry_order_id,
-                order=order_record,
-                positions=combined_positions,
-                market_symbol=market_symbol,
-                direction=direction,
-                submitted_at=submitted_at,
-            )
 
         order = record_main_order_reconciliation(
             session,

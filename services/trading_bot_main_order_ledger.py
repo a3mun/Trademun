@@ -327,6 +327,7 @@ def record_main_order_reconciliation(
     state = str(reconciliation.get("state") or "")
     allowed_states = {
         "awaiting_fill",
+        "entry_order_remainder_open",
         "order_status_unresolved",
         "order_timestamp_mismatch",
         "position_not_found",
@@ -346,7 +347,7 @@ def record_main_order_reconciliation(
     ).first()
     if order is None:
         raise MainOrderLedgerError("main_order_not_found")
-    if order.state not in {SUBMITTED, "position_open_unprotected", "position_closed_pre_protection", "reconciliation_required"}:
+    if order.state not in {SUBMITTED, "entry_order_remainder_open", "position_open_unprotected", "position_closed_pre_protection", "reconciliation_required"}:
         raise MainOrderLedgerError("main_order_not_reconcilable")
     if order.entry_order_id is None or order.entry_order_id <= 0:
         raise MainOrderLedgerError("entry_order_id_unavailable")
@@ -372,6 +373,9 @@ def record_main_order_reconciliation(
     if state in {"position_open_unprotected", "position_closed_pre_protection"}:
         order.state = state
         order.last_error_code = None
+    elif state == "entry_order_remainder_open":
+        order.state = state
+        order.last_error_code = state
     elif state in {"position_match_ambiguous", "position_status_unresolved", "order_timestamp_mismatch"}:
         order.state = "reconciliation_required"
         order.last_error_code = state
@@ -382,7 +386,7 @@ def record_main_order_reconciliation(
     order.updated_at = current
     safe_payload = {
         key: reconciliation.get(key)
-        for key in ("state", "position_id", "matched_amount", "order_status", "position_status", "candidate_count")
+        for key in ("state", "position_id", "matched_amount", "remaining_amount", "order_status", "position_status", "candidate_count")
         if reconciliation.get(key) is not None
     }
     _append_event(

@@ -78,6 +78,17 @@ def test_zero_fill_does_not_associate_a_position():
     assert result["position_id"] is None
 
 
+def test_partial_fill_with_open_entry_remainder_is_not_associated_or_protected():
+    result = reconcile(
+        order=entry_order(status="Active", matchedAmount="0.004"),
+        positions=[position(delegatedAmount="0.004")],
+    )
+    assert result["state"] == "entry_order_remainder_open"
+    assert result["position_id"] is None
+    assert result["matched_amount"] == "0.004"
+    assert result["remaining_amount"] == "0.006"
+
+
 def test_duplicate_matching_positions_are_ambiguous_and_never_guessed():
     result = reconcile(positions=[position(), position(id=9902)])
     assert result["state"] == "position_match_ambiguous"
