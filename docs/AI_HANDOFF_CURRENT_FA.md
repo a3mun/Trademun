@@ -240,3 +240,11 @@
 - محاسبات Decimal، اهرم نیم‌پله‌ای، جداسازی notional/margin، fee/slippage و gate حداقل 0.5 USDT: پوشش کد/تست.
 - Worker config و guardهای Paper: کد و تست دارند؛ اجرای واقعی Scheduler/Worker در Production اثبات نشده است.
 - هیچ merge، deploy، restart سرور، تغییر env/DB یا سفارش واقعی انجام نشده است.
+
+
+## پیشرفت مرحله‌ای حساب اصلی — 2026-12-27
+
+- `POST /trading-bot/main/risk-preview` عمق خروج Stop Loss را هم بررسی می‌کند: Long با Bid/فروش و Short با Ask/خرید.
+- اندازه سفارش به ۲۰٪ عمق قابل مشاهده هر دو سمت محدود است؛ سقف لغزش خروج اعمال می‌شود و در صورت عمق ناقص، حجم کاهش یافته و هر دو سمت دوباره بررسی می‌شوند. نبود عمق خروج کافی باعث رد پیش‌نمایش می‌شود.
+- خروجی موفق شامل VWAP، مقدار پرشدنی، تعداد سطوح و قیمت محدود خروج است. `exit_depth_checked=true`؛ اما `final_risk_checked=false` و `ready_for_manual_review=false` باقی مانده‌اند.
+- تست‌های API برای Long، Short و عمق خروج ناکافی اضافه شده‌اند. تأیید نهایی CI روی HEAD جدید لازم است. سفارش واقعی، merge و deploy انجام نشده‌اند.
