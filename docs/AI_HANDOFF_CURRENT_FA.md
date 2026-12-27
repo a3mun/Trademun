@@ -6,20 +6,21 @@
 
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد/اسکریپت دارای CI کامل سبز: `692083c9145d9b79d4b2b6a99ff9f69244e3e70f`.
-- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52131199184): **۶/۶ Job موفق**.
-  - Backend Ubuntu: ۱۴۷۱ passed، ۳ skipped، ۱۴ warnings.
-  - Backend Windows: ۱۴۷۱ passed، ۳ skipped، ۱۴ warnings.
-  - Signal Analytics، Frontend Build، PostgreSQL worker integration و Deployment Audit (Bash syntax، ShellCheck و تست‌های guarded deploy): موفق.
-  - سه تست PostgreSQL در full backend suite به‌دلیل نبود URL اختصاصی skip شدند؛ Job مستقل PostgreSQL با سه تست integration موفق شد.
-- آخرین [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52131111172) روی SHA `69552c03dbc3a62e0130cecfcfde43a8a32ce48a` موفق است؛ commit بعدی فقط اسکریپت audit را تغییر داده است.
+- آخرین SHA کد/تست دارای CI کامل سبز: `e74ac2bd5202e898f39ca80dfac820fe96ac1f65`.
+- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52152297036): **۶/۶ Job موفق**.
+  - Backend Ubuntu: ۱۴۷۱ passed، ۵ skipped، ۱۴ warnings.
+  - Backend Windows: ۱۴۷۱ passed، ۵ skipped، ۱۴ warnings.
+  - Job مستقل PostgreSQL: پنج تست موفق؛ شامل stale interleaving/replay و دو سناریوی رقابت دو process مستقل.
+  - Signal Analytics، Frontend Build و Deployment Audit (Bash syntax، ShellCheck و تست‌های guarded deploy): موفق.
+  - پنج تست در full backend suite به‌دلیل نبود URL اختصاصی PostgreSQL یا شرایط اختیاری skip شدند؛ Job مستقل PostgreSQL با URL اختصاصی اجرا شد.
+- آخرین [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52152297028) موفق است.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 همچنان Open و Draft با base برابر `feature/trading-bot-nobitex-v1` است؛ mergeable=false گزارش شده و هیچ rebase/merge/retarget انجام نشده است.
-- Issue #17 باز می‌ماند: تست stale Quote پس از Candle close در دو Session مستقل PostgreSQL و replay بدون تکرار موفق است؛ تست رقابت چند process، crash/restart واقعی و اثبات Runtime هنوز بازند.
+- Issue #17 باز می‌ماند: تست stale Quote/Candle و replay، به‌علاوه رقابت دو process مستقل PostgreSQL برای duplicate-event و stale-write موفق‌اند؛ crash/restart واقعی و اثبات Runtime هنوز بازند.
 - تغییرات این مرحله:
   - گزارش مستقل چرخه Quote Exit در status file و پنل مدیر.
   - subscription چرخشی نمادها و تست reconnect نهایی.
-  - `populate_existing=True` برای refresh ردیف‌های قفل‌شده پیش از stale-write check؛ تست PostgreSQL مستقل برای Candle/Quote و replay.
+  - `populate_existing=True` برای refresh ردیف‌های قفل‌شده پیش از stale-write check؛ تست PostgreSQL برای Candle/Quote و replay، به‌علاوه دو process مستقل و connection مجزا برای duplicate-event و stale-write.
   - shutdown graceful برای Scheduler و Paper Worker: drain jobها، توقف WebSocket thread، dispose Engine و مسیر cleanup برای SIGTERM.
   - AutoEntry به‌صورت پیش‌فرض خاموش است و فقط با opt-in صریح زمان‌بندی می‌شود.
 - CI سبز، اجرای Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند. هیچ Worker/API/Scheduler واقعی اجرا یا restart نشده و هیچ سفارش واقعی ارسال نشده است.

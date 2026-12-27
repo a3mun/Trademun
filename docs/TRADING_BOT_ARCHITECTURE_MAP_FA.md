@@ -10,7 +10,7 @@
 - PR #18 باز و Draft با base فعلی `feature/trading-bot-nobitex-v1`؛ هیچ merge، retarget یا deploy مجاز نیست.
 - Issue #17 پیگیری Stop Loss است؛ Runtime هنوز اثبات نشده است.
 - فقط GitHub/GitHub Actions مجاز است. هیچ تست، ابزار، Graphify یا دیتابیس محلی اجرا/ساخته نشود.
-- آخرین CI کامل سبز برای کد/اسکریپت SHA `692083c9145d9b79d4b2b6a99ff9f69244e3e70f` است: Run `52131199184` با ۶/۶ Job؛ Graphify آخرین نقشه مرتبط Run `52131111172` روی SHA `69552c03dbc3a62e0130cecfcfde43a8a32ce48a` موفق است. CI سبز اثبات Runtime نیست.
+- آخرین CI کامل سبز برای کد/تست SHA `e74ac2bd5202e898f39ca80dfac820fe96ac1f65` است: Run `52152297036` با ۶/۶ Job؛ Backend Ubuntu و Windows هرکدام ۱۴۷۱ passed، ۵ skipped و ۱۴ warnings. Job مستقل PostgreSQL پنج تست موفق شامل رقابت چندپردازه‌ای را اجرا کرد؛ Graphify Run `52152297028` موفق است. CI سبز اثبات Runtime نیست.
 - این سند برای نقشه فایل و معماری است؛ اولویت کار و وضعیت تکمیل در Master Handoff نگهداری می‌شود.
 
 
@@ -19,7 +19,7 @@
 - `core/nobitex_ws.py` اکنون برای thread مستقل WebSocket مسیر start/stop کنترل‌شده دارد؛ task حلقه asyncio قابل cancel است و thread در shutdown join می‌شود.
 - `api/scheduler_worker.py` و `api/paper_worker.py` هنگام خروج jobهای Scheduler را drain می‌کنند، thread اختصاصی Nobitex WS را متوقف و Engine را dispose می‌کنند؛ SIGTERM نیز به مسیر cleanup می‌رود.
 - `services/trading_bot_paper_persistence.py` و `services/trading_bot_paper_close.py` ردیف‌های قفل‌شده را با `populate_existing=True` refresh می‌کنند تا identity map قدیمی، stale-write check را دور نزند.
-- تست PostgreSQL در `tests/test_trading_bot_paper_worker_postgres.py` interleaving بین Candle close و Quote قدیمی را با دو Session مستقل و replay از Session تازه پوشش می‌دهد.
+- تست PostgreSQL در `tests/test_trading_bot_paper_worker_postgres.py` interleaving بین Candle close و Quote قدیمی را با دو Session مستقل و replay از Session تازه پوشش می‌دهد؛ دو process مستقل نیز با connectionهای مجزا رقابت هم‌زمان را برای event تکراری (فقط یک ثبت) و eventهای متفاوت با snapshot قدیمی (رد stale-write) می‌آزمایند. Crash/restart ناگهانی process هنوز تست نشده است.
 
 ## مسیر خواندن پیشنهادی برای عامل جدید
 

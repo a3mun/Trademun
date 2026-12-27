@@ -5,12 +5,12 @@
 
 ## 1. وضعیت جاری
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد/اسکریپت دارای CI کامل سبز: `692083c9145d9b79d4b2b6a99ff9f69244e3e70f`. [Run 52131199184](https://github.com/a3mun/Trademun/actions/runs/52131199184) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هر دو ۱۴۷۱ passed، ۳ skipped و ۱۴ warnings داشتند. Frontend build، Signal Analytics، PostgreSQL integration و Deployment Audit شامل Bash syntax، ShellCheck و تست‌های ایزوله guarded deploy موفق شدند. آخرین Graphify روی مستندات و کد bot در SHA `69552c03dbc3a62e0130cecfcfde43a8a32ce48a` با [Run 52131111172](https://github.com/a3mun/Trademun/actions/runs/52131111172) موفق شد؛ commit بعدی فقط `scripts/deploy_audit.sh` را تغییر داده است.
-- مرجع آخرین CI سبز، Run `52131199184` روی SHA بالا است؛ Graphify آخرین نقشه مرتبط Run `52131111172` است. تست PostgreSQL اختصاصی stale-quote/candle race و replay و تست‌های ShellCheck/guarded deploy نیز موفق‌اند.
+- آخرین SHA کد/تست دارای CI کامل سبز: `e74ac2bd5202e898f39ca80dfac820fe96ac1f65`. [Run 52152297036](https://github.com/a3mun/Trademun/actions/runs/52152297036) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هرکدام ۱۴۷۱ passed، ۵ skipped و ۱۴ warnings. Job مستقل PostgreSQL پنج تست را در ۳٫۲۳ ثانیه اجرا کرد؛ شامل دو سناریوی رقابت دو process مستقل (duplicate-event و stale-write). Frontend، Signal Analytics و Deployment Audit نیز موفق‌اند.
+- مرجع آخرین CI سبز، Run `52152297036` روی SHA بالا است؛ Graphify آخرین نقشه مرتبط [Run 52152297028](https://github.com/a3mun/Trademun/actions/runs/52152297028) نیز موفق است. CI سبز اثبات Runtime نیست.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
 - SHA زنده شاخه و آخرین HEAD مستندات را پیش از هر اقدام از GitHub fetch کنید؛ آخرین SHA کد دارای CI سبز در خط بالا ثبت شده است.
 - PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. head را از GitHub بخوانید؛ هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
-- Issue #17: پیگیری Stop Loss؛ باز و چک‌لیست Runtime ناتمام.
+- Issue #17: باز؛ رقابت چندپردازه‌ای PostgreSQL با CI سبز پوشش داده شد، اما crash/restart واقعی و اثبات Runtime هنوز بازند.
 - در این مرحله مسیر `POST /trading-bot/main/orders/{order_id}/reconcile-oco` فقط‌خواندنی اضافه شده است: شش سفارش OCO با شناسه‌های ذخیره‌شده از `GET /market/orders/list` و Position با `GET /positions/{id}/status` خوانده می‌شوند. وضعیت `protection_active` فقط پس از تطبیق هر سه جفت و تأیید دقیق `liability` و `liabilityInOrder` از Position ثبت می‌شود.
 - کلاینت سفارش برای جست‌وجوی شناسه از `fromId=order_id-1` و `order=id` استفاده می‌کند؛ مطابق قرارداد رسمی `page` هم‌زمان با `fromId` ارسال نمی‌شود. تست این قرارداد افزوده شده است.
 - هیچ route ارسال سفارش اصلی به کلاینت TRADE متصل نشده؛ routeهای موجود فقط آماده‌سازی/مرور و تطبیق READ-only هستند. `execution_authorized=false` و `live_orders_enabled=false` حفظ شده‌اند.
