@@ -347,8 +347,8 @@ def test_paper_catchup_returns_bounded_oldest_first_batch(monkeypatch):
 
 
 
-
 def test_ohlcv_validation_logs_duplicate_ohlc_and_volume_filters_separately(caplog):
+    caplog.set_level("INFO")
     index = pd.to_datetime(
         [
             "2026-12-12T00:00:00Z",
