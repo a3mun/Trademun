@@ -4,6 +4,8 @@ from __future__ import annotations
 import logging
 import json
 import os
+import hashlib
+import secrets
 from io import BytesIO
 
 import requests
@@ -46,7 +48,8 @@ from services.trading_bot_main_reconciliation import (
 )
 from services.trading_bot_main_order_ledger import (
     MainOrderLedgerError,
-    create_review_draft_main_order,
+    confirm_main_order_review,
+    create_pending_main_order,
     get_user_main_order,
     record_main_order_reconciliation,
     reconcile_main_order_oco_pair_snapshot,
@@ -175,6 +178,12 @@ class MainRiskPreviewRequest(BaseModel):
     timeframe: str = Field(min_length=1, max_length=32)
     direction: Literal["long", "short"]
     leverage: Decimal = Field(ge=Decimal("1"), le=Decimal("10"), multiple_of=Decimal("0.5"))
+
+
+class MainOrderConfirmationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmation_token: SecretStr = Field(min_length=32, max_length=256)
 
 
 class NobitexConnectionRequest(BaseModel):
@@ -1338,16 +1347,23 @@ def prepare_main_order_review(
         },
     }
     try:
-        order, created = create_review_draft_main_order(
+        confirmation_token = secrets.token_urlsafe(48)
+        confirmation_expires_at = datetime.now(timezone.utc) + timedelta(minutes=3)
+        stable_reference = "tm-" + hashlib.sha256(
+            f"{user.id}:{idempotency_key}".encode("utf-8")
+        ).hexdigest()[:32]
+        order, created = create_pending_main_order(
             session,
             user_id=user.id,
             idempotency_key=idempotency_key,
-            client_reference=f"review-{uuid4().hex}",
+            client_reference=stable_reference,
             market_symbol=body.market_symbol,
             timeframe=body.timeframe,
             direction=body.direction,
             leverage=str(body.leverage),
-            review_payload=review_payload,
+            request_payload=review_payload,
+            confirmation_token=confirmation_token,
+            expires_at=confirmation_expires_at,
         )
         session.commit()
     except MainOrderLedgerError as exc:
@@ -1365,9 +1381,11 @@ def prepare_main_order_review(
         "state": order.state,
         "created": created,
         "review": review_payload,
+        "confirmation_token": confirmation_token if created else None,
+        "confirmation_expires_at": order.confirmation_expires_at.isoformat() if order.confirmation_expires_at else None,
         "execution_authorized": False,
         "live_order_submitted": False,
-        "confirmation_available": False,
+        "confirmation_available": created,
     }
 
 
@@ -1417,7 +1435,110 @@ def get_main_order_review(
         ],
         "execution_authorized": False,
         "live_order_submitted": False,
-        "confirmation_available": False,
+        "confirmation_available": bool(
+            order.state == "pending"
+            and order.confirmation_hash
+            and order.confirmation_expires_at
+            and order.confirmation_expires_at > datetime.now(timezone.utc)
+        ),
+    }
+
+
+
+@router.post("/main/orders/{order_id}/confirm")
+def confirm_main_order_review(
+    order_id: int,
+    body: MainOrderConfirmationRequest,
+    request: Request,
+    user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
+):
+    """Record the user's one-time confirmation after a fresh risk recheck; never sends an order."""
+    rate_limit_for(request, "trading_bot_main_order_confirm_ip", limit=3, window_sec=3600)
+    rate_limit(f"trading_bot_main_order_confirm_user:{user.id}", limit=1, window_sec=60)
+    try:
+        order = get_user_main_order(session, order_id=order_id, user_id=user.id)
+    except MainOrderLedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    if order is None:
+        raise HTTPException(status_code=404, detail="main_order_not_found")
+    if order.state != "pending":
+        raise HTTPException(status_code=409, detail="main_order_not_confirmable")
+    try:
+        saved_review = json.loads(order.request_json or "{}")
+        if not isinstance(saved_review, dict):
+            raise ValueError("invalid_review")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=409, detail="main_order_review_unavailable") from None
+
+    preview_body = MainRiskPreviewRequest(
+        market_symbol=order.market_symbol,
+        timeframe=order.timeframe,
+        direction=order.direction,
+        leverage=Decimal(order.leverage),
+    )
+    request.state._main_order_prepare_internal = True
+    try:
+        fresh_preview = preview_main_account_risk(preview_body, request, user, session)
+    finally:
+        try:
+            del request.state._main_order_prepare_internal
+        except AttributeError:
+            pass
+    fresh_candidate = fresh_preview.get("candidate") if isinstance(fresh_preview, dict) else None
+    fresh_risk = fresh_preview.get("risk_preview") if isinstance(fresh_preview, dict) else None
+    saved_candidate = saved_review.get("candidate")
+    saved_risk = saved_review.get("risk_preview")
+    if (
+        not isinstance(fresh_candidate, dict)
+        or not isinstance(fresh_risk, dict)
+        or not isinstance(saved_candidate, dict)
+        or not isinstance(saved_risk, dict)
+        or fresh_risk.get("final_risk_checked") is not True
+        or fresh_risk.get("ready_for_manual_review") is not True
+    ):
+        raise HTTPException(status_code=409, detail="main_final_risk_review_not_ready")
+
+    candidate_keys = (
+        "price", "stop_loss", "take_profit", "take_profit_levels",
+        "timeframe", "direction", "strategy", "risk_profile",
+    )
+    risk_keys = (
+        "quantity", "notional_usdt", "margin_required_usdt",
+        "estimated_stop_loss_usdt", "risk_budget_usdt",
+        "rounded_entry_price_reference", "rounded_stop_loss_reference",
+        "exchange_amount_step", "exchange_price_step",
+        "entry_average_fill_price", "exit_average_fill_price",
+        "take_profit_estimates", "final_risk_checks",
+    )
+    if any(saved_candidate.get(key) != fresh_candidate.get(key) for key in candidate_keys):
+        raise HTTPException(status_code=409, detail="main_review_candidate_changed")
+    if any(saved_risk.get(key) != fresh_risk.get(key) for key in risk_keys):
+        raise HTTPException(status_code=409, detail="main_review_risk_changed")
+
+    try:
+        confirmed = confirm_main_order_review(
+            session,
+            order_id=order.id,
+            user_id=user.id,
+            confirmation_token=body.confirmation_token.get_secret_value(),
+        )
+        session.commit()
+    except MainOrderLedgerError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except Exception:
+        session.rollback()
+        logger.error("[TradingBot] Main order confirmation persistence failed (user_id=%s)", user.id)
+        raise HTTPException(status_code=500, detail="main_order_confirmation_failed") from None
+
+    return {
+        "ok": True,
+        "order_id": confirmed.id,
+        "state": confirmed.state,
+        "confirmation_recorded": True,
+        "execution_authorized": False,
+        "live_order_submitted": False,
     }
 
 
