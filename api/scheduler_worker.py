@@ -409,6 +409,10 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
         "skip_no_new_closed_candles", "duplicates", "expired_positions",
         "positions_closed", "take_profit_fills", "blocked_cost_profile",
         "daily_baseline_errors", "errors", "ambiguous_intrabar",
+        "fills", "closed_positions", "partial_stops", "partial_take_profits",
+        "stale_quotes", "stale_trades", "ambiguous", "blocked_depth",
+        "stop_latches", "active_symbols", "subscribed_symbols",
+        "symbol_universe_overflow",
     )
     safe_stats = {}
     for key in allowed_keys:
@@ -565,10 +569,15 @@ def run_paper_quote_exit_management():
     from services.trading_bot_paper_worker import process_nobitex_quote_exits
 
     started_at = time.monotonic()
+    stats = None
     try:
         _ensure_nobitex_ws_thread()
         with Session(engine) as db:
             stats = process_nobitex_quote_exits(db, max_sessions=20, max_positions_per_session=10)
+        cycle_status = "error" if int(stats.get("errors") or 0) > 0 else "success"
+        write_worker_cycle_stats(
+            "trading_bot_paper_quote_exit_manager", stats, status=cycle_status,
+        )
         elapsed_ms = (time.monotonic() - started_at) * 1000
         if _should_log_paper_quote_worker_cycle(stats):
             level = logging.WARNING if int(stats.get("errors") or 0) else logging.INFO
@@ -580,6 +589,18 @@ def run_paper_quote_exit_management():
         if int(stats.get("errors") or 0) > 0:
             raise RuntimeError("paper_quote_exit_cycle_reported_errors")
     except Exception as exc:
+        if stats is None:
+            try:
+                write_worker_cycle_stats(
+                    "trading_bot_paper_quote_exit_manager",
+                    {"errors": 1},
+                    status="error",
+                )
+            except Exception as status_exc:
+                logger.warning(
+                    "[PaperQuoteWorker] could not persist failure status: %s",
+                    type(status_exc).__name__,
+                )
         if _should_log_paper_quote_worker_cycle({"errors": 1}):
             logger.error(
                 "[PaperQuoteWorker] cycle failed: %s",
