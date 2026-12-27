@@ -351,10 +351,10 @@ def test_postgres_quote_update_rejects_stale_candle_race_and_replay():
                     TradingBotPaperEvent,
                     TradingBotPaperPosition,
                     TradingBotPaperSession,
-                    User,
                 ):
                     cleanup_db.exec(
                         delete(model).where(model.user_id == user_id)
                     )
+                cleanup_db.exec(delete(User).where(User.id == user_id))
                 cleanup_db.commit()
         engine.dispose()
