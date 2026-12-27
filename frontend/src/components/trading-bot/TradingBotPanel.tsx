@@ -3098,6 +3098,9 @@ export function TradingBotPanel() {
         /* Demo and main settings share the same outer card geometry and surface tokens. */
         [data-bot-section="main-settings"], [data-bot-section="paper-engine"], [data-bot-section="advanced-settings"], [data-bot-section="preferences"] { border-radius:1rem!important; border-color:rgba(255,255,255,.08)!important; background-color:#101d2a!important; min-width:0; }
         [data-bot-section="main-settings"] .rounded-xl.border, [data-bot-section="paper-engine"] .rounded-xl.border, [data-bot-section="advanced-settings"] .rounded-xl.border, [data-bot-section="preferences"] .rounded-xl.border, [data-bot-section="costs"].rounded-xl.border { min-width:0; border-radius:.75rem; }
+        [data-bot-section="main-settings"] > .grid > .rounded-xl.border,
+        [data-bot-section="advanced-settings"] [data-bot-section="risk"] .grid > .space-y-3 > .rounded-xl.border,
+        [data-bot-section="costs"].rounded-xl.border { min-height:100%; padding:.75rem!important; border-radius:.75rem!important; }
       `}</style>
 
       {activeBotView === "guide" && (
