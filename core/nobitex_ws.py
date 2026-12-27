@@ -49,6 +49,7 @@ _nobitex_prices: dict[str, float] = {}
 _nobitex_price_observed_at: dict[str, datetime] = {}
 _nobitex_price_timestamp_sources: dict[str, str] = {}
 _nobitex_book_observed_at: dict[str, datetime] = {}
+_nobitex_book_received_at: dict[str, datetime] = {}
 _nobitex_book_timestamp_sources: dict[str, str] = {}
 _nobitex_market_stats: dict[str, dict] = {}
 _nobitex_best_quotes: dict[str, dict] = {}
@@ -235,6 +236,7 @@ def _process_publication(channel: str, data: dict, *, transport_source: str = "w
                     if observed_at == previous_book_at and previous_transport == "websocket" and transport_source == "rest_snapshot":
                         return
                 _nobitex_book_observed_at[ticker_std] = observed_at
+                _nobitex_book_received_at[ticker_std] = received_at
                 _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
                 _nobitex_book_transport_sources[ticker_std] = transport_source
 
@@ -678,11 +680,21 @@ def get_nobitex_execution_snapshot_diagnostic(ticker: str, *, max_book_age_secon
         return {"reason": "book_timestamp_invalid", "snapshot": snap}
     if book_at.tzinfo is None or book_at.utcoffset() is None:
         return {"reason": "book_timestamp_timezone_missing", "snapshot": snap}
-    age = (current.astimezone(timezone.utc) - book_at.astimezone(timezone.utc)).total_seconds()
+    current_utc = current.astimezone(timezone.utc)
+    age = (current_utc - book_at.astimezone(timezone.utc)).total_seconds()
+    received_age = None
+    raw_received_at = snap.get("book_received_at")
+    if raw_received_at:
+        try:
+            received_at = datetime.fromisoformat(str(raw_received_at).replace("Z", "+00:00"))
+            if received_at.tzinfo is not None and received_at.utcoffset() is not None:
+                received_age = (current_utc - received_at.astimezone(timezone.utc)).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            received_age = None
     if age < 0:
-        return {"reason": "book_timestamp_in_future", "book_age_seconds": age, "snapshot": snap}
+        return {"reason": "book_timestamp_in_future", "book_age_seconds": age, "book_received_age_seconds": received_age, "snapshot": snap}
     if age > max_book_age_seconds:
-        return {"reason": "book_stale", "book_age_seconds": age, "snapshot": snap}
+        return {"reason": "book_stale", "book_age_seconds": age, "book_received_age_seconds": received_age, "snapshot": snap}
     bids, asks = snap.get("bids"), snap.get("asks")
     if not isinstance(bids, list) or not isinstance(asks, list) or not bids or not asks:
         return {"reason": "book_depth_missing", "book_age_seconds": age, "snapshot": snap}
@@ -692,7 +704,7 @@ def get_nobitex_execution_snapshot_diagnostic(ticker: str, *, max_book_age_secon
             return {"reason": "book_crossed_or_invalid", "book_age_seconds": age, "snapshot": snap}
     except (TypeError, ValueError, OverflowError):
         return {"reason": "best_bid_ask_invalid", "book_age_seconds": age, "snapshot": snap}
-    return {"reason": None, "book_age_seconds": age, "snapshot": snap}
+    return {"reason": None, "book_age_seconds": age, "book_received_age_seconds": received_age, "snapshot": snap}
 
 
 def start_nobitex_ws():
@@ -799,6 +811,7 @@ def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
         price = _nobitex_prices.get(key)
         price_observed_at = _nobitex_price_observed_at.get(key)
         book_observed_at = _nobitex_book_observed_at.get(key)
+        book_received_at = _nobitex_book_received_at.get(key)
         observed_at = book_observed_at or price_observed_at
         if observed_at is None:
             return None
@@ -823,6 +836,7 @@ def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
         "price_observed_at": price_observed_at.isoformat() if price_observed_at is not None else None,
         "price_timestamp_source": price_timestamp_source,
         "book_observed_at": book_observed_at.isoformat() if book_observed_at is not None else None,
+        "book_received_at": book_received_at.isoformat() if book_received_at is not None else None,
         "book_timestamp_source": book_timestamp_source,
         "book_transport_source": _nobitex_book_transport_sources.get(key),
         "best_bid": best_bid,
