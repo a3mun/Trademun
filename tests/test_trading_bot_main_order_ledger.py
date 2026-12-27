@@ -40,7 +40,7 @@ def db_session():
 
 
 def prepare(session, *, user_id=1, key="idem-key-00000001", ref="main-ref-00000001", now=None):
-    current = now or datetime(2026, 12, 27, tzinfo=timezone.utc)
+    current = now or datetime.now(timezone.utc)
     return create_pending_main_order(
         session,
         user_id=user_id,
