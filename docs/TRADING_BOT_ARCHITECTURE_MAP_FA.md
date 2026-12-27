@@ -10,7 +10,7 @@
 - PR #18 باز و Draft با base فعلی `feature/trading-bot-nobitex-v1`؛ هیچ merge، retarget یا deploy مجاز نیست.
 - Issue #17 پیگیری Stop Loss است؛ Runtime هنوز اثبات نشده است.
 - فقط GitHub/GitHub Actions مجاز است. هیچ تست، ابزار، Graphify یا دیتابیس محلی اجرا/ساخته نشود.
-- آخرین CI کامل سبز برای کد SHA `61ed6ac00f9725716918d908cefd74130fffc8f6` است: Run `52129955497` با ۶/۶ Job و Graphify Run `52129955478` موفق. CI سبز اثبات Runtime نیست.
+- آخرین CI کامل سبز برای کد/اسکریپت SHA `692083c9145d9b79d4b2b6a99ff9f69244e3e70f` است: Run `52131199184` با ۶/۶ Job؛ Graphify آخرین نقشه مرتبط Run `52131111172` روی SHA `69552c03dbc3a62e0130cecfcfde43a8a32ce48a` موفق است. CI سبز اثبات Runtime نیست.
 - این سند برای نقشه فایل و معماری است؛ اولویت کار و وضعیت تکمیل در Master Handoff نگهداری می‌شود.
 
 
