@@ -6,7 +6,7 @@
 
 ## وضعیت فنی افزوده‌شده — 2026-12-27
 - روی شاخه مجاز، گزارش چرخه Quote Exit، چرخش subscription نمادها، stale-write guard و shutdown graceful برای Scheduler/Worker توسعه و تست شده‌اند.
-- CI کامل سبز برای SHA کد `61ed6ac00f9725716918d908cefd74130fffc8f6` ثبت شده است؛ جزئیات دقیق در `docs/AI_HANDOFF_MASTER_FA.md`.
+- CI کامل سبز برای SHA کد/اسکریپت `692083c9145d9b79d4b2b6a99ff9f69244e3e70f` ثبت شده است؛ جزئیات دقیق در `docs/AI_HANDOFF_MASTER_FA.md`.
 - PostgreSQL integration تست stale Quote پس از Candle close و replay بدون duplicate را پوشش می‌دهد. رقابت چند process هم‌زمان، crash/restart واقعی، runtime و reconciliation هزینه واقعی هنوز بازند.
 - این به‌روزرسانی هیچ مجوزی برای اجرای Worker، Production، سفارش واقعی، merge یا deploy ایجاد نمی‌کند.
 
