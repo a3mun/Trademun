@@ -1358,10 +1358,15 @@ def reconcile_main_order_oco(
     if not isinstance(pairs, list) or len(pairs) != 3:
         raise HTTPException(status_code=409, detail="invalid_persisted_oco_plan")
 
-    pair_by_target = {
-        item.get("target"): item for item in pairs if isinstance(item, dict)
-    }
-    if set(pair_by_target) != set(targets) or len(pair_by_target) != 3:
+    pair_by_target: dict[str, dict[str, Any]] = {}
+    for item in pairs:
+        if not isinstance(item, dict):
+            raise HTTPException(status_code=409, detail="invalid_persisted_oco_plan")
+        target_value = item.get("target")
+        if not isinstance(target_value, str) or target_value not in targets or target_value in pair_by_target:
+            raise HTTPException(status_code=409, detail="invalid_persisted_oco_plan")
+        pair_by_target[target_value] = item
+    if set(pair_by_target) != set(targets):
         raise HTTPException(status_code=409, detail="invalid_persisted_oco_plan")
 
     order_ids_by_target: dict[str, list[int]] = {}
