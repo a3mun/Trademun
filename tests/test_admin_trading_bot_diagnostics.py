@@ -191,3 +191,38 @@ def test_admin_diagnostics_are_aggregated_bounded_and_secret_redacted(monkeypatc
 
     db.close()
     engine.dispose()
+
+def test_admin_worker_diagnostics_include_last_position_scan_counters(monkeypatch, tmp_path):
+    status_dir = tmp_path / "data"
+    status_dir.mkdir()
+    now = datetime.now(timezone.utc)
+    (status_dir / "scheduler_status.json").write_text(json.dumps({
+        "heartbeat_at": now.isoformat(),
+        "jobs": [{"id": "trading_bot_paper_position_manager", "next_run_time": None}],
+        "worker_jobs": {
+            "trading_bot_paper_position_manager": {
+                "enabled": True,
+                "interval_seconds": 60,
+                "last_completed_at": now.isoformat(),
+                "last_status": "success",
+                "last_cycle_at": now.isoformat(),
+                "last_cycle_status": "success",
+                "last_cycle_stats": {
+                    "sessions_seen": 2,
+                    "positions_seen": 5,
+                    "processed": 3,
+                    "skip_no_new_closed_candles": 2,
+                    "positions_closed": 1,
+                    "errors": 0,
+                },
+            }
+        },
+    }), encoding="utf-8")
+    monkeypatch.setattr(admin_router, "BASE_DIR", tmp_path)
+
+    result = admin_router._paper_worker_runtime_status(now)
+    worker = result["workers"]["trading_bot_paper_position_manager"]
+    assert worker["last_cycle_status"] == "success"
+    assert worker["last_cycle_stats"]["positions_seen"] == 5
+    assert worker["last_cycle_stats"]["processed"] == 3
+    assert worker["last_cycle_stats"]["positions_closed"] == 1
