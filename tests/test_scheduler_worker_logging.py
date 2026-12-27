@@ -1,3 +1,5 @@
+import pytest
+
 from api import scheduler_worker
 
 
