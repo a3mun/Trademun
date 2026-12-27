@@ -104,6 +104,7 @@ def test_closed_position_is_reported_as_closed_before_protection():
         (entry_order(tradeType="Spot"), "order_is_not_margin"),
         (entry_order(type="sell"), "exchange_order_side_mismatch"),
         (entry_order(side="close"), "exchange_order_is_not_entry"),
+        (entry_order(side=None), "exchange_order_is_not_entry"),
         (entry_order(matchedAmount="0.02"), "matched_amount_exceeds_order_amount"),
         (entry_order(created_at="not-a-date"), "order_created_at_unavailable"),
     ],
@@ -123,3 +124,10 @@ def test_naive_submitted_timestamp_is_rejected():
             direction="long",
             submitted_at=datetime(2026, 12, 27, 10, 0),
         )
+
+
+
+def test_documented_new_order_status_with_zero_fill_waits_for_fill():
+    result = reconcile(order=entry_order(status="New", matchedAmount="0"))
+    assert result["state"] == "awaiting_fill"
+    assert result["order_status"] == "new"
