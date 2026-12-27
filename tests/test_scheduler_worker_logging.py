@@ -176,3 +176,14 @@ def test_quote_exit_worker_cycle_stats_are_persisted_without_sensitive_data(tmp_
     assert stats["stale_quotes"] == 3
     assert stats["subscribed_symbols"] == 12
     assert "api_key" not in json.dumps(payload)
+
+
+def test_paper_auto_entry_worker_requires_explicit_environment_opt_in(monkeypatch):
+    monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
+    assert scheduler_worker._paper_auto_entry_worker_enabled() is False
+
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
+    assert scheduler_worker._paper_auto_entry_worker_enabled() is False
+
+    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
+    assert scheduler_worker._paper_auto_entry_worker_enabled() is True
