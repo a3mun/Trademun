@@ -591,7 +591,10 @@ def start_nobitex_ws_background_thread():
             if _background_ws_stop_requested.is_set():
                 task.cancel()
             try:
-                loop.run_until_complete(task)
+                try:
+                    loop.run_until_complete(task)
+                except asyncio.CancelledError:
+                    pass
             finally:
                 pending = asyncio.all_tasks(loop)
                 for pending_task in pending:
