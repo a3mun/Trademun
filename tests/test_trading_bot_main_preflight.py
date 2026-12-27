@@ -23,14 +23,16 @@ def inputs(**overrides):
             "max_leverage": 3,
             "allocation_usdt": "100",
             "max_margin_per_trade_usdt": "40",
+            "max_daily_loss_pct": "3",
             "max_concurrent_positions": 2,
         },
         "margin_wallet_payload": {
             "status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "80"}],
         },
         "positions_payload": {
-            "status": "ok", "positions": [{"collateral": "25"}],
+            "status": "ok", "positions": [{"collateral": "25", "status": "Open"}],
         },
+        "past_positions_payload": {"status": "ok", "positions": [], "hasNext": False},
         "delegation_payload": {
             "status": "ok", "limits": {"buy": [{"leverage": "2", "limit": "150"}], "sell": []},
         },
@@ -68,7 +70,7 @@ def test_main_preflight_blocks_open_orders_without_claiming_ready():
 
 def test_main_preflight_blocks_when_position_limit_is_reached():
     values = inputs(
-        positions_payload={"status": "ok", "positions": [{"collateral": "20"}, {"collateral": "10"}], "hasNext": False},
+        positions_payload={"status": "ok", "positions": [{"collateral": "20", "status": "Open"}, {"collateral": "10", "status": "Open"}], "hasNext": False},
     )
 
     result = build_main_account_preflight(**values)
@@ -78,7 +80,7 @@ def test_main_preflight_blocks_when_position_limit_is_reached():
 
 
 def test_main_preflight_fails_closed_when_position_collateral_is_unknown():
-    values = inputs(positions_payload={"status": "ok", "positions": [{"id": 7}], "hasNext": False})
+    values = inputs(positions_payload={"status": "ok", "positions": [{"id": 7, "status": "Open"}], "hasNext": False})
 
     with pytest.raises(MainAccountPreflightError, match="main_position_collateral_unknown"):
         build_main_account_preflight(**values)
@@ -131,7 +133,7 @@ def test_main_preflight_rejects_unknown_market_active_state():
 
 def test_main_preflight_rejects_incomplete_positions_snapshot():
     values = inputs(positions_payload={
-        "status": "ok", "positions": [{"collateral": "25"}], "hasNext": True,
+        "status": "ok", "positions": [{"collateral": "25", "status": "Open"}], "hasNext": True,
     })
     with pytest.raises(MainAccountPreflightError, match="main_positions_incomplete"):
         build_main_account_preflight(**values)
@@ -164,3 +166,54 @@ def test_main_preflight_accepts_half_step_and_matches_exact_delegation_row(lever
 def test_main_preflight_rejects_quarter_step_leverage():
     with pytest.raises(MainAccountPreflightError, match="leverage_half_step_required"):
         build_main_account_preflight(**inputs(leverage="2.25"))
+
+
+def test_main_preflight_blocks_when_daily_realized_loss_limit_is_reached():
+    values = inputs(
+        past_positions_payload={
+            "status": "ok",
+            "hasNext": False,
+            "positions": [{
+                "id": 91,
+                "status": "Closed",
+                "dstCurrency": "usdt",
+                "closedAt": "2026-12-27T10:00:00+00:00",
+                "PNL": "-3",
+            }],
+        },
+    )
+    with pytest.raises(MainAccountPreflightError, match="main_daily_loss_limit_reached"):
+        build_main_account_preflight(**values)
+
+
+def test_main_preflight_exposes_remaining_daily_loss_budget():
+    values = inputs(
+        past_positions_payload={
+            "status": "ok",
+            "hasNext": False,
+            "positions": [{
+                "id": 92,
+                "status": "Closed",
+                "dstCurrency": "usdt",
+                "closedAt": "2026-12-27T10:00:00+00:00",
+                "PNL": "-1.25",
+            }],
+        },
+    )
+    result = build_main_account_preflight(**values)
+    assert result["daily_realized_loss_usdt"] == "1.25"
+    assert result["daily_loss_limit_usdt"] == "3"
+    assert result["daily_loss_remaining_usdt"] == "1.75"
+    assert result["checks"]["daily_loss_capacity_available"] is True
+
+
+def test_main_preflight_blocks_while_an_active_position_is_settling():
+    values = inputs(
+        positions_payload={
+            "status": "ok",
+            "positions": [{"collateral": "25", "status": "Liquidated"}],
+            "hasNext": False,
+        },
+    )
+    with pytest.raises(MainAccountPreflightError, match="main_position_settlement_pending"):
+        build_main_account_preflight(**values)
