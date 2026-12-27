@@ -6,6 +6,7 @@ from services.trading_bot_main_oco import (
     MainOcoPlanningError,
     plan_three_target_position_oco,
     validate_next_position_oco_leg,
+    verify_main_oco_position_snapshot,
 )
 
 
@@ -249,3 +250,77 @@ def test_next_short_oco_leg_respects_remaining_total_asset_after_existing_reserv
             price_tick_size="1",
             minimum_order_value_usdt="10",
         )
+
+def persisted_oco_pairs():
+    return [
+        {"target": "TP1", "amount": "0.5", "take_profit_price": "102", "stop_limit_price": "97"},
+        {"target": "TP2", "amount": "0.3", "take_profit_price": "104", "stop_limit_price": "97"},
+        {"target": "TP3", "amount": "0.2", "take_profit_price": "106", "stop_limit_price": "97"},
+    ]
+
+
+def position_snapshot(**overrides):
+    return {
+        "id": 9901,
+        "srcCurrency": "btc",
+        "dstCurrency": "usdt",
+        "side": "buy",
+        "status": "Open",
+        "liability": "1",
+        "liabilityInOrder": "1",
+        "assetInOrder": "0",
+        "totalAsset": "150",
+        **overrides,
+    }
+
+
+def test_oco_position_snapshot_requires_exact_open_position_and_reserved_liability():
+    result = verify_main_oco_position_snapshot(
+        position=position_snapshot(),
+        expected_position_id=9901,
+        market_symbol="BTCUSDT",
+        direction="long",
+        oco_pairs=persisted_oco_pairs(),
+    )
+    assert result == {
+        "position_id": "9901",
+        "liability": "1",
+        "liability_in_order": "1",
+        "remaining_liability": "0",
+        "asset_in_order": "0",
+        "position_status": "open",
+    }
+
+
+@pytest.mark.parametrize(
+    ("overrides", "error"),
+    [
+        ({"id": 9902}, "oco_position_id_mismatch"),
+        ({"status": "Closed"}, "oco_position_not_open"),
+        ({"side": "sell"}, "oco_position_side_mismatch"),
+        ({"liability": "0.9"}, "oco_position_liability_mismatch"),
+        ({"liabilityInOrder": "0.9"}, "oco_position_liability_reservation_mismatch"),
+        ({"srcCurrency": "eth"}, "oco_position_market_mismatch"),
+    ],
+)
+def test_oco_position_snapshot_fails_closed_on_position_or_reservation_mismatch(overrides, error):
+    with pytest.raises(MainOcoPlanningError, match=error):
+        verify_main_oco_position_snapshot(
+            position=position_snapshot(**overrides),
+            expected_position_id=9901,
+            market_symbol="BTCUSDT",
+            direction="long",
+            oco_pairs=persisted_oco_pairs(),
+        )
+
+
+def test_short_oco_position_snapshot_requires_reserved_quote_asset():
+    with pytest.raises(MainOcoPlanningError, match="oco_position_asset_reservation_unavailable"):
+        verify_main_oco_position_snapshot(
+            position=position_snapshot(side="sell", assetInOrder="0"),
+            expected_position_id=9901,
+            market_symbol="BTCUSDT",
+            direction="short",
+            oco_pairs=persisted_oco_pairs(),
+        )
+
