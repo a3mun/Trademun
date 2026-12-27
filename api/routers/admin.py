@@ -2660,7 +2660,28 @@ def _paper_worker_runtime_status(now: datetime) -> dict:
             status = "stale"
         else:
             status = "healthy"
-        workers[job_id] = {"label": label, "enabled": enabled, "status": status, "last_completed_at": last_completed_at, "age_seconds": last_age_seconds, "interval_seconds": recorded.get("interval_seconds"), "last_error": recorded.get("last_error")}
+        raw_cycle_stats = recorded.get("last_cycle_stats")
+        cycle_stats = {}
+        if isinstance(raw_cycle_stats, dict):
+            for key in (
+                "sessions_seen", "positions_seen", "processed", "skipped",
+                "skip_no_new_closed_candles", "duplicates", "expired_positions",
+                "positions_closed", "take_profit_fills", "blocked_cost_profile",
+                "daily_baseline_errors", "errors", "ambiguous_intrabar",
+            ):
+                try:
+                    cycle_stats[key] = max(0, min(1_000_000, int(raw_cycle_stats.get(key) or 0)))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+        workers[job_id] = {
+            "label": label, "enabled": enabled, "status": status,
+            "last_completed_at": last_completed_at, "age_seconds": last_age_seconds,
+            "interval_seconds": recorded.get("interval_seconds"),
+            "last_error": recorded.get("last_error"),
+            "last_cycle_at": recorded.get("last_cycle_at"),
+            "last_cycle_status": recorded.get("last_cycle_status"),
+            "last_cycle_stats": cycle_stats,
+        }
     return {"scheduler": scheduler_status, "workers": workers}
 
 @router.get("/trading-bot/diagnostics")
