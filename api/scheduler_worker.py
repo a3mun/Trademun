@@ -419,6 +419,7 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
 
     status_path = BASE_DIR / "data" / "scheduler_status.json"
     with _status_file_lock:
+        status_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             payload = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
         except (OSError, ValueError, TypeError):
