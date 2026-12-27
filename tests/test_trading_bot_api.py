@@ -1980,6 +1980,8 @@ def _main_oco_order_snapshots():
 
 
 def test_main_oco_reconcile_route_reads_all_six_orders_and_verifies_position(monkeypatch):
+    from api.models import TradingBotMainOrder
+
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
@@ -2040,6 +2042,8 @@ def test_main_oco_reconcile_route_reads_all_six_orders_and_verifies_position(mon
 
 
 def test_main_oco_reconcile_route_keeps_parent_unresolved_when_position_reservation_disagrees(monkeypatch):
+    from api.models import TradingBotMainOrder
+
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
