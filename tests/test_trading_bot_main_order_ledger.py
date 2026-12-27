@@ -16,6 +16,7 @@ from services.trading_bot_main_order_ledger import (
     get_user_main_order,
     mark_main_order_submission_unknown,
     mark_main_order_submitted,
+    persist_main_order_oco_plan,
     record_main_order_reconciliation,
 )
 
@@ -405,6 +406,87 @@ def test_incomplete_snapshot_cannot_regress_associated_position(db_session):
     events = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).all()
     assert events[-1].event_type == "position_snapshot_disagreement"
     assert '"retained_position_id":9901' in events[-1].payload_json
+
+
+
+def test_oco_plan_is_persisted_as_non_executable_three_pair_snapshot(db_session):
+    order = submit_for_reconciliation(db_session)
+    record_main_order_reconciliation(
+        db_session, order_id=order.id, user_id=1,
+        reconciliation={"state": "position_open_unprotected", "position_id": 9901},
+    )
+    plan = {
+        "position_id": 9901, "total_liability": "0.0010000000",
+        "sum_of_leg_amounts": "0.0010000000",
+        "execution_authorized": False, "orders_submitted": False,
+        "legs": [
+            {"target": "TP1", "amount": "0.0005000000", "price": "102", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+            {"target": "TP2", "amount": "0.0003000000", "price": "104", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+            {"target": "TP3", "amount": "0.0002000000", "price": "106", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+        ],
+    }
+    stored, created = persist_main_order_oco_plan(db_session, order_id=order.id, user_id=1, plan=plan)
+    db_session.commit()
+
+    assert created is True
+    assert stored.state == "protection_planned"
+    assert stored.position_id == 9901
+    import json
+    pairs = json.loads(stored.exit_orders_json)
+    assert [pair["target"] for pair in pairs] == ["TP1", "TP2", "TP3"]
+    assert all(pair["state"] == "planned" and pair["exchange_order_ids"] == [] for pair in pairs)
+    event = db_session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).order_by(TradingBotMainOrderEvent.id.desc()).first()
+    assert event.event_type == "oco_plan_persisted"
+
+
+def test_oco_plan_is_idempotent_and_immutable(db_session):
+    order = submit_for_reconciliation(db_session)
+    record_main_order_reconciliation(
+        db_session, order_id=order.id, user_id=1,
+        reconciliation={"state": "position_open_unprotected", "position_id": 9901},
+    )
+    plan = {
+        "position_id": 9901, "total_liability": "1", "sum_of_leg_amounts": "1",
+        "execution_authorized": False, "orders_submitted": False,
+        "legs": [
+            {"target": "TP1", "amount": "0.5", "price": "102", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+            {"target": "TP2", "amount": "0.3", "price": "104", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+            {"target": "TP3", "amount": "0.2", "price": "106", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+        ],
+    }
+    first, created = persist_main_order_oco_plan(db_session, order_id=order.id, user_id=1, plan=plan)
+    duplicate, created_again = persist_main_order_oco_plan(db_session, order_id=order.id, user_id=1, plan=plan)
+    db_session.commit()
+    assert created is True
+    assert created_again is False
+    assert duplicate.exit_orders_json == first.exit_orders_json
+
+    changed = {**plan, "legs": [{**plan["legs"][0], "price": "103"}, *plan["legs"][1:]]}
+    with pytest.raises(MainOrderLedgerError, match="oco_plan_immutable"):
+        persist_main_order_oco_plan(db_session, order_id=order.id, user_id=1, plan=changed)
+
+
+def test_oco_plan_rejects_mismatched_position_or_amounts(db_session):
+    order = submit_for_reconciliation(db_session)
+    record_main_order_reconciliation(
+        db_session, order_id=order.id, user_id=1,
+        reconciliation={"state": "position_open_unprotected", "position_id": 9901},
+    )
+    plan = {
+        "position_id": 9902, "total_liability": "1", "sum_of_leg_amounts": "1",
+        "execution_authorized": False, "orders_submitted": False,
+        "legs": [
+            {"target": "TP1", "amount": "0.5", "price": "102", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+            {"target": "TP2", "amount": "0.3", "price": "104", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+            {"target": "TP3", "amount": "0.2", "price": "106", "stopPrice": "98", "stopLimitPrice": "97", "close_side": "sell"},
+        ],
+    }
+    with pytest.raises(MainOrderLedgerError, match="oco_position_id_mismatch"):
+        persist_main_order_oco_plan(db_session, order_id=order.id, user_id=1, plan=plan)
+    plan["position_id"] = 9901
+    plan["sum_of_leg_amounts"] = "0.9"
+    with pytest.raises(MainOrderLedgerError, match="oco_amounts_do_not_match_position"):
+        persist_main_order_oco_plan(db_session, order_id=order.id, user_id=1, plan=plan)
 
 
 def test_position_id_conflict_is_audited_and_does_not_overwrite_association(db_session):
