@@ -44,7 +44,7 @@ def isolate_quote_cache():
 
 
 
-def test_scheduler_can_start_process_local_websocket_without_running_event_loop(monkeypatch):
+def test_scheduler_can_start_and_stop_process_local_websocket_without_running_event_loop(monkeypatch):
     import threading
     import asyncio
     from core import nobitex_ws
@@ -53,18 +53,27 @@ def test_scheduler_can_start_process_local_websocket_without_running_event_loop(
 
     async def fake_listener():
         started.set()
-        await asyncio.sleep(0.2)
+        await asyncio.Event().wait()
 
     monkeypatch.setattr(nobitex_ws, "_listen_nobitex", fake_listener)
     monkeypatch.setattr(nobitex_ws, "_background_ws_thread", None)
+    monkeypatch.setattr(nobitex_ws, "_background_ws_loop", None)
+    monkeypatch.setattr(nobitex_ws, "_background_ws_task", None)
+    nobitex_ws._background_ws_ready.clear()
+    nobitex_ws._background_ws_stop_requested.clear()
 
     thread = nobitex_ws.start_nobitex_ws_background_thread()
     assert thread is not None
     assert started.wait(timeout=2)
     assert thread.is_alive()
     assert nobitex_ws.start_nobitex_ws_background_thread() is thread
-    thread.join(timeout=2)
+
+    assert nobitex_ws.stop_nobitex_ws_background_thread(timeout=2) is True
+    thread.join(timeout=0.1)
     assert not thread.is_alive()
+    assert nobitex_ws._background_ws_thread is None
+    assert nobitex_ws._background_ws_loop is None
+    assert nobitex_ws._background_ws_task is None
 
 
 def test_unsubscribed_dynamic_symbol_cache_is_evicted():
