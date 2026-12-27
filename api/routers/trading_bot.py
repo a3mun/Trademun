@@ -47,6 +47,11 @@ from services.trading_bot_main_order_ledger import (
     create_review_draft_main_order,
     get_user_main_order,
     record_main_order_reconciliation,
+    reconcile_main_order_oco_pair_snapshot,
+)
+from services.trading_bot_main_oco import (
+    MainOcoPlanningError,
+    verify_main_oco_position_snapshot,
 )
 from services.trading_bot_main_settings import (
     MainTradingSettingsError,
@@ -1319,6 +1324,155 @@ def reconcile_main_order_position(
         "execution_authorized": False,
         "live_order_submitted": False,
         "exit_protection_installed": False,
+    }
+
+
+@router.post("/main/orders/{order_id}/reconcile-oco")
+def reconcile_main_order_oco(
+    order_id: int,
+    request: Request,
+    user: User = Depends(get_current_user_detached),
+    session: Session = Depends(get_session),
+):
+    """Read all six persisted OCO orders and verify their reservation against the exact Position snapshot."""
+    rate_limit_for(request, "trading_bot_main_oco_reconcile_ip", limit=3, window_sec=3600)
+    rate_limit(f"trading_bot_main_oco_reconcile_user:{user.id}", limit=1, window_sec=60)
+    try:
+        order = get_user_main_order(session, order_id=order_id, user_id=user.id)
+    except MainOrderLedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    if order is None:
+        raise HTTPException(status_code=404, detail="main_order_not_found")
+    if order.state not in {"protection_installing", "protection_active", "reconciliation_required"}:
+        raise HTTPException(status_code=409, detail="main_order_not_ready_for_oco_reconciliation")
+    if isinstance(order.position_id, bool) or not isinstance(order.position_id, int) or order.position_id <= 0:
+        raise HTTPException(status_code=409, detail="oco_position_id_unavailable")
+    if not isinstance(order.market_symbol, str) or not order.market_symbol.endswith("USDT") or len(order.market_symbol) <= 4:
+        raise HTTPException(status_code=409, detail="unsupported_oco_market")
+
+    try:
+        pairs = json.loads(order.exit_orders_json or "[]")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=409, detail="invalid_persisted_oco_plan") from None
+    targets = ("TP1", "TP2", "TP3")
+    if not isinstance(pairs, list) or len(pairs) != 3:
+        raise HTTPException(status_code=409, detail="invalid_persisted_oco_plan")
+
+    pair_by_target = {
+        item.get("target"): item for item in pairs if isinstance(item, dict)
+    }
+    if set(pair_by_target) != set(targets) or len(pair_by_target) != 3:
+        raise HTTPException(status_code=409, detail="invalid_persisted_oco_plan")
+
+    order_ids_by_target: dict[str, list[int]] = {}
+    all_order_ids: set[int] = set()
+    for target in targets:
+        raw_ids = pair_by_target[target].get("exchange_order_ids")
+        if not isinstance(raw_ids, list) or len(raw_ids) != 2:
+            raise HTTPException(status_code=409, detail="oco_pair_ids_unavailable")
+        normalized_ids: list[int] = []
+        for raw_id in raw_ids:
+            if isinstance(raw_id, bool):
+                raise HTTPException(status_code=409, detail="oco_pair_ids_unavailable")
+            try:
+                exchange_id = int(raw_id)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=409, detail="oco_pair_ids_unavailable") from None
+            if exchange_id <= 0 or str(exchange_id) != str(raw_id) or exchange_id in all_order_ids:
+                raise HTTPException(status_code=409, detail="oco_pair_ids_unavailable")
+            normalized_ids.append(exchange_id)
+            all_order_ids.add(exchange_id)
+        order_ids_by_target[target] = normalized_ids
+    if len(all_order_ids) != 6:
+        raise HTTPException(status_code=409, detail="oco_pair_ids_unavailable")
+
+    base_currency = order.market_symbol[:-4].lower()
+    position_id = order.position_id
+    direction = order.direction
+    market_symbol = order.market_symbol
+    try:
+        exchange_client = build_exchange_client_for_user(session, user_id=user.id)
+        session.close()
+
+        # Six exact-id GET lookups use the existing bounded fromId order-list reader.
+        exchange_snapshots: dict[str, list[dict[str, Any]]] = {}
+        for target in targets:
+            rows: list[dict[str, Any]] = []
+            for exchange_id in order_ids_by_target[target]:
+                snapshot = exchange_client.get_order_by_id(
+                    exchange_id,
+                    src_currency=base_currency,
+                    dst_currency="usdt",
+                )
+                if not isinstance(snapshot, dict) or str(snapshot.get("id")) != str(exchange_id):
+                    raise NobitexApiKeyError("nobitex_order_snapshot_mismatch")
+                rows.append(snapshot)
+            exchange_snapshots[target] = rows
+
+        position_payload = exchange_client.get_position_status(position_id)
+        position_snapshot = (
+            position_payload.get("position")
+            if isinstance(position_payload, dict) and position_payload.get("status") == "ok"
+            else None
+        )
+        position_verified = False
+        position_error_code: str | None = None
+        position_verification: dict[str, str] | None = None
+        try:
+            if not isinstance(position_snapshot, dict):
+                raise MainOcoPlanningError("oco_position_snapshot_unavailable")
+            position_verification = verify_main_oco_position_snapshot(
+                position=position_snapshot,
+                expected_position_id=position_id,
+                market_symbol=market_symbol,
+                direction=direction,
+                oco_pairs=pairs,
+            )
+            position_verified = True
+        except MainOcoPlanningError as exc:
+            position_error_code = str(exc)
+
+        pair_outcomes: dict[str, str] = {}
+        for target in targets:
+            order, outcome = reconcile_main_order_oco_pair_snapshot(
+                session,
+                order_id=order_id,
+                user_id=user.id,
+                target=target,
+                exchange_orders=exchange_snapshots[target],
+                position_snapshot_verified=position_verified,
+                position_snapshot_error_code=position_error_code,
+            )
+            pair_outcomes[target] = outcome
+        session.commit()
+    except MainOrderLedgerError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
+        session.rollback()
+        _raise_credential_error(exc)
+    except Exception:
+        session.rollback()
+        logger.error(
+            "[TradingBot] Main OCO reconciliation failed (user_id=%s, order_id=%s)",
+            user.id, order_id,
+        )
+        raise HTTPException(status_code=502, detail="main_oco_reconciliation_unavailable") from None
+
+    return {
+        "ok": True,
+        "order_id": order.id,
+        "state": order.state,
+        "position_id": order.position_id,
+        "pair_outcomes": pair_outcomes,
+        "position_verification": {
+            "verified": position_verified,
+            "details": position_verification,
+            "error_code": position_error_code,
+        },
+        "execution_authorized": False,
+        "live_order_submitted": False,
+        "orders_submitted": False,
     }
 
 
