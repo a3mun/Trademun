@@ -5,10 +5,10 @@
 
 ## 1. وضعیت جاری
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA دارای CI کامل سبز: `d23b15c28e4aca97c46afcbc8c80cceecec32088`. HEAD کد بعدی در `552f0a6` یک assertion ناسازگار با env صریحاً خاموش داشت؛ اصلاح آن در `872b04a` ثبت شد، اما Run بعدی با pushهای بعدی لغو شد. هنوز CI کامل سبز برای آخرین تغییرات نداریم.
-- Workflow اعتبارسنجی روی همین SHA: [Run 52037333573](https://github.com/a3mun/Trademun/actions/runs/52037333573) با ۶/۶ Job موفق؛ تست کامل Backend روی Ubuntu و Windows در هر دو محیط ۱۴۲۶ موفق و ۲ مورد skipped داشت. [Graphify Run 52037333525](https://github.com/a3mun/Trademun/actions/runs/52037333525) نیز موفق شد.
+- آخرین SHA کد دارای CI کامل سبز: `12ac2803c832d85a24cf2d402dc42cc2625afaed`. [Run 52099820639](https://github.com/a3mun/Trademun/actions/runs/52099820639) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هر دو ۱۴۳۴ passed و ۲ skipped داشتند (۹ warning). [Graphify Run 52099820630](https://github.com/a3mun/Trademun/actions/runs/52099820630) نیز موفق شد. تغییرات مستنداتی بعدی را از تغییرات کد تفکیک کنید.
+- اجرای قبلی `52037333573` مربوط به SHA قدیمی‌تر و صرفاً سابقه است؛ مرجع آخرین CI سبز Run `52099820639` در بند بالا است.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
-- HEAD مستنداتی جاری در زمان این اصلاح: `7bd6d8616da7da36c6d87634b65e58746d4ec6f0` (SHA زنده را پیش از هر اقدام دوباره fetch کنید).
+- HEAD مستنداتی در آخرین fetch پیش از این commit: `6e4baed44691818373b26ac6769c2d828bd52786`؛ SHA زنده را پیش از هر اقدام دوباره fetch کنید.
 - PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. head را از GitHub بخوانید؛ هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
 - Issue #17: پیگیری Stop Loss؛ باز و چک‌لیست Runtime ناتمام.
 - در این مرحله مسیر `POST /trading-bot/main/orders/{order_id}/reconcile-oco` فقط‌خواندنی اضافه شده است: شش سفارش OCO با شناسه‌های ذخیره‌شده از `GET /market/orders/list` و Position با `GET /positions/{id}/status` خوانده می‌شوند. وضعیت `protection_active` فقط پس از تطبیق هر سه جفت و تأیید دقیق `liability` و `liabilityInOrder` از Position ثبت می‌شود.
@@ -165,6 +165,7 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 ### A) Stop Loss / Quote Exit — اولویت اول، Issue #17
 - [ ] اثبات ثبت و اجرای jobهای position manager و quote exit با تست/شواهد GitHub؛ سرویس زنده را start نکنید.
 - [ ] اثبات subscription همه نمادهای موقعیت باز و recovery پس از reconnect.
+- [ ] حل fairness/rotation برای universe بزرگ‌تر از سقف ۲۰۰ نماد؛ انتخاب فعلی `sorted(... )[:200]` می‌تواند نمادهای بعدی را بدون quote subscription نگه دارد.
 - [ ] بررسی timestamp سمت exchange و freshness مستقل Order Book و Trade.
 - [ ] ردیابی trigger SL تا latch، close، depth، partial fill، retry و وضعیت نهایی.
 - [ ] بررسی idempotency/replay و race بین Candle، Quote و manual close.
@@ -172,7 +173,7 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - [ ] تطبیق Fill، fee، spread، slippage، realized/unrealized PnL و گزارش نشست.
 - [ ] تست اینکه Kill Switch/AutoEntry-off ورود جدید را می‌بندد اما مدیریت خروج موقعیت باز را ادامه می‌دهد.
 - [ ] برای هر نتیجه مسیر فایل/تابع، تست و CI همان SHA در Issue ثبت شود.
-- وضعیت: کد Quote exit و تست‌های رگرسیون بررسی شده؛ Order Book اجرایی، timestamp مستقل، stop latch و retry partial stop در کد دیده می‌شود. علت رخداد تاریخی Runtime هنوز اثبات نشده؛ هیچ چک‌لیست Runtime را تیک نزنید.
+- وضعیت: کد Quote exit و تست‌های رگرسیون بررسی شده؛ Order Book اجرایی، timestamp مستقل، stop latch و retry partial stop در کد دیده می‌شود. تست race بین manual close و Quote/Candle و fairness نمادهای بیش از ۲۰۰ کامل نیست؛ علت رخداد تاریخی Runtime هنوز اثبات نشده؛ هیچ چک‌لیست Runtime را تیک نزنید.
 
 ### B) Worker مستقل
 - [ ] AutoEntry flag خاموش => job ورود خودکار اصلاً schedule نشود.
