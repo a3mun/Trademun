@@ -1778,7 +1778,7 @@ def test_main_order_prepare_and_one_time_confirmation_never_submit(monkeypatch):
     )
     assert response.status_code == 200
     body = response.json()
-    assert body["state"] == "pending"
+    assert body["state"] == "awaiting_confirmation"
     assert body["confirmation_available"] is True
     assert isinstance(body["confirmation_token"], str) and len(body["confirmation_token"]) >= 32
     assert body["execution_authorized"] is False
@@ -1787,13 +1787,13 @@ def test_main_order_prepare_and_one_time_confirmation_never_submit(monkeypatch):
     assert order is not None
     assert order.confirmation_hash is not None
     assert order.confirmation_expires_at is not None
-    assert order.state == "pending"
+    assert order.state == "awaiting_confirmation"
     event = session.query(TradingBotMainOrderEvent).filter_by(order_id=order.id).one()
     assert event.event_type == "confirmation_prepared"
 
     read_response = client.get(f"/trading-bot/main/orders/{order.id}")
     assert read_response.status_code == 200
-    assert read_response.json()["state"] == "pending"
+    assert read_response.json()["state"] == "awaiting_confirmation"
     assert read_response.json()["confirmation_available"] is True
     assert "confirmation_hash" not in read_response.text
 
