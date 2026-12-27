@@ -51,7 +51,7 @@
 - GET /trading-bot/paper/report — گزارش عملکرد
 - PUT /trading-bot/paper/auto-entry — تنظیم جداگانه ورود خودکار؛ پیش‌فرض خاموش
 
-مسیرهای حساب اصلی (همه با مالکیت user_id و دسترسی READ-only برای snapshotهای صرافی):
+مسیرهای حساب اصلی (همه با مالکیت user_id؛ snapshotها و preflight فعلی READ-only هستند، در حالی‌که credential اصلی با scopeهای READ+TRADE متصل می‌شود):
 - POST /trading-bot/main/orders/{order_id}/reconcile — تطبیق سفارش ورود و اتصال یکتای Position ID.
 - POST /trading-bot/main/orders/{order_id}/reconcile-oco — دریافت شش سفارش OCO با شناسه‌های ذخیره‌شده و دریافت وضعیت همان Position؛ فقط پس از تطبیق شناسه‌ها، pairIdها، مقادیر و رزرو تعهد می‌تواند وضعیت حفاظت را `protection_active` کند.
 - مسیر OCO از GET /market/orders/list با fromId و بدون page هم‌زمان، و GET /positions/{id}/status استفاده می‌کند؛ هیچ endpoint نوشتنی فراخوانی نمی‌شود. در صورت اختلاف snapshot، parent در `reconciliation_required` باقی می‌ماند.
@@ -121,7 +121,7 @@
 - در Production، paper position manager را فقط از مسیر Scheduler عملیاتی کنید؛ api.paper_worker را هم‌زمان با job معادل Scheduler فعال نکنید تا پردازش تکراری ایجاد نشود.
 - اجرای محلی یا راه‌اندازی ابزار تست مجاز نیست. اعتبارسنجی فقط از GitHub Actions انجام می‌شود؛ وجود runner یا راهنمای قدیمی در تاریخچه، مجوز اجرای آن نیست.
 - AutoEntry مستقل از مدیریت موقعیت است؛ job آن هر ۵ دقیقه اجرا می‌شود، اما ورود فقط با opt-in صریح همان حساب و عبور از guardهای ریسک مجاز است.
-- کلاینت Nobitex مسیرهای محدود READ و transportهای نوشتنی allowlist‌شده TRADE را برای توسعه آینده دارد؛ هیچ route اجرایی فعلی از متدهای نوشتنی استفاده نمی‌کند. وجود این متدها یا scope ذخیره‌شده به معنی فعال‌بودن سفارش واقعی نیست. برای اتصال/خواندن حساب، READ لازم است؛ برداشت و انتقال وجه پشتیبانی نمی‌شوند.
+- کلاینت Nobitex مسیرهای محدود READ و transportهای نوشتنی allowlist‌شده TRADE را دارد؛ credential حساب اصلی با هر دو scope READ+TRADE ذخیره می‌شود. هیچ route اجرایی فعلی از متدهای نوشتنی استفاده نمی‌کند؛ بنابراین وجود scope یا اتصال حساب به معنی فعال‌بودن سفارش واقعی نیست. WITHDRAW و انتقال وجه پشتیبانی نمی‌شوند.
 - قبل از هر Deploy، backup دیتابیس، ثبت image ID فعلی، بررسی health، migration review و rollback plan لازم است. دستورهای مخرب docker compose و حذف volume ممنوع است.
 
 ## تست‌های مرجع
