@@ -1,25 +1,28 @@
 # تحویل جاری پروژه Trademun
 
-> برای تحویل کامل، تاریخچه تصمیم‌ها، نقشه فایل‌ها و چک‌لیست‌ها ابتدا `docs/AI_HANDOFF_MASTER_FA.md` را بخوانید. این سند فقط snapshot جاری است و باید از GitHub به‌روز شود.
+> برای تحویل کامل، تاریخچه تصمیم‌ها، نقشه فایل‌ها و چک‌لیست‌ها ابتدا `docs/AI_HANDOFF_MASTER_FA.md` را بخوانید. این سند snapshot جاری است و باید از GitHub به‌روز شود.
 
 ## وضعیت ثبت‌شده در 2026-12-27
+
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `15c47a94c94b18739dafde86cef0e350afe0a688`.
-- CI کامل روی این SHA موفق است؛ تغییرات مستنداتی بعد از آن فقط handoff را به‌روز می‌کنند.
+- آخرین SHA کد دارای CI کامل سبز: `61ed6ac00f9725716918d908cefd74130fffc8f6`.
+- [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52129955497): **۶/۶ Job موفق**.
+  - Backend Ubuntu: ۱۴۷۱ passed، ۳ skipped، ۱۴ warnings.
+  - Backend Windows: ۱۴۷۱ passed، ۳ skipped، ۱۴ warnings.
+  - Signal Analytics، Frontend Build، Shared-cache/PostgreSQL worker integration و Deployment Audit: موفق.
+  - سه تست PostgreSQL در full backend suite به‌دلیل نبود URL اختصاصی skip شدند؛ Job مستقل PostgreSQL با سه تست integration موفق شد.
+- [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52129955478): موفق.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
-- PR #18 باز (OPEN) و پیش‌نویس (DRAFT) با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
-- Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- نتایج دقیق GitHub Actions روی `15c47a94c94b18739dafde86cef0e350afe0a688`:
-  - [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52103223373): **۶/۶ Job موفق**
-    - `full-backend-tests (ubuntu-latest)`: 1437 passed, 2 skipped, 9 warnings
-    - `full-backend-tests (windows-latest)`: 1434 passed, 2 skipped, 9 warnings
-    - `signal-analytics-tests`: Success
-    - `shared-cache-postgres-integration`: Success
-    - `frontend-build`: Success
-    - `deployment-audit-script`: Success
-  - [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52103223601): **Success**
-- CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
+- PR #18 همچنان Open و Draft با base برابر `feature/trading-bot-nobitex-v1` است؛ mergeable=false گزارش شده و هیچ rebase/merge/retarget انجام نشده است.
+- Issue #17 باز می‌ماند: تست stale Quote پس از Candle close در دو Session مستقل PostgreSQL و replay بدون تکرار موفق است؛ تست رقابت چند process، crash/restart واقعی و اثبات Runtime هنوز بازند.
+- تغییرات این مرحله:
+  - گزارش مستقل چرخه Quote Exit در status file و پنل مدیر.
+  - subscription چرخشی نمادها و تست reconnect نهایی.
+  - `populate_existing=True` برای refresh ردیف‌های قفل‌شده پیش از stale-write check؛ تست PostgreSQL مستقل برای Candle/Quote و replay.
+  - shutdown graceful برای Scheduler و Paper Worker: drain jobها، توقف WebSocket thread، dispose Engine و مسیر cleanup برای SIGTERM.
+  - AutoEntry به‌صورت پیش‌فرض خاموش است و فقط با opt-in صریح زمان‌بندی می‌شود.
+- CI سبز، اجرای Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند. هیچ Worker/API/Scheduler واقعی اجرا یا restart نشده و هیچ سفارش واقعی ارسال نشده است.
 
 ## محدودیت‌های مالک
 - فقط GitHub و GitHub Actions؛ لوکال صرفاً مشاهده.
