@@ -1420,6 +1420,9 @@ def get_main_order_review(
         )
         .order_by(TradingBotMainOrderEvent.id.asc())
     ).all()
+    confirmation_expiry = order.confirmation_expires_at
+    if confirmation_expiry is not None and confirmation_expiry.tzinfo is None:
+        confirmation_expiry = confirmation_expiry.replace(tzinfo=timezone.utc)
     return {
         "ok": True,
         "order_id": order.id,
@@ -1439,8 +1442,8 @@ def get_main_order_review(
         "confirmation_available": bool(
             order.state == "pending"
             and order.confirmation_hash
-            and order.confirmation_expires_at
-            and order.confirmation_expires_at > datetime.now(timezone.utc)
+            and confirmation_expiry
+            and confirmation_expiry > datetime.now(timezone.utc)
         ),
     }
 
