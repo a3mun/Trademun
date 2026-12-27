@@ -579,233 +579,6 @@ def record_main_order_oco_pair_result(
             return parsed if parsed > 0 else None
         return None
 
-    def positive_decimal(value: Any) -> Decimal | None:
-        if isinstance(value, bool) or value is None:
-            return None
-        try:
-            parsed = Decimal(str(value))
-        except (InvalidOperation, TypeError, ValueError):
-            return None
-        return parsed if parsed.is_finite() and parsed > 0 else None
-
-    raw_orders = response.get("orders") if isinstance(response, dict) else None
-    raw_orders = raw_orders if isinstance(raw_orders, list) else []
-    safe_orders: list[dict[str, Any]] = []
-    parsed_orders: list[dict[str, Any]] = []
-    for raw in raw_orders:
-        if not isinstance(raw, dict):
-            continue
-        order_id_value = positive_id(raw.get("id"))
-        pair_id_value = positive_id(raw.get("pairId"))
-        execution = str(raw.get("execution") or "").strip().lower()
-        order_type = str(raw.get("type") or "").strip().lower()
-        status = str(raw.get("status") or "").strip().lower()
-        amount_value = positive_decimal(raw.get("amount"))
-        price_value = positive_decimal(raw.get("price"))
-        param1_value = positive_decimal(raw.get("param1"))
-        safe = {
-            "id": order_id_value,
-            "pair_id": pair_id_value,
-            "type": order_type if order_type in {"buy", "sell"} else None,
-            "execution": execution if execution in {"limit", "stoplimit"} else None,
-            "status": status if status in {"active", "inactive", "new", "done", "canceled"} else "unknown",
-            "amount": format(amount_value, "f") if amount_value is not None else None,
-            "price": format(price_value, "f") if price_value is not None else None,
-            "param1": format(param1_value, "f") if param1_value is not None else None,
-        }
-        safe_orders.append(safe)
-        parsed_orders.append({
-            "id": order_id_value,
-            "pair_id": pair_id_value,
-            "type": order_type,
-            "execution": execution,
-            "status": status,
-            "amount": amount_value,
-            "price": price_value,
-            "param1": param1_value,
-        })
-
-    observed_ids = list(dict.fromkeys(
-        item["id"] for item in safe_orders if item.get("id") is not None
-    ))
-    expected_close_side = "sell" if order.direction == "long" else "buy"
-    take_profit_price = positive_decimal(pair.get("take_profit_price"))
-    stop_price = positive_decimal(pair.get("stop_price"))
-    stop_limit_price = positive_decimal(pair.get("stop_limit_price"))
-    planned_amount = positive_decimal(pair.get("amount"))
-
-    limit_orders = [item for item in parsed_orders if item["execution"] == "limit"]
-    stop_orders = [item for item in parsed_orders if item["execution"] == "stoplimit"]
-    valid = (
-        isinstance(response, dict)
-        and response.get("status") == "ok"
-        and len(raw_orders) == 2
-        and len(parsed_orders) == 2
-        and len(observed_ids) == 2
-        and len(limit_orders) == 1
-        and len(stop_orders) == 1
-        and take_profit_price is not None
-        and stop_price is not None
-        and stop_limit_price is not None
-        and planned_amount is not None
-    )
-    if valid:
-        take_profit_order = limit_orders[0]
-        stop_loss_order = stop_orders[0]
-        valid = (
-            take_profit_order["pair_id"] == stop_loss_order["id"]
-            and stop_loss_order["pair_id"] == take_profit_order["id"]
-            and take_profit_order["type"] == expected_close_side
-            and stop_loss_order["type"] == expected_close_side
-            and take_profit_order["amount"] == planned_amount
-            and stop_loss_order["amount"] == planned_amount
-            and take_profit_order["price"] == take_profit_price
-            and stop_loss_order["price"] == stop_limit_price
-            and stop_loss_order["param1"] == stop_price
-            and take_profit_order["status"] in {"active", "inactive", "new"}
-            and stop_loss_order["status"] in {"active", "inactive", "new"}
-            and (take_profit_order["status"] in {"active", "new"} or stop_loss_order["status"] in {"active", "new"})
-        )
-
-    current = _now(now)
-    if pair.get("state") == "active":
-        existing_ids = pair.get("exchange_order_ids")
-        incoming_ids = [
-            item["id"] for item in (limit_orders[:1] + stop_orders[:1])
-            if item.get("id") is not None
-        ]
-        if valid and isinstance(existing_ids, list) and set(existing_ids) == set(incoming_ids):
-            return order, False
-        order.state = "reconciliation_required"
-        order.last_error_code = "oco_pair_result_conflict"
-        order.updated_at = current
-        pair["state"] = "reconciliation_required"
-        pairs = [pair if item.get("target") == target else item for item in pairs]
-        order.exit_orders_json = json.dumps(pairs, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
-        _append_event(
-            session, order=order, event_type="oco_pair_result_conflict",
-            payload={"target": target, "retained_order_ids": existing_ids or [], "observed_order_ids": observed_ids},
-            now=current,
-        )
-        session.flush()
-        return order, False
-
-    if pair.get("state") != "planned":
-        raise MainOrderLedgerError("oco_pair_not_recordable")
-
-    if not valid:
-        pair["state"] = "reconciliation_required"
-        pair["exchange_order_ids"] = observed_ids
-        pair["exchange_orders"] = safe_orders
-        order.state = "reconciliation_required"
-        order.last_error_code = "oco_response_unresolved"
-        order.updated_at = current
-        order.exit_orders_json = json.dumps(pairs, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
-        _append_event(
-            session, order=order, event_type="oco_pair_reconciliation_required",
-            payload={"target": target, "observed_order_ids": observed_ids},
-            now=current,
-        )
-        session.flush()
-        return order, True
-
-    pair["state"] = "active"
-    pair["exchange_order_ids"] = [take_profit_order["id"], stop_loss_order["id"]]
-    pair["exchange_orders"] = [
-        {
-            "role": "take_profit",
-            "id": take_profit_order["id"],
-            "pair_id": take_profit_order["pair_id"],
-            "execution": "Limit",
-            "status": take_profit_order["status"],
-        },
-        {
-            "role": "stop_loss",
-            "id": stop_loss_order["id"],
-            "pair_id": stop_loss_order["pair_id"],
-            "execution": "StopLimit",
-            "status": stop_loss_order["status"],
-        },
-    ]
-    all_pairs_active = all(
-        isinstance(item, dict) and item.get("state") == "active" for item in pairs
-    )
-    order.state = "protection_active" if all_pairs_active else "protection_installing"
-    order.last_error_code = None
-    order.updated_at = current
-    order.exit_orders_json = json.dumps(pairs, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
-    _append_event(
-        session, order=order, event_type="oco_pair_recorded",
-        payload={
-            "target": target,
-            "order_ids": pair["exchange_order_ids"],
-            "pair_ids": [take_profit_order["pair_id"], stop_loss_order["pair_id"]],
-            "all_pairs_active": all_pairs_active,
-        },
-        now=current,
-    )
-    session.flush()
-    return order, True
-
-
-
-def reconcile_main_order_oco_pair_snapshot(
-    session: Session,
-    *,
-    order_id: int,
-    user_id: int,
-    target: str,
-    exchange_orders: list[dict[str, Any]],
-    now: datetime | None = None,
-) -> tuple[TradingBotMainOrder, str]:
-    """Reconcile one persisted OCO pair from read-only order snapshots."""
-    if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
-        raise MainOrderLedgerError("invalid_order_id")
-    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
-        raise MainOrderLedgerError("invalid_user")
-    if not isinstance(target, str) or target not in {"TP1", "TP2", "TP3"}:
-        raise MainOrderLedgerError("invalid_oco_target")
-    if not isinstance(exchange_orders, list) or any(not isinstance(item, dict) for item in exchange_orders):
-        raise MainOrderLedgerError("invalid_oco_order_snapshot")
-
-    order = session.exec(
-        select(TradingBotMainOrder)
-        .where(TradingBotMainOrder.id == order_id, TradingBotMainOrder.user_id == user_id)
-        .with_for_update()
-    ).first()
-    if order is None:
-        raise MainOrderLedgerError("main_order_not_found")
-    if order.state not in {"protection_planned", "protection_installing", "protection_active", "reconciliation_required"}:
-        raise MainOrderLedgerError("main_order_not_ready_for_oco_reconciliation")
-    try:
-        pairs = json.loads(order.exit_orders_json or "[]")
-    except (TypeError, ValueError):
-        raise MainOrderLedgerError("invalid_persisted_oco_plan") from None
-    if not isinstance(pairs, list) or len(pairs) != 3:
-        raise MainOrderLedgerError("invalid_persisted_oco_plan")
-    pair = next((item for item in pairs if isinstance(item, dict) and item.get("target") == target), None)
-    if pair is None:
-        raise MainOrderLedgerError("oco_target_not_found")
-
-    def positive_id(value: Any) -> int | None:
-        if isinstance(value, bool):
-            return None
-        if isinstance(value, int):
-            return value if value > 0 else None
-        if isinstance(value, str) and re.fullmatch(r"[0-9]{1,18}", value):
-            parsed = int(value)
-            return parsed if parsed > 0 else None
-        return None
-
-    indexed: dict[int, dict[str, Any]] = {}
-    for raw in exchange_orders:
-        exchange_id = positive_id(raw.get("id"))
-        if exchange_id is None or exchange_id in indexed:
-            raise MainOrderLedgerError("invalid_oco_order_snapshot")
-        indexed[exchange_id] = raw
-    if set(indexed) != expected_ids:
-        raise MainOrderLedgerError("oco_order_snapshot_ids_mismatch")
-
     expected_side = "sell" if order.direction == "long" else "buy"
     try:
         expected_amount = Decimal(str(pair.get("amount")))
@@ -831,7 +604,18 @@ def reconcile_main_order_oco_pair_snapshot(
                 if value is not None:
                     expected_ids.add(value)
     if len(expected_ids) != 2:
-        raise MainOrderLedgerError("oco_pair_ids_unavailable")    normalized: dict[str, dict[str, Any]] = {}
+        raise MainOrderLedgerError("oco_pair_ids_unavailable")
+
+    indexed: dict[int, dict[str, Any]] = {}
+    for raw in exchange_orders:
+        exchange_id = positive_id(raw.get("id"))
+        if exchange_id is None or exchange_id in indexed:
+            raise MainOrderLedgerError("invalid_oco_order_snapshot")
+        indexed[exchange_id] = raw
+    if set(indexed) != expected_ids:
+        raise MainOrderLedgerError("oco_order_snapshot_ids_mismatch")
+
+    normalized: dict[str, dict[str, Any]] = {}
     malformed = False
     for exchange_id, raw in indexed.items():
         pair_id = positive_id(raw.get("pairId"))
