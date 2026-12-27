@@ -664,6 +664,7 @@ def record_main_order_oco_pair_result(
             and stop_loss_order["param1"] == stop_price
             and take_profit_order["status"] in {"active", "inactive", "new"}
             and stop_loss_order["status"] in {"active", "inactive", "new"}
+            and (take_profit_order["status"] in {"active", "new"} or stop_loss_order["status"] in {"active", "new"})
         )
 
     current = _now(now)
@@ -822,10 +823,15 @@ def reconcile_main_order_oco_pair_snapshot(
         raise MainOrderLedgerError("oco_order_snapshot_ids_mismatch")
 
     expected_side = "sell" if order.direction == "long" else "buy"
-    expected_amount = Decimal(str(pair.get("amount")))
-    expected_tp = Decimal(str(pair.get("take_profit_price")))
-    expected_stop = Decimal(str(pair.get("stop_price")))
-    expected_stop_limit = Decimal(str(pair.get("stop_limit_price")))
+    try:
+        expected_amount = Decimal(str(pair.get("amount")))
+        expected_tp = Decimal(str(pair.get("take_profit_price")))
+        expected_stop = Decimal(str(pair.get("stop_price")))
+        expected_stop_limit = Decimal(str(pair.get("stop_limit_price")))
+    except (InvalidOperation, TypeError, ValueError):
+        raise MainOrderLedgerError("invalid_persisted_oco_plan") from None
+    if any(not value.is_finite() or value <= 0 for value in (expected_amount, expected_tp, expected_stop, expected_stop_limit)):
+        raise MainOrderLedgerError("invalid_persisted_oco_plan")
     normalized: dict[str, dict[str, Any]] = {}
     malformed = False
     for exchange_id, raw in indexed.items():
@@ -880,13 +886,24 @@ def reconcile_main_order_oco_pair_snapshot(
     else:
         statuses = {tp["status"], sl["status"]}
         open_statuses = {"active", "inactive", "new"}
-        if statuses.issubset(open_statuses):
+        if statuses.issubset(open_statuses) and ({"active", "new"} & statuses):
             outcome = "active"
-            error_code = None
-            parent_state = "protection_active" if all(
+            all_pairs_active = all(
                 isinstance(item, dict) and item.get("state") == "active"
                 for item in pairs
-            ) else "protection_installing"
+            )
+            other_pair_unresolved = any(
+                isinstance(item, dict)
+                and item.get("target") != target
+                and item.get("state") in {"reconciliation_required", "executed_unverified", "cancelled_unverified"}
+                for item in pairs
+            )
+            if other_pair_unresolved:
+                parent_state = "reconciliation_required"
+                error_code = "oco_other_pair_requires_reconciliation"
+            else:
+                parent_state = "protection_active" if all_pairs_active else "protection_installing"
+                error_code = None
         elif (
             tp["status"] == "done" and sl["status"] == "canceled"
         ) or (
