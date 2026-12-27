@@ -858,3 +858,73 @@ def test_dynamic_ws_symbol_rotation_resets_when_universe_fits_capacity():
     assert nobitex_ws._nobitex_dynamic_symbols == set(small)
     assert nobitex_ws._dynamic_ws_symbol_cursor == 0
 
+
+
+def test_dynamic_paper_symbols_are_resubscribed_after_terminal_ws_reconnect(monkeypatch):
+    import asyncio
+    from core import nobitex_ws
+
+    nobitex_ws.set_nobitex_ws_symbols(["AVAXUSDT"])
+    clients = []
+
+    class FakeSubscription:
+        def __init__(self, owner, channel):
+            self.owner = owner
+            self.channel = channel
+
+        async def subscribe(self):
+            self.owner.subscribed.append(self.channel)
+
+        async def unsubscribe(self):
+            self.owner.unsubscribed.append(self.channel)
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.state = "connected"
+            self.subscribed = []
+            self.unsubscribed = []
+            self.disconnected = False
+            clients.append(self)
+
+        def new_subscription(self, channel, handler):
+            return FakeSubscription(self, channel)
+
+        async def connect(self):
+            return None
+
+        async def disconnect(self):
+            self.disconnected = True
+
+        def remove_subscription(self, sub):
+            return None
+
+    sleep_calls = 0
+
+    async def controlled_sleep(_seconds):
+        nonlocal sleep_calls
+        sleep_calls += 1
+        if sleep_calls == 2:
+            clients[0].state = "disconnected"
+            return
+        if sleep_calls == 6:
+            raise asyncio.CancelledError
+        return
+
+    monkeypatch.setattr(nobitex_ws, "Client", FakeClient)
+    monkeypatch.setattr(nobitex_ws, "_NobitexClientEventHandler", lambda: None)
+    monkeypatch.setattr(nobitex_ws.asyncio, "sleep", controlled_sleep)
+
+    try:
+        asyncio.run(nobitex_ws._listen_nobitex())
+    finally:
+        nobitex_ws.set_nobitex_ws_symbols([])
+
+    assert len(clients) == 2
+    assert clients[0].disconnected is True
+    expected = {
+        "public:orderbook-AVAXUSDT",
+        "public:trades-AVAXUSDT",
+    }
+    assert expected.issubset(set(clients[0].subscribed))
+    assert expected.issubset(set(clients[1].subscribed))
+    assert clients[1].disconnected is True
