@@ -634,9 +634,9 @@ def run_paper_opportunity_scan_cycle():
 
 
 def _paper_auto_entry_worker_enabled() -> bool:
-    """Require explicit opt-in before scheduling any automatic paper entries."""
+    """Schedule the paper auto-entry worker by default; each session still opts in."""
     return os.getenv(
-        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false"
+        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true"
     ).strip().lower() in {"1", "true", "yes", "on"}
 
 
