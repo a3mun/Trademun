@@ -86,3 +86,12 @@
 - بستن کامل/جزئی و OCO موقعیت: `POST /positions/{id}/close`
 
 مستندات رسمی نوبیتکس برای OCO بستن موقعیت، حداقل اندازه سفارش و محدودیت `liabilityInOrder` مرجع پیاده‌سازی هستند. این مستندات باید در زمان تست دوباره با پاسخ واقعی API تطبیق داده شوند.
+
+
+## پیشرفت و مرزهای اجرایی — 2026-12-27
+
+- دقت exchange amount/price و کنترل حداقل notional تعهدی به risk-preview اضافه شده‌اند؛ قیمت‌ها محافظه‌کارانه روی Tick و مقدار رو به پایین روی amount step گرد می‌شوند.
+- risk-preview پس از چک‌های حساب، بودجه و headroom زیان، وجه تضمین، عمق ورود/خروج، freshness و precision می‌تواند \`final_risk_checked=true\` و \`ready_for_manual_review=true\` ثبت کند. هزینه تمدید/فاندینگ همچنان در برآورد نیست.
+- prepare و confirm دستی با token یک‌بارمصرف سه‌دقیقه‌ای و بازبینی مجدد snapshot اضافه شده‌اند؛ confirm فقط state را \`confirmed\` می‌کند و سفارش نمی‌فرستد.
+- ارسال ورود، نصب OCO و supervisor خودکار حساب اصلی هنوز پیاده‌سازی/متصل نشده‌اند. تا زمان تکمیل آن‌ها \`execution_authorized=false\` و \`live_orders_enabled=false\` باقی بمانند.
+- CI کامل روی SHA \`99526df393e5350c661aa1f86b1f55d84025fdd4\` موفق است؛ 6/6 Job، Backend هر دو سیستم‌عامل 1444 passed و 2 skipped.

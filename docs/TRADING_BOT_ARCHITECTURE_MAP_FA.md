@@ -260,3 +260,12 @@ GitHub Actions روی commit کد e1b05dc موفق شد: 765 تست Backend در
 ## پیش‌بررسی عمق خروج حساب اصلی — 2026-12-27
 
 `POST /trading-bot/main/risk-preview` اکنون علاوه بر عمق ورود، عمق خروج در سطح Stop Loss را نیز روی همان snapshot دفتر سفارش می‌سنجد؛ timestamp صرافی باید حداکثر ۸ ثانیه عمر داشته باشد و داده قدیمی یا timestamp آینده رد می‌شود. جهت خروج برای Long فروش از Bid و برای Short خرید از Ask است. مقدار خروج با قیمت محدود متناظر با سقف لغزش تنظیمات شبیه‌سازی می‌شود؛ استفاده برنامه‌ریزی‌شده از عمق هر سمت حداکثر ۲۰٪ است. در صورت ناکافی بودن عمق یکی از دو سمت، حجم کاهش می‌یابد و عمق ورود و خروج دوباره روی همان snapshot بررسی می‌شوند؛ اگر عمق خروج قابل اجرا نباشد، پیش‌نمایش fail-closed می‌شود. پس از موفقیت، `exit_depth_checked=true` و جزئیات VWAP/حجم/سطوح/قیمت محدود خروج در پاسخ ثبت می‌شوند. این تغییر صرفاً READ-only است؛ `final_risk_checked=false`، `ready_for_manual_review=false`، `execution_authorized=false` و `live_order_submitted=false` باقی می‌مانند.
+
+
+## مسیر precision و تأیید دستی حساب اصلی — 2026-12-27
+
+- \`nobitex_market_rules\` اکنون قیمت را با Tick صرافی در جهت محافظه‌کارانه گرد می‌کند؛ مقدار سفارش در \`calculate_main_position_risk\` به گام مقدار صرافی رو به پایین گرد می‌شود.
+- risk-preview پیش از سنجش عمق، rules عمومی نماد را می‌گیرد؛ نبود price step یا amount step مانع پیش‌نمایش می‌شود. حداقل notional تعهدی 0.5 USDT اعمال می‌شود و حداقل عمومی اسپات 11 USDT فقط مرجع است.
+- پس از بررسی account preflight، زیان روزانه، بودجه زیان، وجه تضمین، عمق هر دو سمت، freshness، precision و depth utilization، خروجی نهایی \`final_risk_checked=true\` و \`ready_for_manual_review=true\` می‌شود.
+- آماده‌سازی سفارش در Ledger با state \`awaiting_confirmation\`، hash توکن تصادفی و expiry سه‌دقیقه‌ای ثبت می‌شود. مسیر confirm با snapshot تازه و مقایسه مقادیر مالی، تأیید کاربر را یک‌بارمصرف ثبت می‌کند؛ هیچ درخواست TRADE از مسیر confirm ارسال نمی‌شود.
+- \`execution_authorized\` و \`live_order_submitted\` در تمام این مسیرها false هستند. مسیر API ارسال ورود و نصب خودکار OCO/worker حساب اصلی هنوز وجود ندارد.

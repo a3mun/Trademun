@@ -269,3 +269,14 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 - برای هر سمت، حداکثر ۲۰٪ عمق قابل مشاهده مبنای اندازه‌گذاری است؛ خروج با سقف لغزش تنظیم‌شده محدود می‌شود. عمق ناکافی باعث کاهش حجم و پیمایش مجدد هر دو سمت است؛ نبود عمق قابل اجرا در سمت خروج، پیش‌نمایش را fail-closed می‌کند.
 - پس از موفقیت، `exit_depth_checked=true` و جزئیات عمق/VWAP خروج در پاسخ موجود است؛ `final_risk_checked=false`، `ready_for_manual_review=false`، `execution_authorized=false` و `live_order_submitted=false` دست‌نخورده می‌مانند.
 - تست API برای Long، Short، عمق خروج ناکافی و snapshot کهنه اضافه شده است. CI روی SHA `15c47a94c94b18739dafde86cef0e350afe0a688` سبز است (۶/۶ Job؛ ۱۴۳۷ passed، ۲ skipped در هر دو سیستم‌عامل). هیچ تست محلی یا سفارش واقعی اجرا نشده است.
+
+
+## تکمیل مرحله دقت و ریسک حساب اصلی — 2026-12-27
+
+- مقدار محاسبه‌شده با \`amountPrecisions\` نماد رو به پایین گرد می‌شود؛ اگر گام مقدار یا گام قیمت منتشرشده موجود نباشد، پیش‌نمایش fail-closed است.
+- قیمت مرجع ورود، حد ضرر و اهداف با \`pricePrecisions\` و در جهت محافظه‌کارانه گرد می‌شوند. حداقل notional تعهدی مستقل و برابر قاعده مشاهده‌شده 0.5 USDT باقی می‌ماند؛ حداقل 11 USDT اسپات اعمال نمی‌شود.
+- \`final_risk_checked=true\` و \`ready_for_manual_review=true\` فقط بعد از عبور از چک‌های حساب، زیان روزانه، عمق ورود/خروج، دقت مقدار/قیمت، حداقل سفارش، سقف وجه تضمین و استفاده حداکثر 20٪ از عمق ثبت می‌شوند. هزینه تمدید/فاندینگ در این برآورد نیست و جداگانه اعلام می‌شود.
+- \`POST /trading-bot/main/orders/prepare\` اکنون توکن تصادفی یک‌بارمصرف با مهلت سه دقیقه ایجاد می‌کند؛ فقط hash توکن ذخیره می‌شود. \`POST /trading-bot/main/orders/{id}/confirm\` snapshot ریسک را دوباره می‌سنجد و فقط تأیید کاربر را ثبت می‌کند؛ این endpoint سفارش نمی‌فرستد و \`execution_authorized=false\` می‌ماند.
+- Ledger تابع جداگانه برای claim سفارش تأییدشده دارد که به هر سه شرط manual approval، live orders و execution authorization نیاز دارد؛ مسیر API ارسال سفارش و حفاظت خودکار OCO هنوز متصل نشده‌اند.
+- CI روی SHA کد \`99526df393e5350c661aa1f86b1f55d84025fdd4\` سبز است: 6/6 Job؛ Backend Ubuntu و Windows هر دو 1444 passed، 2 skipped و 11 warnings؛ Frontend، Signal Analytics، PostgreSQL Integration، Deployment Audit و Graphify موفق.
+- وضعیت نهایی: مرحله precision/final-risk/manual-confirm در کد و تست تکمیل؛ ارسال سفارش، نصب خودکار OCO، supervisor/worker حساب اصلی و اثبات Runtime واقعی باز هستند. هیچ سفارش واقعی، merge یا deploy انجام نشده است.
