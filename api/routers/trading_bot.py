@@ -36,6 +36,7 @@ from services.nobitex_market_rules import (
     USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT,
     NobitexMarketRulesError,
     fetch_public_market_rules,
+    round_price_to_step,
 )
 from services.nobitex_wallet_valuation import value_wallet_snapshot
 from services.trading_bot_equity_snapshots import record_wallet_equity_snapshot
@@ -945,6 +946,42 @@ def preview_main_account_risk(
             raise MainTradingRiskError("main_delegation_limit_unknown")
         delegation_limit = matching[0].get("limit")
 
+        with requests.Session() as public_session:
+            market_rules = fetch_public_market_rules(
+                session=public_session, symbol=body.market_symbol
+            )
+        if market_rules.price_step is None:
+            raise NobitexMarketRulesError("market_rule_price_step_missing")
+        amount_step = market_rules.amount_step
+        price_step = market_rules.price_step
+        adverse_price_rounding = "up" if body.direction == "long" else "down"
+        reference_entry = round_price_to_step(
+            candidate["price"], price_step, direction=adverse_price_rounding
+        )
+        stop_reference = round_price_to_step(
+            candidate["stop_loss"], price_step, direction=adverse_price_rounding
+        )
+        raw_targets = candidate.get("take_profit_levels")
+        if isinstance(raw_targets, list):
+            rounded_targets = []
+            for index, item in enumerate(raw_targets[:3], start=1):
+                raw_price = item.get("price", item.get("value", item.get("target"))) if isinstance(item, dict) else item
+                rounded_price = round_price_to_step(
+                    raw_price, price_step, direction=adverse_price_rounding
+                )
+                rounded_targets.append(
+                    {**item, "price": str(rounded_price)}
+                    if isinstance(item, dict)
+                    else str(rounded_price)
+                )
+        else:
+            rounded_targets = raw_targets
+        fallback_target = candidate.get("take_profit")
+        if fallback_target is not None:
+            fallback_target = round_price_to_step(
+                fallback_target, price_step, direction=adverse_price_rounding
+            )
+
         orderbook = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
         orderbook_age_seconds = (
             datetime.now(timezone.utc) - orderbook.observed_at
@@ -953,8 +990,6 @@ def preview_main_account_risk(
             raise PaperOrderBookError("main_orderbook_stale")
         entry_order_side = "buy" if body.direction == "long" else "sell"
         exit_order_side = "sell" if body.direction == "long" else "buy"
-        reference_entry = Decimal(str(candidate["price"]))
-        stop_reference = Decimal(str(candidate["stop_loss"]))
         configured_slippage = Decimal(main_config["slippage_rate"])
         effective_entry_slippage = configured_slippage
         effective_exit_slippage = configured_slippage
@@ -991,10 +1026,10 @@ def preview_main_account_risk(
                 market=market_row,
                 direction=body.direction,
                 leverage=body.leverage,
-                entry_price=candidate["price"],
-                stop_loss=candidate["stop_loss"],
-                take_profit_levels=candidate.get("take_profit_levels"),
-                fallback_take_profit=candidate.get("take_profit"),
+                entry_price=reference_entry,
+                stop_loss=stop_reference,
+                take_profit_levels=rounded_targets,
+                fallback_take_profit=fallback_target,
                 free_margin_usdt=account_check["free_margin_usdt"],
                 committed_margin_usdt=account_check["committed_position_collateral_usdt"],
                 delegation_limit=delegation_limit,
@@ -1003,6 +1038,7 @@ def preview_main_account_risk(
                 entry_slippage_rate=effective_entry_slippage,
                 exit_slippage_rate=effective_exit_slippage,
                 max_quantity=depth_quantity_cap,
+                quantity_step=amount_step,
             )
             entry_depth_fill = simulate_depth_fill(
                 orderbook,
@@ -1091,7 +1127,21 @@ def preview_main_account_risk(
                 else (exit_depth_fill.average_price - stop_reference) / stop_reference
             ),
         )
+        final_quantity = Decimal(risk_preview["quantity"])
+        if final_quantity % amount_step != 0:
+            raise MainTradingRiskError("main_quantity_precision_not_satisfied")
+        if Decimal(risk_preview["notional_usdt"]) < USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT:
+            raise MainTradingRiskError("main_margin_notional_below_minimum")
+
         risk_preview.update({
+            "exchange_quantity_precision_checked": True,
+            "exchange_price_precision_checked": True,
+            "exchange_amount_step": format(amount_step, "f"),
+            "exchange_price_step": format(price_step, "f"),
+            "rounded_entry_price_reference": format(reference_entry, "f"),
+            "rounded_stop_loss_reference": format(stop_reference, "f"),
+            "order_minimum_notional_usdt": format(USER_OBSERVED_MARGIN_MIN_NOTIONAL_USDT, "f"),
+            "order_minimum_passed": True,
             "order_book_checked": True,
             "entry_depth_checked": True,
             "exit_depth_checked": True,
@@ -1133,7 +1183,7 @@ def preview_main_account_risk(
         mark_nobitex_verified(session, user_id=user.id)
     except HTTPException:
         raise
-    except (MainAccountPreflightError, MainTradingRiskError, PaperOrderBookError) as exc:
+    except (MainAccountPreflightError, MainTradingRiskError, PaperOrderBookError, NobitexMarketRulesError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except (TradingBotCredentialError, CredentialEncryptionError, NobitexApiKeyError) as exc:
         _raise_credential_error(exc)
@@ -1205,7 +1255,10 @@ def prepare_main_order_review(
         "observed_exit_slippage_rate", "visible_entry_depth_quantity",
         "visible_exit_depth_quantity", "depth_limited",
         "max_visible_depth_utilization_pct",
-        "fee_rate_per_side", "entry_depth_checked", "exit_depth_checked",
+        "fee_rate_per_side", "exchange_quantity_precision_checked", "exchange_price_precision_checked",
+        "exchange_amount_step", "exchange_price_step", "rounded_entry_price_reference",
+        "rounded_stop_loss_reference", "order_minimum_notional_usdt", "order_minimum_passed",
+        "entry_depth_checked", "exit_depth_checked",
         "daily_loss_guard_checked", "daily_realized_loss_usdt",
         "daily_loss_limit_usdt", "daily_loss_remaining_usdt",
         "final_risk_checked", "ready_for_manual_review",
