@@ -5,20 +5,20 @@
 ## وضعیت ثبت‌شده در 2026-12-27
 - مخزن: https://github.com/a3mun/Trademun
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `12ac2803c832d85a24cf2d402dc42cc2625afaed`.
-- تغییرات مستنداتی بعد از این SHA، کد اجرایی را تغییر نداده‌اند؛ برای HEAD مستنداتی فعلی، شاخه را مستقیماً از GitHub بخوانید.
+- آخرین SHA کد دارای CI کامل سبز: `15c47a94c94b18739dafde86cef0e350afe0a688`.
+- CI کامل روی این SHA موفق است؛ تغییرات مستنداتی بعد از آن فقط handoff را به‌روز می‌کنند.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. نام شاخه سرور را حدس نزنید.
 - PR #18 باز (OPEN) و پیش‌نویس (DRAFT) با base فعلی `feature/trading-bot-nobitex-v1`؛ بدون مجوز مستقل تغییر نکند.
 - Issue #17 پیگیری Stop Loss؛ باز و ناتمام.
-- نتایج دقیق GitHub Actions روی `12ac2803c832d85a24cf2d402dc42cc2625afaed`:
-  - [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52099820639): **۶/۶ Job موفق**
-    - `full-backend-tests (ubuntu-latest)`: 1434 passed, 2 skipped, 9 warnings
+- نتایج دقیق GitHub Actions روی `15c47a94c94b18739dafde86cef0e350afe0a688`:
+  - [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/52103223373): **۶/۶ Job موفق**
+    - `full-backend-tests (ubuntu-latest)`: 1437 passed, 2 skipped, 9 warnings
     - `full-backend-tests (windows-latest)`: 1434 passed, 2 skipped, 9 warnings
     - `signal-analytics-tests`: Success
     - `shared-cache-postgres-integration`: Success
     - `frontend-build`: Success
     - `deployment-audit-script`: Success
-  - [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52099820630): **Success**
+  - [Graphify project knowledge map](https://github.com/a3mun/Trademun/actions/runs/52103223601): **Success**
 - CI سبز، Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
 
 ## محدودیت‌های مالک
@@ -247,4 +247,4 @@
 - `POST /trading-bot/main/risk-preview` عمق خروج Stop Loss را هم بررسی می‌کند: Long با Bid/فروش و Short با Ask/خرید.
 - اندازه سفارش به ۲۰٪ عمق قابل مشاهده هر دو سمت محدود است؛ سقف لغزش خروج اعمال می‌شود و در صورت عمق ناقص، حجم کاهش یافته و هر دو سمت دوباره بررسی می‌شوند. نبود عمق خروج کافی باعث رد پیش‌نمایش می‌شود.
 - خروجی موفق شامل VWAP، مقدار پرشدنی، تعداد سطوح و قیمت محدود خروج است. `exit_depth_checked=true`؛ اما `final_risk_checked=false` و `ready_for_manual_review=false` باقی مانده‌اند.
-- تست‌های API برای Long، Short و عمق خروج ناکافی اضافه شده‌اند. تأیید نهایی CI روی HEAD جدید لازم است. سفارش واقعی، merge و deploy انجام نشده‌اند.
+- تست‌های API برای Long، Short و عمق خروج ناکافی اضافه شده‌اند. snapshot دفتر سفارش با timestamp صرافی حداکثر ۸ ثانیه پذیرفته می‌شود؛ snapshot قدیمی‌تر پیش‌نمایش را متوقف می‌کند. CI روی SHA `15c47a94c94b18739dafde86cef0e350afe0a688` با ۶/۶ Job سبز شد؛ Backend Ubuntu/Windows هر دو ۱۴۳۷ passed و ۲ skipped داشتند. سفارش واقعی، merge و deploy انجام نشده‌اند.
