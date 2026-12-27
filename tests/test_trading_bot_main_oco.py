@@ -300,6 +300,7 @@ def test_oco_position_snapshot_requires_exact_open_position_and_reserved_liabili
         ({"side": "sell"}, "oco_position_side_mismatch"),
         ({"liability": "0.9"}, "oco_position_liability_mismatch"),
         ({"liabilityInOrder": "0.9"}, "oco_position_liability_reservation_mismatch"),
+        ({"assetInOrder": "1"}, "oco_position_asset_reservation_mismatch"),
         ({"srcCurrency": "eth"}, "oco_position_market_mismatch"),
     ],
 )
