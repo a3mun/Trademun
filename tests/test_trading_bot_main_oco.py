@@ -43,6 +43,7 @@ def plan(position=None, **overrides):
         "stop_limit_price": "97",
         "price_tick_size": "1",
         "minimum_order_value_usdt": "10",
+        "take_profit_allocations": ["0.50", "0.30", "0.20"],
     }
     args.update(overrides)
     return plan_three_target_position_oco(**args)
@@ -162,3 +163,11 @@ def test_oco_planner_requires_open_position_and_three_targets():
         plan(position=long_position(status="Closed"))
     with pytest.raises(MainOcoPlanningError, match="three_take_profit_prices_required"):
         plan(take_profit_prices=["102", "104"])
+
+
+
+def test_oco_planner_requires_explicit_allocations_summing_to_one():
+    with pytest.raises(MainOcoPlanningError, match="take_profit_allocations_must_sum_to_one"):
+        plan(take_profit_allocations=["0.50", "0.30", "0.10"])
+    with pytest.raises(MainOcoPlanningError, match="three_take_profit_allocations_required"):
+        plan(take_profit_allocations=["0.5", "0.5"])
