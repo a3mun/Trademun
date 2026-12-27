@@ -1000,11 +1000,11 @@ export function TradingBotPanel() {
   const [activeAccountMode, setActiveAccountMode] = useState<"paper" | "main">("paper");
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    window.scrollTo({ top: 0, behavior });
   }, [activeBotView, reportsSubtab, guideSubtab]);
 
   const [connection, setConnection] = useState<Connection | null>(null);
-  const [tradePermissionRequested, setTradePermissionRequested] = useState(false);
   const [walletTotalsUsdt, setWalletTotalsUsdt] = useState<WalletTotalsUsdt | null>(null);
   const [walletTotals, setWalletTotals] = useState<WalletTotals | null>(null);
   const [walletSnapshotAt, setWalletSnapshotAt] = useState<string | null>(null);
@@ -1401,7 +1401,7 @@ export function TradingBotPanel() {
       setMainPreflightResults({});
       setNotice("تنظیمات مستقل معاملات اصلی ذخیره شد؛ ارسال سفارش واقعی همچنان غیرفعال است.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ذخیره تنظیمات معاملات اصلی انجام نشد.");
+      setError(networkAwareError(err, "ذخیره تنظیمات معاملات اصلی انجام نشد."));
     } finally {
       setMainSettingsSaving(false);
     }
@@ -1497,7 +1497,7 @@ export function TradingBotPanel() {
       setActiveAccountMode(mode);
       setNotice(mode === "paper" ? "حساب دمو انتخاب شد." : "حساب اصلی انتخاب شد؛ پایش دمو متوقف و سفارش واقعی همچنان غیرفعال است.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تغییر نوع معاملات انجام نشد.");
+      setError(networkAwareError(err, "تغییر نوع معاملات انجام نشد."));
     }
   };
 
@@ -1564,7 +1564,7 @@ export function TradingBotPanel() {
         move_stop_to_breakeven_after_tp1: settings.move_stop_to_breakeven_after_tp1,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت تنظیمات ریسک انجام نشد.");
+      setError(networkAwareError(err, "دریافت تنظیمات ریسک انجام نشد."));
     }
   }, [token, authHeaders, paperSessionId, paperSessionActive]);
 
@@ -1576,7 +1576,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       setPaperDailyRisk(payload.daily_risk as PaperDailyRiskStatus);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت وضعیت ریسک روزانه انجام نشد.");
+      setError(networkAwareError(err, "دریافت وضعیت ریسک روزانه انجام نشد."));
     }
   }, [token, authHeaders, paperSessionId]);
 
@@ -1614,7 +1614,7 @@ export function TradingBotPanel() {
         ? "تنظیم ورود خودکار دمو ذخیره شد؛ ثبت خودکار با فعال‌بودن مدیریت معاملات باز در سرور و رعایت شروط ریسک انجام می‌شود؛ سفارش واقعی نیز ارسال نمی‌شود."
         : "ورود خودکار دمو غیرفعال شد؛ مدیریت موقعیت‌های باز ادامه دارد.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تغییر وضعیت ورود خودکار انجام نشد.");
+      setError(networkAwareError(err, "تغییر وضعیت ورود خودکار انجام نشد."));
     } finally {
       setPaperAutoEntrySaving(false);
     }
@@ -1639,7 +1639,7 @@ export function TradingBotPanel() {
       setNotice("ربات دمو متوقف شد: ورودهای جدید مسدود و ورود خودکار خاموش است. مدیریت موقعیت‌های باز برای اجرای حد ضرر و خروج‌ها روشن می‌ماند.");
     } catch (err) {
       await loadPaperDailyRisk();
-      setError(err instanceof Error ? err.message : "توقف امن ربات کامل نشد؛ وضعیت را تازه‌سازی کنید.");
+      setError(networkAwareError(err, "توقف امن ربات کامل نشد؛ وضعیت را تازه‌سازی کنید."));
     } finally {
       setPaperKillSwitchSaving(false);
       setPaperAutoEntrySaving(false);
@@ -1667,7 +1667,7 @@ export function TradingBotPanel() {
         ? "ورودهای جدید دمو متوقف شدند؛ مدیریت موقعیت‌های باز ادامه دارد."
         : "توقف ورودهای دمو برداشته شد؛ سایر کنترل‌های ریسک همچنان الزامی‌اند.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تغییر کلید توقف انجام نشد.");
+      setError(networkAwareError(err, "تغییر کلید توقف انجام نشد."));
     } finally {
       setPaperKillSwitchSaving(false);
     }
@@ -1686,7 +1686,7 @@ export function TradingBotPanel() {
         exit_slippage_pct: (Number(costs.exit_slippage_rate) * 100).toString(),
       } : { fee_pct: "0.13", exit_slippage_pct: "0.05" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت فرض هزینه اجرا انجام نشد.");
+      setError(networkAwareError(err, "دریافت فرض هزینه اجرا انجام نشد."));
     }
   }, [token, authHeaders, paperSessionId, paperSessionActive]);
 
@@ -1716,7 +1716,7 @@ export function TradingBotPanel() {
       setNotice("برآورد هزینه معاملات دمو ذخیره شد؛ این اعداد تخمینی هستند و نرخ قطعی صرافی نیستند.");
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ذخیره فرض هزینه اجرا انجام نشد.");
+      setError(networkAwareError(err, "ذخیره فرض هزینه اجرا انجام نشد."));
       return false;
     } finally {
       setPaperExecutionCostSaving(false);
@@ -1764,7 +1764,7 @@ export function TradingBotPanel() {
       setPaperRiskPreview(null);
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ذخیره تنظیمات ریسک انجام نشد.");
+      setError(networkAwareError(err, "ذخیره تنظیمات ریسک انجام نشد."));
       return false;
     } finally { setPaperRiskSaving(false); }
   };
@@ -1845,7 +1845,7 @@ export function TradingBotPanel() {
           onConfirm: async () => { setConfirmation(null); await closePaperPosition(item, true); },
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : "دریافت برآورد قیمت بستن موقعیت انجام نشد.");
+        setError(networkAwareError(err, "دریافت برآورد قیمت بستن موقعیت انجام نشد."));
       } finally {
         paperCloseRequests.current.delete(item.id);
         setPaperCloseLoading(null);
@@ -1873,7 +1873,7 @@ export function TradingBotPanel() {
         : `بخشی از موقعیت دمو بسته شد؛ مقدار باقی‌مانده: ${payload.remaining_quantity}. برای ادامه دوباره اقدام کنید.`);
       await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperEvents(), loadPaperCostEvents(), loadPaperReport(), loadPaperDailyRisk()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "بستن موقعیت دمو انجام نشد.");
+      setError(networkAwareError(err, "بستن موقعیت دمو انجام نشد."));
     } finally {
       paperCloseRequests.current.delete(item.id);
       setPaperCloseLoading(null);
@@ -1953,9 +1953,9 @@ export function TradingBotPanel() {
         ? `درخواست ${item.market_symbol} قبلاً ثبت شده است؛ موقعیت تکراری ساخته نشد. شناسه موقعیت: #${payload.position_id ?? "—"}.`
         : `موقعیت دمو ${item.market_symbol} · ${item.timeframe} با شناسه #${payload.position_id ?? "—"} ثبت شد. موقعیت در بخش «معاملات ← موقعیت‌های ثبت‌شده» نمایش داده می‌شود؛ هیچ سفارش واقعی ارسال نشد.`);
       await Promise.all([loadPaperSession(), loadPaperPositions(), loadPaperEvents(), loadPaperCostEvents(), loadPaperReport(), loadPaperDailyRisk()]);
-      window.requestAnimationFrame(() => window.requestAnimationFrame(() => document.getElementById("bot-paper-positions")?.scrollIntoView({ behavior: "smooth", block: "start" })));
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => document.getElementById("bot-paper-positions")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ثبت موقعیت دمو انجام نشد.");
+      setError(networkAwareError(err, "ثبت موقعیت دمو انجام نشد."));
     } finally {
       paperEntryRequests.current.delete(key);
       setPaperEntryLoading(null);
@@ -1991,7 +1991,7 @@ export function TradingBotPanel() {
       setPaperRiskPreview({ key, data: preview });
       return preview;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "محاسبه حجم دمو انجام نشد.");
+      setError(networkAwareError(err, "محاسبه حجم دمو انجام نشد."));
       return null;
     } finally { setPaperRiskPreviewLoading(null); }
   };
@@ -2020,7 +2020,7 @@ export function TradingBotPanel() {
       window.URL.revokeObjectURL(url);
       setNotice("گزارش معاملات بسته‌شده دمو با موفقیت آماده شد.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ساخت خروجی اکسل انجام نشد.");
+      setError(networkAwareError(err, "ساخت خروجی اکسل انجام نشد."));
     } finally {
       setPaperExportLoading(false);
     }
@@ -2109,7 +2109,7 @@ export function TradingBotPanel() {
       }
       setPaperEvents(events);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت رویدادهای ربات انجام نشد.");
+      setError(networkAwareError(err, "دریافت رویدادهای ربات انجام نشد."));
     } finally {
       paperEventsRequestInFlight.current = false;
     }
@@ -2151,7 +2151,7 @@ export function TradingBotPanel() {
       }
     } catch (err) {
       if (paperCostEventsSessionRef.current === requestedSessionId) {
-        setError(err instanceof Error ? err.message : "دریافت دفتر مالی دمو انجام نشد.");
+        setError(networkAwareError(err, "دریافت دفتر مالی دمو انجام نشد."));
       }
     } finally {
       if (paperCostEventsRequestInFlight.current === requestedSessionId) {
@@ -2174,7 +2174,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       setPaperReport(payload.report && typeof payload.report === "object" ? payload.report as PaperReport : null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت گزارش عملکرد دمو انجام نشد.");
+      setError(networkAwareError(err, "دریافت گزارش عملکرد دمو انجام نشد."));
     } finally {
       paperReportRequestInFlight.current = false;
       setPaperReportLoading(false);
@@ -2219,7 +2219,7 @@ export function TradingBotPanel() {
       setPaperPositions([]);
       setNotice("حساب دمو ایجاد شد؛ هنوز پردازش خودکار معاملات فعال نشده است.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ایجاد حساب دمو انجام نشد.");
+      setError(networkAwareError(err, "ایجاد حساب دمو انجام نشد."));
     } finally {
       setPaperLoading(false);
     }
@@ -2245,7 +2245,7 @@ export function TradingBotPanel() {
       await Promise.all([loadPaperEvents(), loadPaperCostEvents(), loadPaperReport(), loadPaperDailyRisk()]);
       setNotice("حساب دمو متوقف شد.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "توقف حساب دمو انجام نشد.");
+      setError(networkAwareError(err, "توقف حساب دمو انجام نشد."));
     } finally {
       setPaperLoading(false);
     }
@@ -2282,7 +2282,7 @@ export function TradingBotPanel() {
       paperOpportunityScanAt.current = typeof payload.scan_at === "string" ? payload.scan_at : new Date().toISOString();
       setNotice("بررسی فرصت‌ها تکمیل شد؛ این فهرست فقط غربال‌گری تحلیلی است و معامله‌ای ایجاد نکرده است.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "بررسی فرصت‌های دمو انجام نشد.");
+      setError(networkAwareError(err, "بررسی فرصت‌های دمو انجام نشد."));
     } finally {
       paperOpportunityRequest.current = false;
       setPaperOpportunityLoading(false);
@@ -2305,7 +2305,7 @@ export function TradingBotPanel() {
       if (!response.ok) throw new Error(errorText(payload.detail));
       setMarginMarkets(Array.isArray(payload.markets) ? payload.markets : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "بررسی بازارهای تعهدی انجام نشد.");
+      setError(networkAwareError(err, "بررسی بازارهای تعهدی انجام نشد."));
     } finally {
       marketRequestInFlight.current = false;
       setMarketLoading(false);
@@ -2516,7 +2516,7 @@ export function TradingBotPanel() {
         body: JSON.stringify({
           public_key: publicKey.trim(),
           private_key: privateKey,
-          permissions: tradePermissionRequested ? ["READ", "TRADE"] : ["READ"],
+          permissions: ["READ"],
         }),
         cache: "no-store",
       });
@@ -2525,14 +2525,12 @@ export function TradingBotPanel() {
       const connected = payload.connection as Connection;
       setConnection(connected);
       setPublicKey("");
-      // A one-time scope choice must not silently carry into a later reconnect.
-      setTradePermissionRequested(false);
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
       setMarginMarkets([]);
-      setNotice(tradePermissionRequested ? "کلید با مجوزهای اعلام‌شده READ و TRADE ثبت شد؛ هنوز هیچ سفارش واقعی ارسال نشده است." : "حساب نوبیتکس با دسترسی READ متصل شد.");
+      setNotice("حساب نوبیتکس با دسترسی READ متصل شد؛ ثبت سفارش واقعی در نسخه فعلی غیرفعال است.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "اتصال حساب انجام نشد.");
+      setError(networkAwareError(err, "اتصال حساب انجام نشد."));
     } finally {
       // Never persist the private key in browser storage or leave it in the form.
       setPrivateKey("");
@@ -2554,7 +2552,6 @@ export function TradingBotPanel() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(errorText(payload.detail));
       setConnection(payload.connection as Connection);
-      setTradePermissionRequested(false);
 
       setWalletTotalsUsdt(null);
       setWalletSnapshotAt(null);
@@ -2564,7 +2561,7 @@ export function TradingBotPanel() {
       setPublicKey("");
       setNotice("اتصال قطع شد و اطلاعات کلید از رکورد فعال پاک شد.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "قطع اتصال انجام نشد.");
+      setError(networkAwareError(err, "قطع اتصال انجام نشد."));
     } finally {
       setDisconnecting(false);
     }
@@ -3213,7 +3210,7 @@ export function TradingBotPanel() {
             <form onSubmit={handleConnect} className="space-y-3">
               <div className="rounded-xl border border-[#d6ad60]/20 bg-[#d6ad60]/[0.06] p-3">
                 <p className="text-sm font-bold text-[#e2c17e]">راهنمای سریع اتصال</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-300">در نوبیتکس API Key بسازید و دسترسی READ را حتماً فعال کنید. اگر می‌خواهید مسیر معاملات اصلی را هم آزمایش کنید، TRADE را نیز در نوبیتکس فعال و گزینه زیر را انتخاب کنید.</p><p className="mt-1 text-[10px] leading-5 text-slate-500">IP سرور آنلاین: <bdi dir="ltr" className="font-mono text-emerald-200">185.128.139.24</bdi>؛ برای لوکال، IP خروجی همان سیستم بک‌اند را وارد کنید.</p>
+                <p className="mt-1 text-[11px] leading-5 text-slate-300">در نوبیتکس API Key بسازید و فقط دسترسی READ را فعال کنید. در نسخه فعلی ثبت سفارش واقعی وجود ندارد؛ دسترسی TRADE، برداشت یا انتقال وجه لازم نیست.</p>
               </div>
               <div>
                 <label htmlFor="nobitex-public-key" className="mb-1.5 block text-xs font-medium text-slate-300">کلید عمومی اتصال</label>
@@ -3242,23 +3239,11 @@ export function TradingBotPanel() {
                   className="h-10 border-white/10 bg-[#09131d] text-left font-mono text-xs text-white"
                 />
               </div>
-              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-3 text-xs leading-5 text-slate-200">
-                <input
-                  type="checkbox"
-                  checked={tradePermissionRequested}
-                  onChange={(event) => setTradePermissionRequested(event.target.checked)}
-                  className="mt-1 h-4 w-4 accent-[#c6a15b]"
-                />
-                <span>
-                  <b className="text-amber-200">ثبت مجوز TRADE برای آزمایش معاملات اصلی</b>
-                  <span className="mt-1 block text-[10px] text-slate-400">این گزینه فقط مجوز اعلام‌شده را در اتصال ذخیره می‌کند؛ ثبت سفارش واقعی هنوز فعال نیست و هیچ سفارشی ارسال نمی‌شود.</span>
-                </span>
-              </label>
               <div className="rounded-xl border border-sky-400/15 bg-sky-400/[0.05] p-3 text-xs leading-6 text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
                   <ShieldCheck className="h-3.5 w-3.5" /> کدام دسترسی‌ها لازم است؟
                 </div>
-                <p>برای مشاهده حساب، <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. برای سفارش‌های اصلی پس از تکمیل و فعال‌سازی مسیر تأیید هر سفارش توسط خودتان، <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> نیاز خواهد بود. <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> برای ربات لازم نیست و برداشت وجه پشتیبانی نمی‌شود.</p>
+                <p>در نسخه فعلی فقط دسترسی <bdi dir="ltr" className="font-mono text-white">READ</bdi> لازم است. دسترسی‌های <bdi dir="ltr" className="font-mono text-white">TRADE</bdi> و <bdi dir="ltr" className="font-mono text-white">WITHDRAW</bdi> را فعال نکنید؛ مسیر سفارش واقعی هنوز پیاده‌سازی نشده است.</p>
                 <p className="mt-1">برای استفاده از معاملات تعهدی، موجودی موردنیاز را خودتان در پنل نوبیتکس به کیف‌پول تعهدی منتقل کنید. این جابه‌جایی خارج از تریدمون انجام می‌شود و ربات به مجوز انتقال یا برداشت نیاز ندارد.</p>
                 <a href="https://apidocs.nobitex.ir/api_key/api-key-guide" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-sky-300 underline underline-offset-2">مشاهده راهنمای رسمی نوبیتکس</a>
               </div>
@@ -3461,7 +3446,7 @@ export function TradingBotPanel() {
           <div className="grid gap-3 sm:grid-cols-2">
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">1. اتصال امن نوبیتکس</h4>
-              <p className="mt-1 text-xs leading-6 text-slate-400">برای خواندن موجودی و اطلاعات حساب، مجوز <bdi className="font-mono text-sky-200">READ</bdi> کافی است؛ کلید خصوصی در مرورگر ذخیره نمی‌شود و مجوز برداشت لازم نیست. در صورت محدودسازی IP، برای سرور آنلاین از <bdi dir="ltr" className="font-mono text-sky-200">185.128.139.24</bdi> و برای اجرای لوکال از IP خروجی همان سیستم بک‌اند استفاده کنید.</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">برای خواندن موجودی و اطلاعات حساب فقط مجوز <bdi className="font-mono text-sky-200">READ</bdi> را فعال کنید؛ دسترسی معامله و برداشت در نسخه فعلی لازم نیست. کلید خصوصی در مرورگر ذخیره نمی‌شود.</p>
             </article>
             <article className="rounded-xl border border-white/[0.07] bg-[#0b1620] p-3">
               <h4 className="text-sm font-bold text-white">2. ساخت حساب دمو</h4>
@@ -3757,7 +3742,7 @@ export function TradingBotPanel() {
                 <h4 className="text-xs font-bold text-amber-100">ثبت سفارش آزمایشی دستی</h4>
                 <span className="rounded-md border border-amber-400/20 px-2 py-1 text-[9px] font-bold text-amber-200">فعلاً قفل</span>
               </div>
-              <p className="mt-2 text-[10px] leading-5 text-slate-300">برای آزمون واقعی API باید مسیر ثبت و لغو سفارش، مجوز TRADE، سقف مبلغ و تأیید جداگانه هر سفارش آماده و تست شود. فعلاً هیچ سفارشی ارسال نمی‌شود.</p>
+              <p className="mt-2 text-[10px] leading-5 text-slate-300">پیش از هرگونه فعال‌سازی آینده، مسیر ثبت و لغو سفارش، حفاظت حد ضرر، سقف مبلغ و تأیید مستقیم شما باید جداگانه آماده و آزموده شوند. فعلاً هیچ سفارشی ارسال نمی‌شود.</p>
               <Button type="button" disabled className="mt-2 h-9 w-full cursor-not-allowed bg-white/[0.06] text-[10px] text-slate-500">ثبت سفارش آزمایشی · غیرفعال</Button>
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-[#0b1822] p-3">
