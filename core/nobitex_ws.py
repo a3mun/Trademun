@@ -307,15 +307,28 @@ class _StatsHandler(SubscriptionEventHandler):
     async def on_subscribed(self, ctx) -> None:
         with _nobitex_subscription_lock:
             _nobitex_acknowledged_channels.add(self.channel)
+            # Dynamic subscriptions are active by definition. Preserve the
+            # established trade log contract even before the next symbol sync.
+            if self.channel.startswith("public:trades-") and (
+                self.dynamic or self.channel in _active_nobitex_channels()
+            ) and self.channel not in _nobitex_logged_active_channels:
+                logger.info("[NobitexWS] active trade channel subscribed: %s", self.channel)
+                _nobitex_logged_active_channels.add(self.channel)
         _log_active_subscription_acknowledgements()
 
     async def on_subscribing(self, ctx) -> None:
         if self.dynamic or self.channel in _active_nobitex_channels():
-            logger.info("[NobitexWS] active channel subscribing/reconnecting: %s code=%s reason=%s", self.channel, getattr(ctx, "code", None), getattr(ctx, "reason", None))
+            if self.channel.startswith("public:trades-"):
+                logger.info("[NobitexWS] active trade channel subscribing/reconnecting: %s code=%s reason=%s", self.channel, getattr(ctx, "code", None), getattr(ctx, "reason", None))
+            else:
+                logger.info("[NobitexWS] active channel subscribing/reconnecting: %s code=%s reason=%s", self.channel, getattr(ctx, "code", None), getattr(ctx, "reason", None))
 
     async def on_error(self, ctx) -> None:
-        if self.channel.startswith(("public:trades-", "public:orderbook-")):
-            logger.warning("[NobitexWS] market channel subscription error: %s code=%s error=%s", self.channel, getattr(ctx, "code", None), type(getattr(ctx, "error", None)).__name__)
+        error_type = type(getattr(ctx, "error", None)).__name__
+        if self.channel.startswith("public:trades-"):
+            logger.warning("[NobitexWS] trade channel subscription error: %s code=%s error=%s", self.channel, getattr(ctx, "code", None), error_type)
+        elif self.channel.startswith("public:orderbook-"):
+            logger.warning("[NobitexWS] orderbook channel subscription error: %s code=%s error=%s", self.channel, getattr(ctx, "code", None), error_type)
 
     async def on_publication(self, ctx: PublicationContext) -> None:
         try:
@@ -628,7 +641,10 @@ def _log_active_subscription_acknowledgements() -> None:
             for prefix in ("public:orderbook-", "public:trades-"):
                 channel = prefix + symbol
                 if channel in acknowledged and channel not in _nobitex_logged_active_channels:
-                    logger.info("[NobitexWS] active channel subscription acknowledged: %s", channel)
+                    if prefix == "public:trades-":
+                        logger.info("[NobitexWS] active trade channel subscribed: %s", channel)
+                    else:
+                        logger.info("[NobitexWS] active channel subscription acknowledged: %s", channel)
                     _nobitex_logged_active_channels.add(channel)
 
 
