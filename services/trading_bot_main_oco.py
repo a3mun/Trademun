@@ -257,7 +257,12 @@ def verify_main_oco_position_snapshot(
         raise MainOcoPlanningError("oco_position_snapshot_unavailable")
     if isinstance(expected_position_id, bool) or not isinstance(expected_position_id, int) or expected_position_id <= 0:
         raise MainOcoPlanningError("invalid_position_id")
-    if isinstance(position.get("id"), bool) or position.get("id") != expected_position_id:
+    raw_position_id = position.get("id")
+    if (
+        isinstance(raw_position_id, bool)
+        or not isinstance(raw_position_id, int)
+        or raw_position_id != expected_position_id
+    ):
         raise MainOcoPlanningError("oco_position_id_mismatch")
     if not isinstance(market_symbol, str) or not market_symbol.endswith("USDT") or len(market_symbol) <= 4:
         raise MainOcoPlanningError("unsupported_oco_market")
@@ -303,6 +308,8 @@ def verify_main_oco_position_snapshot(
     if liability_in_order != expected_amount:
         raise MainOcoPlanningError("oco_position_liability_reservation_mismatch")
     if asset_in_order > total_asset:
+        raise MainOcoPlanningError("oco_position_asset_reservation_mismatch")
+    if normalized_direction == "long" and asset_in_order != 0:
         raise MainOcoPlanningError("oco_position_asset_reservation_mismatch")
     if normalized_direction == "short" and asset_in_order <= 0:
         raise MainOcoPlanningError("oco_position_asset_reservation_unavailable")
