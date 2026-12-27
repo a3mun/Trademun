@@ -22,7 +22,7 @@
   - subscription چرخشی نمادها و تست reconnect نهایی.
   - `populate_existing=True` برای refresh ردیف‌های قفل‌شده پیش از stale-write check؛ تست PostgreSQL برای Candle/Quote و replay، به‌علاوه دو process مستقل و connection مجزا برای duplicate-event و stale-write.
   - shutdown graceful برای Scheduler و Paper Worker: drain jobها، توقف WebSocket thread، dispose Engine و مسیر cleanup برای SIGTERM.
-  - AutoEntry به‌صورت پیش‌فرض خاموش است و فقط با opt-in صریح زمان‌بندی می‌شود.
+  - Scheduler ورود خودکار دمو به‌صورت پیش‌فرض زمان‌بندی می‌شود؛ فعال‌سازی هر نشست همچنان opt-in صریح است و اشتراک، ریسک، هزینه، Kill Switch و مدیریت موقعیت الزامی‌اند. مقدار صریح `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false` همچنان امکان خاموش‌کردن سراسری ورودهای جدید را می‌دهد.
 - CI سبز، اجرای Runtime سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند. هیچ Worker/API/Scheduler واقعی اجرا یا restart نشده و هیچ سفارش واقعی ارسال نشده است.
 - Guarded Deploy: syntax، ShellCheck و تست‌های ایزوله preflight/approval marker/lock/root/schema/image/PostgreSQL سبز هستند؛ اولین `--check` روی سرور و `--apply` اجرا نشده‌اند و نیازمند مجوز مستقل‌اند.
 
