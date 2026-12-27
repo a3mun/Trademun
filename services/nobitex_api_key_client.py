@@ -315,7 +315,7 @@ class NobitexApiKeyClient:
             raise NobitexApiKeyError("invalid_page")
         if page is not None and from_id is not None:
             raise NobitexApiKeyError("page_and_from_id_mutually_exclusive")
-        if page_size < 1 or page_size > 100 or isinstance(page_size, bool) or not isinstance(page_size, int):
+        if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 100:
             raise NobitexApiKeyError("invalid_page_size")
         if from_id is not None and (
             isinstance(from_id, bool) or not isinstance(from_id, int) or from_id < 0
