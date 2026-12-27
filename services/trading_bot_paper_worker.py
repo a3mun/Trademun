@@ -426,7 +426,7 @@ def process_nobitex_quote_exits(
                     }.get(reason, "stale_quote_invalid_book")
                     stats[counter] += 1
                     diag_snapshot = diagnostic.get("snapshot")
-                    _record_worker_event(
+                    diagnostic_event_recorded = _record_worker_event(
                         db, user_id=paper_session.user_id, session_id=paper_session.id,
                         position_id=row.id, event_type="quote_data_quality",
                         event_key=f"paper-quote:book-unavailable:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
@@ -439,6 +439,16 @@ def process_nobitex_quote_exits(
                         },
                         occurred_at=current,
                     )
+                    if diagnostic_event_recorded is True:
+                        logger.warning(
+                            "[PaperQuoteWorker] executable orderbook unavailable: "
+                            "symbol=%s reason=%s book_age_seconds=%s transport=%s max_age_seconds=%.1f",
+                            row.symbol,
+                            reason,
+                            diagnostic.get("book_age_seconds"),
+                            diag_snapshot.get("book_transport_source") if isinstance(diag_snapshot, dict) else None,
+                            max_book_age_seconds,
+                        )
                     continue
 
                 book_at = datetime.fromisoformat(str(raw["book_observed_at"]).replace("Z", "+00:00"))
