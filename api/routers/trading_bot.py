@@ -1301,7 +1301,8 @@ def prepare_main_order_review(
         "timeframe", "direction", "strategy", "risk_profile",
     )
     risk_fields = (
-        "quantity", "quantity_currency", "entry_average_fill_price",
+        "quantity", "quantity_currency", "notional_usdt", "risk_budget_usdt",
+        "margin_cap_for_trade_usdt", "entry_average_fill_price",
         "entry_depth_filled_quantity", "entry_depth_levels_consumed",
         "margin_required_usdt", "estimated_stop_loss_usdt",
         "estimated_risk_budget_utilization_pct", "take_profit_estimates",
