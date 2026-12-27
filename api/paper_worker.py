@@ -317,7 +317,26 @@ def main() -> None:
     try:
         scheduler.start()
     finally:
-        scheduler.shutdown(wait=False)
+        try:
+            if getattr(scheduler, "running", True):
+                scheduler.shutdown(wait=True)
+        except Exception as exc:
+            logger.warning(
+                "[PaperWorker] scheduler shutdown failed: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
+        try:
+            from core.nobitex_ws import stop_nobitex_ws_background_thread
+
+            if not stop_nobitex_ws_background_thread(timeout=5.0):
+                logger.warning("[PaperWorker] Nobitex WS thread did not stop cleanly")
+        except Exception as exc:
+            logger.warning(
+                "[PaperWorker] Nobitex WS cleanup failed: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
         engine.dispose()
         _clear_worker_engine_cache()
 
