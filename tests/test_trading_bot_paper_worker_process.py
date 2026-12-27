@@ -83,13 +83,19 @@ def test_standalone_worker_does_not_schedule_auto_entry_when_flag_is_false(monke
             captured["jobs"].append(kwargs["id"])
 
         def start(self):
+            import signal
             captured["started"] = True
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
 
         def shutdown(self, wait=False):
             captured["shutdown"] = True
 
     monkeypatch.setattr(worker, "BlockingScheduler", FakeScheduler)
-    main()
+    previous_sigterm_handler = __import__("signal").getsignal(__import__("signal").SIGTERM)
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 128 + __import__("signal").SIGTERM
+    assert __import__("signal").getsignal(__import__("signal").SIGTERM) is previous_sigterm_handler
     assert captured["timezone"] == "UTC"
     assert captured["started"] is True
     assert captured["shutdown"] is True
