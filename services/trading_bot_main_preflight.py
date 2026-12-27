@@ -4,6 +4,7 @@ This module does not submit, reserve, amend, or cancel exchange orders.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -36,6 +37,7 @@ def build_main_account_preflight(
     past_positions_payload: dict[str, Any],
     delegation_payload: dict[str, Any],
     open_margin_orders: Any,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Evaluate live account constraints without authorizing an order."""
     side = {"long": "buy", "short": "sell"}.get(str(direction).lower())
@@ -107,6 +109,7 @@ def build_main_account_preflight(
             past_positions_payload=past_positions_payload,
             allocation_usdt=settings.get("allocation_usdt"),
             max_daily_loss_pct=settings.get("max_daily_loss_pct"),
+            now=now,
         )
     except MainDailyLossError as exc:
         raise MainAccountPreflightError(str(exc)) from None
