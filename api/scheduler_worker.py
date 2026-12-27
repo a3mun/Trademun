@@ -439,7 +439,10 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
         "fills", "closed_positions", "partial_stops", "partial_take_profits",
         "stale_quotes", "stale_trades", "ambiguous", "blocked_depth",
         "stop_latches", "active_symbols", "subscribed_symbols",
-        "symbol_universe_overflow",
+        "symbol_universe_overflow", "orderbook_subscriptions_acknowledged",
+        "trade_subscriptions_acknowledged", "stale_quote_missing_book",
+        "stale_quote_missing_timestamp", "stale_quote_future_timestamp",
+        "stale_quote_stale_book", "stale_quote_invalid_depth", "stale_quote_invalid_book",
     )
     safe_stats = {}
     for key in allowed_keys:

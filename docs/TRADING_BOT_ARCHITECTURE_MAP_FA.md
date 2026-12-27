@@ -284,3 +284,10 @@ GitHub Actions روی commit کد e1b05dc موفق شد: 765 تست Backend در
 - فایل `data/scheduler_status.json` علاوه بر heartbeat و فهرست jobها، آخرین تکمیل و نتیجه چرخه‌های Paper را ثبت می‌کند: مدیریت کندلی، Quote Exit، AutoEntry و Opportunity Scanner.
 - endpoint مدیر `/admin/trading-bot/diagnostics` وضعیت هر چرخه را از زمان تکمیل واقعی محاسبه می‌کند؛ enabled/configured به‌تنهایی به‌عنوان سلامت گزارش نمی‌شود.
 - CI مسیرهای موجود تحلیل/ورود خودکار و خروج SL/TP را اجرا می‌کند؛ Runtime واقعی Production همچنان جداگانه اثبات نشده است.
+
+
+## بازیابی و تشخیص Quote Exit نوبیتکس — 2026-12-28
+- در نبود دفتر سفارش تازه، Worker از یک درخواست عمومی تجمیعی `GET /v3/orderbook/all` برای نمادهای دارای موقعیت باز استفاده می‌کند.
+- درخواست REST در هر پردازه حداقل پنج ثانیه فاصله دارد، timeout کوتاه دارد و فقط snapshot دارای `lastUpdate` صرافی را وارد کش می‌کند.
+- `book_transport_source` منبع WS یا REST را مشخص می‌کند؛ timestamp آخرین معامله مستقل است و تازه‌بودن معامله شرط اجباری خروج نیست.
+- ack اشتراک OrderBook و Trades جدا از تعداد نمادهای انتخاب‌شده گزارش می‌شود؛ علت stale/missing/invalid quote در رویدادهای کیفیت داده ثبت می‌شود.

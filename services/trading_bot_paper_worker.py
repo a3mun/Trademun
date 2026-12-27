@@ -317,6 +317,8 @@ def process_nobitex_quote_exits(
 
     from core.nobitex_ws import (
         get_nobitex_execution_snapshot,
+        get_nobitex_execution_snapshot_diagnostic,
+        get_nobitex_ws_subscription_status,
         set_nobitex_ws_symbols,
     )
 
@@ -326,6 +328,10 @@ def process_nobitex_quote_exits(
         "stale_quotes": 0, "stale_trades": 0, "ambiguous": 0, "blocked_depth": 0, "stop_latches": 0,
         "duplicates": 0, "errors": 0,
         "active_symbols": 0, "subscribed_symbols": 0, "symbol_universe_overflow": 0,
+        "orderbook_subscriptions_acknowledged": 0, "trade_subscriptions_acknowledged": 0,
+        "stale_quote_missing_book": 0, "stale_quote_missing_timestamp": 0,
+        "stale_quote_future_timestamp": 0, "stale_quote_stale_book": 0,
+        "stale_quote_invalid_depth": 0, "stale_quote_invalid_book": 0,
     }
     # A 2-second quote cycle must not update session.updated_at on every pass.
     # Use an in-process cursor to rotate through all active sessions without DB write amplification.
@@ -359,6 +365,9 @@ def process_nobitex_quote_exits(
     stats["active_symbols"] = len(set(normalized_active_symbols))
     stats["subscribed_symbols"] = subscribed_symbol_count
     stats["symbol_universe_overflow"] = max(0, stats["active_symbols"] - subscribed_symbol_count)
+    subscription_status = get_nobitex_ws_subscription_status(normalized_active_symbols)
+    stats["orderbook_subscriptions_acknowledged"] = subscription_status["orderbook_acknowledged"]
+    stats["trade_subscriptions_acknowledged"] = subscription_status["trade_acknowledged"]
 
     # Processing remains bounded to the selected round-robin session batch.
     positions_by_session = {}
@@ -401,6 +410,35 @@ def process_nobitex_quote_exits(
                 )
                 if not isinstance(raw, dict):
                     stats["stale_quotes"] += 1
+                    diagnostic = get_nobitex_execution_snapshot_diagnostic(_nobitex_ws_ticker(row.symbol), max_book_age_seconds=max_book_age_seconds, now=current)
+                    reason = str(diagnostic.get("reason") or "book_invalid")
+                    counter = {
+                        "book_missing": "stale_quote_missing_book",
+                        "exchange_timestamp_missing": "stale_quote_missing_timestamp",
+                        "book_timestamp_missing": "stale_quote_missing_timestamp",
+                        "book_timestamp_invalid": "stale_quote_missing_timestamp",
+                        "book_timestamp_timezone_missing": "stale_quote_missing_timestamp",
+                        "book_timestamp_in_future": "stale_quote_future_timestamp",
+                        "book_stale": "stale_quote_stale_book",
+                        "book_depth_missing": "stale_quote_invalid_depth",
+                        "best_bid_ask_invalid": "stale_quote_invalid_book",
+                        "book_crossed_or_invalid": "stale_quote_invalid_book",
+                    }.get(reason, "stale_quote_invalid_book")
+                    stats[counter] += 1
+                    diag_snapshot = diagnostic.get("snapshot")
+                    _record_worker_event(
+                        db, user_id=paper_session.user_id, session_id=paper_session.id,
+                        position_id=row.id, event_type="quote_data_quality",
+                        event_key=f"paper-quote:book-unavailable:{paper_session.id}:{row.id}:{int(current.timestamp() // 300)}",
+                        payload={
+                            "stage": "quote_exit", "symbol": row.symbol,
+                            "issue": "executable_orderbook_unavailable", "reason": reason,
+                            "book_age_seconds": diagnostic.get("book_age_seconds"),
+                            "book_transport_source": diag_snapshot.get("book_transport_source") if isinstance(diag_snapshot, dict) else None,
+                            "max_book_age_seconds": max_book_age_seconds,
+                        },
+                        occurred_at=current,
+                    )
                     continue
 
                 book_at = datetime.fromisoformat(str(raw["book_observed_at"]).replace("Z", "+00:00"))
@@ -409,6 +447,7 @@ def process_nobitex_quote_exits(
                 book_at = book_at.astimezone(timezone.utc)
                 if book_at > current:
                     stats["stale_quotes"] += 1
+                    stats["stale_quote_future_timestamp"] += 1
                     continue
 
                 # A fresh executable book is sufficient evidence for stop and

@@ -301,3 +301,12 @@
 - Frontend build، Signal Analytics، Deployment Audit و Shared-cache PostgreSQL Integration موفق شدند.
 - Graphify: [Run 52120446244](https://github.com/a3mun/Trademun/actions/runs/52120446244) موفق.
 - PR #18 همچنان Open و Draft با base `feature/trading-bot-nobitex-v1` و head برابر همین SHA کد است؛ هیچ merge/deploy انجام نشده است.
+
+
+## اصلاح مسیر Quote Exit نوبیتکس — 2026-12-28
+- دریافت اولیه و بازیابی دفتر سفارش موقعیت‌های باز از `GET /v3/orderbook/all` اضافه شد؛ یک درخواست تجمیعی با حداقل فاصله پنج‌ثانیه‌ای و timeout محدود برای همه نمادهای فعال.
+- زمان `lastUpdate` صرافی حفظ می‌شود؛ timestamp محلی جایگزین زمان صرافی نمی‌شود و شرط تازگی پنج‌ثانیه‌ای تغییر نکرده است.
+- داده REST و WebSocket با timestamp صرافی مقایسه می‌شوند؛ داده قدیمی رد می‌شود و در timestamp برابر WebSocket اولویت دارد.
+- پیام ناقص/نامعتبر/متقاطع کش آخرین دفتر سفارش معتبر را پاک نمی‌کند.
+- ack واقعی کانال‌های OrderBook و Trades، اولین انتشار OrderBook و منبع انتقال REST/WS ثبت می‌شوند.
+- علت نبود Quote در رویداد و scheduler_status تفکیک می‌شود. هیچ سفارش واقعی، برداشت، انتقال وجه، Merge یا Deploy انجام نشده است.

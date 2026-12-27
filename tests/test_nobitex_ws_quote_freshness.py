@@ -32,6 +32,10 @@ def isolate_quote_cache():
         nobitex_ws._nobitex_price_timestamp_sources.clear()
         nobitex_ws._nobitex_book_observed_at.clear()
         nobitex_ws._nobitex_book_timestamp_sources.clear()
+        nobitex_ws._nobitex_book_transport_sources.clear()
+        nobitex_ws._nobitex_acknowledged_channels.clear()
+        nobitex_ws._nobitex_logged_active_channels.clear()
+        nobitex_ws._nobitex_rest_refresh_last_attempt = 0.0
         nobitex_ws._nobitex_best_quotes.clear()
         nobitex_ws._nobitex_market_stats.clear()
         nobitex_ws._nobitex_dynamic_symbols.clear()
@@ -533,6 +537,7 @@ def test_ws_listener_backs_off_after_disconnect_instead_of_reconnecting_immediat
             raise asyncio.CancelledError
         raise AssertionError("unexpected immediate reconnect")
 
+    monkeypatch.setattr(nobitex_ws, "refresh_nobitex_orderbooks_rest", lambda: {"status": "no_active_symbols", "requested": 0, "updated": 0})
     monkeypatch.setattr(nobitex_ws, "Client", FakeClient)
     monkeypatch.setattr(nobitex_ws, "_NobitexClientEventHandler", lambda: None)
     monkeypatch.setattr(nobitex_ws.asyncio, "sleep", controlled_sleep)
@@ -937,3 +942,60 @@ def test_dynamic_paper_symbols_are_resubscribed_after_terminal_ws_reconnect(monk
     assert expected.issubset(set(clients[0].subscribed))
     assert expected.issubset(set(clients[1].subscribed))
     assert clients[1].disconnected is True
+
+
+def test_rest_bulk_orderbook_bootstraps_active_symbol(monkeypatch):
+    from core import nobitex_ws
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    response = SimpleNamespace(
+        raise_for_status=lambda: None,
+        json=lambda: {"status": "ok", "BTCUSDT": {
+            "lastUpdate": now_ms, "bids": [["100", "2"], ["99", "3"]],
+            "asks": [["101", "2"], ["102", "3"]],
+        }},
+    )
+    with patch("core.nobitex_ws.requests.get", return_value=response) as get:
+        result = nobitex_ws.refresh_nobitex_orderbooks_rest(["BTCUSDT"], force=True)
+    get.assert_called_once_with(nobitex_ws.NOBITEX_REST_ORDERBOOK_ALL_URL, timeout=nobitex_ws.NOBITEX_REST_ORDERBOOK_TIMEOUT, headers={"Accept": "application/json"})
+    assert result == {"status": "ok", "requested": 1, "updated": 1}
+    snap = nobitex_ws.get_nobitex_execution_snapshot("BTC-USD")
+    assert snap is not None and snap["book_transport_source"] == "rest_snapshot"
+
+
+def test_websocket_book_wins_over_equal_timestamp_rest_snapshot():
+    from core import nobitex_ws
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"lastUpdate": now_ms, "bids": [["100", "1"]], "asks": [["101", "1"]]})
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"lastUpdate": now_ms, "bids": [["90", "1"]], "asks": [["91", "1"]]}, transport_source="rest_snapshot")
+    snap = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert snap["best_bid"] == 100 and snap["book_transport_source"] == "websocket"
+
+
+def test_malformed_orderbook_does_not_erase_last_known_good_book():
+    from core import nobitex_ws
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"lastUpdate": now_ms, "bids": [["100", "1"]], "asks": [["101", "1"]]})
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"lastUpdate": now_ms + 1, "bids": [["102", "1"]], "asks": [["101", "1"]]})
+    snap = nobitex_ws.get_nobitex_price_snapshot("BTC-USD")
+    assert snap["best_bid"] == 100 and snap["best_ask"] == 101
+
+
+def test_orderbook_diagnostic_reports_missing_and_stale_books():
+    from core import nobitex_ws
+    now = datetime.now(timezone.utc)
+    assert nobitex_ws.get_nobitex_execution_snapshot_diagnostic("BTC-USD", now=now)["reason"] == "book_missing"
+    old = now - timedelta(seconds=8)
+    nobitex_ws._process_publication("public:orderbook-BTCUSDT", {"lastUpdate": int(old.timestamp() * 1000), "bids": [["100", "1"]], "asks": [["101", "1"]]})
+    result = nobitex_ws.get_nobitex_execution_snapshot_diagnostic("BTC-USD", now=now)
+    assert result["reason"] == "book_stale" and result["book_age_seconds"] >= 7
+
+
+def test_orderbook_and_trade_subscription_acknowledgements_are_tracked():
+    import asyncio
+    from core import nobitex_ws
+    nobitex_ws.set_nobitex_ws_symbols(["BTCUSDT"])
+    async def ack():
+        await nobitex_ws._StatsHandler("public:orderbook-BTCUSDT").on_subscribed(SimpleNamespace())
+        await nobitex_ws._StatsHandler("public:trades-BTCUSDT").on_subscribed(SimpleNamespace())
+    asyncio.run(ack())
+    assert nobitex_ws.get_nobitex_ws_subscription_status(["BTC-USD"]) == {"active_symbols": 1, "orderbook_acknowledged": 1, "trade_acknowledged": 1}

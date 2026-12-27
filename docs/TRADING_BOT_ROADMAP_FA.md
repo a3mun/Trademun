@@ -591,3 +591,13 @@
 - [x] نمایش سلامت واقعی چرخه‌ها در گزارش مدیر و پوشش تست CI برای وضعیت healthy/stale/disabled/error.
 - [ ] اثبات Runtime انتها‌به‌انتها Stop Loss، partial fill، retry و persistence روی سرویس مجاز؛ Issue #17 همچنان باز است.
 - [ ] مشاهده بازیابی WebSocket پس از قطع طولانی و بررسی عملی latency/timeout/DB pool روی محیط Production با مجوز مستقل.
+
+
+## پیگیری Quote Exit نوبیتکس — 2026-12-28
+- [x] Bootstrap و بازیابی دفتر سفارش از endpoint عمومی V3 به‌صورت bulk و rate-limited.
+- [x] حفظ timestamp واقعی صرافی و اولویت WS بر REST در timestamp برابر.
+- [x] جلوگیری از پاک‌شدن دفتر سفارش معتبر با پیام ناقص/متقاطع.
+- [x] ثبت ack واقعی کانال‌های OrderBook و Trades و اولین انتشار OrderBook.
+- [x] ثبت علت stale/missing/invalid quote در رویداد و scheduler status.
+- [ ] اجرای GitHub Actions روی commit اصلاحی و بازبینی تمام Jobها.
+- [ ] تأیید runtime پس از pull محلی و مشاهده داده واقعی در ترمینال Scheduler؛ CI به‌تنهایی اثبات runtime نیست.

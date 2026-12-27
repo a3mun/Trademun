@@ -16,6 +16,9 @@ WebSocket نوبیتکس (Centrifugo) — نسخه ۸.۰ (نهایی)
 import asyncio
 import logging
 import threading
+import time
+
+import requests
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -37,6 +40,9 @@ if not logging.getLogger().handlers:
 logger = logging.getLogger(__name__)
 
 NOBITEX_WS_URL = "wss://ws.nobitex.ir/connection/websocket"
+NOBITEX_REST_ORDERBOOK_ALL_URL = "https://apiv2.nobitex.ir/v3/orderbook/all"
+NOBITEX_REST_ORDERBOOK_REFRESH_SECONDS = 5.0
+NOBITEX_REST_ORDERBOOK_TIMEOUT = (2, 3)
 
 # کش‌های سراسری
 _nobitex_prices: dict[str, float] = {}
@@ -46,6 +52,12 @@ _nobitex_book_observed_at: dict[str, datetime] = {}
 _nobitex_book_timestamp_sources: dict[str, str] = {}
 _nobitex_market_stats: dict[str, dict] = {}
 _nobitex_best_quotes: dict[str, dict] = {}
+_nobitex_book_transport_sources: dict[str, str] = {}
+_nobitex_acknowledged_channels: set[str] = set()
+_nobitex_logged_active_channels: set[str] = set()
+_nobitex_subscription_lock = threading.Lock()
+_nobitex_rest_refresh_lock = threading.Lock()
+_nobitex_rest_refresh_last_attempt = 0.0
 _nobitex_cache_lock = threading.Lock()
 
 
@@ -111,11 +123,12 @@ def _clear_nobitex_symbol_cache(exchange_symbol: str) -> None:
         _nobitex_price_timestamp_sources.pop(ticker, None)
         _nobitex_book_observed_at.pop(ticker, None)
         _nobitex_book_timestamp_sources.pop(ticker, None)
+        _nobitex_book_transport_sources.pop(ticker, None)
         _nobitex_market_stats.pop(ticker, None)
         _nobitex_best_quotes.pop(ticker, None)
 
 
-def _process_publication(channel: str, data: dict) -> None:
+def _process_publication(channel: str, data: dict, *, transport_source: str = "websocket") -> None:
     """پردازش پیام منتشرشده از کانال (orderbook یا market-stats)"""
     try:
         if not isinstance(data, dict):
@@ -211,33 +224,19 @@ def _process_publication(channel: str, data: dict) -> None:
             with _nobitex_cache_lock:
                 previous_book_at = _nobitex_book_observed_at.get(ticker_std)
                 previous_book_source = _nobitex_book_timestamp_sources.get(ticker_std)
+                previous_transport = _nobitex_book_transport_sources.get(ticker_std)
                 if best_bid is None or best_ask is None:
-                    if previous_book_source == "exchange_last_update" and (
-                        timestamp_source != "exchange_last_update"
-                        or (previous_book_at is not None and observed_at < previous_book_at)
-                    ):
+                    return
+                if timestamp_source == "received_at" and previous_book_source == "exchange_last_update":
+                    return
+                if previous_book_at is not None and previous_book_source == timestamp_source:
+                    if observed_at < previous_book_at:
                         return
-                    _nobitex_book_observed_at.pop(ticker_std, None)
-                    _nobitex_book_timestamp_sources.pop(ticker_std, None)
-                else:
-                    # Separate clock domains: never let local receipt_at overwrite
-                    # an exchange-timestamped snapshot, and only compare timestamps
-                    # within the same clock domain.
-                    if (
-                        timestamp_source == "received_at"
-                        and previous_book_source == "exchange_last_update"
-                    ):
+                    if observed_at == previous_book_at and previous_transport == "websocket" and transport_source == "rest_snapshot":
                         return
-                    # Ignore out-of-order exchange snapshots instead of replacing a
-                    # newer executable book with an older one.
-                    if (
-                        previous_book_at is not None
-                        and previous_book_source == timestamp_source
-                        and observed_at < previous_book_at
-                    ):
-                        return
-                    _nobitex_book_observed_at[ticker_std] = observed_at
-                    _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
+                _nobitex_book_observed_at[ticker_std] = observed_at
+                _nobitex_book_timestamp_sources[ticker_std] = timestamp_source
+                _nobitex_book_transport_sources[ticker_std] = transport_source
 
                 _nobitex_best_quotes[ticker_std] = {
                     "best_bid": best_bid,
@@ -306,45 +305,46 @@ class _StatsHandler(SubscriptionEventHandler):
             return exchange_symbol in _nobitex_dynamic_symbols
 
     async def on_subscribed(self, ctx) -> None:
-        # Dynamic channels are always active; static channels are logged only
-        # while an open paper position makes their trade feed operationally relevant.
-        if self.channel.startswith("public:trades-") and (
-            self.dynamic or self._is_active_trade_channel()
-        ):
-            logger.info("[NobitexWS] active trade channel subscribed: %s", self.channel)
+        with _nobitex_subscription_lock:
+            _nobitex_acknowledged_channels.add(self.channel)
+        _log_active_subscription_acknowledgements()
 
     async def on_subscribing(self, ctx) -> None:
-        if self.channel.startswith("public:trades-") and (
-            self.dynamic or self._is_active_trade_channel()
-        ):
-            # A normal subscribe/re-subscribe is informational, not an error.
-            logger.info(
-                "[NobitexWS] active trade channel subscribing/reconnecting: %s code=%s reason=%s",
-                self.channel, getattr(ctx, "code", None), getattr(ctx, "reason", None),
-            )
+        if self.dynamic or self.channel in _active_nobitex_channels():
+            logger.info("[NobitexWS] active channel subscribing/reconnecting: %s code=%s reason=%s", self.channel, getattr(ctx, "code", None), getattr(ctx, "reason", None))
 
     async def on_error(self, ctx) -> None:
-        if self.channel.startswith("public:trades-"):
-            logger.warning(
-                "[NobitexWS] trade channel subscription error: %s code=%s error=%s",
-                self.channel, getattr(ctx, "code", None),
-                type(getattr(ctx, "error", None)).__name__,
-            )
+        if self.channel.startswith(("public:trades-", "public:orderbook-")):
+            logger.warning("[NobitexWS] market channel subscription error: %s code=%s error=%s", self.channel, getattr(ctx, "code", None), type(getattr(ctx, "error", None)).__name__)
 
     async def on_publication(self, ctx: PublicationContext) -> None:
         try:
             data = ctx.pub.data
             is_trade_channel = self.channel.startswith("public:trades-")
-            exchange_symbol = self.channel.replace("public:trades-", "") if is_trade_channel else ""
-            ticker_std = _nobitex_to_standard(exchange_symbol) if is_trade_channel else None
+            is_orderbook_channel = self.channel.startswith("public:orderbook-")
+            exchange_symbol = self.channel.removeprefix("public:trades-") if is_trade_channel else self.channel.removeprefix("public:orderbook-") if is_orderbook_channel else ""
+            ticker_std = _nobitex_to_standard(exchange_symbol) if exchange_symbol else None
             with _nobitex_dynamic_symbols_lock:
                 symbol_is_active = exchange_symbol in _nobitex_dynamic_symbols
+            with _nobitex_cache_lock:
+                previous_book_at = _nobitex_book_observed_at.get(ticker_std) if is_orderbook_channel and ticker_std else None
             is_active_trade = is_trade_channel and (self.dynamic or symbol_is_active)
             with _nobitex_cache_lock:
                 previous_trade_at = (
                     _nobitex_price_observed_at.get(ticker_std) if is_active_trade and ticker_std else None
                 )
             _process_publication(self.channel, data)
+            if is_orderbook_channel and symbol_is_active and not self._first_trade_publication_logged:
+                with _nobitex_cache_lock:
+                    observed_book_at = _nobitex_book_observed_at.get(ticker_std)
+                    transport = _nobitex_book_transport_sources.get(ticker_std)
+                if observed_book_at is not None and observed_book_at != previous_book_at:
+                    age = (datetime.now(timezone.utc) - observed_book_at).total_seconds()
+                    logger.info("[NobitexWS] first orderbook publication processed: %s age=%.1fs transport=%s", self.channel, age, transport or "unknown")
+                    self._first_trade_publication_logged = True
+                elif not self._first_trade_publication_warning_logged:
+                    logger.warning("[NobitexWS] first orderbook publication did not update quote cache: %s", self.channel)
+                    self._first_trade_publication_warning_logged = True
             if is_active_trade and not self._first_trade_publication_logged:
                 with _nobitex_cache_lock:
                     observed_at = _nobitex_price_observed_at.get(ticker_std)
@@ -387,6 +387,9 @@ async def _listen_nobitex():
     reconnect_delay = 5
     while True:
         client = None
+        with _nobitex_subscription_lock:
+            _nobitex_acknowledged_channels.clear()
+            _nobitex_logged_active_channels.clear()
         try:
             client = Client(
                 address=NOBITEX_WS_URL,
@@ -461,11 +464,20 @@ async def _listen_nobitex():
                     subscribed_channels.add(channel)
                     if not channel.startswith("public:trades-"):
                         logger.info("[NobitexWS] dynamically subscribed: %s", channel)
+                _log_active_subscription_acknowledgements()
+                try:
+                    await asyncio.to_thread(refresh_nobitex_orderbooks_rest)
+                except Exception as exc:
+                    logger.warning("[NobitexWS] REST orderbook refresh task failed: %s", type(exc).__name__)
+
                 for channel in sorted(set(dynamic_subscriptions) - desired_channels):
                     sub = dynamic_subscriptions.pop(channel)
                     await sub.unsubscribe()
                     client.remove_subscription(sub)
                     subscribed_channels.discard(channel)
+                    with _nobitex_subscription_lock:
+                        _nobitex_acknowledged_channels.discard(channel)
+                        _nobitex_logged_active_channels.discard(channel)
                     exchange_symbol = channel.rsplit("-", 1)[-1]
                     if not any(
                         active_channel.endswith(f"-{exchange_symbol}")
@@ -556,6 +568,115 @@ def _dynamic_nobitex_ws_channels() -> set[str]:
         channels.add(f"public:trades-{symbol}")
     return channels
 
+
+
+def _active_nobitex_exchange_symbols() -> set[str]:
+    with _nobitex_dynamic_symbols_lock:
+        return set(_nobitex_dynamic_symbols)
+
+
+def _active_nobitex_channels() -> set[str]:
+    return {f"{prefix}{symbol}" for symbol in _active_nobitex_exchange_symbols() for prefix in ("public:orderbook-", "public:trades-")}
+
+
+def refresh_nobitex_orderbooks_rest(symbols=None, *, force: bool = False) -> dict:
+    """Bootstrap/recover active books from Nobitex's public v3 bulk endpoint."""
+    global _nobitex_rest_refresh_last_attempt
+    selected = {str(item).strip().upper().replace("-", "").replace("_", "") for item in (symbols if symbols is not None else _active_nobitex_exchange_symbols()) if item}
+    selected = {item for item in selected if _nobitex_to_standard(item)}
+    if not selected:
+        return {"status": "no_active_symbols", "requested": 0, "updated": 0}
+    now = datetime.now(timezone.utc)
+    with _nobitex_cache_lock:
+        stale = {symbol for symbol in selected if (observed := _nobitex_book_observed_at.get(_nobitex_to_standard(symbol))) is None or (now - observed).total_seconds() > 5.0 or (now - observed).total_seconds() < 0}
+    if not stale:
+        return {"status": "books_fresh", "requested": len(selected), "updated": 0}
+    with _nobitex_rest_refresh_lock:
+        mono = time.monotonic()
+        if not force and mono - _nobitex_rest_refresh_last_attempt < NOBITEX_REST_ORDERBOOK_REFRESH_SECONDS:
+            return {"status": "rate_limited", "requested": len(stale), "updated": 0}
+        _nobitex_rest_refresh_last_attempt = mono
+        try:
+            response = requests.get(NOBITEX_REST_ORDERBOOK_ALL_URL, timeout=NOBITEX_REST_ORDERBOOK_TIMEOUT, headers={"Accept": "application/json"})
+            response.raise_for_status()
+            payload = response.json()
+        except Exception as exc:
+            logger.warning("[NobitexWS] REST orderbook bootstrap failed: %s", type(exc).__name__)
+            return {"status": "request_failed", "requested": len(stale), "updated": 0}
+        if not isinstance(payload, dict) or payload.get("status") != "ok":
+            logger.warning("[NobitexWS] REST orderbook bootstrap returned invalid payload")
+            return {"status": "invalid_payload", "requested": len(stale), "updated": 0}
+        updated = 0
+        for symbol in sorted(stale):
+            book = payload.get(symbol)
+            if not isinstance(book, dict):
+                continue
+            before = get_nobitex_price_snapshot(_nobitex_to_standard(symbol))
+            _process_publication(f"public:orderbook-{symbol}", book, transport_source="rest_snapshot")
+            after = get_nobitex_price_snapshot(_nobitex_to_standard(symbol))
+            if isinstance(after, dict) and after.get("book_timestamp_source") == "exchange_last_update" and after.get("book_transport_source") == "rest_snapshot" and after != before:
+                updated += 1
+        logger.info("[NobitexWS] REST orderbook bootstrap complete: requested=%d updated=%d", len(stale), updated)
+        return {"status": "ok", "requested": len(stale), "updated": updated}
+
+
+def _log_active_subscription_acknowledgements() -> None:
+    active = _active_nobitex_exchange_symbols()
+    with _nobitex_subscription_lock:
+        acknowledged = set(_nobitex_acknowledged_channels)
+        for symbol in sorted(active):
+            for prefix in ("public:orderbook-", "public:trades-"):
+                channel = prefix + symbol
+                if channel in acknowledged and channel not in _nobitex_logged_active_channels:
+                    logger.info("[NobitexWS] active channel subscription acknowledged: %s", channel)
+                    _nobitex_logged_active_channels.add(channel)
+
+
+def get_nobitex_ws_subscription_status(tickers) -> dict[str, int]:
+    symbols = {symbol for ticker in (tickers or []) if (symbol := _nobitex_exchange_symbol(ticker)) is not None}
+    with _nobitex_subscription_lock:
+        acked = set(_nobitex_acknowledged_channels)
+    return {
+        "active_symbols": len(symbols),
+        "orderbook_acknowledged": sum(1 for symbol in symbols if f"public:orderbook-{symbol}" in acked),
+        "trade_acknowledged": sum(1 for symbol in symbols if f"public:trades-{symbol}" in acked),
+    }
+
+
+def get_nobitex_execution_snapshot_diagnostic(ticker: str, *, max_book_age_seconds: float = 5.0, now: datetime | None = None) -> dict:
+    """Return a bounded reason when an executable orderbook is unavailable."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        return {"reason": "clock_timezone_missing"}
+    snap = get_nobitex_price_snapshot(ticker)
+    if not isinstance(snap, dict):
+        return {"reason": "book_missing"}
+    if snap.get("book_timestamp_source") != "exchange_last_update":
+        return {"reason": "exchange_timestamp_missing", "snapshot": snap}
+    raw_at = snap.get("book_observed_at")
+    if not raw_at:
+        return {"reason": "book_timestamp_missing", "snapshot": snap}
+    try:
+        book_at = datetime.fromisoformat(str(raw_at).replace("Z", "+00:00"))
+    except (TypeError, ValueError, OverflowError):
+        return {"reason": "book_timestamp_invalid", "snapshot": snap}
+    if book_at.tzinfo is None or book_at.utcoffset() is None:
+        return {"reason": "book_timestamp_timezone_missing", "snapshot": snap}
+    age = (current.astimezone(timezone.utc) - book_at.astimezone(timezone.utc)).total_seconds()
+    if age < 0:
+        return {"reason": "book_timestamp_in_future", "book_age_seconds": age, "snapshot": snap}
+    if age > max_book_age_seconds:
+        return {"reason": "book_stale", "book_age_seconds": age, "snapshot": snap}
+    bids, asks = snap.get("bids"), snap.get("asks")
+    if not isinstance(bids, list) or not isinstance(asks, list) or not bids or not asks:
+        return {"reason": "book_depth_missing", "book_age_seconds": age, "snapshot": snap}
+    try:
+        bid, ask = float(snap.get("best_bid")), float(snap.get("best_ask"))
+        if not (0 < bid < ask):
+            return {"reason": "book_crossed_or_invalid", "book_age_seconds": age, "snapshot": snap}
+    except (TypeError, ValueError, OverflowError):
+        return {"reason": "best_bid_ask_invalid", "book_age_seconds": age, "snapshot": snap}
+    return {"reason": None, "book_age_seconds": age, "snapshot": snap}
 
 
 def start_nobitex_ws():
@@ -687,6 +808,7 @@ def get_nobitex_price_snapshot(ticker: str) -> Optional[dict]:
         "price_timestamp_source": price_timestamp_source,
         "book_observed_at": book_observed_at.isoformat() if book_observed_at is not None else None,
         "book_timestamp_source": book_timestamp_source,
+        "book_transport_source": _nobitex_book_transport_sources.get(key),
         "best_bid": best_bid,
         "best_ask": best_ask,
         "mid": mid,
