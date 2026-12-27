@@ -117,3 +117,24 @@ def test_scheduler_status_records_per_worker_completion_and_error(tmp_path, monk
     assert quote["last_status"] == "error"
     assert quote["last_error"] == "RuntimeError"
     assert "private details" not in status_path.read_text(encoding="utf-8")
+
+def test_position_worker_cycle_stats_are_persisted_without_sensitive_data(tmp_path, monkeypatch):
+    import json
+    from api import config
+
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+    scheduler_worker.write_worker_cycle_stats(
+        "trading_bot_paper_position_manager",
+        {
+            "sessions_seen": 3, "positions_seen": 7, "processed": 4,
+            "skip_no_new_closed_candles": 3, "positions_closed": 1,
+            "errors": 0, "private_key": "must-not-be-saved",
+        },
+    )
+    payload = json.loads((tmp_path / "data" / "scheduler_status.json").read_text(encoding="utf-8"))
+    worker = payload["worker_jobs"]["trading_bot_paper_position_manager"]
+    assert worker["last_cycle_status"] == "success"
+    assert worker["last_cycle_stats"]["sessions_seen"] == 3
+    assert worker["last_cycle_stats"]["positions_seen"] == 7
+    assert worker["last_cycle_stats"]["skip_no_new_closed_candles"] == 3
+    assert "private_key" not in json.dumps(payload)
