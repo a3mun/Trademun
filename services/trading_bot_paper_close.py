@@ -243,7 +243,7 @@ def close_paper_position_manually(
             TradingBotPaperPosition.user_id == user_id,
             TradingBotPaperPosition.session_id == session_id,
             TradingBotPaperPosition.status == "open",
-        ).with_for_update()
+        ).with_for_update().execution_options(populate_existing=True)
     ).first()
     if locked_row is None:
         raise PaperCloseError("paper_position_not_open")
