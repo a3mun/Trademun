@@ -24,7 +24,13 @@ from zoneinfo import ZoneInfo
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
-from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED, EVENT_SCHEDULER_STARTED
+from apscheduler.events import (
+    EVENT_JOB_ERROR,
+    EVENT_JOB_EXECUTED,
+    EVENT_JOB_MISSED,
+    EVENT_JOB_MAX_INSTANCES,
+    EVENT_SCHEDULER_STARTED,
+)
 from services.payment_cleanup import cleanup_stale_zibal_payments
 
 # ایمپورت‌های پایه
@@ -355,11 +361,20 @@ def write_scheduler_status(scheduler, event=None):
         ):
             current["last_job_id"] = event.job_id
             current["last_job_at"] = now
-            current["last_job_status"] = (
-                "error" if getattr(event, "exception", None) is not None else "success"
+            event_code = getattr(event, "code", None)
+            skipped_reason = (
+                "misfire" if event_code == EVENT_JOB_MISSED
+                else "max_instances" if event_code == EVENT_JOB_MAX_INSTANCES
+                else None
             )
             exception = getattr(event, "exception", None)
+            current["last_job_status"] = (
+                "error" if exception is not None
+                else "skipped" if skipped_reason
+                else "success"
+            )
             current["last_job_error"] = type(exception).__name__ if exception else None
+            current["last_job_skip_reason"] = skipped_reason
         scheduled_jobs = {job.id: job for job in scheduler.get_jobs()}
         current["jobs"] = [{"id": job.id, "next_run_time": job.next_run_time.isoformat() if job.next_run_time else None} for job in scheduled_jobs.values()]
         worker_jobs = current.setdefault("worker_jobs", {})
@@ -369,10 +384,20 @@ def write_scheduler_status(scheduler, event=None):
             state["interval_seconds"] = interval_seconds
             state["next_run_at"] = scheduled_jobs[job_id].next_run_time.isoformat() if job_id in scheduled_jobs and scheduled_jobs[job_id].next_run_time else None
             if event is not None and getattr(event, "job_id", None) == job_id:
+                event_code = getattr(event, "code", None)
+                skipped_reason = (
+                    "misfire" if event_code == EVENT_JOB_MISSED
+                    else "max_instances" if event_code == EVENT_JOB_MAX_INSTANCES
+                    else None
+                )
                 exception = getattr(event, "exception", None)
-                state["last_completed_at"] = now
-                state["last_status"] = "error" if exception is not None else "success"
-                state["last_error"] = type(exception).__name__ if exception is not None else None
+                if skipped_reason:
+                    state["last_skipped_at"] = now
+                    state["last_skipped_reason"] = skipped_reason
+                else:
+                    state["last_completed_at"] = now
+                    state["last_status"] = "error" if exception is not None else "success"
+                    state["last_error"] = type(exception).__name__ if exception is not None else None
         tmp_path = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -407,6 +432,7 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
 
     allowed_keys = (
         "sessions_seen", "positions_seen", "processed", "skipped",
+        "enabled", "created", "blocked", "deferred",
         "skip_no_new_closed_candles", "duplicates", "expired_positions",
         "positions_closed", "take_profit_fills", "blocked_cost_profile",
         "daily_baseline_errors", "errors", "ambiguous_intrabar",
@@ -644,13 +670,33 @@ def run_paper_auto_entry_cycle():
     from api.database import engine
     from services.trading_bot_paper_auto_worker import process_paper_auto_entries
 
+    started_at = time.monotonic()
+    stats = None
+    logger.info("[PaperAutoEntry] cycle started")
     try:
         with Session(engine) as db:
             stats = process_paper_auto_entries(db, max_sessions=20)
-        logger.info("[PaperAutoEntry] cycle complete: %s", stats)
-        if int(stats.get("errors") or 0) > 0:
+        cycle_status = "error" if int(stats.get("errors") or 0) > 0 else "success"
+        write_worker_cycle_stats(
+            "trading_bot_paper_auto_entry", stats, status=cycle_status,
+        )
+        logger.info(
+            "[PaperAutoEntry] cycle complete: %s duration_ms=%.1f",
+            stats, (time.monotonic() - started_at) * 1000,
+        )
+        if cycle_status == "error":
             raise RuntimeError("paper_auto_entry_cycle_reported_errors")
     except Exception as exc:
+        if stats is None:
+            try:
+                write_worker_cycle_stats(
+                    "trading_bot_paper_auto_entry", {"errors": 1}, status="error",
+                )
+            except Exception as status_exc:
+                logger.warning(
+                    "[PaperAutoEntry] could not persist failure status: %s",
+                    type(status_exc).__name__,
+                )
         logger.error("[PaperAutoEntry] cycle failed: %s", type(exc).__name__, exc_info=True)
         raise
 
@@ -744,7 +790,7 @@ def main():
             id="trading_bot_paper_auto_entry",
             max_instances=1,
             coalesce=True,
-            misfire_grace_time=60,
+            misfire_grace_time=300,
         )
         logger.warning(
             "[PaperAutoEntry] ENABLED: automatic simulated entries only; "
@@ -811,7 +857,7 @@ def main():
     )
     scheduler.add_listener(
         scheduler_status_listener,
-        EVENT_JOB_EXECUTED | EVENT_JOB_ERROR | EVENT_SCHEDULER_STARTED,
+        EVENT_JOB_EXECUTED | EVENT_JOB_ERROR | EVENT_JOB_MISSED | EVENT_JOB_MAX_INSTANCES | EVENT_SCHEDULER_STARTED,
     )
 
     # Disposable-cache cleanup at 03:20 Tehran; live market and position workers stay active.
