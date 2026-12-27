@@ -1970,12 +1970,12 @@ def _create_main_oco_reconciliation_order(session, user_id):
 
 def _main_oco_order_snapshots():
     return {
-        9101: {"id": 9101, "pairId": 9102, "type": "sell", "execution": "Limit", "status": "Active", "amount": "0.5", "price": "102"},
-        9102: {"id": 9102, "pairId": 9101, "type": "sell", "execution": "StopLimit", "status": "Inactive", "amount": "0.5", "price": "97", "param1": "98"},
-        9201: {"id": 9201, "pairId": 9202, "type": "sell", "execution": "Limit", "status": "Active", "amount": "0.3", "price": "104"},
-        9202: {"id": 9202, "pairId": 9201, "type": "sell", "execution": "StopLimit", "status": "Inactive", "amount": "0.3", "price": "97", "param1": "98"},
-        9301: {"id": 9301, "pairId": 9302, "type": "sell", "execution": "Limit", "status": "Active", "amount": "0.2", "price": "106"},
-        9302: {"id": 9302, "pairId": 9301, "type": "sell", "execution": "StopLimit", "status": "Inactive", "amount": "0.2", "price": "97", "param1": "98"},
+        9101: {"id": 9101, "tradeType": "Margin", "pairId": 9102, "type": "sell", "execution": "Limit", "status": "Active", "amount": "0.5", "price": "102"},
+        9102: {"id": 9102, "tradeType": "Margin", "pairId": 9101, "type": "sell", "execution": "StopLimit", "status": "Inactive", "amount": "0.5", "price": "97", "param1": "98"},
+        9201: {"id": 9201, "tradeType": "Margin", "pairId": 9202, "type": "sell", "execution": "Limit", "status": "Active", "amount": "0.3", "price": "104"},
+        9202: {"id": 9202, "tradeType": "Margin", "pairId": 9201, "type": "sell", "execution": "StopLimit", "status": "Inactive", "amount": "0.3", "price": "97", "param1": "98"},
+        9301: {"id": 9301, "tradeType": "Margin", "pairId": 9302, "type": "sell", "execution": "Limit", "status": "Active", "amount": "0.2", "price": "106"},
+        9302: {"id": 9302, "tradeType": "Margin", "pairId": 9301, "type": "sell", "execution": "StopLimit", "status": "Inactive", "amount": "0.2", "price": "97", "param1": "98"},
     }
 
 
