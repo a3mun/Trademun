@@ -8,7 +8,7 @@
 - تغییرات محلی و فایل‌های untracked را reset، stash، overwrite، حذف یا جابه‌جا نکنید.
 - قبل از تغییر کد، بررسی read-only انجام دهید، شواهد را به زبان ساده گزارش کنید و تأیید صریح مالک را بگیرید. در هر نوبت فقط یک گام.
 - هیچ checkout به شاخه تاریخی، branch creation/deletion، reset، rebase، force-push، merge، تغییر `main` یا deploy بدون مجوز صریح مجزا انجام نشود.
-- هیچ سفارش واقعی، برداشت یا انتقال وجه نوبیتکس اجرا نشود؛ `execution_authorized=false` حفظ شود. موقعیت واقعی فقط خواندنی است.
+- توسعه مسیر حساب اصلی نیمه‌خودکار با مجوزهای API Key برابر `READ` و `TRADE` در دامنه کار است؛ `WITHDRAW` و انتقال وجه هرگز درخواست یا فعال نشوند. تا وقتی چرخه ارسال سفارش، تأیید صریح کاربر، preflight، audit، Fill/Position reconciliation و حفاظت OCO کامل و آزموده نشده‌اند، هیچ سفارش واقعی اجرا نشود و `execution_authorized=false` / `live_orders_enabled=false` حفظ شوند.
 - سرور، Production DB، env و سرویس‌های Production خارج از دامنه‌اند.
 
 ---
@@ -49,7 +49,7 @@ Before any repository task, read `docs/AI_HANDOFF_MASTER_FA.md` first, then this
 - In Next.js 16, use the supported `proxy.ts` convention; do not reintroduce `middleware.ts`.
 - Do not add `build-essential` back to the root Dockerfile without a demonstrated need and a reviewed compatibility test; it was removed to avoid the known libc6 package conflict.
 - Keep user-facing product UI Persian and RTL, with English digits. Preserve the existing mobile-first responsive behavior and product design system.
-- Do not hardcode private phone numbers, server IPs, passwords, tokens, or login instructions in source code or admin guides. Use approved SSH aliases such as `ssh trademun` and role-based wording.
+- Do not hardcode private phone numbers, server IPs, passwords, tokens, or login instructions in source code or admin guides. Exception: the owner-approved public Nobitex API allowlist IP `185.128.139.24` may appear only in the authenticated user-facing connection instructions so customers can allowlist it; never repeat it in admin guides, logs, or unrelated code.
 - Do not add Claude, DeepSeek, ChatGPT, or another AI provider as a source-code author signature. When an explicit maintainer/product attribution is needed, use the project identity `Asemun`; preserve genuine provider names where they identify a real integration or user-selectable external service.
 - After source-code changes, use GitHub Actions for relevant tests/build and optional Graphify generation. Never run local tests, builds, workers, or Graphify in the owner's workspace.
 
@@ -74,4 +74,4 @@ Before changing the Nobitex paper-trading feature, read docs/TRADING_BOT_ARCHITE
 - Preserve zero prices: zero means direct audited activation without payment gateway; it must not fall back to a default non-zero price.
 - The bot add-on remains active until its own expiry if the base plan expires; renewing it requires an active base plan.
 - User-facing copy should say «حساب آزمایشی», not «Paper». Keep real Nobitex positions read-only and separate from internal demo positions.
-- No live order, withdrawal, automatic entry, or internal transfer is to be enabled by these UI/subscription changes.
+- UI/subscription changes may prepare the main-account connection with `READ` + `TRADE` and show the approved IP allowlist instruction. They must not claim live order execution is active until the complete, tested main-order lifecycle is implemented. Never enable withdrawal or internal wallet transfer; main orders remain manually confirmed by the account owner.
