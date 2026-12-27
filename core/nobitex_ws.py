@@ -123,6 +123,7 @@ def _clear_nobitex_symbol_cache(exchange_symbol: str) -> None:
         _nobitex_price_observed_at.pop(ticker, None)
         _nobitex_price_timestamp_sources.pop(ticker, None)
         _nobitex_book_observed_at.pop(ticker, None)
+        _nobitex_book_received_at.pop(ticker, None)
         _nobitex_book_timestamp_sources.pop(ticker, None)
         _nobitex_book_transport_sources.pop(ticker, None)
         _nobitex_market_stats.pop(ticker, None)
@@ -629,8 +630,14 @@ def refresh_nobitex_orderbooks_rest(symbols=None, *, force: bool = False) -> dic
             before = get_nobitex_price_snapshot(_nobitex_to_standard(symbol))
             _process_publication(f"public:orderbook-{symbol}", book, transport_source="rest_snapshot")
             after = get_nobitex_price_snapshot(_nobitex_to_standard(symbol))
-            if isinstance(after, dict) and after.get("book_timestamp_source") == "exchange_last_update" and after.get("book_transport_source") == "rest_snapshot" and after != before:
-                updated += 1
+            if isinstance(after, dict) and after.get("book_timestamp_source") == "exchange_last_update" and after.get("book_transport_source") == "rest_snapshot":
+                # Receipt timestamps and transport metadata change on every REST
+                # response. Count only a changed exchange book, not a new receipt.
+                book_fields = ("book_observed_at", "best_bid", "best_ask", "bids", "asks")
+                before_book = tuple(before.get(field) for field in book_fields) if isinstance(before, dict) else None
+                after_book = tuple(after.get(field) for field in book_fields)
+                if after_book != before_book:
+                    updated += 1
         logger.info("[NobitexWS] REST orderbook bootstrap complete: requested=%d updated=%d", len(stale), updated)
         return {"status": "ok", "requested": len(stale), "updated": updated}
 
