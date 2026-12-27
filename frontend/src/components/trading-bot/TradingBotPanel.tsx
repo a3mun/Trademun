@@ -1908,6 +1908,10 @@ export function TradingBotPanel() {
     } else if (!preview) {
       return;
     }
+    if (!confirmed && (preview.market_minimum_enforced !== true || preview.order_minimum_passed !== true)) {
+      setError("حجم محاسبه‌شده به حداقل سفارش تعهدی 0.5 USDT نمی‌رسد؛ تا اصلاح بودجه یا ریسک، ثبت این موقعیت ممکن نیست.");
+      return;
+    }
     if (!confirmed) {
       const remainingAfterEntry = preview.remaining_allocation_usdt == null
         ? null
