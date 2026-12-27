@@ -113,10 +113,10 @@
 
 ## Worker و تنظیمات Production
 
-منبع مقدارهای نمونه: `.env.example` و منطق پیش‌فرض `api/scheduler_worker.py`. در Scheduler، مدیریت موقعیت Paper به‌صورت پیش‌فرض فعال و AutoEntry به‌صورت پیش‌فرض غیرفعال است:
+منبع مقدارهای نمونه: `.env.example` و منطق پیش‌فرض `api/scheduler_worker.py`. در Scheduler، مدیریت موقعیت و زمان‌بندی AutoEntry دمو به‌صورت پیش‌فرض فعال‌اند؛ اسکن پس‌زمینه فرصت‌ها مستقل و به‌صورت پیش‌فرض خاموش است:
 - `TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED=false`
 - `TRADING_BOT_PAPER_POSITION_WORKER_ENABLED=true`
-- `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=false`
+- `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED=true`
 
 در Worker مستقل `api/paper_worker.py` نیز زمان‌بندی AutoEntry فقط با مقدار صریح `true` انجام می‌شود. فعال‌بودن سطح پردازش هرگز جایگزین opt-in نشست/کاربر و guardهای ریسک نیست.
 
