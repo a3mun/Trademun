@@ -138,3 +138,41 @@ def test_position_worker_cycle_stats_are_persisted_without_sensitive_data(tmp_pa
     assert worker["last_cycle_stats"]["positions_seen"] == 7
     assert worker["last_cycle_stats"]["skip_no_new_closed_candles"] == 3
     assert "private_key" not in json.dumps(payload)
+
+
+def test_quote_exit_worker_cycle_stats_are_persisted_without_sensitive_data(tmp_path, monkeypatch):
+    import json
+    from api import config
+
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+    scheduler_worker.write_worker_cycle_stats(
+        "trading_bot_paper_quote_exit_manager",
+        {
+            "sessions_seen": 2,
+            "positions_seen": 9,
+            "fills": 1,
+            "closed_positions": 1,
+            "partial_stops": 2,
+            "partial_take_profits": 1,
+            "stale_quotes": 3,
+            "stale_trades": 4,
+            "ambiguous": 1,
+            "blocked_depth": 2,
+            "stop_latches": 2,
+            "active_symbols": 12,
+            "subscribed_symbols": 12,
+            "symbol_universe_overflow": 0,
+            "errors": 0,
+            "api_key": "must-not-be-saved",
+        },
+    )
+    payload = json.loads((tmp_path / "data" / "scheduler_status.json").read_text(encoding="utf-8"))
+    worker = payload["worker_jobs"]["trading_bot_paper_quote_exit_manager"]
+    stats = worker["last_cycle_stats"]
+    assert worker["last_cycle_status"] == "success"
+    assert stats["positions_seen"] == 9
+    assert stats["fills"] == 1
+    assert stats["partial_stops"] == 2
+    assert stats["stale_quotes"] == 3
+    assert stats["subscribed_symbols"] == 12
+    assert "api_key" not in json.dumps(payload)
