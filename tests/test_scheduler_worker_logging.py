@@ -182,18 +182,15 @@ def test_quote_exit_worker_cycle_stats_are_persisted_without_sensitive_data(tmp_
     assert "api_key" not in json.dumps(payload)
 
 
-def test_paper_auto_entry_worker_defaults_on_but_honors_explicit_environment_override(monkeypatch):
-    monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
+def test_paper_auto_entry_worker_uses_centralized_settings(monkeypatch):
+    monkeypatch.setattr(
+        scheduler_worker.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", True
+    )
     assert scheduler_worker._paper_auto_entry_worker_enabled() is True
 
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "false")
-    assert scheduler_worker._paper_auto_entry_worker_enabled() is False
-
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true")
-    assert scheduler_worker._paper_auto_entry_worker_enabled() is True
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "ON")
-    assert scheduler_worker._paper_auto_entry_worker_enabled() is True
-    monkeypatch.setenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "unexpected")
+    monkeypatch.setattr(
+        scheduler_worker.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", False
+    )
     assert scheduler_worker._paper_auto_entry_worker_enabled() is False
 
 
@@ -240,8 +237,12 @@ def test_scheduler_main_registers_paper_jobs_and_cleans_up_resources_on_exit(mon
         "TRADING_BOT_OPPORTUNITY_SCAN_WORKER_ENABLED",
         False,
     )
-    monkeypatch.setenv("TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true")
-    monkeypatch.delenv("TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", raising=False)
+    monkeypatch.setattr(
+        scheduler_worker.settings, "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", True
+    )
+    monkeypatch.setattr(
+        scheduler_worker.settings, "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", True
+    )
 
     class FakeWsThread:
         def is_alive(self):
