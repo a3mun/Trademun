@@ -2090,3 +2090,30 @@ def test_main_oco_reconcile_route_keeps_parent_unresolved_when_position_reservat
     session.close()
     engine.dispose()
 
+def test_main_oco_reconcile_route_rejects_incomplete_ids_before_exchange_access(monkeypatch):
+    from api.models import TradingBotMainOrder
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    order = _create_main_oco_reconciliation_order(session, user.id)
+    pairs = json.loads(order.exit_orders_json)
+    pairs[1]["exchange_order_ids"] = [9201]
+    order.exit_orders_json = json.dumps(pairs)
+    session.add(order)
+    session.commit()
+
+    def unexpected_exchange_access(*args, **kwargs):
+        raise AssertionError("incomplete persisted OCO IDs must fail before any exchange request")
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        unexpected_exchange_access,
+    )
+
+    response = client.post(f"/trading-bot/main/orders/{order.id}/reconcile-oco")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "oco_pair_ids_unavailable"
+    session.close()
+    engine.dispose()
+
