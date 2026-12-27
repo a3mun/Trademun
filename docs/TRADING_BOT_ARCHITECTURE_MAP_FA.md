@@ -51,6 +51,11 @@
 - GET /trading-bot/paper/report — گزارش عملکرد
 - PUT /trading-bot/paper/auto-entry — تنظیم جداگانه ورود خودکار؛ پیش‌فرض خاموش
 
+مسیرهای حساب اصلی (همه با مالکیت user_id و دسترسی READ-only برای snapshotهای صرافی):
+- POST /trading-bot/main/orders/{order_id}/reconcile — تطبیق سفارش ورود و اتصال یکتای Position ID.
+- POST /trading-bot/main/orders/{order_id}/reconcile-oco — دریافت شش سفارش OCO با شناسه‌های ذخیره‌شده و دریافت وضعیت همان Position؛ فقط پس از تطبیق شناسه‌ها، pairIdها، مقادیر و رزرو تعهد می‌تواند وضعیت حفاظت را `protection_active` کند.
+- مسیر OCO از GET /market/orders/list با fromId و بدون page هم‌زمان، و GET /positions/{id}/status استفاده می‌کند؛ هیچ endpoint نوشتنی فراخوانی نمی‌شود. در صورت اختلاف snapshot، parent در `reconciliation_required` باقی می‌ماند.
+
 هر endpoint باید user_id را از هویت احراز‌شده بگیرد، مالکیت session/position را بررسی کند، پاسخ خطا و idempotency را حفظ کند و هیچ شناسه کاربر ارسالی از کلاینت را مبنای مجوز قرار ندهد.
 
 ### Domain services
