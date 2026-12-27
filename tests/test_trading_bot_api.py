@@ -2211,3 +2211,75 @@ def test_main_oco_reconcile_route_rejects_incomplete_ids_before_exchange_access(
     session.close()
     engine.dispose()
 
+
+
+
+def test_main_oco_reconcile_route_fails_closed_on_read_error_without_partial_persistence(monkeypatch):
+    from api.models import TradingBotMainOrder, TradingBotMainOrderEvent
+    from services.nobitex_api_key_client import NobitexApiKeyError
+
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    order = _create_main_oco_reconciliation_order(session, user.id)
+    before_events = session.exec(
+        select(TradingBotMainOrderEvent).where(TradingBotMainOrderEvent.order_id == order.id)
+    ).all()
+
+    class FailingReadClient:
+        def __init__(self):
+            self.read_ids = []
+
+        def get_order_by_id(self, order_id, *, src_currency, dst_currency):
+            self.read_ids.append(order_id)
+            if order_id == 9202:
+                raise NobitexApiKeyError("nobitex_read_timeout")
+            return _main_oco_order_snapshots()[order_id]
+
+        def get_position_status(self, position_id):
+            raise AssertionError("position lookup must not follow a failed order read")
+
+    fake = FailingReadClient()
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        lambda db, user_id: fake,
+    )
+
+    response = client.post(f"/trading-bot/main/orders/{order.id}/reconcile-oco")
+    assert response.status_code == 502
+    assert response.json()["detail"] == "nobitex_read_timeout"
+    assert fake.read_ids == [9101, 9102, 9201, 9202]
+
+    persisted = session.exec(
+        select(TradingBotMainOrder).where(TradingBotMainOrder.id == order.id)
+    ).one()
+    after_events = session.exec(
+        select(TradingBotMainOrderEvent).where(TradingBotMainOrderEvent.order_id == order.id)
+    ).all()
+    assert persisted.state == "protection_installing"
+    assert len(after_events) == len(before_events)
+    session.close()
+    engine.dispose()
+
+
+def test_main_oco_reconcile_route_isolated_from_other_users_orders(monkeypatch):
+    client, session, engine, user = build_test_client(monkeypatch)
+    monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
+    monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
+    other_user = User(id=404, phone="09120000004", is_active=True, is_admin=False)
+    session.add(other_user)
+    session.commit()
+    foreign_order = _create_main_oco_reconciliation_order(session, other_user.id)
+
+    def unexpected_exchange_access(*args, **kwargs):
+        raise AssertionError("cross-user order lookup must stop before exchange access")
+
+    monkeypatch.setattr(
+        trading_bot, "build_exchange_client_for_user",
+        unexpected_exchange_access,
+    )
+    response = client.post(f"/trading-bot/main/orders/{foreign_order.id}/reconcile-oco")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "main_order_not_found"
+    session.close()
+    engine.dispose()
