@@ -634,10 +634,8 @@ def run_paper_opportunity_scan_cycle():
 
 
 def _paper_auto_entry_worker_enabled() -> bool:
-    """Schedule the paper auto-entry worker by default; each session still opts in."""
-    return os.getenv(
-        "TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED", "true"
-    ).strip().lower() in {"1", "true", "yes", "on"}
+    """Read the deployment switch from the same .env-backed settings as the API."""
+    return bool(settings.TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED)
 
 
 def run_paper_auto_entry_cycle():
@@ -730,9 +728,9 @@ def main():
     # Paper workers are available by default; actual entries still require explicit per-user opt-in.
     # No live order API exists in this worker.
     paper_auto_entry_worker_enabled = _paper_auto_entry_worker_enabled()
-    paper_position_worker_requested = os.getenv(
-        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
-    ).strip().lower() in {"1", "true", "yes", "on"}
+    paper_position_worker_requested = bool(
+        settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED
+    )
     if paper_auto_entry_worker_enabled and not paper_position_worker_requested:
         logger.error(
             "[PaperAutoEntry] not scheduled: TRADING_BOT_PAPER_POSITION_WORKER_ENABLED "
@@ -757,9 +755,7 @@ def main():
 
     # Paper position manager runs by default and only manages existing paper positions.
     # It never opens new positions or submits exchange orders.
-    paper_worker_enabled = os.getenv(
-        "TRADING_BOT_PAPER_POSITION_WORKER_ENABLED", "true"
-    ).strip().lower() in {"1", "true", "yes", "on"}
+    paper_worker_enabled = bool(settings.TRADING_BOT_PAPER_POSITION_WORKER_ENABLED)
     if paper_worker_enabled:
         # Scheduler is a separate process from FastAPI and has an independent
         # in-memory quote cache. Start its own public Nobitex feed here.
