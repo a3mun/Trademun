@@ -405,8 +405,9 @@ def test_postgres_independent_processes_serialize_position_updates(same_event_ke
         assert all(item.get("status") != "crash" for item in outcomes), outcomes
         if same_event_key:
             assert sorted(
-                (item.get("processed") for item in outcomes if item.get("status") == "result"),
-                key=lambda value: value is None,
+                item.get("processed")
+                for item in outcomes
+                if item.get("status") == "result"
             ) == [False, True]
             assert all(item.get("status") == "result" for item in outcomes)
         else:
