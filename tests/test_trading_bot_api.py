@@ -1447,7 +1447,18 @@ def test_main_account_preflight_fails_closed_when_delegation_limit_is_exhausted(
     engine.dispose()
 
 
-def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(monkeypatch):
+@pytest.mark.parametrize(
+    "direction,stop_loss,targets,expected_entry_side,expected_exit_side,exit_depth_complete",
+    [
+        ("long", 98.0, [103.0, 106.0, 110.0], "buy", "sell", True),
+        ("short", 102.0, [97.0, 95.0, 90.0], "sell", "buy", True),
+        ("long", 98.0, [103.0, 106.0, 110.0], "buy", "sell", False),
+    ],
+)
+def test_main_risk_preview_checks_entry_and_stop_exit_depth_for_both_directions(
+    monkeypatch, direction, stop_loss, targets,
+    expected_entry_side, expected_exit_side, exit_depth_complete,
+):
     from datetime import datetime, timezone
     from decimal import Decimal
     from types import SimpleNamespace
@@ -1456,8 +1467,11 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
     client, session, engine, user = build_test_client(monkeypatch)
     monkeypatch.setattr(trading_bot, "rate_limit", lambda *args, **kwargs: None)
     monkeypatch.setattr(trading_bot, "rate_limit_for", lambda *args, **kwargs: None)
-    # Keep this contract test independent of live Nobitex candle availability.
-    monkeypatch.setattr(trading_bot_paper_market_data, "get_latest_closed_nobitex_candle", lambda *args, **kwargs: {"close": 100.0})
+    monkeypatch.setattr(
+        trading_bot_paper_market_data,
+        "get_latest_closed_nobitex_candle",
+        lambda *args, **kwargs: {"close": 100.0},
+    )
     monkeypatch.setattr(
         trading_bot,
         "_fresh_main_margin_market_catalog",
@@ -1496,33 +1510,37 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
         trading_bot_paper_orderbook, "fetch_nobitex_paper_orderbook",
         lambda ticker, depth=20: fake_book,
     )
+    depth_calls = []
 
-    def fake_depth_fill(snapshot, *, side, quantity):
+    def fake_depth_fill(snapshot, *, side, quantity, limit_price=None):
+        depth_calls.append((side, limit_price))
+        complete = not (side == expected_exit_side and not exit_depth_complete)
         return SimpleNamespace(
-            complete=True,
-            filled_quantity=Decimal(str(quantity)),
-            average_price=Decimal("100.1") if side == "buy" else Decimal("99.9"),
-            slippage_pct_vs_mid=Decimal("0.1"),
-            levels_consumed=1,
+            complete=complete,
+            filled_quantity=Decimal(str(quantity)) if complete else Decimal("0"),
+            average_price=(
+                Decimal("100.1") if side == "buy" else Decimal("99.9")
+            ) if complete else None,
+            slippage_pct_vs_mid=Decimal("0.1") if complete else None,
+            levels_consumed=1 if complete else 0,
         )
 
     monkeypatch.setattr(trading_bot_paper_orderbook, "simulate_depth_fill", fake_depth_fill)
-
+    take_profit_levels = [
+        {"label": f"TP{index}", "price": price}
+        for index, price in enumerate(targets, start=1)
+    ]
     monkeypatch.setattr(
         trading_bot_signal_provider,
         "analyze_bot_symbol",
         lambda *args, **kwargs: {
             "candidates": [{
                 "ticker": "BTC-USD", "source": "nobitex", "market_type": "futures",
-                "timeframe": "۱۵ دقیقه", "direction": "long",
+                "timeframe": "۱۵ دقیقه", "direction": direction,
                 "risk_profile": "conservative", "strategy": "swing",
                 "is_worthwhile": True, "timeframe_viable": True,
-                "price": 100.0, "stop_loss": 98.0, "take_profit": 103.0,
-                "take_profit_levels": [
-                    {"label": "TP1", "price": 103.0},
-                    {"label": "TP2", "price": 106.0},
-                    {"label": "TP3", "price": 110.0},
-                ],
+                "price": 100.0, "stop_loss": stop_loss,
+                "take_profit": targets[0], "take_profit_levels": take_profit_levels,
                 "execution_authorized": False,
             }],
         },
@@ -1540,7 +1558,7 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
         def get_delegation_limit(self, symbol):
             return {"status": "ok", "limits": {
                 "buy": [{"leverage": "2", "limit": "500"}],
-                "sell": [{"leverage": "2", "limit": "0"}],
+                "sell": [{"leverage": "2", "limit": "500"}],
             }}
 
         def get_open_order_count(self, trade_type):
@@ -1554,31 +1572,49 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
 
     response = client.post(
         "/trading-bot/main/risk-preview",
-        json={"market_symbol": "BTCUSDT", "timeframe": "۱۵ دقیقه", "direction": "long", "leverage": 2},
+        json={
+            "market_symbol": "BTCUSDT", "timeframe": "۱۵ دقیقه",
+            "direction": direction, "leverage": 2,
+        },
     )
 
-    assert response.status_code == 200, response.text
-    payload = response.json()
-    risk = payload["risk_preview"]
-    assert risk["risk_budget_usdt"] == "2.5"
-    assert risk["quantity_currency"] == "BTC"
-    assert [row["label"] for row in risk["take_profit_estimates"]] == ["TP1", "TP2", "TP3"]
-    assert risk["daily_loss_guard_checked"] is True
-    assert risk["daily_realized_loss_usdt"] == "0"
-    assert risk["daily_loss_limit_usdt"] == "30"
-    assert risk["order_book_checked"] is True
-    assert risk["entry_depth_checked"] is True
-    assert risk["exit_depth_checked"] is False
-    assert risk["entry_average_fill_price"] == "100.1"
-    assert risk["entry_slippage_rate"] == "0.001"
-    assert risk["entry_slippage_exceeds_setting"] is True
-    assert risk["execution_authorized"] is False
-    assert payload["market_daily_position_fee_rate"] == "0.0002"
-    assert payload["live_order_submitted"] is False
-    assert payload["funds_reserved"] is False
+    if not exit_depth_complete:
+        assert response.status_code == 409
+        assert response.json()["detail"] == "main_exit_orderbook_depth_insufficient"
+    else:
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        risk = payload["risk_preview"]
+        assert risk["risk_budget_usdt"] == "2.5"
+        assert risk["quantity_currency"] == "BTC"
+        assert [row["label"] for row in risk["take_profit_estimates"]] == ["TP1", "TP2", "TP3"]
+        assert risk["daily_loss_guard_checked"] is True
+        assert risk["daily_realized_loss_usdt"] == "0"
+        assert risk["daily_loss_limit_usdt"] == "30"
+        assert risk["order_book_checked"] is True
+        assert risk["entry_depth_checked"] is True
+        assert risk["exit_depth_checked"] is True
+        assert risk["entry_average_fill_price"] == (
+            "100.1" if expected_entry_side == "buy" else "99.9"
+        )
+        assert risk["exit_average_fill_price"] == (
+            "99.9" if expected_exit_side == "sell" else "100.1"
+        )
+        assert risk["entry_slippage_rate"] == "0.001"
+        assert risk["entry_slippage_exceeds_setting"] is True
+        assert risk["observed_exit_slippage_rate"] == "0"
+        assert risk["execution_authorized"] is False
+        assert risk["final_risk_checked"] is False
+        assert risk["ready_for_manual_review"] is False
+        assert payload["market_daily_position_fee_rate"] == "0.0002"
+        assert payload["live_order_submitted"] is False
+        assert payload["funds_reserved"] is False
+        assert [side for side, _limit in depth_calls[:2]] == [
+            expected_entry_side, expected_exit_side,
+        ]
+        assert depth_calls[1][1] is not None
     session.close()
     engine.dispose()
-
 
 def test_main_risk_preview_rejects_candidate_that_disappeared(monkeypatch):
     from datetime import datetime, timezone
