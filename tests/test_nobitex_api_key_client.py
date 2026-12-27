@@ -321,7 +321,7 @@ def test_position_status_and_order_list_are_read_only(key_material):
         Response({"status": "ok", "position": {"id": 123}}),
         Response({"status": "ok", "orders": []}),
     ])
-    client = make_client(key_material, session, permissions=("READ", "TRADE"))
+    client = make_client(key_material, session, permissions=("READ",))
     assert client.get_position_status(123)["position"]["id"] == 123
     assert client.list_orders(src_currency="btc", dst_currency="usdt")["orders"] == []
     assert urlparse(session.calls[0][0][1]).path == "/positions/123/status"
