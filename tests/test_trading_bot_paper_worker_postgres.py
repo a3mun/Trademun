@@ -193,14 +193,14 @@ def test_postgres_quote_update_rejects_stale_candle_race_and_replay():
                     TradingBotPaperEvent.user_id == user_id,
                     TradingBotPaperEvent.session_id == session_id,
                 )
-            ).one()
+            ).one()[0]
             fill_count = replay_db.exec(
                 sa_select(func.count()).select_from(TradingBotPaperFill).where(
                     TradingBotPaperFill.user_id == user_id,
                     TradingBotPaperFill.session_id == session_id,
                     TradingBotPaperFill.position_id == position_id,
                 )
-            ).one()
+            ).one()[0]
             assert event_count == 2
             assert fill_count == 2
     finally:
