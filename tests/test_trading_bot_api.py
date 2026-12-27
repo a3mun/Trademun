@@ -1518,8 +1518,10 @@ def test_main_risk_preview_reanalyzes_candidate_and_uses_live_account_limits(mon
         def list_wallets(self, wallet_type):
             return {"status": "ok", "wallets": [{"currency": "usdt", "activeBalance": "250"}]}
 
-        def list_positions(self):
-            return {"status": "ok", "positions": [{"collateral": "50"}], "hasNext": False}
+        def list_positions(self, *, status="active", src_currency=None, dst_currency=None):
+            if status == "past":
+                return {"status": "ok", "positions": [], "hasNext": False}
+            return {"status": "ok", "positions": [{"collateral": "50", "status": "Open"}], "hasNext": False}
 
         def get_delegation_limit(self, symbol):
             return {"status": "ok", "limits": {
