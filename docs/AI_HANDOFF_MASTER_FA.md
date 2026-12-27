@@ -1,17 +1,19 @@
 # پرونده جامع تحویل به عامل هوش مصنوعی — Trademun
-آخرین بازبینی: 2026-12-23 | مخزن: https://github.com/a3mun/Trademun
+آخرین بازبینی: 2026-12-27 | مخزن: https://github.com/a3mun/Trademun
 
 این سند نقطه شروع عامل بعدی است: هدف، محدودیت‌ها، تاریخچه تصمیم‌ها، مسیر فایل‌ها و چک‌لیست‌های باز را یکجا نگه می‌دارد. وضعیت زنده را همیشه از GitHub بخوانید؛ این سند جایگزین بررسی کد و CI همان SHA نیست.
 
 ## 1. وضعیت جاری
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA دارای تغییر کد که CI آن تأیید شده: `7e4287066e5fa66fa0fb18553bbe7e2ba4886174`.
-- پس از آن چند commit مستنداتی برای تکمیل handoff و حذف تناقض اسناد ثبت شده‌اند؛ HEAD فعلی را در شروع هر نشست از GitHub بخوانید. این commitهای بعدی فقط مستندات را تغییر داده‌اند و Workflowهای کد به‌دلیل فیلتر مسیرها اجرا نشده‌اند.
+- آخرین SHA دارای تغییر کد که CI آن تأیید شده: `d23b15c28e4aca97c46afcbc8c80cceecec32088`.
+- Workflow اعتبارسنجی روی همین SHA: [Run 52037333573](https://github.com/a3mun/Trademun/actions/runs/52037333573) با ۶/۶ Job موفق؛ تست کامل Backend روی Ubuntu و Windows در هر دو محیط ۱۴۲۶ موفق و ۲ مورد skipped داشت. [Graphify Run 52037333525](https://github.com/a3mun/Trademun/actions/runs/52037333525) نیز موفق شد.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
-- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
+- PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1` و head برابر `d23b15c28e4aca97c46afcbc8c80cceecec32088`. هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
 - Issue #17: پیگیری Stop Loss؛ باز و چک‌لیست Runtime ناتمام.
-- آخرین CI کامل سبز برای کد: [Trading bot foundation validation](https://github.com/a3mun/Trademun/actions/runs/51388227229) روی SHA `7e4287066e5fa66fa0fb18553bbe7e2ba4886174` با ۶/۶ Job موفق؛ [Graphify](https://github.com/a3mun/Trademun/actions/runs/51388226012) نیز موفق. این نتیجه را به HEAD مستنداتی جدیدتر تعمیم ندهید.
-- CI موفق، اجرای Runtime روی سرور یا رفع قطعی Stop Loss را اثبات نمی‌کند.
+- در این مرحله مسیر `POST /trading-bot/main/orders/{order_id}/reconcile-oco` فقط‌خواندنی اضافه شده است: شش سفارش OCO با شناسه‌های ذخیره‌شده از `GET /market/orders/list` و Position با `GET /positions/{id}/status` خوانده می‌شوند. وضعیت `protection_active` فقط پس از تطبیق هر سه جفت و تأیید دقیق `liability` و `liabilityInOrder` از Position ثبت می‌شود.
+- کلاینت سفارش برای جست‌وجوی شناسه از `fromId=order_id-1` و `order=id` استفاده می‌کند؛ مطابق قرارداد رسمی `page` هم‌زمان با `fromId` ارسال نمی‌شود. تست این قرارداد افزوده شده است.
+- هیچ route ارسال سفارش، لغو سفارش، برداشت یا انتقال وجه اضافه نشده؛ `execution_authorized=false` و `live_orders_enabled=false` حفظ شده‌اند.
+- CI موفق، اجرای Runtime روی سرور یا تأیید عملکرد واقعی Nobitex را اثبات نمی‌کند؛ هیچ درخواست واقعی در حساب کاربر برای این مرحله اجرا نشده است.
 - وضعیت در ممیزی مجدد: Branch protection شاخه کاری خاموش است و ابزار اتصال فعلی امکان تغییر تنظیمات مدیریتی را ندارد. مخزن عمومی و فاقد LICENSE در ریشه است؛ افزودن License نیازمند انتخاب مالک. اسکن جامع تاریخچه Git برای Secret هنوز انجام نشده. سناریوهای Browser/E2E رابط نیز باید در GitHub Actions پوشش داده شوند.
 - وضعیت PR در آخرین fetch: `mergeable=false` و شاخه‌ها diverged گزارش شده‌اند؛ base فعلی `feature/trading-bot-nobitex-v1` است. شمار commitها و فایل‌های PR با تغییرات مستنداتی تغییر می‌کند؛ برای اعداد جاری، PR #18 را مستقیم fetch کنید. هیچ merge/rebase/retarget انجام نشود.
 
