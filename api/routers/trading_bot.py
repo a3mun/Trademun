@@ -952,7 +952,7 @@ def preview_main_account_risk(
         stop_reference = Decimal(str(candidate["stop_loss"]))
         configured_slippage = Decimal(main_config["slippage_rate"])
         effective_entry_slippage = configured_slippage
-        effective_exit_slippage = Decimal("0")
+        effective_exit_slippage = configured_slippage
         visible_entry_levels = orderbook.asks if entry_order_side == "buy" else orderbook.bids
         visible_exit_levels = orderbook.bids if exit_order_side == "sell" else orderbook.asks
         visible_entry_depth_quantity = sum(
@@ -965,8 +965,10 @@ def preview_main_account_risk(
         entry_depth_quantity_cap = visible_entry_depth_quantity * Decimal("0.20")
         exit_depth_quantity_cap = visible_exit_depth_quantity * Decimal("0.20")
         depth_quantity_cap = min(entry_depth_quantity_cap, exit_depth_quantity_cap)
-        if depth_quantity_cap <= 0:
+        if entry_depth_quantity_cap <= 0:
             raise MainTradingRiskError("main_orderbook_depth_insufficient")
+        if exit_depth_quantity_cap <= 0:
+            raise MainTradingRiskError("main_exit_orderbook_depth_insufficient")
         risk_preview = None
         entry_depth_fill = None
         exit_depth_fill = None
@@ -1050,11 +1052,11 @@ def preview_main_account_risk(
                     else (exit_depth_fill.average_price - stop_reference) / stop_reference
                 ),
             )
+            # Keep the configured adverse exit-slippage assumption in the risk
+            # model; the observed stop-side VWAP is evidence, not a reason to
+            # reduce the conservative cost assumption before a real trigger.
             if observed_exit_slippage > configured_slippage:
                 raise MainTradingRiskError("main_exit_orderbook_slippage_exceeded")
-            if observed_exit_slippage > effective_exit_slippage:
-                effective_exit_slippage = observed_exit_slippage
-                continue
             break
         else:
             raise MainTradingRiskError("main_orderbook_slippage_not_converged")
@@ -1189,10 +1191,13 @@ def prepare_main_order_review(
         "orderbook_best_bid", "orderbook_best_ask", "orderbook_spread_pct",
         "orderbook_observed_at", "entry_slippage_rate", "exit_slippage_rate",
         "entry_average_fill_price", "entry_depth_filled_quantity",
-        "entry_depth_levels_consumed", "exit_average_fill_price",
+        "entry_depth_levels_consumed", "entry_depth_slippage_pct_vs_mid",
+        "observed_entry_slippage_rate", "exit_average_fill_price",
         "exit_depth_filled_quantity", "exit_depth_levels_consumed",
-        "exit_depth_limit_price", "observed_exit_slippage_rate",
-        "visible_entry_depth_quantity", "visible_exit_depth_quantity",
+        "exit_depth_slippage_pct_vs_mid", "exit_depth_limit_price",
+        "observed_exit_slippage_rate", "visible_entry_depth_quantity",
+        "visible_exit_depth_quantity", "depth_limited",
+        "max_visible_depth_utilization_pct",
         "fee_rate_per_side", "entry_depth_checked", "exit_depth_checked",
         "daily_loss_guard_checked", "daily_realized_loss_usdt",
         "daily_loss_limit_usdt", "daily_loss_remaining_usdt",
