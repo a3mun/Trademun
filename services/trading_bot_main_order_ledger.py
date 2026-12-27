@@ -957,7 +957,13 @@ def reconcile_main_order_oco_pair_snapshot(
     order.exit_orders_json = json.dumps(pairs, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
     _append_event(
         session, order=order, event_type="oco_pair_reconciled",
-        payload={"target": target, "outcome": outcome, "order_ids": sorted(expected_ids)},
+        payload={
+            "target": target,
+            "outcome": outcome,
+            "order_ids": sorted(expected_ids),
+            "position_snapshot_verified": position_snapshot_verified,
+            "position_snapshot_error_code": position_snapshot_error_code,
+        },
         now=current,
     )
     session.flush()
