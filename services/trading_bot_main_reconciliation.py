@@ -175,7 +175,7 @@ def reconcile_margin_entry_position(
     if position_status == "open":
         state = "position_open_unprotected"
     elif position_status in {"closed", "liquidated", "expired"}:
-        state = "position_closed_before_protection"
+        state = "position_closed_pre_protection"
     else:
         state = "position_status_unresolved"
     return {
