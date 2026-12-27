@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+import json
+
 import pytest
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
@@ -11,6 +13,8 @@ from services.trading_bot_main_order_ledger import (
     SUBMISSION_UNKNOWN,
     SUBMITTING,
     claim_main_order_submission,
+    claim_confirmed_main_order_submission,
+    confirm_main_order_review,
     create_pending_main_order,
     create_review_draft_main_order,
     get_user_main_order,
@@ -133,6 +137,60 @@ def test_confirmation_is_one_time_and_wrong_user_cannot_claim(db_session):
         claim_main_order_submission(
             db_session, order_id=order.id, user_id=1,
             confirmation_token="a" * 48, **flags,
+        )
+
+
+def test_user_confirmation_is_one_time_and_does_not_authorize_execution(db_session):
+    order, _ = prepare(db_session)
+    db_session.commit()
+
+    confirmed = confirm_main_order_review(
+        db_session, order_id=order.id, user_id=1, confirmation_token="a" * 48,
+    )
+    db_session.commit()
+    assert confirmed.state == "confirmed"
+    assert confirmed.confirmation_hash is None
+    assert confirmed.confirmation_expires_at is not None
+    event = db_session.query(TradingBotMainOrderEvent).filter_by(
+        order_id=order.id, event_type="user_confirmation_received",
+    ).one()
+    assert json.loads(event.payload_json)["execution_authorized"] is False
+
+    with pytest.raises(MainOrderLedgerError, match="main_order_not_confirmable"):
+        confirm_main_order_review(
+            db_session, order_id=order.id, user_id=1, confirmation_token="a" * 48,
+        )
+
+
+def test_confirmed_order_submission_remains_locked_until_both_owner_gates_are_true(db_session):
+    order, _ = prepare(db_session)
+    db_session.commit()
+    confirm_main_order_review(
+        db_session, order_id=order.id, user_id=1, confirmation_token="a" * 48,
+    )
+    db_session.commit()
+
+    with pytest.raises(MainOrderLedgerError, match="main_execution_locked"):
+        claim_confirmed_main_order_submission(
+            db_session, order_id=order.id, user_id=1,
+            manual_approval_required=True, live_orders_enabled=False,
+            execution_authorized=False,
+        )
+    db_session.refresh(order)
+    assert order.state == "confirmed"
+
+    claimed = claim_confirmed_main_order_submission(
+        db_session, order_id=order.id, user_id=1,
+        manual_approval_required=True, live_orders_enabled=True,
+        execution_authorized=True,
+    )
+    db_session.commit()
+    assert claimed.state == SUBMITTING
+    with pytest.raises(MainOrderLedgerError, match="main_order_not_confirmed"):
+        claim_confirmed_main_order_submission(
+            db_session, order_id=order.id, user_id=1,
+            manual_approval_required=True, live_orders_enabled=True,
+            execution_authorized=True,
         )
 
 
