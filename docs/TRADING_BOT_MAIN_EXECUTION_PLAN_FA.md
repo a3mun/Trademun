@@ -25,6 +25,10 @@
 - رکوردهای این مرحله فقط در وضعیت `review_required` ذخیره می‌شوند؛ هیچ confirmation hash/token، زمان تأیید، route تأیید یا فراخوانی TRADE ایجاد نمی‌شود. خروجی صریحاً `confirmation_available=false` و `execution_authorized=false` دارد.
 - مشاهده سفارش فقط با مالکیت همان user_id ممکن است؛ پاسخ شامل داده‌های بررسی و رویدادهای غیرحساس است و هش تأیید را برنمی‌گرداند.
 - این snapshot هنوز مجوز سفارش نیست: `exit_depth_checked` و `final_risk_checked` در وضعیت فعلی false هستند و دقت نهایی مقدار/قیمت صرافی و کنترل زیان تحقق‌یافته روزانه باید قبل از مرحله بعد اضافه شوند.
+- کلاینت READ اکنون می‌تواند سفارش را از طریق فهرست رسمی سفارش‌ها با پارامترهای fromId و ترتیب صعودی شناسه پیدا کند؛ همچنین فهرست موقعیت‌های active و past را با فیلتر بازار بخواند. مسیر POST /trading-bot/main/orders/{order_id}/reconcile فقط همین داده‌های READ را می‌خواند.
+- تطبیق موقعیت تنها با شناسه دقیق سفارش، نوع Margin، سمت ورود، زوج ارز، اهرم و نزدیکی زمانی created_at سفارش به createdAt موقعیت انجام می‌شود. اگر تطبیق یکتا نباشد، وضعیت reconciliation_required ثبت می‌شود و هیچ شناسه موقعیتی حدس زده نمی‌شود.
+- موقعیت یکتای باز فقط به حالت position_open_unprotected می‌رود؛ این مسیر هیچ OCO یا سفارش خروجی ثبت نمی‌کند. موقعیت بسته/لیکویید/منقضی قبل از حفاظت نیز جداگانه ثبت می‌شود.
+- مستندات رسمی نوبیتکس: [فهرست سفارش‌ها و فیلدهای matchedAmount/fromId](https://github.com/nobitex/docs-api/blob/master/source/includes/_market_trade.md) و [فهرست موقعیت‌های active/past و فیلدهای Position](https://github.com/nobitex/docs-api/blob/master/source/includes/_position.md).
 - اعتبارسنجی کامل GitHub Actions برای آخرین commitهای دفتر سفارش هنوز باید با SHA نهایی تأیید شود.
 
 ## رفتار TP1 / TP2 / TP3 در حساب اصلی
