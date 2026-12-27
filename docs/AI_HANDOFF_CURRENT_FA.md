@@ -280,3 +280,10 @@
 - بررسی HEAD نشان داد `core/nobitex_ws.py::set_nobitex_ws_symbols` از cursor چرخشی برای انتخاب صفحات حداکثر ۲۰۰ نمادی استفاده می‌کند؛ صفحه کوتاه انتهایی حفظ و cursor پس از رسیدن به انتها wrap می‌شود.
 - تست‌های `test_dynamic_ws_symbol_universe_rotates_fairly_across_bounded_pages` و `test_dynamic_ws_symbol_rotation_resets_when_universe_fits_capacity` در `tests/test_nobitex_ws_quote_freshness.py` این رفتار را پوشش می‌دهند.
 - این نتیجه فقط fairness انتخاب subscription در کد را اثبات می‌کند؛ همه نمادها هم‌زمان subscribe نمی‌شوند و recovery واقعی پس از reconnect هنوز نیازمند اثبات Runtime است.
+
+
+## 2026-12-27 — ایمنی AutoEntry و جلوگیری از overwrite هم‌زمان
+- مقدار پیش‌فرض `TRADING_BOT_PAPER_AUTO_ENTRY_WORKER_ENABLED` در Scheduler و `.env.example` به `false` اصلاح شد؛ job ورود خودکار فقط با opt-in صریح deployment زمان‌بندی می‌شود. مدیریت موقعیت‌های باز مستقل و فعال باقی می‌ماند.
+- تست `test_paper_auto_entry_worker_requires_explicit_environment_opt_in` حالت متغیر unset، false و true را پوشش می‌دهد.
+- مسیر persistence پیش از نوشتن، `expected_updated_at` را زیر قفل ردیف کنترل می‌کند. تست `test_quote_exit_cannot_overwrite_position_changed_by_concurrent_close` اثبات می‌کند Quote stale پس از تغییر موقعیت توسط close نمی‌تواند state جدیدتر را overwrite کند.
+- تست `test_dynamic_paper_symbols_are_resubscribed_after_terminal_ws_reconnect` بازسازی subscription نماد فعال پس از reconnect نهایی را در یک سناریوی کنترل‌شده بررسی می‌کند؛ این تست جایگزین مشاهده Runtime واقعی نیست.
