@@ -1235,8 +1235,9 @@ def reconcile_main_order_position(
     try:
         client = build_exchange_client_for_user(session, user_id=user.id)
         session.close()
-        order_payload = client.get_order_status(entry_order_id)
-        order_record = order_payload.get("order") if isinstance(order_payload, dict) else None
+        order_record = client.get_order_by_id(
+            entry_order_id, src_currency=base_currency, dst_currency="usdt"
+        )
         if not isinstance(order_record, dict):
             raise MainOrderReconciliationError("exchange_order_status_unavailable")
         active_payload = client.list_positions(
