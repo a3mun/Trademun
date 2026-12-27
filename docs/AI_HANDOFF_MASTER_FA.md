@@ -5,8 +5,8 @@
 
 ## 1. وضعیت جاری
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
-- آخرین SHA کد دارای CI کامل سبز: `12ac2803c832d85a24cf2d402dc42cc2625afaed`. [Run 52099820639](https://github.com/a3mun/Trademun/actions/runs/52099820639) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هر دو ۱۴۳۴ passed و ۲ skipped داشتند (۹ warning). [Graphify Run 52099820630](https://github.com/a3mun/Trademun/actions/runs/52099820630) نیز موفق شد. تغییرات مستنداتی بعدی را از تغییرات کد تفکیک کنید.
-- اجرای قبلی `52037333573` مربوط به SHA قدیمی‌تر و صرفاً سابقه است؛ مرجع آخرین CI سبز Run `52099820639` در بند بالا است.
+- آخرین SHA کد دارای CI کامل سبز: `15c47a94c94b18739dafde86cef0e350afe0a688`. [Run 52103223373](https://github.com/a3mun/Trademun/actions/runs/52103223373) با ۶/۶ Job موفق؛ Backend در Ubuntu و Windows هر دو ۱۴۳۷ passed و ۲ skipped داشتند (۹ warning). Frontend build، Signal Analytics، Shared-cache PostgreSQL Integration و Deployment Audit نیز موفق شدند. [Graphify Run 52103223601](https://github.com/a3mun/Trademun/actions/runs/52103223601) موفق شد.
+- مرجع آخرین CI سبز، Run `52103223373` روی SHA بالا است؛ اجرای قبلی `52099820639` صرفاً سابقه است.
 - آخرین کامیت شناخته‌شده کد سرور برای مقایسه: `d6dec8f2e849dd35810f039cff6a2db5fd2de208`. این SHA نام شاخه سرور را مشخص نمی‌کند.
 - HEAD مستنداتی در آخرین fetch پیش از این commit: `6e4baed44691818373b26ac6769c2d828bd52786`؛ SHA زنده را پیش از هر اقدام دوباره fetch کنید.
 - PR #18: باز و Draft؛ base برابر `feature/trading-bot-nobitex-v1`. head را از GitHub بخوانید؛ هرگز بدون اجازه مستقل retarget، merge، close یا Ready نشود.
@@ -265,7 +265,7 @@ Trademun «دستیار هوشمند تحلیل و پایش بازارهای م�
 
 ## ثبت پیشرفت جدید — 2026-12-27
 
-- پیش‌نمایش ریسک حساب اصلی اکنون عمق ورود و عمق خروج Stop Loss را روی یک snapshot تازه بررسی می‌کند. خروج Long از Bid (فروش) و خروج Short از Ask (خرید) شبیه‌سازی می‌شود.
+- پیش‌نمایش ریسک حساب اصلی اکنون عمق ورود و عمق خروج Stop Loss را روی یک snapshot با timestamp صرافی حداکثر ۸ ثانیه بررسی می‌کند. خروج Long از Bid (فروش) و خروج Short از Ask (خرید) شبیه‌سازی می‌شود.
 - برای هر سمت، حداکثر ۲۰٪ عمق قابل مشاهده مبنای اندازه‌گذاری است؛ خروج با سقف لغزش تنظیم‌شده محدود می‌شود. عمق ناکافی باعث کاهش حجم و پیمایش مجدد هر دو سمت است؛ نبود عمق قابل اجرا در سمت خروج، پیش‌نمایش را fail-closed می‌کند.
 - پس از موفقیت، `exit_depth_checked=true` و جزئیات عمق/VWAP خروج در پاسخ موجود است؛ `final_risk_checked=false`، `ready_for_manual_review=false`، `execution_authorized=false` و `live_order_submitted=false` دست‌نخورده می‌مانند.
-- تست API برای هر دو جهت Long/Short و نبود عمق خروج کافی اضافه شده است. CI باید روی HEAD جدید تأیید شود؛ هیچ تست محلی یا سفارش واقعی اجرا نشده است.
+- تست API برای Long، Short، عمق خروج ناکافی و snapshot کهنه اضافه شده است. CI روی SHA `15c47a94c94b18739dafde86cef0e350afe0a688` سبز است (۶/۶ Job؛ ۱۴۳۷ passed، ۲ skipped در هر دو سیستم‌عامل). هیچ تست محلی یا سفارش واقعی اجرا نشده است.
