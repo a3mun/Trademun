@@ -1,0 +1,151 @@
+"""Pure planner for three independent Nobitex position-close OCO pairs.
+
+This module computes and validates parameters only. It never calls the exchange.
+"""
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
+from typing import Any
+
+
+class MainOcoPlanningError(ValueError):
+    """Stable validation code for main-account OCO planning."""
+
+
+_AMOUNT_QUANTUM = Decimal("0.0000000001")
+_ALLOCATIONS = (
+    ("TP1", Decimal("0.50")),
+    ("TP2", Decimal("0.30")),
+)
+
+
+def _decimal(value: Any, code: str, *, allow_zero: bool = False) -> Decimal:
+    if isinstance(value, bool) or value is None:
+        raise MainOcoPlanningError(code)
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise MainOcoPlanningError(code) from exc
+    if not result.is_finite() or result < 0 or (not allow_zero and result == 0):
+        raise MainOcoPlanningError(code)
+    return result
+
+
+def _tick_aligned(value: Decimal, tick: Decimal) -> bool:
+    return value % tick == 0
+
+
+def plan_three_target_position_oco(
+    *,
+    position: dict[str, Any],
+    current_price: Any,
+    take_profit_prices: list[Any],
+    stop_price: Any,
+    stop_limit_price: Any,
+    price_tick_size: Any,
+    minimum_order_value_usdt: Any,
+) -> dict[str, Any]:
+    """Build TP1=50%, TP2=30%, TP3=exact remainder with fail-closed checks."""
+    if not isinstance(position, dict):
+        raise MainOcoPlanningError("invalid_position")
+    position_id = position.get("id")
+    if isinstance(position_id, bool) or not isinstance(position_id, int) or position_id <= 0:
+        raise MainOcoPlanningError("invalid_position_id")
+    if str(position.get("status") or "").strip().lower() != "open":
+        raise MainOcoPlanningError("position_not_open")
+
+    side = str(position.get("side") or "").strip().lower()
+    if side not in {"buy", "sell"}:
+        raise MainOcoPlanningError("invalid_position_side")
+    close_side = "sell" if side == "buy" else "buy"
+
+    liability = _decimal(position.get("liability"), "invalid_position_liability")
+    liability_in_order = _decimal(
+        position.get("liabilityInOrder", "0"), "invalid_position_liability_in_order", allow_zero=True
+    )
+    asset_in_order = _decimal(
+        position.get("assetInOrder", "0"), "invalid_position_asset_in_order", allow_zero=True
+    )
+    if liability.quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN) != liability:
+        raise MainOcoPlanningError("position_liability_precision_exceeded")
+    if liability_in_order != 0 or asset_in_order != 0:
+        raise MainOcoPlanningError("position_has_existing_close_orders")
+
+    market = _decimal(current_price, "invalid_current_price")
+    stop = _decimal(stop_price, "invalid_stop_price")
+    stop_limit = _decimal(stop_limit_price, "invalid_stop_limit_price")
+    tick = _decimal(price_tick_size, "invalid_price_tick")
+    min_value = _decimal(minimum_order_value_usdt, "invalid_minimum_order_value")
+    if not isinstance(take_profit_prices, list) or len(take_profit_prices) != 3:
+        raise MainOcoPlanningError("three_take_profit_prices_required")
+    targets = [_decimal(value, "invalid_take_profit_price") for value in take_profit_prices]
+    if any(not _tick_aligned(value, tick) for value in [*targets, stop, stop_limit]):
+        raise MainOcoPlanningError("price_not_tick_aligned")
+
+    if side == "buy":
+        # Closing a long is a sell: target above market, stop prices below market.
+        if not all(price > market for price in targets):
+            raise MainOcoPlanningError("long_take_profit_must_be_above_market")
+        if not (targets[0] < targets[1] < targets[2]):
+            raise MainOcoPlanningError("long_take_profit_order_invalid")
+        if not (stop < market and stop_limit < market and stop_limit <= stop):
+            raise MainOcoPlanningError("long_stop_price_condition_invalid")
+    else:
+        # Closing a short is a buy: target below market, stop prices above market.
+        if not all(price < market for price in targets):
+            raise MainOcoPlanningError("short_take_profit_must_be_below_market")
+        if not (targets[0] > targets[1] > targets[2]):
+            raise MainOcoPlanningError("short_take_profit_order_invalid")
+        if not (stop > market and stop_limit > market and stop_limit >= stop):
+            raise MainOcoPlanningError("short_stop_price_condition_invalid")
+
+    first_amount = (liability * _ALLOCATIONS[0][1]).quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN)
+    second_amount = (liability * _ALLOCATIONS[1][1]).quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN)
+    third_amount = liability - first_amount - second_amount
+    amounts = [first_amount, second_amount, third_amount]
+    if any(amount <= 0 for amount in amounts) or sum(amounts, Decimal("0")) != liability:
+        raise MainOcoPlanningError("oco_amount_allocation_invalid")
+    if third_amount.quantize(_AMOUNT_QUANTUM, rounding=ROUND_DOWN) != third_amount:
+        raise MainOcoPlanningError("position_liability_precision_exceeded")
+
+    legs = []
+    for index, (target_name, amount, price) in enumerate(zip(("TP1", "TP2", "TP3"), amounts, targets)):
+        notional = amount * price
+        final_settlement = index == 2 and amount == liability - first_amount - second_amount
+        if not final_settlement and notional < min_value:
+            raise MainOcoPlanningError("partial_oco_leg_below_market_minimum")
+        legs.append({
+            "target": target_name,
+            "amount": format(amount, "f"),
+            "price": format(price, "f"),
+            "stopPrice": format(stop, "f"),
+            "stopLimitPrice": format(stop_limit, "f"),
+            "close_side": close_side,
+            "estimated_notional_usdt": format(notional, "f"),
+            "final_settlement": final_settlement,
+        })
+
+    max_buy_value = Decimal("0")
+    if side == "sell":
+        total_asset = _decimal(position.get("totalAsset"), "position_total_asset_unavailable")
+        available_asset = total_asset - asset_in_order
+        max_buy_value = sum(
+            (leg_amount * max(target_price, stop_limit) for leg_amount, target_price in zip(amounts, targets)),
+            Decimal("0"),
+        )
+        if max_buy_value > available_asset:
+            raise MainOcoPlanningError("oco_close_buy_exceeds_position_asset")
+
+    return {
+        "position_id": position_id,
+        "position_side": side,
+        "close_side": close_side,
+        "total_liability": format(liability, "f"),
+        "liability_in_order_before_plan": format(liability_in_order, "f"),
+        "asset_in_order_before_plan": format(asset_in_order, "f"),
+        "maximum_close_buy_value_usdt": format(max_buy_value, "f"),
+        "legs": legs,
+        "sum_of_leg_amounts": format(sum(amounts, Decimal("0")), "f"),
+        "execution_authorized": False,
+        "orders_submitted": False,
+    }
