@@ -947,22 +947,38 @@ def preview_main_account_risk(
 
         orderbook = fetch_nobitex_paper_orderbook(market_row["ticker"], depth=20)
         entry_order_side = "buy" if body.direction == "long" else "sell"
+        exit_order_side = "sell" if body.direction == "long" else "buy"
         reference_entry = Decimal(str(candidate["price"]))
+        stop_reference = Decimal(str(candidate["stop_loss"]))
         configured_slippage = Decimal(main_config["slippage_rate"])
         effective_entry_slippage = configured_slippage
-        visible_levels = orderbook.asks if entry_order_side == "buy" else orderbook.bids
-        visible_depth_quantity = sum((level[1] for level in visible_levels), Decimal("0"))
-        # Never size against 100% of displayed liquidity; cap planned size at
-        # 20% of the visible side to leave room for cancellations and competition.
-        depth_quantity_cap = visible_depth_quantity * Decimal("0.20")
+        effective_exit_slippage = Decimal("0")
+        visible_entry_levels = orderbook.asks if entry_order_side == "buy" else orderbook.bids
+        visible_exit_levels = orderbook.bids if exit_order_side == "sell" else orderbook.asks
+        visible_entry_depth_quantity = sum(
+            (level[1] for level in visible_entry_levels), Decimal("0")
+        )
+        visible_exit_depth_quantity = sum(
+            (level[1] for level in visible_exit_levels), Decimal("0")
+        )
+        # Never size against 100% of either displayed side; retain 80% headroom.
+        entry_depth_quantity_cap = visible_entry_depth_quantity * Decimal("0.20")
+        exit_depth_quantity_cap = visible_exit_depth_quantity * Decimal("0.20")
+        depth_quantity_cap = min(entry_depth_quantity_cap, exit_depth_quantity_cap)
         if depth_quantity_cap <= 0:
             raise MainTradingRiskError("main_orderbook_depth_insufficient")
         risk_preview = None
-        depth_fill = None
+        entry_depth_fill = None
+        exit_depth_fill = None
+        exit_limit_price = (
+            stop_reference * (Decimal("1") - configured_slippage)
+            if body.direction == "long"
+            else stop_reference * (Decimal("1") + configured_slippage)
+        )
 
-        # Iterate because the observed book may be worse than the configured
-        # slippage assumption; reduce size and re-walk the same fresh snapshot.
-        for _attempt in range(3):
+        # Re-size and re-walk both sides until entry and stop-exit depth agree
+        # with the fee/slippage assumptions used by the risk calculation.
+        for _attempt in range(5):
             risk_preview = calculate_main_position_risk(
                 settings=main_config,
                 market=market_row,
@@ -978,68 +994,121 @@ def preview_main_account_risk(
                 open_positions=account_check["open_positions"],
                 open_orders=account_check["open_margin_orders"],
                 entry_slippage_rate=effective_entry_slippage,
-                exit_slippage_rate=configured_slippage,
+                exit_slippage_rate=effective_exit_slippage,
                 max_quantity=depth_quantity_cap,
             )
-            depth_fill = simulate_depth_fill(
+            entry_depth_fill = simulate_depth_fill(
                 orderbook,
                 side=entry_order_side,
                 quantity=risk_preview["quantity"],
             )
-            if not depth_fill.complete:
-                if depth_fill.filled_quantity <= 0:
+            if not entry_depth_fill.complete:
+                if entry_depth_fill.filled_quantity <= 0:
                     raise MainTradingRiskError("main_orderbook_depth_insufficient")
                 depth_quantity_cap = min(
                     depth_quantity_cap,
-                    depth_fill.filled_quantity * Decimal("0.80"),
+                    entry_depth_fill.filled_quantity * Decimal("0.80"),
                 )
                 continue
-
-            if depth_fill.average_price is None:
+            if entry_depth_fill.average_price is None:
                 raise MainTradingRiskError("main_orderbook_depth_insufficient")
+
             observed_entry_slippage = max(
                 Decimal("0"),
                 (
-                    (depth_fill.average_price - reference_entry) / reference_entry
+                    (entry_depth_fill.average_price - reference_entry) / reference_entry
                     if entry_order_side == "buy"
-                    else (reference_entry - depth_fill.average_price) / reference_entry
+                    else (reference_entry - entry_depth_fill.average_price) / reference_entry
                 ),
             )
             if observed_entry_slippage > effective_entry_slippage:
                 effective_entry_slippage = observed_entry_slippage
                 continue
+
+            exit_depth_fill = simulate_depth_fill(
+                orderbook,
+                side=exit_order_side,
+                quantity=risk_preview["quantity"],
+                limit_price=exit_limit_price,
+            )
+            if not exit_depth_fill.complete:
+                if exit_depth_fill.filled_quantity <= 0:
+                    raise MainTradingRiskError("main_exit_orderbook_depth_insufficient")
+                depth_quantity_cap = min(
+                    depth_quantity_cap,
+                    exit_depth_fill.filled_quantity * Decimal("0.80"),
+                )
+                continue
+            if exit_depth_fill.average_price is None:
+                raise MainTradingRiskError("main_exit_orderbook_depth_insufficient")
+
+            observed_exit_slippage = max(
+                Decimal("0"),
+                (
+                    (stop_reference - exit_depth_fill.average_price) / stop_reference
+                    if exit_order_side == "sell"
+                    else (exit_depth_fill.average_price - stop_reference) / stop_reference
+                ),
+            )
+            if observed_exit_slippage > configured_slippage:
+                raise MainTradingRiskError("main_exit_orderbook_slippage_exceeded")
+            if observed_exit_slippage > effective_exit_slippage:
+                effective_exit_slippage = observed_exit_slippage
+                continue
             break
         else:
             raise MainTradingRiskError("main_orderbook_slippage_not_converged")
 
-        if risk_preview is None or depth_fill is None or not depth_fill.complete:
+        if (
+            risk_preview is None
+            or entry_depth_fill is None
+            or exit_depth_fill is None
+            or not entry_depth_fill.complete
+            or not exit_depth_fill.complete
+        ):
             raise MainTradingRiskError("main_orderbook_depth_insufficient")
+
         observed_entry_slippage = max(
             Decimal("0"),
             (
-                (depth_fill.average_price - reference_entry) / reference_entry
+                (entry_depth_fill.average_price - reference_entry) / reference_entry
                 if entry_order_side == "buy"
-                else (reference_entry - depth_fill.average_price) / reference_entry
+                else (reference_entry - entry_depth_fill.average_price) / reference_entry
+            ),
+        )
+        observed_exit_slippage = max(
+            Decimal("0"),
+            (
+                (stop_reference - exit_depth_fill.average_price) / stop_reference
+                if exit_order_side == "sell"
+                else (exit_depth_fill.average_price - stop_reference) / stop_reference
             ),
         )
         risk_preview.update({
             "order_book_checked": True,
             "entry_depth_checked": True,
-            "exit_depth_checked": False,
+            "exit_depth_checked": True,
             "order_book_depth_complete": True,
-            "entry_average_fill_price": format(depth_fill.average_price, "f"),
-            "entry_depth_filled_quantity": format(depth_fill.filled_quantity, "f"),
-            "entry_depth_levels_consumed": depth_fill.levels_consumed,
-            "entry_depth_slippage_pct_vs_mid": format(depth_fill.slippage_pct_vs_mid, "f"),
+            "entry_average_fill_price": format(entry_depth_fill.average_price, "f"),
+            "entry_depth_filled_quantity": format(entry_depth_fill.filled_quantity, "f"),
+            "entry_depth_levels_consumed": entry_depth_fill.levels_consumed,
+            "entry_depth_slippage_pct_vs_mid": format(entry_depth_fill.slippage_pct_vs_mid, "f"),
             "observed_entry_slippage_rate": format(observed_entry_slippage, "f"),
             "entry_slippage_exceeds_setting": observed_entry_slippage > configured_slippage,
+            "exit_average_fill_price": format(exit_depth_fill.average_price, "f"),
+            "exit_depth_filled_quantity": format(exit_depth_fill.filled_quantity, "f"),
+            "exit_depth_levels_consumed": exit_depth_fill.levels_consumed,
+            "exit_depth_slippage_pct_vs_mid": format(exit_depth_fill.slippage_pct_vs_mid, "f"),
+            "exit_depth_limit_price": format(exit_limit_price, "f"),
+            "observed_exit_slippage_rate": format(observed_exit_slippage, "f"),
             "orderbook_mid_price": format(orderbook.mid, "f"),
             "orderbook_best_bid": format(orderbook.best_bid, "f"),
             "orderbook_best_ask": format(orderbook.best_ask, "f"),
             "orderbook_spread_pct": format(orderbook.spread_pct, "f"),
             "orderbook_observed_at": orderbook.observed_at.isoformat(),
             "depth_limited": Decimal(risk_preview["quantity"]) >= depth_quantity_cap,
-            "visible_depth_quantity": format(visible_depth_quantity, "f"),
+            "visible_entry_depth_quantity": format(visible_entry_depth_quantity, "f"),
+            "visible_exit_depth_quantity": format(visible_exit_depth_quantity, "f"),
             "max_visible_depth_utilization_pct": "20",
             "daily_loss_guard_checked": True,
             "daily_realized_loss_usdt": account_check["daily_realized_loss_usdt"],
@@ -1047,6 +1116,11 @@ def preview_main_account_risk(
             "daily_loss_remaining_usdt": account_check["daily_loss_remaining_usdt"],
             "final_risk_checked": False,
             "ready_for_manual_review": False,
+            "disclaimer": (
+                "عمق ورود و خروج بر اساس یک snapshot تازه از دفتر سفارش و با سقف استفاده ۲۰٪ بررسی شده است؛ "
+                "قیمت و عمق لحظه تأیید می‌تواند تغییر کند. این پیش‌نمایش مجوز سفارش نیست و اجرای زنده "
+                "همچنان غیرفعال است."
+            ),
         })
         mark_nobitex_verified(session, user_id=user.id)
     except HTTPException:
@@ -1114,6 +1188,11 @@ def prepare_main_order_review(
         "estimated_risk_budget_utilization_pct", "take_profit_estimates",
         "orderbook_best_bid", "orderbook_best_ask", "orderbook_spread_pct",
         "orderbook_observed_at", "entry_slippage_rate", "exit_slippage_rate",
+        "entry_average_fill_price", "entry_depth_filled_quantity",
+        "entry_depth_levels_consumed", "exit_average_fill_price",
+        "exit_depth_filled_quantity", "exit_depth_levels_consumed",
+        "exit_depth_limit_price", "observed_exit_slippage_rate",
+        "visible_entry_depth_quantity", "visible_exit_depth_quantity",
         "fee_rate_per_side", "entry_depth_checked", "exit_depth_checked",
         "daily_loss_guard_checked", "daily_realized_loss_usdt",
         "daily_loss_limit_usdt", "daily_loss_remaining_usdt",
