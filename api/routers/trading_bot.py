@@ -1029,6 +1029,10 @@ def preview_main_account_risk(
             "depth_limited": Decimal(risk_preview["quantity"]) >= depth_quantity_cap,
             "visible_depth_quantity": format(visible_depth_quantity, "f"),
             "max_visible_depth_utilization_pct": "20",
+            "daily_loss_guard_checked": True,
+            "daily_realized_loss_usdt": account_check["daily_realized_loss_usdt"],
+            "daily_loss_limit_usdt": account_check["daily_loss_limit_usdt"],
+            "daily_loss_remaining_usdt": account_check["daily_loss_remaining_usdt"],
             "final_risk_checked": False,
             "ready_for_manual_review": False,
         })
@@ -1099,6 +1103,8 @@ def prepare_main_order_review(
         "orderbook_best_bid", "orderbook_best_ask", "orderbook_spread_pct",
         "orderbook_observed_at", "entry_slippage_rate", "exit_slippage_rate",
         "fee_rate_per_side", "entry_depth_checked", "exit_depth_checked",
+        "daily_loss_guard_checked", "daily_realized_loss_usdt",
+        "daily_loss_limit_usdt", "daily_loss_remaining_usdt",
         "final_risk_checked", "ready_for_manual_review",
         "execution_authorized", "live_order_submitted", "funds_reserved",
     )
