@@ -1733,7 +1733,7 @@ def test_main_settings_schema_accepts_half_step_leverage():
 
 
 
-def test_main_order_prepare_and_one_time_confirmation_never_submit(monkeypatch):
+def test_main_order_prepare_returns_non_executable_review_draft(monkeypatch):
     from api.models import TradingBotMainOrder, TradingBotMainOrderEvent
 
     client, session, engine, user = build_test_client(monkeypatch)
