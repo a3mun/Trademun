@@ -265,6 +265,90 @@ def get_user_main_order(
         )
     ).first()
 
+def confirm_main_order_review(
+    session: Session,
+    *,
+    order_id: int,
+    user_id: int,
+    confirmation_token: str,
+    now: datetime | None = None,
+) -> TradingBotMainOrder:
+    """Consume the user's one-time confirmation without authorizing exchange execution."""
+    if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+        raise MainOrderLedgerError("invalid_order_id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    order = session.exec(
+        select(TradingBotMainOrder)
+        .where(TradingBotMainOrder.id == order_id, TradingBotMainOrder.user_id == user_id)
+        .with_for_update()
+    ).first()
+    if order is None:
+        raise MainOrderLedgerError("main_order_not_found")
+    if order.state != PENDING:
+        raise MainOrderLedgerError("main_order_not_confirmable")
+    current = _now(now)
+    expiry = _now(order.confirmation_expires_at) if order.confirmation_expires_at else None
+    if expiry is None or expiry <= current:
+        raise MainOrderLedgerError("confirmation_expired")
+    supplied_hash = hash_confirmation_token(confirmation_token)
+    if not order.confirmation_hash or not hmac.compare_digest(order.confirmation_hash, supplied_hash):
+        raise MainOrderLedgerError("confirmation_token_invalid")
+
+    order.state = "confirmed"
+    order.confirmation_hash = None
+    order.updated_at = current
+    _append_event(
+        session, order=order, event_type="user_confirmation_received",
+        payload={"execution_authorized": False}, now=current,
+    )
+    session.flush()
+    return order
+
+
+def claim_confirmed_main_order_submission(
+    session: Session,
+    *,
+    order_id: int,
+    user_id: int,
+    manual_approval_required: bool,
+    live_orders_enabled: bool,
+    execution_authorized: bool,
+    now: datetime | None = None,
+) -> TradingBotMainOrder:
+    """Atomically claim a previously confirmed order when both owner-controlled gates are enabled."""
+    if not (
+        manual_approval_required is True
+        and live_orders_enabled is True
+        and execution_authorized is True
+    ):
+        raise MainOrderLedgerError("main_execution_locked")
+    if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+        raise MainOrderLedgerError("invalid_order_id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise MainOrderLedgerError("invalid_user")
+    order = session.exec(
+        select(TradingBotMainOrder)
+        .where(TradingBotMainOrder.id == order_id, TradingBotMainOrder.user_id == user_id)
+        .with_for_update()
+    ).first()
+    if order is None:
+        raise MainOrderLedgerError("main_order_not_found")
+    if order.state != "confirmed":
+        raise MainOrderLedgerError("main_order_not_confirmed")
+    current = _now(now)
+    expiry = _now(order.confirmation_expires_at) if order.confirmation_expires_at else None
+    if expiry is None or expiry <= current:
+        raise MainOrderLedgerError("confirmation_expired")
+
+    order.state = SUBMITTING
+    order.submitted_at = current
+    order.updated_at = current
+    _append_event(session, order=order, event_type="submission_claimed", now=current)
+    session.flush()
+    return order
+
+
 def claim_main_order_submission(
     session: Session,
     *,
