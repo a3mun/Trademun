@@ -138,5 +138,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate read-only deployment audit script syntax
-        run: bash -n scripts/deploy_audit.sh
+      - name: Validate guarded deployment and audit script syntax
+        run: |
+          bash -n scripts/safe_production_deploy.sh
+          bash -n scripts/deploy_audit.sh
+          bash -n tests/test_safe_production_deploy_guards.sh
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+      - name: Run ShellCheck on deployment scripts
+        run: |
+          shellcheck -x scripts/safe_production_deploy.sh
+          shellcheck -x scripts/deploy_audit.sh
+          shellcheck -x tests/test_safe_production_deploy_guards.sh
+      - name: Run isolated guarded deployment preflight tests
+        run: bash tests/test_safe_production_deploy_guards.sh
