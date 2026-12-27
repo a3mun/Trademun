@@ -17,6 +17,7 @@ import subprocess
 import time
 import tempfile
 import threading
+import signal
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -462,6 +463,11 @@ def write_worker_cycle_stats(job_id: str, stats: dict, *, status: str = "success
 scheduler_instance = None
 
 
+def _handle_scheduler_sigterm(signum, _frame):
+    """Route container SIGTERM through finally-based resource cleanup."""
+    raise SystemExit(128 + int(signum))
+
+
 _scheduler_metrics_last_logged_at = 0.0
 
 
@@ -839,6 +845,8 @@ def main():
     logger.info("✅ Registered jobs: %s", [j.id for j in scheduler.get_jobs()])
     logger.info("⏰ Scheduler worker is running. Press Ctrl+C to stop.")
 
+    previous_sigterm_handler = signal.getsignal(signal.SIGTERM)
+    signal.signal(signal.SIGTERM, _handle_scheduler_sigterm)
     try:
         scheduler.start()
     except (KeyboardInterrupt, SystemExit):
@@ -879,6 +887,7 @@ def main():
             )
         _ws_thread = None
         scheduler_instance = None
+        signal.signal(signal.SIGTERM, previous_sigterm_handler)
 
 
 if __name__ == "__main__":
