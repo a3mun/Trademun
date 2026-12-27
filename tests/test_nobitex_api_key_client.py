@@ -379,10 +379,18 @@ def test_get_order_by_id_uses_signed_read_only_order_list_filter(key_material):
     assert parsed.path == "/market/orders/list"
     assert query == {
         "details": ["2"], "fromId": ["72"], "order": ["id"],
-        "page": ["1"], "pageSize": ["100"], "srcCurrency": ["btc"],
+        "pageSize": ["100"], "srcCurrency": ["btc"],
         "dstCurrency": ["usdt"], "status": ["all"], "tradeType": ["margin"],
     }
     assert payload["id"] == 73
+
+
+def test_list_orders_rejects_page_and_from_id_together(key_material):
+    session = FakeSession()
+    client = make_client(key_material, session)
+    with pytest.raises(NobitexApiKeyError, match="page_and_from_id_mutually_exclusive"):
+        client.list_orders(page=1, from_id=72)
+    assert session.calls == []
 
 
 def test_get_order_by_id_rejects_invalid_ids_without_network_call(key_material):
