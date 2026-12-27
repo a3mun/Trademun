@@ -286,7 +286,7 @@ def calculate_main_position_risk(
         "daily_loss_limit_pct": format(daily_loss_pct, "f"),
         "daily_loss_guard_checked": False,
         "order_book_checked": False,
-        "exchange_quantity_precision_checked": False,
+        "exchange_quantity_precision_checked": step is not None,
         "funding_or_renewal_fee_included": False,
         "ready_for_manual_review": False,
         "execution_authorized": False,
