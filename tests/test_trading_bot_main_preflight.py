@@ -93,7 +93,7 @@ def test_main_preflight_accepts_leverage_10_when_market_and_account_allow_it():
     values = inputs(
         leverage=10,
         market={"symbol": "BTCUSDT", "market_active": True, "buy_enabled": True, "sell_enabled": True, "max_leverage": "10"},
-        settings={"symbols": ["BTCUSDT"], "direction": "both", "max_leverage": 10, "allocation_usdt": "100", "max_margin_per_trade_usdt": "40", "max_concurrent_positions": 2},
+        settings={"symbols": ["BTCUSDT"], "direction": "both", "max_leverage": 10, "allocation_usdt": "100", "max_margin_per_trade_usdt": "40", "max_daily_loss_pct": "3", "max_concurrent_positions": 2},
         delegation_payload={"status": "ok", "limits": {"buy": [{"leverage": "10", "limit": "150"}], "sell": []}},
     )
     result = build_main_account_preflight(**values)
