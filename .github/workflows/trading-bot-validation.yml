@@ -183,7 +183,7 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require("node:fs");
-          const files = fs.readdirSync(".lighthouseci").filter((name) => /^lhr-.*\\.json$/.test(name));
+          const files = fs.readdirSync(".lighthouseci").filter((name) => name.startsWith("lhr-") && name.endsWith(".json"));
           if (!files.length) throw new Error("No Lighthouse reports found");
           for (const name of files) {
             const report = JSON.parse(fs.readFileSync(`.lighthouseci/${name}`, "utf8"));
@@ -218,5 +218,7 @@ jobs:
           shellcheck -x scripts/safe_production_deploy.sh
           shellcheck -x scripts/deploy_audit.sh
           shellcheck -x tests/test_safe_production_deploy_guards.sh
+      - name: Validate Caddy reverse-proxy configuration
+        run: docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Run isolated guarded deployment preflight tests
         run: bash tests/test_safe_production_deploy_guards.sh

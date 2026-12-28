@@ -12,8 +12,14 @@ api.trademun.ir {
         header Connection *Upgrade*
         header Upgrade websocket
     }
-    reverse_proxy @websocket api:7860
-    reverse_proxy api:7860
+    reverse_proxy @websocket api:7860 {
+        header_up X-Forwarded-For {http.request.client_ip}
+        header_up X-Real-IP {http.request.client_ip}
+    }
+    reverse_proxy api:7860 {
+        header_up X-Forwarded-For {http.request.client_ip}
+        header_up X-Real-IP {http.request.client_ip}
+    }
     encode gzip
     log {
         output file /data/api-access.log {

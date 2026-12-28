@@ -12,6 +12,7 @@ Dependencyهای مشترک FastAPI — احراز هویت و rate limiting
 """
 
 import logging
+from ipaddress import ip_address
 import secrets
 import time
 from collections import OrderedDict
@@ -34,11 +35,25 @@ logger = logging.getLogger(__name__)
 # ۱. احراز هویت ادمین
 # ═══════════════════════════════════════════════════════════
 def _client_ip(request: Request) -> str:
-    """IP واقعی — با احتساب reverse proxy"""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Return the canonical client IP normalized by the trusted Caddy proxy.
+
+    Raw X-Forwarded-For is deliberately not trusted here: Caddy resolves the
+    proxy chain and overwrites X-Real-IP before forwarding to the API.
+    """
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    if real_ip:
+        try:
+            return str(ip_address(real_ip))
+        except ValueError:
+            logger.warning("[Proxy] Ignoring invalid X-Real-IP header")
+
+    peer_ip = request.client.host if request.client else ""
+    if peer_ip:
+        try:
+            return str(ip_address(peer_ip))
+        except ValueError:
+            return peer_ip
+    return "unknown"
 
 
 async def require_admin(
