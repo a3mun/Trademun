@@ -111,7 +111,7 @@ function Start-ConsoleWindow {
 
     $safeDirectory = $WorkingDirectory.Replace("'", "''")
     $fullCommand = '$Host.UI.RawUI.WindowTitle = ''' + $Title + '''; Set-Location -LiteralPath ''' + $safeDirectory + '''; ' + $Command
-    Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $fullCommand) -WorkingDirectory $WorkingDirectory | Out-Null
+    Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-EncodedCommand", ([Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($fullCommand)))) -WorkingDirectory $WorkingDirectory | Out-Null
 }
 
 $pythonQuoted = $python.Replace("'", "''")
@@ -174,7 +174,7 @@ if (Test-ListeningPort -Port 3000) {
     }
 }
 else {
-    Start-ConsoleWindow -Title "Trademun Frontend" -WorkingDirectory $frontend -Command "npm run dev"
+    Start-ConsoleWindow -Title "Trademun Frontend" -WorkingDirectory $frontend -Command '$env:NEXT_PUBLIC_API_URL=''http://127.0.0.1:8001''; npm run dev'
     Write-Host "Frontend: پنجره اجرا باز شد."
 }
 
