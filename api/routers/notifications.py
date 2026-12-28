@@ -294,3 +294,22 @@ def update_broadcast(notification_id: int, payload: BroadcastUpdate, admin: User
     session.add(row)
     session.commit()
     return {"ok": True, "is_active": row.is_active}
+
+@router.delete("/admin/notifications/broadcasts/{notification_id}")
+def delete_broadcast(
+    notification_id: int,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """حذف پیام عمومی توسط ادمین همراه با پاک‌سازی وضعیت‌های خوانده‌شدن."""
+    row = session.get(AppNotification, notification_id)
+    if not row or row.kind != "broadcast":
+        raise HTTPException(status_code=404, detail="پیام عمومی پیدا نشد")
+    read_rows = session.exec(
+        select(NotificationRead).where(NotificationRead.notification_id == notification_id)
+    ).all()
+    for read_row in read_rows:
+        session.delete(read_row)
+    session.delete(row)
+    session.commit()
+    return {"ok": True, "notification_id": notification_id}
