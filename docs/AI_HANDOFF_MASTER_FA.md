@@ -2,6 +2,31 @@
 آخرین بازبینی: 2026-12-28 | مخزن: https://github.com/a3mun/Trademun
 
 این سند نقطه شروع عامل بعدی است: هدف، محدودیت‌ها، تاریخچه تصمیم‌ها، مسیر فایل‌ها و چک‌لیست‌های باز را یکجا نگه می‌دارد. وضعیت زنده را همیشه از GitHub بخوانید؛ این سند جایگزین بررسی کد و CI همان SHA نیست.
+## Current Branch Snapshot (`a1cee77`, 2026-12-28)
+
+- **Branch / PR**: `fix/paper-quote-exit-local-worker`, PR #18 **OPEN** & **DRAFT** against `feature/trading-bot-nobitex-v1` (base merge conflicts intentionally untouched).
+- **Latest green CI code SHA**: `a1cee77`.
+- **Hard locks**: `execution_authorized=False`, `live_orders_enabled=False`, `mode="semi_auto"`, `manual_approval_required=True`, `withdrawals_enabled=False` (**NO** live orders, **NO** withdrawals, **NO** internal transfers).
+- **Completed on this branch**:
+  - PyJWT (`>=2.9.0`) migration from `python-jose` (`51fda06`, `02d6e0e`) + `Pillow>=11.0.0`.
+  - Backup schedule `03:00 Asia/Tehran` BEFORE `nightly_cache_maintenance` `04:00 Asia/Tehran` (`f8e1b65`), `.sha256` sidecar (`7778004`), sidecar pruning & fail-closed maintenance skip when `_last_backup_status.get("ok") is False` (`88ecd70`).
+  - Isolated CI PostgreSQL 16 dump/SHA-256/restore verification (`29/29` tables; `ea5da54` fixed `pg_dump` 17 `SET transaction_timeout = 0;`).
+  - 24h `price_alert` in-place tombstone (`dedupe_key` preserved, `NotificationRead` deleted) + 7d `paper_auto_entry_scan` / 30d `paper_auto_entry_disabled` cleanup (`8ef6276`, test `e0f8c56`).
+  - Zibal verify/cleanup transient vs `needs_review` guards (`7c72824`, `00ebf36`) + 10 mocked unit tests (`94e8cad`, `tests/test_payment_zibal_guards.py`).
+  - Admin-only `DELETE /admin/notifications/broadcasts/{notification_id}` (`7e4398c`) + 403/200 tests (`02d22a9`, `tests/test_notifications_api.py`).
+  - `scheduler_status.json` exposes `last_backup` and `last_maintenance` (`12b631a`).
+  - `SignalLog` batched max-1000 retention (never deleting pending `result is None` rows) inside `run_nightly_cache_maintenance()` (`2373c47`) + unit test (`691ec41`).
+  - `require_active_subscription` in `api/deps.py` switched to single short-lived detached DB session via `Depends(_bearer)` (`a1cee77`, replacing `ec90df1` forward ref).
+  - Read-only verification: `services/nobitex_api_key_client.py` (`DEFAULT_TIMEOUT_SECONDS = 8`, `allow_redirects=False`, zero retries, zero logging/print calls); `frontend/src/app/layout.tsx` (`robots: { index: true, follow: true }`) & `frontend/src/app/robots.ts` (allows public marketing routes, disallows `/api/`).
+- **Latest CI on `a1cee77` (7/7 checks passed on PR #18)**:
+  - `Trading bot foundation validation #6326` (Run ID `52279583701`, Success): `signal-analytics-tests` `734 passed, 0 failed, 0 skipped, 3 warnings` + paper cost ledger `8 passed, 0 failed, 0 skipped`; `full-backend-tests (ubuntu-latest)` `1499 passed, 0 failed, 5 skipped, 14 warnings`; `full-backend-tests (windows-latest)` `1499 passed, 0 failed, 5 skipped, 14 warnings`; `shared-cache-postgres-integration` `5 passed, 0 failed, 0 skipped` + dump/SHA-256/restore `29/29` tables (`OK`); `frontend-build` Success; `deployment-audit-script` Success (`11/0/0` safe deployment guard checks).
+  - `Graphify project knowledge map #2639` (Run ID `52279583638`, Success).
+  - 5 skipped tests in `full-backend-tests`: PostgreSQL integration URL not configured in those jobs (`tests/test_trading_bot_paper_worker_postgres.py:29` [1], `:295` [2], `tests/test_trading_bot_shared_analysis_cache_postgres.py:23` [1], `:100` [1]); all 5 pass in `shared-cache-postgres-integration`.
+- **Remaining live-server / human-approval items**: `Issue #17` (OPEN: live runtime end-to-end Stop Loss proof `trigger -> close -> fill -> event/persistence`), live `pg_stat_activity` check on the server, per-user Main/Live semi-auto admin-approval DB schema & workflow (deferred as separate schema task), PR #18 base merge conflicts with `feature/trading-bot-nobitex-v1` (untouched; requires separate approval).
+
+---
+
+
 
 ## 1. وضعیت جاری
 - آخرین بررسی زنده GitHub در 2026-12-28: HEAD شاخه مجاز 3037f4b47be195a91a0684fffe3ba72fe35ecffc؛ Commit «Capture informational OHLCV filter diagnostics in test».
