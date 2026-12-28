@@ -268,6 +268,13 @@ _last_backup_status: dict[str, Any] = {
     "error": None,
 }
 
+_last_maintenance_status: dict[str, Any] = {
+    "timestamp": None,
+    "alerts_expired": 0,
+    "alert_reads_removed": 0,
+    "paper_scan_removed": 0,
+    "paper_disabled_removed": 0,
+}
 
 def auto_backup():
     """بک‌آپ خودکار روزانه؛ نگهداری حداکثر ۶۰ روز."""
@@ -387,6 +394,15 @@ def run_nightly_cache_maintenance():
                 ).rowcount or 0
             )
             db.commit()
+            _last_maintenance_status.update(
+                {
+                    "timestamp": current.isoformat(),
+                    "alerts_expired": alerts_expired,
+                    "alert_reads_removed": alert_reads_removed,
+                    "paper_scan_removed": paper_scan_removed,
+                    "paper_disabled_removed": paper_disabled_removed,
+                }
+            )
         local_report = cleanup_expired_caches()
         logger.info(
             "[NightlyCacheMaintenance] expired_rows_removed=%s bot_cache_rows_removed=%s local_cache_entries_removed=%s alerts_expired=%s alert_reads_removed=%s paper_scan_removed=%s paper_disabled_removed=%s",
@@ -467,6 +483,8 @@ def write_scheduler_status(scheduler, event=None):
                     state["last_completed_at"] = now
                     state["last_status"] = "error" if exception is not None else "success"
                     state["last_error"] = type(exception).__name__ if exception is not None else None
+        current["last_backup"] = dict(_last_backup_status)
+        current["last_maintenance"] = dict(_last_maintenance_status)
         tmp_path = None
         try:
             with tempfile.NamedTemporaryFile(
