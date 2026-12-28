@@ -866,7 +866,7 @@ def main():
     # Disposable-cache cleanup at 03:20 Tehran; live market and position workers stay active.
     scheduler.add_job(
         run_nightly_cache_maintenance,
-        CronTrigger(hour=3, minute=20, timezone=ZoneInfo("Asia/Tehran")),
+        CronTrigger(hour=4, minute=0, timezone=ZoneInfo("Asia/Tehran")),
         id="nightly_cache_maintenance",
         max_instances=1,
         coalesce=True,
@@ -876,7 +876,7 @@ def main():
     # بک‌آپ خودکار هر روز ساعت ۰۴:۳۰ به وقت تهران
     scheduler.add_job(
         auto_backup,
-        CronTrigger(hour=4, minute=30, timezone=ZoneInfo("Asia/Tehran")),
+        CronTrigger(hour=3, minute=0, timezone=ZoneInfo("Asia/Tehran")),
         id="auto_backup",
         max_instances=1,
         coalesce=True,
