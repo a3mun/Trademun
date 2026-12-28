@@ -1,5 +1,6 @@
 """Shared, consistent database backup helpers."""
 import gzip
+import hashlib
 import os
 import re
 import shutil
@@ -77,6 +78,14 @@ def create_compressed_database_backup(base_dir, backup_dir, engine, is_sqlite, t
         with gzip.open(archive_path, "rb") as verification_stream:
             while verification_stream.read(1024 * 1024):
                 pass
+        sha256 = hashlib.sha256()
+        with archive_path.open("rb") as digest_stream:
+            while chunk := digest_stream.read(1024 * 1024):
+                sha256.update(chunk)
+        checksum_path = archive_path.with_name(f"{archive_path.name}.sha256")
+        checksum_fd = _create_private_file(checksum_path)
+        with os.fdopen(checksum_fd, "w", encoding="utf-8") as checksum_file:
+            checksum_file.write(f"{sha256.hexdigest()}  {archive_path.name}\n")
         return archive_path
     except Exception:
         if archive_created and archive_path and archive_path.exists():
