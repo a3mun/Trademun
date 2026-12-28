@@ -76,6 +76,7 @@ SUBSCRIBE_ORDERBOOK_CHANNELS = [
     "public:orderbook-SOLUSDT",
     "public:orderbook-XRPUSDT",
     "public:orderbook-DOGEUSDT",
+    "public:orderbook-BNBUSDT",
 ]
 
 # Public trades carry the exchange timestamp of each actual trade.
@@ -98,6 +99,7 @@ SUBSCRIBE_STATS_CHANNELS = [
     "public:market-stats-SOLUSDT",
     "public:market-stats-XRPUSDT",
     "public:market-stats-DOGEUSDT",
+    "public:market-stats-BNBUSDT",
 ]
 
 
