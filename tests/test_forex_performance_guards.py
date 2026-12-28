@@ -72,8 +72,8 @@ def test_forex_ws_caches_reverse_symbol_map(monkeypatch):
 
 
 def test_forex_fetcher_reuses_thread_local_biquote_client(monkeypatch):
-    if hasattr(forex_fetcher._biquote_local, "client"):
-        delattr(forex_fetcher._biquote_local, "client")
+    if hasattr(forex_fetcher._biquote_local, "entry"):
+        delattr(forex_fetcher._biquote_local, "entry")
 
     init_calls = 0
 
