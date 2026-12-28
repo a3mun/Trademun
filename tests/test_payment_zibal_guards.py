@@ -49,7 +49,7 @@ def _make_stale_payment():
         payment_method="zibal",
         created_at=datetime.now(timezone.utc) - timedelta(minutes=20),
         zibal_track_id="123",
-        amount_toman=100000,
+        amount=100000,
         user_id=1,
         plan="pro",
         admin_note=None,
@@ -261,4 +261,32 @@ def test_cleanup_approves_valid_matching_payment(monkeypatch):
     assert pr.status == "approved"
     assert pr.zibal_ref_id == "R1"
     assert activation_calls == [(fake_session, 1, "pro")]
+    assert fake_session.committed is True
+
+def test_cleanup_flags_missing_expected_amount_as_needs_review(monkeypatch):
+    pr = _make_stale_payment()
+    pr.amount = 0
+    fake_session = _FakeSession([pr])
+    activation_called = False
+
+    monkeypatch.setattr(payment_cleanup, "Session", lambda _engine: fake_session)
+    monkeypatch.setattr(
+        payment_zibal,
+        "verify_payment",
+        lambda _track_id: {"ok": True, "amount": 1000000, "ref_id": "R1"},
+    )
+
+    def _fail_if_called(*args, **kwargs):
+        nonlocal activation_called
+        activation_called = True
+        return {"ok": True}
+
+    monkeypatch.setattr(
+        subscription_service, "activate_or_reserve_subscription", _fail_if_called
+    )
+
+    payment_cleanup.cleanup_stale_zibal_payments()
+
+    assert pr.status == "needs_review"
+    assert activation_called is False
     assert fake_session.committed is True
