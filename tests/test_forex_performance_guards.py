@@ -89,3 +89,42 @@ def test_forex_fetcher_reuses_thread_local_biquote_client(monkeypatch):
 
     assert c1 is c2
     assert init_calls == 1
+
+
+def test_forex_ohlcv_transient_failure_is_not_permanently_negative_cached(monkeypatch):
+    captured = {}
+
+    def fake_set_negative(key, ttl=None, permanent=False):
+        captured["key"] = key
+        captured["ttl"] = ttl
+        captured["permanent"] = permanent
+
+    monkeypatch.setattr(data_service, "fetch_history_by_source", lambda *args, **kwargs: None)
+    monkeypatch.setattr(data_service, "is_valid_nobitex_symbol", lambda ticker: False)
+    monkeypatch.setattr(data_service, "set_negative", fake_set_negative)
+
+    data_service.fetch_ohlcv("EUR-USD", "۱۵ دقیقه", source="forex", use_cache=True)
+
+    assert captured["permanent"] is False
+    assert captured["ttl"] == data_service.NEGATIVE_TTL_TRANSIENT
+
+
+def test_forex_fetcher_resets_thread_local_client_on_error(monkeypatch):
+    if hasattr(forex_fetcher._biquote_local, "entry"):
+        delattr(forex_fetcher._biquote_local, "entry")
+
+    init_calls = 0
+
+    def fake_biquote():
+        nonlocal init_calls
+        init_calls += 1
+        return object()
+
+    monkeypatch.setattr(forex_fetcher, "Biquote", fake_biquote)
+
+    c1 = forex_fetcher._get_biquote_client()
+    forex_fetcher._reset_biquote_client()
+    c2 = forex_fetcher._get_biquote_client()
+
+    assert c1 is not c2
+    assert init_calls == 2
