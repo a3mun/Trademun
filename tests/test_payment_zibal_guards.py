@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from sqlalchemy.dialects import postgresql
+
 from services import payment_cleanup, payment_zibal, subscription_service
 
 
@@ -25,6 +27,7 @@ class _FakeSession:
         self._rows = rows
         self.added = []
         self.committed = False
+        self.statements = []
 
     def __enter__(self):
         return self
@@ -33,6 +36,7 @@ class _FakeSession:
         return False
 
     def exec(self, statement):
+        self.statements.append(statement)
         return _FakeResult(self._rows)
 
     def add(self, obj):
@@ -470,3 +474,19 @@ def test_admin_payment_queue_includes_needs_review_with_reason():
     assert result["items"][0]["admin_note"] == "Amount does not match"
     assert result["items"][0]["zibal_track_id"] == "987654"
 
+
+def test_cleanup_locks_only_stale_pending_zibal_rows_with_skip_locked(monkeypatch):
+    payment = _make_stale_payment()
+    payment.created_at = datetime.now(timezone.utc)
+    fake_session = _FakeSession([payment])
+    monkeypatch.setattr(payment_cleanup, "Session", lambda _engine: fake_session)
+
+    payment_cleanup.cleanup_stale_zibal_payments()
+
+    assert len(fake_session.statements) == 1
+    sql = str(fake_session.statements[0].compile(dialect=postgresql.dialect()))
+    assert "payment_method" in sql
+    assert "status" in sql
+    assert "created_at" in sql
+    assert "FOR UPDATE SKIP LOCKED" in sql
+    assert fake_session.committed is False

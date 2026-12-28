@@ -19,10 +19,15 @@ def cleanup_stale_zibal_payments():
         now = datetime.now(timezone.utc)
         cutoff = now - timedelta(minutes=15)
 
+        # Lock only stale rows so the callback and cleanup cannot both
+        # activate the same payment. New pending payments remain unblocked.
+        cutoff_naive = cutoff.replace(tzinfo=None)
         stale = session.exec(
             select(PaymentRequest)
             .where(PaymentRequest.payment_method == "zibal")
             .where(PaymentRequest.status == "pending")
+            .where(PaymentRequest.created_at < cutoff_naive)
+            .with_for_update(skip_locked=True)
         ).all()
 
         cleaned = 0
