@@ -12,7 +12,8 @@ from passlib.context import CryptContext
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import PyJWTError as JWTError
 from sqlmodel import Session, select
 
 from api.config import settings
