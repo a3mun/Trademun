@@ -1,5 +1,36 @@
 # تحویل جاری پروژه Trademun
 ## آخرین وضعیت سبز CI و کامیت‌های جدید (2026-12-28)
+### Current HEAD / Batch Update (`6d214db` -> `12b631a`, 2026-12-28)
+
+- Latest green CI code SHA: `12b631a` (branch `fix/paper-quote-exit-local-worker`; PR #18 remains **OPEN** & **DRAFT** against `feature/trading-bot-nobitex-v1`).
+- No changes made to `main`, PR #18 base, Production, live server, real DB, or `.env`.
+
+#### New commits in this batch (`6d214db` -> `12b631a`)
+- `94e8cad`: `tests/test_payment_zibal_guards.py` — 10 mocked unit tests covering `verify_payment` (valid 100, duplicate 201, non-transient 202, timeout transient) and `cleanup_stale_zibal_payments` (transient keeps `pending`, non-transient rejects, missing/mismatched amount and activation failure set `needs_review`, valid matching sets `approved`).
+- `e0f8c56`: `tests/test_scheduler_worker_logging.py` — added `test_nightly_cache_maintenance_tombstones_alerts_and_prunes_disposable_events` verifying in-place 24h `price_alert` tombstone (`is_active=False`, `dedupe_key` preserved, `NotificationRead` deleted), fresh `price_alert`/`broadcast` untouched, old `paper_auto_entry_scan` (>7d) and `paper_auto_entry_disabled` (>30d) deleted, and entry/exit/fill/PnL/ledger events untouched.
+- `12b631a`: `api/scheduler_worker.py` — added `_last_maintenance_status` (`timestamp`, `alerts_expired`, `alert_reads_removed`, `paper_scan_removed`, `paper_disabled_removed`) and exposed `last_backup` and `last_maintenance` safely in `scheduler_status.json` via `write_scheduler_status(...)`.
+
+#### Exact GitHub Actions CI runs on `12b631a` (7/7 checks passed on PR #18)
+- `Trading bot foundation validation #6321` — Run ID `52268419338` (**Success**):
+  - `signal-analytics-tests`: analytics `733 passed, 0 failed, 0 skipped, 3 warnings (12.78s)`; paper cost ledger `8 passed, 0 failed, 0 skipped (0.46s)`.
+  - `full-backend-tests (ubuntu-latest)`: `1498 passed, 0 failed, 5 skipped, 14 warnings (58.03s)`.
+  - `full-backend-tests (windows-latest)`: `1498 passed, 0 failed, 5 skipped, 14 warnings (57.88s)`.
+  - `shared-cache-postgres-integration`: `5 passed, 0 failed, 0 skipped (4.48s)` (plus prior isolated pg16 dump/SHA-256/restore verification `29/29` tables in Run ID `52259785528`).
+  - `frontend-build`: **Success**.
+  - `deployment-audit-script`: **Success**.
+- `Graphify project knowledge map #2634` — Run ID `52268419298` (**Success**, `29s`).
+- Exact reason for the 5 skipped tests in `full-backend-tests` (Ubuntu & Windows): PostgreSQL integration URL is not configured in those jobs (`tests/test_trading_bot_paper_worker_postgres.py:29` [1], `:295` [2], `tests/test_trading_bot_shared_analysis_cache_postgres.py:23` [1], `:100` [1]); all 5 run and pass in `shared-cache-postgres-integration`.
+
+#### Main/Live Semi-Auto Admin Approval foundation note (honest deferral)
+- Deferred as a separate backend schema design task rather than rushing an untested schema migration. `execution_authorized=False`, `live_orders_enabled=False`, `mode="semi_auto"`, `manual_approval_required=True`, and `withdrawals_enabled=False` remain strictly hard-locked; no live orders, withdrawals, or internal transfers exist.
+
+#### Remaining live-server / human-approval items
+- Issue #17 (**OPEN**): live runtime end-to-end Stop Loss proof (`trigger -> close -> fill -> event/persistence`) cannot be claimed from unit tests alone.
+- Live `pg_stat_activity` check on the server.
+- PR #18 base merge conflicts with `feature/trading-bot-nobitex-v1` (intentionally untouched; requires separate approval).
+
+---
+#### Previous historical snapshot (`02d22a9`)
 
 - آخرین SHA کد با CI سبز: `02d22a9`
 - شاخه کاری مجاز: `fix/paper-quote-exit-local-worker`
